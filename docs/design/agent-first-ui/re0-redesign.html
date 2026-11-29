@@ -1608,6 +1608,368 @@ textarea.inp { resize: vertical; line-height: 1.6; font-weight: 600; }
   .adm-top { padding: 0 12px; gap: 8px; }
   .adm-2 { grid-template-columns: minmax(0, 1fr); }
 }
+/* ---------- Knowledge (/rees/[id]/knowledge) and Ree management header ---------- */
+.rm-head { display: grid; gap: 10px; }
+.rm-head > .text-l { justify-self: start; font-size: 13.5px; }
+.rm-id { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; min-width: 0; }
+.rm-id > div { min-width: 0; }
+.rm-id b { display: block; font-size: 17px; font-weight: 900; overflow-wrap: anywhere; }
+.rm-id small { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
+.rm-id .sp { flex: 1; }
+.rm-head .ptabs.left button svg.i { width: 15px; height: 15px; }
+.kn-cnt { font: 800 15px "JetBrains Mono", ui-monospace, monospace; color: var(--mut); vertical-align: middle; }
+.kn-bt { width: 100%; }
+.kn-add { gap: 14px; }
+.kn-add-h { display: flex; align-items: center; justify-content: space-between; }
+.kn-add-h h2 { font-size: 19px; font-weight: 900; }
+.kn-cost { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: var(--bg); font-size: 12.5px; font-weight: 700; color: #3d4058; }
+.kn-cost svg.i { width: 15px; height: 15px; color: var(--warn); flex: none; margin-top: 2px; }
+.kn-g { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 16px; align-items: start; }
+.kn-fold { display: grid; gap: 2px; position: sticky; top: calc(var(--rc-h, 84px) + 16px); }
+.kn-fold button { display: flex; gap: 8px; align-items: center; padding: 7px 10px; border-radius: 12px; font-size: 13.5px; font-weight: 800; color: var(--mut); text-align: left; }
+.kn-fold button span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.kn-fold button small { font-size: 12px; font-weight: 800; }
+.kn-fold button svg.i { width: 15px; height: 15px; flex: none; }
+.kn-fold button:hover { background: var(--card); color: var(--ink); }
+.kn-fold button.on { background: var(--card); color: var(--ink); box-shadow: var(--sh-sm); }
+.kn-fold .kn-newf { color: var(--cor-6); }
+.kn-c { display: grid; gap: 10px; min-width: 0; }
+.kn-tabs2 { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.kn-tabs2 .cats { flex: 1; }
+.kn-tabs2 > .catc { flex: none; display: inline-flex; gap: 5px; align-items: center; }
+.kn-tabs2 > .catc svg.i { width: 13px; height: 13px; }
+.kn-fil { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.kn-fil .srch { flex: 1 1 220px; }
+.kn-sel { display: flex; gap: 6px 12px; flex-wrap: wrap; align-items: center; padding: 8px 12px; border-radius: 14px; background: rgba(255,255,255,.6); font-size: 12.5px; font-weight: 700; color: var(--mut); }
+.kn-sel.on { background: var(--ink); color: #fff; }
+.kn-sel.on b { font-weight: 900; }
+.kn-sel.on .text-l, .kn-sel.on .ic-t { color: #fff; }
+.kn-sel.on .ic-t.err { color: #ffb3b3; }
+.kn-sel.on .ic-t:hover { background: rgba(255,255,255,.12); }
+.kn-sel .sp { flex: 1; }
+.kn-grp { display: grid; gap: 0; border-radius: 18px; overflow: hidden; background: var(--bg); box-shadow: var(--sh-sm); }
+.kn-list { display: grid; }
+.krow { display: grid; grid-template-columns: 18px 34px minmax(0, 1fr) auto 128px 120px 36px; gap: 4px 12px; align-items: center; padding: 10px 12px; background: var(--card); border-top: 1px solid var(--ln); }
+.kn-grp .krow:first-child { border-top: 0; }
+.krow.sel { background: #fff8f6; }
+.krow.paused .kn-n { color: var(--mut); }
+.krow > input { width: 16px; height: 16px; accent-color: var(--cor-6); margin: 0; }
+.krow .fi { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; background: var(--bg); color: var(--mut); }
+.krow .fi svg.i { width: 16px; height: 16px; }
+.krow.failed .fi { background: var(--err-bg); color: var(--err-tx); }
+.kn-t { min-width: 0; }
+.kn-n { font-size: 14px; font-weight: 900; text-align: left; color: var(--ink); overflow-wrap: anywhere; }
+.kn-n:hover { color: var(--cor-6); }
+.kn-s { display: flex; gap: 4px 8px; flex-wrap: wrap; align-items: center; font-size: 12px; font-weight: 700; color: var(--mut); margin-top: 2px; }
+.kn-s .u { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.fchip { display: inline-flex; gap: 3px; align-items: center; padding: 0 7px; border-radius: 999px; background: var(--bg); font-size: 11px; font-weight: 800; }
+.fchip svg.i { width: 11px; height: 11px; }
+.kn-s .badge { font-size: 11px; padding: 0 8px; }
+.kn-why { font-size: 12.5px; font-weight: 700; color: var(--err-tx); margin-top: 4px; display: flex; gap: 4px 10px; flex-wrap: wrap; align-items: center; }
+.kn-why .text-l { font-size: 12.5px; }
+.kn-sz { font-size: 12.5px; font-weight: 800; display: grid; text-align: right; }
+.kn-sz small { font-size: 11.5px; font-weight: 700; color: var(--mut); }
+.kn-m { display: flex; justify-content: flex-end; }
+.kn-m .qm { right: 0; left: auto; }
+.kn-sw-off { color: var(--faint); font-weight: 800; }
+.sw { display: inline-flex; gap: 7px; align-items: center; cursor: pointer; font-size: 12.5px; font-weight: 800; color: var(--mut); white-space: nowrap; }
+.sw input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.sw i { width: 32px; height: 18px; border-radius: 999px; background: #d5d8e5; position: relative; flex: none; transition: background .15s; }
+.sw i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .15s; }
+.sw.on i { background: var(--ok); }
+.sw.on i::after { transform: translateX(14px); }
+.sw input:focus-visible + i { outline: 3px solid #ffc2b4; outline-offset: 2px; }
+.kn-pg { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.kn-foot { text-align: center; }
+.kn-names { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13.5px; font-weight: 700; overflow-wrap: anywhere; }
+/* preview */
+.kn-pv { display: grid; gap: 12px; }
+.kn-pv-h { display: flex; gap: 8px; align-items: center; }
+.kn-pv-h .sp { flex: 1; }
+.kn-h1 { display: flex; gap: 10px; align-items: center; font-size: 22px; font-weight: 900; line-height: 1.3; overflow-wrap: anywhere; min-width: 0; }
+.kn-h1 .fi { width: 38px; height: 38px; border-radius: 14px; display: grid; place-items: center; background: var(--card); box-shadow: var(--sh-sm); color: var(--mut); flex: none; }
+.kn-pv-g { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.kn-main { background: var(--card); border-radius: 24px; box-shadow: var(--sh-md); padding: 14px 16px; display: grid; gap: 12px; min-width: 0; }
+.kn-tabs { border-bottom: 1px solid var(--ln); }
+.kn-find { display: flex; gap: 8px; align-items: center; }
+.kn-find .srch { flex: 1 1 200px; box-shadow: none; background: var(--bg); }
+.kn-doc { display: grid; gap: 8px; font-size: 14.5px; font-weight: 600; line-height: 1.8; color: #33364f; min-width: 0; }
+.kn-doc .u { font: 600 11.5px "JetBrains Mono", ui-monospace, monospace; color: var(--mut); overflow-wrap: anywhere; }
+.kn-doc h3 { font-size: 16px; font-weight: 900; color: var(--ink); }
+.kn-doc mark { background: var(--blob-4, #fff0bf); border-radius: 4px; padding: 0 2px; }
+.kn-site { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; }
+.kn-dir { display: grid; gap: 4px; align-content: start; }
+.kn-dir .srch { box-shadow: none; background: var(--bg); flex: none; width: 100%; }
+.kn-dir > button { text-align: left; padding: 5px 8px; border-radius: 10px; font: 600 12px "JetBrains Mono", ui-monospace, monospace; color: #3d4058; overflow-wrap: anywhere; }
+.kn-dir > button.on { background: var(--cor-s); color: var(--cor-d); }
+.pgr { display: flex; gap: 6px; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: var(--mut); margin-top: 4px; }
+.kn-audio { display: grid; gap: 8px; }
+.player { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 16px; background: var(--bg); font-size: 12.5px; font-weight: 800; color: var(--mut); }
+.player .bar { flex: 1; height: 6px; border-radius: 3px; background: var(--ln); overflow: hidden; }
+.player .bar i { display: block; height: 100%; background: var(--cor); }
+.kn-audio .seg { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; padding: 6px 8px; border-radius: 12px; font-size: 14px; font-weight: 600; line-height: 1.7; }
+.kn-audio .seg.on { background: #fff8e5; }
+.kn-audio .seg .text-l { font: 700 12.5px "JetBrains Mono", ui-monospace, monospace; }
+.kn-pdf { border-radius: 16px; background: #e9ebf3; padding: 12px; display: grid; gap: 10px; }
+.pdf-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px; font-weight: 800; color: #3d4058; }
+.pdf-bar .sp { flex: 1; }
+.pdf-page { background: #fff; border-radius: 6px; box-shadow: var(--sh-md); padding: 28px 24px; display: grid; gap: 9px; width: min(460px, 100%); margin-inline: auto; aspect-ratio: 1 / 1.3; align-content: start; }
+.pdf-page b { font-family: Georgia, serif; font-size: 16px; text-align: center; margin-bottom: 8px; }
+.pdf-page i { height: 7px; border-radius: 3px; background: #e3e5ee; }
+.pdf-page i.s { width: 62%; }
+.kn-det { background: var(--card); border-radius: 24px; box-shadow: var(--sh-md); padding: 14px 16px; display: grid; gap: 10px; position: sticky; top: calc(var(--rc-h, 84px) + 16px); }
+.kn-det h3 { font-size: 15px; font-weight: 900; }
+.kn-det .badge { justify-self: start; }
+.kn-det .sw { white-space: normal; }
+.kn-acts { display: grid; gap: 2px; border-top: 1px solid var(--ln); padding-top: 8px; }
+.kn-acts .ic-t { justify-content: flex-start; height: 30px; }
+@media (max-width: 980px) { .kn-pv-g { grid-template-columns: minmax(0, 1fr); } .kn-det { position: static; } }
+@media (max-width: 880px) {
+  .kn-g { grid-template-columns: minmax(0, 1fr); }
+  .kn-fold { position: static; display: flex; flex-wrap: wrap; gap: 6px; }
+  .kn-fold .sub-h { display: none; }
+  .kn-fold button { background: var(--card); box-shadow: var(--sh-sm); padding: 5px 10px; border-radius: 999px; }
+  .kn-fold button span { flex: none; }
+  .krow { grid-template-columns: 18px 30px minmax(0, 1fr) 36px; align-items: start; }
+  .krow > input { margin-top: 8px; }
+  .krow .kn-st, .krow .sw, .krow .kn-sw-off, .krow .kn-sz { grid-column: 3; justify-self: start; text-align: left; }
+  .krow .kn-m { grid-column: 4; grid-row: 1; }
+  .krow .kn-sz { display: flex; gap: 8px; }
+  .kn-site { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 680px) {
+  .kn-tabs2 { flex-wrap: wrap; }
+  .kn-tabs2 .cats { flex-basis: 100%; }
+  .kn-h1 { font-size: 19px; }
+  .kn-main { padding: 12px; border-radius: 22px; }
+  .krow { padding: 10px; gap: 4px 10px; }
+  .rm-id .bt2 { margin-left: auto; }
+}
+/* ---------- Ree settings and stats ---------- */
+.rm-tabs { flex-wrap: wrap; row-gap: 4px; }
+.rm-tabs button { white-space: nowrap; }
+.rs-g { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.rs-main { display: grid; gap: 14px; min-width: 0; }
+.rs-sec { background: var(--card); border-radius: 24px; box-shadow: var(--sh-md); padding: 16px 18px; display: grid; gap: 14px; min-width: 0; }
+.rs-sec > h2 { font-size: 17px; font-weight: 900; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.rs-sec > h2 small { font-size: 12.5px; font-weight: 800; color: var(--mut); }
+.rs-side { display: grid; gap: 12px; position: sticky; top: calc(var(--rc-h, 84px) + 16px); }
+.rs-card { background: var(--card); border-radius: 22px; box-shadow: var(--sh-md); padding: 14px 16px; display: grid; gap: 8px; min-width: 0; }
+.rs-card h3 { display: flex; gap: 6px; align-items: center; font-size: 14.5px; font-weight: 900; }
+.rs-card h3 svg.i { width: 16px; height: 16px; color: var(--cor); }
+.rs-card .badge { justify-self: start; }
+.rs-card p { font-size: 13.5px; font-weight: 700; overflow-wrap: anywhere; }
+.rs-over .cv { border-radius: 14px; overflow: hidden; }
+.rs-over > b { font-size: 16px; font-weight: 900; }
+.rs-over .tagx { justify-self: start; }
+.pend-s { border: 2px solid #f5d48a; }
+.pd-mini { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid var(--ln); }
+.pd-mini .cli { justify-self: start; }
+.pd-mini .row-wrap { gap: 4px; }
+.swatch { display: flex; gap: 6px; flex-wrap: wrap; }
+.swatch button { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255,255,255,.7); }
+.swatch button.on { outline: 2px solid var(--ink); outline-offset: 2px; }
+.rs2 { gap: 14px; }
+.rs-pubrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 12px; border-radius: 14px; background: var(--bg); }
+.rs-pubrow .sp { flex: 1; }
+.mini-in.bad { border-color: var(--err); background: var(--err-bg); }
+.dz-row { display: flex; gap: 10px 16px; align-items: center; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--ln); }
+.dz-row:first-of-type { border-top: 0; padding-top: 0; }
+.dz-row > div { flex: 1 1 220px; min-width: 0; }
+.dz-row b { display: block; font-size: 14px; font-weight: 900; }
+.dz-row small { display: block; font-size: 12.5px; font-weight: 600; color: var(--mut); }
+#rs-e { color: var(--err-tx); }
+.rset .wz-foot { margin-top: 2px; }
+.rs-stats { display: grid; gap: 14px; }
+.rs-per { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; }
+.rs-per .cats { flex: 0 1 auto; }
+.rs-chart { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; height: 180px; align-items: end; }
+.rs-chart .b { display: grid; grid-template-rows: 1fr auto; gap: 4px; height: 100%; min-width: 0; }
+.rs-chart .b i { align-self: end; display: block; border-radius: 8px 8px 3px 3px; background: linear-gradient(180deg, var(--cor), #ff8a70); min-height: 3px; }
+.rs-chart .b small { font-size: 11px; font-weight: 700; color: var(--mut); text-align: center; white-space: nowrap; overflow: visible; }
+.tbd-tag { font-size: 11px; font-weight: 900; padding: 1px 8px; border-radius: 999px; background: var(--warn-bg); color: var(--warn-tx); }
+.rs-top { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; font-weight: 700; }
+.rs-top li span { overflow-wrap: anywhere; }
+.rs-top li { display: list-item; }
+.rs-top li b { float: right; margin-left: 10px; font-weight: 900; color: var(--cor-6); }
+.rs-th { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.rs-th h2 { font-size: 17px; font-weight: 900; }
+.rs-th .sp { flex: 1; }
+.rs-th .srch { box-shadow: none; background: var(--bg); }
+.adm-r.st3 { grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, .8fr); }
+.rset .adm-tbl { box-shadow: none; background: var(--bg); }
+.rset .adm-r { font-size: 13px; }
+.rset .adm-r:not(.hd) { background: var(--card); }
+.rp-stats.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.crop { position: relative; border-radius: 16px; overflow: hidden; background: #20223a; padding: 18px; }
+.crop-img .cov { transform: scale(1.12); opacity: .9; }
+.crop-box { position: absolute; inset: 18px; border: 2px solid #fff; border-radius: 10px; box-shadow: 0 0 0 999px rgba(32,34,58,.45); }
+.dlg input[type=range] { width: 100%; accent-color: var(--cor-6); }
+@media (max-width: 980px) { .rs-g { grid-template-columns: minmax(0, 1fr); } .rs-side { position: static; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); } }
+@media (max-width: 880px) { .adm-r.st3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .rs-tops { grid-template-columns: minmax(0, 1fr); } .rset .grid2 { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 680px) { .rs-sec { padding: 14px; border-radius: 22px; } .rs-chart { height: 140px; gap: 3px; } .rs-chart .b small { font-size: 9.5px; } .rp-stats.two .rs b { font-size: 18px; } }
+/* ---------- Notifications and MCP activity ---------- */
+.nt-in { width: min(900px, 100%); margin-inline: auto; display: grid; gap: 14px; min-width: 0; }
+.nbar { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.nbar .cats { flex: 1; }
+.nlist { background: var(--card); border-radius: 22px; box-shadow: var(--sh-md); overflow: hidden; }
+.nrow { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; padding: 12px 16px 12px 22px; border-top: 1px solid var(--ln); }
+.nrow:first-child { border-top: 0; }
+.nrow.new { background: #fff8f6; }
+.ndot { position: absolute; left: 9px; top: 24px; width: 7px; height: 7px; border-radius: 50%; background: var(--cor); }
+.ni { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; background: var(--bg); color: var(--mut); }
+.ni svg.i { width: 16px; height: 16px; }
+.g-bounty .ni { background: var(--warn-bg); color: var(--warn-tx); }
+.g-mcp .ni { background: var(--cor-s); color: var(--cor); }
+.g-money .ni { background: var(--ok-bg); color: var(--ok-tx); }
+.nt p { font-size: 14px; font-weight: 700; line-height: 1.55; overflow-wrap: anywhere; }
+.nrow.new .nt p:first-child { font-weight: 900; }
+.nt .nr { font-size: 12.5px; font-weight: 600; color: #3d4058; background: var(--bg); border-radius: 10px; padding: 5px 10px; margin-top: 4px; }
+.nt .nr b { color: var(--mut); margin-right: 4px; }
+.nl { display: flex; gap: 4px 14px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+.nl small { font-size: 12px; font-weight: 700; color: var(--mut); }
+.nl .text-l { font-size: 12.5px; }
+.mcp-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.mcp-sum div { background: var(--card); border-radius: 18px; box-shadow: var(--sh-sm); padding: 10px 14px; display: grid; min-width: 0; }
+.mcp-sum b { font-size: 18px; font-weight: 900; overflow-wrap: anywhere; }
+.mcp-sum span { font-size: 12px; font-weight: 700; color: var(--mut); }
+.mlog { background: var(--card); border-radius: 22px; box-shadow: var(--sh-md); overflow: hidden; }
+.mrow { display: grid; grid-template-columns: 120px minmax(0, 1fr) 84px 96px 76px 96px; gap: 6px 12px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--ln); font-size: 13px; }
+.mrow:first-child { border-top: 0; }
+.mrow.wait { background: #fffaf0; }
+.mrow .cli { justify-self: start; }
+.mr-t { min-width: 0; }
+.mr-t p { font-weight: 700; overflow-wrap: anywhere; }
+.mr-t code { font: 600 12px "JetBrains Mono", ui-monospace, monospace; background: var(--bg); border-radius: 6px; padding: 1px 6px; }
+.mr-t small { display: block; font-size: 12.5px; font-weight: 600; color: var(--mut); overflow-wrap: anywhere; }
+.mr-c { font-weight: 800; color: var(--mut); white-space: nowrap; }
+.mr-tm { font-size: 12px; font-weight: 700; color: var(--mut); text-align: right; }
+.mr-a { display: flex; justify-content: flex-start; }
+@media (max-width: 880px) {
+  .mrow { grid-template-columns: minmax(0, 1fr) auto; }
+  .mrow .cli { grid-column: 1; }
+  .mrow .mr-tm { grid-column: 2; grid-row: 1; }
+  .mrow .mr-t { grid-column: 1 / -1; }
+  .mrow .mr-c { grid-column: 1; }
+  .mrow .mr-r { grid-column: 2; justify-self: end; }
+  .mrow .mr-a { grid-column: 1 / -1; }
+  .mrow .mr-a:empty { display: none; }
+  .mcp-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) { .nbar { flex-wrap: wrap; } .nbar .cats { flex-basis: 100%; } .nrow { padding: 12px 12px 12px 20px; gap: 10px; } }
+/* ---------- Account (/settings) ---------- */
+.ac-g { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 16px; align-items: start; }
+.ac-nav { display: grid; gap: 2px; position: sticky; top: calc(var(--rc-h, 84px) + 16px); }
+.ac-nav button { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 12px; font-size: 13.5px; font-weight: 800; color: var(--mut); text-align: left; }
+.ac-nav button svg.i { width: 15px; height: 15px; flex: none; }
+.ac-nav button:hover { background: var(--card); color: var(--ink); }
+.ac-nav button.on { background: var(--card); color: var(--ink); box-shadow: var(--sh-sm); }
+.ac-main { display: grid; gap: 14px; min-width: 0; }
+.ac-total { display: flex; gap: 12px 16px; align-items: center; flex-wrap: wrap; background: var(--card); border-radius: 24px; box-shadow: var(--sh-md); padding: 16px 18px; }
+.ac-total > div { flex: 1 1 260px; display: grid; min-width: 0; }
+.ac-total span { font-size: 12.5px; font-weight: 800; color: var(--mut); }
+.ac-total b { font-size: 34px; font-weight: 900; letter-spacing: -1px; line-height: 1.15; }
+.ac-total small { font-size: 12.5px; font-weight: 600; color: var(--mut); }
+.bks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.bk { background: var(--card); border-radius: 20px; box-shadow: var(--sh-sm); padding: 12px 14px; display: grid; gap: 4px; align-content: start; min-width: 0; }
+.bk.earn { border: 2px solid #bdeedb; }
+.bk-h { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; font-weight: 900; }
+.bk-n { font-size: 22px; font-weight: 900; }
+.bk small { font-size: 12px; font-weight: 600; color: var(--mut); }
+.ac-earn { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 10px; align-items: center; background: var(--card); border-radius: 20px; box-shadow: var(--sh-sm); padding: 12px 14px; }
+.ac-earn div { display: grid; min-width: 0; }
+.ac-earn span { font-size: 11.5px; font-weight: 700; color: var(--mut); }
+.ac-earn b { font-size: 14px; font-weight: 900; overflow-wrap: anywhere; }
+.ac-rows { display: grid; }
+.ac-rows .dz-row:first-child { border-top: 0; padding-top: 0; }
+.ac .mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 13px; }
+.ac .dz-row b .oa-ic, .ac dd .oa-ic { width: 15px; height: 15px; vertical-align: -2px; margin-right: 4px; }
+.keyrow { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--ln); }
+.keyrow:first-child { border-top: 0; }
+.keyrow > div { flex: 1 1 260px; min-width: 0; }
+.keyrow b { font-size: 14px; font-weight: 900; }
+.keyrow p { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 3px 0; }
+.keyrow code { font: 600 12px "JetBrains Mono", ui-monospace, monospace; background: var(--bg); padding: 1px 6px; border-radius: 6px; }
+.keyrow small { font-size: 12px; font-weight: 600; color: var(--mut); }
+.adm-r.st4 { grid-template-columns: minmax(0, 2.2fr) minmax(0, .8fr) minmax(0, .9fr) minmax(0, .9fr); }
+.ac .adm-tbl { box-shadow: none; background: var(--bg); }
+.ac .adm-r { font-size: 13px; }
+.ac .adm-r:not(.hd) { background: var(--card); }
+.ac-steps { margin-top: 2px; }
+.ac .mcp-sum { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .bks { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ac-earn { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ac-earn .bt2 { grid-column: 1 / -1; justify-self: start; } }
+@media (max-width: 880px) {
+  .ac-g { grid-template-columns: minmax(0, 1fr); }
+  .ac-nav { position: static; display: flex; flex-wrap: wrap; gap: 6px; }
+  .ac-nav button { background: var(--card); box-shadow: var(--sh-sm); padding: 5px 11px; border-radius: 999px; }
+  .ac-nav button.on { background: var(--ink); color: #fff; }
+  .adm-r.st4 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ac .mcp-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) { .bks, .ac-earn { grid-template-columns: minmax(0, 1fr); } .ac-total b { font-size: 28px; } }
+/* ---------- Pricing, About, legal ---------- */
+.st-in { width: min(1000px, 100%); margin-inline: auto; display: grid; gap: 16px; min-width: 0; }
+.sh { text-align: center; display: grid; gap: 10px; justify-items: center; padding: 18px 0 6px; }
+.sh h1 { font-size: 42px; font-weight: 900; letter-spacing: -1px; line-height: 1.12; }
+.sh > p { font-size: 16px; font-weight: 600; color: var(--mut); max-width: 60ch; }
+.sh.cta { padding: 24px 0; }
+.sh.cta h2 { font-size: 26px; font-weight: 900; }
+.ey2 { font-size: 11.5px; font-weight: 900; letter-spacing: .12em; color: var(--cor-6); }
+.st .pill { display: inline-flex; padding: 4px 12px; border-radius: 999px; background: var(--card); box-shadow: var(--sh-sm); font-size: 12.5px; font-weight: 800; }
+.tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
+.tier { position: relative; background: var(--card); border-radius: 26px; box-shadow: var(--sh-md); padding: 20px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.tier.hot { border: 2px solid var(--cor-6); box-shadow: var(--sh-lg); }
+.tier .rib { justify-self: start; font-size: 10.5px; font-weight: 900; letter-spacing: .08em; color: #fff; background: var(--cor-6); border-radius: 999px; padding: 2px 10px; }
+.tier > b { font-size: 18px; font-weight: 900; }
+.tp { display: flex; gap: 6px; align-items: baseline; }
+.tp span { font-size: 36px; font-weight: 900; letter-spacing: -1px; }
+.tp small { font-size: 13px; font-weight: 800; color: var(--mut); }
+.tc { font-size: 14px; font-weight: 800; }
+.tier ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; font-weight: 600; color: #3d4058; }
+.tier li { display: flex; gap: 6px; align-items: flex-start; }
+.tier li svg.i { width: 14px; height: 14px; color: var(--ok); margin-top: 3px; flex: none; }
+.tier .bt1, .tier .bt2 { justify-content: center; margin-top: 4px; }
+.sc { text-align: center; }
+.ctbl { display: grid; border-radius: 16px; overflow: hidden; background: var(--bg); }
+.ctbl div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 12px; padding: 9px 14px; border-top: 1px solid var(--ln); background: var(--card); font-size: 13.5px; font-weight: 700; }
+.ctbl div:first-child { border-top: 0; }
+.ctbl b { font-weight: 800; color: #3d4058; overflow-wrap: anywhere; }
+.st input[type=range] { width: 100%; accent-color: var(--cor-6); }
+.sc-est b { font-size: 22px; font-weight: 900; color: var(--cor); }
+.faq { display: grid; gap: 6px; }
+.faq details { background: var(--bg); border-radius: 16px; padding: 10px 14px; }
+.faq summary { list-style: none; display: flex; justify-content: space-between; gap: 10px; align-items: center; cursor: pointer; font-size: 14.5px; font-weight: 900; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary svg.i { width: 16px; height: 16px; color: var(--mut); flex: none; transition: transform .15s; }
+.faq details[open] summary svg.i { transform: rotate(180deg); }
+.faq p { font-size: 13.5px; font-weight: 600; color: #3d4058; line-height: 1.7; margin-top: 6px; }
+.faq .badge { margin-top: 6px; }
+.feat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.feat div { background: var(--bg); border-radius: 18px; padding: 14px; display: grid; gap: 4px; }
+.feat svg.i { width: 20px; height: 20px; color: var(--cor); }
+.feat b { font-size: 15px; font-weight: 900; }
+.feat p { font-size: 13px; font-weight: 600; color: var(--mut); }
+.rs-sec.agent { border: 2px solid #ffd2c7; }
+.bsteps li .ic { font-size: 12px; font-weight: 900; }
+.lg-doc { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
+.lg-doc.one { grid-template-columns: minmax(0, 1fr); }
+.lg-toc { position: sticky; top: calc(var(--rc-h, 84px) + 16px); }
+.lg-toc ol { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+.lg-toc .text-l { font-weight: 700; }
+.lg-doc article { background: var(--card); border-radius: 26px; box-shadow: var(--sh-md); padding: 22px 24px; display: grid; gap: 12px; min-width: 0; }
+.lg-doc h1 { font-size: 30px; font-weight: 900; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.lg-doc h2 { font-size: 17px; font-weight: 900; margin-bottom: 6px; }
+.lg-doc section p { font-size: 14.5px; font-weight: 600; line-height: 1.75; color: #33364f; }
+.ph-lines { display: grid; gap: 7px; }
+.ph-lines i { height: 8px; border-radius: 4px; background: var(--ln); }
+.ph-lines i.s { width: 60%; }
+.bt-terms { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14.5px; font-weight: 600; line-height: 1.7; color: #33364f; }
+.st .h-foot a { color: inherit; }
+.st .ptabs.left { flex-wrap: wrap; row-gap: 4px; }
+.st .ptabs button { white-space: nowrap; }
+@media (max-width: 680px) { .st .ptabs button { padding: 7px 13px; font-size: 14px; } }
+@media (max-width: 880px) { .tiers, .feat { grid-template-columns: minmax(0, 1fr); } .lg-doc { grid-template-columns: minmax(0, 1fr); } .lg-toc { position: static; } }
+@media (max-width: 680px) { .sh h1 { font-size: 30px; } .lg-doc article { padding: 16px; border-radius: 22px; } .lg-doc h1 { font-size: 24px; } .ctbl div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 </style>
 
 <header class="rc" id="rc"></header>
@@ -1742,9 +2104,9 @@ const DIRS = {
   c: { name: '贴纸', en: 'Sticker', cls: 'dC' }
 };
 const STATES = [['out', '未登录'], ['out-ask', '未登录 · 提问'], ['in', '已登录'], ['ask', '提问']];
-const PAGES = [['index', '说明'], ['spec', '设计规范'], ['home', '首页'], ['explore', 'Explore'], ['ree', 'Ree 页'], ['qa', '提问和回答'], ['login', '登录 / 注册'], ['mine', '我的 Ree'], ['bounty', '悬赏'], ['admin', '管理后台 · 悬赏']];
+const PAGES = [['index', '说明'], ['spec', '设计规范'], ['home', '首页'], ['explore', 'Explore'], ['ree', 'Ree 页'], ['qa', '提问和回答'], ['login', '登录 / 注册'], ['mine', '我的 Ree'], ['bounty', '悬赏'], ['admin', '管理后台 · 悬赏'], ['know', '知识库'], ['rset', 'Ree 设置 / 统计'], ['notif', '通知 / MCP 活动'], ['acct', '账户'], ['site', '价格 / 关于 / 法律']];
 const EX_STATES = [['browse', '默认浏览'], ['browse-out', '未登录'], ['cat', '按分类筛选'], ['search', '搜索有结果'], ['search-out', '未登录 · 搜索'], ['empty', '搜索无结果'], ['posts', '帖子 · 为你推荐'], ['posts-un', '帖子 · 待回答'], ['loading', '加载中']];
-const statesFor = page => page === 'explore' ? EX_STATES : page === 'ree' ? RP_STATES : page === 'qa' ? Q_STATES : page === 'login' ? L_STATES : page === 'mine' ? M_STATES : page === 'bounty' ? BT_STATES : page === 'admin' ? AD_STATES : STATES;
+const statesFor = page => page === 'explore' ? EX_STATES : page === 'ree' ? RP_STATES : page === 'qa' ? Q_STATES : page === 'login' ? L_STATES : page === 'mine' ? M_STATES : page === 'bounty' ? BT_STATES : page === 'admin' ? AD_STATES : page === 'know' ? KN_STATES : page === 'rset' ? RS_STATES : page === 'notif' ? NT_STATES : page === 'acct' ? AC_STATES : page === 'site' ? ST_STATES : STATES;
 const ui = { bLight: false, paused: false, budget: 5000, editBudget: false, ph: 0, lang: 'zh' };
 try { const wn = /re0-lang:(zh|en)/.exec(window.name || ''); const saved = localStorage.getItem('re0-lang') || (wn && wn[1]); ui.lang = saved === 'en' || saved === 'zh' ? saved : ((navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en'); } catch (e) { const wn = /re0-lang:(zh|en)/.exec(window.name || ''); ui.lang = wn ? wn[1] : ((navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en'); }
 let route = { page: 'index', state: 'out' };
@@ -1872,9 +2234,9 @@ function wallA(lang = 'zh') {
 function topBar(d, L, signedIn, lm, active) {
   return signedIn
     ? `<nav class="h-top">${brand(d)}<span class="sp"></span><a class="lk wide ${active === 'rees' ? 'on' : ''}" href="#explore-browse">${L.rees}</a><a class="lk wide ${active === 'bounty' ? 'on' : ''}" href="#bounty-list">${L.bounty}</a><a class="lk wide ${active === 'mine' ? 'on' : ''}" href="#mine-list">${L.mine}</a>${lm}
-        <a class="ib" href="#mine-list" aria-label="${L.tasks}">${I('hand')}<span class="cnt">3</span></a>
-        <a class="ib" href="#" aria-label="${L.notif}">${I('bell')}<span class="cnt">3</span></a><a class="me" href="#" aria-label="${L.me}">LW</a></nav>`
-    : `<nav class="h-top">${brand(d)}<span class="sp"></span><a class="lk wide ${active === 'rees' ? 'on' : ''}" href="#explore-browse-out">${L.rees}</a><a class="lk wide ${active === 'bounty' ? 'on' : ''}" href="#bounty-list-out">${L.bounty}</a><a class="lk wide" href="#">${L.pricing}</a><a class="lk wide" href="#">${L.about}</a>${lm}<a class="b2" href="#login-default">${L.login}</a><a class="b1" href="#login-default">${L.signup}</a></nav>`;
+        <a class="ib" href="#notif-pending" aria-label="${L.tasks}">${I('hand')}<span class="cnt">3</span></a>
+        <a class="ib" href="#notif-all" aria-label="${L.notif}">${I('bell')}<span class="cnt">3</span></a><a class="me" href="#acct-profile" aria-label="${L.me}">LW</a></nav>`
+    : `<nav class="h-top">${brand(d)}<span class="sp"></span><a class="lk wide ${active === 'rees' ? 'on' : ''}" href="#explore-browse-out">${L.rees}</a><a class="lk wide ${active === 'bounty' ? 'on' : ''}" href="#bounty-list-out">${L.bounty}</a><a class="lk wide ${active === 'pricing' ? 'on' : ''}" href="#site-pricing">${L.pricing}</a><a class="lk wide ${active === 'about' ? 'on' : ''}" href="#site-about">${L.about}</a>${lm}<a class="b2" href="#login-default">${L.login}</a><a class="b1" href="#login-default">${L.signup}</a></nav>`;
 }
 function home(d, st, preview = false, lang = ui.lang) {
   const D = DIRS[d], L = d === 'a' ? T[lang] : T.zh, en = d === 'a' && lang === 'en';
@@ -2562,7 +2924,7 @@ const MX = {
       title: '新建 Ree', back: '我的 Ree', steps: ['加知识', '基本信息', '公开和查询费'], saved: '草稿已自动保存 · 14:06', prev: '上一步', next: ['下一步：基本信息', '下一步：公开和查询费'], draft: '存为私有草稿', publish: '发布…', tDraft: '原型：存成仅自己可见的草稿，回到我的 Ree',
       kH: '先把资料放进来', kP: 'Ree 只根据这里的资料回答。处理要一点时间，不用等，可以先填下一步。',
       drop: '把文件拖到这里', or: '或者', pick: '选择文件', tPick: '原型：打开系统的选择文件',
-      fmts: [['PDF、DOCX、MD、TXT', '最大 20 MB'], ['MP3、WAV', '最大 100 MB'], ['M4A', '最大 24 MB，会转成文字']],
+      fmts: [['PDF、DOCX、MD、TXT', '最大 20 MB'], ['MP3、WAV', '最大 100 MB、3 小时内'], ['M4A', '最大 24 MB、20 分钟内'], ['音频', '会转成带时间戳的文字']],
       other: '也可以加', kinds: [['link', '网页', '一个或几个网址'], ['globe', '整个网站', '从一个地址往下抓'], ['code', 'GitHub 仓库', '仓库里的文档'], ['type', '粘贴文字', '直接贴进来']],
       listH: '已加的资料', sum: '2 个就绪 · 3 个处理中 · 1 个失败', notIn: '没有加进来 · 2',
       rows: [
@@ -2578,7 +2940,7 @@ const MX = {
       rights: '你上传的文件由你确认有权使用；发布前会和网上抓来的来源分开列出。', mcpTip: '资料散在电脑里、很多？可以让 Claude 或 Codex 整理好，再通过 MCP 加进来。', mcpGo: '看看怎么做',
       src: {
         link: { lb: '网址', hint: '一行一个，最多 20 个。只读这个页面，不往下抓。', ph: 'https://…', val: 'https://www.mom.gov.sg/employment-practices/leave/annual-leave\nhttps://www.mom.gov.sg/employment-practices/leave/sick-leave', add: '加进来' },
-        globe: { lb: '网站地址', hint: '从这个地址往下抓同一个网站的页面。抓之前不用你核对条款；条款禁止转载的，发布前会拦下来。', ph: 'https://…', val: 'https://www.mom.gov.sg/employment-practices/', add: '开始抓', limit: '最多抓', pages: '页', sub: '只抓这个路径下的页面', found: '先扫了一遍：找到 46 个页面，预计 3 分钟处理完。' },
+        globe: { lb: '网站地址', hint: '按 sitemap 和站内链接，抓同一个域名下的页面，最多 500 页。要先验证这个域名；条款禁止转载的网站，发布前会拦下来。', ph: 'https://…', val: 'https://www.mom.gov.sg/employment-practices/', add: '开始抓', limit: '最多抓', pages: '页', sub: '只抓这个路径下的页面', found: '先扫了一遍：找到 46 个页面，预计 3 分钟处理完。' },
         code: { lb: '仓库地址', hint: '公开仓库。读 README 和其他 Markdown 文档，代码文件不读。', ph: 'https://github.com/…', val: 'https://github.com/sg-workers/employment-act-faq', add: '加进来', branch: '分支', path: '只读这个目录', pathV: 'docs/' },
         type: { lb: '标题', hint: '适合没有网址的内容：内部规定、整理过的笔记。', ph: '比如：我们公司的加班规定', val: '我们公司的加班规定', body: '正文', bodyV: '工作日加班按 1.5 倍，周日和公休日按 2 倍。加班前要在 HR 系统里提交申请，主管当天批……', count: '1,240 字', add: '加进来' }
       },
@@ -2630,7 +2992,7 @@ const MX = {
       title: 'New Ree', back: 'My Rees', steps: ['Knowledge', 'Details', 'Visibility and fee'], saved: 'Draft saved · 14:06', prev: 'Back', next: ['Next: details', 'Next: visibility'], draft: 'Save as private draft', publish: 'Publish…', tDraft: 'Prototype: saves a private draft and goes back to My Rees',
       kH: 'Start with the material', kP: 'Your Ree answers only from what you add here. Processing takes a while; you can fill in the next step meanwhile.',
       drop: 'Drop files here', or: 'or', pick: 'Choose files', tPick: 'Prototype: opens the file picker',
-      fmts: [['PDF, DOCX, MD, TXT', 'up to 20 MB'], ['MP3, WAV', 'up to 100 MB'], ['M4A', 'up to 24 MB, transcribed']],
+      fmts: [['PDF, DOCX, MD, TXT', 'up to 20 MB'], ['MP3, WAV', 'up to 100 MB, 3 hours'], ['M4A', 'up to 24 MB, 20 minutes'], ['Audio', 'transcribed with timestamps']],
       other: 'Or add', kinds: [['link', 'Web pages', 'One or a few links'], ['globe', 'A website', 'Crawl from one address'], ['code', 'GitHub repo', 'Docs in a repo'], ['type', 'Paste text', 'Type or paste it in']],
       listH: 'Added so far', sum: '2 ready · 3 processing · 1 failed', notIn: 'Not added · 2',
       rows: [
@@ -2646,7 +3008,7 @@ const MX = {
       rights: 'You confirm you may use the files you upload. Before publishing they’re listed apart from sources fetched from the web.', mcpTip: 'Lots of files on your computer? Claude or Codex can sort them and add them over MCP.', mcpGo: 'See how',
       src: {
         link: { lb: 'Links', hint: 'One per line, up to 20. Only that page is read, nothing below it.', ph: 'https://…', val: 'https://www.mom.gov.sg/employment-practices/leave/annual-leave\nhttps://www.mom.gov.sg/employment-practices/leave/sick-leave', add: 'Add' },
-        globe: { lb: 'Website address', hint: 'Pages under this address on the same site are fetched. You don’t check the terms first; sites whose terms forbid republishing are stopped before you publish.', ph: 'https://…', val: 'https://www.mom.gov.sg/employment-practices/', add: 'Start', limit: 'Up to', pages: 'pages', sub: 'Only pages under this path', found: 'Quick scan: 46 pages found, about 3 minutes to process.' },
+        globe: { lb: 'Website address', hint: 'Pages on the same domain are fetched from the sitemap and in-site links, up to 500. Verify the domain first; sites whose terms forbid republishing are stopped before you publish.', ph: 'https://…', val: 'https://www.mom.gov.sg/employment-practices/', add: 'Start', limit: 'Up to', pages: 'pages', sub: 'Only pages under this path', found: 'Quick scan: 46 pages found, about 3 minutes to process.' },
         code: { lb: 'Repository', hint: 'Public repos. README and other Markdown docs are read; code files aren’t.', ph: 'https://github.com/…', val: 'https://github.com/sg-workers/employment-act-faq', add: 'Add', branch: 'Branch', path: 'Only this folder', pathV: 'docs/' },
         type: { lb: 'Title', hint: 'For things without a link: internal rules, notes you have tidied up.', ph: 'e.g. Our overtime policy', val: 'Our overtime policy', body: 'Text', bodyV: 'Weekday overtime is paid at 1.5×, Sundays and public holidays at 2×. Submit a request in the HR system first; your manager approves it the same day…', count: '1,240 words', add: 'Add' }
       },
@@ -2680,7 +3042,7 @@ function ownerCard(r, i, lang) {
   const menuItems = status === 'pub' ? M.menu : status === 'draft' ? M.menuDraft : M.menuPriv;
   const more = `<div class="qa-menu"><button class="ib-sm" aria-label="${M.more}" title="${M.more}" aria-haspopup="menu" aria-expanded="false" data-act="qamenu">${I('more')}</button><div class="qm" role="menu">${menuItems.map(m => `<button role="menuitem" data-act="toast" data-msg="${M.tOwner}">${m}</button>`).join('')}</div></div>`;
   const setIc = `<button class="ib-sm" aria-label="${M.settings}" title="${M.settings}" data-act="toast" data-msg="${M.tOwner}">${I('pen')}</button>`;
-  const know = `<button class="bt2 sm" data-act="toast" data-msg="${M.tOwner}">${I('book')} ${M.know}</button>`;
+  const know = `<button class="bt2 sm" data-go="know" data-state="list">${I('book')} ${M.know}</button>`;
   const foot = wait === 'publish' ? `<button class="bt1 sm" data-go="mine" data-state="mcpcheck">${I('globe')} ${M.review}</button>${know}<span class="sp"></span>${more}`
     : wait === 'fee' ? `<button class="bt2 sm" data-act="toast" data-msg="${M.tFee}">${I('coins')} ${M.confirm}</button>${know}<span class="sp"></span>${setIc}${more}`
     : wait === 'delete' ? `<button class="bt2 sm" data-go="mine" data-state="mcpdel">${I('hand')} ${M.pendBtn.delete}</button>${know}<span class="sp"></span>${more}`
@@ -2823,7 +3185,7 @@ function srcPane(W, tab) {
   let body;
   if (tab === 'link') body = `<div class="fld"><label for="src-in">${S.lb}</label><textarea class="inp mono" id="src-in" name="srclinks" rows="3" placeholder="${S.ph}">${esc(S.val)}</textarea><span class="hn">${S.hint}</span></div>`;
   else if (tab === 'globe') body = `<div class="fld"><label for="src-in">${S.lb}</label><input autocomplete="off" class="inp mono" id="src-in" name="srcsite" placeholder="${S.ph}" value="${esc(S.val)}"><span class="hn">${S.hint}</span></div>
-    <div class="opts"><label>${S.limit} <select name="srclimit" aria-label="${S.limit}"><option>20</option><option selected>50</option><option>200</option></select> ${S.pages}</label><label class="ck"><input type="checkbox" name="srcsub" checked><span>${S.sub}</span></label></div>
+    <div class="opts"><label>${S.limit} <select name="srclimit" aria-label="${S.limit}"><option>50</option><option selected>200</option><option>500</option></select> ${S.pages}</label><label class="ck"><input type="checkbox" name="srcsub" checked><span>${S.sub}</span></label></div>
     <p class="note n-info">${I('globe')}<span>${S.found}</span></p>`;
   else if (tab === 'code') body = `<div class="fld"><label for="src-in">${S.lb}</label><input autocomplete="off" class="inp mono" id="src-in" name="srcrepo" placeholder="${S.ph}" value="${esc(S.val)}"><span class="hn">${S.hint}</span></div>
     <div class="opts"><label>${S.branch} <select name="srcbranch" aria-label="${S.branch}"><option>main</option></select></label><label>${S.path} <input autocomplete="off" class="inp mono sm" name="srcpath" value="${S.pathV}" aria-label="${S.path}"></label></div>`;
@@ -3157,9 +3519,426 @@ function keepPubDlg(lang) {
     <div class="dlg-f"><span class="sp"></span><button class="bt1" data-go="mine" data-state="list">${I('globe')} ${t('保持公开', 'Keep it public')}</button><button class="bt-err" data-act="toast" data-msg="${t('原型：设为私有，账号记为不能再参加悬赏', 'Prototype: made private; the account can no longer enter bounties')}">${t('仍然设为私有', 'Make private anyway')}</button></div></div></div>`;
 }
 
+/* -------- Knowledge: /rees/[id]/knowledge and /rees/[id]/knowledge/[kid] (zh / en). Source list plus manual add; no 「交给 re0」 box since 11-29. -------- */
+const KN_STATES = [['list', '来源列表'], ['add', '加资料 · 上传'], ['add-site', '加整站 · 域名验证'], ['failed', '失败的来源'], ['batch', '批量选择'], ['delete', '移到回收站确认'], ['reprocess', '重新处理确认'], ['trash', '回收站'], ['preview', '预览 · 解析文字'], ['preview-file', '预览 · 原文件'], ['preview-site', '预览 · 整站目录'], ['preview-audio', '预览 · 音频转写'], ['empty', '还没有知识']];
+// group, kind icon, kind key, zh title, en title, subline (url or file), size zh, size en, status, mcp client, folder idx, paused
+const KN_ROWS = [
+  ['up', 'file', 'document', 'Russell 1967 沧龙系统分类笔记.pdf', 'Russell 1967 mosasaur systematics notes.pdf', 'Russell-1967-notes.pdf · 2.4 MB', '18 页 · 41 个片段', '18 pages · 41 chunks', 'ready', '', 1, 0],
+  ['up', 'file', 'document', '鱼龙胎生化石综述.docx', 'Ichthyosaur live-birth review.docx', 'ichthyosaur-birth.docx · 640 KB', '9,820 字 · 23 个片段', '9,820 chars · 23 chunks', 'ready', 'Claude Code', 1, 0],
+  ['up', 'mic', 'audio', '古生物讲座 0315.m4a', 'Paleontology lecture 0315.m4a', 'lecture-0315.m4a · 18.2 MB', '18:42 · 37 个片段', '18:42 · 37 chunks', 'ready', '', 0, 0],
+  ['up', 'type', 'text', '蛇颈龙颈椎数据（整理）', 'Plesiosaur neck vertebrae (notes)', '粘贴的文字|Pasted text', '1,240 字 · 4 个片段', '1,240 chars · 4 chunks', 'ready', 'Codex', 1, 0],
+  ['up', 'file', 'document', '扫描版图鉴.pdf', 'Scanned field guide.pdf', 'field-guide-scan.pdf · 8.3 MB', '—', '—', 'failed', '', 0, 0],
+  ['web', 'link', 'page', 'Mosasaurs · Natural History Museum', 'Mosasaurs · Natural History Museum', 'www.nhm.ac.uk/discover/mosasaurs.html', '6,410 字 · 14 个片段', '6,410 chars · 14 chunks', 'ready', 'Claude Code', 2, 0],
+  ['web', 'globe', 'site', 'Niobrara Formation · KU', 'Niobrara Formation · KU', 'biodiversity.ku.edu/niobrara/', '32 / 46 页', '32 of 46 pages', 'processing', '', 2, 0],
+  ['web', 'code', 'github', 'sg-paleo/marine-reptiles', 'sg-paleo/marine-reptiles', 'github.com/sg-paleo/marine-reptiles/tree/main/docs', '63 个文件 · 212 个片段', '63 files · 212 chunks', 'ready', '', 0, 0],
+  ['web', 'link', 'page', 'Ichthyosaur birth · UCMP', 'Ichthyosaur birth · UCMP', 'ucmp.berkeley.edu/people/motani/ichthyo/birth.html', '3,120 字 · 7 个片段', '3,120 chars · 7 chunks', 'ready', '', 2, 1]
+];
+const KN_FOLDERS = { zh: ['未分组', '论文笔记', '博物馆和大学'], en: ['Unfiled', 'Paper notes', 'Museums and universities'] };
+const KN_KIND = { zh: { document: '文档', audio: '音频', text: '粘贴文字', page: '单个网页', site: '整站', github: 'GitHub' }, en: { document: 'Document', audio: 'Audio', text: 'Pasted text', page: 'Web page', site: 'Website', github: 'GitHub' } };
+function reeMgmtHead(active, lang, flag = '') {
+  const z = lang === 'zh', t = (a, b) => z ? a : b;
+  const tabs = [['know', 'list', t('知识库', 'Knowledge'), 'book'], ['rset', 'edit', t('设置', 'Settings'), 'pen'], ['rset', 'stats', t('统计', 'Stats'), 'chart'], ['', 'video', t('视频介绍', 'Video'), 'play'], ['', 'try', t('试问', 'Try it'), 'msg']];
+  const badges = flag === 'won' ? `<span class="badge ok">${I('globe')} ${t('公开 · 已发布', 'Public · Published')}</span><span class="badge ok">${I('trophy')} ${t('拿过悬赏奖励', 'Bounty winner')}</span>` : flag === 'mod' ? `<span class="badge err">${I('shield')} ${t('已下架', 'Taken down')}</span>` : `<span class="badge mute">${I('lock')} ${t('仅自己', 'Private')}</span><span class="badge warn">${I('trophy')} ${t('参加悬赏中', 'In a bounty')}</span>`;
+  return `<div class="rm-head"><a class="text-l" href="#mine-list">${I('back')} ${t('我的 Ree', 'My Rees')}</a><div class="rm-id">${avatar('a', '海洋', 1)}<div><b>${t('海洋爬行动物笔记', 'Marine Reptile Notes')}</b><small>${badges}</small></div><span class="sp"></span><a class="bt2 sm" href="#ree-own">${I('eye')} ${t('看 Ree 页', 'View Ree page')}</a></div>
+    <div class="ptabs left rm-tabs" role="tablist">${tabs.map(([p, s, n, ic]) => { const on = (p === 'know' && active === 'list') || active === p + ':' + s; return `<button role="tab" class="${on ? 'on' : ''}" aria-selected="${on}" ${p ? `data-go="${p}" data-state="${s}"` : `data-act="toast" data-msg="${t('原型：照现状保留，这一轮不重画', 'Prototype: kept as today; not redrawn this round')}"`}>${I(ic)} ${n}</button>`; }).join('')}</div></div>`;
+}
+function knRow(r, i, lang, opts = {}) {
+  const z = lang === 'zh', t = (a, b) => z ? a : b;
+  const [grp, ic, kind, zt, et, sub, sz, se, st, mcp, fi, paused] = r;
+  const subTxt = sub.includes('|') ? sub.split('|')[z ? 0 : 1] : sub;
+  const trash = opts.trash, sel = opts.sel && (i === 0 || i === 5 || i === 8);
+  const badge = trash ? `<span class="badge mute">${I('trash')} ${t('28 天后永久清除', 'Purged in 28 days')}</span>`
+    : st === 'ready' ? `<span class="badge ok">${I('check')} ${t('已就绪', 'Ready')}</span>` : st === 'processing' ? `<span class="badge info"><span class="spin" aria-hidden="true"></span>${t('处理中', 'Processing')}</span>` : `<span class="badge err">${I('x')} ${t('处理失败', 'Failed')}</span>`;
+  const reason = st === 'failed' && !trash ? `<p class="kn-why">${t('没有读到文字，可能是扫描件。换一个带文字的 PDF，或者把内容粘贴成文字。', 'No text found; it may be a scan. Use a PDF with text, or paste the content.')} <button class="text-l" data-go="know" data-state="reprocess">${I('refresh')} ${t('重试 · 预留 1 credit', 'Retry · reserves 1 credit')}</button></p>` : '';
+  const sw = trash ? '<span class="kn-sw-off">—</span>' : `<label class="sw ${paused ? '' : 'on'}" title="${t('参与回答', 'Used for answers')}"><input type="checkbox" name="use${i}" ${paused ? '' : 'checked'} aria-label="${t('参与回答', 'Used for answers')}"><i></i><span>${paused ? t('已暂停', 'Paused') : st === 'ready' ? t('参与回答', 'In use') : t('就绪后生效', 'When ready')}</span></label>`;
+  const menu = trash ? `<button class="ic-t" data-act="toast" data-msg="${t('原型：恢复到原来的文件夹', 'Prototype: restored to its folder')}">${I('undo')} ${t('恢复', 'Restore')}</button>`
+    : `<div class="qa-menu"><button class="ib-sm" aria-label="${t('更多操作', 'More actions')}" aria-haspopup="menu" aria-expanded="false" data-act="qamenu">${I('more')}</button><div class="qm" role="menu">${(z ? ['预览内容', '移动到文件夹', '修改名称', paused ? '恢复参与回答' : '暂停参与回答', '重新处理 · 预留 1 credit', '移到回收站'] : ['Preview', 'Move to folder', 'Rename', paused ? 'Use for answers' : 'Pause', 'Reprocess · reserves 1 credit', 'Move to trash']).map((m, k) => `<button role="menuitem" ${k === 0 ? 'data-go="know" data-state="preview"' : k === 4 ? 'data-go="know" data-state="reprocess"' : k === 5 ? 'data-go="know" data-state="delete"' : `data-act="toast" data-msg="${t('原型', 'Prototype')}: ${m}"`}>${m}</button>`).join('')}</div></div>`;
+  const pv = kind === 'site' ? 'preview-site' : kind === 'audio' ? 'preview-audio' : 'preview';
+  return `<div class="krow ${st} ${sel ? 'sel' : ''} ${paused ? 'paused' : ''}"><input type="checkbox" name="k${i}" ${sel ? 'checked' : ''} aria-label="${t('选择', 'Select')}"><span class="fi">${I(ic)}</span>
+    <div class="kn-t"><button class="kn-n" data-go="know" data-state="${pv}">${esc(z ? zt : et)}</button><p class="kn-s"><span>${KN_KIND[lang][kind]}</span><span class="u">${esc(subTxt)}</span>${fi ? `<span class="fchip">${I('book')} ${KN_FOLDERS[lang][fi]}</span>` : ''}${mcp ? `<span class="badge info">${I('plug')} ${t('来自 MCP', 'From MCP')} · ${mcp}</span>` : ''}</p>${reason}</div>
+    <span class="kn-st">${badge}</span>${sw}<span class="kn-sz">${z ? sz : se}<small>${t(['今天 14:20', '昨天', '11 月 26 日', '昨天', '今天 10:05', '今天 14:02', '今天 15:31', '11 月 27 日', '11 月 25 日'][i], ['today 14:20', 'yesterday', '26 Nov', 'yesterday', 'today 10:05', 'today 14:02', 'today 15:31', '27 Nov', '25 Nov'][i])}</small></span><span class="kn-m">${menu}</span></div>`;
+}
+function knAdd(st, lang) {
+  const z = lang === 'zh', t = (a, b) => z ? a : b, W = MX[lang].wz;
+  const site = st === 'add-site';
+  const pane = site ? `<div class="src-pane"><div class="vis wrap" role="tablist">${W.kinds.map(([k, n]) => `<button role="tab" class="${k === 'globe' ? 'on' : ''}" aria-selected="${k === 'globe'}">${I(k)} ${n}</button>`).join('')}</div>
+      <div class="fld"><label for="kn-site">${t('站点地址或路径前缀', 'Site address or path prefix')}</label><input autocomplete="off" class="inp mono" id="kn-site" name="knsite" value="https://biodiversity.ku.edu/niobrara/"><span class="hn">${t('按 sitemap 和站内链接，抓同一个域名下的页面，最多 500 页。要先验证这个域名是你的，或者你有权使用。', 'Pages on the same domain are fetched from the sitemap and in-site links, up to 500. You need to verify the domain first.')}</span></div>
+      <div class="note n-warn">${I('shield')}<span>${t('biodiversity.ku.edu 还没验证。已验证：nhm-notes.example。', 'biodiversity.ku.edu isn’t verified yet. Verified: nhm-notes.example.')} <a class="text-l" href="#acct-connections">${t('去验证域名', 'Verify a domain')} ${I('arrow')}</a></span></div>
+      <p class="fine">${t('只要一个网页的话，用「网页」，不需要验证。', 'For a single page, use Web page; no verification needed.')}</p>
+      <div class="row-wrap"><button class="bt1 sm" disabled>${I('plus')} ${t('开始抓', 'Start')}</button><button class="bt2 sm" data-go="know" data-state="add">${t('取消', 'Cancel')}</button></div></div>`
+    : `<div class="drop"><span class="dz-ic">${I('upload')}</span><b>${W.drop}</b><div class="or">${W.or} <button class="bt2 sm" data-act="toast" data-msg="${W.tPick}">${I('file')} ${W.pick}</button></div><div class="fmts">${W.fmts.map(([a, b]) => `<span><b>${a}</b> ${b}</span>`).join('')}</div></div>
+      <div><p class="sub-h">${W.other}</p><div class="kbs">${W.kinds.map(([k, n, s]) => `<button class="kb" ${k === 'globe' ? 'data-go="know" data-state="add-site"' : `data-act="toast" data-msg="${t('原型：打开同一块添加面板', 'Prototype: opens the same add panel')}"`}>${I(k)}<b>${n}</b><small>${s}</small></button>`).join('')}</div></div>
+      <div class="ups"><div class="ups-h"><b>${t('正在加 · 3', 'Adding · 3')}</b></div>
+        <div class="up up"><span class="fi">${I('file')}</span><span class="nm">${t('沧龙牙齿形态.pdf', 'Mosasaur teeth.pdf')}<small>4.1 MB</small></span><span class="ac"><button class="ib-sm" aria-label="${W.cancel}">${I('x')}</button></span><span class="ds"><span class="pbar" aria-hidden="true"><i style="width:42%"></i></span><span>${t('上传中 42%', 'Uploading 42%')}</span></span></div>
+        <div class="up asr"><span class="fi">${I('mic')}</span><span class="nm">${t('博物馆导览录音.mp3', 'Museum tour.mp3')}<small>36 MB · 1:12:05</small></span><span class="ac"></span><span class="ds"><span class="spin" aria-hidden="true"></span>${t('正在转文字 · 约 6 分钟', 'Transcribing · about 6 min')}</span></span></div>
+        <div class="up rej"><span class="fi">${I('mic')}</span><span class="nm">${t('野外考察.m4a', 'Field trip.m4a')}<small>22 MB · 31:40</small></span><span class="ac"></span><span class="ds">${I('ban')}${t('M4A 要在 20 分钟以内。剪短一点，或者转成 MP3（3 小时、100 MB 以内）。', 'M4A must be under 20 minutes. Trim it, or convert to MP3 (under 3 hours, 100 MB).')}</span></div></div>
+      <label class="ck"><input type="checkbox" name="asrok" checked><span>${t('我同意把音频发给语音转写服务，生成带时间戳的文字。', 'I agree to send audio to a transcription service to produce timestamped text.')}</span></label>`;
+  return `<section class="wz-card kn-add" aria-labelledby="kn-add-h"><div class="kn-add-h"><h2 id="kn-add-h">${t('加资料', 'Add knowledge')}</h2><button class="fav" aria-label="${t('关闭', 'Close')}" data-go="know" data-state="list">${I('x')}</button></div>
+    ${pane}<div class="kn-cost">${I('coins')}<span>${t('每个来源先预留 1 credit，按实际用量结算（抓网页、向量化、转写），没用完的退回；余额不够时停在那一步。', 'Each source reserves 1 credit up front and is billed at actual cost (fetching, embedding, transcription); the rest is refunded. Processing stops if your balance runs out.')}</span></div>
+    <p class="wz-tip">${I('term')} ${W.mcpTip} <a class="text-l" href="#mine-mcp">${W.mcpGo} ${I('arrow')}</a></p></section>`;
+}
+function knPreview(st, lang) {
+  const z = lang === 'zh', t = (a, b) => z ? a : b;
+  const kind = st === 'preview-site' ? 'site' : st === 'preview-audio' ? 'audio' : 'document';
+  const row = KN_ROWS[kind === 'site' ? 6 : kind === 'audio' ? 2 : 0];
+  const tabs = [[t('内容预览', 'Content'), 1], [t('检索片段', 'Chunks'), 0], [t('处理记录', 'Activity'), 0], ...(kind === 'site' ? [] : [[t('原文件', 'Original'), 0]])].map(([n, on], i) => `<button class="${(st === 'preview-file' ? i === 3 : on) ? 'on' : ''}">${n}</button>`).join('');
+  let body;
+  if (st === 'preview-file') body = `<div class="kn-pdf"><div class="pdf-bar">${I('file')} Russell-1967-notes.pdf · 1 / 18<span class="sp"></span><a class="text-l" href="#">${I('arrow')} ${t('下载原文件', 'Download original')}</a></div><div class="pdf-page"><b>Systematics and Morphology of American Mosasaurs</b><i></i><i></i><i class="s"></i><i></i><i></i><i class="s"></i><i></i><i class="s"></i></div></div>`;
+  else if (kind === 'site') body = `<div class="kn-site"><div class="kn-dir"><label class="srch">${I('search')}<span class="sr">${t('查找页面', 'Find a page')}</span><input type="search" name="kndir" placeholder="${t('查找页面或路径…', 'Find a page or path…')}"></label><p class="fine">${t('32 / 46 个页面 · 还在抓', '32 of 46 pages · still fetching')}</p>${['/niobrara/', '/niobrara/tylosaurus', '/niobrara/platecarpus', '/niobrara/elasmosaurus', '/niobrara/fieldwork-1870s', '/niobrara/stratigraphy'].map((p, i) => `<button class="${i === 1 ? 'on' : ''}">${p}</button>`).join('')}<div class="pgr"><button class="ib-sm" disabled aria-label="${t('上一页', 'Previous')}">${I('back')}</button><span>1 / 2</span><button class="ib-sm" aria-label="${t('下一页', 'Next')}">${I('arrow')}</button></div></div>
+      <article class="kn-doc"><p class="u">biodiversity.ku.edu/niobrara/tylosaurus</p><h3>Tylosaurus proriger</h3><p>${t('海王龙是尼奥布拉拉组最大的沧龙之一，体长可达 13 米。它的吻部前端延长成一段没有牙齿的骨质结构……', 'Tylosaurus is among the largest mosasaurs in the Niobrara, reaching about 13 m. The front of its snout extends into a toothless bony rostrum…')}</p><p>${t('标本 KUVP 5033 保存了完整的头骨和部分胃容物，包括一只蛇颈龙的骨骼。', 'Specimen KUVP 5033 preserves a complete skull and stomach contents, including plesiosaur bones.')}</p></article></div>`;
+  else if (kind === 'audio') body = `<div class="kn-audio"><div class="player"><button class="ib-sm" aria-label="${t('播放', 'Play')}">${I('play')}</button><div class="bar"><i style="width:34%"></i></div><span>6:21 / 18:42</span></div><p class="fine">${t('时间戳转写 · 点时间跳到那一段', 'Timestamped transcript · click a time to jump')}</p>${[['5:48', t('今天讲沧龙。先说它们是怎么回到海里的……', 'Today: mosasaurs. First, how they went back to the sea…')], ['6:21', t('海王龙的吻部前端没有牙齿，有人认为是用来撞击猎物的。', 'Tylosaurus has a toothless snout tip; some think it rammed prey.')], ['7:02', t('但这一点还有争议，下面看两种解释。', 'That is still debated; here are two readings.')]].map(([tm, x], i) => `<p class="seg ${i === 1 ? 'on' : ''}"><button class="text-l">${tm}</button><span>${x}</span></p>`).join('')}</div>`;
+  else body = `<div class="kn-find"><label class="srch">${I('search')}<span class="sr">${t('在内容中查找', 'Find in content')}</span><input type="search" name="knfind" value="Tylosaurus"></label><span class="fine">${t('6 处', '6 matches')}</span><button class="ib-sm" aria-label="${t('下一处', 'Next match')}">${I('arrow')}</button></div>
+      <article class="kn-doc"><p class="u">${t('解析正文 · PDF', 'Parsed text · PDF')}</p><h3>${t('一、沧龙科的分类', '1. Classifying the Mosasauridae')}</h3><p>${t('Russell（1967）把北美的沧龙分成三个亚科：沧龙亚科、扁掌龙亚科和', 'Russell (1967) split North American mosasaurs into three subfamilies: Mosasaurinae, Plioplatecarpinae and')} <mark>Tylosaurinae</mark>${t('。其中 ', '. In ')}<mark>Tylosaurus</mark>${t(' 的前上颌骨前端延长、没有牙齿……', ' the premaxilla extends forward without teeth…')}</p><p>${t('这个分法后来被修订过，但三个亚科的名字一直沿用。', 'The scheme has since been revised, but the three subfamily names remain in use.')}</p></article>`;
+  const det = `<aside class="kn-det"><h3>${t('来源详情', 'Details')}</h3>${kind === 'site' ? `<span class="badge info"><span class="spin" aria-hidden="true"></span>${t('处理中 · 32 / 46 页', 'Processing · 32 of 46 pages')}</span>` : `<span class="badge ok">${I('check')} ${t('已就绪', 'Ready')}</span>`}
+    <label class="sw on"><input type="checkbox" name="knuse" checked aria-label="${t('参与回答', 'Used for answers')}"><i></i><span>${t('参与 Ree 回答 · 就绪后可被引用', 'Used for answers · citable once ready')}</span></label>
+    <dl class="kv wide">${(kind === 'site' ? [[t('类型', 'Kind'), t('整站', 'Website')], [t('来源地址', 'Source'), 'biodiversity.ku.edu/niobrara/'], [t('页面', 'Pages'), '32 / 46'], [t('添加', 'Added'), t('今天 15:31', 'today 15:31')]] : kind === 'audio' ? [[t('类型', 'Kind'), t('音频', 'Audio')], [t('原文件名', 'File'), 'lecture-0315.m4a'], [t('大小', 'Size'), '18.2 MB · 18:42'], [t('添加', 'Added'), t('11 月 26 日', '26 Nov')]] : [[t('文件夹', 'Folder'), KN_FOLDERS[lang][1]], [t('类型', 'Kind'), t('文档', 'Document')], [t('原文件名', 'File'), 'Russell-1967-notes.pdf'], [t('大小', 'Size'), '2.4 MB'], [t('保存文字', 'Text'), t('42,310 字', '42,310 chars')], [t('检索片段', 'Chunks'), '41'], [t('添加', 'Added'), t('11 月 22 日 · 你上传的', '22 Nov · uploaded by you')], [t('最近更新', 'Updated'), t('今天 14:20', 'today 14:20')]]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>
+    <div class="kn-acts">${[['share', t('复制预览链接', 'Copy preview link')], ...(kind === 'site' ? [] : [['arrow', t('下载原文件', 'Download original')]]), ['file', t('下载解析文字', 'Download parsed text')], ['book', t('移动到文件夹', 'Move to folder')], ['pen', t('修改名称', 'Rename')], ['refresh', t('重新处理 · 预留 1 credit', 'Reprocess · reserves 1 credit')], ['trash', t('移到回收站', 'Move to trash')]].map(([ic, n]) => `<button class="ic-t" ${ic === 'refresh' ? 'data-go="know" data-state="reprocess"' : ic === 'trash' ? 'data-go="know" data-state="delete"' : `data-act="toast" data-msg="${t('原型', 'Prototype')}: ${n}"`}>${I(ic)} ${n}</button>`).join('')}</div>
+    <p class="fine">${t('知识正文只有你能看；公开页只显示来源数量和类型。', 'Only you can read the content; the public page shows only counts and kinds.')}</p></aside>`;
+  return `<div class="kn-pv"><div class="kn-pv-h"><a class="text-l" href="#know-list">${I('back')} ${t('知识库', 'Knowledge')}</a><span class="sp"></span><span class="fine">${kind === 'site' ? 7 : kind === 'audio' ? 3 : 1} / 14</span><button class="ib-sm" aria-label="${t('上一个', 'Previous')}">${I('back')}</button><button class="ib-sm" aria-label="${t('下一个', 'Next')}">${I('arrow')}</button></div>
+    <h1 class="kn-h1"><span class="fi">${I(row[1])}</span>${esc(z ? row[3] : row[4])}</h1><div class="kn-pv-g"><div class="kn-main"><div class="adm-tabs kn-tabs" role="tablist">${tabs}</div>${body}</div>${det}</div></div>`;
+}
+function knDlg(st, lang) {
+  const z = lang === 'zh', t = (a, b) => z ? a : b, del = st === 'delete';
+  const names = [KN_ROWS[0], KN_ROWS[5], KN_ROWS[8]].map(r => z ? r[3] : r[4]);
+  return `<div class="dlg-shade" data-act="kndlg-bg"><div class="dlg sm" role="dialog" aria-modal="true" aria-labelledby="kn-d">
+    <div class="dlg-h"><span class="cc-ic" style="${del ? 'background:var(--err-bg);color:var(--err-tx)' : ''}">${I(del ? 'trash' : 'refresh')}</span><div><h2 id="kn-d">${del ? t('把 3 个来源移到回收站？', 'Move 3 sources to trash?') : t('重新处理 3 个来源？', 'Reprocess 3 sources?')}</h2><p>${del ? t('30 天内可以在回收站恢复；之后连同检索片段永久清除。已经花的处理费不退。', 'You can restore them from trash within 30 days; after that they are purged with their chunks. Processing already paid isn’t refunded.') : t('重新抓取或解析，成功后替换原来的检索片段。', 'Fetch or parse again; old chunks are replaced on success.')}</p></div><button class="fav" aria-label="${t('关闭', 'Close')}" data-go="know" data-state="batch">${I('x')}</button></div>
+    <div class="dlg-b"><ul class="kn-names">${names.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+      ${del ? `<div class="note n-info">${I('trophy')}<span>${t('这个 Ree 在参加悬赏。移走的来源不参与之后的盲测；正在跑的那次照用开始时的快照。', 'This Ree is in a bounty. Removed sources won’t be in later runs; a run already going keeps its snapshot.')}</span></div>` : `<div class="kn-cost">${I('coins')}<span>${t('本次预留 3 credits（每个 1），按实际用量结算，没用完的退回。', 'Reserves 3 credits now (1 each), billed at actual cost; the rest is refunded.')}</span></div>`}</div>
+    <div class="dlg-f"><span class="sp"></span><button class="bt2" data-go="know" data-state="batch">${t('取消', 'Cancel')}</button>${del ? `<button class="bt-err solid" data-go="know" data-state="trash">${I('trash')} ${t('移到回收站', 'Move to trash')}</button>` : `<button class="bt1" data-go="know" data-state="list">${I('refresh')} ${t('确认并处理', 'Confirm and process')}</button>`}</div></div></div>`;
+}
+function knowPage(st, lang = ui.lang) {
+  const L = T[lang], z = lang === 'zh', en = !z, t = (a, b) => z ? a : b;
+  const pv = st.startsWith('preview');
+  let inner;
+  if (pv) inner = knPreview(st, lang);
+  else {
+    const empty = st === 'empty', trash = st === 'trash', failed = st === 'failed', batch = st === 'batch' || st === 'delete' || st === 'reprocess';
+    const head = `<div class="mr-head"><div class="t"><h1>${t('知识库', 'Knowledge')} <span class="kn-cnt">${empty ? 0 : 14}</span></h1><p>${t('只有已就绪、并且参与回答的知识会被 Ree 用来回答。', 'Only ready knowledge that is switched on is used in answers.')}</p></div><div class="mr-acts"><button class="bt1 sm" data-go="know" data-state="add">${I('plus')} ${t('加资料', 'Add knowledge')}</button></div></div>`;
+    const bounty = empty ? '' : `<div class="note n-info kn-bt">${I('trophy')}<span>${t('这个 Ree 在参加悬赏「白垩纪海洋爬行动物」。每次盲测开始时给知识拍快照：现在加或改的知识，下一次盲测才算，正在跑的那次不受影响。', 'This Ree is in the bounty “Cretaceous marine reptiles”. Each run snapshots the knowledge when it starts: what you add or change now counts from the next run, not one already going.')} <a class="text-l" href="#bounty-cooldown">${t('看悬赏', 'View bounty')} ${I('arrow')}</a></span></div>`;
+    const add = st === 'add' || st === 'add-site' ? knAdd(st, lang) : '';
+    const counts = [[t('全部', 'All'), 14], [t('已就绪', 'Ready'), 11], [t('处理中', 'Processing'), 1], [t('失败', 'Failed'), 1], [t('已暂停', 'Paused'), 1]];
+    const on = trash ? -1 : failed ? 3 : 0;
+    const tabs = `<div class="kn-tabs2"><div class="cats" role="tablist" aria-label="${t('状态', 'Status')}">${counts.map(([n, c], i) => `<button role="tab" class="catc ${i === on ? 'on' : ''}" aria-selected="${i === on}" data-go="know" data-state="${i === 3 ? 'failed' : 'list'}">${n} <span class="n">${c}</span></button>`).join('')}</div><button class="catc ${trash ? 'on' : ''}" data-go="know" data-state="trash">${I('trash')} ${t('回收站', 'Trash')} <span class="n">2</span></button></div>`;
+    const folders = `<nav class="kn-fold" aria-label="${t('文件夹', 'Folders')}"><p class="sub-h">${t('文件夹', 'Folders')}</p>${[[t('全部知识', 'All sources'), 14], [KN_FOLDERS[lang][0], 5], [KN_FOLDERS[lang][1], 3], [KN_FOLDERS[lang][2], 6]].map(([n, c], i) => `<button class="${i === 0 ? 'on' : ''}">${I(i === 0 ? 'grid' : 'book')} <span>${n}</span><small>${c}</small></button>`).join('')}<button class="kn-newf">${I('plus')} ${t('新建文件夹', 'New folder')}</button></nav>`;
+    const filters = `<div class="kn-fil"><label class="srch">${I('search')}<span class="sr">${t('搜索', 'Search')}</span><input type="search" name="knq" placeholder="${t('搜索名称、链接或正文', 'Search names, links or text')}"></label><label class="sortp">${t('类型', 'Kind')}<select name="knkind" aria-label="${t('类型', 'Kind')}"><option>${t('全部', 'All')}</option>${Object.values(KN_KIND[lang]).map(k => `<option>${k}</option>`).join('')}</select>${I('chevd')}</label><label class="sortp">${t('排序', 'Sort')}<select name="knsort" aria-label="${t('排序', 'Sort')}"><option>${t('最近更新', 'Recently updated')}</option><option>${t('最早添加', 'Oldest first')}</option><option>${t('名称', 'Name')}</option></select>${I('chevd')}</label></div>`;
+    const selbar = batch ? `<div class="kn-sel on"><b>${t('已选 3 个', '3 selected')}</b><button class="text-l" data-go="know" data-state="list">${t('清空', 'Clear')}</button><span class="sp"></span>${[['book', t('移动到…', 'Move to…'), ''], ['refresh', t('重新处理', 'Reprocess'), 'reprocess'], ['stop', t('暂停回答', 'Pause'), ''], ['play', t('恢复回答', 'Use for answers'), ''], ['trash', t('移到回收站', 'Move to trash'), 'delete']].map(([ic, n, s]) => `<button class="ic-t ${s === 'delete' ? 'err' : ''}" ${s ? `data-go="know" data-state="${s}"` : `data-act="toast" data-msg="${t('原型', 'Prototype')}: ${n}"`}>${I(ic)} ${n}</button>`).join('')}</div>`
+      : trash ? `<div class="kn-sel"><span>${t('回收站里的来源不参与回答，30 天后连同检索片段永久清除。', 'Sources in trash aren’t used in answers and are purged with their chunks after 30 days.')}</span></div>`
+      : `<div class="kn-sel"><span>${t('勾选来源可以批量管理；点标题看内容。', 'Tick sources to act on several; click a title to read it.')}</span><button class="text-l" data-go="know" data-state="batch">${I('check')} ${t('选择', 'Select')}</button></div>`;
+    let list;
+    if (empty) list = `<div class="empty"><div class="em-art" aria-hidden="true"><span class="dz-art">${I('upload')}</span></div><h2>${t('先加第一份知识', 'Add your first source')}</h2><p>${t('文档、音频、网页、整站、GitHub 或者一段文字都可以。', 'Documents, audio, web pages, a website, GitHub or a piece of text.')}</p><div class="row-wrap"><button class="bt1" data-go="know" data-state="add">${I('plus')} ${t('加资料', 'Add knowledge')}</button><a class="bt2" href="#mine-mcp">${I('term')} ${t('用 Claude / Codex 加', 'Add with Claude / Codex')}</a></div></div>`;
+    else if (trash) list = `<div class="kn-list">${[KN_ROWS[4], [...KN_ROWS[5].slice(0, 3), '古生物维基条目', 'Paleo wiki entry', 'paleo.fandom.com/wiki/Mosasaur', '2,010 字', '2,010 chars', 'ready', '', 0, 0]].map((r, i) => knRow(r, i, lang, { trash: 1 })).join('')}</div>`;
+    else {
+      const rows = KN_ROWS.map((r, i) => [r, i]).filter(([r]) => !failed || r[8] === 'failed');
+      const grp = g => rows.filter(([r]) => r[0] === g);
+      const up = grp('up'), web = grp('web');
+      list = `${up.length ? `<div class="kn-grp"><div class="sg upl">${I('upload')} <b>${t('你上传的', 'You uploaded')} · ${failed ? up.length : 5}</b><span>${t('由你确认有权使用 · 包括 MCP 替你上传的', 'You confirm you may use them · includes uploads made over MCP')}</span></div><div class="kn-list">${up.map(([r, i]) => knRow(r, i, lang, { sel: batch })).join('')}</div></div>` : ''}
+        ${web.length ? `<div class="kn-grp"><div class="sg">${I('globe')} <b>${t('网上抓的', 'From the web')} · 9</b><span>${t('发布前按来源策略检查', 'Checked against the source policy before publishing')}</span></div><div class="kn-list">${web.map(([r, i]) => knRow(r, i, lang, { sel: batch })).join('')}<div class="srow more">${t('还有 5 个网页 · 在「博物馆和大学」里', '5 more pages · in “Museums and universities”')}</div></div></div>` : ''}
+        <div class="kn-pg"><span class="fine">${failed ? t('第 1–1 项，共 1 项', '1–1 of 1') : t('第 1–14 项，共 14 项', '1–14 of 14')}</span><label class="sortp">${t('每页', 'Per page')}<select name="knpp" aria-label="${t('每页', 'Per page')}"><option>20</option><option>50</option><option>100</option></select>${I('chevd')}</label></div>`;
+    }
+    inner = `${head}${bounty}${add}${empty ? list : `<div class="kn-g">${folders}<div class="kn-c">${tabs}${filters}${selbar}${list}</div></div>`}<p class="fine kn-foot">${t('知识正文只有你能看；公开页只显示来源标题、数量和类型。整站和仓库的子页面、文件可以在预览里继续找。', 'Only you can read the content; the public page shows source titles, counts and kinds. Pages and files inside websites and repos can be browsed in the preview.')}</p>`;
+  }
+  const dlg = st === 'delete' || st === 'reprocess' ? knDlg(st, lang) : '';
+  return `<section class="dA ex mr kn ${en ? 'en' : ''}" lang="${en ? 'en' : 'zh-CN'}"><div class="ex-bg" aria-hidden="true"></div>${topBar('a', L, true, langMenu(lang), 'mine')}<div class="ex-in">${reeMgmtHead('list', lang)}${inner}</div><div class="h-foot"><span>${L.privacy}</span><span>${L.terms}</span></div>${dlg}</section>`;
+}
+
+/* -------- Ree settings and stats: /rees/[id]/settings, /rees/[id]/statistics (zh / en) -------- */
+const RS_STATES = [['edit', '设置'], ['edit-err', '保存出错'], ['cover', '裁剪封面'], ['won', '拿过悬赏奖励的 Ree'], ['won-private', '拿过奖励 · 转私有警告'], ['delete', '删除确认'], ['moderated', '已下架'], ['stats', '统计 · 全部时间'], ['stats-week', '统计 · 本周 · 收入'], ['stats-empty', '统计 · 没有记录']];
+function rsSettings(st, lang) {
+  const z = lang === 'zh', t = (a, b) => z ? a : b, X = XT[lang];
+  const won = st === 'won' || st === 'won-private', mod = st === 'moderated';
+  const name = won ? t('海洋爬行动物笔记', 'Marine Reptile Notes') : t('海洋爬行动物笔记', 'Marine Reptile Notes');
+  const sec = (id, h, body) => `<section class="rs-sec" aria-labelledby="${id}"><h2 id="${id}">${h}</h2>${body}</section>`;
+  const err = st === 'edit-err' ? `<div class="note n-err" role="alert">${I('x')}<span>${t('查询费应为 0–10,000 的整数。', 'The creator fee must be a whole number from 0 to 10,000.')}</span></div>` : '';
+  const ident = sec('rs-a', t('基本资料', 'Identity'), `<div class="media"><div class="fld"><span class="lb">${t('头像', 'Avatar')}</span><div class="av-up">${avatar('a', '海洋', 1)}<div class="row-wrap"><button class="bt2 sm">${I('image')} ${t('更换', 'Change')}</button><button class="ic-t">${t('用默认', 'Use default')}</button></div><div class="swatch" role="radiogroup" aria-label="${t('默认头像颜色', 'Default avatar colour')}">${['#8b6cff', '#c9b6ff', '#e7c995', '#9ccfa9', '#f3a7b9', '#9aa3b8'].map((c, i) => `<button role="radio" aria-checked="${i === 0}" aria-label="${t('颜色', 'Colour')} ${i + 1}" style="background:${c}" class="${i === 0 ? 'on' : ''}"></button>`).join('')}</div></div></div>
+      <div class="fld"><span class="lb">${t('封面', 'Cover')} <small>16:9</small></span><div class="cov-up"><div class="cv">${cover('sd', '海洋', 1, { noVideo: 1 })}</div><div class="row-wrap"><button class="bt2 sm" data-go="rset" data-state="cover">${I('image')} ${t('更换封面', 'Change cover')}</button><button class="ic-t">${I('trash')} ${t('移除封面', 'Remove cover')}</button></div><span class="hn">${t('JPG、PNG 或 WebP，最大 5 MB。裁成 16:9（1280 × 720）。封面和头像随设置一起保存。', 'JPG, PNG or WebP, up to 5 MB, cropped to 16:9 (1280 × 720). Cover and avatar are saved with your settings.')}</span></div></div></div>
+    <div class="fld"><label for="rs-name">${t('名字', 'Name')} <small>15 / 40</small></label><input autocomplete="off" class="inp" id="rs-name" name="rsname" value="${esc(name)}"></div>
+    <div class="fld"><label for="rs-intro">${t('一句话介绍', 'One-line intro')} <small>58 / 240</small></label><textarea class="inp" id="rs-intro" name="rsintro" rows="2">${t('讲白垩纪的沧龙、蛇颈龙和鱼龙：分类、演化和灭绝，每句都带论文或博物馆出处。', 'Cretaceous mosasaurs, plesiosaurs and ichthyosaurs: classification, evolution and extinction, each answer sourced from papers or museums.')}</textarea></div>`);
+  const tags = t(['古生物', '沧龙', '中生代'], ['paleontology', 'mosasaurs', 'Mesozoic']);
+  const persona = sec('rs-b', t('知识与个性', 'Knowledge and personality'), `<div class="adm-2 rs2"><div class="fld"><label for="rs-cat">${t('主分类', 'Category')}</label><select class="inp" id="rs-cat" name="rscat">${X.cats.filter(c => c[0] !== 'all').map(([k, n]) => `<option ${k === 'learning' ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+      <div class="fld"><span class="lb">${t('细分标签', 'Tags')} <small>3 / 3</small></span><div class="tagin">${tags.map(x => `<span class="tg">${x} ${I('x')}</span>`).join('')}<input autocomplete="off" name="rstag" placeholder="${t('最多 3 个', 'Up to 3')}" aria-label="${t('加标签', 'Add a tag')}" disabled></div></div></div>
+    <div class="fld"><label for="rs-persona">${t('回答方式与人设', 'Answer style and persona')} <small>86 / 4,000</small></label><textarea class="inp" id="rs-persona" name="rspersona" rows="3">${t('像博物馆讲解员一样回答：先给结论，再说证据和出处；不确定的地方直说不确定。', 'Answer like a museum guide: the conclusion first, then the evidence and its source; say so when something is uncertain.')}</textarea><span class="hn">${t('不管怎么写，Ree 都只根据已启用的知识回答。', 'Whatever you write here, the Ree answers only from enabled knowledge.')}</span></div>
+    <div class="fld"><label for="rs-q">${t('示例问题', 'Sample questions')} <small>${t('一行一个，最多 3 个', 'one per line, up to 3')}</small></label><textarea class="inp" id="rs-q" name="rsq" rows="3">${t('海王龙和沧龙属怎么区分？\n鱼龙是胎生的吗？\n蛇颈龙的脖子能抬起来吗？', 'How do you tell Tylosaurus from Mosasaurus?\nDid ichthyosaurs give live birth?\nCould plesiosaurs raise their necks?')}</textarea></div>`);
+  const fee = st === 'edit-err' ? '12,000' : (won ? '0' : '10');
+  const visNote = won ? `<div class="note n-warn">${I('trophy')}<span>${t('这个 Ree 拿了悬赏「白垩纪海洋爬行动物」的奖励，要保持公开到 2027 年 2 月 28 日。提前转私有或删除不追回奖励，但你以后不能再参加悬赏。', 'This Ree won the “Cretaceous marine reptiles” bounty and must stay public until 28 Feb 2027. Making it private or deleting it sooner won’t claw back the reward, but you can’t enter bounties again.')}</span></div>`
+    : mod ? `<div class="note n-err">${I('shield')}<span>${t('此 Ree 已下架，需等待管理员恢复公开。', 'This Ree was taken down; an admin has to restore it before it can be public.')}</span></div>`
+    : `<div class="note n-info">${I('trophy')}<span>${t('它在参加悬赏；要拿奖励得先公开并发布。', 'It’s in a bounty; to collect the reward it must be public and published.')}</span></div>`;
+  const pub = sec('rs-c', t('发布与定价', 'Publishing and pricing'), `<div class="pick" role="radiogroup" aria-label="${t('谁能看', 'Visibility')}">${[['lock', t('仅自己', 'Private'), t('准备好之前，先留在你自己这里。', 'Keep it to yourself until you’re ready.')], ['globe', t('公开', 'Public'), t('发布后出现在 Explore，所有人都能问。', 'After publishing it shows in Explore and anyone can ask it.')]].map(([ic, n, d], i) => { const on = won ? i === 1 : i === 0; return `<label class="pk ${on ? 'on' : ''} ${mod && i === 1 ? 'off' : ''}"><input type="radio" name="rsvis" ${on ? 'checked' : ''} ${mod && i === 1 ? 'disabled' : ''} ${won && i === 0 ? 'data-go="rset" data-state="won-private"' : ''}><span><b>${I(ic)} ${n}</b><small>${d}</small></span></label>`; }).join('')}</div>${visNote}
+    ${won ? `<div class="rs-pubrow"><span class="badge ok">${I('globe')} ${t('已发布', 'Published')}</span><span class="fine">${t('11 月 30 日发布', 'published 30 Nov')}</span><span class="sp"></span><button class="ic-t" data-go="rset" data-state="won-private">${I('stop')} ${t('暂停发布', 'Unpublish')}</button></div>` : ''}
+    <div class="fld"><label for="rs-fee">${t('查询费', 'Creator fee')} <small>${t('credits / 次成功回答', 'credits per answered question')}</small></label><span class="fee"><input autocomplete="off" class="mini-in ${st === 'edit-err' ? 'bad' : ''}" id="rs-fee" name="rsfee" value="${fee}" inputmode="numeric"> ${t('0 到 10,000', '0 to 10,000')}</span><span class="hn">${t('查询费全部给你。别人每问一次付 20 基本费 + 查询费；你自己问只付 20；没回答不收费。', 'The whole creator fee goes to you. Others pay the 20-credit base fee plus your fee per answer; asking it yourself costs only 20; no answer, no charge.')}</span></div>
+    <label class="ck"><input type="checkbox" name="rsqa"><span>${t('在 Ree 页显示过往的公开问答', 'Show past public Q&A on the Ree page')}<small>${t('旧功能，默认关闭。', 'Legacy, off by default.')}</small></span></label>
+    <label class="ck"><input type="checkbox" name="rsposts" checked><span>${t('回答相关的公开帖子', 'Answer related public posts')}<small>${t('免费 Ree 默认打开，设了查询费的默认关闭。', 'On by default for free Rees, off for paid ones.')}</small></span></label>`);
+  const share = sec('rs-d', t('分享页', 'Share page'), `<div class="fld"><span class="lb">${t('样式', 'Style')}</span><div class="vis"><button class="on">${t('通用', 'Default')}</button><button>${t('产品宣传', 'Product')}</button></div><span class="hn">${t('产品宣传样式多一张产品卡：名字、是什么、谁做的、网址、最多 4 个特点和 12 行规格。', 'The Product style adds a product sheet: name, what it is, maker, website, up to 4 features and 12 spec rows.')}</span></div>
+    <label class="ck"><input type="checkbox" name="rsvisitor" checked><span>${t('分享页允许免登录提问', 'Let visitors ask on the share page without signing in')}<small>${t('每个回答由你付 20 基本费，从余额里先预留。', 'You pay the 20-credit base fee per answer, held from your balance.')}</small></span></label>
+    <div class="adm-2 rs2"><label class="fld"><span class="lb">${t('每个访客每天', 'Per visitor per day')}</span><span class="fee"><input autocomplete="off" class="mini-in" name="rsvpd" value="3"> ${t('次（1–50）', 'questions (1–50)')}</span></label><label class="fld"><span class="lb">${t('每天总共', 'Daily total')}</span><span class="fee"><input autocomplete="off" class="mini-in" name="rsvcap" value="40"> ${t('次（可不填）', 'questions (optional)')}</span></label></div>
+    <p class="fine">${t('今天已有 6 个访客提问 · 每天最多花 800 credits', '6 visitor questions today · at most 800 credits a day')}</p>`);
+  const danger = sec('rs-e', t('危险区', 'Danger zone'), `<div class="dz-row"><div><b>${t('转让给别人', 'Transfer to someone else')}</b><small>${t('线上还没有这个功能（暂定）。', 'Not on the live site yet (proposed).')}</small></div><button class="bt2 sm" disabled>${t('转让…', 'Transfer…')}</button></div>
+    ${won ? `<div class="dz-row"><div><b>${t('暂停发布', 'Unpublish')}</b><small>${t('从 Explore 下架，只有你能问。', 'Leaves Explore; only you can ask it.')}</small></div><button class="bt2 sm" data-go="rset" data-state="won-private">${I('stop')} ${t('暂停发布', 'Unpublish')}</button></div>` : ''}
+    <div class="dz-row"><div><b>${t('删除这个 Ree', 'Delete this Ree')}</b><small>${t('要先确认。过去的回答还会显示它的名字。', 'Asks first. Past answers still show its name.')}</small></div><button class="bt-err sm" data-go="rset" data-state="delete">${I('trash')} ${t('删除…', 'Delete…')}</button></div>`);
+  const pend = `<section class="rs-card pend-s"><h3>${I('hand')} ${t('待你确认 · 2', 'Waiting for you · 2')}</h3>
+      <div class="pd-mini"><span class="cli">${I('term')} Codex</span><p>${t('把查询费设为每次 10 credits', 'Set the creator fee to 10 credits')}</p><div class="row-wrap"><button class="bt2 sm" data-act="toast" data-msg="${t('原型：查询费已改成 10', 'Prototype: fee set to 10')}">${I('check')} ${t('确认', 'Confirm')}</button><button class="ic-t">${t('拒绝', 'Decline')}</button></div></div>
+      <div class="pd-mini"><span class="cli">${I('term')} Claude Code</span><p>${t('设为公开并发布', 'Make public and publish')}</p><div class="row-wrap"><a class="bt1 sm" href="#mine-mcpcheck">${I('globe')} ${t('检查并发布', 'Review')}</a><button class="ic-t">${t('拒绝', 'Decline')}</button></div></div>
+      <a class="text-l" href="#notif-mcp">${I('activity')} ${t('MCP 活动', 'MCP activity')} ${I('arrow')}</a></section>`;
+  const bt = won ? `<section class="rs-card"><h3>${I('trophy')} ${t('悬赏', 'Bounty')}</h3><p><b>${t('白垩纪海洋爬行动物', 'Cretaceous marine reptiles')}</b></p><span class="badge ok">${I('check')} ${t('拿到奖励 20,000 · 11 月 30 日', 'Won 20,000 · 30 Nov')}</span><p class="fine">${t('要公开到 2027 年 2 月 28 日 · 还剩 88 天', 'Public until 28 Feb 2027 · 88 days to go')}</p><p class="fine">${t('拿过奖励的 Ree 不能再参加别的悬赏。', 'A Ree that has won can’t enter another bounty.')}</p></section>`
+    : `<section class="rs-card"><h3>${I('trophy')} ${t('悬赏', 'Bounty')}</h3><p><b>${t('白垩纪海洋爬行动物', 'Cretaceous marine reptiles')}</b></p><span class="badge err">${I('x')} ${t('没过关 6 / 8 · 还能跑 2 次', 'Failed 6/8 · 2 runs left')}</span><p class="fine">${t('21:11 后可以再试。每次盲测开始时拍知识快照。', 'Next run after 21:11. Each run snapshots the knowledge when it starts.')}</p><a class="text-l" href="#bounty-cooldown">${t('看悬赏', 'View bounty')} ${I('arrow')}</a></section>`;
+  const over = `<aside class="rs-side"><section class="rs-card rs-over"><div class="cv">${cover('sd', '海洋', 1, { noVideo: 1 })}</div><b>${esc(name)}</b><span class="tagx">${t('学习与知识', 'Learning')}</span><p class="fine">${t('讲白垩纪的沧龙、蛇颈龙和鱼龙……', 'Cretaceous mosasaurs, plesiosaurs and ichthyosaurs…')}</p><div class="kn-acts"><a class="ic-t" href="#know-list">${I('book')} ${t('知识来源 14', 'Knowledge sources 14')}</a><button class="ic-t">${I('msg')} ${t('试问', 'Try it')}</button>${won ? `<a class="ic-t" href="#ree-own">${I('globe')} ${t('看公开页', 'View public page')}</a>` : ''}</div></section>${won || mod ? '' : pend}${mod ? '' : bt}</aside>`;
+  const foot = `<div class="wz-foot"><small>${I('pen')} ${t('有 2 处没保存', '2 unsaved changes')}</small><span class="sp"></span><button class="bt2">${t('放弃修改', 'Discard')}</button><button class="bt1">${I('check')} ${t('保存', 'Save')}</button></div>`;
+  return `<div class="rs-g"><div class="rs-main">${err}${ident}${persona}${pub}${share}${danger}${foot}</div>${over}</div>`;
+}
+function rsStats(st, lang) {
+  const z = lang === 'zh', t = (a, b) => z ? a : b, empty = st === 'stats-empty', wk = st === 'stats-week';
+  const per = [t('全部时间', 'All time'), t('日', 'Day'), t('周', 'Week'), t('月', 'Month'), t('自定义', 'Custom')];
+  const pi = wk ? 2 : empty ? 1 : 0;
+  const cards = [[empty ? '0' : wk ? '96' : '1,214', wk ? t('本周成功回答', 'Answers this week') : t('成功回答', 'Answers'), t('没回答的不算', 'unanswered not counted')], [empty ? '0' : wk ? '41' : '388', t('留着的回答', 'Saved answers'), ''], ['12 / 14', t('已就绪的来源', 'Ready sources'), t('共 14 个', '14 in all')], [empty ? '0' : wk ? '960' : '12,140', wk ? t('本周查询收入', 'Fee income this week') : t('查询收入', 'Fee income'), 'credits']];
+  const bars = wk ? [12, 18, 9, 22, 14, 11, 10] : [40, 62, 55, 80, 96, 70, 120, 88, 110, 134, 102, 150];
+  const labels = wk ? t(['周一', '周二', '周三', '周四', '周五', '周六', '周日'], ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) : t(['1 月', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12 月'], ['Jan', '', '', 'Apr', '', '', 'Jul', '', '', 'Oct', '', 'Dec']);
+  const mx = Math.max(...bars);
+  const chart = empty ? `<div class="empty" style="padding:24px 8px"><h2 style="font-size:16px">${t('这段时间没有记录', 'No records in this period')}</h2><p>${t('换一个时间段看看。', 'Try another period.')}</p></div>`
+    : `<div class="rs-chart" role="img" aria-label="${t('用量趋势', 'Usage trend')}">${bars.map((v, i) => `<div class="b"><i style="height:${Math.round(v / mx * 100)}%" title="${v}"></i><small>${labels[i] || ''}</small></div>`).join('')}</div>`;
+  const topQ = t([['海王龙和沧龙属怎么区分？', 64], ['鱼龙是胎生的吗？', 51], ['沧龙是怎么灭绝的？', 38], ['蛇颈龙的脖子能抬起来吗？', 30]], [['How do you tell Tylosaurus from Mosasaurus?', 64], ['Did ichthyosaurs give live birth?', 51], ['How did mosasaurs go extinct?', 38], ['Could plesiosaurs raise their necks?', 30]]);
+  const topS = t([['Russell 1967 沧龙系统分类笔记.pdf', 212], ['Mosasaurs · Natural History Museum', 140], ['古生物讲座 0315.m4a', 96]], [['Russell 1967 mosasaur systematics notes.pdf', 212], ['Mosasaurs · Natural History Museum', 140], ['Paleontology lecture 0315.m4a', 96]]);
+  const rows = wk ? t([['+10 credits', 'Mia Chen 问了「沧龙是怎么灭绝的？」', '今天 14:02'], ['+10 credits', '一个公开帖子请它回答', '今天 11:40'], ['+10 credits', 'Dev Patel 私下问了一个问题', '昨天 21:15']], [['+10 credits', 'Mia Chen asked “How did mosasaurs go extinct?”', 'today 14:02'], ['+10 credits', 'Answered a public post', 'today 11:40'], ['+10 credits', 'Dev Patel asked privately', 'yesterday 21:15']])
+    : t([['海王龙和沧龙属怎么区分？', 'Russell 1967 · p.4', '今天 14:02'], ['鱼龙是胎生的吗？', '鱼龙胎生化石综述 · 第 2 节', '今天 11:40'], ['沧龙的牙齿能吃硬壳吗？', 'Mosasaurs · NHM', '昨天 21:15']], [['How do you tell Tylosaurus from Mosasaurus?', 'Russell 1967 · p.4', 'today 14:02'], ['Did ichthyosaurs give live birth?', 'Ichthyosaur review · §2', 'today 11:40'], ['Could mosasaurs crush shells?', 'Mosasaurs · NHM', 'yesterday 21:15']]);
+  const table = empty ? `<p class="fine" style="padding:10px 14px">${t('还没有成功回答。', 'No answers yet.')}</p>` : `<div class="adm-tbl"><div class="adm-r hd st3"><span>${wk ? t('收入记录', 'Income') : t('问题 / 回答', 'Question / answer')}</span><span>${wk ? t('金额', 'Amount') : t('引用的来源', 'Cited source')}</span><span>${t('时间', 'When')}</span></div>${rows.map(r => wk ? `<div class="adm-r st3"><span class="c-t" data-l="${t('收入记录', 'Income')}"><b>${r[1]}</b></span><span data-l="${t('金额', 'Amount')}" class="okc"><b>${r[0]}</b></span><span data-l="${t('时间', 'When')}">${r[2]}</span></div>` : `<div class="adm-r st3"><span class="c-t" data-l="${t('问题', 'Question')}"><b>${r[0]}</b><small><button class="text-l">${t('看回答', 'Show answer')}</button></small></span><span data-l="${t('引用的来源', 'Cited source')}">${r[1]}</span><span data-l="${t('时间', 'When')}">${r[2]}</span></div>`).join('')}</div><div class="kn-pg"><span class="fine">${t('第 1–20 项，共 1,214 项', '1–20 of 1,214')}</span><label class="sortp">${t('每页', 'Per page')}<select name="rspp" aria-label="${t('每页', 'Per page')}"><option>20</option><option>50</option><option>100</option></select>${I('chevd')}</label></div>`;
+  return `<div class="rs-stats"><div class="mr-head"><div class="t"><h1>${t('使用统计', 'Usage statistics')}</h1><p>${t('只有你能看到。官方账号不显示收入。', 'Only you can see this. Official accounts don’t see income.')}</p></div></div>
+    <div class="rs-per"><div class="cats" role="tablist" aria-label="${t('时间', 'Period')}">${per.map((p, i) => `<button role="tab" class="catc ${i === pi ? 'on' : ''}" aria-selected="${i === pi}" data-go="rset" data-state="${i === 2 ? 'stats-week' : i === 1 ? 'stats-empty' : 'stats'}">${p}</button>`).join('')}</div><span class="fine">${wk ? t('11 月 24 日–30 日 · ', '24–30 Nov · ') : empty ? t('今天 · ', 'Today · ') : ''}${t('UTC+8 · 周一为每周起点', 'UTC+8 · weeks start Monday')}</span></div>
+    <div class="rp-stats">${cards.map(([v, l, s]) => `<a class="rs" href="#"><b>${v}</b><span>${l}${s ? ` · ${s}` : ''}</span></a>`).join('')}</div>
+    <section class="rs-sec"><h2>${wk ? t('收入趋势', 'Income trend') : t('用量趋势', 'Usage trend')} <small>${empty ? '' : wk ? '960 credits' : t('1,214 次', '1,214 answers')}</small></h2>${chart}<p class="fine">${t('成功回答指有出处、计了费的回答；收入是别人付给你的查询费。', 'An answer counts when it has sources and was charged; income is the creator fee others paid you.')}</p></section>
+    ${empty ? '' : `<div class="grid2 rs-tops"><section class="rs-sec"><h2>${t('问得最多的问题', 'Most-asked questions')} <span class="tbd-tag">${t('暂定', 'Proposed')}</span></h2><ol class="rs-top">${topQ.map(([q, n]) => `<li><span>${q}</span><b>${n}</b></li>`).join('')}</ol></section><section class="rs-sec"><h2>${t('被引用最多的来源', 'Most-cited sources')} <span class="tbd-tag">${t('暂定', 'Proposed')}</span></h2><ol class="rs-top">${topS.map(([q, n]) => `<li><span>${q}</span><b>${n}</b></li>`).join('')}</ol></section></div>`}
+    <section class="rs-sec"><div class="rs-th"><h2>${t('明细', 'Details')}</h2><span class="sp"></span><label class="srch">${I('search')}<span class="sr">${t('搜索', 'Search')}</span><input type="search" name="rsq2" placeholder="${t('搜索问题', 'Search questions')}"></label><label class="sortp">${t('看', 'View')}<select name="rsview" aria-label="${t('看', 'View')}"><option ${wk ? '' : 'selected'}>${t('成功回答', 'Answers')}</option><option ${wk ? 'selected' : ''}>${t('查询费收入', 'Fee income')}</option></select>${I('chevd')}</label></div>${table}</section>
+    ${empty ? '' : `<div class="grid2"><section class="rs-sec"><h2>${t('引用核对', 'Citation checks')}</h2><div class="rp-stats two">${[['212', t('核对过的回答', 'Answers checked')], ['3%', t('引用不支持', 'Not supported')], ['9%', t('部分支持', 'Partly supported')], ['1%', t('没有引用', 'No citation')]].map(([v, l]) => `<div class="rs"><b>${v}</b><span>${l}</span></div>`).join('')}</div></section><section class="rs-sec"><h2>${t('分享页', 'Share page')}</h2><div class="rp-stats two">${[['2,340', t('访问', 'Visits')], ['1,102', t('访客', 'Visitors')], ['186', t('提问', 'Questions')], ['16.9%', t('转化', 'Conversion')]].map(([v, l]) => `<div class="rs"><b>${v}</b><span>${l}</span></div>`).join('')}</div></section></div>`}</div>`;
+}
+function rsDlg(st, lang) {
+  const z = lang === 'zh', t = (a, b) => z ? a : b;
+  if (st === 'won-private') return keepPubDlg(lang).replace(/data-go="mine" data-state="list"/g, 'data-go="rset" data-state="won"').replace('data-act="dlgclose-bg"', 'data-act="rsdlg-bg"');
+  if (st === 'cover') return `<div class="dlg-shade" data-act="rsdlg-bg"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="rs-c"><div class="dlg-h"><span class="cc-ic">${I('image')}</span><div><h2 id="rs-c">${t('裁剪封面', 'Crop cover image')}</h2><p>${t('拖动或用方向键移动，缩放 1–3 倍。导出 1280 × 720。', 'Drag or use arrow keys to move; zoom 1–3×. Exports 1280 × 720.')}</p></div><button class="fav" aria-label="${t('关闭', 'Close')}" data-go="rset" data-state="edit">${I('x')}</button></div>
+    <div class="dlg-b"><div class="crop"><div class="crop-img">${cover('sd', '海洋', 1, { noVideo: 1 })}</div><div class="crop-box" aria-hidden="true"></div></div><label class="fld"><span class="lb">${t('缩放', 'Zoom')} <small>140%</small></span><input type="range" name="rszoom" min="100" max="300" value="140"></label></div>
+    <div class="dlg-f"><span class="sp"></span><button class="bt2" data-go="rset" data-state="edit">${t('取消', 'Cancel')}</button><button class="bt1" data-go="rset" data-state="edit">${t('用这个封面', 'Use this cover')}</button></div></div></div>`;
+  return `<div class="dlg-shade" data-act="rsdlg-bg"><div class="dlg sm" role="dialog" aria-modal="true" aria-labelledby="rs-d"><div class="dlg-h"><span class="cc-ic" style="background:var(--err-bg);color:var(--err-tx)">${I('trash')}</span><div><h2 id="rs-d">${t('删除「海洋爬行动物笔记」？', 'Delete “Marine Reptile Notes”?')}</h2><p>${t('它会从我的 Ree 里消失，知识不再参与回答；过去的回答还会显示它的名字。', 'It leaves My Rees and its knowledge stops answering; past answers still show its name.')}</p></div><button class="fav" aria-label="${t('关闭', 'Close')}" data-go="rset" data-state="edit">${I('x')}</button></div>
+    <div class="dlg-b"><div class="note n-info">${I('trophy')}<span>${t('它在参加悬赏「白垩纪海洋爬行动物」。删除后这次参加作废，已扣的盲测费不退。', 'It’s in the “Cretaceous marine reptiles” bounty. Deleting it withdraws the entry; run fees already paid aren’t refunded.')}</span></div><label class="fld"><span class="lb">${t('输入名字确认', 'Type the name to confirm')}</span><input autocomplete="off" class="inp" name="rsdel" placeholder="${t('海洋爬行动物笔记', 'Marine Reptile Notes')}"></label></div>
+    <div class="dlg-f"><span class="sp"></span><button class="bt2" data-go="rset" data-state="edit">${t('取消', 'Cancel')}</button><button class="bt-err solid" disabled>${I('trash')} ${t('删除', 'Delete')}</button></div></div></div>`;
+}
+function rsetPage(st, lang = ui.lang) {
+  const L = T[lang], en = lang === 'en';
+  const stats = st.startsWith('stats');
+  const body = stats ? rsStats(st, lang) : rsSettings(st, lang);
+  const dlg = ['cover', 'won-private', 'delete'].includes(st) ? rsDlg(st, lang) : '';
+  return `<section class="dA ex mr rset ${en ? 'en' : ''}" lang="${en ? 'en' : 'zh-CN'}"><div class="ex-bg" aria-hidden="true"></div>${topBar('a', L, true, langMenu(lang), 'mine')}<div class="ex-in">${reeMgmtHead(stats ? 'rset:stats' : 'rset:edit', lang, st === 'won' || st === 'won-private' ? 'won' : st === 'moderated' ? 'mod' : '')}${body}</div><div class="h-foot"><span>${L.privacy}</span><span>${L.terms}</span></div>${dlg}</section>`;
+}
+
+/* -------- Notifications and MCP activity: /notifications, /notifications/mcp (zh / en). Since 11-29 there is no internal agent, so 「Agent 活动」 is 「MCP 活动」. -------- */
+const NT_STATES = [['all', '全部通知 · 有未读'], ['read', '全部已读'], ['bounty', '只看悬赏'], ['empty', '暂无通知'], ['pending', '待你确认'], ['mcp', 'MCP 活动'], ['mcp-undo', 'MCP · 撤销确认'], ['mcp-empty', 'MCP · 还没有连接']];
+// unread, group, icon, zh, en, reason zh/en, time zh/en, links [[zh, en, href]]
+const NOTES = [
+  [1, 'bounty', 'trophy', '「海洋爬行动物笔记」的盲测过关了：8 / 8。公开并发布后进审核。', 'Marine Reptile Notes passed the blind test: 8 of 8. Make it public to go to review.', '', '', '10 分钟前', '10 min ago', [['公开才能领奖', 'Make public to collect', '#bounty-pass']]],
+  [1, 'mcp', 'hand', 'Claude Code 请求发布「HDB 组屋转售指南」并设为公开，等你确认。', 'Claude Code asked to publish “HDB Resale Flat Guide” and make it public. Waiting for you.', '', '', '12 分钟前', '12 min ago', [['检查并发布', 'Review', '#mine-mcpcheck']]],
+  [1, 'posts', 'msg', '你的帖子「沧龙是怎么灭绝的？」有 3 个 Ree 回答了', '3 Rees answered your post “How did mosasaurs go extinct?”', '', '', '1 小时前', '1 h ago', [['查看帖子', 'View post', '#qa-mine']]],
+  [1, 'posts', 'coins', '2 个 Ree 可以回答你的帖子「霸王龙咬合力有多大？」，等你确认', '2 Rees can answer your post “How strong was T. rex’s bite?” once you agree', '', '', '2 小时前', '2 h ago', [['去确认', 'Review', '#qa-paid']]],
+  [0, 'bounty', 'clock', '6 小时到了：「明代海禁与朝贡贸易」可以再跑一次盲测（还剩 2 次）。', 'Six hours are up: you can run “Ming maritime bans” again (2 runs left).', '', '', '今天 09:12', 'today 09:12', [['去悬赏', 'Go to bounty', '#bounty-detail']]],
+  [0, 'posts', 'msg', '你的帖子「蛇颈龙的脖子能抬起来吗？」被引用了 4 次，点开看最新一条', 'Your post “Could plesiosaurs raise their necks?” was quoted 4 times; open the latest', '', '', '今天 08:40', 'today 08:40', [['查看帖子', 'View post', '#qa-pub']]],
+  [0, 'posts', 'spark', '没有 Ree 能回答你的帖子「普吉岛考潜水证要几天？」，AI 先给了一个通用回答', 'No Ree could answer “How long is a PADI course in Phuket?”, so AI wrote a general answer', '', '', '昨天', 'yesterday', [['查看回答', 'View answer', '#qa-ai']]],
+  [0, 'bounty', 'x', '「新加坡个人所得税」的盲测没过关：得分 72，通过 6 / 8 题。', '“Singapore Income Tax” didn’t pass: score 72, 6 of 8 passed.', '', '', '昨天', 'yesterday', [['再试一次', 'Try again', '#bounty-fail']]],
+  [0, 'money', 'wallet', '你的 $62.40 提现已打款，实付 $60.12', 'Your $62.40 payout was sent; $60.12 arrived', '', '', '11 月 28 日', '28 Nov', [['查看余额', 'View balance', '#acct-balance']]],
+  [0, 'bounty', 'check', '申诉成立：「海洋爬行动物笔记」改为通过审核，奖励 20,000 credits 进入发放。', 'Appeal upheld: “Marine Reptile Notes” is approved; the 20,000-credit reward goes to payout.', '核对后，那 9 条笔记都标了论文出处，内容和知识点对得上。', 'On checking, the 9 notes all cite papers and match the knowledge points.', '11 月 27 日', '27 Nov', [['看悬赏', 'View bounty', '#bounty-appeal-ok']]],
+  [0, 'money', 'users', '你邀请的 Mia Chen 注册了：+5,000 可提现 credits（暂定，线上没有这条通知）', 'Mia Chen joined from your invite: +5,000 withdrawable credits (proposed; not live)', '', '', '11 月 26 日', '26 Nov', [['邀请', 'Invites', '#acct-invite']]],
+  [0, 'money', 'coins', '今天有访客没能在分享页向「新加坡个人所得税」免登录提问：余额不够付 20 credits', 'A visitor couldn’t ask “Singapore Income Tax” on its share page today: not enough credits for the 20-credit fee', '', '', '11 月 25 日', '25 Nov', [['去充值', 'Top up', '#acct-balance'], ['免登录提问设置', 'Visitor question settings', '#rset-edit']]],
+  [0, 'account', 'lock', '你的 Ree「公司员工手册 2023」已被管理员下架', 'Your Ree “Company Handbook 2023” was taken down by an admin', '内容涉及未公开的公司内部资料。', 'It contains unpublished internal company material.', '11 月 20 日', '20 Nov', [['查看设置', 'View settings', '#rset-moderated']]],
+  [0, 'account', 'shield', '身份验证已通过，可以申请提现了', 'Identity verified; you can request payouts', '', '', '11 月 18 日', '18 Nov', [['查看身份验证', 'View verification', '#acct-payout']]]
+];
+const MCP_LOG = [
+  ['Claude Code', 'publish_ree', 'HDB 组屋转售指南', 'HDB Resale Flat Guide', '请求发布并设为公开', 'Asked to publish and make public', '—', 'wait', '', '14:20'],
+  ['Claude Code', 'add_knowledge', '海洋爬行动物笔记', 'Marine Reptile Notes', '加了 3 个来源（2 个网页、1 个 PDF）', 'Added 3 sources (2 pages, 1 PDF)', '34', 'ok', 'undo', '14:02'],
+  ['Claude Code', 'run_bounty_test', '海洋爬行动物笔记', 'Marine Reptile Notes', '跑了一次悬赏盲测 · 8 / 8 过关', 'Ran a bounty test · 8 of 8 passed', '200', 'ok', '', '15:08'],
+  ['Codex', 'update_ree', '新加坡 PR 申请', 'Singapore PR Applications', '改了简介和 2 个示例问题', 'Changed the intro and 2 sample questions', '0', 'ok', 'undo', '09:58'],
+  ['Codex', 'set_query_fee', '新加坡 PR 申请', 'Singapore PR Applications', '请求把查询费设为 10', 'Asked to set the fee to 10', '—', 'wait', '', '09:52'],
+  ['Codex', 'delete_ree', '公司员工手册 2023', 'Company Handbook 2023', '请求删除', 'Asked to delete', '—', 'wait', '', '09:40'],
+  ['Codex', 'ask_ree', '新加坡个人所得税', 'Singapore Income Tax', '提了一个问题：「2026 年的税率表有变化吗？」', 'Asked: “Did the 2026 tax table change?”', '30', 'ok', '', '09:31'],
+  ['Claude Code', 'add_knowledge', 'HDB 组屋转售指南', 'HDB Resale Flat Guide', '加 1 个整站失败：域名没验证', 'Adding a website failed: domain not verified', '0', 'err', '', '昨天 22:10|yesterday 22:10']
+];
+function notifPage(st, lang = ui.lang) {
+  const L = T[lang], z = lang === 'zh', en = !z, t = (a, b) => z ? a : b;
+  const mcp = st.startsWith('mcp'), pend = st === 'pending';
+  const tabs = `<div class="ptabs left" role="tablist">${[['all', t('通知', 'Notifications'), 4], ['pending', t('待你确认', 'Waiting for you'), 3], ['mcp', t('MCP 活动', 'MCP activity'), 0]].map(([k, n, c]) => { const on = k === 'mcp' ? mcp : k === 'pending' ? pend : !mcp && !pend; return `<button role="tab" class="${on ? 'on' : ''}" aria-selected="${on}" data-go="notif" data-state="${k}">${n}${c ? ` <span class="cnt">${c}</span>` : ''}</button>`; }).join('')}</div>`;
+  let body;
+  if (pend) body = `${pendStrip(lang)}<p class="fine">${t('MCP 能建草稿、加知识、改资料、跑盲测；发布和公开、查询费、删除要你在这里确认。', 'MCP can create drafts, add knowledge, edit details and run tests; publishing, the fee and deleting need your OK here.')} <a class="text-l" href="#acct-keys">${I('key')} ${t('API key 和连接', 'API keys and connections')}</a></p>`;
+  else if (mcp) {
+    const emptyM = st === 'mcp-empty';
+    const rows = MCP_LOG.map(([c, tool, zr, er, zs, es, cost, res, undo, tm]) => { const tt = tm.includes('|') ? tm.split('|')[z ? 0 : 1] : t(`今天 ${tm}`, `today ${tm}`); return `<div class="mrow ${res}"><span class="cli">${I('term')} ${c}</span><div class="mr-t"><p><code>${tool}</code> · <b>${esc(z ? zr : er)}</b></p><small>${z ? zs : es}</small></div><span class="mr-c">${cost === '—' ? '—' : `${cost} credits`}</span><span class="mr-r">${res === 'ok' ? `<span class="badge ok">${I('check')} ${t('完成', 'Done')}</span>` : res === 'wait' ? `<span class="badge warn">${I('hand')} ${t('等你确认', 'Waiting')}</span>` : `<span class="badge err">${I('x')} ${t('失败', 'Failed')}</span>`}</span><span class="mr-a">${undo ? `<button class="ic-t" data-go="notif" data-state="mcp-undo">${I('undo')} ${t('撤销', 'Undo')}</button>` : res === 'wait' ? `<a class="ic-t" href="#notif-pending">${t('去确认', 'Review')}</a>` : ''}</span><span class="mr-tm">${tt}</span></div>`; }).join('');
+    body = emptyM ? `<div class="empty"><div class="em-art" aria-hidden="true"><span class="dz-art">${I('term')}</span></div><h2>${t('还没有连接 MCP', 'No MCP connections yet')}</h2><p>${t('在 Claude Code 或 Codex 里接上 re0 的 MCP 后，它们做的每件事都会记在这里。', 'Once Claude Code or Codex is connected to re0’s MCP, everything they do is logged here.')}</p><a class="bt1" href="#mine-mcp">${I('plug')} ${t('看连接方法', 'How to connect')}</a></div>`
+      : `<div class="mcp-sum">${[[t('今天调用', 'Calls today'), '23'], [t('今天花费', 'Spent today'), '264 credits'], [t('等你确认', 'Waiting'), '3'], [t('连着的客户端', 'Clients'), 'Claude Code · Codex']].map(([l, v]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+        <div class="kn-fil"><label class="sortp">${t('客户端', 'Client')}<select name="mcpc" aria-label="${t('客户端', 'Client')}"><option>${t('全部', 'All')}</option><option>Claude Code</option><option>Codex</option></select>${I('chevd')}</label><label class="sortp">Ree<select name="mcpr" aria-label="Ree"><option>${t('全部', 'All')}</option><option>${t('海洋爬行动物笔记', 'Marine Reptile Notes')}</option></select>${I('chevd')}</label><label class="sortp">${t('结果', 'Result')}<select name="mcps" aria-label="${t('结果', 'Result')}"><option>${t('全部', 'All')}</option><option>${t('完成', 'Done')}</option><option>${t('等你确认', 'Waiting')}</option><option>${t('失败', 'Failed')}</option></select>${I('chevd')}</label><span class="sp"></span><a class="text-l" href="#acct-keys">${I('key')} ${t('API key 和连接', 'API keys and connections')}</a></div>
+        <div class="mlog">${rows}</div><p class="fine">${t('每次调用记一条：哪个客户端（来自 key 的名字或 MCP 握手）、哪个工具、哪个 Ree、花了多少、结果。加知识、改资料、建草稿可以撤销；提问、发帖、盲测花掉的 credits 不能撤销。记录保留 90 天。', 'One line per call: which client (from the key name or the MCP handshake), which tool, which Ree, the cost and the result. Adding knowledge, editing details and creating drafts can be undone; credits spent on questions, posts and tests can’t. Kept for 90 days.')}</p>`;
+  } else {
+    const empty = st === 'empty', read = st === 'read', only = st === 'bounty';
+    const filters = [['all', t('全部', 'All')], ['posts', t('帖子和回答', 'Posts and answers')], ['bounty', t('悬赏', 'Bounties')], ['mcp', 'MCP'], ['money', t('收入和提现', 'Money')], ['account', t('账号', 'Account')]];
+    const list = NOTES.filter(n => !only || n[1] === 'bounty');
+    const row = ([u, g, ic, zt, et, zr, er, zm, em, links]) => `<div class="nrow ${u && !read ? 'new' : ''} g-${g}">${u && !read ? '<span class="sr">' + t('未读', 'Unread') + '</span><i class="ndot" aria-hidden="true"></i>' : ''}<span class="ni">${I(ic)}</span><div class="nt"><p>${z ? zt : et}</p>${zr ? `<p class="nr"><b>${t('说明', 'Note')}</b> ${z ? zr : er}</p>` : ''}<div class="nl"><small>${z ? zm : em}</small>${links.map(([a, b, h]) => `<a class="text-l" href="${h}">${z ? a : b}</a>`).join('')}</div></div></div>`;
+    body = `<div class="nbar"><div class="cats" role="tablist" aria-label="${t('筛选', 'Filter')}">${filters.map(([k, n]) => `<button role="tab" class="catc ${(only ? k === 'bounty' : k === 'all') ? 'on' : ''}" aria-selected="${only ? k === 'bounty' : k === 'all'}" data-go="notif" data-state="${k === 'bounty' ? 'bounty' : 'all'}">${n}</button>`).join('')}</div><button class="bt2 sm" ${read || empty ? 'disabled' : ''} data-go="notif" data-state="read">${I('check')} ${t('全部标为已读', 'Mark all as read')}</button></div>
+      ${empty ? `<div class="empty"><div class="em-art" aria-hidden="true"><span class="dz-art">${I('bell')}</span></div><h2>${t('暂无通知', 'No notices yet')}</h2><p>${t('有 Ree 回答你的帖子、MCP 等你确认、悬赏有结果、管理员处理和你账号有关的事，都会在这里告诉你。', 'You’ll hear here when Rees answer your posts, MCP needs your OK, a bounty has a result, or an admin acts on your account.')}</p></div>` : `<div class="nlist">${list.map(row).join('')}</div><div class="kn-pg"><span class="fine">${t('第 1–20 条，共 46 条', '1–20 of 46')}</span><div class="row-wrap"><button class="ib-sm" disabled aria-label="${t('上一页', 'Previous')}">${I('back')}</button><button class="ib-sm" aria-label="${t('下一页', 'Next')}">${I('arrow')}</button></div></div>`}`;
+  }
+  const head = `<div class="mr-head"><div class="t"><h1>${mcp ? t('MCP 活动', 'MCP activity') : pend ? t('待你确认', 'Waiting for you') : t('通知', 'Notifications')}</h1><p>${mcp ? t('Claude、Codex 这些客户端通过 MCP 替你做的事。', 'What clients like Claude and Codex did for you over MCP.') : t('和你有关的事都会通知到这里，不另发邮件。', 'Everything that concerns you shows up here. No email is sent.')}</p></div></div>`;
+  const dlg = st === 'mcp-undo' ? `<div class="dlg-shade" data-act="ntdlg-bg"><div class="dlg sm" role="dialog" aria-modal="true" aria-labelledby="nt-u"><div class="dlg-h"><span class="cc-ic">${I('undo')}</span><div><h2 id="nt-u">${t('撤销「加了 3 个来源」？', 'Undo “Added 3 sources”?')}</h2><p>${t('Claude Code · 今天 14:02 · 海洋爬行动物笔记', 'Claude Code · today 14:02 · Marine Reptile Notes')}</p></div><button class="fav" aria-label="${t('关闭', 'Close')}" data-go="notif" data-state="mcp">${I('x')}</button></div>
+    <div class="dlg-b"><ul class="kn-names"><li>Mosasaurs · Natural History Museum</li><li>Tylosaurus · KU</li><li>Russell-1967-notes.pdf</li></ul><p class="fine">${t('3 个来源会移到回收站，30 天内可以恢复。已经花的 34 credits 处理费不退。', 'The 3 sources go to trash and can be restored within 30 days. The 34 credits already spent on processing aren’t refunded.')}</p></div>
+    <div class="dlg-f"><span class="sp"></span><button class="bt2" data-go="notif" data-state="mcp">${t('取消', 'Cancel')}</button><button class="bt1" data-go="notif" data-state="mcp">${I('undo')} ${t('撤销', 'Undo')}</button></div></div></div>` : '';
+  return `<section class="dA ex mr nt ${en ? 'en' : ''}" lang="${en ? 'en' : 'zh-CN'}"><div class="ex-bg" aria-hidden="true"></div>${topBar('a', L, true, langMenu(lang), '')}<div class="ex-in"><div class="nt-in">${head}${tabs}${body}</div></div><div class="h-foot"><span>${L.privacy}</span><span>${L.terms}</span></div>${dlg}</section>`;
+}
+
+/* -------- Account: /settings (profile, connections, balance, billing, invite, API) and /settings/identity (zh / en). Since 11-29 the API area is also the MCP connection hub. -------- */
+const AC_STATES = [['profile', '个人资料'], ['connections', '连接与域名'], ['balance', '余额'], ['buy', '购买 · 结账'], ['ledger', '收支明细'], ['redeem', '兑换码'], ['invite', '邀请'], ['payout', '收入和提现'], ['payout-req', '申请提现'], ['kyc', '身份验证'], ['keys', 'API key 和 MCP'], ['key-new', '新建 key'], ['key-shown', 'key 只显示一次']];
+function acctPage(st, lang = ui.lang) {
+  const L = T[lang], z = lang === 'zh', en = !z, t = (a, b) => z ? a : b;
+  const sec = (h, body, cls = '') => `<section class="rs-sec ${cls}">${h ? `<h2>${h}</h2>` : ''}${body}</section>`;
+  const navItems = [['profile', 'users', t('个人资料', 'Profile')], ['connections', 'link', t('连接与域名', 'Connections')], ['balance', 'coins', t('余额', 'Balance')], ['ledger', 'list', t('收支明细', 'Activity')], ['redeem', 'gift', t('兑换码', 'Redeem')], ['invite', 'users', t('邀请', 'Invite')], ['payout', 'wallet', t('收入和提现', 'Payouts')], ['keys', 'key', t('API key 和 MCP', 'API keys & MCP')]];
+  const cur = st === 'buy' ? 'balance' : st === 'payout-req' || st === 'kyc' ? 'payout' : st.startsWith('key') ? 'keys' : st;
+  const nav = `<nav class="ac-nav" aria-label="${t('账户', 'Account')}">${navItems.map(([k, ic, n]) => `<button class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''} data-go="acct" data-state="${k}">${I(ic)} <span>${n}</span></button>`).join('')}</nav>`;
+  let body = '', dlg = '';
+  if (st === 'profile') body = sec(t('个人资料', 'Profile'), `<div class="media"><div class="fld"><span class="lb">${t('头像', 'Photo')}</span><div class="av-up"><span class="uav me" style="width:72px;height:72px;font-size:22px">LW</span><button class="bt2 sm">${I('image')} ${t('更换', 'Change')}</button><span class="hn">${t('JPG、PNG、WebP，5 MB 以内', 'JPG, PNG or WebP, up to 5 MB')}</span></div></div>
+      <div style="display:grid;gap:12px"><div class="adm-2 rs2"><label class="fld"><span class="lb">${t('显示名', 'Display name')} <small>7 / 40</small></span><input autocomplete="off" class="inp" name="acname" value="Lin Wei"></label><label class="fld"><span class="lb">${t('头衔', 'Title')} <small>${t('可不填', 'optional')}</small></span><input autocomplete="off" class="inp" name="actitle" value="${t('古生物爱好者', 'Amateur paleontologist')}"></label></div>
+      <label class="fld"><span class="lb">${t('介绍', 'About')} <small>42 / 1000</small></span><textarea class="inp" name="acabout" rows="2">${t('白天写代码，晚上读化石论文。在新加坡。', 'Code by day, fossil papers by night. Based in Singapore.')}</textarea></label>
+      <label class="fld"><span class="lb">${t('网站', 'Website')}</span><input autocomplete="off" class="inp mono" name="acweb" value="https://linwei.example"></label>
+      <div class="fld"><span class="lb">${t('社交媒体与联系方式', 'Social and contact')} <small>${t('最多 10 个', 'up to 10')}</small></span><div class="adm-2 rs2"><input autocomplete="off" class="inp" name="acsoc1" value="GitHub" aria-label="${t('平台', 'Platform')}"><input autocomplete="off" class="inp mono" name="acsoc2" value="github.com/linwei" aria-label="${t('链接或账号', 'Link or handle')}"></div><button class="text-l">${I('plus')} ${t('添加联系方式', 'Add contact')}</button></div></div></div>
+      <div class="row-wrap"><button class="bt1 sm">${I('check')} ${t('保存资料', 'Save profile')}</button></div>`)
+    + sec(t('登录方式', 'Sign-in'), `<dl class="kv wide"><dt>${t('提供方', 'Provider')}</dt><dd>${GOOGLE_G} Google</dd><dt>${t('邮箱', 'Email')}</dt><dd>lin.wei@example.com</dd><dt>${t('最近登录', 'Last signed in')}</dt><dd>${t('今天 08:12', 'today 08:12')}</dd></dl><p class="fine">${t('邮箱和平台账号由登录提供方管理。只支持 Google 和 GitHub，不能再绑第二种。', 'Email and account are managed by the sign-in provider. Google and GitHub only; a second method can’t be linked.')}</p>`)
+    + sec(t('界面语言', 'Interface language'), `<div class="vis"><button class="${z ? 'on' : ''}">中文</button><button class="${z ? '' : 'on'}">English</button></div>`)
+    + sec(t('注销账号', 'Delete account'), `<p class="fine">${t('线上没有注销按钮；写信到 legal@re0.io 人工处理。要不要加自助注销，再定（暂定）。', 'There’s no self-serve delete today; email legal@re0.io. Whether to add one is open (proposed).')}</p>`);
+  else if (st === 'connections') body = sec('GitHub', `<div class="dz-row"><div><b>${GITHUB_I} linwei</b><small>${t('已连接 · 可以导入私有仓库 · 11 月 2 日', 'Connected · private repos allowed · 2 Nov')}</small></div><button class="bt2 sm">${t('管理仓库权限', 'Manage access')}</button><button class="ic-t err">${t('断开', 'Disconnect')}</button></div>`)
+    + sec(t('已验证的域名', 'Verified domains'), `<p class="fine" style="margin:0">${t('加整站时要先验证域名：在 DNS 里加一条 TXT 记录。', 'To add a whole website, verify its domain by adding a DNS TXT record.')}</p>
+      <div class="ac-rows">${[['nhm-notes.example', 'ok', t('已验证 · 11 月 10 日', 'Verified · 10 Nov')], ['biodiversity.ku.edu', 'warn', t('等 DNS 生效 · 加了 12 分钟', 'Waiting for DNS · added 12 min ago')]].map(([d, k, m]) => `<div class="dz-row"><div><b class="mono">${d}</b><small>${m}</small></div><span class="badge ${k}">${k === 'ok' ? I('check') + t(' 已验证', ' Verified') : I('clock') + t(' 未验证', ' Not verified')}</span>${k === 'warn' ? `<button class="bt2 sm">${I('refresh')} ${t('再检查', 'Check again')}</button>` : ''}</div>`).join('')}</div>
+      <pre class="code"><code>TXT  _re0-verify.biodiversity.ku.edu  "re0-site-verification=8f2c…b71e"</code>${copyBtn(MX[lang])}</pre><button class="bt2 sm">${I('plus')} ${t('加一个域名', 'Add a domain')}</button>`);
+  else if (st === 'balance' || st === 'buy') {
+    const bk = (h, tag, v, sub, cls = '') => `<div class="bk ${cls}"><div class="bk-h"><b>${h}</b>${tag}</div><span class="bk-n">${v}</span><small>${sub}</small></div>`;
+    body = `<div class="ac-total"><div><span>${t('可用余额', 'Available balance')}</span><b>777,640</b><small>${t('含赠送 2,000、收入 625,640 · 按 Plan → 赠送 → Pack 的顺序用；收入不会被自动用掉', 'incl. 2,000 gift and 625,640 earned · spent Plan → Gift → Pack; earnings are never spent automatically')}</small></div><span class="fine">1 credit = $0.0001</span></div>
+      <div class="bks">${bk('Plan', `<span class="badge info">${t('按月', 'Monthly')}</span>`, '50,000', t('12 月 28 日到期 · 到期没用完的作废', 'Expires 28 Dec · unused credits lapse'))}${bk(t('赠送', 'Gift'), '', '2,000', t('注册礼、新手任务、打卡、超出名额的邀请奖励 · 不过期 · 不可提现', 'Welcome gift, starter tasks, check-ins, extra invite rewards · never expire · not withdrawable'))}${bk('Pack', '', '100,000', t('不过期 · 取消 Plan 后仍可用', 'Never expire · usable after cancelling the Plan'))}${bk(t('收入', 'Earned'), `<span class="badge ok">${t('可提现', 'Withdrawable')}</span>`, '625,640', t('其中悬赏奖励 20,000（白垩纪海洋爬行动物）· 奖励到账就能提现', 'incl. 20,000 bounty reward (Cretaceous marine reptiles) · rewards are withdrawable on arrival'), 'earn')}</div>
+      <div class="ac-earn">${[[t('可提现', 'Withdrawable'), '624,000'], [t('成熟期中（查询费 30 天）', 'Maturing (fees, 30 days)'), t('1,230 · 12 月 24 日可用', '1,230 · from 24 Dec')], [t('不可提现（免费点数付的）', 'Not withdrawable (paid with free credits)'), '410'], [t('其中邀请奖励', 'of which invite rewards'), '5,000']].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}<button class="bt2 sm">${I('refresh')} ${t('换成 Pack credits', 'Convert to Pack credits')}</button></div>
+      <div class="grid2">${sec('Plan · $10.00 / ' + t('月', 'month'), `<p class="fine" style="margin:0">${t('每月 50,000 credits，当期优先用，随时取消。', '50,000 credits a month, spent first, cancel any time.')}</p><div class="row-wrap"><button class="bt2 sm">${t('管理订阅', 'Manage subscription')}</button></div>`)}${sec('Pack · $10.00', `<p class="fine" style="margin:0">${t('100,000 credits，不过期，一次买 1–10 个；要有 Plan 才能买。', '100,000 credits, never expire, 1–10 at a time; needs an active Plan.')}</p><div class="row-wrap"><button class="bt1 sm" data-go="acct" data-state="buy">${I('coins')} ${t('购买 Pack', 'Buy Pack')}</button></div>`)}</div>
+      <p class="fine">${t('每个成功作答的 Ree 收 20 credits 基本费；没回答不收费。Paddle 作为经销商处理付款、税费与发票。', 'Each Ree that answers costs a 20-credit base fee; no answer, no charge. Paddle handles payment, tax and invoices as the merchant of record.')}</p>`;
+    if (st === 'buy') dlg = `<div class="dlg-shade" data-act="acdlg-bg"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="ac-b"><div class="dlg-h"><span class="cc-ic">${I('coins')}</span><div><h2 id="ac-b">${t('购买 Pack', 'Buy Pack')}</h2><p>${t('01 确认订单 → 02 完成购买（Paddle 付款）', '01 Confirm order → 02 Pay with Paddle')}</p></div><button class="fav" aria-label="${t('关闭', 'Close')}" data-go="acct" data-state="balance">${I('x')}</button></div>
+      <div class="dlg-b"><div class="fld"><span class="lb">${t('数量', 'Quantity')}</span><span class="fee"><select class="inp" style="width:90px" name="acqty" aria-label="${t('数量', 'Quantity')}"><option>1</option><option selected>2</option><option>5</option><option>10</option></select> × 100,000 credits</span></div>
+        <dl class="kv wide"><dt>${t('商品金额', 'Subtotal')}</dt><dd>$20.00</dd><dt>${t('税费', 'Tax')}</dt><dd>${t('结账时计算', 'Calculated at checkout')}</dd><dt>${t('合计（税前）', 'Total before tax')}</dt><dd><b>$20.00</b></dd></dl>
+        <label class="ck"><input type="checkbox" name="acearn" checked><span>${t('用收入抵扣 $2.00（20,000 收入 credits）', 'Pay $2.00 with earnings (20,000 earned credits)')}<small>${t('每 100 收入 credits 抵 1 美分；剩下的要是 0 或至少 $1.00。', '100 earned credits per cent; the rest must be 0 or at least $1.00.')}</small></span></label>
+        <label class="ck"><input type="checkbox" name="acok" checked><span>${t('我同意服务条款和退款规则', 'I agree to the Terms and refund rules')}</span></label></div>
+      <div class="dlg-f"><span class="fine">${t('付款后回到余额页，credits 到账会提示。', 'You come back to Balance; we tell you when the credits land.')}</span><span class="sp"></span><button class="bt2" data-go="acct" data-state="balance">${t('取消', 'Cancel')}</button><button class="bt1" data-act="toast" data-msg="${t('原型：打开 Paddle 付款', 'Prototype: opens Paddle checkout')}">${t('前往付款 · $18.00', 'Pay · $18.00')}</button></div></div></div>`;
+  } else if (st === 'ledger') {
+    const rows = t([['悬赏奖励 · 白垩纪海洋爬行动物', '收入', '+20,000', '11 月 30 日', 'ok'], ['悬赏盲测 · 白垩纪海洋爬行动物', '赠送', '−200', '今天 15:08', 'err'], ['查询收入 · 新加坡个人所得税', '收入', '+10', '今天 14:02', 'ok'], ['处理知识 · Russell 1967 笔记.pdf', 'Plan', '−18 · 实收 18', '今天 14:20', 'err'], ['提问 · 新加坡雇佣法问答', 'Plan', '−20', '昨天', 'err'], ['充值到账 · Pack × 1', 'Pack', '+100,000', '11 月 12 日', 'ok']],
+      [['Bounty reward · Cretaceous marine reptiles', 'Earned', '+20,000', '30 Nov', 'ok'], ['Bounty test · Cretaceous marine reptiles', 'Gift', '−200', 'today 15:08', 'err'], ['Fee income · Singapore Income Tax', 'Earned', '+10', 'today 14:02', 'ok'], ['Knowledge processing · Russell 1967 notes.pdf', 'Plan', '−18 · charged 18', 'today 14:20', 'err'], ['Question · SG Employment Law Q&A', 'Plan', '−20', 'yesterday', 'err'], ['Purchase · Pack × 1', 'Pack', '+100,000', '12 Nov', 'ok']]);
+    body = sec(t('收支明细', 'Credit activity'), `<div class="mcp-sum">${[[t('已结算消费', 'Spent'), '8,432'], [t('查询收入', 'Fee income'), '1,240'], [t('充值到账', 'Purchased'), '100,000'], [t('悬赏奖励', 'Bounty rewards'), '20,000']].map(([l, v]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+      <div class="kn-fil"><div class="cats" role="tablist">${[t('全部明细', 'All'), t('消费', 'Spending'), t('收入', 'Earnings')].map((n, i) => `<button role="tab" class="catc ${i === 0 ? 'on' : ''}" aria-selected="${i === 0}">${n}</button>`).join('')}</div><label class="srch">${I('search')}<span class="sr">${t('搜索', 'Search')}</span><input type="search" name="acq" placeholder="${t('搜索 Ree 名称或备注', 'Search Rees or notes')}"></label></div>
+      <div class="adm-tbl"><div class="adm-r hd st4"><span>${t('事项', 'Item')}</span><span>${t('来自', 'From')}</span><span>Credits</span><span>${t('时间', 'When')}</span></div>${rows.map(([a, b, c, d, k]) => `<div class="adm-r st4"><span class="c-t" data-l="${t('事项', 'Item')}"><b>${a}</b></span><span data-l="${t('来自', 'From')}"><span class="badge mute">${b}</span></span><span data-l="Credits" class="${k === 'ok' ? 'okc' : 'noc'}"><b>${c}</b></span><span data-l="${t('时间', 'When')}">${d}</span></div>`).join('')}</div>
+      <div class="kn-pg"><span class="fine">${t('第 1–20 项，共 312 项', '1–20 of 312')}</span><label class="sortp">${t('每页', 'Per page')}<select name="acpp" aria-label="${t('每页', 'Per page')}"><option>20</option><option>50</option><option>100</option></select>${I('chevd')}</label></div>`);
+  } else if (st === 'redeem') body = sec(t('兑换码', 'Redeem a code'), `<div class="fee"><input autocomplete="off" class="inp mono" style="max-width:240px" name="acrc" value="SPRING-2026-7Q2K" aria-label="${t('兑换码', 'Code')}"><button class="bt1 sm">${t('兑换', 'Redeem')}</button></div><div class="note n-ok">${I('check')}<span>${t('兑换成功，100,000 credits 已到账（Pack）。', 'Redeemed: 100,000 credits added (Pack).')}</span></div>
+      <p class="fine">${t('兑换码可以换 Pack（1–10 个）或 Plan（1–12 个月，按月到账）。一般 90 天内有效，每批每人只能用一次。猜错太多次会暂时锁住。', 'Codes give Packs (1–10) or a Plan (1–12 months, credited monthly). They usually last 90 days, once per person per batch. Too many wrong tries lock it for a while.')}</p>`);
+  else if (st === 'invite') body = sec(t('邀请朋友加入 re0', 'Invite friends to re0'), `<p class="fine" style="margin:0">${t('朋友用你的链接注册，你得 5,000 credits。前 20 位是可提现的收入，之后是赠送。', 'When a friend signs up from your link you get 5,000 credits: withdrawable for your first 20, gift credits after that.')}</p>
+      <div class="ep"><span>${t('邀请链接', 'Invite link')}</span><code>https://re0.io/?invite=LW7Q2K9M</code>${copyBtn(MX[lang])}</div>
+      <div class="rp-stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['3', t('已邀请', 'Invited')], ['15,000', t('可提现奖励', 'Withdrawable')], ['0', t('赠送奖励', 'Gift')]].map(([v, l]) => `<div class="rs"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+      <p class="fine">${t('你的可提现邀请奖励：已用 3 / 20 位', 'Withdrawable invite rewards: 3 of 20 used')}</p>
+      <div class="ac-rows">${[['MC', 'Mia Chen', t('11 月 26 日注册', 'joined 26 Nov')], ['DP', 'Dev Patel', t('11 月 14 日注册', 'joined 14 Nov')], ['GL', 'Grace Liu', t('11 月 3 日注册', 'joined 3 Nov')]].map(([i, n, d], k) => `<div class="dz-row"><div class="who">${avatar('a', i, k + 2)}<span><b>${n}</b><small>${d}</small></span></div><span class="okc"><b>+5,000</b> ${t('可提现', 'withdrawable')}</span></div>`).join('')}</div>`);
+  else if (st === 'payout' || st === 'payout-req' || st === 'kyc') {
+    body = sec(t('收入提现', 'Earnings payout'), `<span class="badge info" style="justify-self:start">${t('人工审核与打款', 'Reviewed and paid by hand')}</span>
+      <ol class="bsteps four ac-steps">${[[t('身份和税务', 'Identity & tax'), t('已通过 · 11 月 18 日', 'Verified · 18 Nov'), 'd'], [t('PayPal 收款', 'PayPal'), 'lin•••@example.com', 'd'], [t('申请提现', 'Request'), t('最低 500,000（$50）', 'Minimum 500,000 ($50)'), 'a'], [t('人工打款', 'Paid by hand'), t('几个工作日', 'a few working days'), '']].map(([a, b, c]) => `<li class="${c}"><span class="ic">${c === 'd' ? I('check') : c === 'a' ? I('clock') : ''}</span><b>${a}</b><small>${b}</small></li>`).join('')}</ol>
+      <div class="ac-total"><div><span>${t('可提现收入', 'Withdrawable')}</span><b>$62.40</b><small>${t('624,000 credits · 含悬赏奖励 20,000 · 奖励到账就能提现', '624,000 credits · incl. 20,000 bounty reward · rewards are withdrawable on arrival')}</small></div><button class="bt1" data-go="acct" data-state="payout-req">${I('wallet')} ${t('申请提现', 'Request payout')}</button></div>
+      <div class="note n-info">${I('shield')}<span>${t('身份验证（KYC）在提现时才要，悬赏奖励批准前不需要。改 PayPal 邮箱后 7 天内不能提现。', 'Identity verification (KYC) is needed at withdrawal, not before a bounty reward is approved. Changing your PayPal email pauses payouts for 7 days.')}</span></div>`)
+      + sec(t('提现记录', 'Payout history'), `<div class="adm-tbl"><div class="adm-r hd st4"><span>${t('金额', 'Amount')}</span><span>${t('状态', 'Status')}</span><span>${t('实付', 'Net')}</span><span>${t('日期', 'Date')}</span></div>${[['$62.40', 'ok', t('已打款', 'Paid'), '$60.12', t('11 月 28 日', '28 Nov')], ['$50.00', 'err', t('已驳回 · 已退回', 'Rejected · returned'), '—', t('10 月 2 日', '2 Oct')]].map(([a, k, s, n, d]) => `<div class="adm-r st4"><span class="c-t" data-l="${t('金额', 'Amount')}"><b>${a}</b></span><span data-l="${t('状态', 'Status')}"><span class="badge ${k}">${s}</span></span><span data-l="${t('实付', 'Net')}">${n}</span><span data-l="${t('日期', 'Date')}">${d}</span></div>`).join('')}</div><p class="fine">${t('状态：待审核 → 待人工打款 → 已打款；打款失败或驳回时冻结的收入退回。', 'Statuses: pending → approved → paid; on a failure or rejection the held earnings are returned.')}</p>`);
+    if (st === 'kyc') body = sec(t('身份验证', 'Identity verification'), `<span class="badge info" style="justify-self:start">${I('clock')} ${t('待人工审核', 'Pending review')}</span>
+      <div class="adm-2 rs2"><label class="fld"><span class="lb">${t('证件上的姓名', 'Legal name')}</span><input autocomplete="off" class="inp" name="kname" value="LIN WEI"></label><label class="fld"><span class="lb">${t('国家或地区', 'Country')}</span><input autocomplete="off" class="inp" name="kcountry" value="Singapore"></label><label class="fld"><span class="lb">${t('证件类型', 'Document')}</span><select class="inp" name="kdoc"><option>${t('护照', 'Passport')}</option><option>${t('身份证', 'ID card')}</option><option>${t('居留证', 'Residence permit')}</option></select></label><label class="fld"><span class="lb">${t('证件号后 4 位', 'Last 4 of number')}</span><input autocomplete="off" class="inp mono" name="klast" value="7Q2K"></label></div>
+      <div class="adm-2 rs2">${[t('证件照片', 'Document photo'), t('手持证件自拍', 'Selfie with document')].map(n => `<div class="drop" style="padding:14px"><span class="dz-ic">${I('image')}</span><b style="font-size:14px">${n}</b><small class="fine">JPG / PNG / WebP · 10 MB</small></div>`).join('')}</div>
+      <div class="fld"><span class="lb">${t('税表', 'Tax form')}</span><div class="vis"><button class="on">W-8BEN</button><button>W-9</button></div></div>
+      <label class="ck"><input type="checkbox" name="kok" checked><span>${t('我同意 re0 为审核保存这些资料；审核后 30 天删除原图。', 'I agree re0 keeps this for review; originals are deleted 30 days after review.')}</span></label><div class="row-wrap"><button class="bt1 sm">${t('提交人工审核', 'Submit for review')}</button></div>`);
+    if (st === 'payout-req') dlg = `<div class="dlg-shade" data-act="acdlg-bg"><div class="dlg sm" role="dialog" aria-modal="true" aria-labelledby="ac-p"><div class="dlg-h"><span class="cc-ic">${I('wallet')}</span><div><h2 id="ac-p">${t('申请提现', 'Request a payout')}</h2><p>${t('最低 500,000 credits（$50），最多 624,000。', 'Minimum 500,000 credits ($50), up to 624,000.')}</p></div><button class="fav" aria-label="${t('关闭', 'Close')}" data-go="acct" data-state="payout">${I('x')}</button></div>
+      <div class="dlg-b"><label class="fld"><span class="lb">${t('提现多少', 'Amount')}</span><span class="fee"><input autocomplete="off" class="inp mono" style="max-width:180px" name="acamt" value="624,000"> credits ≈ $62.40</span></label><p class="fine">${t('PayPal 的手续费从这笔里扣。申请后这些收入先冻结，审核和打款大约几个工作日。', 'PayPal’s fee comes out of the payout. The amount is held while it’s reviewed and paid, usually a few working days.')}</p></div>
+      <div class="dlg-f"><span class="sp"></span><button class="bt2" data-go="acct" data-state="payout">${t('取消', 'Cancel')}</button><button class="bt1" data-go="acct" data-state="payout">${t('提交申请', 'Submit')}</button></div></div></div>`;
+  } else {
+    const tab = ui.mcpTab || 'claude';
+    body = sec(t('用 MCP 连接 Claude、Codex', 'Connect Claude or Codex over MCP'), `<div class="ep"><span>${t('MCP 地址', 'MCP endpoint')}</span><code>${MCP_URL}</code>${copyBtn(MX[lang])}</div>
+      <div class="vis" role="tablist"><button role="tab" class="${tab === 'claude' ? 'on' : ''}" aria-selected="${tab === 'claude'}" data-act="mcptab2" data-tab="claude">${I('term')} Claude Code</button><button role="tab" class="${tab === 'codex' ? 'on' : ''}" aria-selected="${tab === 'codex'}" data-act="mcptab2" data-tab="codex">${I('term')} Codex</button></div>
+      <pre class="code"><code>${esc(MCP_CFG[tab])}</code>${copyBtn(MX[lang])}</pre><p class="fine">${t('claude.ai 和 ChatGPT 用 OAuth 连接，不需要 key。工具：问 Ree、发帖、建草稿、加知识、改资料、跑悬赏盲测；发布、查询费、删除要你确认。', 'claude.ai and ChatGPT connect with OAuth, no key needed. Tools: ask, post, create drafts, add knowledge, edit details, run bounty tests; publishing, fees and deletes need your OK.')}</p>`)
+      + sec(t('API key', 'API keys'), `<div class="row-wrap"><button class="bt1 sm" data-go="acct" data-state="key-new">${I('plus')} ${t('新建 key', 'New key')}</button><span class="fine">${t('最多同时 10 个，最长 1 年', 'Up to 10 live keys, at most 1 year')}</span></div>
+      <div class="ac-rows">${[['MacBook · Claude Code', '…7Q2K', 'Claude Code', t('允许修改', 'Can make changes'), t('今天 14:20', 'today 14:20'), t('186 次提问 · 6,240 credits', '186 questions · 6,240 credits'), 'ok'], ['Codex CLI', '…M3D9', 'Codex', t('只读 + 提问', 'Read + ask'), t('今天 09:52', 'today 09:52'), t('41 次提问 · 1,180 credits', '41 questions · 1,180 credits'), 'ok'], [t('旧笔记本', 'Old laptop'), '…A1F0', '—', t('只读 + 提问', 'Read + ask'), t('9 月 3 日', '3 Sep'), t('2 次提问 · 40 credits', '2 questions · 40 credits'), 'mute']].map(([n, tail, cli, acc, used, use, k]) => `<div class="keyrow"><div><b>${n}</b><p><code>re0_sk_${tail}</code><span class="badge mute">${acc}</span>${cli !== '—' ? `<span class="cli">${I('term')} ${cli}</span>` : ''}</p><small>${t('最近使用', 'Last used')} ${used} · ${use} · ${k === 'mute' ? t('已过期', 'Expired') : t('90 天后过期', 'expires in 90 days')}</small></div><span class="badge ${k}">${k === 'ok' ? t('有效', 'Active') : t('已过期', 'Expired')}</span>${k === 'ok' ? `<button class="ic-t err">${I('ban')} ${t('吊销', 'Revoke')}</button>` : ''}</div>`).join('')}</div>`)
+      + sec(t('已连接的应用', 'Connected apps'), `<div class="keyrow"><div><b>claude.ai</b><p><span class="badge info">OAuth</span><span class="cli">${I('term')} Claude</span></p><small>${t('11 月 20 日连接 · 最近使用昨天 · 12 次提问 · 360 credits', 'Connected 20 Nov · last used yesterday · 12 questions · 360 credits')}</small></div><button class="ic-t err">${t('断开', 'Disconnect')}</button></div>`)
+      + sec(t('最近的 MCP 使用', 'Recent MCP use'), `<div class="mlog">${MCP_LOG.slice(1, 4).map(([c, tool, zr, er, zs, es, cost, res]) => `<div class="mrow ${res}"><span class="cli">${I('term')} ${c}</span><div class="mr-t"><p><code>${tool}</code> · <b>${esc(z ? zr : er)}</b></p><small>${z ? zs : es}</small></div><span class="mr-c">${cost} credits</span><span class="mr-r"><span class="badge ok">${I('check')} ${t('完成', 'Done')}</span></span><span class="mr-a"></span><span class="mr-tm"></span></div>`).join('')}</div><a class="text-l" href="#notif-mcp">${I('activity')} ${t('看全部 MCP 活动', 'All MCP activity')} ${I('arrow')}</a>`);
+    if (st === 'key-new') dlg = `<div class="dlg-shade" data-act="acdlg-bg"><div class="dlg sm" role="dialog" aria-modal="true" aria-labelledby="ac-k"><div class="dlg-h"><span class="cc-ic">${I('key')}</span><div><h2 id="ac-k">${t('新建 API key', 'New API key')}</h2><p>${t('给 Claude Code、Codex 这类客户端用。', 'For clients like Claude Code and Codex.')}</p></div><button class="fav" aria-label="${t('关闭', 'Close')}" data-go="acct" data-state="keys">${I('x')}</button></div>
+      <div class="dlg-b"><label class="fld"><span class="lb">${t('名字', 'Name')} <small>${t('最多 60 字', 'up to 60')}</small></span><input autocomplete="off" class="inp" name="kn" value="MacBook · Claude Code"></label>
+        <label class="fld"><span class="lb">${t('有效期', 'Expires')}</span><select class="inp" name="kexp"><option>${t('永不过期', 'Never')}</option><option>${t('30 天', '30 days')}</option><option selected>${t('90 天', '90 days')}</option><option>${t('1 年', '1 year')}</option></select></label>
+        <label class="ck"><input type="checkbox" name="kw" checked><span>${t('允许修改', 'Can make changes')}<small>${t('能建草稿、加知识、改资料、跑盲测。建好后不能改。发布、查询费、删除仍然要你在 re0 上确认。', 'Can create drafts, add knowledge, edit details and run tests. Fixed once created. Publishing, fees and deletes still need your OK on re0.')}</small></span></label></div>
+      <div class="dlg-f"><span class="sp"></span><button class="bt2" data-go="acct" data-state="keys">${t('取消', 'Cancel')}</button><button class="bt1" data-go="acct" data-state="key-shown">${t('新建', 'Create')}</button></div></div></div>`;
+    if (st === 'key-shown') dlg = `<div class="dlg-shade"><div class="dlg sm" role="dialog" aria-modal="true" aria-labelledby="ac-s"><div class="dlg-h"><span class="cc-ic">${I('key')}</span><div><h2 id="ac-s">${t('复制你的 API key', 'Copy your API key')}</h2><p>${t('这是唯一一次显示完整的 key。关掉之后就看不到了。', 'This is the only time the full key is shown.')}</p></div></div>
+      <div class="dlg-b"><div class="ep"><code>re0_sk_4f9c1e…(${t('示例', 'example')})…7Q2K</code>${copyBtn(MX[lang])}</div><pre class="code"><code>export RE0_API_KEY=re0_sk_…\n${esc(MCP_CFG.claude)}</code>${copyBtn(MX[lang])}</pre><p class="fine">${t('别贴进聊天或代码仓库。丢了就吊销，再建一个。', 'Don’t paste it into a chat or a repo. If it leaks, revoke it and make a new one.')}</p></div>
+      <div class="dlg-f"><span class="sp"></span><button class="bt1" data-go="acct" data-state="keys">${t('我已保存', 'I’ve saved it')}</button></div></div></div>`;
+  }
+  const head = `<div class="mr-head"><div class="t"><h1>${t('账户', 'Account')}</h1><p>${t('资料、余额、收入和 API key。', 'Profile, balance, earnings and API keys.')}</p></div></div>`;
+  return `<section class="dA ex mr ac ${en ? 'en' : ''}" lang="${en ? 'en' : 'zh-CN'}"><div class="ex-bg" aria-hidden="true"></div>${topBar('a', L, true, langMenu(lang), '')}<div class="ex-in">${head}<div class="ac-g">${nav}<div class="ac-main">${body}</div></div></div><div class="h-foot"><span>${L.privacy}</span><span>${L.terms}</span></div>${dlg}</section>`;
+}
+
+/* -------- Pricing, About and legal pages (zh / en). Existing legal text is kept as is; anything new is marked 待法务确认. -------- */
+const ST_STATES = [['pricing', '价格'], ['about', '关于'], ['terms', '服务条款'], ['privacy', '隐私政策'], ['source', '来源策略（新）'], ['bounty', '悬赏条款（占位）']];
+function sitePage(st, lang = ui.lang) {
+  const L = T[lang], z = lang === 'zh', en = !z, t = (a, b) => z ? a : b;
+  const legalTag = `<span class="badge warn">${I('alert')} ${t('待法务确认', 'Pending legal review')}</span>`;
+  let body = '';
+  if (st === 'pricing') {
+    const tier = (name, price, per, credits, lines, cta, cls = '') => `<article class="tier ${cls}">${cls === 'hot' ? `<span class="rib">${t('让好奇心一直在线', 'KEEP YOUR CURIOSITY GOING')}</span>` : ''}<b>${name}</b><div class="tp"><span>${price}</span><small>${per}</small></div><p class="tc">${credits}</p><ul>${lines.map(l => `<li>${I('check')} ${l}</li>`).join('')}</ul>${cta}</article>`;
+    const costs = t([['问一个 Ree', '20 credits / 次回答；别人的 Ree 再加作者设的查询费'], ['公开发帖', '免费，每天最多 30 条'], ['公开帖子的每个回答', '20 credits / 次，每帖最多 5 个、100 credits'], ['圆桌总结', '30 credits / 次'], ['没有 Ree 能回答时的 AI 通用回答', '20 credits'], ['处理知识', '按第三方实际成本（先预留 1 credit）'], ['音频转写', '按转写模型实际成本'], ['视频脚本', '5 credits / 次'], ['15 秒视频导出', '第一次免费，之后 50 credits'], ['悬赏盲测', '每次由悬赏写明（例如 200 credits），开始时扣，没过不退']],
+      [['Ask a Ree', '20 credits / answer; other people’s Rees add their creator fee'], ['Public post', 'Free, up to 30 a day'], ['Each answer on a public post', '20 credits, at most 5 per post (100 credits)'], ['Round-table summary', '30 credits each'], ['General AI answer when no Ree can', '20 credits'], ['Process knowledge', 'Actual third-party cost (1 credit reserved first)'], ['Audio transcription', 'Actual transcription model cost'], ['Video script', '5 credits each'], ['15-second video export', 'First one free, then 50 credits'], ['Bounty blind test', 'Set by each bounty (e.g. 200 credits), charged at the start, not refunded on a fail']]);
+    const faq = t([['Plan 和 Pack 有什么不同？', 'Plan 每月 $10，50,000 credits，当期用完作废；有 Plan 才能买 Pack：每个 $10，100,000 credits，不过期。'], ['私密提问怎么收费？', '发出前显示价格并预留：每个选中的 Ree 20 基本费，付费 Ree 再加查询费。没回答的 Ree 不收费。'], ['公开帖子怎么收费？', '发帖免费，每天最多 30 条。免费 Ree 和你自己的 Ree 每个回答 20，每帖最多 5 个自动回答、100 credits。付费 Ree 要你同意才回答。'], ['没有 Ree 能回答怎么办？', '给一个 AI 通用回答，20 credits，没有出处，帖子留在「待回答」里。'], ['作者能把收入提现吗？', '要先完成身份和税务验证并填 PayPal；最低提现 500,000 credits（$50）。查询费收入 30 天后才能提；悬赏奖励到账就能提。'], ['视频介绍多少钱？', '15 秒。脚本 5 credits；每个 Ree 第一次导出免费，之后 50 credits。'], ['可以用 Claude 或 Codex 建 Ree 吗？', '可以。在账户的 API key 页接上 re0 的 MCP，它们建的是草稿，发布、查询费和删除要你确认。花费照上表算。']],
+      [['What’s the difference between Plan and Pack?', 'Plan is $10 a month for 50,000 credits that lapse each cycle. An active Plan unlocks Packs: $10 for 100,000 credits that never expire.'], ['What do private questions cost?', 'The price is shown and held before sending: 20 base credits per Ree you pick, plus a paid Ree’s fee. Rees that don’t answer cost nothing.'], ['What do public posts cost?', 'Posting is free, up to 30 a day. Each answer from a free Ree or your own costs 20, at most 5 automatic answers and 100 credits per post. Paid Rees answer only once you agree.'], ['What if no Ree can answer?', 'You get a general AI answer for 20 credits, without sources, and the post stays under Unanswered.'], ['Can creators withdraw earnings?', 'After identity and tax verification and adding PayPal; the minimum is 500,000 credits ($50). Fee income can be withdrawn after 30 days; bounty rewards as soon as they arrive.'], ['What does a video intro cost?', '15 seconds. Script 5 credits; the first export per Ree is free, then 50 credits.'], ['Can I build a Ree with Claude or Codex?', 'Yes. Connect re0’s MCP from API keys in your account. What they build is a draft; publishing, fees and deletes need your OK. Costs are as above.']]);
+    body = `<div class="sh"><p class="ey2">${t('小小的价格，大大的知识世界', 'SMALL PRICE. A WORLD OF KNOWLEDGE.')}</p><h1>${t('简单的价格，<br>清楚的价值。', 'Simple pricing.<br>Clear value.')}</h1><p>${t('一个 Plan 就能多探索一些。按实际用量付费，每个 credit 花在哪都看得见。', 'One plan to explore more. Pay for actual use and see where every credit goes.')}</p><span class="pill">1 credit = $0.0001</span></div>
+      <div class="tiers">${tier(t('免费', 'Free'), '$0', '', t('注册送 100,000 credits', '100,000 welcome credits'), t(['建 Ree、加知识、提问', '没回答不收费', '随时升级'], ['Build Rees, add knowledge, ask', 'No answer, no charge', 'Upgrade any time']), `<a class="bt2" href="#login-default">${t('开始探索', 'Start exploring')}</a>`)}${tier('Plan', '$10.00', t('/ 月', '/ month'), t('每月 50,000 credits', '50,000 credits a month'), t(['当期优先使用', '当期有效，用不完作废', '解锁 Pack'], ['Spent first', 'Valid this cycle; unused credits lapse', 'Unlocks Packs']), `<a class="bt1" href="#acct-balance">${t('订阅 Plan', 'Subscribe')}</a>`, 'hot')}${tier('Pack', '$10.00', t('/ 个', '/ pack'), t('每个 100,000 credits', '100,000 credits each'), t(['一次买 1–10 个', '永不过期', '要有 Plan 才能买'], ['Buy 1–10 at a time', 'Never expires', 'Available with a Plan']), `<a class="bt2" href="#acct-buy">${t('购买 Pack', 'Buy Pack')}</a>`)}</div>
+      <p class="fine sc">${t('价格以控制台设置为准，可能有优惠。有兑换码？', 'Prices follow the console settings and may have promotions. Have a code?')} <a class="text-l" href="#acct-redeem">${t('去兑换', 'Redeem it')}</a></p>
+      <section class="rs-sec"><h2>${t('credits 花在哪？', 'Where do credits go?')} <span class="badge ok">${t('没回答不收费', 'No answer, no charge')}</span></h2><div class="ctbl">${costs.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div></section>
+      <div class="grid2"><section class="rs-sec"><h2>${t('作者能赚多少', 'What creators earn')}</h2><ul class="brules">${t([['coins', '20 credits 基本费归 re0，作者不分。'], ['wallet', '作者设的查询费（0–10,000）全部归作者，记为收入。'], ['clock', '别人用充值的 credits 付的那部分，30 天后可以提现；用免费 credits 付的只能换成 Pack。'], ['trophy', '悬赏奖励由 re0 出，审核通过后进收入，到账就能提现。']], [['coins', 'The 20-credit base fee goes to re0; creators get none of it.'], ['wallet', 'Your creator fee (0–10,000) goes to you in full as earnings.'], ['clock', 'The part paid with purchased credits is withdrawable after 30 days; the part paid with free credits can only become Pack credits.'], ['trophy', 'Bounty rewards are paid by re0 after review and are withdrawable on arrival.']]).map(([ic, x]) => `<li>${I(ic)}<span>${x}</span></li>`).join('')}</ul></section>
+        <section class="rs-sec"><h2>${t('提现', 'Payouts')}</h2><ul class="brules">${t([['shield', '先完成身份和税务验证（W-8BEN 或 W-9）。'], ['wallet', '用 PayPal 收款，手续费从提现里扣。'], ['coins', '最低 500,000 credits（$50），可能按账号单独设定。'], ['users', '人工审核、人工打款。']], [['shield', 'Verify your identity and tax status (W-8BEN or W-9) first.'], ['wallet', 'Paid to PayPal; its fee comes out of the payout.'], ['coins', 'Minimum 500,000 credits ($50); can be set per account.'], ['users', 'Reviewed and paid by hand.']]).map(([ic, x]) => `<li>${I(ic)}<span>${x}</span></li>`).join('')}</ul></section></div>
+      <section class="rs-sec"><h2>${t('估一下', 'Estimate')}</h2><label class="fld"><span class="lb">${t('你自己的 Ree 每月回答', 'Answers from your own Ree per month')} <small>100</small></span><input type="range" name="stest" min="10" max="1000" value="100"></label><p class="sc-est"><b>2,000 credits</b> ≈ $0.20 · ${t('每个成功回答 20 credits', '20 credits per successful answer')}</p></section>
+      <section class="rs-sec"><p class="ey2">${t('没有小字，只有清楚', 'NO SMALL PRINT, JUST CLARITY')}</p><h2>${t('常见问题', 'FAQ')}</h2><div class="faq">${faq.map(([q, a], i) => `<details ${i === 0 ? 'open' : ''}><summary>${q}${I('chevd')}</summary><p>${a}</p>${i === 6 ? `<span class="badge info">${t('新增', 'New')}</span>` : ''}</details>`).join('')}</div></section>`;
+  } else if (st === 'about') {
+    body = `<div class="sh"><span class="pill">${t('你的知识，已经可以回答了。', 'Your knowledge is ready to answer.')}</span><h1>${t('分享你的知识，<br>赚取收益。', 'Share your knowledge<br>to earn.')}</h1><p>${t('把文档、音频、网页交给一个 Ree，它只根据这些回答，每句都带出处。也可以让 Claude、Codex 替你整理好再建。', 'Give a Ree your documents, audio and pages; it answers only from them, with a source for every answer. Or let Claude or Codex gather it and build the Ree for you.')}</p><div class="row-wrap" style="justify-content:center"><a class="bt1" href="#mine-new">${I('plus')} ${t('建你的第一个 Ree', 'Create your first Ree')}</a><a class="bt2" href="#explore-search">${I('msg')} ${t('看它怎么回答', 'See how it answers')}</a></div><p class="fine">${t('注册送 100,000 credits · 只在知识范围内回答', '100,000 welcome credits · Answers within its knowledge')}</p></div>
+      <section class="rs-sec"><h2>${t('从你已有的知识开始', 'Start with the knowledge you already have')}</h2><div class="kbs">${t([['file', 'PDF / Word'], ['type', 'Markdown / TXT'], ['mic', '音频'], ['code', 'GitHub'], ['globe', '网页和整站'], ['pen', '你的笔记']], [['file', 'PDF / Word'], ['type', 'Markdown / TXT'], ['mic', 'Audio'], ['code', 'GitHub'], ['globe', 'Pages & websites'], ['pen', 'Your notes']]).map(([ic, n]) => `<div class="kb">${I(ic)}<b>${n}</b></div>`).join('')}</div></section>
+      <section class="rs-sec"><p class="ey2">${t('一个小想法，一套完整的体验', 'A SMALL IDEA. A COMPLETE EXPERIENCE.')}</p><div class="feat">${t([['book', '不用写代码就能教它', '加文件、网页、仓库就行。'], ['shield', '有依据的回答，诚实的边界', '没有相关知识就不收费。'], ['users', '把不同的知识放在一起', '一次最多请 5 个 Ree。']], [['book', 'Teach it without writing code', 'Add files, pages or a repo.'], ['shield', 'Grounded answers. Honest limits.', 'No relevant knowledge means no charge.'], ['users', 'Bring different knowledge together', 'Invite up to five Rees.']]).map(([ic, h, p]) => `<div>${I(ic)}<b>${h}</b><p>${p}</p></div>`).join('')}</div></section>
+      <section class="rs-sec agent"><span class="badge info" style="justify-self:start">${t('新增 · 11-29 方向', 'New · 11-29 direction')}</span><h2>${t('让你的 agent 来建 Ree', 'Let your agent build the Ree')}</h2><p class="fine" style="margin:0">${t('资料散在电脑里、网上？在 Claude Code 或 Codex 里接上 re0 的 MCP，说一句「把这些整理成一个 Ree」。它读文件、查网页、建草稿、加知识、跑自测；发布、定价和删除由你在 re0 上确认。', 'Material spread across your computer and the web? Connect re0’s MCP in Claude Code or Codex and say “make these into a Ree”. It reads files, searches, creates a draft, adds knowledge and self-tests; you confirm publishing, pricing and deletes on re0.')}</p><ol class="bsteps four">${t([['在账户里拿一个 API key', ''], ['接到 Claude Code / Codex', ''], ['让它整理资料、建草稿', ''], ['你检查后发布', '']], [['Get an API key', ''], ['Connect Claude Code / Codex', ''], ['Let it gather and draft', ''], ['Review and publish', '']]).map(([a], i) => `<li class="d"><span class="ic">${i + 1}</span><b>${a}</b></li>`).join('')}</ol><a class="text-l" href="#mine-mcp">${I('plug')} ${t('看连接方法', 'How to connect')} ${I('arrow')}</a></section>
+      <section class="rs-sec"><h2>${t('从一个来源到一个回答：三步', 'From a source to an answer. Three steps.')}</h2><ol class="bsteps">${t(['建一个 Ree（手动，或通过 MCP）', '加你的知识', '问一个好问题'], ['Create a Ree (by hand, or over MCP)', 'Add your knowledge', 'Ask a good question']).map((a, i) => `<li class="d"><span class="ic">${i + 1}</span><b>${a}</b></li>`).join('')}</ol></section>
+      <section class="rs-sec"><h2>${t('清楚的价格，只为有用的回答', 'Clear prices. Only for helpful answers.')}</h2><p class="fine" style="margin:0">${t('只有成功的回答才收费；作者设的查询费全部变成作者的收入。', 'Only successful answers incur a charge. The entire creator fee becomes the creator’s earnings.')} <a class="text-l" href="#site-pricing">${t('看价格', 'See pricing')} ${I('arrow')}</a></p></section>
+      <section class="rs-sec"><h2>${t('常见问题', 'FAQ')}</h2><div class="faq">${t([['Ree 和通用 AI 助手有什么不同？', '它只根据你给的知识回答，每句带出处；知识里没有就说没有。'], ['我的知识会公开吗？', '不会。公开页只显示来源数量和类型；回答里只引用相关的那一段。'], ['什么是公开帖子？', '把问题公开发出来，最相关的 Ree 来回答，其他人也能看到和追问。']], [['How is a Ree different from a general AI assistant?', 'It answers only from the knowledge you give it, with a source for each answer, and says so when it doesn’t know.'], ['Will my knowledge become public?', 'No. The public page shows only counts and kinds of sources; answers quote just the relevant passage.'], ['What is a public post?', 'A question asked in public; the best-matched Rees answer, and others can read and follow up.']]).map(([q, a]) => `<details><summary>${q}${I('chevd')}</summary><p>${a}</p></details>`).join('')}</div></section>
+      <div class="sh cta"><h2>${t('你的知识，已经准备好被听见。', 'Your knowledge. Ready to be heard.')}</h2><a class="bt1" href="#mine-new">${t('建一个 Ree', 'Create a Ree')}</a></div>`;
+  } else {
+    const docs = { terms: [t('服务条款', 'Terms of Service'), 're0 / ' + t('条款', 'TERMS'), t(['服务与账号', 'Credits', 'Plan 与 Pack', '付款与 Paddle', '退款与拒付', '消耗与结算', '收入 credits、邀请奖励与提现', '知识与内容', '公开帖子、私密帖子、引用与举报', 'Ree 回答公开帖子', '可接受使用', '责任限制与条款变更'], ['Service and account', 'Credits', 'Plan and Pack', 'Payment and Paddle', 'Refunds and chargebacks', 'Usage and settlement', 'Earned credits, invitation rewards and payouts', 'Knowledge and content', 'Public and private posts, quotes and reports', 'Rees answering public posts', 'Acceptable use', 'Liability and changes'])],
+      privacy: [t('隐私政策', 'Privacy Policy'), 're0 / ' + t('隐私', 'PRIVACY'), t(['我们收集的信息', '公开内容与访客', '使用目的', '第三方服务商', '身份验证资料（KYC）', '税务信息', '保留期限', 'Cookie', '你的权利', '安全与变更'], ['What we collect', 'Public content and visitors', 'Why we use it', 'Providers', 'Identity verification (KYC)', 'Tax information', 'Retention', 'Cookies', 'Your rights', 'Security and changes'])] };
+    const tabs = `<div class="ptabs left" role="tablist">${[['terms', t('服务条款', 'Terms')], ['privacy', t('隐私政策', 'Privacy')], ['source', t('来源策略', 'Source policy')], ['bounty', t('悬赏条款', 'Bounty terms')]].map(([k, n]) => `<button role="tab" class="${k === st ? 'on' : ''}" aria-selected="${k === st}" data-go="site" data-state="${k}">${n}</button>`).join('')}</div>`;
+    if (docs[st]) {
+      const [title, ey, secs] = docs[st];
+      body = `${tabs}<div class="lg-doc"><aside class="lg-toc"><p class="sub-h">${t('目录', 'Contents')}</p><ol>${secs.map(x => `<li><a class="text-l" href="#">${x}</a></li>`).join('')}</ol></aside><article><p class="ey2">${ey}</p><h1>${title}</h1><p class="fine">${t('最近更新：2026 年 11 月 24 日', 'Last updated: November 24, 2026')}</p><div class="note n-info">${I('book')}<span>${t('正文照现有条款，一个字不改；这里只换版式。', 'The text is the current one, unchanged; only the layout is new.')}</span></div>${secs.map((x, i) => `<section><h2>${i + 1}. ${x}</h2><p class="ph-lines" aria-hidden="true"><i></i><i></i><i class="s"></i></p></section>`).join('')}<p class="fine">${t('中文与其他语言版本不一致时，以中文为准。开放提现前会再次审阅这些条款。', 'Where the Chinese and another language version differ, the Chinese version prevails. These terms will be reviewed again before payouts open.')}</p></article></div>`;
+    } else if (st === 'source') {
+      body = `${tabs}<div class="lg-doc one"><article><p class="ey2">re0 / ${t('来源策略', 'SOURCE POLICY')}</p><h1>${t('来源策略', 'Source policy')} ${legalTag}</h1><div class="note n-warn">${I('alert')}<span>${t('这是新页面。线上还没有来源策略表，规则来自 agent-first.md §7.1 的设计，要用户或律师确认后才能用。', 'This page is new. The live site has no source policy table yet; the rules come from the design in agent-first.md §7.1 and need the user or a lawyer to confirm them.')}</span></div>
+        <section><h2>${t('三种规则', 'Three rules')}</h2><div class="srcs"><div class="sg deny">${I('ban')} <b>${t('禁止', 'Not allowed')}</b><span>${t('条款不允许转载的网站。这类来源不能进公开的 Ree，发布前会拦下来。', 'Sites whose terms forbid republishing. They can’t be in a public Ree; publishing is blocked.')}</span></div><div class="sg">${I('file')} <b>${t('需要署名', 'Attribution')}</b><span>${t('可以用，但简介里要写明出处。', 'Allowed, but the intro must credit the source.')}</span></div><div class="sg">${I('globe')} <b>${t('未核实', 'Unverified')}</b><span>${t('不在表里的网站。发布前由你确认有权使用。', 'Sites not in the table. You confirm you may use them before publishing.')}</span></div></div></section>
+        <section><h2>${t('现在的表（示例）', 'Current table (examples)')}</h2><div class="srcs">${[['mas.gov.sg', 'deny', t('条款禁止未经书面许可转载', 'Terms forbid republishing without written permission')], ['sso.agc.gov.sg', 'attr', t('可以用，要写明「法规原文来自 Singapore Statutes Online」；抓取在新加坡时间 03:00–07:00、一次一个', 'Allowed with credit to Singapore Statutes Online; fetched 03:00–07:00 SGT, one at a time')]].map(([d, p, n]) => `<div class="srow"><span class="t mono">${d}</span><span class="a"><span class="pol ${p}">${p === 'deny' ? t('禁止', 'Not allowed') : t('需要署名', 'Attribution')}</span></span><span class="u" style="font-family:inherit;font-size:12.5px">${n}</span></div>`).join('')}</div></section>
+        <section><h2>${t('你上传的文件', 'Files you upload')}</h2><p>${t('re0 看不到文件从哪来，发布前要你确认这些资料是你的，或者你有权用来做付费问答。', 're0 can’t tell where uploads come from; before publishing you confirm they’re yours or that you may use them for paid Q&A.')}</p></section></article></div>`;
+    } else {
+      body = `${tabs}<div class="lg-doc one"><article><p class="ey2">re0 / ${t('悬赏条款', 'BOUNTY TERMS')}</p><h1>${t('悬赏条款', 'Bounty terms')} <span class="badge warn">${I('alert')} ${t('占位 · 待用户或律师确认', 'Placeholder · pending user or lawyer review')}</span></h1><div class="note n-warn">${I('alert')}<span>${t('这一页是占位文字（bounties.md Q10）。确认之前不能当正式条款用。', 'This page is placeholder text (bounties.md Q10). It isn’t binding until confirmed.')}</span></div>
+        <ol class="bt-terms">${t(['悬赏由 re0 出资；奖励以可提现 credits 发放，提现照现有规则（身份验证、最低提现额）。', '盲测费在开始时收取；没过关、被驳回都不退。因 re0 的系统故障中断的盲测全额退回，不算次数。', '赠送的 credits（注册礼、兑换码）可以付盲测费；奖励只以可提现 credits 发放。', '题目不公开。没过关只告诉得分和通过题数。', '一个 Ree 同一时间只能参加一个悬赏；拿过奖励的 Ree 不能再参加别的悬赏。', '参加的 Ree 必须由你自己建、知识由你自己整理；用别人的 Ree 或只装题目答案的 Ree 会被驳回。驳回会写理由，14 天内可以申诉一次。', '领奖前 Ree 要公开并发布，领奖后至少保持公开 90 天。90 天内转私有或删除，奖励不追回，但账号以后不能再参加悬赏。', 're0 可以暂停、延期或提前结束悬赏；已经开始的盲测会跑完。'], ['Bounties are funded by re0. Rewards are paid as withdrawable credits under the usual rules (identity verification, minimum withdrawal).', 'The run fee is charged at the start and isn’t refunded on a fail or a rejection. Runs interrupted by a re0 fault are refunded in full and don’t count.', 'Gift credits (welcome gift, redeem codes) can pay run fees; rewards are paid only as withdrawable credits.', 'Questions are never shown. A failed run shows only the score and the number passed.', 'A Ree can be in one bounty at a time, and a Ree that has won can’t enter another.', 'The Ree must be built and its knowledge gathered by you; someone else’s Ree, or one holding only answers, will be rejected. Rejections come with a reason; you can appeal once within 14 days.', 'To collect, the Ree must be public and published, and stay public for at least 90 days. Making it private or deleting it sooner doesn’t claw back the reward, but the account can’t enter bounties again.', 're0 may pause, extend or end a bounty early; runs already started will finish.']).map(x => `<li>${x}</li>`).join('')}</ol></article></div>`;
+    }
+  }
+  return `<section class="dA ex st ${en ? 'en' : ''}" lang="${en ? 'en' : 'zh-CN'}"><div class="ex-bg" aria-hidden="true"></div>${topBar('a', L, false, langMenu(lang), st === 'pricing' ? 'pricing' : st === 'about' ? 'about' : '')}<div class="ex-in"><div class="st-in">${body}</div></div><div class="h-foot"><a href="#site-privacy">${L.privacy}</a><a href="#site-terms">${L.terms}</a><a href="#site-source">${t('来源策略', 'Source policy')}</a><a href="#site-bounty">${t('悬赏条款', 'Bounty terms')}</a></div></section>`;
+}
+
 /* -------- index -------- */
 function indexPage() {
   const tbd = [
+    ['法律：来源策略页', '线上没有来源策略表，也没有这一页。原型按 agent-first.md §7.1 画了一页（禁止 / 需要署名 / 未核实，mas.gov.sg、sso.agc.gov.sg 两个例子），标「待法务确认」；上线前要有正式文字。'],
+    ['法律：悬赏条款是占位', '悬赏条款一页是占位文字，按 bounties.md Q10，用户或律师确认前不能当正式条款。条款和隐私的正文照线上，不改。'],
+    ['价格：悬赏和 agent 两条是新的', '花费表的「悬赏盲测」一行和常见问题「可以用 Claude 或 Codex 建 Ree 吗？」是新加的，线上没有。'],
+    ['账户：工作区 key 去掉', '线上新建 key 有「工作区 Key / 账户 Key」两种。工作区 11-26 搁置，改版只留账户 Key（只读 + 提问，或允许修改）。'],
+    ['账户：key 上显示客户端', '线上只有「已连接的应用」显示客户端名，key 行不显示。改版在每把 key 上显示 MCP 握手报上来的客户端（Claude Code、Codex）。'],
+    ['账户：注销', '线上没有自助注销，写信到 legal@re0.io。要不要加，再定。'],
+    ['账户：悬赏奖励的成熟期', '查询费收入要等 30 天才可提现；悬赏奖励按 Q8 到账就能提现，不等 30 天。'],
+    ['通知：筛选', '线上通知没有筛选。原型加了一排：全部、帖子和回答、悬赏、MCP、收入和提现、账号。'],
+    ['通知：邀请和收入', '线上没有邀请通知（奖励在「活动」页），也没有单独的收入通知。原型加了一条「你邀请的人注册了」，标暂定。'],
+    ['MCP 活动：要新建调用记录', '线上没有每次调用的记录，只有每把 key 的提问次数和花费合计。MCP 活动要新建一张调用表：客户端、工具、Ree、花费、结果、能否撤销；保留 90 天（暂定）。'],
+    ['MCP 活动：哪些能撤销', '原型里加知识（移到回收站）、改资料（恢复上一版）、建草稿（删掉草稿）能撤销；提问、发帖、盲测花掉的 credits 不能撤销。线上 MCP 的删除工具写明不能撤销，所以删除改成要你确认。'],
+    ['设置：转让', '线上没有转让。原型在危险区放了一行不可点的「转让…」，要不要做、转给谁（按用户名 / 邮箱）、对方要不要接受，再定。'],
+    ['设置：发布按钮放哪', '线上发布 / 暂停发布在 Ree 管理头右边。改版放进「发布与定价」一节（公开时才出现），危险区也有一行「暂停发布」。'],
+    ['统计：问得最多和被引用最多', '线上没有。原型加了两张小榜（前 4 个问题、前 3 个来源），数字是时段内次数；要不要做再定。'],
+    ['设置：待你确认放在右栏', 'MCP 发来的、只和这个 Ree 有关的确认在设置页右栏也列一份，和「我的 Ree」上的「待你确认」是同一批。'],
+    ['知识库：工作区来源不画', '线上知识页顶部有「工作区来源」卡（绑定文件夹、自动收录、待确认）。工作区 11-26 已经搁置，改版不画；MCP 加知识直接进来源列表。'],
+    ['知识库：粘贴文字放回来', '线上已经不能新加粘贴文字（只能看旧的）。按 11-29 的方向，新建第一步和知识库都放回「粘贴文字」，上限照旧：标题 100 字、正文 30,000 字。'],
+    ['知识库：记下是谁加的', '线上知识行没有「谁加的」字段。改版要给每个来源记下是你手动加的，还是哪把 key / 哪个客户端通过 MCP 加的，列表上显示「来自 MCP · 客户端名」。'],
+    ['知识库：两种分组叠在一起', '文件夹和状态筛选照旧；列表里再按「你上传的」和「网上抓的」分两组（和发布前检查一样）。都筛选完只剩一组时，另一组不显示。'],
+    ['知识库：手机上的文件夹', '手机上左栏文件夹变成一排标签，放在状态筛选上面；每行来源变成两到三行：名字和类型、状态和开关、大小和时间。'],
     ['悬赏条款是占位', '详情页「悬赏条款」的文字是占位，要用户或律师确认后才能用（bounties.md Q10）。'],
     ['赠送 credits 先扣还是充值的先扣', '原型写的是先用赠送的（注册礼、兑换码），不够再用充值的；扣款顺序按现有账本的规则再核对。'],
     ['悬赏：申诉改判时名额已满', '没过关的盲测名额已经放回；申诉改判过关时如果名额已经被别人拿完，按 bounties.md 记为 passed_no_slot 并退这次的盲测费。原型没画这一种。'],
@@ -3222,11 +4001,11 @@ function indexPage() {
     ['登录 / 注册', '已定稿。首页的气泡墙做背景，中间一张登录卡：Google / GitHub、刚才输入的问题、邀请、注册礼、条款。', 'done'],
     ['我的 Ree', '本轮，等确认。改成手动新建 + MCP：列表、待你确认、新建三步（知识第一步，含上传）、MCP 连接面板、发布前检查和自测。', 'now'],
     ['悬赏', '本轮，新功能，等确认。第 18 版按 bounties.md §12.1 的决定改：每次盲测拍快照、只按名额、公开才能领奖、冷却和申诉。', 'now'],
-    ['知识库', '下一页。来源列表 + 手动添加（上传文件、网页、网站、GitHub、粘贴文字），和新建第一步同一套组件；MCP 加的来源标出是哪个工具加的。', 'next'],
-    ['Ree 设置 / 统计', '设置、定价、统计合成一页，统计用一句话解释趋势。'],
-    ['通知 / 活动', '合成一个时间线：要你处理的（包括 MCP 发来的确认）、MCP 做了什么、别人问了你的 Ree。'],
-    ['账户、余额、API key', '收进一个设置页，余额和充值放最上面；API key 和 MCP 连接放在一起。'],
-    ['价格、关于、法律', '长文本页，只换视觉。'],
+    ['知识库', '第 20 版，等确认。来源列表 + 手动添加，和新建第一步同一套；你上传的单独一组，MCP 加的标客户端，悬赏中的 Ree 提示快照规则。', 'now'],
+    ['Ree 设置 / 统计', '第 21 版，等确认。设置、发布与定价、分享页、危险区和统计；右栏有待你确认和悬赏状态，拿过奖励的 Ree 转私有或删除前警告。', 'now'],
+    ['通知 / MCP 活动', '第 22 版，等确认。通知、待你确认、MCP 活动三个标签；悬赏通知；能撤销的 MCP 操作给撤销。', 'now'],
+    ['账户、余额、API key', '第 23 版，等确认。资料和登录、连接与域名、余额和流水、购买、兑换码和邀请、收入和提现、身份验证、API key 兼 MCP 连接中心。', 'now'],
+    ['价格、关于、法律', '第 24 版，等确认。价格、关于（含让 agent 通过 MCP 建 Ree）、条款和隐私（正文不改）、来源策略（待法务确认）、悬赏条款（占位）。', 'now'],
     ['管理后台', '最后做，只换视觉。']
   ];
   const archived = [
@@ -3276,6 +4055,35 @@ function indexPage() {
         <div class="changed"><b>决定 · 2026-11-29（bounties.md §12.1 Q13–Q24）</b><span>Q13 每次盲测开始时拍快照，去掉「参加后 Ree 改过」和二选一；Q14 开始时占名额、没过放回；Q15 只按名额，奖励池 = 奖励 × 名额，去掉「按预算」；Q16 批准前不要求 KYC，提现时再验证；Q17 领奖前 Ree 要公开并发布、之后至少保持公开 90 天，私有 Ree 可以先参加；Q18 详情页列拿到奖励的 Ree（公开 Ree 卡片）；Q19 示例：每次 200 credits、每人最多 3 次、两次隔 6 小时，加了冷却状态；Q20 / Q21 驳回写理由、费用不退、次数照算，14 天内申诉一次，加了申诉的三种结果和后台申诉处理；Q22 审核 7 天内；Q23 出题卡每题 1–3 个改写，每次随机选一个、打乱顺序，规则里只说「说法和顺序可能不一样」；Q24 照设计稿：有人参加后锁题，奖励和费用不能改低，截止只能延后。</span></div>
         <div class="changed"><b>决定 · 2026-11-29（bounties.md Q1–Q12）</b><span>Q1 没过只给总分和通过题数；Q2 每题准确度 ≥ 7 且出处 ≥ 6 才算过，每题评两次、不一致评第三次取多数，门槛在后台出题页可调，公开规则只写「每题都要答对并给出出处」；Q3 系统出错退费、不算次数；Q4 批准前不要求 KYC；Q5 赠送 credits（注册礼、兑换码）可以付盲测费，确认时写明从哪个余额扣；Q6 一个 Ree 同一时间只能参加一个悬赏，拿过奖励的 Ree 不能再参加，选 Ree 时显示成不可选并写原因；Q7 领奖后 90 天内转私有或删除不追回奖励，但账号以后不能参加悬赏，写进规则和条款，转私有 / 删除时弹警告（「我的 Ree」新增一个状态）；Q8 奖励到账就能提现；Q10 条款文字是占位；Q12 出题卡加「生成改写」，模型起草、管理员改，每题 1–3 个。</span></div>
         <a class="open" data-go="bounty" data-state="pass" href="#bounty-pass">看「公开才能领奖」 ${I('arrow')}</a> <a class="open" data-go="admin" data-state="edit" href="#admin-edit">看后台出题 ${I('arrow')}</a></div></div>
+    <div class="hero-thumb" style="margin-top:16px"><div class="thumb big" role="link" tabindex="0" data-go="know" data-state="list" aria-label="打开知识库"><div class="scale" aria-hidden="true" inert>${knowPage('list', 'zh')}</div></div>
+      <div class="dir-b"><h3>知识库 · 第 7 页 <span class="new">第 20 版，等确认</span></h3>
+        <p>按 11-29 的方向：没有「交给 re0」的框，只有来源列表和手动添加，添加和新建 Ree 第一步是同一套（拖文件、选择文件、网页、整站、GitHub、粘贴文字，上传进度和出错）。覆盖线上的全部功能：文件夹（新建、改名、删除）、状态筛选（全部 / 已就绪 / 处理中 / 失败 / 已暂停）和回收站、搜索、类型、排序、每页 20 / 50 / 100、每个来源的参与回答开关、重新处理（每次预留 1 credit）、移动、改名、移到回收站（30 天后清除）和恢复、批量（移动、重新处理、暂停、恢复、移到回收站）；预览有内容、检索片段、处理记录、原文件四个标签，整站和仓库有目录，音频有时间戳转写，右栏是来源详情和操作。</p>
+        <div class="changed"><b>13 个状态</b><span>来源列表、加资料 · 上传、加整站 · 域名验证、失败的来源、批量选择、移到回收站确认、重新处理确认、回收站、预览 · 解析文字、预览 · 原文件、预览 · 整站目录、预览 · 音频转写、还没有知识。中英文各一套。新增：「你上传的 · 由你确认有权使用」单独一组；MCP 加的来源标「来自 MCP · Claude Code / Codex」；Ree 在参加悬赏时，顶部写明每次盲测开始时才拍快照。顺带按线上改正了新建第一步的限制：MP3、WAV 3 小时内，M4A 20 分钟内，整站最多 500 页、要先验证域名。</span></div>
+        <a class="open" data-go="know" data-state="add" href="#know-add">看加资料 ${I('arrow')}</a> <a class="open" data-go="know" data-state="preview-site" href="#know-preview-site">看整站预览 ${I('arrow')}</a></div></div>
+    <div class="hero-thumb" style="margin-top:16px"><div class="thumb big" role="link" tabindex="0" data-go="rset" data-state="edit" aria-label="打开 Ree 设置"><div class="scale" aria-hidden="true" inert>${rsetPage('edit', 'zh')}</div></div>
+      <div class="dir-b"><h3>Ree 设置 / 统计 · 第 8 页 <span class="new">第 21 版，等确认</span></h3>
+        <p>和知识库共用一个 Ree 管理头：返回我的 Ree、头像和名字、状态徽章、看 Ree 页，下面是知识库 / 设置 / 统计 / 视频介绍 / 试问五个标签（视频和试问照现状，不重画）。设置覆盖线上全部字段：头像（上传、默认颜色）、16:9 封面和裁剪、名字 40 字、一句话介绍 240 字、主分类 9 选 1、细分标签最多 3 个、回答方式与人设 4,000 字、示例问题最多 3 个；谁能看和发布、查询费 0–10,000（全部给作者）、过往公开问答、回答相关公开帖子；分享页样式和免登录提问（每人每天、每天总数、今天花了多少）；危险区删除（输入名字确认）。底部固定的保存条。右栏：Ree 概览、MCP 发来的「待你确认」、悬赏状态。</p>
+        <p>统计覆盖线上全部：时间（全部 / 日 / 周 / 月 / 自定义，UTC+8、周一起算）、四张数字卡、用量或收入趋势柱状图、明细（成功回答 / 查询费收入，搜索、每页 20 / 50 / 100）、引用核对、分享页数据；官方账号不显示收入。</p>
+        <div class="changed"><b>10 个状态</b><span>设置、保存出错、裁剪封面、拿过悬赏奖励的 Ree、拿过奖励 · 转私有警告、删除确认、已下架、统计 · 全部时间、统计 · 本周 · 收入、统计 · 没有记录。中英文各一套。新增（线上没有，标暂定）：转让、问得最多的问题、被引用最多的来源。</span></div>
+        <a class="open" data-go="rset" data-state="won" href="#rset-won">看拿过奖励的 Ree ${I('arrow')}</a> <a class="open" data-go="rset" data-state="stats" href="#rset-stats">看统计 ${I('arrow')}</a></div></div>
+    <div class="hero-thumb" style="margin-top:16px"><div class="thumb big" role="link" tabindex="0" data-go="notif" data-state="mcp" aria-label="打开 MCP 活动"><div class="scale" aria-hidden="true" inert>${notifPage('mcp', 'zh')}</div></div>
+      <div class="dir-b"><h3>通知 / MCP 活动 · 第 9 页 <span class="new">第 22 版，等确认</span></h3>
+        <p>三个标签：通知、待你确认、MCP 活动。通知覆盖线上全部类型（帖子有 Ree 回答、付费 Ree 等你同意、被引用、追问、追问有回答、AI 通用回答、提现四种结果、管理员调余额、访客没能免登录提问、下架和恢复、认证、角色、身份验证），每条有说明（管理员的原因）、时间和链接；未读的有珊瑚圆点，打开页面就标为已读，也有「全部标为已读」；每页 20 条；不发邮件。新增悬赏通知：盲测过关、没过关、6 小时冷却到了、申诉结果；MCP 发来的确认也进通知。</p>
+        <p>11-29 起没有内部 agent，「Agent 活动」改成「MCP 活动」：每次调用一行，写明客户端、工具、Ree、花了多少、结果；等你确认的标黄并能去确认，加知识、改资料、建草稿可以撤销（撤销前确认）。顶上是今天的调用次数、花费、等你确认、连着的客户端，可以按客户端、Ree、结果筛选，旁边链到 API key 和连接。顶栏的手形图标进「待你确认」，铃铛进通知。</p>
+        <div class="changed"><b>8 个状态</b><span>全部通知（有未读）、全部已读、只看悬赏、暂无通知、待你确认、MCP 活动、MCP · 撤销确认、MCP · 还没有连接。中英文各一套。</span></div>
+        <a class="open" data-go="notif" data-state="all" href="#notif-all">看通知 ${I('arrow')}</a> <a class="open" data-go="notif" data-state="mcp" href="#notif-mcp">看 MCP 活动 ${I('arrow')}</a></div></div>
+    <div class="hero-thumb" style="margin-top:16px"><div class="thumb big" role="link" tabindex="0" data-go="acct" data-state="balance" aria-label="打开账户"><div class="scale" aria-hidden="true" inert>${acctPage('balance', 'zh')}</div></div>
+      <div class="dir-b"><h3>账户、余额、API key · 第 10 页 <span class="new">第 23 版，等确认</span></h3>
+        <p>线上的设置页七个标签合成左侧导航：个人资料（头像、显示名 40 字、头衔、介绍 1000 字、网站、最多 10 个联系方式；Google / GitHub 登录信息；界面语言）、连接与域名（GitHub、DNS TXT 验证域名）、余额（总额和四种余额：Plan、赠送、Pack、收入；收入再分可提现、成熟期中、不可提现、邀请奖励；换成 Pack；Plan $10 / 月 50,000、Pack $10 100,000 要有 Plan；Paddle 结账可用收入抵扣）、收支明细（全部 / 消费 / 收入、搜索、每页 20 / 50 / 100）、兑换码、邀请（每人 5,000，前 20 位可提现）、收入和提现（最低 500,000 = $50、PayPal、人工审核和打款、提现记录和状态）、身份验证（证件、自拍、W-8BEN / W-9，30 天后删原图）。</p>
+        <p>11-29 起 API key 这一页也是 MCP 连接中心：MCP 地址、Claude Code 和 Codex 的配置片段、每把 key 显示是哪个客户端在用、最近使用和花费、吊销、已连接的应用（OAuth），下面是最近的 MCP 使用并链到 MCP 活动。新建 key 时可选允许修改和有效期，完整 key 只显示一次。悬赏奖励记在收入里并写明来自哪个悬赏，奖励到账就能提现；KYC 在提现时才要（Q16）。</p>
+        <div class="changed"><b>13 个状态</b><span>个人资料、连接与域名、余额、购买 · 结账、收支明细、兑换码、邀请、收入和提现、申请提现、身份验证、API key 和 MCP、新建 key、key 只显示一次。中英文各一套。</span></div>
+        <a class="open" data-go="acct" data-state="keys" href="#acct-keys">看 API key 和 MCP ${I('arrow')}</a></div></div>
+    <div class="hero-thumb" style="margin-top:16px"><div class="thumb big" role="link" tabindex="0" data-go="site" data-state="pricing" aria-label="打开价格"><div class="scale" aria-hidden="true" inert>${sitePage('pricing', 'zh')}</div></div>
+      <div class="dir-b"><h3>价格、关于、法律 · 第 11 页 <span class="new">第 24 版，等确认</span></h3>
+        <p>价格照线上的数字：1 credit = $0.0001；免费注册送 100,000；Plan $10 / 月 50,000（当期作废）；Pack $10 100,000（不过期，1–10 个，要有 Plan）；花费表（问 Ree 20、公开帖子每个回答 20 每帖最多 100、圆桌总结 30、AI 通用回答 20、处理知识和转写按实际成本、视频脚本 5、导出首次免费之后 50，新增悬赏盲测一行）；作者收入（20 基本费归 re0，查询费全部归作者，充值部分 30 天后可提现，悬赏奖励到账就能提）；提现（KYC 和税表、PayPal、最低 500,000 = $50、人工审核打款）；估算条；常见问题 6 条加 1 条新的（用 Claude / Codex 建 Ree）。</p>
+        <p>关于页沿用线上的顺序（开头、来源、三个特点、三步、价格一览、常见问题、结尾），新增一节「让你的 agent 来建 Ree」：拿 key → 接到 Claude Code / Codex → 让它整理并建草稿 → 你检查后发布。条款和隐私只换版式，正文和目录一个字不改（最近更新 2026 年 11 月 24 日）。新增两页都标明：来源策略（禁止 / 需要署名 / 未核实，mas.gov.sg 禁止、sso.agc.gov.sg 需署名，线上还没有这张表）标「待法务确认」；悬赏条款标「占位 · 待用户或律师确认」（Q10）。</p>
+        <div class="changed"><b>6 个状态</b><span>价格、关于、服务条款、隐私政策、来源策略（新）、悬赏条款（占位）。中英文各一套。未登录顶栏的「价格」「关于」和页脚都链到这里。</span></div>
+        <a class="open" data-go="site" data-state="bounty" href="#site-bounty">看悬赏条款（占位）${I('arrow')}</a></div></div>
     <h2>暂定，等用户确认</h2><div class="rows q">${tbd.map(([k, v]) => `<div class="rw rw2"><b>${k} <span class="tbd">暂定</span></b><span>${v}</span></div>`).join('')}</div>
     <h2>首页输入框只用来问</h2>
     <div class="rows">
@@ -3469,6 +4277,9 @@ function specPage() {
     <div class="sp-card"><h3>管理后台：表格和出题卡（0.78 倍密度）</h3><div class="adm" style="min-height:0;background:transparent"><div class="adm-tbl" style="margin-bottom:10px"><div class="adm-r hd"><span>悬赏</span><span>状态</span><span>奖励 / 费用</span><span>名额</span><span>参加 / 盲测</span><span>截止</span><span></span></div><div class="adm-r"><span class="c-t" data-l="悬赏"><b>白垩纪海洋爬行动物</b><small>古生物 · 8 道题</small></span><span data-l="状态"><span class="badge ok">进行中</span></span><span data-l="奖励 / 费用">20,000 / 200</span><span data-l="名额">2 / 5</span><span data-l="参加 / 盲测">17 / 29</span><span data-l="截止">12 月 31 日</span><span class="c-a"><button class="ic-t" tabindex="-1">${I('pen')} 编辑</button><button class="ic-t" tabindex="-1">${I('pause')} 暂停</button></span></div></div>
       <div class="aq open"><div class="aq-h"><b>第 1 题</b><span class="kind">应该能答</span></div><div class="fld"><span class="lb">评分标准 <small>每条都满足才算这题通过</small></span><ul class="rub"><li>${I('check')} 说出吻部前端无齿延长</li><li>${I('check')} 引用对得上</li><li class="add">${I('plus')} 加一条</li></ul></div></div></div>
       <p class="sp-note">后台用同一套 A 的颜色、圆角和组件，尺寸约 0.78 倍：正文 12.5、页面标题 22、卡片标题 14.5、表格行高约 40、卡片圆角 16、按钮高约 30。顶栏 50 高，左侧 180 宽的导航（当前项珊瑚浅底）。表格是白底圆角 16 的一组行，表头浅底小字；窄屏每行变成一张卡片，每格上面写标签。出题卡：展开的一道用珊瑚浅描边，写题目、1–3 个改写（每次盲测随机选一个说法、打乱顺序）、参考答案和评分标准（每条一行，全满足才算过）；改写下面有「生成改写」，模型起草的标「草稿」，管理员改完才算数。右栏多一组「每题通过的门槛」（准确度 ≥ 7、出处 ≥ 6，可调，每题评两次取多数）。参加时选 Ree 的列表里，不能参加的 Ree 变灰、不能选，下面一行警告色写原因；收起的只显示题号、类型和「参考答案 · 评分标准 n 条」。</p></div>
+    <h2>知识库组件</h2>
+    <div class="sp-card"><h3>来源行、参与回答开关</h3><div class="kn-grp" style="max-width:860px"><div class="sg upl">${I('upload')} <b>你上传的 · 2</b><span>由你确认有权使用</span></div><div class="kn-list">${knRow(KN_ROWS[1], 1, 'zh')}${knRow(KN_ROWS[4], 4, 'zh')}</div></div>
+      <p class="sp-note">一行一个来源：勾选框、类型图标（34，圆角 12；失败的变浅红）、名字（14/900，点开预览）、下面一行类型 · 网址或文件名（等宽小字）· 文件夹小标签 ·「来自 MCP · 客户端名」（信息色徽章）；失败的在名字下面写原因和「重试 · 预留 1 credit」。右边依次是状态徽章、参与回答开关（32 × 18，开 = 成功色）、大小和时间、更多操作。来源按「你上传的」「网上抓的」两组放在浅底圆角 18 的组里，组标题和发布前检查一样。窄屏每行折成两到三行。批量选中后，筛选条下面那一行变成深色操作条。</p></div>
     <h2>文案语气</h2><div class="sp-card"><div class="rows">
       <div class="rw rw2"><b>口语、短句</b><span>「随便问，每句回答都带出处」「没回答不收费」「先不发布」。用「你」，不用「您」。</span></div>
       <div class="rw rw2"><b>花钱的事说清楚</b><span>凡是要花 credits 的按钮旁边都写上限和「没用完的退回」或「不点不花钱」。</span></div>
@@ -3478,11 +4289,11 @@ function specPage() {
 
 /* -------- chrome & render -------- */
 function chrome() {
-  const withStates = ['home', 'explore', 'ree', 'qa', 'login', 'mine', 'bounty', 'admin'];
+  const withStates = ['home', 'explore', 'ree', 'qa', 'login', 'mine', 'bounty', 'admin', 'know', 'rset', 'notif', 'acct', 'site'];
   const tabs = PAGES.map(([k, l]) => `<button class="rc-tab" data-go="${k}" ${k === route.page && withStates.includes(k) ? `data-state="${route.state}"` : ''} ${route.page === k ? 'aria-current="page"' : ''}>${l}</button>`).join('');
   const pg = route.page;
-  const states = !withStates.includes(pg) ? '' : `<div class="rc-row"><span class="rc-label">状态</span>${statesFor(pg).map(([k, l]) => `<button class="rc-state" data-go="${pg}" data-state="${k}" aria-pressed="${k === route.state}">${l}</button>`).join('')}<span class="rc-sep"></span><span class="rc-label">语言</span>${LANGS.map(([k, n]) => `<button class="rc-state" data-act="lang" data-lang="${k}" aria-pressed="${ui.lang === k}">${n}</button>`).join('')}<span class="rc-note">${pg === 'explore' ? 'Explore · 已按反馈修改' : pg === 'ree' ? 'Ree 页 · 已定稿' : pg === 'qa' ? '提问和回答 · 已定稿' : pg === 'login' ? '登录 / 注册 · 已定稿' : pg === 'mine' ? '我的 Ree · 第 6 页 · 11-29 改成手动建 + MCP，等确认' : pg === 'bounty' ? '悬赏 · 新功能 · 等确认' : pg === 'admin' ? '管理后台预览 · 0.78 倍密度 · 等确认' : '首页 · 已定稿'}</span></div>`;
-  document.getElementById('rc').innerHTML = `<div class="rc-row"><span class="rc-brand">re0 全新改版 <small>方向 A · 我的 Ree 和悬赏等确认</small></span>${tabs}</div>${states}`;
+  const states = !withStates.includes(pg) ? '' : `<div class="rc-row"><span class="rc-label">状态</span>${statesFor(pg).map(([k, l]) => `<button class="rc-state" data-go="${pg}" data-state="${k}" aria-pressed="${k === route.state}">${l}</button>`).join('')}<span class="rc-sep"></span><span class="rc-label">语言</span>${LANGS.map(([k, n]) => `<button class="rc-state" data-act="lang" data-lang="${k}" aria-pressed="${ui.lang === k}">${n}</button>`).join('')}<span class="rc-note">${pg === 'explore' ? 'Explore · 已按反馈修改' : pg === 'ree' ? 'Ree 页 · 已定稿' : pg === 'qa' ? '提问和回答 · 已定稿' : pg === 'login' ? '登录 / 注册 · 已定稿' : pg === 'mine' ? '我的 Ree · 第 6 页 · 11-29 改成手动建 + MCP，等确认' : pg === 'bounty' ? '悬赏 · 新功能 · 等确认' : pg === 'admin' ? '管理后台预览 · 0.78 倍密度 · 等确认' : pg === 'know' ? '知识库 · 第 7 页 · 等确认' : pg === 'rset' ? 'Ree 设置 / 统计 · 第 8 页 · 等确认' : pg === 'notif' ? '通知 / MCP 活动 · 第 9 页 · 等确认' : pg === 'acct' ? '账户、余额、API key · 第 10 页 · 等确认' : pg === 'site' ? '价格、关于、法律 · 第 11 页 · 等确认' : '首页 · 已定稿'}</span></div>`;
+  document.getElementById('rc').innerHTML = `<div class="rc-row"><span class="rc-brand">re0 全新改版 <small>方向 A · 第 7–11 页等确认</small></span>${tabs}</div>${states}`;
 }
 function fitThumbs() { document.querySelectorAll('.thumb').forEach(t => t.style.setProperty('--s', t.clientWidth / 1440)); }
 const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -3498,7 +4309,7 @@ function render(fresh) {
   parse();
   chrome();
   document.querySelector('.cite-panel')?.remove(); document.querySelector('.cite-shade')?.remove();
-  document.getElementById('app').innerHTML = route.page === 'index' ? indexPage() : route.page === 'spec' ? specPage() : route.page === 'explore' ? explore(route.state) : route.page === 'ree' ? reePage(route.state) : route.page === 'qa' ? qaPage(route.state) : route.page === 'login' ? loginPage(route.state) : route.page === 'mine' ? minePage(route.state) : route.page === 'bounty' ? bountyPage(route.state) : route.page === 'admin' ? adminPage(route.state) : home('a', route.state);
+  document.getElementById('app').innerHTML = route.page === 'index' ? indexPage() : route.page === 'spec' ? specPage() : route.page === 'explore' ? explore(route.state) : route.page === 'ree' ? reePage(route.state) : route.page === 'qa' ? qaPage(route.state) : route.page === 'login' ? loginPage(route.state) : route.page === 'mine' ? minePage(route.state) : route.page === 'bounty' ? bountyPage(route.state) : route.page === 'admin' ? adminPage(route.state) : route.page === 'know' ? knowPage(route.state) : route.page === 'rset' ? rsetPage(route.state) : route.page === 'notif' ? notifPage(route.state) : route.page === 'acct' ? acctPage(route.state) : route.page === 'site' ? sitePage(route.state) : home('a', route.state);
   document.documentElement.style.setProperty('--rc-h', document.getElementById('rc').offsetHeight + 'px');
   fitThumbs();
   if (route.page === 'qa' && route.state === 'cite') { const c = document.querySelector('#app .qa-b .cite'); if (c) openCite(c); }
@@ -3532,6 +4343,10 @@ function syncReeBar() {
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.thumb')) e.target.click(); });
 function closeLang() { document.querySelectorAll('.lang.open').forEach(w => { w.classList.remove('open'); w.querySelector('.lang-btn')?.setAttribute('aria-expanded', 'false'); }); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.cite-panel')) { closeCite(); return; }
+  if (e.key === 'Escape' && route.page === 'acct' && document.querySelector('#app .dlg-shade') && route.state !== 'key-shown') { go('acct', route.state === 'buy' ? 'balance' : route.state === 'payout-req' ? 'payout' : 'keys'); return; }
+  if (e.key === 'Escape' && route.page === 'notif' && document.querySelector('#app .dlg-shade')) { go('notif', 'mcp'); return; }
+  if (e.key === 'Escape' && route.page === 'rset' && document.querySelector('#app .dlg-shade')) { go('rset', route.state === 'won-private' ? 'won' : 'edit'); return; }
+  if (e.key === 'Escape' && route.page === 'know' && document.querySelector('#app .dlg-shade')) { go('know', 'batch'); return; }
   if (e.key === 'Escape' && route.page === 'bounty' && document.querySelector('#app .dlg-shade')) { go('bounty', 'detail'); return; }
   if (e.key === 'Escape' && route.page === 'mine' && document.querySelector('#app .dlg-shade')) { go('mine', ['check', 'qafail', 'qaforce'].includes(route.state) ? 'pub' : 'list'); return; } if (e.key === 'Escape' && document.querySelector('.lang.open')) { const b = document.querySelector('.lang.open .lang-btn'); closeLang(); b?.focus(); } });
 document.addEventListener('click', e => {
@@ -3550,6 +4365,11 @@ document.addEventListener('click', e => {
   if (a === 'qamenu') { const m = t.closest('.qa-menu'); const open = !m.classList.contains('open'); m.classList.toggle('open', open); t.setAttribute('aria-expanded', String(open)); return; }
   if (a === 'qafocus' || a === 'qaat' || a === 'qaask') { const ta = document.getElementById('qafu'); if (ta) { if (a === 'qaat' && !ta.value.endsWith('@')) ta.value += (ta.value && !ta.value.endsWith(' ') ? ' ' : '') + '@'; if (a === 'qaask') ta.value = '@' + t.dataset.n + ' '; ta.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'end' }); setTimeout(() => ta.focus({ preventScroll: true }), reduced() ? 0 : 400); } else { const login = document.querySelector('#app .qa-compose.out .bt1'); login?.scrollIntoView({ block: 'center' }); login?.focus(); } return; }
   if (a === 'askfocus') { const box = document.querySelector('#app .rp-ask'); if (box) { box.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' }); setTimeout(() => (box.querySelector('textarea') || box.querySelector('.go'))?.focus({ preventScroll: true }), reduced() ? 0 : 450); } }
+  if (a === 'acdlg-bg') { if (e.target === t) go('acct', route.state === 'buy' ? 'balance' : route.state === 'payout-req' ? 'payout' : 'keys'); return; }
+  if (a === 'mcptab2') { ui.mcpTab = t.dataset.tab; const y = window.scrollY; render(); window.scrollTo(0, y); document.querySelector(`#app [data-act="mcptab2"][data-tab="${ui.mcpTab}"]`)?.focus({ preventScroll: true }); return; }
+  if (a === 'ntdlg-bg') { if (e.target === t) go('notif', 'mcp'); return; }
+  if (a === 'rsdlg-bg') { if (e.target === t) go('rset', route.state === 'won-private' ? 'won' : 'edit'); return; }
+  if (a === 'kndlg-bg') { if (e.target === t) go('know', 'batch'); return; }
   if (a === 'btclose-bg') { if (e.target === t) go('bounty', 'detail'); return; }
   if (a === 'btpick') { ui.btPick = +t.dataset.i; const d = document.querySelector('#app .dlg-shade'); const tmp = document.createElement('div'); tmp.innerHTML = enterDlg(route.state, ui.lang); d?.replaceWith(tmp.firstElementChild); document.querySelector(`#app [data-act="btpick"][data-i="${ui.btPick}"]`)?.focus(); return; }
   if (a === 'dlgclose-bg') { if (e.target === t) go('mine', 'list'); return; }
