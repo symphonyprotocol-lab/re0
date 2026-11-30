@@ -2,6 +2,7 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import type { ReactNode } from 'react';
 import { EARNED_MATURITY_DAYS } from '@/lib/constants';
 import { formatCentsUsd, formatCreditsUsd as usd } from '@/lib/domain/payouts';
+import { submissionClosed } from '@/lib/domain/kyc';
 import { kycOverview } from '@/lib/services/kyc';
 import { payoutOverview, type PayoutRow } from '@/lib/services/payouts';
 import { serverMessages } from '@/i18n/server';
@@ -27,7 +28,9 @@ export async function PayoutCard({ userId }: { userId: string }) {
   const { stage, kyc, open } = overview;
   const record = identity.record;
   const verified = kyc === 'verified';
-  const detail = verified ? c.identityVerified : kyc === 'pending' ? c.identityPending : kyc === 'rejected' ? c.identityRejected : kyc === 'reset' ? c.identityReset : c.identityNone;
+  /* Submissions are closed and this user would have to submit: no way to the form is offered. */
+  const closed = submissionClosed(identity);
+  const detail = closed ? t.payouts.identity.closed.title : verified ? c.identityVerified : kyc === 'pending' ? c.identityPending : kyc === 'rejected' ? c.identityRejected : kyc === 'reset' ? c.identityReset : c.identityNone;
   const blocked =
     stage === 'review' || stage === 'payment'
       ? c.blocked.payout_open
@@ -58,6 +61,14 @@ export async function PayoutCard({ userId }: { userId: string }) {
               <I name="check" />
               {c.verified}
             </span>
+          ) : closed ? (
+            kyc === 'none' ? (
+              <span className="tag">{c.closedTag}</span>
+            ) : (
+              <Link href="/settings/identity" className="btn secondary sm">
+                {c.viewStatus}
+              </Link>
+            )
           ) : (
             <Link href="/settings/identity" className="btn secondary sm">
               {kyc === 'pending' ? c.view : kyc === 'rejected' || kyc === 'reset' ? c.resubmit : c.submit}
@@ -97,6 +108,10 @@ export async function PayoutCard({ userId }: { userId: string }) {
           </span>
           {verified ? (
             <RequestPayoutButton withdrawable={overview.withdrawable} minimum={overview.minimum} email={overview.paypalEmail} enabled={stage === 'eligible'} />
+          ) : closed ? (
+            <button type="button" className="btn" disabled>
+              {c.closedTag}
+            </button>
           ) : kyc === 'pending' ? (
             <button type="button" className="btn" disabled>
               {c.pending}
@@ -107,6 +122,11 @@ export async function PayoutCard({ userId }: { userId: string }) {
             </Link>
           )}
         </div>
+        {closed && (
+          <p className="kyc-feedback small mt16" role="status">
+            {kyc === 'none' ? t.payouts.identity.closed.none : t.payouts.identity.closed.resubmit}
+          </p>
+        )}
         {(overview.maturing > 0 || overview.locked > 0) && (
           <p className="tiny muted mt16">
             {overview.maturing > 0 && overview.nextMaturesAt && (
@@ -132,7 +152,7 @@ export async function PayoutCard({ userId }: { userId: string }) {
               <path d="M21 10h-6v6h6M17 13h.01" />
             </svg>
             <h3>{c.historyEmpty}</h3>
-            <p>{c.historyEmptyBody}</p>
+            <p>{closed ? c.historyEmptyClosed : c.historyEmptyBody}</p>
           </div>
         ) : (
           overview.history.map((payout) => (

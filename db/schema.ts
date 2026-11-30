@@ -2364,6 +2364,18 @@ export const payoutSettings = pgTable('payout_settings', {
 ]);
 
 /**
+ * Whether users may submit identity verification, as set on the console's
+ * KYC page. No row means closed; the column defaults to closed too.
+ */
+export const kycSettings = pgTable('kyc_settings', {
+  id: integer('id').primaryKey().default(1),
+  open: boolean('open').notNull().default(false),
+  revision: uuid('revision').notNull().defaultRandom(),
+  updatedBy: uuid('updated_by').references(() => administrator.id, { onDelete: 'set null' }),
+  updatedAt: timestampTz('updated_at').notNull().defaultNow(),
+}, () => [check('kyc_settings_singleton_check', sql`id = 1`)]);
+
+/**
  * What earned credits may do besides a payout (docs/design/earned-credits.md),
  * as an administrator sets it on the console's pricing page. No row means
  * `EARNED_DEFAULTS`. Conversion turns earned credits into Pack credits at

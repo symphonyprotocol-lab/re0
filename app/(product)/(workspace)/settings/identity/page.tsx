@@ -16,13 +16,14 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * `/settings/identity` (8.2: the KYC page stands on its own; prototype
  * `#/settings/identity`). Official accounts do not verify identity and see
- * a notice instead of the form.
+ * a notice instead of the form. While submissions are closed the form is
+ * not rendered at all: a notice and the user's own status take its place.
  */
 export default async function IdentityPage() {
   const user = (await currentUser())!;
   const { t } = await serverMessages();
   const f = t.payouts.identity;
-  const { state, official, record } = await kycOverview(user.id);
+  const { open, state, official, record } = await kycOverview(user.id);
   return (
     <>
       <Topbar
@@ -36,6 +37,7 @@ export default async function IdentityPage() {
           <OfficialNotice t={t} />
         ) : (
           <IdentityForm
+            open={open}
             state={state}
             today={reportingDate()}
             record={

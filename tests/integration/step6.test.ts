@@ -11,6 +11,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
+import { withKycSubmissionsOpen } from '../fixtures/kyc-submissions';
 import { consoleAdministrator } from '../fixtures/console-administrator';
 
 const blobs = vi.hoisted(() => ({
@@ -36,6 +37,8 @@ vi.mock('@/lib/infra/blob', () => ({
 }));
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
+
+withKycSubmissionsOpen();
 
 const { createSession } = await import('@/lib/services/auth');
 const { db, schema } = await import('@/lib/infra/db');
