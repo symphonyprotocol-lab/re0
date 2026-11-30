@@ -1,7 +1,6 @@
 /**
- * What writing a narrated script still needs (lib/services/product-demo.ts):
- * a script started before videos were retired finishes as it began. Goes
- * with the abandon-exports cron.
+ * What the kept script code (lib/services/product-demo.ts) uses. Nothing in
+ * this release runs it; it goes in the second step of retiring videos.
  */
 import { picoUsd } from '@/lib/domain/provider-cost';
 

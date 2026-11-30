@@ -1,8 +1,8 @@
 /**
  * The stored shape of the Rees' introduction videos, which can no longer be
  * made or played. Only the schema's kept tables (`ree_video`,
- * `video_export`) and the code that finishes work already started read it:
- * the rows, their types and their checks stay as they are.
+ * `video_export`) and the script code kept until the second step use it: the
+ * rows, their types and their checks stay as they are.
  */
 
 /** `ree_video.template`. */

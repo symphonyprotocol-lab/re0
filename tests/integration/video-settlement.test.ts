@@ -1,11 +1,13 @@
 /**
- * Videos are retired (docs/design/agent-first.md 1.2): work the release
- * before accepted is still settled, exactly once. A script being written is
- * charged what it cost or refunded in full; an unfinished export is refunded
- * by its owner's cancel or by the cron, however those overlap; a finished
- * one, its charge and its file are never touched. Each test starts work the
- * way that release did. Blob and the voice are stubbed; the model is the
- * local fake.
+ * Videos are retired (docs/design/agent-first.md 1.2): what this release
+ * settles of work the release before accepted, exactly once. An unfinished
+ * export is refunded by its owner's cancel or by the cron, however those
+ * overlap; a script hold left open is refunded by the cron; a finished export,
+ * its charge and its file are never touched by either. The kept
+ * `finishScript`, which nothing in this release calls, is tested on its own.
+ * The holds, rows and completed exports are fixtures: the old deployment's
+ * code does not run here, so nothing here shows how it behaves. Blob and the
+ * voice are stubbed; the model is the local fake.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
@@ -40,7 +42,7 @@ const { newReeDraft } = await import('@/lib/domain/ree');
 const { forgetModelCache } = await import('@/lib/infra/ai/models');
 const { messages } = await import('@/i18n');
 
-/* What the release before charged: 5 a script, four voiced lines at 0.00024 USD each (10 credits), holding up to 54 for the voice; 50 an export. */
+/* The fixtures' amounts: 5 a script, four voiced lines at 0.00024 USD each (10 credits), holding up to 54 for the voice; 50 an export. */
 const SCRIPT_CREDITS = 5;
 const VOICE_CREDITS = 10;
 const SCRIPT_HOLD = SCRIPT_CREDITS + 54;
@@ -87,14 +89,14 @@ async function reeOf(userId: string, content?: string) {
 
 type Ree = Awaited<ReturnType<typeof reeOf>>;
 
-/** The start of a script as the release before did it: the hold, and what its request had read. */
+/** A started script, as a fixture: its hold, and what `finishScript` takes. */
 async function startScript(ree: Ree, at = new Date()) {
   const holdId = await db().transaction((tx) => placeHold(tx, { userId: ree.ownerId, kind: 'video', ledger: 'video_script', amount: SCRIPT_HOLD, refId: ree.id, reeId: ree.id, note: ree.name }, at));
   const current = (await videoRow(ree.id)) ?? { revision: 0, music: true, scenes: null };
   return { ree, holdId, current, template: 'product-demo' as const, voice: VOICE, speechRate: 15, scriptCredits: SCRIPT_CREDITS };
 }
 
-/** The start of an export as the release before did it: the row, and the hold unless it was the Ree's first. */
+/** A started export, as a fixture: its row, and its hold unless it cost nothing. */
 async function startExport(ree: Ree, { cost = EXPORT_CREDITS, at = new Date(), upload = true } = {}) {
   const id = randomUUID();
   const pathname = `videos/${ree.id}/${id}.mp4`;
@@ -108,7 +110,7 @@ async function startExport(ree: Ree, { cost = EXPORT_CREDITS, at = new Date(), u
 
 type Started = Awaited<ReturnType<typeof startExport>>;
 
-/** The end of a successful export as the release before did it, in its one transaction. `midway` runs with the rows locked. */
+/** A completed export, as a fixture: the row marked done and its hold settled in one transaction. `midway` runs with the export row locked. */
 async function completeExport(ree: Ree, started: Started, cost: number, midway?: () => Promise<void>) {
   await db().transaction(async (tx) => {
     const [row] = await tx.select().from(schema.videoExport).where(eq(schema.videoExport.id, started.id)).for('update');
@@ -153,8 +155,8 @@ async function code(promise: Promise<unknown>): Promise<string> {
   return 'accepted';
 }
 
-describeWithDb('scripts already being written', () => {
-  it('charges a finished one exactly what it cost and keeps the narration it replaces', async () => {
+describeWithDb('the kept finishScript, which nothing in this release calls', () => {
+  it('settles the exact cost, and itself deletes no narration it replaces', async () => {
     const userId = await owner();
     const ree = await reeOf(userId, POLICY);
     const before = await balanceOf(db(), userId);
@@ -180,7 +182,7 @@ describeWithDb('scripts already being written', () => {
     expect(await balanceOf(db(), userId)).toBe(before - 2 * (SCRIPT_CREDITS + VOICE_CREDITS));
   });
 
-  it('refunds a failed one in full, once, and keeps the saved script', async () => {
+  it('releases the whole hold once when it fails, and leaves the saved script', async () => {
     const userId = await owner();
     const ree = await reeOf(userId, POLICY);
     const saved = await video.finishScript(await startScript(ree));
@@ -195,7 +197,7 @@ describeWithDb('scripts already being written', () => {
     expect((await videoRow(ree.id))!).toMatchObject({ revision: saved.revision, scenes: saved.scenes });
   });
 
-  it('refunds a narration that never fits', async () => {
+  it('releases the hold when a narration never fits', async () => {
     const userId = await owner();
     const ree = await reeOf(userId, `${POLICY} ENDLESS NARRATION`);
     const before = await balanceOf(db(), userId);
@@ -205,24 +207,7 @@ describeWithDb('scripts already being written', () => {
     expect(await videoRow(ree.id)).toBeNull();
   });
 
-  it('refunds one cut off mid-way after 30 minutes, not before, and only once', async () => {
-    const userId = await owner();
-    const ree = await reeOf(userId);
-    const before = await balanceOf(db(), userId);
-    const started = await startScript(ree, minutesAgo(29));
-    await video.abandonExports();
-    expect(await holdStatus(started.holdId)).toBe('held');
-    expect(await balanceOf(db(), userId)).toBe(before - SCRIPT_HOLD);
-
-    const later = new Date(Date.now() + 2 * 60_000);
-    await Promise.all([video.abandonExports(later), video.abandonExports(later)]);
-    await video.abandonExports(later);
-    expect(await holdStatus(started.holdId)).toBe('released');
-    expect(await balanceOf(db(), userId)).toBe(before);
-    expect(await entries(userId)).toEqual([{ reason: 'video_script', delta: -SCRIPT_HOLD }, { reason: 'video_refund', delta: SCRIPT_HOLD }]);
-  });
-
-  it('neither charges nor refunds again when the cron got there first', async () => {
+  it('neither charges nor refunds again when the cron released its hold first', async () => {
     const userId = await owner();
     const ree = await reeOf(userId, POLICY);
     const before = await balanceOf(db(), userId);
@@ -237,6 +222,25 @@ describeWithDb('scripts already being written', () => {
     expect(await entries(userId)).toEqual([{ reason: 'video_script', delta: -SCRIPT_HOLD }, { reason: 'video_refund', delta: SCRIPT_HOLD }]);
     expect(await videoRow(ree.id)).toBeNull();
     expect([...blobs.keys()].filter((path) => path.includes(ree.id))).toEqual(narrations);
+  });
+});
+
+describeWithDb('script holds left open', () => {
+  it('are refunded by the cron after 30 minutes, not before, and only once', async () => {
+    const userId = await owner();
+    const ree = await reeOf(userId);
+    const before = await balanceOf(db(), userId);
+    const started = await startScript(ree, minutesAgo(29));
+    await video.abandonExports();
+    expect(await holdStatus(started.holdId)).toBe('held');
+    expect(await balanceOf(db(), userId)).toBe(before - SCRIPT_HOLD);
+
+    const later = new Date(Date.now() + 2 * 60_000);
+    await Promise.all([video.abandonExports(later), video.abandonExports(later)]);
+    await video.abandonExports(later);
+    expect(await holdStatus(started.holdId)).toBe('released');
+    expect(await balanceOf(db(), userId)).toBe(before);
+    expect(await entries(userId)).toEqual([{ reason: 'video_script', delta: -SCRIPT_HOLD }, { reason: 'video_refund', delta: SCRIPT_HOLD }]);
   });
 });
 
@@ -322,7 +326,7 @@ describeWithDb('exports already started', () => {
     expect(blobs.has(started.pathname)).toBe(true);
   });
 
-  it('skips one the release before is completing at that moment: charged once, its file kept', async () => {
+  it('skips one whose row another transaction is completing: charged once, its file kept', async () => {
     const userId = await owner();
     const ree = await reeOf(userId);
     const before = await balanceOf(db(), userId);

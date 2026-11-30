@@ -1,15 +1,20 @@
 /**
  * Videos are retired: nothing here starts one, and no code places a `video`
- * hold. What is left settles the work the release before accepted
- * (docs/design/agent-first.md 1.2) and goes once none is open:
+ * hold. What this release settles of the work the release before accepted
+ * (docs/design/agent-first.md 1.2), until none is open:
  *
- * - a script already being written finishes: charged what it cost, or its
- *   hold given back (`finishScript`);
- * - an unfinished export is cancelled by its owner (`cancelExport`), or the
- *   cron gives its hold back, as it does an interrupted script's
- *   (`abandonExports`).
+ * - an unfinished export: its owner cancels it (`cancelExport`), or the cron
+ *   gives its hold back (`abandonExports`);
+ * - a script whose request was cut off: the cron gives its hold back.
  *
- * Saved videos, their exports and their files are kept, and not served.
+ * A script still being written finishes in the old deployment, in its own
+ * `generateScript`. Nothing in this release calls `finishScript`; it is kept
+ * until the second step, as 1.2 says.
+ *
+ * Saved videos and narrations are not served. Cancelling and the cron remove
+ * an abandoned export's upload, as before, and never a finished export; the
+ * old deployment can still delete a narration it replaces until it stops
+ * taking requests.
  */
 import { and, asc, eq, isNull, lt, sql } from 'drizzle-orm';
 import { VIDEO_EXPORT_ABANDON_MINUTES } from '@/lib/constants';
@@ -98,7 +103,7 @@ async function material(ree: typeof schema.ree.$inferSelect): Promise<Material> 
   };
 }
 
-/** A script the release before started: what its request read, and the hold it placed. */
+/** What `finishScript` takes: what a script's request had read, and the hold it placed. */
 export interface StartedScript {
   ree: typeof schema.ree.$inferSelect;
   holdId: string;
@@ -111,9 +116,12 @@ export interface StartedScript {
 }
 
 /**
- * The rest of a script once its hold is placed: writes and voices it, stores
- * it as a new revision (accent and music are kept) and settles the actual
- * cost; any failure releases the hold. The narration it replaces is kept.
+ * Nothing in this release calls this: it is kept until the second step, and
+ * a script already running finishes in the old deployment's own
+ * `generateScript` instead. From a placed hold, it writes and voices the
+ * script, stores it as a new revision (accent and music are kept) and settles
+ * the actual cost; any failure releases the hold. Unlike `generateScript`, it
+ * leaves the narration it replaces.
  */
 export async function finishScript({ ree, holdId, current, template, voice, speechRate, scriptCredits }: StartedScript) {
   const database = db();

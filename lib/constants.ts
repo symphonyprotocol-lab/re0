@@ -751,9 +751,9 @@ export const PAYOUT_PAYERS_PAGE_SIZE = 20;
 /** Upcoming maturity dates listed on the payout review page. */
 export const PAYOUT_MATURITY_DATES = 6;
 
-/* --------------------------------------- videos, retired: finishing work already started */
+/* --------------------------------------- videos, retired */
 
-/** The narration a script already started is paced to: 15 seconds at 24 fps. */
+/** What the script code kept until the second step paces a narration to: 15 seconds at 24 fps. */
 export const VIDEO_FPS = 24;
 export const VIDEO_FRAMES = VIDEO_FPS * 15;
 /** Limits of the text saved with a script, counted in characters. */
