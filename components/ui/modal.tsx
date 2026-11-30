@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useI18n } from '@/i18n/client';
 import { Icon } from '@/components/ui/icons';
+import { useNativeDialog } from '@/components/ui/use-native-dialog';
 import './modal.css';
 
 /**
@@ -32,27 +33,13 @@ export function Modal({
   /** False for a dialog whose content is shown once (a new API key): Escape and a click outside leave it open; its buttons still close it. */
   dismissible?: boolean;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const dialog = useNativeDialog(open, onClose, dismissible);
   const titleId = useId();
   const { t } = useI18n();
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
   return (
     <dialog
-      ref={ref}
+      {...dialog}
       aria-labelledby={open ? titleId : undefined}
-      onClose={onClose}
-      onCancel={(event) => {
-        event.preventDefault();
-        if (dismissible) onClose();
-      }}
-      onClick={(event) => {
-        if (dismissible && event.target === ref.current) onClose();
-      }}
       className={`modal${variant === 'drawer' ? ' drawer' : ''}${wide ? ' wide' : ''}`}
     >
       {open && (

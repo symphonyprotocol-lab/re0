@@ -33,8 +33,8 @@ body:has(.workspace-link-progress[data-pending='true']) .route-navigation-progre
   .route-loading-card { min-height: 170px; padding: 20px; }
 }
 
-/* One motion language for workspace and console controls, including menus portaled to body. */
-body:has(.app-main, .console-app) :is(button, a[href], summary, select, [role='button']) {
+/* One motion language for the old pages' and the console's controls, including menus portaled to body. The new design has its own (components/ui/kit/kit.css): nothing in a `.ui` root takes these, whatever page it is on. `:where` keeps each rule's weight as it was. */
+body:has(.app-main, .console-app) :is(button, a[href], summary, select, [role='button']):not(:where(.ui, .ui *)) {
   -webkit-tap-highlight-color: transparent;
   transition:
     color 160ms ease,
@@ -47,23 +47,23 @@ body:has(.app-main, .console-app) :is(button, a[href], summary, select, [role='b
     translate 180ms ease,
     transform 180ms ease;
 }
-body:has(.app-main, .console-app) :is(button, a[href], summary, [role='button']):not(:disabled, [aria-disabled='true']):active {
+body:has(.app-main, .console-app) :is(button, a[href], summary, [role='button']):not(:where(.ui, .ui *)):not(:disabled, [aria-disabled='true']):active {
   scale: .97;
   filter: brightness(.96);
 }
-body:has(.app-main, .console-app) :is(button, summary, [role='button']):not(:disabled, [aria-disabled='true']) { cursor: pointer; }
+body:has(.app-main, .console-app) :is(button, summary, [role='button']):not(:where(.ui, .ui *)):not(:disabled, [aria-disabled='true']) { cursor: pointer; }
 @media (hover: hover) {
-  body:has(.app-main, .console-app) :is(button, a[href], summary, select, [role='button']):not(:disabled, [aria-disabled='true']):hover { filter: brightness(.97); }
-  body:has(.app-main, .console-app) :is(button, a[href], summary, [role='button']):not(:disabled, [aria-disabled='true']):active { filter: brightness(.94); }
+  body:has(.app-main, .console-app) :is(button, a[href], summary, select, [role='button']):not(:where(.ui, .ui *)):not(:disabled, [aria-disabled='true']):hover { filter: brightness(.97); }
+  body:has(.app-main, .console-app) :is(button, a[href], summary, [role='button']):not(:where(.ui, .ui *)):not(:disabled, [aria-disabled='true']):active { filter: brightness(.94); }
 }
-body:has(.app-main, .console-app) :is(button, a[href], summary, select, [role='button']):focus-visible {
+body:has(.app-main, .console-app) :is(button, a[href], summary, select, [role='button']):not(:where(.ui, .ui *)):focus-visible {
   outline: 2px solid #72aff2;
   outline-offset: 3px;
 }
-body:has(.app-main, .console-app) :is(button, [role='button']):is(:disabled, [aria-disabled='true']) { cursor: not-allowed; }
+body:has(.app-main, .console-app) :is(button, [role='button']):not(:where(.ui, .ui *)):is(:disabled, [aria-disabled='true']) { cursor: not-allowed; }
 
 /* Selection changes fade in, and tab underlines grow into place. */
-body:has(.app-main, .console-app) :is([role='tab'], [role='menuitem'], [role='option'], .filter, .tab-row > button) { transition-duration: 180ms; }
+body:has(.app-main, .console-app) :is([role='tab'], [role='menuitem'], [role='option'], .filter, .tab-row > button):not(:where(.ui, .ui *)) { transition-duration: 180ms; }
 .header-tabs > .workspace-link { position: relative; border-bottom-color: transparent; }
 .header-tabs > .workspace-link::after {
   position: absolute;
@@ -81,6 +81,11 @@ body:has(.app-main, .console-app) :is([role='tab'], [role='menuitem'], [role='op
 .header-tabs > .workspace-link.active::after { transform: scaleX(1); }
 .header-tabs > .workspace-link.active { border-bottom-color: transparent; }
 
+/* The site's frame draws the bar in the new design's coral; the console and sign-in keep the blue. */
+body:has(.site-frame) .route-navigation-progress { background: var(--color-re-coral-50); }
+body:has(.site-frame) .route-navigation-progress > i { background: var(--color-re-coral-500); box-shadow: none; }
+/* New-design links leave it to that bar. */
+.ui .workspace-link-progress { display: none; }
 /* Pending navigation is independent of the page content transition. */
 .workspace-link { position: relative; }
 .workspace-link-progress { position: absolute; top: 50%; right: 8px; width: 14px; height: 14px; margin-top: -7px; opacity: 0; pointer-events: none; transition: opacity 140ms ease; }
@@ -93,18 +98,17 @@ body:has(.app-main, .console-app) :is([role='tab'], [role='menuitem'], [role='op
 .workspace-link-icon > .workspace-link-progress { inset: 0; width: 100%; height: 100%; margin: 0; }
 .workspace-link-icon:has(> .workspace-link-progress[data-pending='true']) > svg { visibility: hidden; }
 /* In menus, the spinner takes the icon's place while preserving the label. */
-:is(.sidebar .nav, .console-sidebar nav, .header-tabs) .workspace-link:has(> .workspace-link-progress[data-pending='true']) > svg:first-child { display: none; }
-:is(.sidebar .nav, .console-sidebar nav, .header-tabs) .workspace-link > .workspace-link-progress[data-pending='true'] { display: block; position: static; order: -1; flex: none; width: 16px; height: 16px; margin: 0; }
+:is(.console-sidebar nav, .header-tabs) .workspace-link:has(> .workspace-link-progress[data-pending='true']) > svg:first-child { display: none; }
+:is(.console-sidebar nav, .header-tabs) .workspace-link > .workspace-link-progress[data-pending='true'] { display: block; position: static; order: -1; flex: none; width: 16px; height: 16px; margin: 0; }
 /* Text-only tabs reserve the indicator's space so their neighbours do not jump. */
 :is(.header-tabs, .marketing-nav nav) .workspace-link:not(:has(> svg:first-child)) > .workspace-link-progress { display: inline-block; position: static; order: -1; flex: none; width: 14px; height: 14px; margin: 0 0 0 6px; vertical-align: middle; }
 .header-tabs > .workspace-link:has(> .workspace-link-progress[data-pending='true']) > .workspace-link-progress { width: 14px; height: 14px; }
-:is(.sidebar, .console-sidebar, .header-tabs, .admin-ree-inline-tabs, .statistics-period-tabs, .finance-metric) .workspace-link:has([data-pending='true']) { color: var(--color-blue); background-color: #edf4ff; }
-.sidebar .nav:has([data-pending='true']) > .active:not(:has([data-pending='true'])) { color: #7e8fa9; background-color: transparent; }
+:is(.console-sidebar, .header-tabs, .admin-ree-inline-tabs, .statistics-period-tabs, .finance-metric) .workspace-link:has([data-pending='true']) { color: var(--color-blue); background-color: #edf4ff; }
 
 /* Existing dialogs retain their placement and drawer direction. */
-body:has(.app-main, .console-app) :is([role='menu'], [role='listbox'], .mention-menu, .studio-example-popover) { animation: workspace-menu-in 180ms ease-out; }
+body:has(.app-main, .console-app) :is([role='menu'], [role='listbox'], .mention-menu, .studio-example-popover):not(:where(.ui, .ui *)) { animation: workspace-menu-in 180ms ease-out; }
 body:has(.app-main, .console-app) details[open] > :not(summary) { animation: workspace-menu-in 180ms ease-out; }
-body:has(.app-main, .console-app) dialog[open]:not(.drawer, .console-dialog),
+body:has(.app-main, .console-app) dialog[open]:not(:where(.ui, .ui *)):not(.drawer, .console-dialog),
 .console-dialog[open] .modal,
 .console-app .statistics-calendar:not([hidden]) { animation: workspace-menu-in 180ms ease-out; }
 .console-sidebar nav:has([data-pending='true']) > .active:not(:has([data-pending='true'])) { color: #7e8fa9; background-color: transparent; }
@@ -120,12 +124,12 @@ body:has(.app-main, .console-app) dialog[open]:not(.drawer, .console-dialog),
   body:has(.workspace-link-progress[data-pending='true']) .route-navigation-progress > i,
   :is(.route-loading-heading, .route-loading-card) > i { animation: none; }
   .route-navigation-progress > i { width: 100%; }
-  body:has(.app-main, .console-app) :is(button, a[href], summary, select, [role='button']),
+  body:has(.app-main, .console-app) :is(button, a[href], summary, select, [role='button']):not(:where(.ui, .ui *)),
   .header-tabs > .workspace-link::after,
   .workspace-link-progress { transition: none; }
-  body:has(.app-main, .console-app) :is(button, a[href], summary, [role='button']):active { scale: none; }
+  body:has(.app-main, .console-app) :is(button, a[href], summary, [role='button']):not(:where(.ui, .ui *)):active { scale: none; }
   .workspace-link-progress[data-pending='true']::before,
-  body:has(.app-main, .console-app) :is([role='menu'], [role='listbox'], .mention-menu, .studio-example-popover, dialog[open]:not(.drawer, .console-dialog)),
+  body:has(.app-main, .console-app) :is([role='menu'], [role='listbox'], .mention-menu, .studio-example-popover, dialog[open]:not(.drawer, .console-dialog)):not(:where(.ui, .ui *)),
   body:has(.app-main, .console-app) details[open] > :not(summary),
   .console-dialog[open] .modal,
   .console-app .statistics-calendar:not([hidden]) { animation: none; }

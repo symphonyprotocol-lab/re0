@@ -12,7 +12,10 @@ const sharesADatabase = Boolean(process.env.TEST_DATABASE_URL);
 export default defineConfig({
   oxc: { jsx: { runtime: 'automatic' } },
   resolve: {
-    alias: { '@': fileURLToPath(new URL('.', import.meta.url)) },
+    alias: {
+      'next/font/google': fileURLToPath(new URL('./tests/fixtures/next-font.ts', import.meta.url)),
+      '@': fileURLToPath(new URL('.', import.meta.url)),
+    },
   },
   test: {
     environment: 'node',

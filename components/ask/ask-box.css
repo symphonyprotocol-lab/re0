@@ -1,0 +1,285 @@
+/* The ask box (ask-box.tsx), inside a `.ui` root. On a page it is a card of its own; in the post window it has no frame. */
+.ask-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: 26px;
+  background: var(--color-re-card);
+  box-shadow: var(--shadow-re-lg);
+}
+.ask-box:focus-within {
+  box-shadow: 0 0 0 4px rgb(255 90 60 / 0.12), var(--shadow-re-lg);
+}
+.ui-dialog .ask-box,
+.ui-dialog .ask-box:focus-within {
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.ask-question,
+.ask-detail {
+  width: 100%;
+  min-height: 54px;
+  border: 0;
+  background: transparent;
+  color: var(--color-re-ink);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.5;
+  resize: vertical;
+}
+.ui-dialog .ask-question {
+  padding: 8px 12px;
+  border: 2px solid var(--color-re-line);
+  border-radius: 18px;
+}
+.ui-dialog .ask-question:focus {
+  border-color: var(--color-re-coral-ring);
+  box-shadow: 0 0 0 4px rgb(255 90 60 / 0.12);
+}
+.ask-detail {
+  min-height: 70px;
+  padding: 10px 12px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: var(--color-re-bg);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.ask-detail:focus {
+  border-color: var(--color-re-coral-ring);
+}
+.ask-box textarea::placeholder {
+  color: var(--color-re-faint);
+  font-weight: 600;
+  opacity: 1;
+}
+.ask-more {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-re-pill);
+  color: var(--color-re-muted);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ask-more:hover {
+  background: var(--color-re-bg);
+  color: var(--color-re-ink);
+}
+.ask-more svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* The Rees: the one named, or the ones chosen. */
+.ask-rees {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ask-ree {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 6px 4px 8px;
+  border-radius: var(--radius-re-pill);
+  background: var(--color-re-bg);
+  font-size: 13px;
+  font-weight: 800;
+}
+.ask-ree > span:not(.ui-avatar) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ask-ree small {
+  color: var(--color-re-muted);
+  white-space: nowrap;
+}
+.ask-ree button {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.ask-ree button:hover {
+  background: var(--color-re-card);
+}
+.ask-ree button svg {
+  width: 13px;
+  height: 13px;
+}
+.ask-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--color-re-line);
+  border-radius: 18px;
+}
+.ask-picker-list {
+  display: grid;
+  gap: 2px;
+  max-height: 280px;
+  padding: 4px;
+  overflow-y: auto;
+}
+.ask-picker-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 7px 8px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+.ask-picker-list button:is(:hover, :focus-visible) {
+  background: var(--color-re-bg);
+}
+.ask-picker-list button:focus-visible {
+  outline-offset: 0;
+}
+.ask-picker-list button > span:not(.ui-avatar) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ask-picker-list small {
+  color: var(--color-re-muted);
+}
+
+.ask-quote {
+  display: grid;
+  gap: 2px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--color-re-c2);
+  border-radius: 14px;
+  background: var(--color-re-bg);
+  font-size: 13.5px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.ask-quote small {
+  color: var(--color-re-muted);
+}
+
+.ask-images {
+  display: grid;
+  gap: 8px;
+}
+.ask-images ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ask-images li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--color-re-bg);
+}
+.ask-images img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ask-images li.is-uploading img {
+  opacity: 0.45;
+}
+.ask-images li > .ui-spinner {
+  position: absolute;
+}
+.ask-images li.is-failed {
+  outline: 2px solid var(--color-re-err-text);
+}
+.ask-images button {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgb(32 34 58 / 0.72);
+  color: #fff;
+  cursor: pointer;
+}
+.ask-images button svg {
+  width: 12px;
+  height: 12px;
+}
+
+.ask-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-re-line);
+}
+.ask-send {
+  margin-left: auto;
+}
+
+/* The hidden field a tap on 发帖 focuses to raise the iOS keyboard before the window opens (compose-link.tsx `openingAsk`); 16px so it does not zoom. */
+.ask-keyboard {
+  position: fixed;
+  top: 20%;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
+  pointer-events: none;
+}
+
+@media (max-width: 880px) {
+  .ask-send {
+    width: 100%;
+  }
+}
+@media (max-width: 760px) {
+  .ask-detail {
+    font-size: 16px;
+  }
+}
+@media (pointer: coarse) {
+  .ask-more,
+  .ask-picker-list button {
+    min-height: 44px;
+  }
+  /* The × keeps its size; a finger may land around it. */
+  .ask-ree {
+    padding-block: 8px;
+  }
+  .ask-ree button::before {
+    content: '';
+    position: absolute;
+    inset: -10px;
+  }
+}

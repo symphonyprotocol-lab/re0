@@ -1,13 +1,13 @@
 /*
- * The signed-in workspace frame, ported from the prototype with its class
- * names, breakpoints and resolved cascade: styles.css `.sidebar` / `.topbar`,
- * navigation.css (fixed bar, breadcrumbs, context row, collapse, drawer),
- * settings.css (usage card, account link). Unlayered on purpose: these rules
- * win over the Tailwind layers on the same elements, as the prototype's did.
+ * What an old signed-in page draws inside the site's frame (the frame
+ * itself is site-frame.css): the bar `Topbar` renders -- breadcrumbs, page
+ * actions, a context row -- ported from the prototype with its class names
+ * and breakpoints. Unlayered on purpose: these rules win over the Tailwind
+ * layers on the same elements, as the prototype's did. It goes when the
+ * last page with a `Topbar` takes the new design.
  *
- * Variables for pages inside the frame: `--navigation-height` (the fixed
- * bar, plus the context row when there is one) and `--navigation-sidebar`
- * on `.app-main`.
+ * Variables for pages inside the frame: `--navigation-height` (the bar,
+ * plus the context row when there is one) on `.app-main`.
  */
 
 :root {
@@ -15,372 +15,13 @@
   --context-bar-height: 44px;
 }
 
-/* ---- The frame -------------------------------------------------------- */
-
-/*
- * v6 (docs/design/v6): the sidebar and the main column sit in one box at
- * most 1280px wide, centred, with equal gaps either side -- 248px sidebar,
- * 24px gap, then the main column (640 + 28 + 340 on the feed pages, or one
- * 1008px column). The page is white; the only vertical line is the
- * sidebar's right edge. From 1023px down the sidebar is its 68px icon rail;
- * phones drop the box and open the sidebar as a drawer.
- */
-body:has(.xshell) {
-  background: #ffffff;
-}
-.xshell {
-  display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
-  column-gap: 24px;
-  width: min(1280px, calc(100% - 32px));
-  min-height: 100vh;
-  margin-inline: auto;
-}
-.xshell > .sidebar {
-  grid-column: 1;
-}
-.xshell > .app-main {
-  grid-column: 2;
-}
-
-/* ---- Sidebar ---------------------------------------------------------- */
-
-.sidebar {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  height: 100dvh;
-  padding: 24px 13px 15px;
-  overflow-y: auto;
-  background: #ffffff;
-  border-right: 1px solid var(--color-line);
-}
-.sidebar svg {
-  display: inline;
-  vertical-align: middle;
-  flex-shrink: 0;
-}
-.sidebar > .wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  padding-left: 9px;
-  font-size: 23px;
-  font-weight: 750;
-  letter-spacing: -0.8px;
-}
-.sidebar > .wordmark > svg {
-  width: 31px;
-  height: 31px;
-}
-.sidebar-close {
-  display: none;
-}
-
-.sidebar .nav {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 1px;
-  margin-top: 12px;
-  padding-block: 12px;
-  border-top: 1px solid #e7eaf3;
-}
-.sidebar .nav a {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 33px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  font-size: 11px;
-  font-weight: 500;
-  color: #7e8fa9;
-  transition:
-    color 0.2s,
-    background 0.2s,
-    transform 0.2s;
-}
-.sidebar .nav a svg {
-  width: 16px;
-  height: 16px;
-}
-.sidebar .nav a:hover {
-  color: var(--color-ink);
-  background: #f7f8fc;
-  transform: translateX(2px);
-}
-.sidebar .nav a.active {
-  color: var(--color-blue);
-  background: #eaf0fc;
-}
-.sidebar .nav .nav-count {
-  margin-left: auto;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: #fff;
-  font: 10px var(--font-mono);
-  color: #9ba1b1;
-}
-
-/* The usage card and the account row (settings.css). */
-.sidebar-account-footer {
-  flex: none;
-  min-width: 0;
-  margin-top: auto;
-  padding-top: 9px;
-  border-top: 1px solid #e6eaf2;
-  container-type: inline-size;
-}
-.sidebar-usage {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 5px 8px;
-  margin: 0 3px 9px;
-  padding: 10px 11px;
-  border: 1px solid #e2e9f5;
-  border-radius: 10px;
-  background: #f3f7ff;
-  color: #7287a7;
-  transition:
-    border-color 0.15s,
-    background 0.15s;
-}
-.sidebar-usage:hover {
-  border-color: #bfd6f6;
-  background: #edf4ff;
-}
-.sidebar-usage:focus-visible {
-  outline: 2px solid #8bbcf8;
-  outline-offset: 3px;
-}
-.sidebar-usage-icon {
-  display: none;
-}
-.sidebar-usage-head {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  line-height: 14px;
-}
-.sidebar-usage-head strong {
-  font-size: 10px;
-  font-weight: 550;
-  color: #45658e;
-}
-.sidebar-usage-head > span {
-  padding: 1px 4px;
-  border-radius: 4px;
-  background: #e6f3ed;
-  font-size: 8px;
-  line-height: 12px;
-  color: #4e9b86;
-  white-space: nowrap;
-}
-.sidebar-usage-head > span.ending {
-  background: #fff2e1;
-  color: #b3915c;
-}
-.sidebar-usage.is-free .sidebar-usage-head > span {
-  background: #e5efff;
-  color: #6994cb;
-}
-.sidebar-usage-amount {
-  grid-area: 2 / 1;
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  min-width: 0;
-  font-family: var(--font-mono);
-  line-height: 18px;
-  white-space: nowrap;
-}
-.sidebar-usage-amount > strong {
-  font-size: 14px;
-  font-weight: 500;
-  letter-spacing: -0.5px;
-  color: #405c84;
-}
-.sidebar-usage-amount > span {
-  font-size: 8px;
-  color: #98a9c3;
-}
-.sidebar-usage-amount > small {
-  font: 8px var(--font-sans);
-  color: #96a6bf;
-}
-.sidebar-usage-gift {
-  grid-area: 3 / 1 / auto / -1;
-  margin-top: -3px;
-  font-size: 8px;
-  line-height: 11px;
-  color: #8aa6cc;
-  white-space: nowrap;
-}
-.sidebar-usage-debt {
-  color: #c2410c;
-  font-weight: 600;
-}
-.sidebar-usage-meter {
-  grid-area: 4 / 1 / auto / -1;
-  height: 3px;
-  overflow: hidden;
-  border-radius: 4px;
-  background: #e1e9f7;
-}
-.sidebar-usage-meter > i {
-  display: block;
-  height: 100%;
-  border-radius: 4px;
-  background: #7eaee9;
-  transition: width 0.2s;
-}
-.sidebar-usage.is-low .sidebar-usage-meter > i {
-  background: #c49b67;
-}
-.sidebar-usage-foot {
-  grid-area: 2 / 2;
-  display: flex;
-  align-items: baseline;
-  font-size: 8px;
-  line-height: 18px;
-  color: #98abc7;
-  white-space: nowrap;
-}
-.sidebar-usage-foot > svg {
-  display: none;
-}
-.sidebar-usage-plan {
-  grid-area: 5 / 1 / auto / -1;
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-  min-width: 0;
-  font-size: 8px;
-  line-height: 12px;
-  color: #98abc7;
-  white-space: nowrap;
-}
-@container (max-width: 190px) {
-  .sidebar-account-footer .sidebar-usage {
-    margin-inline: 0;
-    padding-inline: 8px;
-    column-gap: 4px;
-  }
-  .sidebar-account-footer .sidebar-usage-amount > small {
-    display: none;
-  }
-  .sidebar-account-footer .sidebar-usage-amount > strong {
-    font-size: 13px;
-  }
-  .sidebar-account-footer .sidebar-usage-amount > span,
-  .sidebar-account-footer .sidebar-usage-foot,
-  .sidebar-account-footer .sidebar-usage-gift,
-  .sidebar-account-footer .sidebar-usage-plan {
-    font-size: 7px;
-  }
-}
-.sidebar .user-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 5px 4px 0;
-}
-.user-settings-link {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 5px 3px;
-  border-radius: 8px;
-  transition:
-    background 0.15s,
-    color 0.15s;
-}
-.user-settings-link:hover {
-  background: #edf3fd;
-  color: var(--color-blue);
-}
-.user-settings-link > .avatar {
-  position: relative;
-  width: 31px;
-  height: 31px;
-  overflow: visible;
-}
-.user-settings-link > .avatar > img {
-  border-radius: 50%;
-}
-.user-settings-link .grow {
-  flex: 1;
-  min-width: 0;
-}
-.user-settings-link strong {
-  font-size: 11px;
-  font-weight: 550;
-}
-.user-settings-link p {
-  font-size: 9px;
-  color: #9a9eb0;
-}
-.user-settings-link strong,
-.user-settings-link p {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* Something to claim on the Activities page: a small blue dot after 活动, on the folded rail's icon, and on the phone's menu button. */
-.sidebar .nav a .nav-dot {
-  width: 7px;
-  height: 7px;
-  margin-left: auto;
-  border-radius: 50%;
-  background: var(--color-blue);
-}
-.mobile-menu {
-  position: relative;
-}
-.mobile-menu .nav-dot {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--color-blue);
-}
-/* Unread notices: a red dot on the avatar. */
-.user-settings-link .notice-dot {
-  position: absolute;
-  top: -1px;
-  right: -1px;
-  width: 10px;
-  height: 10px;
-  border: 2px solid #fbfbff;
-  border-radius: 50%;
-  background: var(--color-red);
-}
-.sidebar .user-row .icon-btn > svg,
-.sidebar-close > svg {
-  width: 17px;
-  height: 17px;
-}
-
-/* ---- Main column and the fixed bar ------------------------------------ */
+/* ---- Main column and the bar ------------------------------------------ */
 
 .app-main {
   --color-bg: #ffffff;
-  --navigation-sidebar: 0px;
   --navigation-base: var(--workspace-bar-height);
   --navigation-height: var(--navigation-base);
   min-width: 0;
-  min-height: 100vh;
   background: var(--color-bg);
 }
 .app-main:has(.context-nav-row) {
@@ -392,7 +33,7 @@ html:has(.app-main) {
 html:has(.app-main .context-nav-row) {
   scroll-padding-top: calc(var(--workspace-bar-height) + var(--context-bar-height) + 16px);
 }
-/* The bar sticks to the top inside the box (v6); it takes its own place in the flow. */
+/* The bar takes its own place in the flow and sticks once the site's header has scrolled away. */
 .topbar-spacer {
   display: none;
 }
@@ -440,14 +81,6 @@ html:has(.app-main .context-nav-row) {
 .topbar .icon-btn > svg {
   width: 17px;
   height: 17px;
-}
-.sidebar-collapse {
-  flex: none;
-  color: #8b9ab4;
-}
-.sidebar-collapse:hover {
-  background: #eaf1fe;
-  color: var(--color-blue);
 }
 
 .header-breadcrumbs {
@@ -586,146 +219,7 @@ html:has(.app-main .context-nav-row) {
   display: none;
 }
 
-/* ---- Collapsed rail (≥ 761px) ----------------------------------------- */
-
-@media (min-width: 761px) {
-  .xshell {
-    transition: grid-template-columns 0.2s ease;
-  }
-  .sidebar {
-    transition: padding 0.2s ease;
-  }
-  /* Folded by the user, or 1023px and narrower (app-shell.tsx folds it there): the 68px icon rail. */
-  .xshell:has(> .sidebar.is-collapsed) {
-    grid-template-columns: 68px minmax(0, 1fr);
-  }
-  .sidebar.is-collapsed {
-    align-items: stretch;
-    padding: 24px 10px 15px;
-  }
-  .sidebar.is-collapsed > .wordmark {
-    justify-content: center;
-    gap: 0;
-    padding: 0;
-  }
-  .sidebar.is-collapsed > .wordmark > span {
-    display: none;
-  }
-  .sidebar.is-collapsed .nav {
-    gap: 7px;
-  }
-  .sidebar.is-collapsed .nav a {
-    justify-content: center;
-    gap: 0;
-    min-height: 42px;
-    padding: 12px 0;
-    font-size: 0;
-  }
-  .sidebar.is-collapsed .nav a svg {
-    width: 18px;
-    height: 18px;
-    margin: 0;
-  }
-  .sidebar.is-collapsed .nav a > span {
-    display: none;
-  }
-  .sidebar.is-collapsed .nav a .nav-dot {
-    position: absolute;
-    top: 9px;
-    right: 13px;
-    margin: 0;
-  }
-  /* The label beside an icon on hover (navigation.css). */
-  .sidebar.is-collapsed .nav a {
-    position: relative;
-  }
-  .sidebar.is-collapsed .nav a::after {
-    content: attr(aria-label);
-    position: absolute;
-    top: 50%;
-    left: calc(100% + 13px);
-    z-index: 50;
-    padding: 7px 11px;
-    border-radius: 6px;
-    background: #1a2c4c;
-    box-shadow: 0 5px 18px #17284620;
-    font: 11px/1.5 var(--font-sans);
-    color: #fff;
-    white-space: nowrap;
-    opacity: 0;
-    pointer-events: none;
-    transform: translate(4px, -50%);
-    transition:
-      opacity 0.14s,
-      transform 0.14s;
-  }
-  .sidebar.is-collapsed .nav a:is(:hover, :focus-visible)::after {
-    opacity: 1;
-    transform: translate(0, -50%);
-  }
-  .sidebar.is-collapsed .sidebar-usage {
-    display: grid;
-    grid-template-columns: 1fr;
-    place-items: center;
-    gap: 0;
-    min-height: 34px;
-    margin: 0 0 8px;
-    padding: 0;
-    border-color: transparent;
-    background: transparent;
-  }
-  .sidebar.is-collapsed .sidebar-usage > div {
-    display: none;
-  }
-  .sidebar.is-collapsed .sidebar-usage-icon {
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    background: #edf3fe;
-    color: #7a9bc8;
-  }
-  .sidebar-usage-icon > svg {
-    width: 17px;
-    height: 17px;
-  }
-  .sidebar.is-collapsed .user-row {
-    flex-direction: column;
-    gap: 8px;
-    margin: 0;
-    padding: 8px 0 0;
-  }
-  .sidebar.is-collapsed .user-row .icon-btn {
-    width: 29px;
-    height: 29px;
-  }
-  .sidebar.is-collapsed .user-settings-link {
-    flex: none;
-    justify-content: center;
-    width: 32px;
-    min-height: 32px;
-    padding: 0;
-  }
-  .sidebar.is-collapsed .user-settings-link .grow {
-    display: none;
-  }
-}
-
 /* ---- Breakpoints ------------------------------------------------------ */
-
-/* 761–1023px: the icon rail, set by the shell; the grid takes its width before the page hydrates, and the fold button has nothing to do here. */
-@media (min-width: 761px) and (max-width: 1023px) {
-  .xshell {
-    grid-template-columns: 68px minmax(0, 1fr);
-  }
-  .xshell > .sidebar {
-    overflow-x: hidden;
-  }
-  .sidebar-collapse {
-    display: none;
-  }
-}
 
 @media (max-width: 1180px) {
   .topbar-main {
@@ -761,40 +255,9 @@ html:has(.app-main .context-nav-row) {
     max-width: 135px;
   }
 }
-/* Phones: the sidebar becomes a drawer over a dimmed page. */
 @media (max-width: 760px) {
   :root {
     --workspace-bar-height: 62px;
-  }
-  /* No box on a phone: the main column is the page, the sidebar a drawer over it. */
-  .xshell {
-    display: block;
-    width: 100%;
-  }
-  .sidebar {
-    position: fixed;
-    inset: 0 auto 0 0;
-    /* Over the phone's bottom bar and ask button (columns.css, 40/41). */
-    z-index: 50;
-    width: 252px;
-    height: auto;
-    transform: translateX(-100%);
-    transition: transform 0.25s;
-  }
-  .sidebar.mobile-open {
-    transform: translateX(0);
-    box-shadow: 0 0 0 100vw #09113550;
-  }
-  .sidebar-close {
-    position: absolute;
-    top: 27px;
-    right: 13px;
-    display: inline-flex;
-    width: 28px;
-    height: 28px;
-  }
-  .sidebar-collapse {
-    display: none;
   }
   .topbar-main {
     padding-inline: 18px;
@@ -828,11 +291,6 @@ html:has(.app-main .context-nav-row) {
 @media (max-width: 560px) {
   .topbar-location {
     gap: 5px;
-  }
-  .topbar-location > .mobile-menu {
-    flex: none;
-    width: 27px;
-    height: 30px;
   }
   .topbar-main .topbar-right .btn-ghost {
     gap: 4px;
@@ -955,42 +413,21 @@ html:has(.app-main .context-nav-row) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-main,
-  .sidebar,
-  .app-main .topbar,
-  .sidebar .nav a,
   .header-tabs > a,
-  .header-breadcrumbs > a,
-  .user-settings-link,
-  .sidebar-usage,
-  .sidebar-usage-meter > i,
-  .sidebar.is-collapsed .nav a::after {
+  .header-breadcrumbs > a {
     transition: none;
   }
 }
 
 /*
- * One header line (v6): the sidebar's logo area, a feed column's title row
- * and the top bar of the full-width pages are all 56px, a little taller than
- * the logo, and their bottom lines are one line across the window (the line
- * is the last pixel row of the 56). Tabs and a page's context row sit under
- * it. The admin console keeps its own bar (console.css).
+ * One header line: a feed column's title row and the bar of the full-width
+ * pages are both 56px, their bottom line the last pixel row. Tabs and a
+ * page's context row sit under it. The admin console keeps its own bar
+ * (console.css).
  */
 html:has(.xshell) {
   --workspace-bar-height: 56px;
   --header-line: 56px;
-}
-.xshell .sidebar,
-.xshell .sidebar.is-collapsed {
-  padding-top: 0;
-}
-.xshell .sidebar > .wordmark {
-  flex: none;
-  box-sizing: border-box;
-  height: calc(var(--header-line) - 1px);
-}
-.xshell .sidebar .nav {
-  border-top-color: var(--color-line);
 }
 .xshell .topbar-main {
   height: calc(var(--navigation-base) - 1px);
@@ -1000,7 +437,7 @@ html:has(.xshell) {
   display: none;
 }
 @media (max-width: 760px) {
-  /* Phones have no sidebar beside the column: a shorter title row, the same for a feed column's head and the top bar under the brand line (MobileTop). */
+  /* Phones: a shorter title row, the same for a feed column's head and the bar. */
   html:has(.xshell) {
     --header-line: 48px;
     --workspace-bar-height: 48px;
@@ -1026,8 +463,5 @@ html:has(.xshell) {
   }
   .topbar-phone-title + .header-breadcrumbs {
     display: none;
-  }
-  .xshell .sidebar-close {
-    top: calc((var(--header-line) - 1px - 28px) / 2);
   }
 }

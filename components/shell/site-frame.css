@@ -1,0 +1,331 @@
+/*
+ * The site's frame (site-frame.tsx): a header that scrolls away, the page,
+ * a footer. Values are the `--*-re-*` tokens (app/globals.css).
+ */
+
+:root {
+  /* The header's height, for a page that draws something behind it (首页's wall). */
+  --site-top: 62px;
+}
+.site-frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* ---- The page --------------------------------------------------------- */
+
+/*
+ * An old page keeps the column it was drawn for -- 680 + 28 + 300, or one
+ * 1008px column -- on white. The sidebar that used to stand beside it is
+ * gone, so it is centred.
+ */
+.xshell {
+  flex: 1 0 auto;
+  box-sizing: border-box;
+  width: min(1008px, calc(100% - 32px));
+  /* At least the rest of the window: the footer starts below it, so it is not on screen to be pushed away when a page streams in. */
+  min-height: calc(100vh - var(--site-top));
+  margin-inline: auto;
+}
+body:has(.site-frame) {
+  background: #ffffff;
+}
+/* A new page owns the width and the background. */
+.xshell:has(> .app-main > .ui-page) {
+  display: flex;
+  width: 100%;
+}
+.xshell:has(> .app-main > .ui-page) > .app-main {
+  flex: 1;
+  width: 100%;
+  background: none;
+}
+body:has(.site-frame .ui-page) {
+  background: var(--color-re-bg);
+}
+/* The ordinary new page's column: `<main className={`${UI_ROOT} ui-page`}><div className="ui-page-in">`. */
+.ui-page {
+  min-height: 100%;
+}
+.ui-page-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  box-sizing: border-box;
+  width: min(1152px, 100%);
+  margin-inline: auto;
+  padding: 18px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px));
+}
+/* The one thing that may stick (设计规范 · 吸顶): a page's own bar, at the very top. At most about 100px tall on a phone. */
+.ui-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  transition: padding 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+}
+.ui-sticky.is-stuck {
+  background: rgb(247 248 252 / 0.94);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 24px rgb(32 34 58 / 0.08);
+}
+
+/* ---- Header ----------------------------------------------------------- */
+
+.site-top {
+  position: relative;
+  z-index: 40;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  height: var(--site-top);
+  padding: 0 max(24px, env(safe-area-inset-right, 0px)) 0 max(24px, env(safe-area-inset-left, 0px));
+}
+.site-brand {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  line-height: 1.2;
+}
+.site-brand-bubble {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  border-radius: 12px 12px 12px 4px;
+  background: var(--color-re-coral-500);
+  color: #fff;
+  font-size: 14px;
+  transition: transform 0.2s;
+}
+.site-brand:hover .site-brand-bubble {
+  transform: rotate(-8deg) scale(1.08);
+}
+.site-places {
+  display: flex;
+  gap: 10px;
+}
+.site-place {
+  padding: 8px 9px;
+  border-radius: 12px;
+  color: var(--color-re-muted);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.site-place:hover {
+  color: var(--color-re-ink);
+}
+.site-place[aria-current] {
+  color: var(--color-re-coral-600);
+}
+.site-language {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--radius-re-pill);
+  background: var(--color-re-card);
+  box-shadow: var(--shadow-re-sm);
+  font-size: 13.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.site-language svg {
+  width: 16px;
+  height: 16px;
+  color: var(--color-re-muted);
+}
+.site-language svg.site-language-caret {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.2s;
+}
+.site-language[aria-expanded='true'] svg.site-language-caret {
+  transform: rotate(180deg);
+}
+.site-language[aria-busy='true'] {
+  opacity: 0.6;
+}
+.site-language-short {
+  display: none;
+}
+.site-me {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.site-me > span {
+  background: linear-gradient(135deg, var(--color-re-c1), var(--color-re-c2));
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+}
+.site-dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--color-re-coral-600);
+}
+.site-top .site-phone-only,
+.site-menu-login {
+  display: none;
+}
+
+/* The balance, first in the avatar's menu. */
+.ui-menu-item.site-balance {
+  margin-bottom: 4px;
+  background: var(--color-re-bg);
+}
+.ui-menu-item.site-balance:hover {
+  background: #eef0f7;
+}
+.site-balance > span {
+  display: grid;
+  gap: 1px;
+}
+.site-balance strong {
+  overflow: hidden;
+  font-weight: 900;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.site-balance-total {
+  font-size: 12px;
+}
+.site-balance-total b {
+  font-size: 18px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.site-balance small {
+  color: var(--color-re-muted);
+  font-size: 12px;
+}
+.site-balance .site-balance-debt {
+  color: var(--color-re-err-text);
+  font-weight: 800;
+}
+.site-balance-meter {
+  height: 6px;
+  margin-block: 4px 2px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--color-re-line);
+}
+.site-balance-meter > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--color-re-ok);
+}
+.site-balance.is-low .site-balance-meter > i {
+  background: var(--color-re-warn);
+}
+
+/* ---- Footer ----------------------------------------------------------- */
+
+.site-foot {
+  flex: none;
+  padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.site-foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  color: var(--color-re-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.site-foot a {
+  padding-block: 4px;
+}
+.site-foot a:hover {
+  color: var(--color-re-ink);
+}
+/* 价格, 了解 RE0, the legal pages and checkout have their own small print. */
+.site-frame:has(.xp-footer) .site-foot {
+  display: none;
+}
+
+/* ---- Phones ----------------------------------------------------------- */
+
+@media (max-width: 760px) {
+  /* An old page ran edge to edge on a phone, with its own padding. */
+  .xshell {
+    width: 100%;
+  }
+  .site-top {
+    gap: 8px;
+    padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+  }
+  .site-places {
+    display: none;
+  }
+  .site-top .ui-menu.site-phone-only {
+    display: inline-flex;
+  }
+  .site-top .ui-menu-item.site-phone-only {
+    display: flex;
+  }
+  .site-language {
+    padding: 0 10px;
+  }
+  .site-language-name {
+    display: none;
+  }
+  .site-language-short {
+    display: inline;
+  }
+  .site-foot a {
+    padding-block: 10px;
+  }
+}
+/* 登录 and 免费注册 open the same page: the narrowest headers keep one, and 登录 is in the menu. */
+@media (max-width: 480px) {
+  .site-top .site-login {
+    display: none;
+  }
+  .site-top .ui-menu-item.site-menu-login {
+    display: flex;
+  }
+}
+@media (pointer: coarse) {
+  .site-brand,
+  .site-place,
+  .site-foot a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .site-foot a {
+    min-width: 44px;
+    justify-content: center;
+  }
+  .site-foot nav {
+    gap: 0 8px;
+  }
+  .site-language,
+  .site-me {
+    height: 44px;
+  }
+  .site-me {
+    width: 44px;
+  }
+}
