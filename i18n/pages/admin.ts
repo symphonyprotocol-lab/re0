@@ -23,8 +23,8 @@ export const zh = {
     passwordPlaceholder: '输入管理员密码',
     totpPlaceholder: '000 000',
     helpTitle: '无法登录？',
-    help: '丢失密码或验证器时，请另一位管理员在「管理员」中重新签发启用链接。',
-    caption: '连续 {attempts} 次失败会锁定 {minutes} 分钟；每一次登录都写入审计日志。',
+    help: '账号尚未启用且启用链接已失效时，请所有者在「管理员」中重新生成链接。',
+    caption: '连续 {attempts} 次失败会锁定 {minutes} 分钟；每一次启用账号和登录都写入审计日志。',
     existing: '已有管理员？去登录',
   },
   setup: {
@@ -227,8 +227,8 @@ export const en: Shape<typeof zh> = {
     passwordPlaceholder: 'Enter your administrator password',
     totpPlaceholder: '000 000',
     helpTitle: 'Can’t sign in?',
-    help: 'If you lost your password or authenticator, ask another administrator to reissue your activation link under Administrators.',
-    caption: '{attempts} failed attempts lock the account for {minutes} minutes. Every sign-in is written to the audit log.',
+    help: 'If your account is not active yet and its enrolment link no longer works, ask the owner for a new link under Administrators.',
+    caption: '{attempts} failed attempts lock the account for {minutes} minutes. Every enrolment and sign-in is written to the audit log.',
     existing: 'Existing administrator? Sign in',
   },
   setup: {

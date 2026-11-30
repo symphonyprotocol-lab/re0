@@ -5,7 +5,7 @@ import { sameOrigin } from '@/lib/http/session';
 import { AdminInputError, openAdminSession } from '@/lib/services/admin';
 import { acceptInvite } from '@/lib/services/admin-administrators';
 
-/** An invited administrator sets a password and binds TOTP through their link, then is signed in. */
+/** An invited administrator sets a password and binds TOTP through their link (audited with it), then is signed in. */
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request.headers)) return fail('cross_origin', 403);
   const input = await body(request);

@@ -318,9 +318,9 @@ export const zh = {
     name: '管理员名称',
     email: '管理员邮箱',
     submit: '启用并进入后台',
-    invalid: '启用链接无效或已过期，请向管理员索取新的链接。下面可以用已有账号登录。',
+    invalid: '启用链接无效或已过期，请向所有者索取新的链接。下面可以用已有账号登录。',
     errors: {
-      invite_invalid: '启用链接无效或已过期，请向管理员索取新的链接。',
+      invite_invalid: '启用链接无效或已过期，请向所有者索取新的链接。',
       password: '密码至少 12 个字符。',
       totp: '验证码不正确，请检查验证器后重试。',
     },
@@ -642,9 +642,9 @@ export const en: Shape<typeof zh> = {
     name: 'Administrator name',
     email: 'Administrator email',
     submit: 'Activate and open console',
-    invalid: 'This enrolment link is invalid or expired. Ask an administrator for a new one. You can sign in with an existing account below.',
+    invalid: 'This enrolment link is invalid or expired. Ask the owner for a new one. You can sign in with an existing account below.',
     errors: {
-      invite_invalid: 'This enrolment link is invalid or expired. Ask an administrator for a new one.',
+      invite_invalid: 'This enrolment link is invalid or expired. Ask the owner for a new one.',
       password: 'Use at least 12 characters.',
       totp: 'The code is incorrect. Check your authenticator and try again.',
     },
