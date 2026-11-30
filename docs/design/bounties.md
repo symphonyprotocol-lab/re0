@@ -213,7 +213,7 @@
   - **提现**：要先完成 KYC 才能设置 PayPal（`setPaypalEmail` 的 `kyc_required`），达到提现最低额（`effectivePayoutMinimum`，默认 `PAYOUT_MIN_CREDITS` = 500,000，即 50 美元）才能申请，管理员审核后人工打款。奖励低于最低额时，结果页和通知写明"攒到 500,000 才能提现，或者在余额页换成 Pack credits"。
   - **换成 Pack credits**、**抵扣 Plan / Pack**：照 `earned-credits.md`。
 - **批准前不要求 KYC**（2026-11-29 定）：批准就发奖，没有"等 KYC"这一步。奖励到账后，提现时照现有规则先完成 KYC。奖励低于提现最低额或者用户一直不做 KYC，奖励就留在余额里，可以换成 Pack credits 用掉。
-- **提现审核里能看出来源**：`payout-funding.ts` 现在把后台发的 earned credits 记为"无法追溯"。新增一类来源 `bounty`：earned grant 由 `bounty_reward` 条目记入，`ref_id` 指向参赛记录，审核页显示"来自悬赏「…」，于 … 由 … 批准"。提现审核在这里核对"同一个 KYC 身份在同一个悬赏里只领一次"（§4.2）。
+- **提现审核里能看出来源**：`payout-funding.ts` 新增一类来源 `bounty`：earned grant 由 `bounty_reward` 条目记入，`ref_id` 指向参赛记录，审核页显示"来自悬赏「…」，于 … 由 … 批准"。提现审核在这里核对"同一个 KYC 身份在同一个悬赏里只领一次"（§4.2）。
 
 ### 5.3 预算
 
@@ -439,7 +439,7 @@ re0 may publish bounties and reward Rees that meet their terms. Rewards are paid
 
 ### 8.1 迁移
 
-一个迁移 `bounties`，编号在实施时取下一个可用的，不写死（0103 已被还没合并的 #277 用掉，总文档和子文档的迁移也是到时再取）。逐条自动提交，不写 `BEGIN`、`ON COMMIT DROP`。
+一个迁移 `bounties`，编号在实施时取下一个可用的，不写死（0103 已被另一个 PR 用掉，总文档和子文档的迁移也是到时再取）。逐条自动提交，不写 `BEGIN`、`ON COMMIT DROP`。
 
 **`bounty`**
 

@@ -9,13 +9,13 @@
 
 ## 0. 结论
 
-今天用现有 MCP 工具（`create_ree` → `add_knowledge kind=text` → `ask_ree`）已经能把一份 markdown 放进私有 Ree 并问到它。但对 agent 来说有几处不好用，甚至会直接失败：
+今天用现有 MCP 工具（`create_ree` → `add_knowledge kind=text` → `ask_ree`）已经能把一份 markdown 放进私有 Ree 并问到它。但对 agent 来说有几处要改进：
 
 1. **长文档直接被拒**：`text` 正文上限 30,000 字符（`TEXT_SOURCE_LIMITS.content`），MCP 的 schema 却写着 1,000,000。仓库里的 `docs/research/rees-benchmark.md` 有 56,840 字符，今天调用会得到 `invalid_text`。
 2. **更新只能新建**：`text` 的正文建好后改不了，同一份产物再写一次就多一条 source，检索的前 8 段会被重复内容占满。
 3. **没有地方放来源信息**：哪个 agent、哪个 repo、哪个 commit、哪个文件路径都存不下，引用里只显示标题。
 4. **查一下就要 20 credits，而且留下一条帖子**：`ask_ree` 问自己的 Ree 也要基础费 20 credits，要等生成模型回答，每问一次还在「我的帖子」里多一条私有帖。agent 往往只要相关段落。
-5. **写入前不查密钥**。现有的密钥扫描 `scanSecrets` 只服务 workspace 文件，随 #269 一起删除。
+5. **需要写入前的密钥检查**：agent 归档的内容要先检查再入库（§3.7）。
 
 第一期的最小增量是：
 - `add_knowledge` 加 `external_id`（稳定键，做 upsert：内容没变什么都不做，变了就原地替换，只为变化的段落重新 embed）、`origin`（来源信息）和 `format`（markdown / html / plain）；MCP 写入的 text 上限放宽到 500,000 字符；写入前扫描密钥，发现就拒绝；
@@ -40,7 +40,7 @@
 
 ### 2.1 Key 和 Ree
 
-- 写入需要一个开了 **Allow changes**（`api_key.can_write`）的 key（`requireWrite`，`lib/services/mcp-rees.ts`）。这个开关一开就是全部写权限：同一把 key 也能 `delete_ree`、`create_post visibility=public`、`trash_post`。只用来归档的 agent 拿到的权限比它需要的大得多（§3.9）。
+- 写入需要一个开了 **Allow changes**（`api_key.can_write`）的 key（`requireWrite`，`lib/services/mcp-rees.ts`）。第二期给归档用的 key 加一档更小的范围（§3.9）。
 - `create_ree {name, category, …}` 默认就是私有、未发布（`is_public` 默认 `false`，`mcp-rees.ts` 的 `createReeTool`）。私有 Ree 不能发布，要先 `update_ree is_public=true` 再 `publish_ree`。默认私有这一点今天已经成立。
 - 有一个小坑：agent 不知道该往哪个 Ree 写，只能 `list_my_rees` 按名字找，每次会话都要重新找一遍。
 
@@ -72,7 +72,7 @@
 
 ### 2.5 来源信息
 
-`knowledge` 表只有 `title`、`source`（上传的 Blob 路径或 URL，`text` 为 null）、`file_name`、`activity`。agent、repo、commit、session、文件路径都无处可放。key 的 `client_name` 也会随 #269 删掉。`knowledge` 行上不记是哪把 key 写的（`post` 上有 `api_key_id`）。
+`knowledge` 表只有 `title`、`source`（上传的 Blob 路径或 URL，`text` 为 null）、`file_name`、`activity`。agent、repo、commit、session、文件路径都无处可放。设计见 §3.3。
 
 ### 2.6 问到它
 
@@ -83,7 +83,7 @@
 
 ### 2.7 密钥
 
-`add_knowledge kind=text` 写入前没有任何检查，agent 把 `.env` 片段、连接串、`re0_sk_…` 写进报告就直接入库并 embed。现有的 `scanSecrets` / `SECRET_PATTERNS` 在 `lib/domain/workspace.ts`，`knowledge.secret_found` 列只给 workspace 的 `file` source 用。两者都随 #269 删除（`0101` 删掉 `secret_found` 列，`lib/domain/workspace.ts` 整个文件删除）。
+归档内容可能带有密钥，设计要求写入前检查，命中就拒绝，规则和错误码见 §3.7。
 
 ### 2.8 文件
 
@@ -91,7 +91,7 @@ MCP 没有 `document` kind。网页上传 PDF/DOCX/MD 的流程是浏览器先�
 
 ### 2.9 缺口汇总
 
-| # | 问题 | 后果 | 方案 |
+| # | 问题或需求 | 后果或要求 | 方案 |
 | --- | --- | --- | --- |
 | G1 | text 上限 30k，schema 写 1M | 长报告直接失败 | §3.5 |
 | G2 | 无稳定键，正文不能改 | 重复 source，挤占检索 | §3.1 |
@@ -99,9 +99,9 @@ MCP 没有 `document` kind。网页上传 PDF/DOCX/MD 的流程是浏览器先�
 | G4 | 无来源信息 | 引用不可追溯 | §3.3 |
 | G5 | 查询只有 `ask_ree` | 20 credits/次、慢、刷帖子 | §3.6 |
 | G6 | 引用无 `knowledge_id`，不能读全文 | agent 无法跟进 | §3.6 |
-| G7 | 不查密钥 | 密钥进库、进向量 | §3.7 |
-| G8 | 往公开 Ree 写没有任何提醒 | 内部材料可能出现在公开答案里 | §3.4 |
-| G9 | `can_write` 范围太大 | 归档 key 泄露的风险面大 | §3.9 |
+| G7 | 归档内容的密钥检查 | 写入前检查 | §3.7 |
+| G8 | 归档默认私有 | 写进公开 Ree 要明确同意 | §3.4 |
+| G9 | 归档专用的 key | 给 key 加"只写知识"一档 | §3.9 |
 | G10 | 没有接入说明 | agent 不会主动归档、主动查 | §3.10 |
 | G11 | MCP 不能传文件 | PDF/DOCX 产物进不来 | 总文档 §4.2（第一期）；本文 §3.5 只补 `external_id` |
 
@@ -251,7 +251,7 @@ activity 的 `chunked` 已经有 `reused` 字段，原样沿用；`list_knowledg
 
 **写入前检测，发现就拒绝**：在 `upsertText` / `addKnowledge` 的 text 分支、写库之前扫描正文和标题。命中就返回 `secret_found`，附 `{kind, line}`（类型和行号，**不回显匹配到的内容**）；不写库、不冻结、不 embed。agent 应该把它替换成 `<redacted>` 后重试。
 
-- 规则放在新模块 `lib/domain/secrets.ts`，不依赖任何 workspace 代码。初始规则沿用 #269 删除前 `SECRET_PATTERNS` 的 9 条（`re0_sk_`、私钥头、AWS access key、GitHub token、OpenAI / Anthropic key、Slack、Google API key、Stripe live key），再补上和本项目相关、误报低的几条：
+- 规则放在新模块 `lib/domain/secrets.ts`，不依赖任何 workspace 代码。初始规则包括 9 条（`re0_sk_`、私钥头、AWS access key、GitHub token、OpenAI / Anthropic key、Slack、Google API key、Stripe live key），再补上和本项目相关、误报低的几条：
   - 带密码的连接串：`\b(postgres(ql)?|mysql|mongodb(\+srv)?|redis|amqp)://[^\s:/@]+:[^\s@]{6,}@`
   - JWT：`\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}`
   - Vercel / Firecrawl / Paddle 等 token 的固定前缀形态（实现时按各自文档确认格式）
@@ -268,7 +268,7 @@ agent 写完通常马上就想用。`add_knowledge` 增加 `wait?: boolean`（�
 
 ### 3.9 Key 的范围（G9，第二期）
 
-`can_write` 是全有或全无。第二期给 key 加一档"只写知识"：
+第二期给 key 加一档"只写知识"：
 
 - `api_key.scope text check (scope in ('full', 'knowledge'))`，默认 `full`（现有 key 不变）；`api_key.ree_ids uuid[]` 可选，限定能读写哪几个 Ree。
 - `knowledge` 档的 key 只列出这些工具：`list_my_rees`（只返回限定的 Ree）、`get_ree`、`list_knowledge`、`get_knowledge`、`search_knowledge`、`add_knowledge`（含 `kind=file`）、`request_upload`（只限 `knowledge` 用途）、`delete_knowledge`、`check_ree`（只做静态检查，不能自测），以及 `create_ree`（只在没有限定 Ree 时可用，建出来的 Ree 自动加入限定列表，照总文档 §4.5 是草稿）。不能发帖、不能 `ask_ree` 和自测（因为它们花钱）、不能改 Ree 设置、不能发布或删除 Ree。这一档的 key 能不能打开总文档的"免确认"开关，见总文档 §15 Q2（暂定：不能）。
@@ -343,7 +343,7 @@ bearer_token_env_var = "RE0_API_KEY"
 
 | 层 | 改动 |
 | --- | --- |
-| 迁移 | `agent_knowledge`（编号在实施时取下一个可用的，不写死；`rebuild` 上最新是 0102，0103 已被还没合并的 #277 用掉，总文档第一期的 `mcp_ree_drafts` 也一样）：`knowledge` 加 `external_id text`、`origin jsonb`、`api_key_id uuid references api_key(id) on delete set null`；`check (external_id is null or char_length(external_id) between 1 and 300)`；部分唯一索引 `knowledge_external_id_idx (ree_id, external_id) where external_id is not null and deleted_at is null`。只加可空列，不回填，不锁表重写。`test-integration.sh` 逐条自动提交执行迁移，所以不写 `BEGIN`，也不写 `ON COMMIT DROP` |
+| 迁移 | `agent_knowledge`（编号在实施时取下一个可用的，不写死；`rebuild` 上最新是 0102，0103 已被另一个 PR 用掉，总文档第一期的 `mcp_ree_drafts` 也一样）：`knowledge` 加 `external_id text`、`origin jsonb`、`api_key_id uuid references api_key(id) on delete set null`；`check (external_id is null or char_length(external_id) between 1 and 300)`；部分唯一索引 `knowledge_external_id_idx (ree_id, external_id) where external_id is not null and deleted_at is null`。只加可空列，不回填，不锁表重写。`test-integration.sh` 逐条自动提交执行迁移，所以不写 `BEGIN`，也不写 `ON COMMIT DROP` |
 | domain | `lib/domain/secrets.ts`（扫描规则 + 允许列表）；`lib/domain/agent-knowledge.ts`（校验 `external_id`、`origin`，规范化 repo，`format` 转换：html → markdown 用 turndown）；`chunkLines` 识别 fence；seed 匹配用的 digest（content + heading） |
 | service | `knowledge.ts`：`upsertText`（created / unchanged / renamed / replaced / busy / trashed）、处理时的 seed 步骤、text 带 `origin.path` 时按行切段；`retrieval.ts`：`retrieve` 的 top-k 参数化，加可选的 `external_id_prefix` 条件；`mcp-rees.ts`：`searchKnowledgeTool`、`getKnowledgeTool`，`addKnowledgeTool` 新参数；`mcp.ts`：`citationOut` 加字段 |
 | MCP | `add_knowledge` 加 `external_id`、`origin`、`format`、`allow_public`、`restore`、`wait`，text 上限 500,000，schema 与真实限额一致；新工具 `search_knowledge`、`get_knowledge`；`list_knowledge` 返回 `external_id`、`origin`，加 `external_id_prefix`；`ask_ree` 的引用加 `knowledge_id`、`external_id`、`origin` |
