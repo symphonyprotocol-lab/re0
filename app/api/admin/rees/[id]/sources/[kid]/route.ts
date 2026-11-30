@@ -4,7 +4,7 @@ import { apiAdministrator } from '@/lib/http/admin';
 import { fail, json } from '@/lib/http/respond';
 import { adminReeSource, sourceFilter } from '@/lib/services/admin-rees';
 
-/** One source, read-only, with previous / next in the same filtered list. */
+/** One source, read-only, with previous / next in the same filtered list; each answer with content is audited as a view. */
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string; kid: string }> }) {
   const administrator = await apiAdministrator(request);
   if (administrator instanceof Response) return administrator;
