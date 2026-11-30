@@ -7,7 +7,7 @@
  * limits.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
 import { freezeDateAtWindowStart, pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
@@ -42,6 +42,9 @@ async function ree(ownerId: string, values: Partial<ReeInsert> = {}) {
   return row!.id;
 }
 
+/* Deleted at the end: one is pending, and other files' sweeps take every such post in the shared database. */
+const made: string[] = [];
+
 /** One answered public post in English, made as a person would have, changed by what a test gives. */
 async function qa(reeId: string, over: { post?: Partial<PostInsert>; answer?: Partial<AnswerInsert> } = {}) {
   const question = over.post?.question ?? `What is the ${uniqueName('tide')} for?`;
@@ -51,6 +54,7 @@ async function qa(reeId: string, over: { post?: Partial<PostInsert>; answer?: Pa
     .insert(schema.post)
     .values({ userId: await user(), source: 'post', lang: 'en', status: 'published', publishedAt, answerState: 'done', ...over.post, question })
     .returning();
+  made.push(post!.id);
   const [answer] = await db()
     .insert(schema.postAnswer)
     .values({
@@ -79,6 +83,7 @@ describeWithDb('首页', () => {
     owner = await user();
   });
   afterAll(async () => {
+    if (made.length) await db().delete(schema.post).where(inArray(schema.post.id, made));
     await fake?.close();
   });
   beforeEach(() => home.forgetHomeMemos());

@@ -6,7 +6,7 @@
  * who may see an image, and a generation entry that cannot read images
  * being refused.
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { asc, eq } from 'drizzle-orm';
 import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
@@ -203,12 +203,22 @@ describeWithDb('post images', () => {
   });
 
   describe('the same words, publicly and privately', () => {
+    /* Nothing is left pending or answering: other files' sweeps take every such post in the shared database. */
+    const authors: string[] = [];
+    const asker = async (prefix: string) => {
+      const id = await user(prefix, 1_000);
+      authors.push(id);
+      return id;
+    };
+    afterEach(async () => {
+      for (const id of authors.splice(0)) await db().delete(schema.post).where(eq(schema.post.userId, id));
+    });
     const visibilities = async (userId: string) => (await db().select({ visibility: schema.post.visibility }).from(schema.post).where(eq(schema.post.userId, userId)).orderBy(asc(schema.post.createdAt))).map((row) => row.visibility);
 
     it.each([['without images', 0], ['with the same images', 2]] as const)('are two posts, %s, whichever is first; sending either twice is still one', async (_what, count) => {
       const reeId = await publicRee();
       for (const order of [['private', 'public'], ['public', 'private']] as const) {
-        const author = await user('dup-visibility', 1_000);
+        const author = await asker('dup-visibility');
         const paths = Array.from({ length: count }, () => upload(author));
         const question = 'Is this refund on time, asked both ways?';
         const send = (visibility: 'public' | 'private', clientToken: string = crypto.randomUUID()) =>
@@ -234,7 +244,7 @@ describeWithDb('post images', () => {
 
     it('through MCP’s create_post too', async () => {
       const reeId = await publicRee();
-      const author = await user('dup-mcp', 1_000);
+      const author = await asker('dup-mcp');
       const [key] = await db().insert(schema.apiKey).values({ userId: author, name: 'dup', keyDigest: crypto.randomUUID(), keyTail: 'tail', canWrite: true }).returning();
       const { createPostTool } = await import('@/lib/services/mcp-posts');
       const caller = { keyId: key!.id, canWrite: true, user: { id: author, lang: 'en' } } as unknown as Parameters<typeof createPostTool>[0];
@@ -249,7 +259,7 @@ describeWithDb('post images', () => {
 
     it('转为公开 makes its one public copy, and posting the same words then is that copy', async () => {
       const reeId = await publicRee();
-      const author = await user('dup-convert', 1_000);
+      const author = await asker('dup-convert');
       const question = 'Turned public, then posted?';
       const closed = await privatePosts.publishPrivatePost(author, { question, reeIds: [reeId], fees: { [reeId]: QUERY_BASE_FEE }, lang: 'en' });
       if (!closed.ok) throw new Error(closed.error);
