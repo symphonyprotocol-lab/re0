@@ -17,7 +17,7 @@
 
 和已搁置的比赛相比：比赛是任何用户都能办的公开赛，截止后一次性批量作答、排名、公布所有回答。悬赏只由管理员发布，是一张"达标就发钱"的任务单：每个用户随时来跑，题目和回答永远不公开，不排名，只有过关和不过关。比赛里能复用的是 Ree 作答流水线、知识冻结（`retrieve` 的 `asOf`）、评分提示词和防注入措施、cron 扫描模式和账本的 hold / settle（§9）。
 
-估算约 12 人日（§10）。§12 记录 2026-11-29 拍板的结果，只剩条款文本（Q10）作为上线前的关卡。
+估算约 12.5 人日（§10）。§12 记录 2026-11-29 和 2026-11-30 拍板的结果。上线前的关卡只剩条款文本（Q10）；冷却结束通知的发送条件和实现仍是暂定（§7.5、§12.2）。
 
 ## 1. 角色和流程
 
@@ -83,7 +83,7 @@
    - 写 `passed_count`、`total_count`、`score`、`status`（`passed` / `failed`）；
    - 过关：名额留给这个参赛（`slot_state = 'kept'`），参赛状态变成 `pending_review`；
    - 不过关：锁 `bounty` 行放回名额（`slots_taken − 1`，`slot_state = 'released'`），悬赏是 `full` 且没到截止时间时回到 `live`；
-   - 发通知（§7.4）。
+   - 发通知（§7.4）；不过关时，同时记下以后要不要发冷却结束通知（§7.5）。
 5. **系统错误**：生成或评分模型连续失败（每题最多重试 3 次）、re0 自己的故障导致盲测进行不下去时，盲测记为 `error`，**释放 hold，不收费**（2026-11-29 定，§12 Q3），不计入次数，放回名额。
 
 一次盲测大约 10 道题 × 20–30 秒作答，加评分，通常 5–10 分钟出结果，这段时间它占着一个名额。页面显示进度（"正在作答 4 / 8"），但不显示题目。
@@ -173,10 +173,10 @@
 - 管理员审核时看快照里的知识：数量、类型、总字数、来源。只装了几段"题目答案"的 Ree（知识很少、内容和公告的知识点对不上、像是一份答题卡）驳回。审核标准写在规则里（§7.2），参赛者事先知道。
 - 发奖后提前转私有或删除：不追回奖励（追回要动账本，代价大），但这个账号以后不能再参加悬赏，并在后台标记（2026-11-29 定，§12 Q7）。保持期内主人在「我的 Ree」里点转私有或删除时，先弹警告写明到哪天为止、不追回、以后不能参加悬赏，确认后才执行（设计稿第 19 版的「拿过奖励的 Ree 转私有」）。
 - **发奖后被管理员下架**（2026-11-30 定，总文档 §15 U29）：管理员下架不受保持公开期限制，奖励怎么处理看下架理由。下架框里先选理由的类别：
-  - **违规**（知识是抄来的或编造的）：扣回这笔奖励里**还没提现**的部分，也就是 `award_grant_id` 那笔 grant 的 `remaining`，不动用户的其他收入（已经提现或在 re0 里花掉的部分不追）。在下架的同一个事务里写一条账本冲销（`CREDIT_ENTRY_REASONS` 加 `bounty_reward_clawback`，`ref_id` 指向参赛记录），记在 `bounty_entry.clawed_back_credits`。奖励被审核中的提现申请冻结时（`payout_hold`，还没打款，算没提现），先拒绝那笔申请、放回冻结，再扣回；已经打款的不追。这个账号以后不能再参加悬赏（和 Q7 一样）。
-  - **其他理由**（主人没有过错，例如知识已经过时、按法律要求下架）：不扣回，也不算主人违反保持公开期。
+  - **违规**（知识是抄来的或编造的）：扣回这笔奖励里**还没提现**的部分，也就是 `award_grant_id` 那笔 grant 的 `remaining`，不动用户的其他收入（已经提现或在 re0 里花掉的部分不追）。在下架的同一个事务里写一条账本冲销（`CREDIT_ENTRY_REASONS` 加 `bounty_reward_clawback`，`ref_id` 指向参赛记录），记在 `bounty_entry.clawed_back_credits`。奖励被审核中的提现申请冻结时（`payout_hold`，还没打款，算没提现），先拒绝那笔申请、放回冻结，再扣回；已经打款的不追。这个账号以后不能再参加悬赏（和 Q7 一样）。冻结的处理方式和不能再参加悬赏，都是 2026-11-30 定的（§12.2 D3）。
+  - **其他理由**（主人没有过错，例如知识已经过时、按法律要求下架；例子是 2026-11-30 定的，§12.2 D3）：不扣回，也不算主人违反保持公开期。
   - 两种都写 `admin_audit`（`bounty.takedown_clawback` 或 `bounty.takedown_keep`），理由的类别和扣回的数额写在线上已有的 `takedown` 通知里，不另加通知种类。
-  - 悬赏规则第 7 条（§7.2）已写进这条，悬赏条款（Q10）也要写，参赛者事先知道。
+  - 悬赏规则第 7 条（§7.2）和条款草案（§7.3）都写了这条，参赛者事先知道（2026-11-30 定，§12.2 D2）。条款文本仍要等 Q10 确认。
 
 ### 4.5 管理员审核
 
@@ -191,7 +191,7 @@
 
 ### 4.6 反复试探
 
-- 次数限制：每个用户在这个悬赏里一共最多 3 次（不管用哪个 Ree），两次之间至少隔 6 小时（从上一次结束算），同一时间只能有一次进行中的盲测；都由管理员按悬赏设置，默认值是 2026-11-29 定的。不再分"每个 Ree 几次"和"每人几次"两种限制。`error` 的那次不计次数，也不触发冷却。
+- 次数限制：每个用户在这个悬赏里一共最多 3 次（不管用哪个 Ree），两次之间至少隔 6 小时（从上一次结束算），同一时间只能有一次进行中的盲测；都由管理员按悬赏设置，默认值是 2026-11-29 定的。不再分"每个 Ree 几次"和"每人几次"两种限制。`error` 的那次不计次数，也不触发冷却。冷却结束、真的能再跑时发一条通知（§7.5）。
 - 盲测费本身就是试探的成本。
 - 不显示逐题对错（§3.5）。
 - 每次改写和顺序不同（§3.4）。
@@ -234,7 +234,7 @@
 - **已获奖**：名额永久占用。
 - 名额都被占着（进行中的盲测 + 等待审核 + 已获奖 = `max_winners`）时悬赏变成 `full`，不能开始新的盲测，页面写"名额暂满，有人没过关就会放出"；有名额放回且没到截止时间时回到 `live`。已获奖的占满了全部名额时，悬赏直接 `ended`。
 - 占着名额的盲测最长占多久：正常 5–10 分钟；评分模型不可用时最多 6 小时（§3.2），到时记为 `error` 并放回。
-- 这样做的代价：名额少、参赛的人多时，大家要排着等别人跑完。不做排队，按钮不可用时页面只提示稍后再来，名额放出时不通知。
+- 这样做的代价：名额少、参赛的人多时，大家要排着等别人跑完。不做排队，按钮不可用时页面只提示稍后再来。名额放出本身不发通知；唯一和名额有关的是冷却结束通知：冷却结束时没有空余名额，就等有了再发，最多等 24 小时，每次没过关最多发一条（§7.5，暂定）。
 - 所有发奖都在 `bounty` 行锁下检查 `awarded_credits + reward <= budget_credits`，双重保险。
 
 ## 6. 状态和边界情况
@@ -355,7 +355,7 @@ How to take part:
 4. 盲测费在开始时扣除，不过关不退。因为 re0 自己的故障没能跑完的，全额退回，也不计次数。
 5. 过关后我们会人工审核：Ree 必须公开并发布、有介绍和示例问题，知识要真正覆盖公告里的范围，不能只是一份题目答案。我们会比对知识的重复情况，复制别人的 Ree、同一个人用多个账号参加的，不发奖励。
 6. 每个人在一个悬赏里最多拿一次奖励。奖励到账后可以提现，提现时需要完成身份验证（KYC）；同一个人用多个账号领到的，只保留最早的一笔。
-7. 拿到奖励后，Ree 要至少保持公开 {天数} 天。如果 Ree 因为知识是抄来的或编造的被我们下架，奖励里还没提现的部分会被扣回；因为其他原因下架的不扣回。
+7. 拿到奖励后，Ree 要至少保持公开 {天数} 天。如果 Ree 因为知识是抄来的或编造的被我们下架，奖励里还没提现的部分会被扣回，你以后也不能再参加悬赏；因为其他原因下架的不扣回。
 8. 对结果或审核有异议，可以在 14 天内申诉一次。审核会在过关后 7 天内完成。
 9. 每次盲测开始时会先占一个名额，没过关就放回。名额都被占着时，要等别人跑完才能开始。
 10. 名额用完或到了截止时间，悬赏结束。截止前已经开始的盲测会跑完。
@@ -371,7 +371,7 @@ Rules
 4. The fee is charged when a run starts and is not refunded if the run fails. A run that re0 itself could not finish is refunded in full and does not count towards your runs.
 5. A passing Ree is reviewed by us: it must be public and published, with an intro and sample questions, and its knowledge must really cover the subject announced, not just answers to questions. We compare knowledge across entries; copied Rees, or one person entering from several accounts, are not rewarded.
 6. Each person can win a bounty once. The reward is withdrawable once paid; identity verification (KYC) is required when you withdraw. If one person wins from several accounts, only the earliest reward is kept.
-7. After winning, your Ree must stay public for at least {days} days. If we take your Ree down because its knowledge was copied or made up, any part of the reward you have not yet withdrawn is taken back; a takedown for any other reason takes nothing back.
+7. After winning, your Ree must stay public for at least {days} days. If we take your Ree down because its knowledge was copied or made up, any part of the reward you have not yet withdrawn is taken back, and you can no longer enter bounties; a takedown for any other reason takes nothing back.
 8. If you disagree with a result or a review, you can appeal it once within 14 days. We review passing runs within 7 days.
 9. Each run takes a slot when it starts and gives it back if it fails. While every slot is taken, you have to wait for other runs to finish.
 10. The bounty ends when its slots are filled or at the deadline. Runs started before the deadline still finish.
@@ -383,14 +383,14 @@ Rules
 
 ```text
 悬赏
-re0 可以发布悬赏，为符合条件的 Ree 发放奖励。奖励以 earned credits 发放，提现适用本条款关于 earned credits、身份验证和提现最低额的规定。是否过关以 re0 的盲测结果和人工审核为准；re0 可以因为违反悬赏规则（包括复制他人内容、使用多个账号、提供不真实的身份信息）拒绝发放奖励，或者取消参加资格。盲测费是使用盲测服务的费用，不过关不退。re0 可以暂停、修改或取消悬赏；取消时尚未开始的盲测不收费，已经过关、正在审核的参加者照常审核。
+re0 可以发布悬赏，为符合条件的 Ree 发放奖励。奖励以 earned credits 发放，提现适用本条款关于 earned credits、身份验证和提现最低额的规定。是否过关以 re0 的盲测结果和人工审核为准；re0 可以因为违反悬赏规则（包括复制他人内容、使用多个账号、提供不真实的身份信息）拒绝发放奖励，或者取消参加资格。获奖的 Ree 如果因为知识是抄来的或编造的被 re0 下架，re0 可以扣回奖励中尚未提现的部分（包括提现申请中尚未打款的部分），该账号以后不能再参加悬赏；因其他原因下架的不扣回。盲测费是使用盲测服务的费用，不过关不退。re0 可以暂停、修改或取消悬赏；取消时尚未开始的盲测不收费，已经过关、正在审核的参加者照常审核。
 ```
 
 **English**
 
 ```text
 Bounties
-re0 may publish bounties and reward Rees that meet their terms. Rewards are paid as earned credits; withdrawing them is subject to these Terms' provisions on earned credits, identity verification and the payout minimum. Whether a Ree passes is decided by re0's blind test and human review. re0 may withhold a reward, or disqualify an entry, for breaking a bounty's rules, including copying others' content, using several accounts or giving false identity information. The blind test fee pays for the test and is not refunded when a run fails. re0 may pause, change or cancel a bounty; on cancellation, runs not yet started are not charged, and entries that already passed and await review are reviewed as usual.
+re0 may publish bounties and reward Rees that meet their terms. Rewards are paid as earned credits; withdrawing them is subject to these Terms' provisions on earned credits, identity verification and the payout minimum. Whether a Ree passes is decided by re0's blind test and human review. re0 may withhold a reward, or disqualify an entry, for breaking a bounty's rules, including copying others' content, using several accounts or giving false identity information. If re0 takes down a winning Ree because its knowledge was copied or made up, re0 may take back any part of the reward not yet withdrawn, including any part in a payout request that has not been paid, and the account can no longer enter bounties; a takedown for any other reason takes nothing back. The blind test fee pays for the test and is not refunded when a run fails. re0 may pause, change or cancel a bounty; on cancellation, runs not yet started are not charged, and entries that already passed and await review are reviewed as usual.
 ```
 
 条款文本要请用户（或法律顾问）确认后再上线（§12 Q10）。
@@ -405,8 +405,35 @@ re0 may publish bounties and reward Rees that meet their terms. Rewards are paid
 | `bounty_awarded` | 悬赏「{悬赏}」的奖励 {奖励} credits 已到账，可以提现。累计达到 {最低额} 就能申请提现（提现前要完成身份验证），也可以在余额页换成 Pack credits。 | The {reward} credits for "{bounty}" are in your balance and withdrawable. You can request a payout once you have {minimum} (identity verification is required first), or convert them to Pack credits on the balance page. |
 | `bounty_rejected` | 「{Ree}」没有通过悬赏「{悬赏}」的审核：{理由}。你可以在 14 天内申诉一次。 | "{Ree}" was not approved for "{bounty}": {reason}. You can appeal once within 14 days. |
 | `bounty_appeal_decided` | 你对「{悬赏}」的申诉已处理：{结论}。{说明} | Your appeal on "{bounty}" has been decided: {outcome}. {note} |
+| `bounty_cooldown_over` | 悬赏「{悬赏}」的冷却时间到了，「{Ree}」可以再跑一次盲测。还剩 {剩余} 次，每次 {盲测费} credits。开始时要有空余名额。 | The cooldown for "{bounty}" is over, so "{ree}" can take the blind test again. Runs left: {left}. Each run costs {fee} credits. A slot must be free when you start. |
 
-结果页（网站）和 MCP 返回用同一套文字。
+前六种的文字，结果页（网站）和 MCP 返回也用同一套。`bounty_cooldown_over` 只是站内通知，点开是悬赏页；MCP 照旧从 `get_bounty_run` 和 `run_bounty_test` 的返回里看下次可跑时间。和其他通知一样，不发邮件。
+
+### 7.5 冷却结束通知什么时候发
+
+**保留这条通知是用户 2026-11-30 定的（§12.2 D5）。下面的发送条件和实现是本文提出的，都是暂定，等用户确认。**
+
+原则：**用户真的能再跑一次时才发**。只有记为 `failed` 的盲测才会触发；`passed`、`error` 和 `cancelled` 都不会，冷却设为 0 时也不发。每次没过关最多发一条。
+
+冷却结束后，按发送那一刻的情况决定。几种情况同时出现时，"不发，也不再检查"优先，然后是"先不发"：
+
+| 情况 | 怎么做 |
+| --- | --- |
+| 悬赏是 `live`、没到截止时间、有空余名额，用户还有次数、没有进行中的盲测，参赛状态是 `entered`，Ree 符合 §4.1 | 发 |
+| 悬赏 `paused`，或者没有空余名额（包括 `full`） | 先不发，每分钟再检查。从 cron 第一次发现冷却结束（`cooldown_over_at`）算起，24 小时内恢复就发，过了就不发 |
+| 用户在这个悬赏里过关过（包括申诉改判），或者次数用完 | 不发，也不再检查 |
+| 悬赏已经 `ended`、`cancelled` 或到了截止时间 | 不发，也不再检查 |
+| 这次之后又开始过盲测（包括正在进行的） | 不发，也不再检查；新的那次没过关时再另算 |
+| 参赛已撤回、被驳回或取消资格；Ree 已删除、被下架或不再符合 §4.1；账号已停用或不能再参加悬赏 | 不发，也不再检查 |
+
+- **冷却和次数按当时的设置算**：管理员缩短冷却或增加次数后，还在等的通知按新设置算；已经决定不发的不再补发。24 小时从 `cooldown_over_at` 算，而不是从冷却理论上结束的时间算，所以把很长的冷却改短后，通知不会直接作废。
+- **不看余额**：余额不够也发，通知写明盲测费，用户可以先充值。
+- **不保留名额**：发出后名额仍可能被别人占走，所以通知写明"开始时要有空余名额"，能不能开始以点击时的检查为准。
+
+**实现（暂定）**
+- 盲测记为 `failed` 的同一个事务里，把 `bounty_run.cooldown_notice` 设为 `pending`（冷却为 0 时设为 `skipped`）。
+- `/api/cron/bounties` 每分钟在作答和评分之外多做一步：找出冷却已经结束的 `pending`，第一次发现时写入 `cooldown_over_at`，然后分批处理。先把不会再发的和等满 24 小时的改成 `skipped`，再只取悬赏能开始盲测的来发，这样还在等的不会挡住后面的。这一步有自己的条数和时间上限，出错不影响作答和评分。
+- 发送时和开始盲测按同样的顺序加锁：先锁 `bounty`，再锁这次盲测。重新检查上面的条件后，在同一个事务里写通知（`notify`，`ref_id` 是这次盲测的 id），并把 `pending` 改成 `sent`。cron 重复执行或并发时也只发一条。
 
 ## 8. 数据表、接口和页面（只是设计）
 
@@ -439,7 +466,7 @@ re0 may publish bounties and reward Rees that meet their terms. Rewards are paid
 
 **`bounty_entry`**：`id, bounty_id, ree_id, user_id, status, runs_count, best_score, passing_run_id, reviewed_by, reviewed_at, review_note, awarded_at, award_grant_id, clawed_back_credits, slot_held_until, created_at, withdrawn_at`；`clawed_back_credits` 只在发奖后因违规被下架时写（§4.4）；`status` 是 `entered` `pending_review` `awarded` `rejected` `withdrawn` `disqualified`；`slot_held_until` 只用于"要求补充"（14 天）；`unique (bounty_id, ree_id)`；§4.2 的部分唯一索引。次数按用户计，从 `bounty_run` 数（`(bounty_id, user_id)` 下不是 `error` 的盲测）。
 
-**`bounty_run`**：`id, bounty_id, entry_id, ree_id, user_id, status, slot_state ('held' | 'kept' | 'released'), fee_credits, hold_id, seed, snapshot jsonb, system_prompt, passed_count, total_count, score, via ('web' | 'mcp'), api_key_id, error_code, attempts, claimed_at, started_at, finished_at, created_at`；`status` 是 `queued` `running` `grading` `passed` `failed` `error` `cancelled`；索引 `(status, claimed_at) where status in ('queued', 'running', 'grading')`、`(entry_id, created_at desc)`、`(bounty_id, user_id, created_at desc)`；部分唯一索引 `(bounty_id, user_id) where status in ('queued', 'running', 'grading')`，保证一个人同一时间只有一次进行中的盲测。
+**`bounty_run`**：`id, bounty_id, entry_id, ree_id, user_id, status, slot_state ('held' | 'kept' | 'released'), cooldown_notice ('pending' | 'sent' | 'skipped'，可空), cooldown_over_at（可空）, fee_credits, hold_id, seed, snapshot jsonb, system_prompt, passed_count, total_count, score, via ('web' | 'mcp'), api_key_id, error_code, attempts, claimed_at, started_at, finished_at, created_at`；`status` 是 `queued` `running` `grading` `passed` `failed` `error` `cancelled`；索引 `(status, claimed_at) where status in ('queued', 'running', 'grading')`、`(entry_id, created_at desc)`、`(bounty_id, user_id, created_at desc)`；部分唯一索引 `(bounty_id, user_id) where status in ('queued', 'running', 'grading')`，保证一个人同一时间只有一次进行中的盲测。`cooldown_notice` 和 `cooldown_over_at` 只有 `failed` 的盲测才写（§7.5，暂定），另加部分索引 `(finished_at) where cooldown_notice = 'pending'`。
 
 **`bounty_run_answer`**（不公开）：`run_id, question_id, position, variant, state (queued | answering | answered | no_answer | failed), text, citations jsonb, grades jsonb ([{accuracy, citation, pass, injection, rationale, model}]), passed, attempts`；主键 `(run_id, question_id)`。
 
@@ -449,7 +476,7 @@ re0 may publish bounties and reward Rees that meet their terms. Rewards are paid
 
 **现有表的改动**
 - `credit_hold.kind` 加 `bounty_run`；`CREDIT_ENTRY_REASONS` 加 `bounty_run_hold`、`bounty_run_fee`、`bounty_run_release`、`bounty_reward`、`bounty_reward_clawback`（§4.4；改对应的 check 约束），`REASONS` 加 `bounty_run` 一项；
-- `NOTICE_KINDS` 加 §7.4 的六种；
+- `NOTICE_KINDS` 加 §7.4 的七种，同时改 `notice_kind_check` 约束，并给新通知分好筛选组（「悬赏」，总文档 §15 U13）；
 - `CALL_PURPOSES` 加 `bounty_answer`、`bounty_grade`、`bounty_variant`；
 - `payout-funding` 的 `FundingSources` 加 `bounty`（§5.2）；
 - `retrieve` 恢复 `asOf` 参数（§3.3）。
@@ -465,7 +492,7 @@ re0 may publish bounties and reward Rees that meet their terms. Rewards are paid
 | POST | `/api/bounties/entries/[id]/runs` `{fee}` | 参赛者 | 开始盲测；`fee` 是页面显示的费用，和当前不一致就拒绝（`fee_changed`），和 `rate_changed` 一个思路 |
 | GET | `/api/bounties/runs/[id]` | 参赛者 | 进度和结果（不含题目、回答） |
 | POST | `/api/bounties/runs/[id]/appeal` `{note}` | 参赛者 | 申诉 |
-| GET | `/api/cron/bounties` | Cron | §3.1 |
+| GET | `/api/cron/bounties` | Cron | 作答和评分（§3.1）；发冷却结束通知（§7.5，暂定） |
 | … | `/api/admin/bounties…` | 管理员 | 建、改、试跑、发布、暂停、结束、取消、审核、申诉、设置；全部写 `admin_audit` |
 
 服务端代码：`lib/services/bounties.ts`（流程、读写，题目只在这里读）、`lib/services/bounty-runner.ts`（作答和评分）、`lib/domain/bounty.ts`（状态、规则、分数这些纯函数）。
@@ -513,7 +540,7 @@ re0 may publish bounties and reward Rees that meet their terms. Rewards are paid
 
 ## 10. 分期和工作量
 
-**第一期（约 12 人日）**
+**第一期（约 12.5 人日）**
 - 迁移和表 1；
 - `lib/domain/bounty.ts`（状态、规则、过关判断、名额）和单元测试 1；
 - 盲测 runner：快照和 `asOf`、作答、评分（两次取多数）、cron、重试和退费 3；
@@ -522,7 +549,8 @@ re0 may publish bounties and reward Rees that meet their terms. Rewards are paid
 - 管理后台：编辑、题目和改写、试跑、发布 / 暂停 / 结束 / 取消、审核（含查重、可能是同一个人的账号）、申诉、预算，提现审核里的同一 KYC 身份核对 2.5；
 - MCP 四个工具 0.5；
 - 文案、通知、条款 0.5；
-- 集成测试 1：名额并发（只剩一个名额时两个人同时开始，只有一个能开始；没过关、出错放回名额且只放一次；名额被进行中的盲测占满时不能开始）；不过关不退费、系统错误退费；冷却和每人 3 次；快照之后改知识不影响这一次；题目不出现在任何公开接口、页面和 MCP 返回里；一人一次；奖励可提现并出现在提现审核的来源里；发奖后因违规下架时只扣回还没提现的部分，其他理由下架不扣回（§4.4）。
+- 冷却结束通知：发送条件的判断和单元测试、cron、集成测试 0.5（§7.5，暂定）；
+- 集成测试 1：名额并发（只剩一个名额时两个人同时开始，只有一个能开始；没过关、出错放回名额且只放一次；名额被进行中的盲测占满时不能开始）；不过关不退费、系统错误退费；冷却和每人 3 次；快照之后改知识不影响这一次；题目不出现在任何公开接口、页面和 MCP 返回里；一人一次；奖励可提现并出现在提现审核的来源里；发奖后因违规下架时只扣回还没提现的部分，其他理由下架不扣回（§4.4）。冷却结束通知的测试（§7.5，暂定，工作量算在上面那一项）：冷却没到不发，到了只发一条，cron 重复执行和并发也一样；§7.5 表里每种情况各测一次；暂停或没有名额时等待，24 小时内恢复就发、过了不发，而且不挡住其他通知；发送和开始盲测同时发生时不会死锁；改冷却和次数后按新设置算，把很长的冷却改短后仍会发；几种情况同时出现时按 §7.5 的先后处理；写通知失败时状态仍是 `pending`。
 
 **之后看数据**
 - chunk 级查重；
@@ -540,7 +568,7 @@ re0 may publish bounties and reward Rees that meet their terms. Rewards are paid
 - 不让盲测结果影响 Ree 的回答数、统计和排名。
 - 不复活比赛、channel 绑定、题目 post。
 
-## 12. 拍板记录（2026-11-29）
+## 12. 拍板记录（2026-11-29、2026-11-30）
 
 用户 2026-11-29 拍板：Q1–Q12 都按本文推荐的做法；Q4、Q9、Q11 和同一天拍板的设计稿出入（§12.1）重叠，以 §12.1 为准。只有 Q10 仍然开着，作为上线前的关卡。
 
@@ -583,6 +611,17 @@ re0 may publish bounties and reward Rees that meet their terms. Rewards are paid
 - 一个人同一时间只能有一次进行中的盲测（防止一个人占住几个名额），冷却从上一次结束算（§4.6）。
 - 同一个 KYC 身份在一个悬赏里多领的奖励，提现审核时不能提现，由管理员扣回（§4.2）；§11 的"不追回"因此只指已经提现的。发奖后因违规被下架也一样，扣回还没提现的部分（2026-11-30 定，§4.4）。
 - 默认盲测费 200 credits 在题数多于 6 道时可能低于模型成本，差额由平台出，后台建悬赏时提示（§5.1）。
-- 名额暂满时不排队、不通知，页面只提示稍后再来（§5.4）。
+- 名额暂满时不排队，名额放出本身也不通知，页面只提示稍后再来（§5.4）。冷却结束通知可能因此晚一点发（§7.5）。
 
 **申诉改判时没有空余名额**（2026-11-29 定，按本文）：设计稿第 19 版的说明原来写的是"记为 `passed_no_slot` 并退这次的盲测费"，沿用的是改之前的本文。用户拍板按本文现在的做法：管理员先把名额加一，再改判（§6.5）；`passed_no_slot` 已经随 Q14 去掉。设计稿第 25 版按这条改。
+
+### 12.2 2026-11-30 拍板的事项
+
+编号和总文档 §15 一致。D1、D4 和悬赏无关，只记在总文档里。
+
+| # | 事项 | 结果 | 改在哪 |
+| --- | --- | --- | --- |
+| U29 | 管理员下架拿过奖励的 Ree | 违规（抄来的或编造的知识）扣回还没提现的奖励，其他理由不扣回 | §4.4、§6.4 |
+| D2 | 规则和条款要不要写违规下架的扣回 | 要写，设计稿也补上。条款文本仍要等 Q10 确认 | §7.2、§7.3 |
+| D3 | 违规下架的细节 | 按 §4.4：这个账号以后不能再参加悬赏；奖励被提现申请冻结、还没打款时，先拒绝申请、放回冻结，再扣回；其他理由的例子是知识已经过时、按法律要求下架 | §4.4 |
+| D5 | 冷却结束通知 | 保留，作为第七种通知。**发送条件和实现仍是暂定，等用户确认** | §7.4、§7.5、§8.1、§8.2、§10 |
