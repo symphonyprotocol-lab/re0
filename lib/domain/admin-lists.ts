@@ -59,6 +59,7 @@ export function usersView(params: Params) {
 }
 export type UsersView = ReturnType<typeof usersView>;
 
+export const PURCHASE_KINDS = ['plan', 'pack'] as const;
 export const PURCHASE_STATUSES = ['paid', 'refunded', 'chargeback'] as const;
 export const SUBSCRIPTION_STATUSES = ['active', 'cancelled', 'expired'] as const;
 
@@ -78,7 +79,7 @@ export function purchasesView(params: Params, now: Date = new Date()) {
     status: subscriptions
       ? pick(params, 'status', ['all', ...SUBSCRIPTION_STATUSES] as const, 'all')
       : pick(params, 'status', ['all', ...PURCHASE_STATUSES] as const, 'all'),
-    kind: subscriptions ? 'all' : pick(params, 'kind', ['all', 'plan', 'pack'] as const, 'all'),
+    kind: subscriptions ? 'all' : pick(params, 'kind', ['all', ...PURCHASE_KINDS] as const, 'all'),
     ...time,
     sort: subscriptions ? pick(params, 'sort', TIME_SORTS, 'newest') : pick(params, 'sort', AMOUNT_SORTS, 'newest'),
   };
@@ -149,7 +150,7 @@ export function redeemBatchesView(params: Params) {
   return {
     ...common(params),
     status: pick(params, 'status', ['all', ...REDEEM_BATCH_PHASES] as const, 'all'),
-    kind: pick(params, 'kind', ['all', 'plan', 'pack'] as const, 'all'),
+    kind: pick(params, 'kind', ['all', ...PURCHASE_KINDS] as const, 'all'),
     period: pick(params, 'period', RECENT_PERIODS, 'all'),
     sort: pick(params, 'sort', TIME_SORTS, 'newest'),
   };
@@ -167,16 +168,6 @@ export function redeemBatchView(params: Params) {
   };
 }
 export type RedeemBatchView = ReturnType<typeof redeemBatchView>;
-
-/**
- * What a redeem code export's audit record keeps of its filters: the fixed
- * choices, and whether a search was used. Nothing else from the request.
- */
-export function redeemExportFilters(view: RedeemBatchesView | RedeemBatchView): Record<string, string | boolean> {
-  const searched = view.q !== '';
-  if ('tab' in view) return { status: view.status, searched };
-  return { status: view.status, kind: view.kind, period: view.period, sort: view.sort, searched };
-}
 
 /** Defaults each list leaves out of its URL. */
 export const LIST_DEFAULTS: Record<string, string> = {

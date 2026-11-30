@@ -4,6 +4,8 @@ import { rateCost, reportedGatewayCost, type ProviderRate, type ProviderUsage } 
 
 export const CALL_STATUSES = ['all', 'succeeded', 'failed', 'aborted', 'unknown'] as const;
 export const CALL_PURPOSES = ['answer', 'retrieval', 'verify', 'synthesis', 'suggestions', 'video_answer', 'video_script', 'probe', 'moderation', 'post_answer', 'ai_answer', 'image_text', 'other'] as const;
+export const CALL_SORTS = ['newest', 'oldest', 'cost-high', 'cost-low'] as const;
+export const CALL_AUDIENCES = ['free', 'plan', 'unknown'] as const;
 export type CallPurpose = (typeof CALL_PURPOSES)[number];
 export type CallStatus = Exclude<(typeof CALL_STATUSES)[number], 'all'>;
 export type CostBasis = 'provider_reported' | 'configured_rate' | 'estimated' | 'unresolved';
@@ -20,9 +22,9 @@ export function modelCallsView(params: URLSearchParams | Record<string, string |
   const audience = param(params, 'audience');
   const purpose = param(params, 'purpose');
   return {
-    ...parseList(params, { statuses: CALL_STATUSES, sorts: ['newest', 'oldest', 'cost-high', 'cost-low'] as const, sizes: [20, 50, 100] }),
+    ...parseList(params, { statuses: CALL_STATUSES, sorts: CALL_SORTS, sizes: [20, 50, 100] }),
     ...financeTime(params, now),
-    audience: ['free', 'plan', 'unknown'].includes(audience) ? audience : 'all',
+    audience: (CALL_AUDIENCES as readonly string[]).includes(audience) ? audience : 'all',
     purpose: (CALL_PURPOSES as readonly string[]).includes(purpose) ? purpose : 'all',
     model: param(params, 'model').trim().slice(0, 160),
   };

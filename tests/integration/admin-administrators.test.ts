@@ -112,17 +112,18 @@ describeWithDb('administrator management', () => {
 
 const admin = await import('@/lib/services/admin');
 const { CSV_MAX_ROWS, listOrCsv } = await import('@/lib/http/admin-lists');
+const { usersView } = await import('@/lib/domain/admin-lists');
 
 describeWithDb('console exports', () => {
   it('audits every CSV export with its row count and filters', async () => {
     const reviewer = await newAdministrator('administrator');
     const request = new Request('http://localhost/api/admin/users?format=csv&status=disabled');
-    const csv = { name: 'test-export', headers: ['ID'], row: (item: { id: string }) => [item.id] };
-    const response = await listOrCsv(request, { id: reviewer }, async () => ({ items: [{ id: 'a' }, { id: 'b' }], total: 2, page: 1, size: 20 }), csv);
+    const csv = { name: 'users' as const, headers: ['ID'], row: (item: { id: string }) => [item.id] };
+    const response = await listOrCsv(request, { id: reviewer }, async () => ({ items: [{ id: 'a' }, { id: 'b' }], total: 2, page: 1, size: 20 }), csv, usersView({ status: 'disabled' }));
     expect(response.status).toBe(200);
     const rows = await db().select().from(schema.adminAudit).where(and(eq(schema.adminAudit.action, 'admin.export'), eq(schema.adminAudit.administratorId, reviewer)));
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ target: 'test-export', after: { rows: 2, query: { status: 'disabled' } } });
+    expect(rows[0]).toMatchObject({ target: 'users', after: { rows: 2, query: { status: 'disabled', searched: false } } });
   });
 
   it('refuses an export past the row cap before loading it', async () => {
@@ -135,7 +136,8 @@ describeWithDb('console exports', () => {
         loadedAll ||= all;
         return { items: [], total: CSV_MAX_ROWS + 1, page: 1, size: 20 };
       },
-      { name: 'too-big', headers: ['ID'], row: () => [] },
+      { name: 'users', headers: ['ID'], row: () => [] },
+      usersView({}),
     );
     expect(response.status).toBe(413);
     expect(loadedAll).toBe(false);

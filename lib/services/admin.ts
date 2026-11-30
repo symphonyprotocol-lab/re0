@@ -11,6 +11,7 @@
 import { and, eq, gt, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { ADMIN_LOCKOUT_MS, ADMIN_MAX_FAILED_ATTEMPTS, ADMIN_PASSWORD_MIN, ADMIN_SESSION_LIFETIME_MS } from '@/lib/constants';
 import type { AuditAction } from '@/lib/domain/audit';
+import { exportFilters, type ExportName, type ExportView } from '@/lib/domain/export-filters';
 import { randomTotpSecret, verifyTotpCounter } from '@/lib/domain/totp';
 import { openCredential, sealCredential } from '@/lib/infra/crypto/credentials';
 import { authSecret } from '@/lib/infra/crypto/secrets';
@@ -60,9 +61,9 @@ export async function audit(
   });
 }
 
-/** A console export: which list, how many rows, and what is recorded of its filters. */
-export async function recordExport(administratorId: string, name: string, rows: number, query: Record<string, string | boolean>): Promise<void> {
-  await audit(db(), { administratorId, action: 'admin.export', target: name, after: { rows, query } });
+/** A console export: which list, how many rows, and what `exportFilters` keeps of its view. */
+export async function recordExport(administratorId: string, name: ExportName, rows: number, view: ExportView): Promise<void> {
+  await audit(db(), { administratorId, action: 'admin.export', target: name, after: { rows, query: exportFilters(name, view) } });
 }
 
 /**
