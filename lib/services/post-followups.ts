@@ -58,6 +58,7 @@ import {
 import { PUBLIC_QA_MODERATION_ATTEMPTS, redact } from '@/lib/domain/public-qa';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import { db, schema, type Executor } from '@/lib/infra/db';
+import { errorSummary } from '@/lib/infra/error-summary';
 import { maxCostFor } from '@/lib/services/grounded-answer';
 import { embedQuestion, type QuestionVector } from '@/lib/services/retrieval';
 import { aiAnswersFor, aiFollowupsOpen, aiRoundKey, answerWithAi, type AiAnswerer } from '@/lib/services/ai-answers';
@@ -239,7 +240,7 @@ export async function moderateFollowup(id: string, judge: Judge = modelJudge, no
   try {
     verdict = (await judge(row.question, '')).publish;
   } catch (error) {
-    console.warn(`followup ${id} review failed: ${error instanceof Error ? error.message : 'unknown'}`);
+    console.warn(`followup ${id} review failed: ${errorSummary(error)}`);
   }
   if (verdict === null && row.attempts < PUBLIC_QA_MODERATION_ATTEMPTS) return 'pending';
   if (verdict) {
@@ -424,14 +425,14 @@ export async function processFollowup(id: string, deps: FollowupDeps = {}): Prom
           const input = await followupAnswerInput(id, entry.reeId);
           result = input ? await (deps.answerOne ?? groundedAnswer)({ reeId: entry.reeId, ...input, vector: scoring.vector }) : { state: 'failed', model: null };
         } catch (error) {
-          console.warn(`followup ${id} answer ree=${entry.reeId} failed: ${error instanceof Error ? error.message : 'unknown'}`);
+          console.warn(`followup ${id} answer ree=${entry.reeId} failed: ${errorSummary(error)}`);
           result = { state: 'failed', model: null };
         }
         await closeAnswer(entry.id, result, now());
       }),
     );
   } catch (error) {
-    console.warn(`followup ${id} answering failed: ${error instanceof Error ? error.message : 'unknown'}`);
+    console.warn(`followup ${id} answering failed: ${errorSummary(error)}`);
   }
   await finishFollowup(id, now());
   /* No Ree answered this follow-up (none close enough, or none could): its asker gets an AI answer, at the base fee. */
@@ -499,7 +500,7 @@ export async function settleStaleFollowups(now = new Date(), deps: Pick<Followup
   for (const row of dead) {
     if (Date.now() >= deadline) return handled;
     await finishFollowup(row.id, now);
-    await answerWithAi(row.postId, row.id, deps).catch((error: unknown) => console.warn(`followup ${row.id} ai answer failed: ${error instanceof Error ? error.message : 'unknown'}`));
+    await answerWithAi(row.postId, row.id, deps).catch((error: unknown) => console.warn(`followup ${row.id} ai answer failed: ${errorSummary(error)}`));
     handled += 1;
   }
   return handled;
@@ -528,7 +529,7 @@ export async function processWaitingFollowups(deps: FollowupDeps = {}, options: 
   const worker = async () => {
     while (next < waiting.length && Date.now() - started < options.budgetMs) {
       const row = waiting[next++]!;
-      await processFollowup(row.id, deps).catch((error: unknown) => console.warn(`followup ${row.id} sweep failed: ${error instanceof Error ? error.message : 'unknown'}`));
+      await processFollowup(row.id, deps).catch((error: unknown) => console.warn(`followup ${row.id} sweep failed: ${errorSummary(error)}`));
       handled += 1;
     }
   };

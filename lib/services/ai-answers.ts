@@ -62,6 +62,7 @@ import {
 } from '@/lib/domain/post';
 import { plainOf, previewOf } from '@/lib/domain/public-qa';
 import { modelFor } from '@/lib/infra/ai/models';
+import { errorSummary } from '@/lib/infra/error-summary';
 import { PUBLIC_QA_MODERATION_ATTEMPTS, PUBLIC_QA_REPORT_THRESHOLD } from '@/lib/domain/public-qa';
 import { db, schema, type Tx } from '@/lib/infra/db';
 import { balanceOf, placeHold, releaseHold, settleHold } from '@/lib/services/credits';
@@ -261,7 +262,7 @@ export async function runAiAnswer(id: string, deps: AiDeps = {}): Promise<void> 
       const text = cleanAiAnswer(answered.text, round.lang);
       written = text ? { text, model: answered.model } : null;
     } catch (error) {
-      console.warn(`ai answer ${id} failed: ${error instanceof Error ? error.message : 'unknown'}`);
+      console.warn(`ai answer ${id} failed: ${errorSummary(error)}`);
     } finally {
       clearTimeout(timer);
     }
@@ -351,7 +352,7 @@ export async function reviewAiAnswer(id: string, judge: Judge = modelJudge): Pro
   try {
     verdict = (await judge([asked?.question ?? '', asked?.detail ?? ''].filter(Boolean).join('\n\n'), row.text)).publish;
   } catch (error) {
-    console.warn(`ai answer ${id} review failed: ${error instanceof Error ? error.message : 'unknown'}`);
+    console.warn(`ai answer ${id} review failed: ${errorSummary(error)}`);
   }
   if (verdict === null && row.attempts < PUBLIC_QA_MODERATION_ATTEMPTS) return 'pending';
   const review = verdict ? ('passed' as const) : ('rejected' as const);
@@ -391,7 +392,7 @@ export async function sweepAiAnswers(now = new Date(), deps: Pick<AiDeps, 'judge
   let reviewed = 0;
   for (const row of waiting) {
     if (Date.now() >= deadline) break;
-    await reviewAiAnswer(row.id, deps.judge).catch((error: unknown) => console.warn(`ai answer ${row.id} review failed: ${error instanceof Error ? error.message : 'unknown'}`));
+    await reviewAiAnswer(row.id, deps.judge).catch((error: unknown) => console.warn(`ai answer ${row.id} review failed: ${errorSummary(error)}`));
     reviewed += 1;
   }
   return stale.length + stuck.length + reviewed;

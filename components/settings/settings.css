@@ -2234,6 +2234,16 @@
   display: grid;
   gap: 3px;
 }
+.settings-page .mcp-call-row h3,
+.settings-page .mcp-call-row small {
+  overflow-wrap: anywhere;
+}
+.settings-page .mcp-call-row .api-key-tail {
+  margin-left: 0;
+}
+.settings-page .mcp-call-ree {
+  color: #8195b4;
+}
 
 /* 兑换码 (docs/design/redeem-codes.md 6.2): a code in, what it gave or why not. */
 .settings-page .redeem-card {

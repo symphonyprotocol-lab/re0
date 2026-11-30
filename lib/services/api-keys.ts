@@ -16,6 +16,7 @@
  */
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { API_KEY_LAST_USED_RESOLUTION_MS, API_KEY_MAX_ACTIVE, API_KEY_MAX_DAYS, API_KEY_NAME_MAX, API_KEY_PREFIX } from '@/lib/constants';
+import type { McpKeyRefusal } from '@/lib/domain/mcp-call';
 import { db, schema } from '@/lib/infra/db';
 import { randomHex, sha256 } from '@/lib/infra/crypto/tokens';
 import { AdminInputError, audit } from '@/lib/services/admin';
@@ -163,13 +164,16 @@ export interface ApiKeyCaller {
   canWrite: boolean;
 }
 
+/** A presented key: its caller; why a key re0 knows was refused; or unknown. */
+export type PresentedKey = { caller: ApiKeyCaller } | { refused: { userId: string; keyId: string; reason: McpKeyRefusal } } | { unknown: true };
+
 /**
- * The account a presented key belongs to, or null: unknown, revoked or
- * expired keys, and every key of a disabled account. `last_used_at` moves
- * at most once a minute, so a busy client does not write on every call.
+ * Whose key was presented: revoked and expired keys, and every key of a
+ * disabled account, are refused. `last_used_at` moves at most once a
+ * minute, so a busy client does not write on every call.
  */
-export async function resolveApiKey(secret: string, now = new Date()): Promise<ApiKeyCaller | null> {
-  if (!looksLikeApiKey(secret)) return null;
+export async function identifyApiKey(secret: string, now = new Date()): Promise<PresentedKey> {
+  if (!looksLikeApiKey(secret)) return { unknown: true };
   const digest = await sha256(secret);
   const [row] = await db()
     .select({ key: schema.apiKey, user: schema.user })
@@ -177,9 +181,13 @@ export async function resolveApiKey(secret: string, now = new Date()): Promise<A
     .innerJoin(schema.user, eq(schema.user.id, schema.apiKey.userId))
     .where(eq(schema.apiKey.keyDigest, digest))
     .limit(1);
-  if (!row || !keyIsLive(row.key, now) || row.user.disabledAt) return null;
+  if (!row) return { unknown: true };
+  if (!keyIsLive(row.key, now) || row.user.disabledAt) {
+    const reason = row.key.revokedAt ? 'key_revoked' : keyIsLive(row.key, now) ? 'account_disabled' : 'key_expired';
+    return { refused: { userId: row.user.id, keyId: row.key.id, reason } };
+  }
   if (!row.key.lastUsedAt || now.getTime() - row.key.lastUsedAt.getTime() >= API_KEY_LAST_USED_RESOLUTION_MS) {
     await db().update(schema.apiKey).set({ lastUsedAt: now }).where(eq(schema.apiKey.id, row.key.id));
   }
-  return { user: row.user, keyId: row.key.id, canWrite: row.key.canWrite };
+  return { caller: { user: row.user, keyId: row.key.id, canWrite: row.key.canWrite } };
 }

@@ -12,8 +12,10 @@ import { BalanceTab } from '@/components/billing/balance-tab';
 import { Connections } from '@/components/settings/connections';
 import { RoleTab } from '@/components/settings/role-tab';
 import { ApiKeysTab } from '@/components/settings/api-keys-tab';
+import { McpCalls } from '@/components/settings/mcp-calls';
 import { appBaseUrl } from '@/lib/http/cookies';
 import { listApiKeys } from '@/lib/services/api-keys';
+import { listCalls } from '@/lib/services/mcp-calls';
 import { invitePanel } from '@/lib/services/invites';
 import { InviteTab } from '@/components/settings/invite-tab';
 import '@/components/settings/settings.css';
@@ -32,7 +34,8 @@ const OUTCOMES = ['connected', 'canceled', 'failed'] as const;
  * ledger (`activity`, reporting period, search, and pagination). `checkout` belongs to balance.
  * Role holds the verification threshold and application, notices the
  * in-app notices (step 5; `page` is the notices' parameter). API holds the
- * keys for the MCP server and how to connect a client. Invite holds the
+ * keys for the MCP server, how to connect a client and the keys' call
+ * records. Invite holds the
  * account's invite code and the people it invited.
  */
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -90,7 +93,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             ) : tab === 'role' ? (
               <RoleTab overview={await verificationOverview(user.id)} />
             ) : tab === 'api' ? (
-              <ApiKeysTab keys={(await listApiKeys(user.id)).map(serializeKey)} mcpUrl={`${appBaseUrl()}/api/mcp`} />
+              <>
+                <ApiKeysTab keys={(await listApiKeys(user.id)).map(serializeKey)} mcpUrl={`${appBaseUrl()}/api/mcp`} />
+                <McpCalls initial={serializeCalls(await listCalls(user.id))} />
+              </>
             ) : tab === 'invite' ? (
               <InviteTab panel={await invitePanel(user.id)} />
             ) : tab === 'balance' ? (
@@ -114,4 +120,8 @@ function serializeKey(key: Awaited<ReturnType<typeof listApiKeys>>[number]) {
     expiresAt: key.expiresAt?.toISOString() ?? null,
     revokedAt: key.revokedAt?.toISOString() ?? null,
   };
+}
+
+function serializeCalls(page: Awaited<ReturnType<typeof listCalls>>) {
+  return { ...page, items: page.items.map((call) => ({ ...call, createdAt: call.createdAt.toISOString() })) };
 }

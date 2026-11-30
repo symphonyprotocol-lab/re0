@@ -1,8 +1,9 @@
 import type { NextRequest } from 'next/server';
 import { apiKeyCaller, bearerToken } from '@/lib/http/api-key';
-import { authInfoFor, mcpHandler } from '@/lib/http/mcp';
+import { authInfoFor, mcpHandler, recordMalformedCalls } from '@/lib/http/mcp';
 import { fail } from '@/lib/http/respond';
 import { sameOrigin } from '@/lib/http/session';
+import { errorSummary } from '@/lib/infra/error-summary';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,14 +20,20 @@ export const maxDuration = 800;
  * `Authorization: Bearer re0_sk_…`. No session cookie is read here and no
  * CORS header is sent; a browser page on another origin is refused outright
  * (the MCP transport's Origin rule), so a key never works from someone
- * else's site.
+ * else's site. A failure outside the tools is answered and logged here.
  */
 async function serve(request: NextRequest): Promise<Response> {
   if (request.headers.get('origin') && !sameOrigin(request.headers)) return fail('cross_origin', 403);
-  const caller = await apiKeyCaller(request);
-  if (caller instanceof Response) return caller;
-  request.auth = authInfoFor(caller, bearerToken(request.headers)!);
-  return mcpHandler(request);
+  try {
+    const caller = await apiKeyCaller(request);
+    if (caller instanceof Response) return caller;
+    await recordMalformedCalls(request, caller);
+    request.auth = authInfoFor(caller, bearerToken(request.headers)!);
+    return await mcpHandler(request);
+  } catch (error) {
+    console.error(`mcp request failed: ${errorSummary(error)}`);
+    return fail('internal_error', 500);
+  }
 }
 
 export { serve as GET, serve as POST, serve as DELETE };

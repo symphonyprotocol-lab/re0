@@ -14,6 +14,7 @@ import { REWRITE_OUTPUT_TOKENS, REWRITE_TIMEOUT_MS } from '@/lib/constants';
 import { REWRITE_SCHEMA, rewriteInstructions, rewriteOf, rewritePrompt, rewriteTerms, type Script } from '@/lib/domain/cross-lingual';
 import { embedQuestion, type QuestionVector } from '@/lib/services/retrieval';
 import { generationForUser } from '@/lib/services/generation';
+import { errorSummary } from '@/lib/infra/error-summary';
 
 export interface QuestionRewrite {
   target: Script;
@@ -58,7 +59,7 @@ async function rewriteQuestion(userId: string | null, question: string, target: 
     if (!rewrite) return null;
     return { target, query: rewrite.query, terms: rewriteTerms(rewrite), vector: rewrite.query ? await vectorOf(rewrite.query) : null };
   } catch (error) {
-    console.warn(`question rewrite target=${target} failed: ${error instanceof Error ? error.message : 'unknown'}`);
+    console.warn(`question rewrite target=${target} failed: ${errorSummary(error)}`);
     return null;
   }
 }
@@ -68,7 +69,7 @@ async function vectorOf(query: string): Promise<QuestionVector | null> {
   try {
     return await embedQuestion(query);
   } catch (error) {
-    console.warn(`question rewrite embedding failed: ${error instanceof Error ? error.message : 'unknown'}`);
+    console.warn(`question rewrite embedding failed: ${errorSummary(error)}`);
     return null;
   }
 }

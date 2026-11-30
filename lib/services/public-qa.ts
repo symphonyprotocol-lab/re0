@@ -41,6 +41,7 @@ import {
 } from '@/lib/domain/public-qa';
 import { isUuid } from '@/lib/domain/list';
 import { db, schema } from '@/lib/infra/db';
+import { errorSummary } from '@/lib/infra/error-summary';
 import { publicRee } from '@/lib/services/explore';
 import { audit } from '@/lib/services/admin';
 import { generationForUser } from '@/lib/services/generation';
@@ -137,7 +138,7 @@ export async function moderateSnapshot(id: string, judge: Judge = modelJudge, no
   try {
     verdict = (await judge(row.question, row.answer)).publish;
   } catch (error) {
-    console.warn(`public answer ${id} moderation failed: ${error instanceof Error ? error.message : 'unknown'}`);
+    console.warn(`public answer ${id} moderation failed: ${errorSummary(error)}`);
   }
   if (verdict === null && row.attempts < PUBLIC_QA_MODERATION_ATTEMPTS) return 'pending';
   const status = verdict ? 'published' : 'rejected';
@@ -146,7 +147,7 @@ export async function moderateSnapshot(id: string, judge: Judge = modelJudge, no
     .set(status === 'published' ? { status, publishedAt: now } : { status })
     .where(and(eq(qa.id, id), eq(qa.status, 'pending')));
   /* v5: shown as a post with one answer from now on. A failure here is caught up by the hourly cron. */
-  if (status === 'published') await syncPublicQa().catch((error: unknown) => console.warn(`public answer ${id} not copied yet: ${error instanceof Error ? error.message : 'unknown'}`));
+  if (status === 'published') await syncPublicQa().catch((error: unknown) => console.warn(`public answer ${id} not copied yet: ${errorSummary(error)}`));
   return status;
 }
 

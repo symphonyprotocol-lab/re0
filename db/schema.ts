@@ -68,6 +68,7 @@ import {
 } from '@/lib/domain/post';
 import { PUBLIC_QA_ANSWER_MAX_CHARS, PUBLIC_QA_HIDERS, PUBLIC_QA_SOURCES, PUBLIC_QA_STATUSES, type PublicQaHider, type PublicQaSource, type PublicQaStatus } from '@/lib/domain/public-qa';
 import { CHAIN_AUDIENCES, COOLING_REASONS, type ChainAudience, type SwitchingClass } from '@/lib/domain/model-failover';
+import { MCP_CALL_EFFECTS, MCP_CALL_RESULTS, MCP_UNAUTHORIZED_REASONS } from '@/lib/domain/mcp-call';
 import { MODEL_KINDS, VIDEO_EXPORT_TEMPLATES, VIDEO_TEMPLATES, type ModelKind } from '@/lib/constants';
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
@@ -2734,6 +2735,60 @@ export const apiKey = pgTable(
     index('api_key_user_idx').on(t.userId, t.createdAt),
     check('api_key_name_check', sql`char_length(name) between 1 and 60`),
   ],
+);
+
+/**
+ * One MCP tool call (`/api/mcp`), or a connection refused for a key re0
+ * knows (`tool = 'connection'`): who, which key, which tool, how it ended.
+ * Metadata only -- never an argument, a result or an error's text. `started`
+ * is written before the call runs and replaced when it ends, outside the
+ * call's own transactions, so a call that never ended stays `started`.
+ * `ree_id` is one of the account's own Rees; it and `cost_credits` (only
+ * what was settled when the call returned) are null when there is none.
+ * Rows are kept for `MCP_CALL_DAYS` (lib/services/mcp-calls.ts).
+ */
+export const mcpCall = pgTable(
+  'mcp_call',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    keyId: uuid('key_id')
+      .notNull()
+      .references(() => apiKey.id, { onDelete: 'cascade' }),
+    /** A known client (lib/domain/mcp-call.ts), `other`, or null when the request does not say. */
+    clientName: text('client_name'),
+    tool: text('tool').notNull(),
+    effect: text('effect').notNull(),
+    reeId: uuid('ree_id'),
+    result: text('result').notNull().default('started'),
+    errorCode: text('error_code'),
+    costCredits: integer('cost_credits'),
+    createdAt: createdAt(),
+    finishedAt: timestampTz('finished_at'),
+  },
+  (t) => [
+    index('mcp_call_user_idx').on(t.userId, t.createdAt, t.id),
+    index('mcp_call_key_idx').on(t.keyId, t.createdAt),
+    index('mcp_call_created_idx').on(t.createdAt),
+    check('mcp_call_tool_check', sql`tool ~ '^[a-z_]{1,40}$'`),
+    check('mcp_call_effect_check', oneOf('effect', MCP_CALL_EFFECTS)),
+    check('mcp_call_result_check', oneOf('result', MCP_CALL_RESULTS)),
+    check('mcp_call_error_check', sql`error_code ~ '^[a-z_]{1,40}$'`),
+    check('mcp_call_client_check', sql`client_name ~ '^[a-z-]{1,40}$'`),
+  ],
+);
+
+/** MCP requests answered 401 that name no key re0 knows: a count per UTC day and reason, nothing about the request. */
+export const mcpUnauthorized = pgTable(
+  'mcp_unauthorized',
+  {
+    day: date('day').notNull(),
+    reason: text('reason').notNull(),
+    hits: integer('hits').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.reason] }), check('mcp_unauthorized_reason_check', oneOf('reason', MCP_UNAUTHORIZED_REASONS))],
 );
 
 /**
