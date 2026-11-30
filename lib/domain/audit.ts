@@ -6,6 +6,7 @@ export const AUDIT_ACTIONS = [
   'admin.bootstrap',
   'admin.login',
   'admin.create',
+  'admin.enrol',
   'admin.disable',
   'admin.invite.reissue',
   'admin.login.locked',
