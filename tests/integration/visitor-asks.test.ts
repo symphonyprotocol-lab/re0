@@ -7,7 +7,7 @@
  * the owner's balance refuse before anything is held or counted.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { and, eq, like } from 'drizzle-orm';
+import { and, eq, like, sql } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
 import { pointModelsAt, TEST_DATABASE_URL, uniqueName, uniqueWord } from './setup';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
@@ -67,8 +67,15 @@ async function signIn(userId: string) {
   await db().insert(schema.session).values({ id: await sessionTokenHash(token), userId, expiresAt: new Date(Date.now() + 60_000) });
 }
 
-/** A public Ree whose owner has `credits`, visitor asks as given (off unless `perVisitor` is). */
-async function shared(credits: number, settings: { perVisitor?: number; perDay?: number | null; queryFee?: number } = {}) {
+type Source = Partial<Pick<typeof schema.knowledge.$inferInsert, 'status' | 'enabled' | 'deletedAt'>>;
+
+async function addSource(reeId: string, state: Source = {}) {
+  const [row] = await db().insert(schema.knowledge).values({ reeId, kind: 'text', title: 'Refunds', originalTitle: 'Refunds', status: 'ready', ...state }).returning({ id: schema.knowledge.id });
+  return row!.id;
+}
+
+/** A public Ree with a ready source (or the `sources` given) whose owner has `credits`, visitor asks as given (off unless `perVisitor` is). */
+async function shared(credits: number, settings: { perVisitor?: number; perDay?: number | null; queryFee?: number; sources?: Source[] } = {}) {
   const owner = await user('va-owner', credits);
   await rees.saveDraft(owner.userId, { ...newReeDraft(), name: uniqueName('Refund desk'), category: 'business', step: 4, reached: 4 });
   const { ree } = await rees.createReeFromDraft(owner.userId);
@@ -76,6 +83,7 @@ async function shared(credits: number, settings: { perVisitor?: number; perDay?:
     .update(schema.ree)
     .set({ isPublic: true, isPublished: true, queryFee: settings.queryFee ?? 0, ...(settings.perVisitor ? { visitorAsks: true, visitorAsksPerVisitor: settings.perVisitor, visitorAsksPerDay: settings.perDay ?? null } : {}) })
     .where(eq(schema.ree.id, ree.id));
+  for (const state of settings.sources ?? [{}]) await addSource(ree.id, state);
   return { ownerId: owner.userId, reeId: ree.id, slug: ree.slug };
 }
 
@@ -308,6 +316,116 @@ describeWithDb('visitor asks on the share page', () => {
     if (!first.ok || !again.ok) throw new Error('not asked');
     expect(again).toEqual({ ok: true, id: first.id, duplicate: true });
     expect(await balanceOf(db(), ree.ownerId)).toBe(500 - QUERY_BASE_FEE);
+  });
+
+  describe('a Ree without a source to answer from', () => {
+    /** Nothing written for this Ree: no visitor post, count, hold, ledger line or notice, its owner's balance as it was. */
+    async function expectNothingTaken(ree: { ownerId: string; reeId: string }, balance: number) {
+      expect(await db().select({ id: schema.post.id }).from(schema.post).where(eq(schema.post.mentionReeId, ree.reeId))).toEqual([]);
+      expect(await db().select().from(schema.anonymousChatQuota).where(like(schema.anonymousChatQuota.keyHash, `va:${ree.reeId}:%`))).toEqual([]);
+      expect(await db().select({ id: schema.creditHold.id }).from(schema.creditHold).where(eq(schema.creditHold.userId, ree.ownerId))).toEqual([]);
+      expect(await ownerEntries(ree.ownerId)).toEqual([]);
+      expect(await db().select({ id: schema.notice.id }).from(schema.notice).where(and(eq(schema.notice.userId, ree.ownerId), eq(schema.notice.kind, 'visitor_ask_paused')))).toEqual([]);
+      expect(await balanceOf(db(), ree.ownerId)).toBe(balance);
+    }
+
+    const unready: [string, Source[]][] = [
+      ['none at all', []],
+      ['one being processed', [{ status: 'processing' }]],
+      ['one that failed', [{ status: 'failed' }]],
+      ['one paused', [{ enabled: false }]],
+      ['one in the trash', [{ deletedAt: new Date() }]],
+      ['several, none of them ready, enabled and live', [{ status: 'pending' }, { enabled: false }, { deletedAt: new Date() }]],
+    ];
+    it.each(unready)('takes no question with %s: the page, the status and the ask agree', async (_, sources) => {
+      const ree = await shared(500, { perVisitor: 3, sources });
+      const who = browser();
+      expect((await publicReeBySlug(ree.slug))?.sources).toBe(0);
+      expect(await visitorAsks.visitorAskStatus(ree.slug, who)).toMatchObject({ open: false, remaining: 0, blocked: 'not_ready', asked: [] });
+      /* More than an address may send in a minute: none of it counts against that either. */
+      for (let n = 0; n < 7; n += 1) expect(await ask(ree.slug, who)).toEqual({ ok: false, error: 'not_ready' });
+      await expectNothingTaken(ree, 500);
+      /* Ready now, the same browser asks. */
+      await addSource(ree.reeId);
+      expect((await publicReeBySlug(ree.slug))?.sources).toBe(1);
+      expect(await visitorAsks.visitorAskStatus(ree.slug, who)).toMatchObject({ open: true, remaining: 3, blocked: null });
+      expect((await ask(ree.slug, who)).ok).toBe(true);
+    });
+
+    it('takes questions with one source ready among others that are not', async () => {
+      const ree = await shared(500, { perVisitor: 3, sources: [{ status: 'failed' }, { enabled: false }, {}] });
+      expect(await visitorAsks.visitorAskStatus(ree.slug, browser())).toMatchObject({ open: true, blocked: null });
+      expect((await ask(ree.slug)).ok).toBe(true);
+    });
+
+    it('says closed when the owner has it off, ready or not', async () => {
+      const ree = await shared(500, { sources: [] });
+      expect(await ask(ree.slug)).toEqual({ ok: false, error: 'closed' });
+      expect(await visitorAsks.visitorAskStatus(ree.slug, browser())).toMatchObject({ open: false, blocked: 'closed' });
+    });
+
+    it('refuses a question sent after the last source was paused, and still lists those already asked', async () => {
+      const ree = await shared(500, { perVisitor: 3 });
+      const who = browser();
+      const first = await ask(ree.slug, who);
+      if (!first.ok) throw new Error(first.error);
+      expect(await visitorAsks.visitorAskStatus(ree.slug, who)).toMatchObject({ open: true, remaining: 2, blocked: null });
+      await db().update(schema.knowledge).set({ enabled: false }).where(eq(schema.knowledge.reeId, ree.reeId));
+      expect(await ask(ree.slug, who)).toEqual({ ok: false, error: 'not_ready' });
+      expect(await balanceOf(db(), ree.ownerId)).toBe(500 - QUERY_BASE_FEE);
+      const status = await visitorAsks.visitorAskStatus(ree.slug, who);
+      expect(status).toMatchObject({ open: false, blocked: 'not_ready' });
+      expect(status?.asked.map((entry) => [entry.id, entry.state])).toEqual([[first.id, 'reviewing']]);
+      /* The one accepted before the change: answered by the real answerer, it finds nothing ready and the fee goes back. */
+      await posts.processPost(first.id, { judge: approve });
+      expect((await visitorAsks.visitorAskStatus(ree.slug, who))?.asked.map((entry) => entry.state)).toEqual(['no_answer']);
+      expect(await balanceOf(db(), ree.ownerId)).toBe(500);
+      /* Resumed, the two left are still there. */
+      await db().update(schema.knowledge).set({ enabled: true }).where(eq(schema.knowledge.reeId, ree.reeId));
+      expect(await visitorAsks.visitorAskStatus(ree.slug, who)).toMatchObject({ open: true, remaining: 2, blocked: null });
+    });
+
+    const changes: [string, 'not_ready' | 'closed', (reeId: string) => Promise<unknown>][] = [
+      ['its last source is paused', 'not_ready', (reeId) => db().update(schema.knowledge).set({ enabled: false }).where(eq(schema.knowledge.reeId, reeId))],
+      ['the owner turns visitor asks off', 'closed', (reeId) => db().update(schema.ree).set({ visitorAsks: false }).where(eq(schema.ree.id, reeId))],
+      ['it goes private', 'closed', (reeId) => db().update(schema.ree).set({ isPublic: false, isPublished: false }).where(eq(schema.ree.id, reeId))],
+    ];
+    it.each(changes)('takes nothing when %s between the first check and the transaction', async (_, error, change) => {
+      const ree = await shared(500, { perVisitor: 3 });
+      const who = browser();
+      const lock = `visitor-ask:${ree.reeId}:${await visitorAsks.visitorKeyOf(who.visitorId)}`;
+      let asking: ReturnType<typeof ask> | undefined;
+      /* This browser's lock is held, so the question waits inside its transaction, past the first check, while the Ree changes. */
+      await db().transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lock}))`);
+        asking = ask(ree.slug, who);
+        await vi.waitFor(async () => {
+          const waiting = await db().execute(sql`select 1 from pg_locks where locktype = 'advisory' and not granted and objid::bigint = (hashtext(${lock})::bigint & 4294967295)`);
+          expect(waiting.rows).toHaveLength(1);
+        }, { timeout: 10_000, interval: 20 });
+        await change(ree.reeId);
+      });
+      expect(await asking).toEqual({ ok: false, error });
+      await expectNothingTaken(ree, 500);
+    });
+
+    it('tells the owner nothing about their balance, through the ask, the status or a late task', async () => {
+      token = undefined;
+      const ree = await shared(0, { perVisitor: 3, sources: [{ enabled: false }] });
+      const url = `http://localhost:3000/api/share/${ree.slug}/ask`;
+      const headers = { 'content-type': 'application/json', origin: 'http://localhost:3000', host: 'localhost:3000', 'x-real-ip': '192.0.2.80', 'x-re0-fp': 'e'.repeat(64) };
+      const context = { params: Promise.resolve({ slug: ree.slug }) };
+      later.length = 0;
+      const asked = await askRoute.POST(new NextRequest(url, { method: 'POST', headers, body: JSON.stringify({ question: QUESTION, fingerprint: 'e'.repeat(64) }) }), context);
+      expect(asked.status).toBe(403);
+      expect(await asked.json()).toMatchObject({ error: 'not_ready' });
+      const status = await askRoute.GET(new NextRequest(url, { headers }), context);
+      expect(status.status).toBe(200);
+      expect(await status.json()).toMatchObject({ open: false, blocked: 'not_ready' });
+      expect(later).toEqual([]);
+      expect(await visitorAsks.tellOwnerVisitorsBlocked(ree.reeId)).toBe(false);
+      await expectNothingTaken(ree, 0);
+    });
   });
 
   describe('the route', () => {
