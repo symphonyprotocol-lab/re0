@@ -9,7 +9,7 @@
  * racing the first -- is refused.
  */
 import { and, eq, gt, isNull, lt, lte, or, sql } from 'drizzle-orm';
-import { ADMIN_LOCKOUT_MS, ADMIN_MAX_FAILED_ATTEMPTS, ADMIN_PASSWORD_MIN, ADMIN_SESSION_LIFETIME_MS } from '@/lib/constants';
+import { ADMIN_LOCKOUT_MS, ADMIN_MAX_FAILED_ATTEMPTS, ADMIN_PASSWORD_MIN, ADMIN_SESSION_IDLE_MS, ADMIN_SESSION_LIFETIME_MS, ADMIN_SESSION_TOUCH_MS } from '@/lib/constants';
 import type { AuditAction } from '@/lib/domain/audit';
 import { exportFilters, type ExportName, type ExportView } from '@/lib/domain/export-filters';
 import { randomTotpSecret, verifyTotpCounter } from '@/lib/domain/totp';
@@ -195,20 +195,54 @@ export function adminSessionHash(token: string): Promise<string> {
 export async function openAdminSession(administratorId: string, now = new Date()): Promise<{ token: string; expiresAt: Date }> {
   const token = randomToken();
   const expiresAt = new Date(now.getTime() + ADMIN_SESSION_LIFETIME_MS);
-  await db().insert(schema.adminSession).values({ id: await adminSessionHash(token), administratorId, expiresAt });
+  await db().insert(schema.adminSession).values({ id: await adminSessionHash(token), administratorId, expiresAt, lastSeenAt: now });
   return { token, expiresAt };
 }
 
-export async function resolveAdminSession(token: string | undefined | null, now = new Date()): Promise<Administrator | null> {
+/** The session within its lifetime, idle or not, of an administrator who is not disabled. */
+async function findAdminSession(token: string | undefined | null, now: Date) {
   if (!token) return null;
   const [row] = await db()
-    .select({ administrator: schema.administrator })
+    .select({ id: schema.adminSession.id, lastSeenAt: schema.adminSession.lastSeenAt, administrator: schema.administrator })
     .from(schema.adminSession)
     .innerJoin(schema.administrator, eq(schema.administrator.id, schema.adminSession.administratorId))
     .where(and(eq(schema.adminSession.id, await adminSessionHash(token)), gt(schema.adminSession.expiresAt, now)))
     .limit(1);
-  if (!row || row.administrator.disabledAt) return null;
+  return row && !row.administrator.disabledAt ? row : null;
+}
+
+function idleSince(now: Date): Date {
+  return new Date(now.getTime() - ADMIN_SESSION_IDLE_MS);
+}
+
+/**
+ * The administrator behind a session that is within its lifetime and not
+ * idle. With `activity`, the request also counts as activity, which keeps the
+ * session from going idle but never moves the end of its lifetime. An idle
+ * session's row stays until that end, so sign-in can say why it ended
+ * (`adminSessionIdledOut`); the update below never revives one.
+ */
+export async function resolveAdminSession(
+  token: string | undefined | null,
+  now = new Date(),
+  { activity = false }: { activity?: boolean } = {},
+): Promise<Administrator | null> {
+  const row = await findAdminSession(token, now);
+  if (!row || row.lastSeenAt <= idleSince(now)) return null;
+  const due = new Date(now.getTime() - ADMIN_SESSION_TOUCH_MS);
+  if (activity && row.lastSeenAt <= due) {
+    await db()
+      .update(schema.adminSession)
+      .set({ lastSeenAt: now })
+      .where(and(eq(schema.adminSession.id, row.id), lte(schema.adminSession.lastSeenAt, due), gt(schema.adminSession.lastSeenAt, idleSince(now))));
+  }
   return row.administrator;
+}
+
+/** Whether this session ended for inactivity, and not by sign-out, the end of its lifetime or a disabled account. */
+export async function adminSessionIdledOut(token: string | undefined | null, now = new Date()): Promise<boolean> {
+  const row = await findAdminSession(token, now);
+  return row !== null && row.lastSeenAt <= idleSince(now);
 }
 
 export async function closeAdminSession(token: string | undefined | null): Promise<void> {

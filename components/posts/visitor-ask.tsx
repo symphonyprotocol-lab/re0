@@ -24,7 +24,8 @@ type ErrorCode = keyof ReturnType<typeof useI18n>['t']['posts']['visitorAsk']['e
  * and, once given, this Ree's answer; the box looks again while one is in
  * review or being answered. Whatever stops the visitor (their limit, the
  * owner's balance, the owner turning it off) is said in words, with
- * 登录后提问 to carry on. The text is the box's own draft (`text`), so
+ * 登录后提问 to carry on -- except a Ree with nothing ready to answer from,
+ * where signing in would not help. The text is the box's own draft (`text`), so
  * signing in keeps it.
  */
 export function VisitorAsk({ slug, name, text, onTextChange, loginHref, onSignIn, head }: {
@@ -140,7 +141,7 @@ export function VisitorAsk({ slug, name, text, onTextChange, loginHref, onSignIn
       )}
       <div className="post-composer-foot">
         {status && !blocked && <small className="post-cost">{fill(v.remaining, { n: formatNumber(status.remaining, locale) })}</small>}
-        {signIn}
+        {status?.blocked !== 'not_ready' && signIn}
         {!blocked && (
           <button type="button" className="btn btn-sm" disabled={sending || (!status && !unloaded)} onClick={() => void send()}>
             {sending ? v.sending : v.send}

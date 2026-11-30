@@ -2,16 +2,30 @@
  * Administrator management is the owner's (review M9): inviting, disabling
  * and re-issuing enrolment links are refused for anyone else in the service
  * itself, whatever the route passes. A re-issued link voids the previous one
- * and is audited.
+ * and is audited. Enrolling enables the account and writes its audit row
+ * together, or does neither. Routes run with a real console session;
+ * only Next's request context is stubbed.
  */
-import { describe, expect, it } from 'vitest';
-import { and, eq } from 'drizzle-orm';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+import { and, eq, sql } from 'drizzle-orm';
+import { ADMIN_INVITE_TTL_MS } from '@/lib/constants';
+import { ADMIN_SESSION_COOKIE } from '@/lib/http/cookies';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
 import { consoleAdministrator } from '../fixtures/console-administrator';
 
+const request = vi.hoisted(() => ({ token: '' }));
+vi.mock('next/headers', () => ({
+  cookies: async () => ({ get: (name: string) => (request.token && name === ADMIN_SESSION_COOKIE ? { value: request.token } : undefined) }),
+  headers: async () => new Headers(),
+}));
+
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
 
+const admin = await import('@/lib/services/admin');
 const administrators = await import('@/lib/services/admin-administrators');
+const administratorRoute = await import('@/app/api/admin/administrators/[id]/route');
+const enrolRoute = await import('@/app/api/admin/auth/enrol/route');
 const { db, schema } = await import('@/lib/infra/db');
 const { totpCounter } = await import('@/lib/domain/totp');
 const { legacySeal } = await import('../fixtures/legacy-seal');
@@ -53,6 +67,29 @@ async function newAdministrator(role: 'owner' | 'administrator', fields: Partial
 
 const auditRows = (action: string, target: string) =>
   db().select().from(schema.adminAudit).where(and(eq(schema.adminAudit.action, action), eq(schema.adminAudit.target, target)));
+
+async function administratorRow(id: string) {
+  const [row] = await db().select().from(schema.administrator).where(eq(schema.administrator.id, id));
+  return row!;
+}
+
+const PASSWORD = 'correct horse battery';
+
+/** An invited administrator and everything their enrolment form would send. */
+async function pendingEnrolment() {
+  const owner = await newAdministrator('owner');
+  const email = `${uniqueName('invitee')}@example.test`;
+  const { id, token } = await administrators.inviteAdministrator(owner, { name: 'Invitee', email });
+  const { secret, sealedSecret } = (await administrators.enrolmentChallenge(token))!;
+  return { id, email, token, secret, input: { token, password: PASSWORD, sealedSecret, code: await code(secret) } };
+}
+
+const post = (path: string, payload: unknown) =>
+  new NextRequest(`http://localhost${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'http://localhost', host: 'localhost' },
+    body: JSON.stringify(payload),
+  });
 
 describeWithDb('administrator management', () => {
   it('refuses inviting, disabling and re-issuing to an administrator who is not the owner', async () => {
@@ -96,21 +133,176 @@ describeWithDb('administrator management', () => {
     await expect(administrators.reissueInvite(owner, id)).rejects.toMatchObject({ code: 'stale' });
   });
 
-  it('lets the original inviter re-issue their own invitee only', async () => {
+  it('refuses re-issuing to everyone but an active, enrolled owner, and leaves the link alone', async () => {
+    const owner = await newAdministrator('owner');
     const inviter = await newAdministrator('administrator');
-    const bystander = await newAdministrator('administrator');
-    /* An invitation made before management was the owner's: no nonce, created by a plain administrator. */
     const invitee = await newAdministrator('administrator', { passwordHash: '', totpSecretCipher: '', createdBy: inviter });
-    const legacy = await legacySeal({ purpose: 'admin-invite', id: invitee, expiresAt: Date.now() + 60_000 });
-    expect(await administrators.enrolmentChallenge(legacy)).not.toBeNull();
-    await expect(administrators.reissueInvite(bystander, invitee)).rejects.toMatchObject({ code: 'owner_only' });
-    const link = await administrators.reissueInvite(inviter, invitee);
-    expect(await administrators.enrolmentChallenge(link)).toMatchObject({ name: 'administrator' });
-    expect(await administrators.enrolmentChallenge(legacy)).toBeNull();
+    const link = await administrators.reissueInvite(owner, invitee);
+    const before = await administratorRow(invitee);
+
+    const refused = {
+      inviter,
+      bystander: await newAdministrator('administrator'),
+      'disabled inviter': await newAdministrator('administrator', { disabledAt: new Date() }),
+      'unenrolled administrator': await newAdministrator('administrator', { passwordHash: '', totpSecretCipher: '' }),
+      'disabled owner': await newAdministrator('owner', { disabledAt: new Date() }),
+      'unenrolled owner': await newAdministrator('owner', { passwordHash: '', totpSecretCipher: '' }),
+      invitee,
+      unknown: crypto.randomUUID(),
+    };
+    for (const [who, actor] of Object.entries(refused)) {
+      /* Having sent the invitation makes no difference. */
+      if (actor !== invitee && who !== 'unknown') await db().update(schema.administrator).set({ createdBy: actor }).where(eq(schema.administrator.id, invitee));
+      await expect(administrators.reissueInvite(actor, invitee), who).rejects.toMatchObject({ code: 'owner_only' });
+      expect((await administratorRow(invitee)).inviteNonce, who).toBe(before.inviteNonce);
+    }
+    expect(await auditRows('admin.invite.reissue', invitee)).toHaveLength(1);
+    expect(await administrators.enrolmentChallenge(link)).not.toBeNull();
+  });
+
+  it('re-issues only for a pending administrator', async () => {
+    const owner = await newAdministrator('owner');
+    const enrolled = await newAdministrator('administrator');
+    const { id: disabled, token } = await administrators.inviteAdministrator(owner, { name: 'Invitee', email: `${uniqueName('invitee')}@example.test` });
+    await administrators.disableAdministrator(owner, disabled);
+    for (const id of [enrolled, disabled]) {
+      await expect(administrators.reissueInvite(owner, id)).rejects.toMatchObject({ code: 'stale' });
+      expect(await auditRows('admin.invite.reissue', id)).toHaveLength(0);
+    }
+    expect(await administrators.enrolmentChallenge(token)).toBeNull();
+    await expect(administrators.reissueInvite(owner, crypto.randomUUID())).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('keeps a link issued earlier working until it is rotated or expires', async () => {
+    const owner = await newAdministrator('owner');
+    const inviter = await newAdministrator('administrator');
+    /* Invited by a plain administrator: the link is neither cancelled nor renewed on its own. */
+    const invitee = await newAdministrator('administrator', { passwordHash: '', totpSecretCipher: '', createdBy: inviter });
+    const now = new Date();
+    const legacy = await legacySeal({ purpose: 'admin-invite', id: invitee, expiresAt: now.getTime() + 60_000 });
+    expect(await administrators.enrolmentChallenge(legacy, now)).not.toBeNull();
+    expect(await administrators.enrolmentChallenge(legacy, new Date(now.getTime() + 60_000))).toBeNull();
+
+    const link = await administrators.reissueInvite(owner, invitee, now);
+    expect(await administrators.enrolmentChallenge(legacy, now)).toBeNull();
+    expect(await administrators.enrolmentChallenge(link, new Date(now.getTime() + ADMIN_INVITE_TTL_MS - 1))).toMatchObject({ name: 'administrator' });
+    const expired = new Date(now.getTime() + ADMIN_INVITE_TTL_MS);
+    expect(await administrators.enrolmentChallenge(link, expired)).toBeNull();
+    await expect(administrators.acceptInvite({ token: link, password: PASSWORD, sealedSecret: 'x', code: '000000' }, expired)).rejects.toMatchObject({ code: 'invite_invalid' });
+    expect((await administratorRow(invitee)).passwordHash).toBe('');
+    expect(await auditRows('admin.enrol', invitee)).toHaveLength(0);
   });
 });
 
-const admin = await import('@/lib/services/admin');
+describeWithDb('enrolment', () => {
+  it('writes exactly one audit row, by the invitee, without any credential', async () => {
+    const { id, email, token, input, secret } = await pendingEnrolment();
+    const nonce = (await administratorRow(id)).inviteNonce!;
+    await administrators.acceptInvite(input);
+
+    const rows = await auditRows('admin.enrol', id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      administratorId: id,
+      before: { email, status: 'invited' },
+      after: { email, role: 'administrator', status: 'active' },
+    });
+    const enrolled = await administratorRow(id);
+    /* Everything recorded about this account, the invitation included. */
+    const recorded = JSON.stringify([...(await auditRows('admin.create', id)), ...rows]);
+    for (const value of [PASSWORD, secret, input.code, token, nonce, input.sealedSecret, enrolled.passwordHash, enrolled.totpSecretCipher]) {
+      expect(value).not.toBe('');
+      expect(recorded).not.toContain(value);
+    }
+
+    /* The used link neither enrols nor records again. */
+    await expect(administrators.acceptInvite(input)).rejects.toMatchObject({ code: 'invite_invalid' });
+    expect(await auditRows('admin.enrol', id)).toHaveLength(1);
+    expect((await administratorRow(id)).passwordHash).toBe(enrolled.passwordHash);
+  });
+
+  it('records nothing for a refused password or code', async () => {
+    const { id, input } = await pendingEnrolment();
+    await expect(administrators.acceptInvite({ ...input, password: 'short' })).rejects.toMatchObject({ code: 'password' });
+    await expect(administrators.acceptInvite({ ...input, code: 'not-a-code' })).rejects.toMatchObject({ code: 'totp' });
+    expect((await administratorRow(id)).passwordHash).toBe('');
+    expect(await auditRows('admin.enrol', id)).toHaveLength(0);
+  });
+
+  it('lets one of two simultaneous attempts through', async () => {
+    const { id, input } = await pendingEnrolment();
+    const results = await Promise.allSettled([administrators.acceptInvite(input), administrators.acceptInvite({ ...input, password: `${PASSWORD} two` })]);
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.find((result) => result.status === 'rejected')).toMatchObject({ reason: { code: 'invite_invalid' } });
+    expect(await auditRows('admin.enrol', id)).toHaveLength(1);
+  });
+
+  it('leaves the account pending, and its link usable, when the audit row is refused', async () => {
+    const { id, token, input } = await pendingEnrolment();
+    const before = await administratorRow(id);
+    await db().execute(sql.raw(`create function refuse_enrol_record() returns trigger language plpgsql as $$ begin raise exception 'audit unavailable'; end $$`));
+    await db().execute(sql.raw(`create trigger refuse_enrol_record before insert on admin_audit for each row when (new.action = 'admin.enrol') execute function refuse_enrol_record()`));
+    try {
+      await expect(enrolRoute.POST(post('/api/admin/auth/enrol', input))).rejects.toThrow();
+    } finally {
+      await db().execute(sql.raw('drop trigger refuse_enrol_record on admin_audit'));
+      await db().execute(sql.raw('drop function refuse_enrol_record()'));
+    }
+    expect(await administratorRow(id)).toEqual(before);
+    expect(await auditRows('admin.enrol', id)).toHaveLength(0);
+    expect(await db().select().from(schema.adminSession).where(eq(schema.adminSession.administratorId, id))).toHaveLength(0);
+    expect(await administrators.enrolmentChallenge(token)).not.toBeNull();
+
+    const response = await enrolRoute.POST(post('/api/admin/auth/enrol', input));
+    expect(response.status).toBe(200);
+    expect(response.cookies.get(ADMIN_SESSION_COOKIE)?.value).toBeTruthy();
+    expect(await auditRows('admin.enrol', id)).toHaveLength(1);
+  });
+
+  it('is found in the audit log by its filter and its label, and links to the administrators', async () => {
+    const { id, input } = await pendingEnrolment();
+    await administrators.acceptInvite(input);
+    const { listAudit } = await import('@/lib/services/admin-audit');
+    const { auditView } = await import('@/lib/domain/admin-lists');
+    const { auditTargetHref } = await import('@/components/admin/audit-kit');
+    const found = await listAudit(await consoleAdministrator(), auditView({ action: 'admin.enrol', q: id }));
+    expect(found.items.map((row) => row.target)).toEqual([id]);
+    for (const q of ['管理员启用账号', 'administrator enrolment']) {
+      const labelled = await listAudit(await consoleAdministrator(), auditView({ q, size: '100' }));
+      expect(labelled.items.length).toBeGreaterThan(0);
+      expect(new Set(labelled.items.map((row) => row.action))).toEqual(new Set(['admin.enrol']));
+    }
+    expect(auditTargetHref('admin.enrol', id)).toBe('/admin/administrators');
+  });
+});
+
+describeWithDb('the re-issue route', () => {
+  beforeEach(() => {
+    request.token = '';
+  });
+
+  const reissue = (id: string) => administratorRoute.POST(post(`/api/admin/administrators/${id}`, { action: 'link' }), { params: Promise.resolve({ id }) });
+
+  it('answers a fresh link to the owner only', async () => {
+    const owner = await newAdministrator('owner');
+    const inviter = await newAdministrator('administrator');
+    const invitee = await newAdministrator('administrator', { passwordHash: '', totpSecretCipher: '', createdBy: inviter });
+
+    expect((await reissue(invitee)).status).toBe(401);
+    request.token = (await admin.openAdminSession(inviter)).token;
+    const refused = await reissue(invitee);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({ error: 'owner_only' });
+    expect((await administratorRow(invitee)).inviteNonce).toBeNull();
+
+    request.token = (await admin.openAdminSession(owner)).token;
+    const answer = await reissue(invitee);
+    expect(answer.status).toBe(200);
+    const { link } = (await answer.json()) as { link: string };
+    expect(await administrators.enrolmentChallenge(new URL(link).searchParams.get('invite')!)).not.toBeNull();
+  });
+});
+
 const { CSV_MAX_ROWS, listOrCsv } = await import('@/lib/http/admin-lists');
 const { usersView } = await import('@/lib/domain/admin-lists');
 

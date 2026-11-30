@@ -73,6 +73,8 @@ export function parseVisitorAskSettings(input: unknown): VisitorAskSettings | Vi
 export type VisitorAskRefusal =
   /** The owner turned visitor asks off, or the Ree is not public. */
   | 'closed'
+  /** The Ree has no source ready to answer from. */
+  | 'not_ready'
   /** This visitor's questions today. */
   | 'visitor_limit'
   /** This address's, or the minute's. */
@@ -97,7 +99,7 @@ export interface VisitorAskView {
 export interface VisitorAskStatus {
   /** The Ree (public: its share page names it too). */
   reeId: string;
-  /** The owner lets visitors ask now. */
+  /** Visitors may ask this Ree now: the owner lets them, and it has a source to answer from. */
   open: boolean;
   /** Questions this visitor may still ask today (0 when closed). */
   remaining: number;

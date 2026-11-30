@@ -486,7 +486,7 @@ export function ReeSourcesTab({
         empty={s.empty}
         head={[s.columns.title, s.columns.kind, s.columns.state]}
         rows={data.items.map((source) => [
-          <Link key="title" href={reeSourceHref(id, source.id, from, sourceParams({ ...keep, page: data.page }))} className="admin-ree-source-link">
+          <Link key="title" href={reeSourceHref(id, source.id, from, sourceParams({ ...keep, page: data.page }))} prefetch={false} className="admin-ree-source-link">
             <CI name="file" />
             <span>{source.title}</span>
             <CI name="external" />

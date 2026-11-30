@@ -3,13 +3,13 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { redirect } from 'next/navigation';
 import QRCode from 'qrcode';
 import { totpProvisioningUri } from '@/lib/domain/totp';
-import { currentAdministrator } from '@/lib/http/admin';
+import { currentAdministrator, signedOutForInactivity } from '@/lib/http/admin';
 import { ADMIN_HOME, safeAdminNext } from '@/lib/http/admin-next';
 import { bootstrapChallenge, hasAdministrator } from '@/lib/services/admin';
 import { enrolmentChallenge } from '@/lib/services/admin-administrators';
 import { serverMessages } from '@/i18n/server';
 import { fill } from '@/i18n/format';
-import { ADMIN_LOCKOUT_MS, ADMIN_MAX_FAILED_ATTEMPTS } from '@/lib/constants';
+import { ADMIN_LOCKOUT_MS, ADMIN_MAX_FAILED_ATTEMPTS, ADMIN_SESSION_IDLE_MS } from '@/lib/constants';
 import { CI } from '@/components/admin/console-icon';
 import { ConsoleWordmark } from '@/components/admin/console-shell';
 import { AdminBootstrapForm, AdminEnrolForm, AdminLoginForm } from '@/components/admin/admin-auth-forms';
@@ -28,7 +28,8 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
  * owner (password + TOTP); from then on it only signs in (2.5). An invited
  * administrator's link (`?invite=…`) opens their enrolment instead; a link
  * that is invalid or expired says so above the sign-in form. A signed-out
- * deep link arrives with `?next=`, where sign-in then returns. Drawn as the
+ * deep link arrives with `?next=`, where sign-in then returns. A session that
+ * went idle says so above the form, read from the session itself. Drawn as the
  * prototype's `adminLogin` (suite.css `.admin-login-*`).
  */
 export default async function AdminLoginPage({ searchParams }: Props) {
@@ -49,6 +50,11 @@ export default async function AdminLoginPage({ searchParams }: Props) {
     : null;
   const invalidInvite = !empty && Boolean(invite) && !enrolment;
   if (invalidInvite && (await currentAdministrator())) redirect(next);
+  const notice = invalidInvite
+    ? t.consoleRees.enrol.invalid
+    : !empty && !enrolment && (await signedOutForInactivity())
+      ? fill(t.admin.login.idle, { minutes: ADMIN_SESSION_IDLE_MS / 60_000 })
+      : undefined;
   const title = empty ? t.admin.setup.title : enrolment ? t.consoleRees.enrol.title : t.admin.login.title;
   const lede = empty ? t.admin.setup.lede : enrolment ? t.consoleRees.enrol.lede : t.admin.login.lede;
   return (
@@ -72,7 +78,7 @@ export default async function AdminLoginPage({ searchParams }: Props) {
         ) : enrolment && enrolmentQr ? (
           <AdminEnrolForm token={invite} name={enrolment.name} email={enrolment.email} sealedSecret={enrolment.sealedSecret} secret={enrolment.secret} qr={enrolmentQr} />
         ) : (
-          <AdminLoginForm next={next} notice={invalidInvite ? t.consoleRees.enrol.invalid : undefined} />
+          <AdminLoginForm next={next} notice={notice} />
         )}
         {!challenge && !enrolment && (
           <div className="admin-demo-credentials">

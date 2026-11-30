@@ -32,6 +32,7 @@ import { uploadTicket, readBlob, type UploadTicket } from '@/lib/infra/blob';
 import { blobInfo } from '@/lib/infra/blob-access';
 import { db, schema, type Executor } from '@/lib/infra/db';
 import { isUuid } from '@/lib/domain/list';
+import { consolePost } from '@/lib/services/console-posts';
 import { generationForUser } from '@/lib/services/generation';
 import { hasActivePlan } from '@/lib/services/billing';
 import { chainFor } from '@/lib/infra/ai/models';
@@ -176,8 +177,8 @@ export function postImageUrl(id: string, size?: 'thumb'): string {
  * The stored object of one image row (`/media/post-images/<id>`), when this
  * viewer may see it: it belongs to a post they may read -- a public
  * published one out of the trash, or one of their own in any state -- or,
- * for an administrator, to any public post (reports and take-downs are
- * reviewed with the images). Null otherwise.
+ * for an administrator, to one the console lists (`consolePost`: reports
+ * and take-downs are reviewed with the images). Null otherwise.
  */
 export async function visiblePostImage(id: string, viewerId: string | null, administrator = false): Promise<{ pathname: string; contentType: string; thumbPathname: string | null } | null> {
   if (!isUuid(id)) return null;
@@ -191,7 +192,7 @@ export async function visiblePostImage(id: string, viewerId: string | null, admi
         or(
           and(eq(post.visibility, 'public'), eq(post.status, 'published'), isNull(post.deletedAt)),
           viewerId ? eq(post.userId, viewerId) : undefined,
-          administrator ? eq(post.visibility, 'public') : undefined,
+          administrator ? consolePost() : undefined,
         ),
       ),
     )

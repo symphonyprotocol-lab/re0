@@ -257,9 +257,9 @@ export function Person({ name, email, href }: { name: string; email?: string | n
 }
 
 /** The row's way into its record (`.record-open`). */
-export function OpenLink({ href, children }: { href: string; children: ReactNode }) {
+export function OpenLink({ href, prefetch, children }: { href: string; prefetch?: false; children: ReactNode }) {
   return (
-    <Link className="btn secondary sm record-open" href={href}>
+    <Link className="btn secondary sm record-open" href={href} prefetch={prefetch}>
       {children}
     </Link>
   );
