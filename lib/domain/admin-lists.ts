@@ -168,6 +168,16 @@ export function redeemBatchView(params: Params) {
 }
 export type RedeemBatchView = ReturnType<typeof redeemBatchView>;
 
+/**
+ * What a redeem code export's audit record keeps of its filters: the fixed
+ * choices, and whether a search was used. Nothing else from the request.
+ */
+export function redeemExportFilters(view: RedeemBatchesView | RedeemBatchView): Record<string, string | boolean> {
+  const searched = view.q !== '';
+  if ('tab' in view) return { status: view.status, searched };
+  return { status: view.status, kind: view.kind, period: view.period, sort: view.sort, searched };
+}
+
 /** Defaults each list leaves out of its URL. */
 export const LIST_DEFAULTS: Record<string, string> = {
   q: '',

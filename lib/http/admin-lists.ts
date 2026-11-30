@@ -40,9 +40,10 @@ export const CSV_MAX_ROWS = 50_000;
 /**
  * An export leaves an audit row (`admin.export`): which list, how many rows,
  * and the filters, since exports carry KYC names and PayPal addresses.
+ * `filters` replaces the request's own (redeem codes: `redeemExportFilters`).
  */
-export async function auditExport(administratorId: string, request: Request, name: string, rows: number): Promise<void> {
-  const query = Object.fromEntries([...new URL(request.url).searchParams].filter(([key]) => key !== 'format'));
+export async function auditExport(administratorId: string, request: Request, name: string, rows: number, filters?: Record<string, string | boolean>): Promise<void> {
+  const query = filters ?? Object.fromEntries([...new URL(request.url).searchParams].filter(([key]) => key !== 'format'));
   await recordExport(administratorId, name, rows, query);
 }
 
@@ -52,12 +53,13 @@ export async function listOrCsv<T>(
   administrator: { id: string },
   load: (all: boolean) => Promise<ListResult<T>>,
   csv: { name: string; headers: readonly string[]; row: (item: T) => readonly unknown[] },
+  filters?: Record<string, string | boolean>,
 ): Promise<NextResponse> {
   if (wantsCsv(request)) {
     const { total } = await load(false);
     if (total > CSV_MAX_ROWS) return fail('export_too_large', 413, { total, max: CSV_MAX_ROWS });
     const { items } = await load(true);
-    await auditExport(administrator.id, request, csv.name, items.length);
+    await auditExport(administrator.id, request, csv.name, items.length, filters);
     return csvResponse(csv.name, csv.headers, items.map(csv.row));
   }
   return json(await load(false));
