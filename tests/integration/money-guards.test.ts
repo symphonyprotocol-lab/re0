@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
+import { withKycSubmissionsOpen } from '../fixtures/kyc-submissions';
 
 vi.mock('@/lib/infra/blob-access', () => ({
   blobInfo: async () => ({ size: 200_000, contentType: 'image/png' }),
@@ -20,6 +21,8 @@ vi.mock('@/lib/infra/blob-access', () => ({
 vi.mock('@/lib/infra/blob', () => ({ uploadTicket: async (pathname: string) => ({ pathname, token: 'client-token' }) }));
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
+
+withKycSubmissionsOpen();
 
 const { createSession } = await import('@/lib/services/auth');
 const { addGrant, balanceOf, expirePlanGrants, placeHold } = await import('@/lib/services/credits');

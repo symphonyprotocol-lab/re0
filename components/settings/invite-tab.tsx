@@ -13,8 +13,10 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
  * `/settings?tab=invite` (docs/design/invitations.md): the account's code
  * and link, whether invitations count right now and whether they still pay
  * withdrawable credits, and who signed up through it with what each earned.
+ * `identityClosed`: identity submissions are closed and this user is not
+ * verified, which the note on payout conditions then says.
  */
-export async function InviteTab({ panel }: { panel: InvitePanel }) {
+export async function InviteTab({ panel, identityClosed }: { panel: InvitePanel; identityClosed: boolean }) {
   const { t, locale } = await serverMessages();
   const p = t.invites.panel;
   const n = (value: number) => formatNumber(value, locale);
@@ -33,6 +35,11 @@ export async function InviteTab({ panel }: { panel: InvitePanel }) {
             <Link href="/settings?tab=balance" className="text-link">
               {p.payoutLink}
             </Link>
+          </p>
+        )}
+        {copy.withdrawableNote && identityClosed && (
+          <p role="status" className="role-state-note">
+            {t.payouts.identity.closed.note}
           </p>
         )}
         {copy.status && (

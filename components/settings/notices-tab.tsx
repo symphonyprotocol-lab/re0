@@ -28,7 +28,7 @@ const ROLES = ['normal', 'verified', 'official'] as const;
 const roleName = (t: Messages, value: unknown) => ((ROLES as readonly unknown[]).includes(value) ? t.roles.roles[value as (typeof ROLES)[number]] : String(value ?? ''));
 
 /** One notice in the reader's language, from its kind and params; the administrator's words follow it. */
-function describe(t: Messages, locale: Locale, notice: NoticeItem): { line: string; icon: IconName; href: string | null; action: string | null; reason: string | null; more?: { href: string; action: string } } {
+function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClosed: boolean): { line: string; icon: IconName; href: string | null; action: string | null; reason: string | null; more?: { href: string; action: string } } {
   const l = t.notices.lines;
   const o = t.notices.open;
   const p = notice.params;
@@ -70,7 +70,7 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem): { line: stri
     case 'kyc': {
       /* Step 6: an identity decision or a re-verification request. */
       const k = t.payouts.notices;
-      const line = p.decision === 'verified' ? k.verified : p.decision === 'rejected' ? k.rejected : p.decision === 'reset' ? k.reset : l.kyc;
+      const line = p.decision === 'verified' ? k.verified : p.decision === 'rejected' ? (identityClosed ? k.rejectedClosed : k.rejected) : p.decision === 'reset' ? (identityClosed ? k.resetClosed : k.reset) : l.kyc;
       return { line, icon: 'shield', href: p.decision === 'verified' ? '/settings?tab=balance#payouts' : '/settings/identity', action: p.decision === 'verified' ? o.billing : k.identity, reason };
     }
     case 'payout': {
@@ -160,8 +160,10 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem): { line: stri
  * `/notifications` (8.2 "通知"; a settings tab until v5): newest first, 20 a page. Opening the
  * tab marks everything read and refreshes the page so the sidebar dot
  * clears; the dots of this visit stay on the rows that were new.
+ * `identityClosed`: the reader would have to submit identity details but
+ * submissions are closed, so those notices do not ask them to.
  */
-export function NoticesTab({ items, total, page, size, unread }: { items: NoticeItem[]; total: number; page: number; size: number; unread: number }) {
+export function NoticesTab({ items, total, page, size, unread, identityClosed = false }: { items: NoticeItem[]; total: number; page: number; size: number; unread: number; identityClosed?: boolean }) {
   const { t, locale } = useI18n();
   const nt = t.notices;
   const router = useRouter();
@@ -221,7 +223,7 @@ export function NoticesTab({ items, total, page, size, unread }: { items: Notice
       ) : (
         <ul className="notice-list">
           {items.map((item) => {
-            const notice = describe(t, locale, item);
+            const notice = describe(t, locale, item, identityClosed);
             const isNew = fresh.has(item.id);
             return (
               <li key={item.id} className={`notice-row ${isNew ? 'is-new' : ''}`}>
