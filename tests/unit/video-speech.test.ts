@@ -1,7 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { assembleDemoNarration, speakDemoLines } from '@/lib/infra/ai/speech';
-import { environmentEndpoint } from '@/lib/infra/ai/models';
 import { OPENAI_SPEECH_BASE } from '@/lib/constants';
 
 const capture = vi.hoisted(() => ({ responses: [] as unknown[], transcript: null as string | null }));

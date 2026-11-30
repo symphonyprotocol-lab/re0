@@ -36,10 +36,6 @@ const TONES = new Set(['lilac', 'sand', 'sage', 'rose', 'slate']);
 /** How many sample questions 可以这样问它 offers. */
 const TRY_QUESTIONS = 4;
 
-function one(value: string | string[] | undefined): string {
-  return (Array.isArray(value) ? value[0] : value) ?? '';
-}
-
 /** Not indexed: the public page `/r/[slug]` is the canonical one, in the Ree's content language or else this one (lib/seo.ts `reePage`). The link preview is ./opengraph-image.tsx. */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const [ree, { locale }] = await Promise.all([params.then(({ slug }) => publicReeBySlug(slug)), serverMessages()]);
@@ -90,10 +86,8 @@ function Cites({ post, label }: { post: PostView; label: string }) {
  * out, laid out as the Ree's own landing page (design A, 2026-11-25: flat
  * grounds, the real exchange leading). The first screen: who it is, who
  * made it, 向 {name} 提问 and its figures, its price first, beside one real
- * exchange from a public post (else its cover). Then the box
- * itself with 可以这样问它 beside it, whose questions go into it; more of
- * what people asked; where its
- * answers come from; and a dark foot with the last ask and the creator.
+ * exchange from a public post (else its cover). Then the box itself with 可以这样问它 beside it, whose questions go into it; more of
+ * what people asked; where its answers come from; and a dark foot with the last ask and the creator.
  * Only public things: a public Ree's public posts, shown answers and the
  * counts every public page shows -- never a source nobody was shown, a
  * private post or 试问. A section with nothing to show is left out.
@@ -108,8 +102,8 @@ function Cites({ post, label }: { post: PostView; label: string }) {
  * (lib/services/share.ts); a visitor's box offers 登录后提问 and comes back
  * to `#ask` with the draft kept (ree-ask.tsx).
  */
-export default async function SharePage({ params, searchParams }: Props) {
-  const [{ slug }, query, user, { t, locale }] = await Promise.all([params, searchParams, currentUser(), serverMessages()]);
+export default async function SharePage({ params }: Props) {
+  const [{ slug }, user, { t, locale }] = await Promise.all([params, currentUser(), serverMessages()]);
   const ree = await publicReeBySlug(slug);
   if (!ree) notFound();
   const s = t.share.page;
@@ -174,7 +168,7 @@ export default async function SharePage({ params, searchParams }: Props) {
     >
       <ShareVisit slug={ree.slug} />
       <div className={`share-landing ${tone}`}>
-        <article className={`share-hero${side ? ' has-side' : ''}`} aria-labelledby="share-name">
+        <article className="share-hero has-side" aria-labelledby="share-name">
           <div className="share-wrap share-hero-grid">
             <div className="share-hero-main">
               <p className="share-notice">
