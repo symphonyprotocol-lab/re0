@@ -722,6 +722,13 @@
       "when": 1796044074885,
       "tag": "0104_kyc_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1796046297947,
+      "tag": "0105_admin_recovery",
+      "breakpoints": true
     }
   ]
 }

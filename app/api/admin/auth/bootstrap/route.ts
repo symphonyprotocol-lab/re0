@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 import { body, fail, json } from '@/lib/http/respond';
 import { setAdminCookie } from '@/lib/http/admin';
 import { sameOrigin } from '@/lib/http/session';
-import { AdminInputError, bootstrapFirstAdministrator, openAdminSession } from '@/lib/services/admin';
+import { AdminInputError, bootstrapFirstAdministrator, openSessionFor } from '@/lib/services/admin';
 
 /** Empty installation only: registers the first administrator and signs them in. */
 export async function POST(request: NextRequest) {
@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
       sealedSecret: String(input.sealedSecret ?? ''),
       code: String(input.code ?? ''),
     });
-    const session = await openAdminSession(administrator.id);
+    const session = await openSessionFor(administrator);
     const response = json({ ok: true });
     setAdminCookie(response, session.token, session.expiresAt);
     return response;

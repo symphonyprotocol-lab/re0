@@ -8,7 +8,7 @@ import { useI18n } from '@/i18n/client';
 import { fill } from '@/i18n/format';
 import { CI } from '@/components/admin/console-icon';
 
-function Input({ id, label, hint, ...rest }: { id: string; label: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ id, label, hint, ...rest }: { id: string; label: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
@@ -19,7 +19,7 @@ function Input({ id, label, hint, ...rest }: { id: string; label: string; hint?:
 }
 
 /** The authenticator step of setup and enrolment (prototype `.setup-totp`), with a real, scannable code. */
-function TotpSetup({ qr, secret }: { qr: string; secret: string }) {
+export function TotpSetup({ qr, secret }: { qr: string; secret: string }) {
   const { t } = useI18n();
   const s = t.admin.setup;
   return (
@@ -38,7 +38,7 @@ function TotpSetup({ qr, secret }: { qr: string; secret: string }) {
 }
 
 /** The six-digit code field every form ends with. */
-function Totp() {
+export function Totp() {
   const { t } = useI18n();
   return (
     <Input
@@ -56,7 +56,7 @@ function Totp() {
   );
 }
 
-function FormError({ message }: { message: string }) {
+export function FormError({ message }: { message: string }) {
   return message ? (
     <div className="form-error" role="alert">
       {message}
@@ -64,7 +64,7 @@ function FormError({ message }: { message: string }) {
   ) : null;
 }
 
-function Submit({ busy, label }: { busy: boolean; label: string }) {
+export function Submit({ busy, label }: { busy: boolean; label: string }) {
   return (
     <button type="submit" className="btn full large" disabled={busy}>
       {busy && <span className="spinner" aria-hidden="true" />}

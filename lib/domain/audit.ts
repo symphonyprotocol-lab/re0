@@ -11,6 +11,11 @@ export const AUDIT_ACTIONS = [
   'admin.invite.reissue',
   'admin.login.locked',
   'admin.export',
+  'admin.recovery.issue',
+  'admin.recovery.freeze',
+  'admin.recovery.cancel',
+  'admin.recovery.complete',
+  'admin.recovery.transfer',
   'pricing.update',
   'anonymous_chat.update',
   'rewards.update',
@@ -79,6 +84,9 @@ export const AUDIT_ACTIONS = [
   'redeem.code.disable',
   'redeem.code.enable',
 ] as const;
+
+/** The steps of an administrator recovery; the console shows each for a week. */
+export const RECOVERY_ACTIONS = ['admin.recovery.issue', 'admin.recovery.freeze', 'admin.recovery.cancel', 'admin.recovery.complete', 'admin.recovery.transfer'] as const satisfies readonly (typeof AUDIT_ACTIONS)[number][];
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
