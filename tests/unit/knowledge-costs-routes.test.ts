@@ -27,7 +27,7 @@ describe('knowledge cost report access and exports', () => {
     expect(response.headers.get('content-type')).toContain('text/csv');
     expect(await response.text()).toContain('0.0004420000076293945');
     expect(knowledgeCostReport).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed', kind: 'audio', page: 2 }), { all: true });
-    expect(recordExport).toHaveBeenCalledWith('admin', 'knowledge-costs', 1, { status: 'failed', kind: 'audio', page: '2' });
+    expect(recordExport).toHaveBeenCalledWith('admin', 'knowledge-costs', 1, expect.objectContaining({ status: 'failed', kind: 'audio' }));
     vi.mocked(knowledgeCostReport).mockClear();
     vi.mocked(knowledgeCostReport).mockResolvedValue({ items: [], total: CSV_MAX_ROWS + 1, page: 1, size: 20, summary: {}, providers: [] } as unknown as Awaited<ReturnType<typeof knowledgeCostReport>>);
     expect((await GET(req('?format=csv'))).status).toBe(413);

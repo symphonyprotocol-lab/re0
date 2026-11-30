@@ -720,6 +720,35 @@ export const administrator = pgTable(
 );
 
 /** `id` is the keyed digest of the cookie's token. */
+/**
+ * An administrator's recovery link (scripts/admin-recovery.ts issues it,
+ * lib/services/admin-recovery.ts completes it). One row per account, so a new
+ * link replaces the last; only the token's digest is kept. Completing a
+ * recovery deletes the row. A frozen account keeps its row, with or without a
+ * link, until it is recovered.
+ */
+export const adminRecovery = pgTable(
+  'admin_recovery',
+  {
+    administratorId: uuid('administrator_id')
+      .primaryKey()
+      .references(() => administrator.id, { onDelete: 'cascade' }),
+    /** New with every link; the audit rows of one recovery share it. */
+    recoveryId: uuid('recovery_id').notNull(),
+    /** `reset` an active account's sign-in, or `enable` a disabled one. */
+    kind: text('kind').$type<'reset' | 'enable'>().notNull(),
+    /** Null once the link is cancelled. */
+    tokenDigest: text('token_digest'),
+    expiresAt: timestampTz('expires_at').notNull(),
+    frozenAt: timestampTz('frozen_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('admin_recovery_token_key').on(t.tokenDigest),
+    check('admin_recovery_kind_check', oneOf('kind', ['reset', 'enable'])),
+  ],
+);
+
 export const adminSession = pgTable(
   'admin_session',
   {
