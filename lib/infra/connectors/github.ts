@@ -482,6 +482,6 @@ export async function fetchRepositoryFiles(
     if (total > GITHUB_LIMITS.totalBytes) break;
   }
   if (files.length === 0) throw new ProcessingFailure('source_unreachable', `no file of ${repository.fullName} could be read`);
-  if (unread > 0) console.warn(`[github] ${repository.fullName}@${revision.slice(0, 7)}: ${unread} of ${paths.length} files could not be read`);
+  if (unread > 0) console.warn(`[github] ${unread} of ${paths.length} files could not be read`);
   return { repository, revision, scope, files, truncated, unread, olderVersions };
 }

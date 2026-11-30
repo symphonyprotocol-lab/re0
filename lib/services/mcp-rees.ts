@@ -206,11 +206,11 @@ export interface ListKnowledgeInput {
  * The knowledge library of one of the caller's Rees, a page at a time, with
  * the counts per state. Like the library page, reading it first recovers
  * runs that died (resumed, or failed and refunded) and starts sources whose
- * run never began.
+ * run never began; with `defer` null it only reads.
  */
-export async function listKnowledgeTool(caller: ApiKeyCaller, input: ListKnowledgeInput, defer: Defer) {
+export async function listKnowledgeTool(caller: ApiKeyCaller, input: ListKnowledgeInput, defer: Defer | null) {
   const ree = await ownReeOf(caller.user.id, input.ree);
-  for (const id of await recoverStale(ree.id)) defer(quietly(`knowledge ${id}`, () => processKnowledge(id)));
+  if (defer) for (const id of await recoverStale(ree.id)) defer(quietly(`knowledge ${id}`, () => processKnowledge(id)));
   const query = knowledgeQuery({ q: input.query, status: input.status, kind: input.kind, page: input.page ? String(input.page) : undefined, size: '50', view: input.trash ? 'trash' : undefined });
   const result = await listKnowledge(ree.id, query);
   return {

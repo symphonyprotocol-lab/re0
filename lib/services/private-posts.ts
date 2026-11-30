@@ -46,6 +46,7 @@ import {
 import { redact } from '@/lib/domain/public-qa';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import { db, schema, type Tx } from '@/lib/infra/db';
+import { errorSummary } from '@/lib/infra/error-summary';
 import { maxCostFor, readyRees } from '@/lib/services/grounded-answer';
 import { fileUnderChannels } from '@/lib/services/channels';
 import { embedQuestion, type QuestionVector } from '@/lib/services/retrieval';
@@ -139,7 +140,7 @@ async function answerRunning(rows: { id: string; reeId: string }[], ask: (reeId:
       try {
         result = await ask(entry.reeId);
       } catch (error) {
-        console.warn(`private answer ree=${entry.reeId} failed: ${error instanceof Error ? error.message : 'unknown'}`);
+        console.warn(`private answer ree=${entry.reeId} failed: ${errorSummary(error)}`);
         result = { state: 'failed', model: null };
       }
       await closeAnswer(entry.id, result, now());
@@ -315,7 +316,7 @@ export async function processPrivatePost(id: string, deps: PrivateDeps = {}): Pr
   let imageText = row.imageText;
   if (images.length && !imageText) {
     imageText = await ensureImageText(id, { images, describe: deps.describe }).catch((error: unknown) => {
-      console.warn(`private post ${id} image description failed: ${error instanceof Error ? error.message : 'unknown'}`);
+      console.warn(`private post ${id} image description failed: ${errorSummary(error)}`);
       return null;
     });
   }

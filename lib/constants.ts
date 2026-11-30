@@ -810,6 +810,10 @@ export const MCP_RATE_LIMIT = { windowSeconds: 60, perKey: 30, perUser: 60 } as 
  * clicking through three steps); a script with a key could make thousands.
  */
 export const MCP_REE_CREATE_PER_DAY = 20;
+/** MCP call records (`mcp_call`) and the daily counts of unknown keys are deleted after this many days. */
+export const MCP_CALL_DAYS = 90;
+/** Call records shown at a time in Settings → API. */
+export const MCP_CALL_PAGE = 20;
 /** `search_rees` returns at most this many Rees (explore's question search gives 10). */
 export const MCP_SEARCH_MAX = 10;
 /** Ready sources listed by title in `get_ree` for the caller's own Ree. */

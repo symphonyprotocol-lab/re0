@@ -4,7 +4,8 @@
  * origin cannot call it with a user's session.
  */
 import { NextResponse } from 'next/server';
-import { resolveApiKey, type ApiKeyCaller } from '@/lib/services/api-keys';
+import { identifyApiKey, type ApiKeyCaller } from '@/lib/services/api-keys';
+import { countUnauthorized, recordRefusedKey } from '@/lib/services/mcp-calls';
 
 /** The bearer token, if the header is one. */
 export function bearerToken(headers: Headers): string | null {
@@ -25,9 +26,20 @@ export function unauthorized(error: 'missing_api_key' | 'invalid_api_key'): Next
   );
 }
 
-/** The caller behind the request's key, or the 401 to answer with. */
+/**
+ * The caller behind the request's key, or the 401 to answer with. A known
+ * key that is refused is recorded for its owner; any other 401 only adds to
+ * the day's count. The client is told the same for both.
+ */
 export async function apiKeyCaller(request: Request): Promise<ApiKeyCaller | NextResponse> {
   const token = bearerToken(request.headers);
-  if (!token) return unauthorized('missing_api_key');
-  return (await resolveApiKey(token)) ?? unauthorized('invalid_api_key');
+  if (!token) {
+    await countUnauthorized('missing_key');
+    return unauthorized('missing_api_key');
+  }
+  const presented = await identifyApiKey(token);
+  if ('caller' in presented) return presented.caller;
+  if ('refused' in presented) await recordRefusedKey(presented.refused);
+  else await countUnauthorized('unknown_key');
+  return unauthorized('invalid_api_key');
 }

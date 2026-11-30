@@ -25,6 +25,7 @@ import { POST_DETAIL_MAX, POST_QUESTION_MAX } from '@/lib/domain/post';
 import { isUuid } from '@/lib/domain/list';
 import { appBaseUrl } from '@/lib/http/cookies';
 import { db, schema } from '@/lib/infra/db';
+import { errorSummary } from '@/lib/infra/error-summary';
 import { maxCostFor, readyRees, type Emit } from '@/lib/services/grounded-answer';
 import type { ApiKeyCaller } from '@/lib/services/api-keys';
 import { balanceOf } from '@/lib/services/credits';
@@ -47,6 +48,7 @@ export type McpErrorCode =
   | 'limit_reached'
   | 'price_changed'
   | 'conflict'
+  | 'record_unavailable'
   | 'internal_error';
 
 export class McpToolError extends Error {
@@ -103,7 +105,7 @@ export type Defer = (task: () => Promise<unknown>) => void;
 export function quietly(label: string, task: () => Promise<unknown>): () => Promise<void> {
   return () => task().then(
     () => undefined,
-    (error: unknown) => console.error(`mcp ${label} failed: ${error instanceof Error ? error.message : 'unknown'}`),
+    (error: unknown) => console.error(`mcp ${label} failed: ${errorSummary(error)}`),
   );
 }
 

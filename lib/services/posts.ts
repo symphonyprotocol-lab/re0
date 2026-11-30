@@ -77,6 +77,7 @@ import { PUBLIC_QA_MODERATION_ATTEMPTS, PUBLIC_QA_REPORT_THRESHOLD, plainOf, pre
 import { cleanSynthesis, letterAnswers, synthesisInstructions, synthesisPrompt } from '@/lib/domain/synthesis';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
+import { errorSummary } from '@/lib/infra/error-summary';
 import { maxCostFor, readyRees, streamGroundedAnswer, type Emit } from '@/lib/services/grounded-answer';
 import { embedQuestion, retrieve, type QuestionVector } from '@/lib/services/retrieval';
 import { balanceOf, creditQueryFee, placeHold, releaseHold, settleHold } from '@/lib/services/credits';
@@ -386,6 +387,12 @@ async function tellQuoted(tx: Executor, id: string, published: { userId: string 
 
 /* ------------------------------------------------------------------ review */
 
+/** Whether a post is the public copy of a private one (转为公开). */
+async function isPublicCopy(id: string): Promise<boolean> {
+  const [source] = await db().select({ id: post.id }).from(post).where(eq(post.publishedCopyId, id)).limit(1);
+  return Boolean(source);
+}
+
 /**
  * Reviews a pending post's question: published, rejected (nothing was
  * charged), or still pending when the check failed. A post in the trash is
@@ -398,7 +405,7 @@ export async function moderatePost(id: string, judge: Judge = modelJudge, now = 
     .update(post)
     .set({ moderationAttempts: sql`${post.moderationAttempts} + 1` })
     .where(and(eq(post.id, id), eq(post.status, 'pending'), isNull(post.deletedAt), lt(post.moderationAttempts, PUBLIC_QA_MODERATION_ATTEMPTS)))
-    .returning({ question: post.question, detail: post.detail, attempts: post.moderationAttempts });
+    .returning({ question: post.question, detail: post.detail, attempts: post.moderationAttempts, apiKeyId: post.apiKeyId });
   if (!row) return 'gone';
   /* A new post has no answer yet and its question is reviewed alone; a private post made public (转为公开) brings its answers, reviewed with it. */
   const copied = await db().select({ text: answer.text }).from(answer).where(and(eq(answer.postId, id), firstRound(), eq(answer.state, 'answered'))).orderBy(asc(answer.createdAt));
@@ -413,10 +420,18 @@ export async function moderatePost(id: string, judge: Judge = modelJudge, now = 
     const imageText = images.length ? await ensureImageText(id, { images, describe }) : null;
     const decided = await judge([row.question, row.detail, imageText ? `[Images] ${imageText}` : ''].filter(Boolean).join('\n\n'), copied.map((entry) => entry.text).join('\n\n'), images);
     verdict = decided.publish;
-    /* A refusal is final and nothing else records why: the reason goes to the log (2026-11-24, ordinary book questions refused with no trace). */
-    if (!verdict) console.warn(`post ${id} refused by review: ${(decided.reason ?? '').slice(0, 200) || 'no reason given'}`);
+    /*
+     * A refusal is final and nothing else records why: the reason goes to
+     * the log (2026-11-24, ordinary book questions refused with no trace).
+     * A post made through MCP, and a private post made public (MCP does
+     * that too), are logged without it.
+     */
+    if (!verdict) {
+      const reason = row.apiKeyId || (await isPublicCopy(id)) ? 'reason not logged' : (decided.reason ?? '').slice(0, 200) || 'no reason given';
+      console.warn(`post ${id} refused by review: ${reason}`);
+    }
   } catch (error) {
-    console.warn(`post ${id} review failed: ${error instanceof Error ? error.message : 'unknown'}`);
+    console.warn(`post ${id} review failed: ${errorSummary(error)}`);
   }
   if (verdict === null && row.attempts < PUBLIC_QA_MODERATION_ATTEMPTS) return 'pending';
   if (verdict) {
@@ -529,7 +544,7 @@ export const groundedAnswer: AnswerOne = async ({ reeId, subject, lang, vector, 
     if (declined || !text.trim()) return { state: 'no_answer', model };
     return { state: 'answered', text: text.trim(), citations: citationSnapshots(text, found.passages), model, uncovered: endedOnSentinel };
   } catch (error) {
-    console.warn(`post answer ree=${reeId} failed: ${error instanceof Error ? error.message : 'unknown'}`);
+    console.warn(`post answer ree=${reeId} failed: ${errorSummary(error)}`);
     return { state: 'failed', model };
   }
 };
@@ -638,7 +653,7 @@ export async function processPost(id: string, deps: ProcessDeps = {}): Promise<v
         try {
           result = await (deps.answerOne ?? groundedAnswer)({ reeId: entry.reeId, subject, lang: row!.lang, vector: match.vector, context, images });
         } catch (error) {
-          console.warn(`post ${id} answer ree=${entry.reeId} failed: ${error instanceof Error ? error.message : 'unknown'}`);
+          console.warn(`post ${id} answer ree=${entry.reeId} failed: ${errorSummary(error)}`);
           result = { state: 'failed', model: null };
         }
         /* Only while it is still running: once the post is settled a late answer stays failed, its hold given back. */
@@ -646,7 +661,7 @@ export async function processPost(id: string, deps: ProcessDeps = {}): Promise<v
       }),
     );
   } catch (error) {
-    console.warn(`post ${id} answering failed: ${error instanceof Error ? error.message : 'unknown'}`);
+    console.warn(`post ${id} answering failed: ${errorSummary(error)}`);
   }
   await finishPost(id, now());
   /* No Ree answered (or will, on the author's word): the author gets an AI answer instead, at the base fee. */
@@ -745,7 +760,7 @@ export async function processStalePosts(deps: ProcessDeps = {}, options: SweepOp
     for (const row of dead) {
       if (left() <= 0) break;
       await finishPost(row.id, now);
-      await answerWithAi(row.id, null, deps).catch((error: unknown) => console.warn(`post ${row.id} ai answer failed: ${error instanceof Error ? error.message : 'unknown'}`));
+      await answerWithAi(row.id, null, deps).catch((error: unknown) => console.warn(`post ${row.id} ai answer failed: ${errorSummary(error)}`));
       handled += 1;
     }
     full = dead.length === 100;
@@ -770,7 +785,7 @@ export async function processStalePosts(deps: ProcessDeps = {}, options: SweepOp
   const worker = async () => {
     while (next < waiting.length && left() > 0) {
       const row = waiting[next++]!;
-      await processPost(row.id, deps).catch((error: unknown) => console.warn(`post ${row.id} sweep failed: ${error instanceof Error ? error.message : 'unknown'}`));
+      await processPost(row.id, deps).catch((error: unknown) => console.warn(`post ${row.id} sweep failed: ${errorSummary(error)}`));
       handled += 1;
     }
   };
@@ -1720,7 +1735,7 @@ export async function answerPaid(id: string, deps: { answerOne?: AnswerOne; now?
   try {
     result = await (deps.answerOne ?? groundedAnswer)({ reeId: row.answer.reeId, ...input });
   } catch (error) {
-    console.warn(`paid post answer ${id} failed: ${error instanceof Error ? error.message : 'unknown'}`);
+    console.warn(`paid post answer ${id} failed: ${errorSummary(error)}`);
     result = { state: 'failed', model: null };
   }
   await closeAnswer(id, result, now());
@@ -1920,7 +1935,7 @@ export async function summarizePost(userId: string, id: string, lang: 'zh' | 'en
     ({ content, sources } = cleanSynthesis(text, answers));
     if (!content) throw new Error('empty summary');
   } catch (error) {
-    console.warn(`post ${id} summary failed: ${error instanceof Error ? error.message : 'unknown'}`);
+    console.warn(`post ${id} summary failed: ${errorSummary(error)}`);
     await giveBack();
     return 'failed';
   }
@@ -1929,7 +1944,7 @@ export async function summarizePost(userId: string, id: string, lang: 'zh' | 'en
   try {
     if (verdict === null) verdict = (await judge([target.question, target.detail, target.imageText ? `[Images] ${target.imageText}` : ''].filter(Boolean).join('\n\n'), content)).publish;
   } catch (error) {
-    console.warn(`post ${id} summary review failed: ${error instanceof Error ? error.message : 'unknown'}`);
+    console.warn(`post ${id} summary review failed: ${errorSummary(error)}`);
   }
   if (verdict !== true) {
     await giveBack();
