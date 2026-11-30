@@ -75,7 +75,7 @@ export default async function AuditEntryPage({ params, searchParams }: Props) {
                 d.target,
                 row.target ? (
                   target ? (
-                    <Link key="target" href={target} className="text-link" title={d.openTarget}>
+                    <Link key="target" href={target} prefetch={false} className="text-link" title={d.openTarget}>
                       {row.target}
                     </Link>
                   ) : (

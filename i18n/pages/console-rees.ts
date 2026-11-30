@@ -202,7 +202,7 @@ export const zh = {
     },
     audit: {
       title: '管理记录',
-      lede: '仅展示这个 Ree 的管理操作。',
+      lede: '仅展示这个 Ree 的管理操作和来源内容查看记录。',
     },
   },
   source: {
@@ -229,7 +229,7 @@ export const zh = {
     text: '解析正文',
     transcript: '音频转写正文',
     truncated: '正文较长，只显示前 {shown} 个字符（共 {total} 个）。',
-    footer: '按来源保存的解析文本，供管理员核对内容。',
+    footer: '按来源保存的解析文本，供管理员核对内容。每次查看均记录审计。',
     children: { site: '站点页面', github: '仓库文件', audio: '转写分段', other: '子项' },
     childSearch: '搜索标题或路径…',
     childSearchLabel: '查找子页面或文件',
@@ -252,7 +252,7 @@ export const zh = {
   },
   audit: {
     title: '审计日志',
-    lede: '只读追溯管理员、操作对象与变更前后内容。',
+    lede: '只读追溯管理员、操作对象与变更前后内容；查看身份材料、来源内容和 Paddle 原始数据也会逐次记录。',
     search: '搜索管理员、操作或对象编号…',
     cards: { total: '审计记录', administrators: '管理员', actions: '操作类型' },
     filters: { action: '操作', period: '时间', sort: '排序' },
@@ -526,7 +526,7 @@ export const en: Shape<typeof zh> = {
     },
     audit: {
       title: 'Management log',
-      lede: 'Management actions for this Ree only.',
+      lede: 'Management actions and source content views for this Ree only.',
     },
   },
   source: {
@@ -553,7 +553,7 @@ export const en: Shape<typeof zh> = {
     text: 'Extracted text',
     transcript: 'Audio transcript',
     truncated: 'Long text: showing the first {shown} of {total} characters.',
-    footer: 'Saved extracted text for administrator review.',
+    footer: 'Saved extracted text for administrator review. Every view is recorded in the audit log.',
     children: { site: 'Website pages', github: 'Repository files', audio: 'Transcript segments', other: 'Items' },
     childSearch: 'Search title or path…',
     childSearchLabel: 'Find pages or files',
@@ -576,7 +576,7 @@ export const en: Shape<typeof zh> = {
   },
   audit: {
     title: 'Audit log',
-    lede: 'Trace administrators, targets and before/after changes.',
+    lede: 'Trace administrators, targets and before/after changes. Each view of identity files, source content and raw Paddle data is recorded too.',
     search: 'Administrator, action or target ID…',
     cards: { total: 'Audit records', administrators: 'Administrators', actions: 'Action types' },
     filters: { action: 'Action', period: 'Time', sort: 'Sort' },
