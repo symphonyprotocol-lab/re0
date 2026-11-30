@@ -8,7 +8,8 @@ import { NextRequest } from 'next/server';
 import { eq, sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
-import { redeemBatchesView, redeemBatchView, redeemExportFilters } from '@/lib/domain/admin-lists';
+import { redeemBatchesView, redeemBatchView } from '@/lib/domain/admin-lists';
+import { exportFilters } from '@/lib/domain/export-filters';
 import { normalizeCode } from '@/lib/domain/redeem';
 
 const jar = vi.hoisted(() => ({ token: '' }));
@@ -47,10 +48,10 @@ describe('what an export records of its filters', () => {
   it('keeps the fixed choices and whether a search was used, and nothing else', () => {
     const typed = 'SPRING-ABCD-EFGH-JKLM';
     const all = { q: typed, status: typed, kind: typed, period: typed, sort: typed, tab: typed, size: typed, page: typed, other: typed };
-    expect(redeemExportFilters(redeemBatchesView(all))).toEqual({ status: 'all', kind: 'all', period: 'all', sort: 'newest', searched: true });
-    expect(redeemExportFilters(redeemBatchView(all))).toEqual({ status: 'all', searched: true });
-    expect(redeemExportFilters(redeemBatchesView({ kind: 'pack', period: '30', sort: 'oldest' }))).toEqual({ status: 'all', kind: 'pack', period: '30', sort: 'oldest', searched: false });
-    expect(redeemExportFilters(redeemBatchView({ q: '   ', status: 'used_up' }))).toEqual({ status: 'used_up', searched: false });
+    expect(exportFilters('redeem-batches', redeemBatchesView(all))).toEqual({ status: 'all', kind: 'all', period: 'all', sort: 'newest', searched: true });
+    expect(exportFilters('redeem-codes', redeemBatchView(all))).toEqual({ status: 'all', searched: true });
+    expect(exportFilters('redeem-batches', redeemBatchesView({ kind: 'pack', period: '30', sort: 'oldest' }))).toEqual({ status: 'all', kind: 'pack', period: '30', sort: 'oldest', searched: false });
+    expect(exportFilters('redeem-redemptions', redeemBatchView({ q: '   ', status: 'used_up' }))).toEqual({ status: 'used_up', searched: false });
   });
 });
 
@@ -141,7 +142,7 @@ describeWithDb('redeem code exports', () => {
   it('keep the row limit, with nothing recorded', async () => {
     const before = (await exported()).length;
     const load = vi.fn(async () => ({ items: [], total: CSV_MAX_ROWS + 1, page: 1, size: 20 }));
-    const response = await listOrCsv(new Request('http://localhost:3000/?format=csv'), { id: administratorId }, load, { name: 'redeem-batches', headers: [], row: () => [] }, { searched: true });
+    const response = await listOrCsv(new Request('http://localhost:3000/?format=csv'), { id: administratorId }, load, { name: 'redeem-batches', headers: [], row: () => [] }, redeemBatchesView({}));
     expect(response.status).toBe(413);
     expect(load).toHaveBeenCalledOnce();
     expect(await exported()).toHaveLength(before);
