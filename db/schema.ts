@@ -728,6 +728,8 @@ export const adminSession = pgTable(
       .notNull()
       .references(() => administrator.id, { onDelete: 'cascade' }),
     expiresAt: timestampTz('expires_at').notNull(),
+    /** Last activity, written at most once a minute; the session ends 30 minutes after it. */
+    lastSeenAt: timestampTz('last_seen_at').notNull().defaultNow(),
   },
   (t) => [index('admin_session_administrator_idx').on(t.administratorId)],
 );
