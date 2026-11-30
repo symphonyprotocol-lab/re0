@@ -30,6 +30,14 @@ export function canSubmitKyc(state: KycState): boolean {
   return state === 'none' || state === 'rejected' || state === 'reset';
 }
 
+/**
+ * Submissions are closed and that is what keeps this user from going on.
+ * Someone verified or already under review is not held up by it.
+ */
+export function submissionClosed(overview: { open: boolean; official: boolean; state: KycState }): boolean {
+  return !overview.open && !overview.official && canSubmitKyc(overview.state);
+}
+
 export interface KycSubmission {
   legalName: string;
   country: string;

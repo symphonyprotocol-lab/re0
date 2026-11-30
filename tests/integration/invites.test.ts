@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { and, count, eq, inArray, sql } from 'drizzle-orm';
 import { resetRewardSettings, TEST_DATABASE_URL, uniqueName } from './setup';
+import { withKycSubmissionsOpen } from '../fixtures/kyc-submissions';
 import { db, schema } from '@/lib/infra/db';
 import { INVITE_DEFAULTS } from '@/lib/constants';
 import { beginOAuth, completeOAuth, createSession, type IdentityAdapter } from '@/lib/services/auth';
@@ -50,6 +51,8 @@ function kycForm(userId: string) {
 }
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
+
+withKycSubmissionsOpen();
 const profile = (subject: string) => ({
   provider: 'github' as const,
   subject,
