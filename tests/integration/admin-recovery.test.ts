@@ -15,46 +15,11 @@ const { db, schema } = await import('@/lib/infra/db');
 const admin = await import('@/lib/services/admin');
 const recovery = await import('@/lib/services/admin-recovery');
 const command = await import('../../scripts/admin-recovery');
-const { sealCredential } = await import('@/lib/infra/crypto/credentials');
-const { base32Decode, randomTotpSecret, totpCounter } = await import('@/lib/domain/totp');
+const { randomTotpSecret } = await import('@/lib/domain/totp');
 const openRoute = await import('@/app/api/admin/auth/recover/open/route');
 const completeRoute = await import('@/app/api/admin/auth/recover/route');
 const { NextRequest } = await import('next/server');
-
-const OLD_PASSWORD = 'an old made-up password';
-const NEW_PASSWORD = 'a new made-up password';
-const NOTE = { operator: 'Test Operator', reason: 'Recovery practice with made-up accounts' };
-
-/** RFC 6238, apart from the code under test. */
-async function code(secret: string, at = new Date()): Promise<string> {
-  let counter = totpCounter(at);
-  const message = new Uint8Array(8);
-  for (let i = 7; i >= 0; i -= 1) {
-    message[i] = counter & 255;
-    counter = Math.floor(counter / 256);
-  }
-  const key = await crypto.subtle.importKey('raw', base32Decode(secret)!, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
-  const digest = new Uint8Array(await crypto.subtle.sign('HMAC', key, message));
-  const offset = digest[19]! & 15;
-  const binary = ((digest[offset]! & 127) << 24) | (digest[offset + 1]! << 16) | (digest[offset + 2]! << 8) | digest[offset + 3]!;
-  return String(binary % 1_000_000).padStart(6, '0');
-}
-
-async function account(role: 'owner' | 'administrator' = 'administrator', fields: Partial<typeof schema.administrator.$inferInsert> = {}) {
-  const secret = randomTotpSecret();
-  const [row] = await db()
-    .insert(schema.administrator)
-    .values({
-      name: 'Made-up',
-      email: `${uniqueName('recover').toLowerCase()}@example.test`,
-      role,
-      passwordHash: await admin.hashPassword(OLD_PASSWORD),
-      totpSecretCipher: await sealCredential(secret, 'totp'),
-      ...fields,
-    })
-    .returning();
-  return { ...row!, secret };
-}
+const { account, apply, code, completion, issue, NEW_PASSWORD, NOTE, OLD_PASSWORD } = await import('../fixtures/recovery');
 
 const read = async (id: string) => (await db().select().from(schema.administrator).where(eq(schema.administrator.id, id)))[0]!;
 const readRecovery = async (id: string) => (await db().select().from(schema.adminRecovery).where(eq(schema.adminRecovery.administratorId, id)))[0];
@@ -65,16 +30,6 @@ const audits = (target: string, action?: string) =>
     .from(schema.adminAudit)
     .where(and(eq(schema.adminAudit.target, target), action ? eq(schema.adminAudit.action, action) : undefined))
     .orderBy(schema.adminAudit.createdAt);
-
-async function apply(name: (typeof command.RECOVERY_COMMANDS)[number], email: string, to: string | null = null) {
-  return command.applyRecovery(db(), await command.planRecovery(db(), name, email, to), NOTE);
-}
-const issue = async (name: 'reset' | 'enable' | 'freeze', email: string) => (await apply(name, email))!.token;
-
-async function completion(token: string) {
-  const challenge = await recovery.recoveryChallenge({ token });
-  return { challenge, input: { token, password: NEW_PASSWORD, sealedSecret: challenge.sealedSecret, code: await code(challenge.secret) } };
-}
 
 const invalid = { code: 'recovery_invalid' };
 const snapshot = async (id: string) => JSON.stringify([await read(id), await readRecovery(id), await sessions(id)]);

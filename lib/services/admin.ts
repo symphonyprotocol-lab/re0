@@ -198,6 +198,20 @@ export async function openAdminSession(administratorId: string, now = new Date()
   return { token, expiresAt };
 }
 
+/**
+ * A session for an account that has just enrolled or registered, if it is
+ * still the account that did: locked while the session is added, so a
+ * recovery or freeze happens wholly before this, and refuses it, or wholly
+ * after, and ends it.
+ */
+export async function openSessionFor(account: Administrator, now = new Date()): Promise<{ token: string; expiresAt: Date }> {
+  return db().transaction(async (tx) => {
+    const [current] = await tx.select({ id: schema.administrator.id }).from(schema.administrator).where(unchanged(account)).for('share');
+    if (!current) throw new AdminInputError('stale');
+    return openAdminSession(account.id, now, tx);
+  });
+}
+
 /** The session within its lifetime, idle or not, of an administrator who is not disabled. */
 async function findAdminSession(token: string | undefined | null, now: Date) {
   if (!token) return null;
