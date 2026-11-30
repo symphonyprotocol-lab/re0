@@ -2,13 +2,13 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { postsView } from '@/lib/domain/posts-view';
+import { homeMetadata } from '@/lib/home-metadata';
 import { currentUser } from '@/lib/http/session';
 import { siteJsonLd, UNLISTED_ROBOTS } from '@/lib/seo';
 import { serverMessages } from '@/i18n/server';
 import { PostsFeed } from '@/components/posts/posts-feed';
 import { RouteLoading } from '@/components/shell/route-loading';
 import { JsonLd } from '@/components/site/json-ld';
-import { generateMetadata as homeMetadata } from '../page';
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 

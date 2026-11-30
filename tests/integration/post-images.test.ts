@@ -202,6 +202,65 @@ describeWithDb('post images', () => {
     expect(JSON.stringify(await posts.getPost(first.id))).not.toContain(author);
   });
 
+  describe('the same words, publicly and privately', () => {
+    const visibilities = async (userId: string) => (await db().select({ visibility: schema.post.visibility }).from(schema.post).where(eq(schema.post.userId, userId)).orderBy(asc(schema.post.createdAt))).map((row) => row.visibility);
+
+    it.each([['without images', 0], ['with the same images', 2]] as const)('are two posts, %s, whichever is first; sending either twice is still one', async (_what, count) => {
+      const reeId = await publicRee();
+      for (const order of [['private', 'public'], ['public', 'private']] as const) {
+        const author = await user('dup-visibility', 1_000);
+        const paths = Array.from({ length: count }, () => upload(author));
+        const question = 'Is this refund on time, asked both ways?';
+        const send = (visibility: 'public' | 'private', clientToken: string = crypto.randomUUID()) =>
+          visibility === 'public'
+            ? posts.publishPost(author, { question, lang: 'en', images: paths, clientToken })
+            : privatePosts.publishPrivatePost(author, { question, reeIds: [reeId], fees: { [reeId]: QUERY_BASE_FEE }, lang: 'en', images: paths, clientToken });
+        const ids: string[] = [];
+        for (const visibility of order) {
+          const token = crypto.randomUUID();
+          const made = await send(visibility, token);
+          if (!made.ok) throw new Error(made.error);
+          expect(made, `${order.join()}: ${visibility}`).not.toHaveProperty('duplicate');
+          ids.push(made.id);
+          /* Its answer lost and sent again, and the same words again with a new token. */
+          expect(await send(visibility, token)).toEqual({ ok: true, id: made.id, duplicate: true });
+          expect(await send(visibility)).toEqual({ ok: true, id: made.id, duplicate: true });
+        }
+        expect(new Set(ids).size).toBe(2);
+        expect(await visibilities(author)).toEqual([...order]);
+        for (const id of ids) expect(await images.imagesFor([id]).then((found) => found.get(id)?.length ?? 0)).toBe(count);
+      }
+    });
+
+    it('through MCP’s create_post too', async () => {
+      const reeId = await publicRee();
+      const author = await user('dup-mcp', 1_000);
+      const [key] = await db().insert(schema.apiKey).values({ userId: author, name: 'dup', keyDigest: crypto.randomUUID(), keyTail: 'tail', canWrite: true }).returning();
+      const { createPostTool } = await import('@/lib/services/mcp-posts');
+      const caller = { keyId: key!.id, canWrite: true, user: { id: author, lang: 'en' } } as unknown as Parameters<typeof createPostTool>[0];
+      const create = (visibility: 'public' | 'private') => createPostTool(caller, { visibility, question: 'Asked both ways through MCP?', rees: visibility === 'private' ? [reeId] : undefined } as Parameters<typeof createPostTool>[1], () => undefined);
+      const [closed, open] = [await create('private'), await create('public')];
+      expect([closed.duplicate, open.duplicate]).toEqual([false, false]);
+      expect(open.id).not.toBe(closed.id);
+      expect(await create('public')).toMatchObject({ id: open.id, duplicate: true });
+      expect(await create('private')).toMatchObject({ id: closed.id, duplicate: true });
+      expect(await visibilities(author)).toEqual(['private', 'public']);
+    });
+
+    it('转为公开 makes its one public copy, and posting the same words then is that copy', async () => {
+      const reeId = await publicRee();
+      const author = await user('dup-convert', 1_000);
+      const question = 'Turned public, then posted?';
+      const closed = await privatePosts.publishPrivatePost(author, { question, reeIds: [reeId], fees: { [reeId]: QUERY_BASE_FEE }, lang: 'en' });
+      if (!closed.ok) throw new Error(closed.error);
+      const copy = await privatePosts.convertToPublic(author, closed.id);
+      if (!copy.ok) throw new Error(copy.error);
+      expect(copy.id).not.toBe(closed.id);
+      expect(await posts.publishPost(author, { question, lang: 'en' })).toEqual({ ok: true, id: copy.id, duplicate: true });
+      expect(await visibilities(author)).toEqual(['private', 'public']);
+    });
+  });
+
   it('treats only the same uploads in the same order as the same submit', async () => {
     const author = await user('img-dedup');
     const [a, b, c] = [upload(author), upload(author), upload(author)];

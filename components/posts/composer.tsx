@@ -5,7 +5,9 @@ import { useRouter } from 'next/navigation';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { POST_DETAIL_MAX, POST_MAX_ANSWERS, POST_QUESTION_MAX, PRIVATE_POST_MAX_REES, PRIVATE_POST_SUGGESTIONS, type PostQuote, type PostView, type PrivateReeOption } from '@/lib/domain/post';
 import { QUERY_BASE_FEE } from '@/lib/constants';
+import { shouldLookUp, suggestRequest } from '@/components/ask/flow';
 import { askRefusalText, askTextProblem, privateMaxCost, privatePostBody, publicPostBody, publishedPostHref, withPrices, type AskRefusal, type Mention } from '@/components/ask/rules';
+import { isSendKey } from '@/lib/client/ime';
 import { QuoteCard } from '@/components/posts/post-card';
 import { PrivateReePicker } from '@/components/posts/ree-picker';
 import { ImageButton, ImageTray, usePostImages } from '@/components/posts/post-images';
@@ -205,7 +207,7 @@ export function PublicPostForm({ mention: initialMention = null, quote = null, a
         onChange={(event) => write(event.target.value)}
         onPaste={images.onPaste}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void publish();
+          if (isSendKey(event)) void publish();
         }}
       />
       {showDetail && (
@@ -277,6 +279,9 @@ export function PrivatePostForm({ reeIds = null, rees = null, question: initialQ
   /* Once the author removes, adds or brings their own Rees, suggestions no longer replace their list. */
   const [touched, setTouched] = useState(Boolean(rees?.length || reeIds?.length));
   const [suggesting, setSuggesting] = useState(false);
+  /* An input method is still composing a word: suggestions wait for it. */
+  const [composing, setComposing] = useState(false);
+  const askedFor = useRef('');
   const [picker, setPicker] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -304,12 +309,14 @@ export function PrivatePostForm({ reeIds = null, rees = null, question: initialQ
 
   const text = question.trim();
   useEffect(() => {
-    if (touched || !text) return;
+    if (touched || !shouldLookUp({ text, composing, done: (done) => done === askedFor.current })) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setSuggesting(true);
       try {
-        const response = await fetch('/api/posts/private/suggest', { method: 'POST', signal: controller.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q: text }) });
+        const { url, init } = suggestRequest(text);
+        const response = await fetch(url, { ...init, signal: controller.signal });
+        if (response.ok) askedFor.current = text;
         if (response.ok) setChosen(((await response.json()) as { items: PrivateReeOption[] }).items.slice(0, PRIVATE_POST_SUGGESTIONS));
       } catch {
         /* aborted by newer text, or offline: the list stays as it was */
@@ -321,7 +328,7 @@ export function PrivatePostForm({ reeIds = null, rees = null, question: initialQ
       clearTimeout(timer);
       controller.abort();
     };
-  }, [text, touched]);
+  }, [text, touched, composing]);
 
   const total = privateMaxCost(chosen);
   const full = chosen.length >= PRIVATE_POST_MAX_REES;
@@ -389,8 +396,10 @@ export function PrivatePostForm({ reeIds = null, rees = null, question: initialQ
           onQuestionChange?.(event.target.value);
         }}
         onPaste={images.onPaste}
+        onCompositionStart={() => setComposing(true)}
+        onCompositionEnd={() => setComposing(false)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void send();
+          if (isSendKey(event)) void send();
         }}
       />
       {showDetail && (

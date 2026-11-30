@@ -181,6 +181,14 @@
   color: var(--color-re-muted);
 }
 
+.ask-quote-retry {
+  min-height: 24px;
+  font-weight: 900;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
 .ask-images {
   display: grid;
   gap: 8px;
@@ -270,6 +278,7 @@
 }
 @media (pointer: coarse) {
   .ask-more,
+  .ask-quote-retry,
   .ask-picker-list button {
     min-height: 44px;
   }

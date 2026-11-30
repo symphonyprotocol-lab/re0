@@ -152,3 +152,16 @@ export interface HomeMatches {
 }
 
 export const HOME_MATCHES = 3;
+
+/** Previews a minute per address and per account, at most. Provisional. */
+export const PREVIEW_PER_MINUTE = 10;
+
+/**
+ * How many of a minute's searches may be previews: at most
+ * `PREVIEW_PER_MINUTE`, and never more than a third of the search limit
+ * itself (`shared`, the console's when it sets one), so typing cannot use
+ * up what pressing 发送 needs. 0: no previews.
+ */
+export function previewLimit(shared: number): number {
+  return Math.max(0, Math.min(PREVIEW_PER_MINUTE, Math.floor(shared / 3)));
+}

@@ -7,8 +7,9 @@ import { POST_DETAIL_MAX, POST_QUESTION_MAX, PRIVATE_POST_MAX_REES, type Private
 
 /*
  * What asking means, apart from how it looks: the addresses, what is sent,
- * what a refusal says, and the draft kept in this tab. Shared by the new ask
- * box (ask-box.tsx) and the old forms (components/posts/composer.tsx).
+ * and what a refusal says. Shared by the new ask box (ask-box.tsx, with
+ * flow.ts) and the old forms (components/posts/composer.tsx). What is typed
+ * and not sent is drafts.ts.
  * Nothing here decides anything: every limit, price and permission is the
  * server's, and is checked again there.
  */
@@ -30,11 +31,17 @@ export interface Mention {
  * older one -- so closing first and then pushing `/p/<id>` lands back where
  * the user was (review round 2, B1). Instead `leave` marks the exit and
  * navigates; the new address closes the window, and the `close` that
- * follows is swallowed once.
+ * follows is swallowed once. A send can also succeed after its window was
+ * closed by hand: then no `close` follows, so opening the window again
+ * (`opened`) starts afresh.
  */
 export function composerExit() {
   let leaving = false;
   return {
+    /** The window is opening. */
+    opened() {
+      leaving = false;
+    },
     leave(navigate: () => void) {
       leaving = true;
       navigate();
@@ -54,7 +61,7 @@ export function composerExit() {
  * The current page's address with the post window opened on it: every
  * parameter the page has is kept (`/explore?q=…`), so closing the window
  * returns to exactly that page (review round 2, S7). Never the question:
- * that stays in this tab (`keepAskDraft`).
+ * that stays in this tab (drafts.ts).
  */
 export function composeHref(pathname: string, current: URLSearchParams | string, extra: Record<string, string> = {}): string {
   const next = new URLSearchParams(typeof current === 'string' ? current : current.toString());
@@ -154,63 +161,5 @@ export function askRefusalText(t: Messages, locale: Locale, body: AskRefusal): s
       return c.imageUnsupported;
     default:
       return c.failed;
-  }
-}
-
-/** Enter with Cmd or Ctrl sends -- never the Enter that only picks a word from an input method. */
-export function sendsWith(event: { key: string; metaKey: boolean; ctrlKey: boolean; nativeEvent: { isComposing?: boolean } }): boolean {
-  return event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing;
-}
-
-/* ---- The draft ---- */
-
-/**
- * What someone has typed but not sent, and who it is for. It waits in this
- * tab's session storage, across signing in and from 首页's box to the post
- * window, and never in an address: addresses end up in the browser's
- * history, in server logs and in links people share. It is put back, never
- * sent: sending always takes a press.
- */
-export interface AskDraft {
-  text: string;
-  visibility: AskVisibility;
-}
-
-const DRAFT_PREFIX = 're0.ask';
-/** 首页's box and the post window opened from it. */
-export const HOME_DRAFT = `${DRAFT_PREFIX}:home`;
-
-/** A Ree's box, by its slug: its share page and its Ree page share it. */
-export function askDraftKey(slug: string): string {
-  return `${DRAFT_PREFIX}.${slug}`;
-}
-
-export function readAskDraft(key: string): AskDraft | null {
-  try {
-    const raw = window.sessionStorage.getItem(key);
-    if (!raw) return null;
-    const value = JSON.parse(raw) as Partial<AskDraft>;
-    return { text: typeof value.text === 'string' ? value.text.slice(0, POST_QUESTION_MAX + 50) : '', visibility: value.visibility === 'private' ? 'private' : 'public' };
-  } catch {
-    return null;
-  }
-}
-
-/** Keeps the draft, or drops it: null, or nothing in it worth keeping. */
-export function keepAskDraft(key: string, draft: AskDraft | null): void {
-  try {
-    if (draft && (draft.text.trim() || draft.visibility === 'private')) window.sessionStorage.setItem(key, JSON.stringify(draft));
-    else window.sessionStorage.removeItem(key);
-  } catch {
-    /* Storage blocked (a private window): the draft just is not kept. */
-  }
-}
-
-/** Signing out: nothing typed is left in the tab for whoever signs in next. */
-export function forgetAskDrafts(): void {
-  try {
-    for (const key of Object.keys(window.sessionStorage)) if (key.startsWith(DRAFT_PREFIX)) window.sessionStorage.removeItem(key);
-  } catch {
-    /* As above: there was nothing to keep it in. */
   }
 }

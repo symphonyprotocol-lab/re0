@@ -1,13 +1,12 @@
 /**
  * The ask box (components/ask): what a public and a private question send,
- * what a refusal says, the draft that waits in the tab, and what the box
- * shows for each. The limits, prices and permissions are the server's
+ * what a refusal says, and what the box shows for each. What happens in
+ * what order is ask-flow.test.ts and ask-drafts.test.ts. The limits, prices and permissions are the server's
  * (tests/integration/posts.test.ts, private-posts.test.ts).
  */
-import { readdirSync, readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n/client';
 import { messages } from '@/i18n';
 import { POST_DETAIL_MAX, POST_QUESTION_MAX, type PrivateReeOption } from '@/lib/domain/post';
@@ -17,12 +16,11 @@ vi.mock('next/navigation', () => ({ usePathname: () => '/zh', useRouter: () => (
 
 const rules = await import('@/components/ask/rules');
 const { AskBox } = await import('@/components/ask/ask-box');
-const { askDraftKey: oldDraftKey } = await import('@/components/posts/ree-ask');
 
 const t = messages('zh');
 const c = t.posts.composer;
 const option = (n: number, price: number): PrivateReeOption => ({ reeId: `ree-${n}`, reeSlug: `s-${n}`, reeName: `解答者 ${n}`, reeAvatar: null, reeColor: 'default', price, paid: price > 20, similarity: null });
-const render = (props: AskBoxProps) => renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t, children: createElement(AskBox, props) }));
+const render = (props: Omit<AskBoxProps, 'owner'>) => renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t, children: createElement(AskBox, { owner: props.loginHref ? null : 'me', ...props }) }));
 const ree = (takesPosts = true) => ({ id: 'ree-1', name: '解答者 1', option: option(1, 30), takesPosts });
 
 describe('what is sent', () => {
@@ -69,69 +67,12 @@ describe('what it says', () => {
     expect(said.join()).not.toMatch(/\{\w+\}/);
     expect(say('something_new')).toBe(c.failed);
   });
-
-  it('sends with Cmd or Ctrl+Enter, never the Enter that picks a word from an input method', () => {
-    const key = (over = {}, isComposing = false) => rules.sendsWith({ key: 'Enter', metaKey: false, ctrlKey: false, ...over, nativeEvent: { isComposing } });
-    expect([key({ metaKey: true }), key({ ctrlKey: true }), key(), key({ ctrlKey: true, key: 'a' }), key({ ctrlKey: true }, true)]).toEqual([true, true, false, false, false]);
-  });
 });
 
-describe('the draft', () => {
-  const store = new Map<string, string>();
-  beforeEach(() => {
-    store.clear();
-    const sessionStorage = new Proxy({ getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value), removeItem: (key: string) => void store.delete(key) }, { ownKeys: () => [...store.keys()], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) });
-    vi.stubGlobal('window', { sessionStorage });
-  });
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('is put back as it was, cut to what the box takes, and dropped when there is nothing in it', () => {
-    rules.keepAskDraft(rules.HOME_DRAFT, { text: '没发出去的问题', visibility: 'private' });
-    expect(rules.readAskDraft(rules.HOME_DRAFT)).toEqual({ text: '没发出去的问题', visibility: 'private' });
-    rules.keepAskDraft(rules.HOME_DRAFT, { text: ' ', visibility: 'public' });
-    expect(store.size).toBe(0);
-    store.set(rules.HOME_DRAFT, JSON.stringify({ text: 'x'.repeat(9_999), visibility: 'nobody' }));
-    expect(rules.readAskDraft(rules.HOME_DRAFT)).toEqual({ text: 'x'.repeat(POST_QUESTION_MAX + 50), visibility: 'public' });
-    store.set(rules.HOME_DRAFT, 'not json');
-    expect(rules.readAskDraft(rules.HOME_DRAFT)).toBeNull();
-  });
-
-  it('is the old boxes’ own for a Ree, so it lasts as each page changes over, and can never be 首页’s', () => {
-    expect(rules.askDraftKey('tides')).toBe(oldDraftKey('tides'));
-    expect(rules.askDraftKey('home')).not.toBe(rules.HOME_DRAFT);
-  });
-
-  it('is gone after signing out, with nothing else in the tab touched', () => {
-    rules.keepAskDraft(rules.HOME_DRAFT, { text: 'a', visibility: 'public' });
-    rules.keepAskDraft(rules.askDraftKey('tides'), { text: 'b', visibility: 'private' });
-    store.set('re0-locale-reload', 'kept');
-    rules.forgetAskDrafts();
-    expect([...store.keys()]).toEqual(['re0-locale-reload']);
-  });
-
-  it('does without storage that is blocked', () => {
-    vi.stubGlobal('window', { get sessionStorage() { throw new Error('blocked'); } });
-    rules.keepAskDraft(rules.HOME_DRAFT, { text: 'a', visibility: 'public' });
-    expect(rules.readAskDraft(rules.HOME_DRAFT)).toBeNull();
-    expect(() => rules.forgetAskDrafts()).not.toThrow();
-  });
-});
-
-describe('a question and addresses', () => {
-  it('opening the post window adds only that to the address', () => {
+describe('the post window’s address', () => {
+  it('adds only that to the page’s own', () => {
     expect(rules.composeHref('/zh', '', { compose: 'private' })).toBe('/zh?compose=private');
     expect(rules.composeHref('/zh/explore', 'category=life', { compose: 'public' })).toBe('/zh/explore?category=life&compose=public');
-  });
-
-  it('a question is only ever sent in a body', () => {
-    for (const dir of ['components/ask', 'components/home']) {
-      for (const file of readdirSync(new URL(`../../${dir}`, import.meta.url)).filter((name) => name.endsWith('.tsx'))) {
-        const source = readFileSync(new URL(`../../${dir}/${file}`, import.meta.url), 'utf8');
-        /* The Ree picker's `q` is a Ree's name, not the question. */
-        for (const [call] of source.matchAll(/fetch\(`[^`]*`/g)) expect(call, file).not.toMatch(/\{\s*q: (text|question)|encodeURIComponent/);
-        expect(source, file).not.toMatch(/ask: (text|question)|[?&]ask=\$/);
-      }
-    }
   });
 });
 

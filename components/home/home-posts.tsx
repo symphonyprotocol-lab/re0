@@ -61,7 +61,8 @@ export function HomePosts({ t, wall, posts, rees, waiting }: {
         </form>
       </div>
       <LinkTabs
-        label={t.posts.tabs.label}
+        toTop
+      label={t.posts.tabs.label}
         items={[...FEED_TABS, 'channels' as const].map((tab) => ({ href: `/?tab=${tab}`, label: t.posts.tabs[tab], current: false, count: tab === 'unanswered' && waiting > 0 ? waiting : undefined }))}
       />
       <div className="front-qas">

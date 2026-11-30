@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { HomeCounts, WallItem } from '@/lib/domain/home';
+import type { AskOwner } from '@/components/ask/drafts';
 import { BubbleWall } from '@/components/home/wall';
 import { HomeAsk } from '@/components/home/home-ask';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
@@ -65,7 +66,7 @@ function Counts({ counts }: { counts: HomeCounts }) {
  * questions to start from, over the bubble wall. `counts` is null when they
  * could not be read; then they are left out.
  */
-export function HomeHero({ counts, wall, samples, signedIn }: { counts: HomeCounts | null; wall: WallItem[]; samples: string[]; signedIn: boolean }) {
+export function HomeHero({ counts, wall, samples, owner }: { counts: HomeCounts | null; wall: WallItem[]; samples: string[]; owner: AskOwner }) {
   const { t, locale } = useI18n();
   const h = t.home;
   const [paused, setPaused] = useState(false);
@@ -79,7 +80,7 @@ export function HomeHero({ counts, wall, samples, signedIn }: { counts: HomeCoun
           <em>{h.ledeEm}</em>
           {h.ledeEnd}
         </h1>
-        <HomeAsk samples={samples} signedIn={signedIn} paused={paused} />
+        <HomeAsk samples={samples} owner={owner} paused={paused} />
       </div>
       <div className="front-foot">
         {/* Nothing moves under reduced motion, so there is nothing to pause (home.css). */}

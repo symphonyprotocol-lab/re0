@@ -26,6 +26,7 @@ export const zh = {
     signOut: '退出登录',
   },
   footer: { label: '页脚', privacy: '隐私', terms: '条款' },
+  quoteFailed: '没能载入引用的内容。你可以重试，也可以直接发布，发布时会再检查。',
   pages: '翻页',
   pageOf: '{page} / {pages}',
 };
@@ -55,6 +56,7 @@ export const en: Shape<typeof zh> = {
     signOut: 'Sign out',
   },
   footer: { label: 'Footer', privacy: 'Privacy', terms: 'Terms' },
+  quoteFailed: 'What you are quoting could not be loaded. Try again, or post anyway: it is checked when you post.',
   pages: 'Pages',
   pageOf: '{page} / {pages}',
 };

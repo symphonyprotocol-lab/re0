@@ -4,6 +4,7 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState }
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { AI_ANSWER_FEE, FOLLOWUP_MAX_MENTIONS, POST_QUESTION_MAX, PRIVATE_POST_MAX_REES, type FollowupCandidate, type PrivateReeOption } from '@/lib/domain/post';
 import { QUERY_BASE_FEE } from '@/lib/constants';
+import { isImeKey, isSendKey } from '@/lib/client/ime';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
 import { Icon } from '@/components/ui/icons';
@@ -232,6 +233,8 @@ export const FollowupComposer = forwardRef<FollowupComposerHandle, { postId: str
             } else if (picker) setPicker(false);
           }}
           onKeyDown={(event) => {
+            /* The Enter that ends a word neither picks a Ree nor sends. */
+            if (isImeKey(event)) return;
             if (picker && open.length) {
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault();
@@ -245,7 +248,7 @@ export const FollowupComposer = forwardRef<FollowupComposerHandle, { postId: str
               }
               if (event.key === 'Escape') return setPicker(false);
             }
-            if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+            if (isSendKey(event)) {
               event.preventDefault();
               void send();
             }

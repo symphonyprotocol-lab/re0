@@ -17,7 +17,7 @@ export async function WorkspaceFrame({ user, children }: { user: SessionUser; ch
   ]);
   return (
     <SiteFrame
-      user={{ name: user.name, avatar: user.avatarBlob, balance: billing.balance, welcome: billing.welcome, debt: billing.debt, plan: billing.plan, reeCount: count, unreadNotices: unread, activities }}
+      user={{ id: user.id, name: user.name, avatar: user.avatarBlob, balance: billing.balance, welcome: billing.welcome, debt: billing.debt, plan: billing.plan, reeCount: count, unreadNotices: unread, activities }}
     >
       {children}
     </SiteFrame>

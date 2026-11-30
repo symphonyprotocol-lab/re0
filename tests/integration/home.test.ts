@@ -6,7 +6,7 @@
  * preview under the box takes the question in a body, under the search
  * limits.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
 import { freezeDateAtWindowStart, pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
@@ -18,7 +18,9 @@ vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined })
 
 const { db, schema } = await import('@/lib/infra/db');
 const home = await import('@/lib/services/home');
-const { HOME_COUNTS_TTL_MS } = await import('@/lib/domain/home');
+const { HOME_COUNTS_TTL_MS, PREVIEW_PER_MINUTE } = await import('@/lib/domain/home');
+const exploreService = await import('@/lib/services/explore');
+const { forgetRateLimitSettings } = await import('@/lib/services/rate-limit-settings');
 const { allowSearch } = await import('@/lib/services/explore');
 const { EXPLORE_RATE_LIMIT } = await import('@/lib/constants');
 const { forgetModelCache } = await import('@/lib/infra/ai/models');
@@ -209,15 +211,65 @@ describeWithDb('首页', () => {
       expect(body.total).toBeGreaterThanOrEqual(body.items.length);
     });
 
-    it('counts against the search limit', async () => {
-      freezeDateAtWindowStart();
-      try {
-        for (let n = 0; n < EXPLORE_RATE_LIMIT.perIp; n += 1) await allowSearch({ ip: '203.0.113.77', userId: null });
-        const blocked = await ask({ q: 'When is the next high water?' }, { 'x-forwarded-for': '203.0.113.77' });
-        expect(blocked.status).toBe(429);
-      } finally {
+    describe('limits', () => {
+      const ip = () => `198.51.100.${Math.floor(Math.random() * 250)}:${uniqueName('ip')}`;
+      const hits = async (key: string) => (await db().select({ hits: schema.rateBucket.hits }).from(schema.rateBucket).where(eq(schema.rateBucket.key, key)))[0]?.hits ?? 0;
+      beforeEach(() => {
+        freezeDateAtWindowStart();
+      });
+      afterEach(async () => {
         vi.useRealTimers();
-      }
+        await db().delete(schema.limitCeilingSetting).where(eq(schema.limitCeilingSetting.key, 'exploreQuestions'));
+        forgetRateLimitSettings();
+      });
+      const override = async (value: number) => {
+        await db().insert(schema.limitCeilingSetting).values({ key: 'exploreQuestions', value }).onConflictDoUpdate({ target: schema.limitCeilingSetting.key, set: { value } });
+        forgetRateLimitSettings();
+      };
+
+      it('previews have their own, checked first: past it nothing is searched and the search limit is untouched', async () => {
+        const from = ip();
+        const searched = vi.spyOn(exploreService, 'explore');
+        for (let n = 0; n < PREVIEW_PER_MINUTE; n += 1) expect((await ask({ q: `tide ${n}` }, { 'x-forwarded-for': from })).status).toBe(200);
+        /* Each one counted as a search too. */
+        expect(await hits(`explore:ip:${from}`)).toBe(PREVIEW_PER_MINUTE);
+        for (let n = 0; n < 5; n += 1) {
+          const refused = await ask({ q: 'one more' }, { 'x-forwarded-for': from });
+          expect([refused.status, await refused.json()]).toEqual([429, { error: 'preview_limited' }]);
+        }
+        expect(await hits(`explore:ip:${from}`)).toBe(PREVIEW_PER_MINUTE);
+        expect(searched).toHaveBeenCalledTimes(PREVIEW_PER_MINUTE);
+        searched.mockRestore();
+        /* The rest of the minute's searches are still there, and no more than before. */
+        for (let n = PREVIEW_PER_MINUTE; n < EXPLORE_RATE_LIMIT.perIp; n += 1) expect(await allowSearch({ ip: from, userId: null })).toBe(true);
+        expect(await allowSearch({ ip: from, userId: null })).toBe(false);
+      });
+
+      it('an allowed preview is still refused once the searches are used up', async () => {
+        const from = ip();
+        for (let n = 0; n < EXPLORE_RATE_LIMIT.perIp; n += 1) await allowSearch({ ip: from, userId: null });
+        const refused = await ask({ q: 'When is the next high water?' }, { 'x-forwarded-for': from });
+        expect([refused.status, await refused.json()]).toEqual([429, { error: 'rate_limited' }]);
+      });
+
+      it('count per address and per account, and one that is full leaves the other alone', async () => {
+        const [shared, account] = [ip(), await user()];
+        for (let n = 0; n < PREVIEW_PER_MINUTE; n += 1) expect(await home.allowPreview({ ip: ip(), userId: account })).toBe('ok');
+        expect(await home.allowPreview({ ip: shared, userId: account })).toBe('preview_limited');
+        for (let n = 0; n < PREVIEW_PER_MINUTE; n += 1) expect(await home.allowPreview({ ip: shared, userId: null })).toBe('ok');
+        expect(await home.allowPreview({ ip: shared, userId: await user() })).toBe('preview_limited');
+      });
+
+      it('follow the console’s search limit: a third of a lower one, none of a tiny one, never more than before of a higher one', async () => {
+        for (const [set, previews] of [[12, 4], [2, 0], [600, PREVIEW_PER_MINUTE]] as const) {
+          await override(set);
+          const from = ip();
+          const outcomes = [];
+          for (let n = 0; n <= previews; n += 1) outcomes.push(await home.allowPreview({ ip: from, userId: null }));
+          expect(outcomes, String(set)).toEqual([...Array<string>(previews).fill('ok'), 'preview_limited']);
+          expect(await hits(`explore:ip:${from}`)).toBe(previews);
+        }
+      });
     });
   });
 });

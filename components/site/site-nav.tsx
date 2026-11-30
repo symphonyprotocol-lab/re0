@@ -2,7 +2,7 @@
 
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Suspense } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { stripLocale } from '@/i18n/paths';
 
 interface NavLink {
@@ -35,29 +35,41 @@ export function SiteNav({ links, label }: { links: NavLink[]; label: string }) {
   );
 }
 
-function ReturningSignIn({ label, className }: { label: string; className: string }) {
+interface SignInLinkProps {
+  label: string;
+  className?: string;
+  /** In a menu: `menuitem`. */
+  role?: string;
+  /** Before the label. */
+  icon?: ReactNode;
+}
+
+function ReturningSignIn({ label, className, role, icon }: SignInLinkProps) {
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const here = pathname + (search ? `?${search}` : '');
   const href = stripLocale(pathname) === '/' ? '/login' : `/login?returnTo=${encodeURIComponent(here)}`;
   return (
-    <Link rel="nofollow" href={href} className={className}>
-      {label}
+    <Link rel="nofollow" href={href} role={role} className={className}>
+      {icon}
+      {icon ? <span>{label}</span> : label}
     </Link>
   );
 }
 
 /** 登录 that comes back to this page, query included (prototype public-dot.js: "登录回跳也保留此上下文"). */
-export function SignInLink({ label, className = 'btn-secondary' }: { label: string; className?: string }) {
+export function SignInLink({ className = 'btn-secondary', ...rest }: SignInLinkProps) {
+  const { label, role, icon } = rest;
   return (
     <Suspense
       fallback={
-        <Link rel="nofollow" href="/login" className={className}>
-          {label}
+        <Link rel="nofollow" href="/login" role={role} className={className}>
+          {icon}
+          {icon ? <span>{label}</span> : label}
         </Link>
       }
     >
-      <ReturningSignIn label={label} className={className} />
+      <ReturningSignIn {...rest} className={className} />
     </Suspense>
   );
 }

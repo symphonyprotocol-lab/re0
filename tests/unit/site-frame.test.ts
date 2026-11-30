@@ -12,10 +12,11 @@ import { I18nProvider } from '@/i18n/client';
 import { messages } from '@/i18n';
 
 let pathname = '/settings';
+let search = '';
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => undefined, replace: () => undefined, back: () => undefined, refresh: () => undefined, prefetch: () => undefined }),
   usePathname: () => pathname,
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(search),
 }));
 
 const { SiteFrame, currentPlace } = await import('@/components/shell/site-frame');
@@ -24,7 +25,7 @@ const { Topbar } = await import('@/components/shell/topbar');
 const { FeedColumns } = await import('@/components/shell/feed-columns');
 
 const plan = { active: false, cancelAtPeriodEnd: false, warn: false, used: 0, allowance: 0, remaining: 0, percent: 0 };
-const user = { name: 'Sample user', avatar: null, balance: 1_250, welcome: 0, debt: 0, plan: plan as never, reeCount: 3, unreadNotices: 0, activities: { visible: true, dot: false } };
+const user = { id: 'user-1', name: 'Sample user', avatar: null, balance: 1_250, welcome: 0, debt: 0, plan: plan as never, reeCount: 3, unreadNotices: 0, activities: { visible: true, dot: false } };
 type Frame = Parameters<typeof SiteFrame>[0];
 const render = (locale: 'zh' | 'en', children: ReturnType<typeof createElement>) => renderToStaticMarkup(createElement(I18nProvider, { locale, t: messages(locale), children }));
 const signedIn = (locale: 'zh' | 'en', over: Partial<NonNullable<Frame['user']>> = {}, children: Frame['children'] = null) => render(locale, createElement(SiteFrame, { user: { ...user, ...over }, children }));
@@ -33,6 +34,7 @@ const languages = (html: string) => html.match(/class="site-language"/g) ?? [];
 
 afterEach(() => {
   pathname = '/settings';
+  search = '';
 });
 
 describe('signed in', () => {
@@ -68,6 +70,22 @@ describe('a visitor', () => {
     expect(links(html)).toEqual(expect.arrayContaining(['/en', '/en/explore', '/en/pricing', '/en/about', '/en/legal/privacy', '/en/legal/terms', '/login?returnTo=%2Fen%2Fr%2Fsome-ree']));
     expect(html).not.toContain('/api/auth/logout');
     expect(html).not.toContain('href="/rees"');
+  });
+});
+
+describe('登录 in a visitor’s phone menu', () => {
+  it('comes back to this page in its language, query and all, and is a menu item search engines do not follow', () => {
+    pathname = '/en/c/travel';
+    search = 'sort=new&q=tide tables';
+    const html = render('en', createElement(VisitorShell, { children: null }));
+    const link = /<a [^>]*site-menu-login[^>]*>/.exec(html)![0];
+    expect(link).toContain(`href="/login?returnTo=${encodeURIComponent('/en/c/travel?sort=new&q=tide+tables')}"`);
+    expect(link).toContain('rel="nofollow"');
+    expect(link).toContain('role="menuitem"');
+    expect(html.slice(html.indexOf(link))).toMatch(/^<a [^>]*><svg[\s\S]*?<span>Log in<\/span>/);
+    /* The same place as the header's two. */
+    expect(links(html).filter((href) => href.startsWith('/login'))).toHaveLength(3);
+    expect(new Set(links(html).filter((href) => href.startsWith('/login'))).size).toBe(1);
   });
 });
 

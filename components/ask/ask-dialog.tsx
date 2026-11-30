@@ -5,7 +5,8 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { PRIVATE_POST_MAX_REES } from '@/lib/domain/post';
 import { loadAskBox, takeAskOpener } from '@/components/ask/compose-link';
-import { composerExit, HOME_DRAFT } from '@/components/ask/rules';
+import { HOME_DRAFT, type AskOwner } from '@/components/ask/drafts';
+import { composerExit } from '@/components/ask/rules';
 import { useI18n } from '@/i18n/client';
 import { Icon } from '@/components/ui/icons';
 import { IconButton, SkeletonCard } from '@/components/ui/kit/parts';
@@ -23,13 +24,14 @@ const PARAMS = ['compose', 'ree', 'name', 'quote', 'qa', 'rees', 'ask'] as const
  * it was. `&ree=<id>&name=` names a Ree (发帖问它), `&quote=<post>&qa=`
  * quotes a post or an answer, `&rees=<id>,<id>` chooses a private question's
  * Rees. With none of them it is the same question as 首页's box: what was
- * typed there is here, and stays for next time.
+ * typed there is here, and stays for next time. A draft saved as private
+ * opens as private even with `compose=public` (`windowVisibility`).
  *
  * `&ask=<text>` fills in the question. Only links that already carried it
  * use it (一起问, an AI answer's 换个说法再问); new ones keep the question
- * in this tab instead (`keepAskDraft`).
+ * in this tab instead (drafts.ts).
  */
-function AskDialogInner() {
+function AskDialogInner({ owner }: { owner: AskOwner }) {
   const { t } = useI18n();
   const c = t.posts.composer;
   const params = useSearchParams();
@@ -60,10 +62,11 @@ function AskDialogInner() {
        * straight there keeps the keyboard a tap raised (`openingAsk`).
        */
       element.querySelector('textarea')?.setAttribute('autofocus', '');
+      exit.opened();
       element.showModal();
     }
     if (!open && element.open) element.close();
-  }, [open]);
+  }, [open, exit]);
 
   function close() {
     const next = new URLSearchParams(params.toString());
@@ -102,6 +105,7 @@ function AskDialogInner() {
           <div className="ui-dialog-body">
             <AskBox
               key={[compose, mentionId, quotePostId, quoteAnswerId, rees, ask].join(':')}
+              owner={owner}
               visibility={compose}
               mention={mention}
               quote={quote}
@@ -118,10 +122,11 @@ function AskDialogInner() {
   );
 }
 
-export function AskDialog() {
+/** `owner`: the signed-in account, whose drafts these are. */
+export function AskDialog({ owner }: { owner: AskOwner }) {
   return (
     <Suspense fallback={null}>
-      <AskDialogInner />
+      <AskDialogInner owner={owner} />
     </Suspense>
   );
 }

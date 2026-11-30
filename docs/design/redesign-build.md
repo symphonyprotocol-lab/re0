@@ -21,7 +21,7 @@
 | --- | --- |
 | 样式变量（唯一的来源） | `app/globals.css` 的第二个 `@theme static` |
 | 共用组件 | `components/ui/kit/`：`parts.tsx`（没有状态，服务端组件也能用）、`dialog.tsx`、`menu.tsx`、`choices.tsx`；样式在 `kit.css` |
-| 提问框 | `components/ask/`：`ask-box.tsx`、`ask-dialog.tsx`（发帖窗口）、`compose-link.tsx`、`rules.ts`（发什么、怎么提示、草稿） |
+| 提问框 | `components/ask/`：`ask-box.tsx`、`ask-dialog.tsx`（发帖窗口）、`compose-link.tsx`、`rules.ts`（网址、发送内容和提示）、`flow.ts`（发送、引用和查找的每一步）、`drafts.ts`（草稿）；输入法判断在 `lib/client/ime.ts` |
 | 站点框架 | `components/shell/site-frame.tsx` 和 `site-frame.css` |
 | 首页和气泡墙 | `components/home/`；数据在 `lib/services/home.ts`，规则在 `lib/domain/home.ts` |
 | 页面自己的组件和样式 | `components/<页面>/`，一个 CSS 文件，类名用同一个前缀 |
@@ -60,19 +60,20 @@ import { UI_ROOT } from '@/components/ui/kit/root';
 | 按钮 | `Button`、`IconButton`；像按钮的链接用 `buttonClass('primary')`。一屏只放一个主按钮 |
 | 链接 | `WorkspaceLink` 加 `ui-link`。它会处理语言网址和预取，不要直接用 `next/link` |
 | 表单 | `Field`（标签、提示、错误）、`Input`、`Textarea`、`Select`、`Checkbox`、`Switch`（立刻生效的开关） |
-| 切换 | `LinkTabs`（每个标签是一个网址，能被抓取）、`Tabs`（页面内切换）、`Segmented`（二选一）；筛选用 `ui-chip` 加 `aria-pressed` |
+| 切换 | `LinkTabs`（每个标签是一个网址，能被抓取；打开另一个页面时加 `toTop`，从页面顶部开始）、`Tabs`（页面内切换）、`Segmented`（二选一）；筛选用 `ui-chip` 加 `aria-pressed` |
 | 展示 | `Badge`、`Card`、`Note`（`.note`）。`Note` 只有在内容是刚出现的时候才加 `role` |
 | 弹窗、菜单 | `Dialog`、`ConfirmDialog`、`Menu`。键盘操作和焦点已经处理好。`Dialog` 自带 `UI_ROOT`，旧页面也能打开它 |
 | 提示 | `useToast()`。在框架里自动是新样式，在后台和登录页还是旧样式 |
 | 翻页和状态 | `Pagination`、`Loading`、`SkeletonCard`、`StateCard`（空状态和加载失败，`actions` 里一定要给下一步） |
 | Ree 和问答 | `ReeMarkAvatar`、`QuestionBubble`、`AnswerBubble`、`Citation`。长回答或者有标题、列表的，用文章排版 |
 
-Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：主人选过颜色就用选的，没选过就按 id 固定取一个，所以要把 `ree.color` 传给头像。默认封面（`components/rees/default-cover.tsx`，由视频下线的 PR 加入）现在用的是另一套颜色和取字规则，什么时候统一、以哪套为准，等用户确认。
+Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：主人选过颜色就用选的，没选过就按 id 固定取一个，所以要把 `ree.color` 传给头像。默认封面（`components/rees/default-cover.tsx`，由视频下线的 PR 加入）现在用的是另一套颜色和取字规则，已定：封面也改用 `ree-mark.ts`，等 #289 和 #291 都合并后单独改。
 
 ### 加载速度和布局跳动
 
 - 首屏需要的内容放在第一次响应里，只把下面的部分放进 `Suspense`。首页的写法见 `app/(product)/page.tsx`。
 - 加载状态要和加载完的页面一样宽：整页都要等数据的新页面，`fallback` 的最外层也要有 `ui-page`。
+- 两个页面共用的 metadata 放在单独的文件里，不引入任何界面代码（例如 `lib/home-metadata.ts`）。从另一个页面文件引入，会把它的代码和样式也带进来。
 - 不要在新页面里引入旧组件。服务端组件用 `next/dynamic` 拆不开，它的代码和样式仍然会一起加载。
 - 提问框在要打开时才加载。新加的入口用 `openingAsk` 和 `preloadsAskBox`（`compose-link.tsx`），这样点击时通常已经加载好。
 - `npm run build` 列出的 First Load JS 不含布局里的代码，不能用来比较前后大小。要看浏览器实际下载了多少。
@@ -87,6 +88,7 @@ Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：�
 
 ```tsx
 <AskBox
+  owner={user?.id ?? null}
   ree={{ id, name, option, takesPosts }}
   draftKey={askDraftKey(slug)}
   loginHref={signedIn ? null : loginHref}
@@ -95,9 +97,16 @@ Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：�
 ```
 
 - 公开和私密是同一个表单，切换时保留问题、补充说明和图片。匿名、提到的 Ree 和引用只用于公开提问，私密提问既不显示也不发送。
-- 草稿放在这个标签页的 `sessionStorage` 里。登录回来后放回框里，**不会自动发送**；退出登录时清掉。Ree 的草稿和旧提问框用同一个 key，换页面时不会丢。
+- 公开和私密各有自己的发送令牌（`tokenFor`）。响应丢失后再发同样的内容，会打开原来那一条；切到另一种再切回来也一样。内容变了或发送成功后，只换这一种的令牌。
+- 草稿放在这个标签页的 `sessionStorage` 里，登录回来后放回框里，**不会自动发送**。读写都要用 `drafts.ts`，不要直接碰 `sessionStorage`：
+  - 草稿会记下归属：账号 id；访客是 `null`。不存名字和邮箱。登录后能看到自己的草稿，或登录前写的草稿（随后归到自己的账号）。别的账号的草稿会删掉，不显示；访客看不到账号的草稿，原账号登录回来后还在。没有归属的旧草稿直接丢掉。
+  - 换账号时，提问框会重新创建，原来的文字不会留在页面上。
+  - 存成私密的首页草稿，从哪里打开都还是私密；只有点首页的「公开问」、在窗口里切到公开，或清空文字，才会变。从「私下问」打开时，一定是私密。
+  - 旧的 Ree 提问框也用同一套，换页面时草稿不会丢。退出登录时全部清掉。
+- 引用确实找不到或不可见时，不能发布。网络、限流或服务器出错时，保留文字，可以重试，也可以直接发布，由服务端检查。
+- 按 Enter 或 Cmd/Ctrl+Enter 发送前，要先用 `isEnterKey` 或 `isSendKey` 判断，这样输入法确认用的 Enter 不会触发发送。推荐 Ree 和首页预览会等输入法输完字再查，同样的文字不会马上重复查。
 - 同一页的示例问题用 `prefillAsk(draftKey, text)` 填进去。
-- **问题不放进网址。** 找推荐的 Ree、预览和发送都放在请求正文里。唯一的例外是 v45 定的搜索：首页按回车或点「发送」，打开 `/explore?q=…`。公开问、私下问和登录都不走这个链接。`?ask=` 只给原来就在用的链接，不要再加新的。
+- **问题不放进网址。** 找推荐的 Ree、预览和发送都放在请求正文里。唯一的例外是搜索：首页按回车或点「发送」，会打开 `/explore?q=…`（已定，见 agent-first.md §1.1）。公开问、私下问和登录都不走这个链接。`?ask=` 只给原来就在用的链接，不要再加新的。
 - 分享页的免登录提问（`visitor-ask.tsx`）是另一套规则，不在 `AskBox` 里，要保留。
 - 字数、余额、价格、次数和权限都由服务端决定，提问框只是提前提示。
 - 旧页面都换完后，删掉 `composer.tsx` 里的旧表单、`ree-ask.tsx` 和 `ree-picker.tsx`，其中用到的共用规则已经在 `rules.ts` 里。
@@ -116,6 +125,8 @@ Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：�
 3. 删掉 `posts-feed` 页面、`lib/domain/posts-view.ts` 和 `middleware.ts` 里的三处规则，以及 Explore 现在的反向跳转（`tab=posts`、`tab=unanswered` → `/`），否则会循环。
 4. 首页的入口改指向新网址。
 
+**预览限额（数字暂定）。** 首页预览先检查自己的限额，再计入搜索的总限额，所以需要付费的调用总数不会变多。按 IP 和账号分别计算，每分钟最多 10 次；如果搜索限额的三分之一（向下取整）更少，就用这个数，是 0 就不预览。后台改了搜索限额，这里也会跟着变。预览超限时，不占用搜索限额，也不会去搜索；页面会提示点「发送」照样能搜索。规则在 `previewLimit` 和 `allowPreview`。
+
 **统计和气泡墙。** 统计只算公开 Ree（`publicRee()`），缓存一小时；读不到时不显示。气泡墙的条件都写在 `lib/services/home.ts` 的 `onWall()`，**只能收紧，不能放宽**。缓存的只是回答的 id，每次请求都会按这些条件重新查一遍，所以内容下架、隐藏、删除或转成私密后，下一次请求就不再出现。语言看文字本身：`post.lang` 是作者的账号语言，不是帖子的语言。内容不够时不重复，用没有文字的图形补上。
 
 ## 新旧样式同时存在
@@ -125,6 +136,7 @@ Next 换页后不会卸载上一页的 CSS，所以两边都不能影响对方�
 - 新的 CSS 不能和旧的用同一个类名，哪怕只是碰巧。`tests/unit/redesign-styles.test.ts` 会检查；**新加的 CSS 文件要写进它的 `NEW`**。
 - `workspace-motion.css` 的全局规则（按钮悬停、焦点、弹窗动画）跳过 `.ui` 里的内容。以后再加这类规则，也要加上 `:not(:where(.ui, .ui *))`。
 - `.ui` 里的新规则不直接写标签名。`kit.css` 里那几条基础规则除外。
+- 旧页面如果按视口算高度，要减去 62px 的顶栏（`--site-top`），还要检查会不会和页脚重叠。知识库列表和来源预览已经在 `shell.css` 里处理了。
 - 删旧 CSS 之前，先在整个仓库里搜类名，后台也可能在用。
 - Vitest 里没有 `next/font`，测试用的替身在 `tests/fixtures/next-font.ts`。用新字体时加进去。
 

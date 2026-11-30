@@ -7,26 +7,30 @@ import type { HomeMatches } from '@/lib/domain/home';
 import { POST_MAX_ANSWERS, POST_QUESTION_MAX } from '@/lib/domain/post';
 import { explorePath } from '@/lib/domain/explore';
 import { openingAsk, preloadsAskBox } from '@/components/ask/compose-link';
-import { composeHref, HOME_DRAFT, keepAskDraft, readAskDraft, type AskVisibility } from '@/components/ask/rules';
+import { HOME_DRAFT, keepAskDraft, readAskDraft, typedOnHome, type AskOwner } from '@/components/ask/drafts';
+import { previewRequest, shouldLookUp } from '@/components/ask/flow';
+import { composeHref, type AskVisibility } from '@/components/ask/rules';
 import { useNavigationRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { Button, ReeMarkAvatar } from '@/components/ui/kit/parts';
+import { isEnterKey } from '@/lib/client/ime';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
 
-/** Typing has stopped for this long: look for Rees. Searches are limited per minute (`allowSearch`). */
+/** Typing has stopped for this long: look for Rees. Previews have their own limit, so searching always has room (lib/services/home.ts `allowPreview`). */
 const FIND_DELAY_MS = 800;
 /** One letter finds nothing useful. */
 const FIND_MIN = 2;
 const PLACEHOLDER_MS = 3_500;
 
-type Found = { for: string } & ({ state: 'found'; matches: HomeMatches } | { state: 'limited' | 'failed' });
+type Found = { for: string } & ({ state: 'found'; matches: HomeMatches } | { state: 'paused' | 'limited' | 'failed' });
 
 interface HomeAskProps {
   /** Real public questions that fit a chip. */
   samples: string[];
-  signedIn: boolean;
+  /** The signed-in account, whose draft this box may show; null for a visitor. */
+  owner: AskOwner;
   paused: boolean;
 }
 
@@ -45,23 +49,28 @@ interface HomeAskProps {
 export function HomeAsk(props: HomeAskProps) {
   /* Reading the address's parameters suspends where it is not known yet. */
   return (
-    <Suspense fallback={<Box {...props} params="" />}>
+    <Suspense fallback={<Box key={props.owner ?? 'visitor'} {...props} params="" />}>
       <WithParams {...props} />
     </Suspense>
   );
 }
 
 function WithParams(props: HomeAskProps) {
-  return <Box {...props} params={useSearchParams().toString()} />;
+  /* Another account looking at the page gets a new box: nothing typed in this one is left on screen. */
+  return <Box key={props.owner ?? 'visitor'} {...props} params={useSearchParams().toString()} />;
 }
 
-function Box({ samples, signedIn, paused, params }: HomeAskProps & { params: string }) {
+function Box({ samples, owner, paused, params }: HomeAskProps & { params: string }) {
   const { t, locale } = useI18n();
   const h = t.home;
   const router = useNavigationRouter();
   const pathname = usePathname();
   const box = useRef<HTMLTextAreaElement>(null);
   const [question, setQuestion] = useState('');
+  /* What the draft was saved as: editing a private one here keeps it private. */
+  const saved = useRef<AskVisibility>('public');
+  /* An input method is still composing a word. */
+  const [composing, setComposing] = useState(false);
   const [found, setFound] = useState<Found | null>(null);
   const [focused, setFocused] = useState(false);
   const [placeholder, setPlaceholder] = useState(0);
@@ -72,22 +81,35 @@ function Box({ samples, signedIn, paused, params }: HomeAskProps & { params: str
   /* The same question as the post window's: put back on arriving, and as the window closes. */
   const windowOpen = new URLSearchParams(params).has('compose');
   useEffect(() => {
-    if (!windowOpen) setQuestion(readAskDraft(HOME_DRAFT)?.text ?? '');
-  }, [windowOpen]);
+    if (windowOpen) return;
+    const draft = readAskDraft(HOME_DRAFT, owner);
+    setQuestion(draft?.text ?? '');
+    saved.current = draft?.visibility ?? 'public';
+  }, [windowOpen, owner]);
 
   const write = (value: string) => {
     setQuestion(value);
-    keepAskDraft(HOME_DRAFT, { text: value, visibility: 'public' });
+    const draft = typedOnHome(saved.current, value);
+    saved.current = draft.visibility;
+    keepAskDraft(HOME_DRAFT, owner, draft);
   };
 
+  /* What each text found, so going back to one does not ask again. */
+  const [seen] = useState(() => new Map<string, Found>());
   useEffect(() => {
-    if (windowOpen || Array.from(text).length < FIND_MIN || found?.for === text) return;
+    const before = seen.get(text);
+    if (before && found?.for !== text) return setFound(before);
+    if (windowOpen || !shouldLookUp({ text, composing, min: FIND_MIN, done: (done) => found?.for === done })) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const response = await fetch('/api/home/matches', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q: text }), signal: controller.signal });
-        const next: Found = response.ok ? { for: text, state: 'found', matches: (await response.json()) as HomeMatches } : { for: text, state: response.status === 429 ? 'limited' : 'failed' };
-        if (!controller.signal.aborted) setFound(next);
+        const { url, init } = previewRequest(text);
+        const response = await fetch(url, { ...init, signal: controller.signal });
+        const reply = (await response.json()) as HomeMatches & { error?: string };
+        if (controller.signal.aborted) return;
+        const next: Found = response.ok ? { for: text, state: 'found', matches: reply } : { for: text, state: reply.error === 'preview_limited' ? 'paused' : response.status === 429 ? 'limited' : 'failed' };
+        if (next.state === 'found') seen.set(text, next);
+        setFound(next);
       } catch {
         if (!controller.signal.aborted) setFound({ for: text, state: 'failed' });
       }
@@ -96,7 +118,7 @@ function Box({ samples, signedIn, paused, params }: HomeAskProps & { params: str
       clearTimeout(timer);
       controller.abort();
     };
-  }, [text, windowOpen, found?.for]);
+  }, [text, windowOpen, composing, found?.for, seen]);
 
   /* The examples take turns while the box is empty and nobody is in it. */
   const still = Boolean(question) || focused || paused;
@@ -112,8 +134,8 @@ function Box({ samples, signedIn, paused, params }: HomeAskProps & { params: str
     if (text) router.push(search);
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    /* Shift+Enter is a new line; the Enter that picks a word from an input method is not a press of Enter. */
-    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+    /* Shift+Enter is a new line. */
+    if (!isEnterKey(event)) return;
     event.preventDefault();
     submit();
   };
@@ -121,26 +143,15 @@ function Box({ samples, signedIn, paused, params }: HomeAskProps & { params: str
   /* Fewer letters than a search needs, or an answer for other text: still finding, with the last matches left in place until there are new ones. */
   const finding = Array.from(text).length >= FIND_MIN && found?.for !== text;
   const matches = text && found?.state === 'found' ? found.matches : null;
-  const status = !text
-    ? h.idle
-    : finding
-      ? h.finding
-      : found?.state === 'limited'
-        ? h.limited
-        : found?.state === 'failed'
-          ? h.failed
-          : matches
-            ? matches.total > 0
-              ? fill(h.found, { n: n(matches.total) })
-              : h.none
-            : h.idle;
+  const status = !text ? h.idle : finding ? h.finding : found?.for !== text ? h.idle : found.state !== 'found' ? h[found.state] : found.matches.total > 0 ? fill(h.found, { n: n(found.matches.total) }) : h.none;
   const act = (visibility: AskVisibility, icon: 'globe' | 'lock') => (
     <Link
       href={composeHref(pathname, params, { compose: visibility })}
       scroll={false}
       className={`front-act${visibility === 'public' ? ' is-first' : ''}`}
       onClick={(event) => {
-        keepAskDraft(HOME_DRAFT, { text: question, visibility });
+        saved.current = visibility;
+        keepAskDraft(HOME_DRAFT, owner, { text: question, visibility });
         openingAsk(event);
       }}
       {...preloadsAskBox}
@@ -172,6 +183,8 @@ function Box({ samples, signedIn, paused, params }: HomeAskProps & { params: str
             onBlur={() => setFocused(false)}
             onChange={(event) => write(event.target.value)}
             onKeyDown={onKeyDown}
+            onCompositionStart={() => setComposing(true)}
+            onCompositionEnd={() => setComposing(false)}
           />
         </div>
         <div className="front-box-bar">
@@ -221,7 +234,7 @@ function Box({ samples, signedIn, paused, params }: HomeAskProps & { params: str
               finding && <div className="front-matches-wait" aria-hidden="true" />
             )}
             <div className="front-acts">
-              {signedIn ? (
+              {owner !== null ? (
                 <>
                   {act('public', 'globe')}
                   {act('private', 'lock')}

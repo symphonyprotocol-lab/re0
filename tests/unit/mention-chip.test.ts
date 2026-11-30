@@ -33,7 +33,7 @@ describe('the @Ree chip', () => {
   });
 
   it('can be removed on a Ree page, signed in; a signed-out visitor\'s box keeps its Ree', () => {
-    const props = { ree, option, takesPosts: true, loginHref: '/login', share: null };
+    const props = { owner: null, ree, option, takesPosts: true, loginHref: '/login', share: null };
     expect(render('en', createElement(ReeAsk, { ...props, signedIn: true }))).toContain('class="mention-remove"');
     const visitor = render('en', createElement(ReeAsk, { ...props, signedIn: false }));
     expect(visitor).toContain('DW200 Device Manual');

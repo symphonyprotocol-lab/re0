@@ -62,13 +62,18 @@ export function Tabs<K extends string>({ id, label, items, value, onChange }: { 
   );
 }
 
-/** Tabs that are pages: plain links in a `<nav>`, so they work without JavaScript and can be crawled. */
-export function LinkTabs({ label, items }: { label: string; items: readonly { href: string; label: ReactNode; current: boolean; count?: number }[] }) {
+/**
+ * Tabs that are addresses: plain links in a `<nav>`, so they work without
+ * JavaScript and can be crawled. Between parts of one page the reader stays
+ * where they are; links that open another page pass `toTop` and start at
+ * its top.
+ */
+export function LinkTabs({ label, items, toTop = false }: { label: string; toTop?: boolean; items: readonly { href: string; label: ReactNode; current: boolean; count?: number }[] }) {
   const { locale } = useI18n();
   return (
     <nav className="ui-tabs" aria-label={label}>
       {items.map((item) => (
-        <Link key={item.href} href={item.href} className="ui-tab" aria-current={item.current ? 'page' : undefined} scroll={false}>
+        <Link key={item.href} href={item.href} className="ui-tab" aria-current={item.current ? 'page' : undefined} scroll={toTop}>
           {item.label}
           {item.count !== undefined && <small>{formatNumber(item.count, locale)}</small>}
         </Link>

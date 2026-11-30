@@ -9,7 +9,7 @@ import { HTML_LANG, LOCALE_NAMES } from '@/i18n/locale';
 import { stripLocale } from '@/i18n/paths';
 import { AskDialog } from '@/components/ask/ask-dialog';
 import { ComposeLink } from '@/components/ask/compose-link';
-import { forgetAskDrafts } from '@/components/ask/rules';
+import { forgetAskDrafts } from '@/components/ask/drafts';
 import { RouteMotion } from '@/components/shell/workspace-main';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { SignInLink } from '@/components/site/site-nav';
@@ -24,6 +24,8 @@ import './columns.css';
 import './site-frame.css';
 
 export interface ShellUser {
+  /** The account's id: whose drafts the post window may show. */
+  id: string;
   name: string;
   avatar: string | null;
   balance: number;
@@ -53,7 +55,7 @@ export interface ShellUser {
 export function SiteFrame({ user, children }: { user: ShellUser | null; children: ReactNode }) {
   return (
     <ToastProvider className={UI_ROOT}>
-      {user && <AskDialog />}
+      {user && <AskDialog owner={user.id} />}
       <div className="site-frame">
         <SiteHeader user={user} />
         <div className="xshell">
@@ -300,9 +302,7 @@ function VisitorMenu() {
   const place = currentPlace(usePathname());
   return (
     <Menu label={nav.menu} className="site-phone-only" triggerClassName="ui-icon-btn" trigger={<Icon name="menu" className="" />}>
-      <MenuLink href="/login" icon="user" className="site-menu-login">
-        <span>{nav.login}</span>
-      </MenuLink>
+      <SignInLink label={nav.login} role="menuitem" className="ui-menu-item site-menu-login" icon={<Icon name="user" className="" />} />
       <MenuLink href="/explore" icon="compass" current={place === 'rees'}>
         <span>{nav.rees}</span>
       </MenuLink>

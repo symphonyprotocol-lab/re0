@@ -420,6 +420,25 @@ html:has(.app-main .context-nav-row) {
 }
 
 /*
+ * A Ree's knowledge list and a source's page fill the window under the bar
+ * (knowledge.css), and scroll inside. The site's header is above the bar
+ * now, so they are shorter by its height; otherwise their foot is below the
+ * window. On narrower windows, where they do not fit, they grow, as they
+ * already do on phones: what stuck out would be under the site's footer.
+ */
+@media (min-width: 761px) {
+  .xshell .knowledge-ui :is(.km-page, .kp-page) {
+    height: calc(100dvh - var(--navigation-height) - var(--site-top));
+  }
+}
+@media (min-width: 561px) and (max-width: 760px) {
+  .xshell .knowledge-ui :is(.km-page, .kp-page) {
+    height: auto;
+    min-height: calc(100dvh - var(--navigation-height) - var(--site-top));
+  }
+}
+
+/*
  * One header line: a feed column's title row and the bar of the full-width
  * pages are both 56px, their bottom line the last pixel row. Tabs and a
  * page's context row sit under it. The admin console keeps its own bar

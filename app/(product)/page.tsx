@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { EXPLORE_BATCH_SIZES } from '@/lib/constants';
 import { parseExploreQuery } from '@/lib/domain/explore';
@@ -7,7 +6,8 @@ import { currentUser } from '@/lib/http/session';
 import { explore } from '@/lib/services/explore';
 import { homeCounts, homeWall } from '@/lib/services/home';
 import { listFeed, unansweredCount } from '@/lib/services/posts';
-import { publicPage, siteJsonLd, SITE_NAME } from '@/lib/seo';
+import { homeMetadata } from '@/lib/home-metadata';
+import { siteJsonLd } from '@/lib/seo';
 import { serverMessages } from '@/i18n/server';
 import { HomeHero } from '@/components/home/hero';
 import { HomePosts, HOME_QAS, HOME_REES, sampleQuestions } from '@/components/home/home-posts';
@@ -15,10 +15,7 @@ import { JsonLd } from '@/components/site/json-ld';
 import { UI_ROOT } from '@/components/ui/kit/root';
 
 /** The site's front page: its title, description, canonical `/` and the site's structured data. */
-export async function generateMetadata(): Promise<Metadata> {
-  const { t, locale } = await serverMessages();
-  return publicPage({ path: '/', title: `${t.site.home.title} · ${SITE_NAME}`, absoluteTitle: true, description: t.site.seo.description, locale });
-}
+export const generateMetadata = homeMetadata;
 
 /**
  * `/` -- 首页 (components/home): one box to ask in, over the bubble wall.
@@ -35,7 +32,7 @@ export default async function Page() {
     <>
       <JsonLd data={siteJsonLd(t.site.seo.description)} />
       <main className={`${UI_ROOT} ui-page`}>
-        <HomeHero counts={counts} wall={wall} samples={sampleQuestions(wall)} signedIn={Boolean(user)} />
+        <HomeHero counts={counts} wall={wall} samples={sampleQuestions(wall)} owner={user?.id ?? null} />
         <Suspense fallback={null}>
           <Below wall={wall} viewerId={user?.id} />
         </Suspense>
