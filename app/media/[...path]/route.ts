@@ -24,9 +24,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pat
   /*
    * A post's image: `/media/post-images/<post_image id>` -- the row, not the
    * stored pathname (it names the author), to whoever may read the post
-   * (lib/services/post-images.ts); never cached for long. `?size=thumb` is
-   * its small copy for the feed, behind the same check, or the image itself
-   * when it has none (older posts) or that copy cannot be read.
+   * (lib/services/post-images.ts); never cached for long, nor at all
+   * with a console session, whose every request is checked. `?size=thumb`
+   * is its small copy for the feed, behind the same check, or the image
+   * itself when it has none (older posts) or that copy cannot be read.
    */
   if (segments[0] === 'post-images') {
     if (segments.length !== 2 || !ID.test(segments[1]!)) return new Response(null, { status: 404 });
@@ -39,8 +40,8 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pat
     return new Response(blob.stream, {
       headers: {
         'content-type': blob.contentType,
-        /* Briefly: a post taken down stops showing its images within minutes, even in a browser that saw them. */
-        'cache-control': 'private, max-age=300',
+        /* Briefly: a post taken down stops showing its images within minutes, even in a browser that saw them. An administrator's copy is not kept. */
+        'cache-control': administrator ? 'private, no-store' : 'private, max-age=300',
         'x-content-type-options': 'nosniff',
         'content-security-policy': "default-src 'none'",
       },

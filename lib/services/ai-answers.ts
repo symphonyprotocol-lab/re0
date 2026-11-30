@@ -67,6 +67,7 @@ import { db, schema, type Tx } from '@/lib/infra/db';
 import { balanceOf, placeHold, releaseHold, settleHold } from '@/lib/services/credits';
 import { notify } from '@/lib/services/notices';
 import { audit } from '@/lib/services/admin';
+import { lockConsolePost } from '@/lib/services/console-posts';
 import { modelJudge, type Judge } from '@/lib/services/public-qa';
 
 const { post, postAnswer: answer, postFollowup: followup, postAiAnswer: aiAnswer, postAiAnswerReport: aiReport } = schema;
@@ -526,11 +527,17 @@ export async function adminAiAnswers(postIds: readonly string[]): Promise<AdminA
  * An administrator takes down an AI answer that passed review (review S5)
  * -- refused like a review refusal, so only its asker reads it, fee kept --
  * or restores one taken down by reports or an administrator (its reports
- * cleared). In the management log. False when it is not in that state.
+ * cleared). In the management log. Only on a post the console lists, the
+ * post locked first (`lockConsolePost`); a follow-up's is listed with its
+ * post (`adminAiAnswers`), so the follow-up's own state does not matter.
+ * False when it is not there or not in that state.
  */
 export async function adminSetAiAnswer(administratorId: string, id: string, show: boolean): Promise<boolean> {
   if (!isUuid(id)) return false;
   return db().transaction(async (tx) => {
+    /* Which post it is on never changes: read without a lock, so the post can be locked first. */
+    const [on] = await tx.select({ postId: aiAnswer.postId }).from(aiAnswer).where(eq(aiAnswer.id, id));
+    if (!on || !(await lockConsolePost(tx, on.postId))) return false;
     const [before] = await tx
       .select({ postId: aiAnswer.postId, review: aiAnswer.review, hiddenBy: aiAnswer.hiddenBy, reports: aiAnswer.reportCount })
       .from(aiAnswer)
