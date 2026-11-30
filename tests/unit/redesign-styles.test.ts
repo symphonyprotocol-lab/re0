@@ -1,0 +1,61 @@
+/**
+ * Old and new pages are open side by side while the site changes over
+ * (docs/design/redesign-build.md), and Next keeps a page's stylesheet
+ * loaded after leaving it. So a new stylesheet may not use a class name an
+ * old one styles -- `.home-hero h1` once restyled the new front page -- and
+ * the new look's plain-element rules stay inside a `.ui` root.
+ */
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const root = join(__dirname, '../..');
+
+/** The new design's stylesheets. A page that takes the new look adds its own here. */
+const NEW = [
+  'components/ui/kit/kit.css',
+  'components/shell/site-frame.css',
+  'components/ask/ask-box.css',
+  'components/home/home.css',
+  'components/home/wall.css',
+];
+
+/** Old names the frame talks about on purpose: the old page's column inside it, and the old small print it makes way for. */
+const SHARED = new Set(['app-main', 'xshell', 'xp-footer', 'site-frame', 'ui']);
+
+function stylesheets(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return stylesheets(path);
+    return name.endsWith('.css') ? [relative(root, path)] : [];
+  });
+}
+
+const read = (path: string) => readFileSync(join(root, path), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+/* A state (`is-open`) only ever qualifies another class. */
+const classes = (path: string) => new Set([...read(path).matchAll(/\.([a-zA-Z][\w-]*)/g)].map((match) => match[1]!).filter((name) => !name.startsWith('is-')));
+
+describe('the new design’s stylesheets', () => {
+  const all = [...stylesheets(join(root, 'app')), ...stylesheets(join(root, 'components'))];
+
+  it('are all still there', () => {
+    for (const path of NEW) expect(all, path).toContain(path);
+  });
+
+  it('share no class name with an old one', () => {
+    const old = new Map<string, string>();
+    for (const path of all.filter((entry) => !NEW.includes(entry))) for (const name of classes(path)) old.set(name, path);
+    const shared = NEW.flatMap((path) => [...classes(path)].filter((name) => !SHARED.has(name) && old.has(name)).map((name) => `${path}: .${name} is also in ${old.get(name)}`));
+    expect(shared).toEqual([]);
+  });
+
+  it('take their colours from the tokens, and the old pages do not use those', () => {
+    for (const path of all.filter((entry) => !NEW.includes(entry) && entry !== 'app/globals.css' && entry !== 'components/shell/workspace-motion.css')) expect(read(path), path).not.toContain('--color-re-');
+    for (const path of NEW) expect(read(path), path).not.toMatch(/var\(--color-(?!re-)/);
+  });
+
+  it('are left alone by the old pages’ own rules for every control', () => {
+    const motion = read('components/shell/workspace-motion.css');
+    for (const line of motion.split('\n').filter((entry) => /^\s*body:has\(\.app-main, \.console-app\) (:is\(|dialog)/.test(entry))) expect(line).toContain(':not(:where(.ui, .ui *))');
+  });
+});
