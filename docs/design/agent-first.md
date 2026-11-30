@@ -21,14 +21,15 @@
 3. **一套工具注册表**（§5）：把 #254 的 MCP 工具抽成与传输层无关的注册表，MCP 是它唯一的调用方。确认、审计、限流、范围检查集中在一个 `invoke` 里实现。
 4. **审计和撤销**（§9）：每次 MCP 写操作记一行 `agent_action`，主人可以在网站上撤销。
 
-**第一期**约 21.5 人日（§13，不含视觉改版），就是上面四项，再加来源策略、发布时的检查和自测（向导和 MCP 共用）和"用 Claude Code / Codex 建 Ree"的接入模板。子文档的第一期（约 5 人日）与它几乎不碰同一批文件，可以并行，也可以排在第二期。§15 列出需要拍板的问题。
+**第一期**约 22.5 人日（§13，不含视觉改版），就是上面四项，再加来源策略、发布时的检查和自测（向导和 MCP 共用）和"用 Claude Code / Codex 建 Ree"的接入模板。子文档的第一期（约 5 人日）与它几乎不碰同一批文件，可以并行，也可以排在第二期。§15 列出需要拍板的问题。
 
 ### 0.1 方向调整记录
 
 | 日期 | 决定 |
 | --- | --- |
 | 2026-11-26 | 初稿：站内托管一个 agent（Vercel Workflow + `WorkflowAgent`），首页的合并输入框判断用户是在提问还是在下指令，用户点"开始"后由 agent 在任务页 `/agent/[id]` 里找资料、建 Ree、自测，再请主人确认发布 |
-| **2026-11-29** | **放弃用对话建 Ree。** 用户的原话：「放弃使用对话创建 Ree…我们这里只使用手动创建 Ree，自动创建 Ree 是使用其他工具。例如 codex 或者 claude 来做知识后，使用 MCP 来创建 Ree」。因此删掉：站内 agent 和 `WorkflowAgent` 运行时；合并输入框和意图判断（`lib/domain/intent.ts`、`POST /api/intent`）；任务列表和任务页 `/agent`、`/agent/[id]`；`agent_run`、`agent_event` 两张表和迁移 `0102_agent_runs`（`rebuild` 上的 0102 已经是 `0102_drop_workspace_columns`，本文第一期的迁移改为 0103，§13）；站内专用的工具 `web_search`、`read_page`、`report_progress`、`request_confirmation`；平台为第一次对话建 Ree 承担费用的做法。保留并改为服务 MCP 的：工具注册表、确认、审计和撤销、来源策略、QA 关卡、`ree.created_via` 指标 |
+| **2026-11-29** | **放弃用对话建 Ree。** 用户的原话：「放弃使用对话创建 Ree…我们这里只使用手动创建 Ree，自动创建 Ree 是使用其他工具。例如 codex 或者 claude 来做知识后，使用 MCP 来创建 Ree」。因此删掉：站内 agent 和 `WorkflowAgent` 运行时；合并输入框和意图判断（`lib/domain/intent.ts`、`POST /api/intent`）；任务列表和任务页 `/agent`、`/agent/[id]`；`agent_run`、`agent_event` 两张表和迁移 `0102_agent_runs`（`rebuild` 上的 0102 已经是 `0102_drop_workspace_columns`，本文第一期的迁移编号到实施时再取，§13）；站内专用的工具 `web_search`、`read_page`、`report_progress`、`request_confirmation`；平台为第一次对话建 Ree 承担费用的做法。保留并改为服务 MCP 的：工具注册表、确认、审计和撤销、来源策略、QA 关卡、`ree.created_via` 指标 |
+| **2026-11-30** | **下线 Ree 的视频介绍。** 用户的原话：「把我的 ree里面的 video 功能删除，不再保留生成 video 功能」。生成、导出和已有视频的播放都去掉。这次只改设计稿和文档，线上代码先不动，随改版一起删。要删什么、怎么收尾见 §1.2 |
 
 ## 1. 分工：哪些给人，哪些给 agent
 
@@ -41,7 +42,9 @@
 | `/pricing`、`/about`、`/legal` | 给人 | 不变 |
 | `/rees/new` 向导 | 三步：身份、知识与人设、发布与检查（`components/rees/setup-wizard.tsx`），建成后再去知识库加知识 | **站内建 Ree 的唯一入口**；改成加知识（含上传文件）→ 基本信息 → 公开和查询费，选公开发布时才跑检查和自测（§3.1） |
 | `/rees`（我的 Ree） | 列表 | 顶部是"新建 Ree"和"用 Claude / Codex 创建"（连接面板）；统计下面是「待你确认」；MCP 建的草稿 Ree 也在列表里（§3.2） |
-| `/rees/[id]/knowledge`、`settings`、`statistics`、`video` | 手动操作 | 不变；各页加一小块"最近 MCP 改动"，链到「通知 / 活动」（§9） |
+| `/rees/[id]/video`、`/videos` | 制作、导出和管理视频介绍 | **删除**（2026-11-30 定，§1.2） |
+| `/rees/[id]/knowledge`、`settings`、`statistics` | 手动操作 | 不变，只是管理头去掉「视频介绍」标签；各页加一小块"最近 MCP 改动"，链到「通知 / 活动」（§9） |
+| `/rees/[id]/chat`（试问，接口 `/api/rees/[id]/try`） | 主人用自己的 Ree 已有的知识试问，只有自己看得到 | 规则**不变**（§3.3），只换视觉；设计稿第 29 版补上这一页，第 30 版改正统计的说法 |
 | `/settings?tab=api` | 建 key | 加"高影响操作免确认"开关（§4.5、§15 Q2、Q3） |
 | `/confirm/[id]`（新） | — | agent 交给用户的确认链接，打开「我的 Ree」里对应的那条「待你确认」（§3.2、§4.5） |
 | 通知 / 活动 | 通知列表 | 设计稿第 22 版画成三个标签：通知、待你确认、MCP 活动（每次调用一行，能撤销的给撤销，§9）；新加悬赏通知（暂定，§15 U11–U14） |
@@ -66,14 +69,14 @@
 | 帖子流 | 首页不再有"为你推荐 / 最新 / 待回答"，挪进 Explore 的「帖子」标签 |
 | 首页提问之后 | 跳到 `/explore?q=…`（链接能分享、能后退）；首页下拉只预览前 3 个，并有"在 Explore 看全部"。首页只剩 4 个状态：未登录、未登录 · 提问、已登录、提问 |
 | Explore 的两类内容 | Rees 和帖子分成两个标签，默认 Rees；搜索时只搜 Ree（按知识匹配），在帖子标签里按问题搜帖子留到以后 |
-| Ree 列表的样子 | 从单列信息流改成卡片网格（桌面 3 列）；卡片上不放封面视频，视频留给 Ree 页 |
+| Ree 列表的样子 | 从单列信息流改成卡片网格（桌面 3 列）；卡片封面用上传的图，没有就用默认封面（头像色渐变）（2026-11-30 改，§1.2） |
 | Explore 右栏 | 去掉：收藏变成列表上方的一行，"本周问得最多"放进排序，"创建 Ree"横幅挪到「我的 Ree」的"新建 Ree" |
 | Explore 搜不到时 | 给两个下一步：自己建一个讲这个的 Ree（进新建第一步），或者公开发帖等 Ree 来答（沿用现在的 AI 通用回答规则）。待回答的帖子同样给"自己建一个" |
 | Explore 加载方式 | 无限滚动（提前 800 px 加载），保留"加载更多"兜底；搜索结果一次给前 10 个，和现在一样 |
 | 中英文 | 默认跟随浏览器语言（zh 开头用中文，其余用英文）；手动选过就记住，登录用户存到账号，未登录存 cookie |
 | Ree 页的标签 | 沿用现在的三个：回答（它回答过的帖子）、评论、介绍，默认打开「回答」 |
 | Ree 页的提问框 | 只问这个 Ree，可切换公开问 / 私下问，旁边写明价格。作者在所有者条里改设置和知识；所有者条去掉了"告诉 re0 要改什么"和"最近 re0 改动" |
-| 视频介绍 | 只在 Ree 页的「介绍」里播放；列表和页头都不自动播放。卡片封面可以取视频的海报帧 |
+| 视频介绍 | **已定（2026-11-30）：下线。** 不能再生成和导出，已有的视频也不再播放；封面不再取视频的海报帧。见 §1.2 |
 | Ree 页吸顶 | 滚动后只有一层吸顶：一条紧凑的 Ree 条（头像、名称、标记、价格、"问它"）加回答 / 评论 / 介绍标签，替换站点顶栏的位置；列表页和详情页共用同一套吸顶规则（见设计规范） |
 | 对话页的地址 | 公开帖子和私密提问都用 `/p/[id]`，私密的只有主人能打开；`/chats` 和 `/talk` 继续重定向 |
 | 没有 Ree 能回答时 | 对话页底部的框只用来追问。没有 Ree 能回答时，推荐可能知道的 Ree、换个说法，或者"自己建一个讲这个的 Ree"（进新建第一步） |
@@ -115,6 +118,56 @@
 
 改版是独立的工作，工作量不计入 §13 的估算。
 
+### 1.2 下线视频介绍（2026-11-30 定）
+
+**已定**（用户）：视频介绍的生成、导出和已有视频的播放全部去掉；这次只改设计稿和文档，线上代码先不动，随改版一起删。封面顺序改为：上传的图 → 默认封面（头像色渐变）。
+
+下面是改版时要做的事，已对照 `origin/rebuild`（`8b21ed86`）核对。**怎么收尾、旧链接怎么处理没有单独拍板**，是按现有代码给出的建议。
+
+**先停用，再删代码（分两次上线）。** 现在未完成的冻结靠 `/api/cron/abandon-exports`（每 15 分钟）释放，如果代码和 cron 一次删掉，没处理完的 credits 会一直冻结。
+
+1. **第一次上线：停止新的操作。** 去掉入口；生成脚本（`script`）、开始导出、完成导出（`complete`）和保存（`PATCH`）都返回 `video_retired`（410）。取消导出（`DELETE`）、`lib/services/video.ts` 和 cron 保留。
+   - **没完成的导出**：用户可以取消，否则开始 30 分钟后由 cron 记为 `abandoned`，冻结全额释放，记 `video_refund`，不收费。每个 Ree 第一次导出免费，本来就没有冻结。cron 照旧删除没传完成的上传；已完成的文件不动。
+   - **正在生成的脚本**：停用前已开始的请求最多跑 120 秒（`maxDuration`）。成功的照常按实际费用结算，失败的全额释放；请求中断的，30 分钟后由 cron 释放。
+2. **确认没有剩余的冻结。** 确认旧部署不再接收请求后（包括 Skew Protection 保留的旧版本），至少等 1 小时。cron 每次最多各处理 200 条，数量多时要多等几轮。然后只读查询，下面两个数都必须是 0：
+   - `credit_hold` 里 `kind = 'video' and status = 'held'`；
+   - `video_export` 里 `status = 'started'`。
+
+   如果冻结还在，而对应的导出已经是 `done` 或 `abandoned`，cron 不会处理（它只管 `started` 的导出和找不到导出记录的冻结）。正常流程不会出现这种情况；出现时逐条核对：`done` 的用 `settleHold` 按 `cost_credits` 结算，`abandoned` 的用 `releaseHold` 全额释放，不直接改表。生产库的查询和处理都要用户先同意。
+3. **第二次上线：** 两个数都是 0 之后，再删 cron 和下面的代码。
+
+**要删的**
+
+| 部分 | 内容 |
+| --- | --- |
+| 页面和接口 | `/rees/[id]/video`、`/videos`；`app/api/rees/[id]/video/**`；`app/api/cron/abandon-exports` 和 `vercel.json` 里的这条 cron（第二次上线才删） |
+| 播放 | `app/media/[...path]/route.ts` 的 `videos`（MP4）和 `video-narration`（旁白）两个分支，删掉后都返回 404。只去掉播放器不够，旧的文件链接仍然能打开。文件本身不删 |
+| 组件和画面 | `components/video/*`、`video/*`、`public/video/product-demo-music.mp3`。删之前先处理下面"要先拆开的" |
+| 服务和规则 | `lib/services/video.ts`、`video-pricing.ts`、`product-demo.ts`；`lib/http/video.ts`；`lib/domain/video.ts`、`product-demo.ts`；`lib/constants.ts` 里的 `VIDEO_*` 和两个默认价格（表结构要用的除外）；`i18n/pages/video.ts` 和它在 `i18n/index.ts` 里的引用 |
+| 显示视频的地方 | 用 `introsFor` / `IntroProps` 的首页、Explore（含 `lib/services/explore.ts` 给卡片加的 `video`）、Ree 页、`/s/[slug]`、我的 Ree、设置（封面编辑）和 OG 图；`/about` 的 `PlayIntroButton`。OG 图改用 `lib/og/ree-image.tsx` 里现有的没有视频时的版式 |
+| 入口和文案 | Ree 管理头的标签（`ree-topbar.tsx`）、我的 Ree 列表的"制作视频 / 编辑视频"、后台 Ree 详情的"视频介绍"和 `admin-rees.ts` 的 `hasVideo`；`discover`、`dashboard`、`rees`、`console-rees` 等文案里的视频介绍 |
+| 价格 | `/pricing` 的视频脚本、视频导出两行和常见问题 q6；后台价格页的两张表单、`/api/admin/pricing` 的 `video_script` / `video_export`，以及对应文案 |
+| 配音 | 只有视频在用：`lib/infra/ai/speech.ts`、`probe.ts` 的 speech 测试、`lib/domain/models.ts` 的 `demoSpeechRate` 校验、后台的「配音模型」。已有的模型配置行保留 |
+| 依赖和安全策略 | `remotion`、`@remotion/media`、`@remotion/player`、`@remotion/web-renderer`，同时更新 `package-lock.json` 和 `pnpm-lock.yaml`。CSP 去掉 `www.remotion.pro`；`'wasm-unsafe-eval'` 和 Worker 的 `blob:` 是为导出加的，确认没有别处（包括第三方脚本）在用后再去掉。图片和媒体的 `blob:` 保留，本地文件预览还要用。仓库里的 Remotion 开发 skill（`.agents/skills/remotion-*`、`skills-lock.json`）只影响开发，可以一起清理 |
+| 测试和说明 | 删视频的单元和集成测试（`tests/unit/video*.test.ts`、`tests/integration/video.test.ts`），改掉其他测试里的视频 mock 和断言；`README.md` 的配音和 CSP 说明、`docs/mcp.md` 里提到视频的地方。`rebuild-proposal.md`、`rebuild-prototype/` 和 `docs/handover/` 是历史记录，不改 |
+
+**要先拆开的**（直接删会出错）
+
+- **颜色**：`lib/og/parts.tsx` 和 `ree-image.tsx` 用了 `video/theme` 的 `AVATAR_COLORS`；先把它移到 `video/` 之外。`POSTER` 和 `mix` 只画视频画面，跟着删。
+- **默认封面**：没有封面时显示的 `VideoPlaceholder` 在 `components/video/video-cover.tsx` 里，`ree-card.tsx` 在用。要先在 `components/video/` 之外做好新的默认封面。`ree-identity-cover.tsx` 去掉视频分支后，也改用它。
+- **卡片样式**：`components/discover/ree-video-card.css` 虽然叫这个名字，普通 Ree 卡片和我的 Ree 也在用；改名或拆开，不能直接删。
+- **表结构**：`db/schema.ts` 引用了 `VIDEO_TEMPLATES`、`VIDEO_EXPORT_TEMPLATES` 和 `lib/domain/video` 的类型 `VideoScenes`（它又用到 `product-demo.ts` 的类型）。把这些常量和类型移到一个只给旧数据用的文件。**schema 里的四张表不能删**，否则下次 `drizzle-kit generate` 会生成 `DROP TABLE`。
+- **模型类型**：`MODEL_KINDS` 同时用于后台界面和 `model_config`、`model_chain` 的 check 约束。把它拆成"界面上可选的"（不含 `speech`）和"数据库允许的"（仍含 `speech`），不改约束，已有的行才不会受影响。后台读取模型时也要能跳过这些行。
+
+**要保留的**
+
+- **数据**：`ree_video`、`video_export`、`video_pricing`、`video_export_pricing` 四张表和里面的数据；Blob 里的 `videos/` 和 `video-narration/` 文件。已有的迁移一条都不改、不删，这次也不加迁移。**以后要清理任何数据或文件，都要用户另外确认。**
+- **旧账目照常显示**：`video_script`、`video_export`、`video_refund` 保留在 `CREDIT_ENTRY_REASONS` 和数据库约束、`lib/domain/billing.ts` 的 `ACTIVITY_REASONS.spend`、`lib/services/billing.ts` 的支出统计和 `i18n/pages/billing.ts` 的中英文名称里。`credit_hold.kind` 仍允许 `video`。`credits.ts` 里这两类账目的 `REASONS` 也保留，个别冻结要处理时还要用。
+- **旧的模型调用记录照常显示**：`CALL_PURPOSES` 的 `video_answer`、`video_script` 和它们的名称。
+- **旧链接**（建议）：`/rees/[id]/video` 重定向到这个 Ree 的设置，`/videos` 重定向到 `/rees`；两者仍然要登录。`/r/[slug]` 和 `/s/[slug]` 忽略 `?video=1`，照常打开页面。`robots` 里的 `/*?video=` 规则保留。旧的接口和文件链接返回 404。
+
+**上线前要测的**：没有封面、以前有视频的 Ree 在各处都显示默认封面，OG 图正常；旧的视频和旁白链接（包括主人自己打开）返回 404；第一次上线后，没完成的导出和中断的脚本都全额释放，而且只释放一次；旧的视频账目在明细、筛选和统计里照常显示；有旧的 `speech` 配置时，后台模型页正常；`drizzle-kit generate` 不产生任何改动。
+
 ## 2. 现状（设计依据，均已看过 `rebuild` 上的代码）
 
 - **MCP 工具**：`app/api/mcp/route.ts` → `lib/http/mcp.ts` 用 `server.registerTool` 注册 #254 的约 30 个工具，zod schema 和说明文字都写在注册处；实现在 `lib/services/mcp.ts`、`mcp-rees.ts`、`mcp-posts.ts`，入参是 `ApiKeyCaller {user, keyId, canWrite, …}`。`tool(ctx, work)` 负责限流（`allowToolCall`，每 key 30 次/分钟、每账号 60 次/分钟）和错误转换。每次工具调用**没有审计记录**；key 的用量是从 `post.api_key_id` 反推出来的。
@@ -123,12 +176,12 @@
 - **网页上传**：浏览器先 `POST /api/upload-token`（`purpose: 'document' | 'audio' | 'avatar' | 'ree-cover' | …`），服务端按 `documentFormat` / `validDocument`、`audioFormat` / `audioProblem` 校验文件名和大小，用 `uploadTicket`（`lib/infra/blob.ts`，`generateClientTokenFromReadWriteToken`）签一个只能写 `knowledge/<userId>/<uuid>/<文件名>`、限定类型和大小的凭证，文档 15 分钟有效、音频 60 分钟；浏览器直传 Blob，再把 `blobPath` 交给 `POST /api/rees/[id]/knowledge`，服务端再检查一次对象。限制：PDF、DOCX、MD、TXT 最大 20 MB（`DOCUMENT_MAX_BYTES`），MP3、WAV 最大 100 MB（`AUDIO_MAX_BYTES`），M4A 最大 24 MB（`M4A_MAX_BYTES`）；音频要 `consent: true`。凭证限流 `uploadToken`：每分钟 30 次、每小时 200 次。交上来之前的上传在 24 小时后被 `/api/cron/purge-uploads` 清掉（`UPLOAD_ORPHAN_HOURS`）。
 - **向导**：草稿存在 `user.ree_draft`，换设备能续上，只有最后一步才创建 Ree；知识要在建成后到知识库页面添加。
 - **发布没有质量关卡**：`setReePublished`（`lib/services/rees.ts`）只检查"未被下架"和"是公开 Ree"。
-- **自测**：试问（`lib/services/ree-try.ts`，`askReeTry`）生成 `source = 'test'` 的私有帖，不进「我的帖子」，不计入 Ree 的统计和排名；Ree 回答了才收基础费 20 credits。
+- **试问**（`/rees/[id]/chat`，`lib/services/ree-try.ts` 的 `askReeTry`）：主人试自己的 Ree，每个问题是一条 `source = 'test'` 的私有帖，不计入公开数字和排名；Ree 回答了才收基础费 20 credits。规则见 §3.3。线上没有发布前的自测。
 - **人工 QA 的现行做法**：用测试问题发 public post 并 mention 该 Ree（2026-11-23 起）。限制是每天 30 条、每分钟 5 条，每条最多 100 credits；post 要经过审核，其他匹配的 Ree 也会来答。
 - **按实际成本计费**：知识处理按供应商实际成本结算，先冻结 1 credit（`KNOWLEDGE_INITIAL_HOLD`）；`lib/services/metered-work.ts` 为其他付费工作提供冻结 → 计量 → 结算。1 credit = $0.0001（`CREDIT_USD`）。
 - **抓取**：`page`、`site` 由 `lib/infra/connectors/web.ts`、`firecrawl.ts` 抓（生产用托管的 api.firecrawl.dev），`address.ts` 做 SSRF 防护，`html.ts` 能识别 `noindex`。re0 **没有网页搜索**，以后也不加（外部 agent 自己有）。
 - **审计**：`admin_audit` 只记管理员的操作。
-- **迁移编号**：`rebuild` 上最新的是 `0102_drop_workspace_columns`（#272），下一个可用的是 0103。
+- **迁移编号**：`rebuild` 上最新的是 `0102_drop_workspace_columns`（#272）。还没合并的 #277（后台闲置退出）已经用了 `0103_admin_session_last_seen`，所以本文和子文档、悬赏的迁移都不写死编号，实施时取下一个可用的。
 
 ## 3. 站内：只手动建 Ree
 
@@ -161,6 +214,31 @@
 - **连接面板**：「我的 Ree」顶部的"用 Claude / Codex 创建"打开一个面板，写清 MCP 地址、在账号页「API key」里新建 key（`re0_sk_` 开头，只显示一次）、Claude Code 的一行命令和 Codex 的配置片段（都从环境变量 `RE0_API_KEY` 读 key，不把 key 写进命令）、一句示例提示词，下面列出用过的 key 和客户端，可以撤销。
 - 主人可以像对待任何 Ree 一样手动改草稿、加知识、删除；手动操作不需要确认，也不进 `agent_action`。
 
+### 3.3 试问：规则不变
+
+`/rees/[id]/chat` 是主人随时手动试自己 Ree 的地方。改版只换视觉（设计稿第 29、30 版），规则照线上，已对照 `origin/rebuild` 核对：
+
+- **谁能用**：只有这个 Ree 的主人，公开的、私有的和已下架的 Ree 都能试。至少要有一条知识就绪，页面上才能提问；输入框空着时，列出最多 3 个示例问题。
+- **每个问题是一条私有帖**（`source = 'test'`）：只有主人能看，不用审核，不能加图片，也不能转为公开。页面显示最近 30 条，每条都能打开对应的 `/p/[id]` 继续追问。追问按私密帖子的规则收费：每个回答的 Ree 收一次基础费；如果加了别人的 Ree，还要付它的查询费。
+- **收费**：发送时冻结基础费 20 credits，Ree 回答了才扣；没有回答或出错就全部退回。自己的 Ree 不收查询费，也不会改用 AI 通用回答。余额不足时不发送，提示充值。
+- **不计入**：「我的帖子」、Ree 的公开回答数、排名、角色门槛、新手任务的首帖奖励和每天的发帖上限。它仍然受 `ask` 限流（和私密提问共用，每分钟 20 次、每小时 300 次）。
+- **哪里还看得到**：账本和模型调用记录照常记。**主人自己的统计页会把它算进"成功回答"**，因为那里按账本里的 `query_base` 计数，清空后也不变；但不会列出试问的内容。后台概览只在旁边单独显示试问次数，不算进提问数；管理员在 Ree 的回答列表里也看不到试问的内容。
+- **清空**（接口的 `DELETE`）：确认后立即永久删除已完成的试问，不进回收站；还在回答的（包括追问）会保留。账目不变。
+
+试问、发布自测和悬赏盲测是三件事，记录和结果互不影响：
+
+| | 试问 | 发布自测（§8.2） | 悬赏盲测（[bounties.md](bounties.md)） |
+| --- | --- | --- | --- |
+| 用来做什么 | 主人随时手动试 | 发布前检查 | 参加悬赏 |
+| 谁出题 | 主人 | re0；agent 用 `check_ree` 时也可以自己出题，但结果只供 agent 参考 | 管理员，题目不公开 |
+| 用哪份知识 | 当前的知识 | 当前的知识 | 开始时的快照 |
+| 打分 | 不打分 | 打分，结果影响发布 | 打分，每题都过才算过关 |
+| 记在哪里 | `source = 'test'` 的私有帖 | `ree_qa_report` | `bounty_run`、`bounty_run_answer` |
+| 主人看到什么 | 完整的回答和引用 | 每题的回答、引用、分数和理由 | 只有总分和通过的题数 |
+| 怎么收费 | 每个回答 20 credits，没有回答不收 | 每个回答 20 credits，没有回答不收；出题和评分的费用见 §6 | 开始时收盲测费，没过关不退；re0 出错没跑完的全额退 |
+
+所以试问不能代替自测，也不会让 QA 报告过期。盲测**不调用** `askReeTry`，不会出现在试问页，「清空」也不会删除它的结果；自测建议也这样做（等用户确认，§15 Q15），表里自测一列按这个建议写。
+
 ## 4. 外部 agent 通过 MCP 建 Ree
 
 ### 4.1 完整流程
@@ -185,7 +263,7 @@
 - `purpose` 默认 `knowledge`，也可以是 `avatar`、`ree-cover`（§4.3，这两种要传 `content_type`）。
 - `knowledge`：按文件扩展名判断是文档还是音频，用和 `/api/upload-token` 完全相同的校验和路径规则。把那段逻辑抽成 `lib/services/uploads.ts` 的 `knowledgeUploadTicket(userId, {fileName, size})`，网页路由和 MCP 工具共用，限制不会两边走样。
 - 返回 `{pathname, upload: {method: 'PUT', url, headers}, content_type, max_bytes, expires_at}`：agent 用 curl 或任何 HTTP 客户端把文件 PUT 上去。`url` 和 `headers` 按 `@vercel/blob` 客户端直传的协议、用这次签的 client token 生成（实施时对照 Blob 文档核对具体字段）。凭证只能写这一个 pathname、这个类型、这个大小以内，过期时间和网页一样（文档 15 分钟、音频 60 分钟）。
-- 限流：和网页共用 `uploadToken` 桶（每账号每分钟 30 次、每小时 200 次），另外照常受 MCP 的 `allowToolCall` 约束。
+- 限流：和网页共用 `uploadToken` 桶（每账号每分钟 30 次、每小时 200 次），另外算进 MCP 的写入桶 `mcpWrite`（§10.3）。
 - 不花 credits；上传的对象 24 小时内没交上来就被清理，不计费。
 
 **`add_knowledge {ree, kind: 'file', pathname, file_name?, consent?, max_cost?}`**
@@ -202,7 +280,7 @@
 - 在现有 `REE_FIELDS` 之外，把只在 `update_ree` 里的 `public_qa_enabled`、`answers_posts`、`share_style` 也加进 `create_ree`，让 agent 一次建好，不用再调一次 `update_ree`。
 - 头像：`avatar` 接受 `request_upload {purpose: 'avatar'}` 得到的 pathname，服务端照网页的规则检查（JPG、PNG、WebP，1 MB 以内）。网页会先在浏览器里裁成 512×512，MCP 这边不裁剪，要求 agent 传方图（暂定）。
 - 封面：封面的路径带 Ree id（`ree-covers/<reeId>/…`），所以只能在建好之后用 `update_ree {cover}` 设置，流程同上，限 5 MB。
-- 视频介绍仍然只在网页上做（它是在浏览器里生成和导出的）。
+- 没有视频介绍的字段或工具：视频介绍已决定下线（§1.2）。
 - `is_public`、`query_fee` 仍然可以传，但对草稿不立即生效（§4.5）：Ree 先以私有、查询费 0 建好，返回里带一个 `confirmation_required`，列出等待确认的改动。
 - `ree.created_via` 写 `mcp`；返回里带 `id`、`slug`、草稿状态和"在 re0 上查看"的链接。
 
@@ -288,7 +366,7 @@ interface Caller {
 ```
 
 - **MCP 适配器**（`lib/http/mcp.ts`）：遍历注册表 `server.registerTool(t.name, {title, description, inputSchema: t.input, annotations: fromEffect(t.effect)}, …)`；`ApiKeyCaller` 转成 `Caller`。
-- `invoke(tool, caller, input)`：限流（`allowToolCall`）→ 权限和范围 → 确认策略（需要确认且没有 `confirmationId` 时写 `agent_confirmation` 并返回 `confirmation_required`）→ 执行 → 审计 → 错误转换（`McpToolError` 改名为 `AgentToolError`）。
+- `invoke(tool, caller, input)`：限流（按工具的 `effect` 走 `mcpRead` / `mcpWrite` / `ask` 三个桶之一，§10.3）→ 权限和范围 → 确认策略（需要确认且没有 `confirmationId` 时写 `agent_confirmation` 并返回 `confirmation_required`）→ 执行 → 审计 → 错误转换（`McpToolError` 改名为 `AgentToolError`）→ 写调用记录（`mcp_call`，§9；被限流、失败、等确认的调用也写）。
 - 确认页执行已批准的操作时也走 `invoke`，`Caller` 由那条确认记录里的 key 重建，所以审计、范围检查和直接通过 MCP 调用完全一样。这不算第二个调用方：执行的仍然是那次 MCP 调用，只是推迟到主人确认之后。
 - 为什么只有一个调用方还要抽注册表：确认、审计、范围这几件事要对约 30 个工具都生效，写在每个工具里一定会漏；工具定义和传输层分开后，单元测试可以不起 MCP 服务直接测 `invoke`；子文档的新工具也直接写进注册表。
 - 第一步是**不改行为的重构**：把现有工具搬进注册表，MCP 的集成测试全部保持通过。
@@ -302,7 +380,7 @@ re0 不再托管 agent，模型费由用户自己的 Claude、Codex 等承担。
 | `request_upload`、直传 Blob | 不收费；24 小时内没交上来的对象被清理 |
 | `add_knowledge`（任何 kind） | 和网页一样，按供应商实际成本结算（解析、转写、抓取、embedding），先冻结 1 credit，`max_cost` 封顶 |
 | `check_ree` 静态检查 | 免费，限流（每个 Ree 每分钟 5 次） |
-| 自测（`check_ree`，或主人点"发布…" / "检查并发布"时） | 出题一次模型调用；每题一次试问，Ree 答了才收基础费 20 credits；评分模型按实际成本。6 题合计约 220 credits（设计稿写的数字，实施时按实际成本核对）。从 Ree 主人的余额扣，`max_cost` 封顶；每个 Ree 每天最多 5 次（后台可调）。沿用没过期的报告时不再收费 |
+| 自测（`check_ree`，或主人点"发布…" / "检查并发布"时） | 出题一次模型调用；每题让 Ree 回答一次，答了才收基础费 20 credits（建议单独记账、不走试问，等用户确认，§15 Q15）；评分模型按实际成本。6 题合计约 220 credits（设计稿写的数字，实施时按实际成本核对）。从 Ree 主人的余额扣，`max_cost` 封顶；每个 Ree 每天最多 5 次（后台可调）。沿用没过期的报告时不再收费 |
 | 发布、确认 | 除自测外免费 |
 
 初稿里"每个账号第一次对话建 Ree，平台承担最多 5,000 credits"随站内 agent 一起取消。
@@ -349,12 +427,12 @@ re0 自己不再找资料，资料由外部 agent 找。re0 能控制的是**交
 - 其他匹配的 Ree 也会来回答，花的钱和得到的信号都不是关卡需要的；
 - post 要先过审核，延迟不可控。
 
-### 8.2 推荐：试问加评分
+### 8.2 推荐：自测加评分
 
 什么时候跑（暂定，§1.1）：**只在发布时**。向导第 3 步选"公开"后点"发布…"、主人在「待你确认」里对 MCP 草稿点"检查并发布"时，re0 先跑静态检查，再跑自测；选"仅自己"只存私有草稿，不检查、不自测。agent 也可以事先用 `check_ree` 跑（§4.4）。
 
 1. 问题由 re0 出：一次模型调用，根据已就绪的知识出 6 题，4 个应该能答、2 个**不应该**能答（相关领域，但知识里没有）。agent 用 `check_ree` 时也可以自己出题（至少 4 + 2，最多 10），但那份报告只给 agent 参考，正式发布用 re0 出的题（§15 Q4）；
-2. 每个问题用 `askReeTry`（`source = 'test'`，私有，不计入任何统计；答了才收基础费）；
+2. 每个问题用 `streamGroundedAnswer`（`lib/services/grounded-answer.ts`）回答，模型用途记为 `qa_answer`。和悬赏盲测一样，**不用 `askReeTry`，也不建帖子**，回答和引用只写进第 4 步的 `ree_qa_report`。答了才收基础费，冻结和结算用单独的账目类型（例如 `ree_qa`），不用 `query_base`，所以不会出现在试问页，也不算进任何回答数（包括主人统计页的"成功回答"）。初稿原来用 `askReeTry`，这是为了和试问分开（§3.3）提出的做法，**还没拍板，等用户确认（§15 Q15）**；账目类型叫什么，实施时再定；
 3. 评分模型（便宜模型，后台新增用途 `qa_judge`，一次调用评一题）对每个回答打分：有没有回答、引用是否存在且对得上、有没有超出引用的内容；对不该答的问题，Ree 拒答才算通过；
 4. 结果写入新表 `ree_qa_report`：`id, ree_id, key_id（主人在网站上跑的为空）, questions_by ('re0' | 'agent'), items jsonb（问题、期望、答案、引用、分数、理由）, passed boolean, score, cost_credits, knowledge_version, created_at`。`knowledge_version` 记下当时知识和设置的最近更新时间，用来判断报告是否过期；
 5. **通过标准**（后台可调）：应该能答的至少 75% "有答且引用正确"，不该答的全部拒答；另外静态检查全过。
@@ -376,7 +454,15 @@ re0 自己不再找资料，资料由外部 agent 找。re0 能控制的是**交
   - 主人点撤销时也写一行（`actor = 'owner'`），并回填被撤销那行的 `undone_by_action_id`；
   - `before` / `after` 只存被修改的字段，正文类内容只存摘要和长度；
   - 网页上人手动做的其他操作不记。
-- **MCP 做了什么**：设计稿第 22 版把它放在「通知 / MCP 活动」的「MCP 活动」标签里（暂定；那一页按每次调用列，不只是写操作，见 §15 U11）。按时间倒序，可以按 key、Ree、工具筛选；每行显示"哪把 key（「Claude Code」）在什么时候对什么做了什么，花了多少"，有确认的显示是谁在什么时候确认的；每行一个 **撤销** 按钮。各 Ree 的设置页和知识库页显示"最近 MCP 改动"小块，链到这里；设计稿的知识库页计划在 MCP 加的来源上标出是哪个工具加的。在「通知 / 活动」改版之前，第一期先做一个简单的列表页。
+  - `agent_action` 只管撤销和审计，只有成功的写操作才有；"MCP 调了什么"另记在 `mcp_call` 里（下一条）。
+- 新表 `mcp_call`，**每次 MCP 调用一行**（2026-11-30 定，§15 U23）：`id, user_id, key_id, client_name, tool, effect, ree_id, result, error_code, cost_credits, agent_action_id, confirmation_id, created_at, finished_at`。
+  - `result`：`ok`（成功）｜ `pending_confirmation`（等主人确认）｜ `rejected`（主人拒绝）｜ `rate_limited`（被限流）｜ `failed`（失败，`error_code` 写错误码，例如 `source_denied`、`secret_found`、`insufficient_credits`）。读、写、提问都记，被限流和失败的也记。
+  - 和业务写入**不在同一个事务里**：`invoke` 结束时单独写一行（业务事务回滚了也要留下 `failed`），被限流时在拒绝之前写。所以它只是记录，不能用来撤销；能撤销的看 `agent_action_id` 指向的那行。
+  - 等确认的调用写 `pending_confirmation` 并带上 `confirmation_id`；主人批准后，执行时那次 `invoke` 回填同一行为 `ok` 或 `failed`，拒绝或过期时改为 `rejected`。
+  - `client_name` 取自 MCP 握手的 `clientInfo.name`，可以伪造，只作参考；在 key 上要不要显示仍按 §15 U9。
+  - 不存入参和结果正文（提问的问题、知识内容都不进这张表），只存工具名、对象 Ree 和花费。
+  - 保留 90 天（暂定，§15 U11），每天由清理任务删掉更早的行；`agent_action` 不跟着删。
+- **MCP 做了什么**：设计稿第 22 版把它放在「通知 / MCP 活动」的「MCP 活动」标签里，按 `mcp_call` 每次调用列一行（2026-11-30 定，§15 U11、U23），能撤销的那行从 `agent_action` 取撤销按钮。按时间倒序，可以按 key、Ree、工具筛选；每行显示"哪把 key（「Claude Code」）在什么时候对什么做了什么，花了多少"，有确认的显示是谁在什么时候确认的；每行一个 **撤销** 按钮。各 Ree 的设置页和知识库页显示"最近 MCP 改动"小块，链到这里；设计稿的知识库页计划在 MCP 加的来源上标出是哪个工具加的。在「通知 / 活动」改版之前，第一期先做一个简单的列表页。
 - 能撤销的操作：
 
 | 操作 | 撤销方式 |
@@ -391,7 +477,7 @@ re0 自己不再找资料，资料由外部 agent 找。re0 能控制的是**交
 | `delete_ree` | **不能撤销**（主人没有恢复入口），所以必须确认 |
 | 花掉的 credits（处理费、自测费） | 不退 |
 
-- 管理员在后台用户页能看到这个用户的 `agent_action`（只读），这是 `admin_audit` 之外的另一张表。
+- 管理员在后台用户页能看到这个用户的 `agent_action` 和 `mcp_call`（只读），这是 `admin_audit` 之外的两张表。后台「MCP 连接」页看全站的 `mcp_call`，按 key、客户端、工具、结果筛选（§15 U21）；用户详情的 API key 表里「MCP 调用」一列是这把 key 在 `mcp_call` 里的次数（§15 U28）。
 
 ## 10. 安全
 
@@ -413,7 +499,18 @@ re0 自己不再找资料，资料由外部 agent 找。re0 能控制的是**交
 
 ### 10.3 滥用和限流
 
-- 沿用 MCP 的 `allowToolCall`（每 key 30 次/分钟、每账号 60 次/分钟）、`create_ree` 每天 20 个、`uploadToken` 桶；`check_ree` 自测每个 Ree 每天 5 次。都在后台「限流设置」可调。
+- MCP 限流改成三个桶（2026-11-30 定，§15 U22），替换现在的 `MCP_RATE_LIMIT`（所有工具共用，每 key 每分钟 30 次、每账号 60 次）。数字照设计稿，都是**暂定**：
+
+| 桶 | 管哪些工具 | 每分钟 | 每小时 |
+| --- | --- | --- | --- |
+| `mcpRead`（新） | `effect` 是 `read` 的：搜索、看 Ree、看知识、看确认和调用状态 | 60 | 1,000 |
+| `mcpWrite`（新） | 改东西的：建草稿、加知识、改资料、发布、删除、`request_upload`、跑自测和盲测 | 10 | 120 |
+| `ask`（沿用） | 提问（私下问 Ree），和网页上的提问共用同一个桶（线上 MCP 提问已经走它）；公开发帖照旧走 `post` 桶（每分钟 5、每小时 30） | 20 | 300 |
+
+  - 和网页的其他限额一样按账号计（`USER_RATE_LIMITS` 加 `mcpRead`、`mcpWrite` 两项），同一账号的几把 key 共用；不再单独限每把 key。
+  - 被限流时返回 `rate_limited`，写明哪个桶、多久后重试，并在 `mcp_call` 记一行 `rate_limited`（§9）。
+  - 三个桶都放进后台「请求限额」表，标「暂定」，可调。
+- 另外照旧：`create_ree` 每天 20 个、`uploadToken` 桶；`check_ree` 自测每个 Ree 每天 5 次，都在后台可调。
 - 新注册的账号（例如 24 小时内）的确认页不能发布，只能先保持私有。
 - 公开 Ree 发布后照旧受现有的下架机制（`moderated_at`）和举报约束。MCP 建出、发布后被下架的 Ree 在后台单独计数，作为调整 QA 标准的信号。
 
@@ -455,21 +552,21 @@ re0 自己不再找资料，资料由外部 agent 找。re0 能控制的是**交
 
 ## 13. 分期
 
-### 第一期：MCP 建 Ree 全流程 + 新建三步（约 21.5 人日）
+### 第一期：MCP 建 Ree 全流程 + 新建三步（约 22.5 人日）
 
 | 层 | 改动 |
 | --- | --- |
-| 迁移 `0103_mcp_ree_drafts`（`rebuild` 上 0102 已被 `0102_drop_workspace_columns` 用掉；与子文档的迁移谁先合并谁用 0103，另一个顺延） | 新表 `agent_action`、`agent_confirmation`、`ree_qa_report`、`source_policy`（带 MAS、SSO 两条初始数据）；`ree.created_via`（回填 `other`）；`ree.setup_done boolean default true`（向导第一步建出的 Ree 为 `false`，§3.1）；`api_key.direct_publish`（默认 `false`，已有的开了写权限的 key 回填 `true`，按 §15 Q3）。`test-integration.sh` 逐条自动提交执行迁移，所以不写 `BEGIN`，也不写 `ON COMMIT DROP` |
+| 迁移 `mcp_ree_drafts`（编号在实施时取下一个可用的，不写死；0103 已被还没合并的 #277 用掉，§2） | 新表 `agent_action`、`agent_confirmation`、`mcp_call`（§9）、`ree_qa_report`、`source_policy`（带 MAS、SSO 两条初始数据）；`ree.created_via`（回填 `other`）；`ree.setup_done boolean default true`（向导第一步建出的 Ree 为 `false`，§3.1）；自测要用的 `credit_hold` 类型和账目类型（按 Q15 的推荐，等用户确认；同时更新数据库约束、名称和支出统计）；`api_key.direct_publish`（默认 `false`，已有的开了写权限的 key 回填 `true`，按 §15 Q3）。`test-integration.sh` 逐条自动提交执行迁移，所以不写 `BEGIN`，也不写 `ON COMMIT DROP` |
 | 工具注册表 | `lib/agent/tools/*` 把 #254 的工具搬进来，MCP 适配器改为从注册表注册（行为不变）；`invoke` 统一做限流、范围、确认、审计 |
 | MCP 工具 | 新：`request_upload`、`check_ree`、`get_confirmation`；`add_knowledge` 加 `kind: 'file'`；`create_ree` 加 `public_qa_enabled`、`answers_posts`、`share_style`、`avatar`，`update_ree` 加 `cover`；发布、公开、查询费、删除 Ree 返回 `confirmation_required` |
 | 领域 | `lib/domain/source-policy.ts`、bot challenge 识别、QA 通过标准、确认入参的比较；`lib/domain/secrets.ts`（与子文档共用，谁先做谁建） |
-| 服务 | `lib/services/uploads.ts`（网页和 MCP 共用的上传凭证）；`lib/services/agent-confirmations.ts`（创建、作废、确认即执行、通知）；`lib/services/ree-qa.ts`；`lib/services/agent-actions.ts`（记录、撤销） |
+| 服务 | `lib/services/uploads.ts`（网页和 MCP 共用的上传凭证）；`lib/services/agent-confirmations.ts`（创建、作废、确认即执行、通知）；`lib/services/ree-qa.ts`；`lib/services/agent-actions.ts`（记录、撤销）；`lib/services/mcp-calls.ts`（调用记录和 90 天清理）；限流改成 `mcpRead` / `mcpWrite` / `ask` 三个桶（§10.3） |
 | 路由 | `POST /api/agent/confirmations/[id]`（批准、拒绝）、`POST /api/agent/actions/[id]/undo`、`POST /api/rees/[id]/publish-check`（向导和「待你确认」共用的检查和自测）、`POST /api/rees/[id]/sample-questions`（根据知识推荐示例问题）；`/api/upload-token` 改为调用 `uploads.ts` |
 | 页面 | 新建改成三步（加知识含上传和其他四种来源 → 基本信息 → 公开和查询费），第一次加知识时建私有 Ree，第 3 步发布时跑检查和自测；「我的 Ree」的「待你确认」、草稿标记、连接面板；`/confirm/[id]`；MCP 操作记录和撤销的列表页；各 Ree 页的"最近 MCP 改动"；设置页 key 的"免确认"开关；后台 `source_policy` 编辑和对比看板 |
 | 接入模板 | `integrations/build-ree/`：Claude Code skill、Codex 的 `AGENTS.md` 片段；`docs/mcp.md` 写新工具、新参数和错误码 |
-| 测试 | 单元：来源策略匹配、challenge 识别、QA 通过标准、确认入参比较、撤销的 `before/after`、上传凭证的校验（与网页同一函数）。集成：MCP 全部工具在注册表重构后行为不变；`request_upload` → 直传（用 fake Blob）→ `add_knowledge file` → ready；音频没有 `consent` 被拒；pathname 不在自己前缀下、不存在、用过两次都被拒；`create_ree` 带 `is_public` 得到私有草稿和 `confirmation_required`；确认即执行、拒绝、过期、key 吊销后不执行；`direct_publish` 的 key 直接执行且记审计；审计行和业务写入同事务（业务失败时没有审计行）；撤销各操作；`deny` 域名被拒；向导第一次加知识时建出 `setup_done = false` 的私有 Ree、丢弃时删除它；向导选"公开"发布时跑检查和自测、选"仅自己"不跑；沿用没过期的报告时不重复收费（`./scripts/test-integration.sh`，本地 Docker Postgres） |
+| 测试 | 单元：来源策略匹配、challenge 识别、QA 通过标准、确认入参比较、撤销的 `before/after`、上传凭证的校验（与网页同一函数）。集成：MCP 全部工具在注册表重构后行为不变；`request_upload` → 直传（用 fake Blob）→ `add_knowledge file` → ready；音频没有 `consent` 被拒；pathname 不在自己前缀下、不存在、用过两次都被拒；`create_ree` 带 `is_public` 得到私有草稿和 `confirmation_required`；确认即执行、拒绝、过期、key 吊销后不执行；每次调用都有 `mcp_call` 行（成功、等确认后改成 `ok` 或 `rejected`、被限流、业务失败回滚后仍有 `failed`）；读、写、提问各走自己的桶，公开发帖仍走 `post`；`direct_publish` 的 key 直接执行且记审计；审计行和业务写入同事务（业务失败时没有审计行）；撤销各操作；`deny` 域名被拒；向导第一次加知识时建出 `setup_done = false` 的私有 Ree、丢弃时删除它；向导选"公开"发布时跑检查和自测、选"仅自己"不跑；沿用没过期的报告时不重复收费；自测不建帖子、不出现在试问页、不算进"成功回答"，清空试问也不影响 QA 报告（按 Q15 的推荐）（`./scripts/test-integration.sh`，本地 Docker Postgres） |
 
-工作量明细（人日）：迁移和表 1，注册表重构 2，上传和 `kind=file` 1.5，`create_ree` 全字段和草稿规则 1.5，`check_ree`、出题和 QA 2.5，确认即执行、审计和撤销 2.5，来源策略和 challenge 1.5，MCP 操作记录页 1，新建三步（知识第一步、提前建 Ree、发布时检查）3.5，「我的 Ree」的「待你确认」、草稿标记、连接面板和 key 开关 1，接入模板和文档 1，看板 0.5，示例问题推荐 0.5，测试 1.5，合计约 21.5。视觉改版本身不在其中（§1.1）。
+工作量明细（人日）：迁移和表 1，注册表重构 2，上传和 `kind=file` 1.5，`create_ree` 全字段和草稿规则 1.5，`check_ree`、出题和 QA 2.5，确认即执行、审计和撤销 2.5，来源策略和 challenge 1.5，MCP 操作记录页 1，调用记录表和三个限流桶 1，新建三步（知识第一步、提前建 Ree、发布时检查）3.5，「我的 Ree」的「待你确认」、草稿标记、连接面板和 key 开关 1，接入模板和文档 1，看板 0.5，示例问题推荐 0.5，测试 1.5，合计约 22.5。视觉改版本身不在其中（§1.1）。
 
 ### 第二期：外部 agent 产物知识化（约 5 人日）
 
@@ -513,16 +610,17 @@ re0 自己不再找资料，资料由外部 agent 找。re0 能控制的是**交
 | Q2 | 限定了范围的 key 能不能直接发布（**暂定**） | 默认不能；新 key 的"免确认"默认关，第三期再看要不要允许限定到某几个 Ree 后打开 | 允许为限定了 Ree 的 key 打开（例如批量建官方 Ree 的场景） |
 | Q3 | 已有 key 的高影响操作（发布、查询费、删 Ree） | 迁移时回填"免确认"，设置页标出，可关掉；新 key 默认要确认 | 所有 key 一律要确认（会弄坏现有客户端） |
 | Q4 | 自测的问题谁出 | 发布时由 re0 根据知识出 6 题（4 能答 + 2 不该答），向导和 MCP 草稿用同一套；agent 用 `check_ree` 时可以自己出题，但那份报告只给它参考 | 让 agent 出正式的题（re0 省一次出题调用，但向导这条路没有 agent，两条路的尺子就不一样了） |
-| Q5 | 发布前 QA | 试问 + 评分模型；未通过可两步确认后强制发布 | 未通过就禁止发布；或继续用 public post 做 QA |
+| Q5 | 发布前 QA | 自测 + 评分模型（自测怎么和试问分开见 Q15）；未通过可两步确认后强制发布 | 未通过就禁止发布；或继续用 public post 做 QA |
 | Q6 | MCP 上传的文件发现密钥时 | 解析后扫描，命中就让这条 source 失败，只收已发生的解析费 | 不扫描文件（只扫 text），和网页上传一致 |
 | Q7 | 没有 shell 的客户端怎么传文件 | 第一期不做，markdown 当 `text` 传，PDF 等到网页上传 | 加 base64 小文件通道（≤ 3 MB，请求体上限以内） |
 | Q8 | 新建时什么时候建 Ree | 第一步第一次加知识时就建私有 Ree（`setup_done = false`），知识立即开始处理，用户边处理边填后面（设计稿第 16 版的前提） | 照现在最后一步才建，上传先记在草稿里（第一步不能开始处理；超过 24 小时的上传被清理，要重传） |
 | Q9 | 来源策略 | 后台维护 deny / attribution 表（初始 MAS deny、SSO attribution），未知域名在发布时由主人勾选"有权使用"；网页手动加知识也检查 `deny` | 只用白名单；或只检查 MCP |
 | Q10 | 外部 agent 产物知识化（子文档）排期 | 与第一期并行，由另一个会话来做 | 排在第一期之后 |
-| Q11 | 界面 | 以设计稿为准：§1.1 的暂定项。第 15、16 版新增的是「我的 Ree」这一组（MCP 能做的事、限定范围的 key、「待你确认」、来自 MCP 的 Ree、连接面板、新建三步、上传出错、四种来源、示例问题推荐、发布时才检查、上传资料整组确认、新建页吸顶、空状态）和 Explore 的几项（两类内容、卡片网格、去掉右栏、搜不到时、加载方式）；其余是之前各页的项；第 20–24 版新加的五页的暂定项见下面的 U1–U20，第 26 版管理后台的见 U21–U30 | — |
+| Q11 | 界面 | 以设计稿为准：§1.1 的暂定项。第 15、16 版新增的是「我的 Ree」这一组（MCP 能做的事、限定范围的 key、「待你确认」、来自 MCP 的 Ree、连接面板、新建三步、上传出错、四种来源、示例问题推荐、发布时才检查、上传资料整组确认、新建页吸顶、空状态）和 Explore 的几项（两类内容、卡片网格、去掉右栏、搜不到时、加载方式）；其余是之前各页的项；第 20–24 版新加的五页的暂定项见下面的 U1–U20，第 26 版管理后台的见 U21–U30，第 29 版试问的见 U31–U35 | — |
 | Q12 | 草稿卡上的客户端名 | 只用 key 的名字（设置页建 key 时提示起一个像"Claude Code"的名字） | 记下 MCP 握手里的 `clientInfo`：要新加一列（#269 删掉了 `api_key.client_name`），或者记在每条 `agent_action` 里 |
 | Q13 | "根据知识推荐"示例问题收不收费 | 按实际成本收（一次短生成，约几个 credits），和知识处理一样从余额扣 | 免费，由平台承担 |
 | Q14 | 向导发布时的自测费（约 220 credits）谁出 | 主人出，和 MCP 草稿发布一样；发布前写明费用，余额不足时提示充值 | 平台承担（今天向导发布是免费的，加了自测后变成要花钱）；或每个账号第一次发布由平台承担 |
+| Q15 | 自测怎么和试问分开（§3.3、§8.2） | 自测不用 `askReeTry`，也不建帖子：直接用 `streamGroundedAnswer` 回答，结果只写进 `ree_qa_report`；冻结和结算用单独的账目类型（例如 `ree_qa`），不算进"成功回答"。每个回答仍收 20 credits，没有回答不收 | 照初稿用 `askReeTry`：不用加账目类型，但自测题会出现在试问页，会被「清空」删掉，还会算进主人统计页的"成功回答" |
 
 ### 设计稿第 20–24 版的暂定项
 
@@ -538,35 +636,79 @@ re0 自己不再找资料，资料由外部 agent 找。re0 能控制的是**交
 | U6 | Ree 设置 | 危险区放一行不可点的「转让…」；要不要做、怎么转、对方要不要接受，再定 | 本文没有转让；如果做，要另写设计（收入、悬赏奖励和保持公开期怎么处理） |
 | U7 | Ree 设置 | 发布 / 暂停发布从 Ree 管理头挪进「发布与定价」一节（公开时才出现），危险区也有一行「暂停发布」 | 只是界面 |
 | U8 | Ree 设置 | 只和这个 Ree 有关的「待你确认」在设置页右栏也列一份，和「我的 Ree」上的是同一批 | 和 §3.2、§4.5 一致 |
-| U9 | 账户 | 每把 key 上显示 MCP 握手报上来的客户端（Claude Code、Codex）；线上只有「已连接的应用」显示客户端名 | **⚠** 和 Q12 的推荐（只用 key 的名字）不一样：照设计稿做，就要记下 `clientInfo`（新加一列，或记在每条 `agent_action` 和 U11 的调用记录里）。U3 的「来自 MCP · 客户端名」也取决于这一条 |
-| U10 | 统计 | 新加两张小榜：问得最多的前 4 个问题、被引用最多的前 3 个来源（时段内次数）；要不要做再定 | 本文没有；问题文本已经在帖子和试问里，来源次数要从引用里统计 |
-| U11 | MCP 活动 | 新建一张调用记录表：每次调用记客户端、工具、Ree、花费、结果、能否撤销，保留 90 天（暂定）；线上只有每把 key 的提问次数和花费合计 | **⚠** 本文的 `agent_action`（§9）只记写操作，不记读和提问，也没写保留期。照设计稿做，要么扩大 `agent_action` 的范围，要么另建一张 `mcp_call` 表并在第一期加上清理任务 |
+| U9 | 账户 | 每把 key 上显示 MCP 握手报上来的客户端（Claude Code、Codex）；线上只有「已连接的应用」显示客户端名 | **⚠** 和 Q12 的推荐（只用 key 的名字）不一样：`clientInfo` 记在哪已由 U23 定了（`mcp_call.client_name`，2026-11-30）；key 上要不要显示仍待定。U3 的「来自 MCP · 客户端名」也取决于这一条。核对（2026-11-30）：「已连接的应用」和 MCP OAuth 已经随 workspace 下线，`main` 和 `rebuild` 上都没有，设计稿这句不对（见后面的「第 30 版和本文还不一样的地方」） |
+| U10 | 统计 | 新加两张小榜：问得最多的前 4 个问题、被引用最多的前 3 个来源（时段内次数）；要不要做再定 | 本文没有；问题文本取自帖子，不含试问、发布自测和盲测（§3.3）。私密帖子的问题只有提问者能看，也不能列出来。来源次数要从引用里统计，范围相同 |
+| U11 | MCP 活动 | 新建一张调用记录表：每次调用记客户端、工具、Ree、花费、结果、能否撤销，保留 90 天（暂定）；线上只有每把 key 的提问次数和花费合计 | **已定（2026-11-30，随 U23）**：另建 `mcp_call` 表，每次调用一行，`agent_action` 仍只记成功的写操作、管撤销（§9）。保留 90 天仍是暂定，第一期加每天的清理任务 |
 | U12 | MCP 活动 | 能撤销的：加知识（移到回收站）、改资料（恢复上一版）、建草稿（删掉草稿）；提问、发帖、盲测花掉的 credits 不能撤销；删除改成要你确认 | 和 §4.5、§9 一致 |
 | U13 | 通知 | 通知页加一排筛选：全部、帖子和回答、悬赏、MCP、收入和提现、账号（线上没有筛选） | 只是界面；要给 `NOTICE_KINDS` 分好组 |
 | U14 | 通知 | 新加「你邀请的人注册了」通知（线上邀请奖励在「活动」页，没有通知，也没有单独的收入通知） | 本文没有；要加一种 `NOTICE_KINDS` |
 | U15 | 账户 | 新建 key 去掉「工作区 Key / 账户 Key」的选择，只留账户 Key（只读 + 提问，或允许修改） | 和 §14 一致；线上的选择要在第一期一起去掉 |
 | U16 | 账户 | 要不要加自助注销（线上没有，写信到 legal@re0.io），再定 | 本文没有；涉及收入、提现和数据删除，要另写设计 |
 | U17 | 账户 | 查询费收入要等 30 天才可提现；悬赏奖励到账就能提现 | 和 bounties.md §12 Q8 一致 |
-| U18 | 价格 | 花费表加「悬赏盲测」一行，常见问题加「可以用 Claude 或 Codex 建 Ree 吗？」 | 和 bounties.md、§4 一致 |
+| U18 | 价格 | 花费表加「悬赏盲测」一行，常见问题加「可以用 Claude 或 Codex 建 Ree 吗？」 | 和 bounties.md、§4 一致。另按 2026-11-30 的决定，花费表去掉视频脚本和视频导出两行，常见问题去掉视频收费那一条（§1.2） |
 | U19 | 法律 | 新加「来源策略」一页（禁止 / 需要署名 / 未核实，例子是 mas.gov.sg、sso.agc.gov.sg），标「待法务确认」，上线前要有正式文字 | 对应 §7.1；本文只设计了后台的表，没有公开页。是否公开这张表也要一起定 |
 | U20 | 法律 | 悬赏条款一页是占位文字，用户或律师确认前不能当正式条款；服务条款和隐私的正文照线上，不改 | 和 bounties.md §12 Q10（上线前的关卡）一致 |
 
 ### 设计稿第 26 版（管理后台）的暂定项
 
-设计稿第 26 版画完管理后台（37 个状态），改版计划里的页面到这一版都画完了。后台照线上 `/admin` 的全部功能重画，「管理后台 · 悬赏」挂进左栏「治理」组；新加 MCP 连接和来源策略两页。「说明」tab 为这一页新加了 10 条暂定项，原样收在这里（U21–U30），等用户确认。U25、U26 已对照代码核对（`origin/main`），设计稿写的和线上一致。
+设计稿第 26 版新画了管理后台（37 个状态）。还没有设计的页面见本节后面的「还没有设计的页面」。后台按线上 `/admin` 的导航重画（有几个详情页还没核对，不能算覆盖全部功能），「管理后台 · 悬赏」挂进左栏「治理」组；新加 MCP 连接和来源策略两页。「说明」tab 为这一页新加了 10 条暂定项，原样收在这里（U21–U30）。其中 U22、U23、U26、U29 四条用户 2026-11-30 按推荐拍板，结果写在最后一列，设计稿第 27 版跟着改；U24 和其余的仍等用户确认。U25、U26 已对照代码核对（`origin/main`），设计稿写的和线上一致。
 
 | # | 页面 | 设计稿的暂定做法 | 和本文的关系 |
 | --- | --- | --- | --- |
 | U21 | 后台 · MCP 连接（新） | 线上只有用户详情里的 API key 标签（能强制吊销，记提问次数和花费）。设计稿加一页看全站的 key、客户端、MCP 操作记录和 MCP 限额；客户端名取自 MCP 握手，可以伪造，只作参考 | §9 只写了在后台用户页只读查看这个用户的 `agent_action`，没有全站页。客户端名要先按 U9 记下 `clientInfo` |
-| U22 | 后台 · MCP 限额 | 读取（搜索、看 Ree）每分钟 60 / 每小时 1,000，写入（建草稿、加知识、改资料）10 / 120，提问照「提问」20 / 300；都是占位，也放进「请求限额」表（标暂定） | **⚠** 和 §10.3 不一样：线上和本文都是 `MCP_RATE_LIMIT` 一个桶，所有工具合计每 key 每分钟 30 次、每账号 60 次，没有每小时的上限。照设计稿做，要把它按读、写、提问拆成三个桶，各加每小时上限，再放进后台「请求限额」可调 |
-| U23 | 后台 · MCP 操作记录 | 每条记 key、客户端、操作、对象 Ree、结果（成功 / 待主人确认 / 主人拒绝 / 被限流 / 失败）和花费；线上没有这份记录，要后端先记下来 | **⚠** 和 U11 是同一个问题，范围更大：§9 的 `agent_action` 只记成功的写操作，和业务写入同一事务，不记被限流和失败的调用。要和 U11 一起定：扩大 `agent_action`，还是另建 `mcp_call` 表（加保留期和清理任务） |
+| U22 | 后台 · MCP 限额 | 读取（搜索、看 Ree）每分钟 60 / 每小时 1,000，写入（建草稿、加知识、改资料）10 / 120，提问照「提问」20 / 300；都是占位，也放进「请求限额」表（标暂定） | **已定（2026-11-30）**：分成 `mcpRead`、`mcpWrite`、`ask` 三个桶，替换单一的 `MCP_RATE_LIMIT`；数字照设计稿，仍标暂定；按账号计。见 §10.3 |
+| U23 | 后台 · MCP 操作记录 | 每条记 key、客户端、操作、对象 Ree、结果（成功 / 待主人确认 / 主人拒绝 / 被限流 / 失败）和花费；线上没有这份记录，要后端先记下来 | **已定（2026-11-30）**：每次 MCP 调用都记，包括失败、被限流、主人拒绝和等主人确认的；记在单独的 `mcp_call` 表里，和管撤销的 `agent_action` 分开，也不和业务写入同一事务。见 §9；U11、U28 跟着这条 |
 | U24 | 后台 · 来源策略（新，待法务确认） | 线上没有这一页，规则只写在抓取脚本的说明里（SSO 要署名、只在 03:00–07:00 SGT 抓、间隔 8 秒、遇到 WAF 就停；MAS 拒绝）。设计稿画成域名规则表 + 自动停止记录，恢复抓取要管理员确认（只恢复一个抓取器，遇到 WAF 再停） | 规则表和 §7.1 的 `source_policy` 一致（间隔 8 秒放进 `crawl` 的最小间隔）。**⚠** 恢复方式和 §7.2 不一样：本文是 24 小时内被 challenge 3 次就自动加 7 天的临时 `deny`，到期自己解除；设计稿是停下后要管理员确认才恢复。设计稿和现在抓 SSO 的做法一致（一个抓取器、遇到 WAF 就停、由人决定何时恢复）。公开页见 U19 |
 | U25 | 后台 · 登录 | 线上没有 `admin:create` 脚本：第一位管理员在空安装的 `/admin/login` 创建，之后都由所有者在「管理员」里生成一次性激活链接（7 天、只能用一次、不发邮件）。设计稿照线上画 | 和代码一致（`ADMIN_INVITE_TTL_MS` 7 天，链接带 `invite_nonce`，重发即作废旧链接；脚本在 rebuild 第一步时删掉了） |
-| U26 | 后台 · 闲置超时 | 侧栏文字写「30 分钟闲置超时」，代码里只找到 8 小时会话上限。设计稿只写 8 小时，要确认哪个对 | 核对属实：`i18n/pages/console.ts` 写「闲置 30 分钟退出」，代码只有 `ADMIN_SESSION_LIFETIME_MS`（8 小时），没有闲置判断。要么补上闲置退出，要么改掉这句文字；这是代码的事，不影响设计 |
+| U26 | 后台 · 闲置超时 | 侧栏文字写「30 分钟闲置超时」，代码里只找到 8 小时会话上限。设计稿只写 8 小时，要确认哪个对 | **已定（2026-11-30）**：后台会话在 8 小时上限之外，再加 30 分钟闲置退出。线上现在侧栏写了「闲置 30 分钟退出」（`i18n/pages/console.ts`），代码却只有 `ADMIN_SESSION_LIFETIME_MS`（8 小时），没有闲置判断：承诺了没做到。线上的修复已经单独提了 PR #277（合并到 `rebuild`，带迁移 `0103_admin_session_last_seen`），**截至 2026-11-30 还没合并**，不等改版；改版的后台照这条画 |
 | U27 | 后台 · 悬赏 | 悬赏后台（第 17–25 版）原样保留，放进左栏「治理」组，和其他页共用一套导航；悬赏的待办在概览「值得你看一下」里也列一条 | 和 bounties.md §6 一致，只是界面 |
-| U28 | 后台 · 用户 API key | 用户详情的 API key 表加「客户端」和「MCP 调用」两列（新） | 「客户端」取决于 U9，「MCP 调用」的次数取决于 U11 / U23 的调用记录 |
-| U29 | 后台 · 下架 Ree | 管理员下架不受「公开 90 天」限制；要不要收回已经拿到的悬赏奖励没定，设计稿在下架框里提示「按悬赏条款处理（暂定）」 | bounties.md 只写了领奖前被下架（参赛记录 `disqualified`、进行中的盲测退费）和主人自己转私有或删除（B7，不追回），没写领奖后被管理员下架。要在 bounties.md 补一条，并写进悬赏条款（B10） |
+| U28 | 后台 · 用户 API key | 用户详情的 API key 表加「客户端」和「MCP 调用」两列（新） | 「MCP 调用」随 U23 定了：这把 key 在 `mcp_call` 里的次数。「客户端」取这把 key 最近一次调用的 `mcp_call.client_name`，只作参考；在用户自己的 key 上要不要显示仍按 U9 |
+| U29 | 后台 · 下架 Ree | 管理员下架不受「公开 90 天」限制；要不要收回已经拿到的悬赏奖励没定，设计稿在下架框里提示「按悬赏条款处理（暂定）」 | **已定（2026-11-30）**：看下架理由。因为违规（抄来的或编造的知识）下架，扣回这笔奖励里还没提现的部分；其他理由下架，不扣回。见 bounties.md §4.4；悬赏条款（B10）要写进这条 |
 | U30 | 后台 · 手机版 | 手机只做精简版：左栏变成顶部「菜单」下拉（分组照旧），表格每行一张卡片，筛选条换行 | 只是界面 |
+
+### 设计稿第 29 版（试问）的暂定项
+
+设计稿第 29 版新画了试问页（§3.3）。「说明」tab 为它新加了 5 条暂定项，收在这里（U31–U35），等用户确认。
+
+| # | 页面 | 设计稿的暂定做法 | 和本文的关系 |
+| --- | --- | --- | --- |
+| U31 | 试问 | "没能回答"（系统出错）和"没有依据"分开提示，两种都不收费；只有没有依据时才给「去补充知识」 | 线上两种情况显示同一句话。回答状态已经分成 `failed` 和 `no_answer`，`failed` 的文案也有，只是没用上，所以只改页面 |
+| U32 | 试问 | 被限流时写明要等几秒，并保留问题。用的是「提问」限额（默认每分钟 20、每小时 300） | 线上只说没有发出去。接口返回的 429 已经带 `retryAfter`，所以只改页面 |
+| U33 | 试问 | 加字数显示，超过 300 字就不能发 | 上限不变（`POST_QUESTION_MAX` = 300）。线上输入框最多能输 350 字，发送后才报错 |
+| U34 | 试问 | 新加这些入口和提示：「我的 Ree」卡片菜单里的「试问」、没有就绪知识时的「去知识库」、没有依据时的「去补充知识」、右栏的规则和区别说明、只显示最近 30 条的提示、清空后还有一条在回答的提示；清空确认从行内改成确认框 | 线上都没有。规则不变（§3.3），只是界面 |
+| U35 | 试问 | 输入框在桌面上滚动时吸顶，在手机上固定在底部 | 线上不吸附。实施时要和统一的吸顶规则（只有一层）一起核对 |
+
+### 还没有设计的页面
+
+改版还没有覆盖每一页。**下面三页和「我的 Ree」有关，设计稿的「说明」tab 也列出来了，都还没有设计：**
+
+| 页面 | 用途 |
+| --- | --- |
+| `/rees/[id]/preview` | 用访客身份看自己的 Ree；设置页还可以用 `?draft=` 预览没保存的改动 |
+| `/workspace/answers` | 所有 Ree 的成功回答明细，可以按 Ree 或逐条看；从「我的 Ree」的统计进入 |
+| `/workspace/sources` | 所有 Ree 的知识来源，可以按 Ree、类型和状态筛选；从「我的 Ree」的统计进入。这两个是统计页，和已下线的 workspace 功能无关 |
+
+对照 `origin/rebuild` 的路由，还有一些页面在设计稿里没找到。这是按页面名和关键词查的，**要由出稿会话确认**：
+
+- `/s/[slug]`（分享页，版式和 Ree 页不同，设计稿只画了它的设置和数据）、`/c/[name]`（频道，设计稿写明这一轮不做、先保留原链接）、`/me/posts`（我的帖子，包括回收站）、`/saved`（收藏；「我的 Ree」只有收藏的 Ree，没有收藏的帖子）、`/activities`（签到和新手任务，设计稿只画了后台的设置）。
+- 找不到页面时的提示页（全站、Ree 页、分享页、频道和后台）。
+- 后台的充值、审计、模型调用、知识成本和兑换码详情页，以及 Ree 的来源预览页：状态列表里没有单独列出。
+
+不用画：`/rees/[id]`、`/workspace`、`/dashboard`、`/chats` 和 `/talk` 只是跳转；`/rees/[id]/video` 和 `/videos` 随视频介绍下线（§1.2）。
+
+### 第 30 版和本文还不一样的地方
+
+2026-11-30 用第 30 版和本文、[bounties.md](bounties.md) 以及 `origin/rebuild` 比对，除了前面标 ⚠、还没定的条目（例如 U24：WAF 停下后怎么恢复抓取），还有下面这些不一样。设计稿没有改，等出稿会话处理或用户决定。
+
+| # | 位置 | 设计稿第 30 版 | 本文或线上 |
+| --- | --- | --- | --- |
+| D1 | 账户 · API key 和 MCP | 写着 claude.ai 和 ChatGPT 用 OAuth 连接，还有「已连接的应用」列表 | MCP OAuth 已经下线，决定不恢复（§14）；`docs/mcp.md` 写明不支持，线上也没有这个列表。设计稿应该去掉 |
+| D2 | 悬赏的规则和条款 | 只写了主人自己转私有或删除时不追回 | 还要写明因违规被下架时，扣回没提现的奖励（bounties.md §4.4、§7.2 第 7 条；U29） |
+| D3 | 后台 · 下架 Ree | 没提醒违规的账号以后不能再参加悬赏，也没说奖励被提现申请冻结时怎么办；其他原因的例子里有"主人要求" | bounties.md §4.4 写了这两条，其他理由的例子是知识过时、按法律要求下架。**这些细节是本文推出来的，没有单独拍板** |
+| D4 | 后台 · MCP 限额 | 三档的数字写成已定，「请求限额」里的标签从「暂定」改成「新」 | 定下来的是分三个桶，**数字仍是暂定**（U22、§10.3） |
+| D5 | 通知 | 有"6 小时冷却到了"的悬赏通知 | bounties.md §7.4 的 6 种通知里没有这一种。要么设计稿去掉，要么本文加一种 |
+
+另外，设计稿的「说明」tab 只列了三个没有设计的页面，管理后台的说明还写着"照线上 /admin 的全部功能重画"。后台有几个详情页还没核对，所以本文不写"覆盖全部功能"，见上面的「还没有设计的页面」。
 
 ### 悬赏的拍板结果（2026-11-29，详见 [bounties.md](bounties.md) §12）
 
@@ -580,7 +722,7 @@ re0 自己不再找资料，资料由外部 agent 找。re0 能控制的是**交
 | B4 | 发奖前要不要求 KYC | 不要求，批准就进可提现余额，提现时再 KYC |
 | B5 | 能不能用赠送和兑换码来的 credits 付盲测费 | 能 |
 | B6 | 一个 Ree 能不能拿多个悬赏 | 同时只能参加一个；拿过奖励的不能再参加 |
-| B7 | 领奖后提前转私有或删除 | 不追回，以后不能再参加悬赏 |
+| B7 | 领奖后提前转私有或删除 | 不追回，以后不能再参加悬赏。被管理员下架的另算（2026-11-30 定，U29）：违规扣回还没提现的部分，其他理由不扣回 |
 | B8 | 奖励什么时候可以提现 | 发奖时就可以（和邀请奖励一样） |
 | B9 | 名额满之后才过关的人 | 不会出现：名额在开始盲测时占，没过关再放回 |
 | B10 | 条款文本（**仍开着，上线前的关卡**） | 由用户或法律顾问确认后才能上线 |

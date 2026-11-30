@@ -674,8 +674,6 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .cov svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cov.none { background: linear-gradient(135deg, color-mix(in srgb, var(--c) 30%, #fff), color-mix(in srgb, var(--c) 70%, #fff)); }
 .cov-ini { position: absolute; right: 14px; bottom: 8px; font: 900 34px var(--round); color: #fff; opacity: .7; letter-spacing: -1px; }
-.cov-v { position: absolute; left: 10px; top: 10px; display: inline-flex; gap: 4px; align-items: center; padding: 2px 8px 2px 6px; border-radius: 999px; background: rgba(32,34,58,.55); color: #fff; font-size: 11px; font-weight: 800; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
-.cov-v svg.i { width: 11px; height: 11px; fill: #fff; stroke: none; }
 .rcard { position: relative; padding: 0; overflow: hidden; gap: 0; }
 .rc-cov { display: block; }
 .rc-body { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
@@ -770,11 +768,6 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .cm .ic-t { margin-left: auto; height: 26px; padding: 0 6px; }
 .cb p { font-size: 14px; font-weight: 600; margin-top: 2px; }
 /* about tab */
-.rp-video { position: relative; border-radius: 24px; overflow: hidden; cursor: pointer; }
-.rp-video .cov { aspect-ratio: 16 / 9; }
-.playb { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: inline-flex; gap: 8px; align-items: center; padding: 10px 18px 10px 14px; border-radius: 999px; background: rgba(32,34,58,.72); color: #fff; font-weight: 900; font-size: 14px; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: transform .15s; }
-.rp-video:hover .playb { transform: translate(-50%, -50%) scale(1.05); }
-.playb svg.i { fill: #fff; stroke: none; width: 16px; height: 16px; }
 .rp-sec { background: var(--card); border-radius: 24px; box-shadow: var(--sh-md); padding: 16px 18px; display: grid; gap: 10px; }
 .rp-sec h3 { font-size: 16px; font-weight: 900; }
 .rp-topics { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1748,6 +1741,7 @@ textarea.inp { resize: vertical; line-height: 1.6; font-weight: 600; }
 /* ---------- Ree settings and stats ---------- */
 .rm-tabs { flex-wrap: wrap; row-gap: 4px; }
 .rm-tabs button { white-space: nowrap; }
+@media (max-width: 560px) { .dA .rm-tabs.ptabs.left { gap: 2px; padding-inline: 0; } .dA .rm-tabs.ptabs.left button { padding: 7px 11px; font-size: 14px; } .dA .rm-tabs.ptabs.left button svg.i { display: none; } }
 .rs-g { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
 .rs-main { display: grid; gap: 14px; min-width: 0; }
 .rs-sec { background: var(--card); border-radius: 24px; box-shadow: var(--sh-md); padding: 16px 18px; display: grid; gap: 14px; min-width: 0; }
@@ -2086,6 +2080,51 @@ textarea.inp { resize: vertical; line-height: 1.6; font-weight: 600; }
 .adm .pk { padding: 8px 10px; border-radius: 12px; font-size: 12.5px; font-weight: 800; }
 .adm .pk small { display: block; font-size: 11px; font-weight: 600; color: var(--mut); }
 .adm .pick { gap: 6px; }
+/* ---------- Try it (试问) ---------- */
+.rs-stats { grid-template-columns: minmax(0, 1fr); }
+.rs-stats > *, .rs-per > * { min-width: 0; }
+.ty-main { display: grid; gap: 14px; min-width: 0; }
+.ty-main > * { min-width: 0; }
+.ty-h { display: flex; gap: 8px 12px; align-items: flex-start; flex-wrap: wrap; }
+.ty-h > div { flex: 1 1 260px; min-width: 0; }
+.ty-h h1 { font-size: 21px; font-weight: 900; overflow-wrap: anywhere; }
+.ty-h p { font-size: 13.5px; font-weight: 600; color: var(--mut); }
+.ty-c.mr-bar { gap: 8px; }
+.ty-c .bar { gap: 6px 10px; }
+.ty-c .cnt-n { font-size: 12px; font-weight: 800; color: var(--mut); margin-left: auto; }
+.ty-c .cnt-n.over { color: var(--err-tx); }
+.ty-c .go:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+.ty-c .box.off { background: var(--bg); box-shadow: none; border: 2px dashed var(--ln); }
+.ty-c .note { flex-wrap: wrap; }
+.ty-c .note > span { flex: 1 1 200px; }
+.ty-ex { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ty-ex .chip { text-align: left; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.ty-list { display: grid; gap: 14px; }
+.ty-i { background: var(--card); border-radius: 24px; box-shadow: var(--sh-md); padding: 14px 18px; display: grid; gap: 10px; min-width: 0; }
+.ty-i .ty-m { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12.5px; font-weight: 700; color: var(--mut); }
+.ty-i h2 { font-size: 17px; font-weight: 900; line-height: 1.45; overflow-wrap: anywhere; }
+.ty-i h2 a:hover { color: var(--cor-d); }
+.ty-i .qa-b { background: var(--bg); box-shadow: none; }
+.ty-i .qa-src .src { display: inline-flex; font-size: 11.5px; font-weight: 800; color: var(--mut); background: var(--bg); border-radius: 6px; padding: 1px 8px; text-align: left; overflow-wrap: anywhere; box-shadow: none; }
+.ty-f { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; border-top: 1px solid var(--ln); padding-top: 8px; }
+.ty-none { text-align: center; padding: 26px 12px; font-size: 14px; font-weight: 700; color: var(--mut); }
+.cp-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 880px) {
+  .ty-g.rs-g { grid-template-columns: minmax(0, 1fr); }
+  .ty-g .rs-side { position: static; }
+  .ty-c.mr-bar { order: 9; top: auto; bottom: 0; padding: 8px 16px max(10px, env(safe-area-inset-bottom, 0px)); background: rgba(247,248,252,.94); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 -10px 24px rgba(32,34,58,.08); }
+  .ty-c .box.compact .bar { padding-left: 18px; }
+  .ty-i { padding: 12px 14px; }
+  .ty-h { flex-wrap: nowrap; }
+  .ty-h > div { flex: 1 1 0; }
+  .ty-h .ic-t { flex: none; }
+  .ty-c .cnt-n.lo { display: none; }
+  .ty-c.mr-bar { padding-top: 6px; padding-bottom: max(6px, env(safe-area-inset-bottom, 0px)); }
+  .ty-c .box.compact .box-row { padding: 6px 8px 0 14px; }
+  .ty-c .box.compact .bar { padding: 2px 14px 6px 14px; }
+  .ty-c .box.compact textarea { max-height: 96px; overflow-y: auto; }
+  .ty-i .qa-b, .ty-i .qa-src { margin-left: 0; }
+}
 </style>
 
 <header class="rc" id="rc"></header>
@@ -2220,9 +2259,9 @@ const DIRS = {
   c: { name: '贴纸', en: 'Sticker', cls: 'dC' }
 };
 const STATES = [['out', '未登录'], ['out-ask', '未登录 · 提问'], ['in', '已登录'], ['ask', '提问']];
-const PAGES = [['index', '说明'], ['spec', '设计规范'], ['home', '首页'], ['explore', 'Explore'], ['ree', 'Ree 页'], ['qa', '提问和回答'], ['login', '登录 / 注册'], ['mine', '我的 Ree'], ['bounty', '悬赏'], ['admin', '管理后台 · 悬赏'], ['know', '知识库'], ['rset', 'Ree 设置 / 统计'], ['notif', '通知 / MCP 活动'], ['acct', '账户'], ['site', '价格 / 关于 / 法律'], ['console', '管理后台']];
+const PAGES = [['index', '说明'], ['spec', '设计规范'], ['home', '首页'], ['explore', 'Explore'], ['ree', 'Ree 页'], ['qa', '提问和回答'], ['login', '登录 / 注册'], ['mine', '我的 Ree'], ['bounty', '悬赏'], ['admin', '管理后台 · 悬赏'], ['know', '知识库'], ['rset', 'Ree 设置 / 统计'], ['try', '试问'], ['notif', '通知 / MCP 活动'], ['acct', '账户'], ['site', '价格 / 关于 / 法律'], ['console', '管理后台']];
 const EX_STATES = [['browse', '默认浏览'], ['browse-out', '未登录'], ['cat', '按分类筛选'], ['search', '搜索有结果'], ['search-out', '未登录 · 搜索'], ['empty', '搜索无结果'], ['posts', '帖子 · 为你推荐'], ['posts-un', '帖子 · 待回答'], ['loading', '加载中']];
-const statesFor = page => page === 'explore' ? EX_STATES : page === 'ree' ? RP_STATES : page === 'qa' ? Q_STATES : page === 'login' ? L_STATES : page === 'mine' ? M_STATES : page === 'bounty' ? BT_STATES : page === 'admin' ? AD_STATES : page === 'know' ? KN_STATES : page === 'rset' ? RS_STATES : page === 'notif' ? NT_STATES : page === 'acct' ? AC_STATES : page === 'site' ? ST_STATES : page === 'console' ? CN_STATES : STATES;
+const statesFor = page => page === 'explore' ? EX_STATES : page === 'ree' ? RP_STATES : page === 'qa' ? Q_STATES : page === 'login' ? L_STATES : page === 'mine' ? M_STATES : page === 'bounty' ? BT_STATES : page === 'admin' ? AD_STATES : page === 'know' ? KN_STATES : page === 'rset' ? RS_STATES : page === 'try' ? TY_STATES : page === 'notif' ? NT_STATES : page === 'acct' ? AC_STATES : page === 'site' ? ST_STATES : page === 'console' ? CN_STATES : STATES;
 const ui = { bLight: false, paused: false, budget: 5000, editBudget: false, ph: 0, lang: 'zh' };
 try { const wn = /re0-lang:(zh|en)/.exec(window.name || ''); const saved = localStorage.getItem('re0-lang') || (wn && wn[1]); ui.lang = saved === 'en' || saved === 'zh' ? saved : ((navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en'); } catch (e) { const wn = /re0-lang:(zh|en)/.exec(window.name || ''); ui.lang = wn ? wn[1] : ((navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en'); }
 let route = { page: 'index', state: 'out' };
@@ -2514,11 +2553,11 @@ const xree = (id, lang) => {
   return { id, n: t.n, ow: r[1], off: r[2], cat: r[3], fee: r[4], ans: r[5], help: r[6], wk: r[7], ini: r[8], intro: t.i, q: t.q };
 };
 const catName = (k, X) => (X.cats.find(c => c[0] === k) || ['', ''])[1];
-/* -------- Ree covers: 16:9 art per Ree (stands in for coverBlob / the intro video's poster); none → fallback -------- */
+/* -------- Ree covers: 16:9 art per Ree (stands in for the uploaded coverBlob); none → fallback -------- */
 const COVERS = {
   hr: ['#c9f7e4', '#62cfa6', 'doc'], ea: ['#d6ebff', '#7aa9ff', 'book'], k8: ['#e3e8ff', '#8794ff', 'hex'], fa: ['#ffe0ec', '#ff93bb', 'frames'],
-  bnt: ['#ffd9a8', '#ff8250', 'sunset', 1], sd: ['#fff0bf', '#f0b85a', 'loaf'], hk: ['#ffe4d6', '#ff9474', 'skyline'], med: ['#e8e3ff', '#a48cff', 'column'],
-  pg: ['#d6f2ff', '#5fbfe6', 'db'], ux: ['#f1edfb', '#bba6f3', 'bubbles'], jr: ['#ffe0e0', '#ff7070', 'rail', 1], uk: ['#dfe9ff', '#6a8ae0', 'passport'],
+  bnt: ['#ffd9a8', '#ff8250', 'sunset'], sd: ['#fff0bf', '#f0b85a', 'loaf'], hk: ['#ffe4d6', '#ff9474', 'skyline'], med: ['#e8e3ff', '#a48cff', 'column'],
+  pg: ['#d6f2ff', '#5fbfe6', 'db'], ux: ['#f1edfb', '#bba6f3', 'bubbles'], jr: ['#ffe0e0', '#ff7070', 'rail'], uk: ['#dfe9ff', '#6a8ae0', 'passport'],
   tax: ['#fdf2d0', '#e6bd55', 'receipt'], mine: ['#c9f7e4', '#12b886', 'doc'], ts: null, ex: null,
   hdb: ['#e3e8ff', '#8b9cff', 'skyline'], sgtax: ['#fdf2d0', '#e6bd55', 'receipt'], pr: ['#dfe9ff', '#6a8ae0', 'passport'], notes: ['#e8e3ff', '#a48cff', 'book'], old: null
 };
@@ -2539,9 +2578,8 @@ const MOTIF = {
 };
 function cover(id, ini, ci, opts = {}) {
   const c = COVERS[id];
-  const play = c && c[3] && !opts.noVideo ? `<span class="cov-v">${I('play')}<span>${opts.lang === 'en' ? 'From video' : '视频封面'}</span></span>` : '';
   if (!c) return `<div class="cov none" style="--c:var(${HUE.a[ci % 6]})"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2" opacity=".55">${[0, 1, 2, 3, 4, 5].map(k => `<g transform="translate(${-10 + k * 34} ${k % 2 ? 40 : 6}) scale(1.4)">${DOT.replace(/fill="currentColor"/g, 'fill="#fff"')}</g>`).join('')}</g></svg><span class="cov-ini">${esc(ini)}</span></div>`;
-  return `<div class="cov" style="--g1:${c[0]};--g2:${c[1]}"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${MOTIF[c[2]]}</svg>${play}</div>`;
+  return `<div class="cov" style="--g1:${c[0]};--g2:${c[1]}"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${MOTIF[c[2]]}</svg></div>`;
 }
 
 function reeCard(r, i, X, signedIn, saved) {
@@ -2559,7 +2597,7 @@ function matchCard(h, i, X, lang, signedIn) {
   if (r.you && !signedIn) return '';
   return `<article class="mcard"><div class="mc-head">${avatar('a', r.ini, i)}<div class="rc-id"><b>${esc(r.n)}</b><small>${esc(r.ow)}${r.off ? ` <span class="tagx off">${X.official}</span>` : ''}${r.you ? ` <span class="tagx">${X.yours}</span>` : ''}</small></div>${i === 0 ? `<span class="badge info">${I('spark')} ${X.best}</span>` : ''}<span class="sp"></span>
       <button class="fav" aria-label="${X.fav}" data-act="toast" data-msg="${signedIn ? X.tFav : X.tFavOut}">${I('bookmark')}</button><button class="bt1 sm" data-act="toast" data-msg="${X.tAsk}">${I('msg')} ${X.ask}</button></div>
-    <div class="mc-body"><div class="mc-pass" aria-label="${X.passage}"><span class="mc-l">${X.passage}</span>${esc(h[1])}<br><span class="src">[1] ${esc(h[2])}</span></div><a class="mc-cov" href="#ree-user" tabindex="-1" aria-hidden="true">${cover(r.id, r.ini, i, { noVideo: 1 })}</a></div></article>`;
+    <div class="mc-body"><div class="mc-pass" aria-label="${X.passage}"><span class="mc-l">${X.passage}</span>${esc(h[1])}<br><span class="src">[1] ${esc(h[2])}</span></div><a class="mc-cov" href="#ree-user" tabindex="-1" aria-hidden="true">${cover(r.id, r.ini, i)}</a></div></article>`;
 }
 function postCard(p, X, ci) {
   const [ini, who, when, cat, q, n, helpN, a] = p;
@@ -2667,11 +2705,11 @@ const RT = {
     priceT: '每次回答', base: '基本费', fee: '查询费（全部给作者）', noFee: '无查询费', perAns: 'credits / 次',
     trust: n => `只根据 ${n} 个知识来源回答，每个回答都附出处。知识正文由作者管理，不公开。`, ready: '知识已就绪',
     related: '相关的 Ree', moreBy: n => `${n} 的其他 Ree`, topics: '可以问这些', knowledge: '知识概况', srcN: n => `${n} 个来源`, chars: c => `约 ${c} 字`, lastUpd: u => `最近更新：${u}`,
-    video: '视频介绍', play: '播放', dur: '0:48', about: '关于作者',
+    about: '关于作者',
     cHead: n => `${n} 条评论`, cPh: '说说你用下来的感受', cPub: '发表评论', cLogin: '登录后发表评论', cHint: '评论会公开显示你的昵称。', cDel: '删除这条评论',
     oBar: '这是你的 Ree', oStatus: '公开 · 已发布', oVia: '你在 11 月 24 日建的', oSettings: '设置', oKnow: '知识库', oStats: '统计', oPreview: '用访客身份看',
     barPrice: n => `每次 ${n} credits`, barOwn: '你的 Ree · 自己问只收 20',
-    tAsk: '原型：会发出提问（公开或私下）', tFav: '原型：已收藏', tFavOut: '登录后才能收藏', tShare: '分享链接已复制', tVideo: '原型：会播放视频介绍', tDel: '原型：会删除这条评论', tPub: '原型：评论已发表', tOwner: '原型：会打开对应的管理页' },
+    tAsk: '原型：会发出提问（公开或私下）', tFav: '原型：已收藏', tFavOut: '登录后才能收藏', tShare: '分享链接已复制', tDel: '原型：会删除这条评论', tPub: '原型：评论已发表', tOwner: '原型：会打开对应的管理页' },
   en: { by: 'by', updated: u => `updated ${u}`, official: 'Official', verified: 'Verified', fav: 'Save', saved: 'Saved', share: 'Share', edit: 'Edit',
     stats: ['answers', 'helpful', 'sources', 'asked this week'], askPh: n => `Ask ${n} something`, askLbl: n => `Ask ${n}`, pub: ['In public', 'The answer shows on this Ree’s page'], priv: ['Privately', 'Only you see it'],
     priceLine: f => f ? `${20 + f} credits per answer, free if it can’t answer` : '20 credits per answer, free if it can’t answer', ownerPrice: 'Asking your own Ree costs the 20 base fee only', send: 'Ask', tryHint: 'Try asking',
@@ -2680,11 +2718,11 @@ const RT = {
     priceT: 'Per answer', base: 'Base fee', fee: 'Creator fee (all to the creator)', noFee: 'No creator fee', perAns: 'credits each',
     trust: n => `Answers only from its ${n} sources, with a citation on every answer. The creator manages the knowledge; the full text stays private.`, ready: 'Knowledge ready',
     related: 'Related Rees', moreBy: n => `More from ${n}`, topics: 'Good things to ask', knowledge: 'What it knows', srcN: n => `${n} source${n > 1 ? 's' : ''}`, chars: c => `about ${c} characters`, lastUpd: u => `Last updated ${u}`,
-    video: 'Video intro', play: 'Play', dur: '0:48', about: 'About the creator',
+    about: 'About the creator',
     cHead: n => `${n} comments`, cPh: 'How has it worked for you?', cPub: 'Post comment', cLogin: 'Log in to comment', cHint: 'Comments show your display name.', cDel: 'Delete this comment',
     oBar: 'This is your Ree', oStatus: 'Public · published', oVia: 'You built it on 24 Nov', oSettings: 'Settings', oKnow: 'Knowledge', oStats: 'Stats', oPreview: 'View as visitor',
     barPrice: n => `${n} credits / answer`, barOwn: 'Your Ree · 20 to ask it yourself',
-    tAsk: 'Prototype: sends the question (public or private)', tFav: 'Prototype: saved', tFavOut: 'Log in to save Rees', tShare: 'Share link copied', tVideo: 'Prototype: plays the video intro', tDel: 'Prototype: deletes this comment', tPub: 'Prototype: comment posted', tOwner: 'Prototype: opens that management page' }
+    tAsk: 'Prototype: sends the question (public or private)', tFav: 'Prototype: saved', tFavOut: 'Log in to save Rees', tShare: 'Share link copied', tDel: 'Prototype: deletes this comment', tPub: 'Prototype: comment posted', tOwner: 'Prototype: opens that management page' }
 };
 const RP_STATES = [['user', '用户的 Ree'], ['official', '官方 Ree'], ['own', '自己的 Ree'], ['out', '未登录'], ['comments', '评论标签'], ['intro', '介绍标签']];
 function reePage(st, lang = ui.lang) {
@@ -2718,18 +2756,17 @@ function reePage(st, lang = ui.lang) {
     content = `<div class="chead"><b>${R.cHead(3)}</b></div>${write}<div class="clist">${RCOMMENTS[lang].map(c => `<div class="cmt"><span class="uav">${esc(c[0])}</span><div class="cb"><div class="cm"><b>${esc(c[1])}</b><span>${c[2]}</span>${own ? `<button class="ic-t" aria-label="${R.cDel}" data-act="toast" data-msg="${R.tDel}">${I('trash')}</button>` : ''}</div><p>${esc(c[3])}</p></div></div>`).join('')}</div>`;
   } else {
     const total = C.mix.reduce((a, m) => a + m[1], 0);
-    content = `<div class="rp-video" role="button" tabindex="0" data-act="toast" data-msg="${R.tVideo}">${cover(D.id, D.ini, D.ci, { noVideo: 1 })}<span class="playb">${I('play')}<span>${R.play} · ${R.dur}</span></span></div>
-      <div class="rp-sec"><h3>${R.topics}</h3><div class="rp-topics">${C.topics.map(t => `<span class="qb">${esc(t)}</span>`).join('')}</div></div>
+    content = `<div class="rp-sec"><h3>${R.topics}</h3><div class="rp-topics">${C.topics.map(t => `<span class="qb">${esc(t)}</span>`).join('')}</div></div>
       <div class="rp-sec"><h3>${R.knowledge}</h3><div class="kbar">${C.mix.map((m, i) => `<i style="flex:${m[1]};background:var(${HUE.a[(i + 1) % 6]})"></i>`).join('')}</div>
         <div class="klegend">${C.mix.map((m, i) => `<span><i style="background:var(${HUE.a[(i + 1) % 6]})"></i>${esc(m[0])} ${m[1]}</span>`).join('')}</div>
         <p class="sp-note">${R.srcN(total)} · ${R.chars(D.chars)} · ${R.lastUpd(C.upd)}</p></div>
       <div class="rp-sec"><h3>${R.about}</h3><div class="acard"><span class="av" style="--c:var(--c5);width:48px;height:48px;font-size:14px">${esc(C.ow.split(' ').map(w => w[0]).join('').slice(0, 2))}</span><div><b>${esc(C.ow)}</b> ${badge}<p>${esc(C.bio)}</p></div></div>
-        <h3 style="margin-top:14px">${R.moreBy(C.ow)}</h3><div class="mini-list">${C.more.map((m, i) => `<a class="mini" href="#">${cover(m[2] === 'ts' || m[2] === 'ex' ? m[2] : m[2], m[1], i + 2, { noVideo: 1 })}<span><b>${esc(m[0])}</b><small>${esc(C.ow)}</small></span></a>`).join('')}</div></div>`;
+        <h3 style="margin-top:14px">${R.moreBy(C.ow)}</h3><div class="mini-list">${C.more.map((m, i) => `<a class="mini" href="#">${cover(m[2] === 'ts' || m[2] === 'ex' ? m[2] : m[2], m[1], i + 2)}<span><b>${esc(m[0])}</b><small>${esc(C.ow)}</small></span></a>`).join('')}</div></div>`;
   }
   const side = `<aside class="rp-side"><div class="pcard2"><div class="pc2-h"><span>${R.priceT}</span><b>${20 + D.fee} <small>${R.perAns}</small></b></div>
       <dl><dt>${R.base}</dt><dd>20</dd><dt>${R.fee}</dt><dd>${D.fee ? D.fee : R.noFee}</dd></dl>
       <p class="trust">${I('shield')} ${R.trust(D.src)}</p><span class="badge ok">${I('check')} ${R.ready}</span></div>
-    <div class="rel"><h3>${R.related}</h3>${D.related.map((id, i) => { const r = xree(id, lang); return `<a class="mini" href="#">${cover(r.id, r.ini, i + 1, { noVideo: 1 })}<span><b>${esc(r.n)}</b><small>${esc(r.ow)}${r.off ? ` · ${R.official}` : ''}</small></span></a>`; }).join('')}</div></aside>`;
+    <div class="rel"><h3>${R.related}</h3>${D.related.map((id, i) => { const r = xree(id, lang); return `<a class="mini" href="#">${cover(r.id, r.ini, i + 1)}<span><b>${esc(r.n)}</b><small>${esc(r.ow)}${r.off ? ` · ${R.official}` : ''}</small></span></a>`; }).join('')}</div></aside>`;
   const foot = `<div class="h-foot"><span>${L.privacy}</span><span>${L.terms}</span></div>`;
   const price = own ? R.barOwn : R.barPrice(20 + D.fee);
   const bar = `<div class="rp-bar" id="rpBar" aria-hidden="true"><div class="rb-in"><a class="rb-home" href="#home-in" tabindex="-1" aria-label="re0"><span class="bub">0</span></a>
@@ -2802,7 +2839,7 @@ const QREES = {
   wp: ['SG Work Pass Guide', 'WP', 4, 'Chloe Ng', 0], k8: ['Kubernetes Runbook', 'K8', 3, 'Ops Guild', 10], ld: ['SG Employment Lawyers Desk', 'LD', 5, 'Rajah Lim', 80], pp: ['SG Payroll Pro', 'PP', 4, 'Grace Ong', 20],
   td: ['Thailand Dive Notes', 'TD', 2, 'Kai Hoffmann', 0], sb: ['Scuba Basics', 'SB', 1, 'Nora Weiss', 10], pk: ['Phuket Local Guide', 'PK', 5, 'Anan S.', 0]
 };
-const qreeName = (id, lang) => id === 'se' ? (lang === 'en' ? 'Singapore Employment Law Q&A' : '新加坡雇佣法问答') : QREES[id][0];
+const qreeName = (id, lang) => id === 'md' ? (lang === 'en' ? 'Marine Reptile Notes' : '海洋爬行动物笔记') : id === 'se' ? (lang === 'en' ? 'Singapore Employment Law Q&A' : '新加坡雇佣法问答') : QREES[id][0];
 const Q_STATES = [['pub', '公开帖子（他人的）'], ['mine', '自己的公开帖子'], ['priv', '私密多 Ree 对话'], ['gen', '回答生成中'], ['paid', '付费 Ree 等同意'], ['ai', '没有 Ree 能回答'], ['long', '长回答（文章）'], ['follow', '追问之后'], ['out', '未登录查看'], ['cite', '出处面板']];
 function qaThread(st, lang) {
   const zh = lang !== 'en';
@@ -2920,7 +2957,7 @@ function openCite(btn) {
   p.innerHTML = `<div class="cp-h"><b>${X.citeT}</b><button class="fav" data-act="citeclose" aria-label="${X.close}">${I('x')}</button></div>
     <div class="cp-r">${avatar('a', ini, ci)}<span><b>${esc(qreeName(id, lang))}</b><small>${esc(c[0])} · ${esc(c[1])}</small></span></div>
     <blockquote class="cp-q">${c[2] ? `<span class="dim">${esc(c[2])} </span>` : ''}<mark>${esc(c[3])}</mark>${c[4] ? `<span class="dim"> ${esc(c[4])}</span>` : ''}</blockquote>
-    <p class="sp-note">${X.citeVer}</p>`;
+    <p class="sp-note">${id === 'md' ? (lang === 'en' ? 'This is the passage as it was when the Ree answered.' : '这是 Ree 回答时引用的原文。') : X.citeVer}</p>${id === 'md' ? `<div class="cp-acts"><a class="bt2 sm" href="#know-preview">${I('book')} ${lang === 'en' ? 'Open source' : '打开来源'}</a><button class="bt2 sm" data-act="toast" data-msg="${lang === 'en' ? 'Copied' : '已复制'}">${I('copy')} ${lang === 'en' ? 'Copy citation' : '复制出处'}</button></div>` : ''}`;
   document.body.append(shade, p);
   requestAnimationFrame(() => { shade.classList.add('on'); p.classList.add('on'); });
   p.querySelector('[data-act="citeclose"]').focus();
@@ -3020,7 +3057,7 @@ const MX = {
     ready: n => `${n} 个来源全部就绪`, busy: (r, t) => `${r} / ${t} 就绪 · ${t - r} 个处理中`, bad: (r, t, f) => `${r} / ${t} 就绪 · ${f} 个失败`, modNote: '管理员下架了它，现在只有你能看到',
     week: '本周回答', helpful: '有帮助', earned: '本月收入', noFee: '无查询费',
     know: '知识库', statsB: '统计', settings: '设置', more: '更多操作', publish: '发布…', review: '检查并发布', confirm: '确认',
-    menu: ['打开公开页', '视频介绍', '用访客身份看', '暂停发布'], menuPriv: ['视频介绍', '设为公开', '删除'], menuDraft: ['用访客身份看', 'MCP 操作记录', '删除草稿'],
+    tryIt: '试问', menu: ['试问', '打开公开页', '用访客身份看', '暂停发布'], menuPriv: ['试问', '设为公开', '删除'], menuDraft: ['试问', '用访客身份看', 'MCP 操作记录', '删除草稿'],
     tOwner: '原型：会打开对应的管理页', tPublish: '原型：打开同样的发布前检查',
     draftT: '没做完的新建', draftP: '第 2 步，共 3 步 · 名字：港股打新笔记 · 昨天 21:40 保存', draftGo: '继续', draftDrop: '丢弃', tDrop: '原型：会先确认，再丢弃这份草稿',
     mcpCardT: '用 Claude / Codex 创建', mcpCardP: '资料多、散在电脑和网上时，让它们整理好，再通过 MCP 建成草稿。', mcpCardGo: '看连接方法',
@@ -3068,7 +3105,7 @@ const MX = {
       vis: [['lock', '仅自己', '只有你能问它，不出现在 Explore。不需要检查。'], ['globe', '公开', '出现在 Explore，所有人都能问。发布前检查来源并自测。']],
       fee: '查询费', feeU: 'credits / 次', feeHint: '提问的人每次付 20 基本费 + 你设的查询费，查询费全部给你；没回答不收费。设成 0 就只收基本费。',
       ready: '发布前', readyL: [['alert', '12 / 13 个来源就绪 · 1 个处理中', 'warn'], ['check', '有简介', 'ok'], ['check', '4 个示例问题', 'ok'], ['check', '有封面', 'ok']],
-      qaNote: '按「发布…」才跑自测：6 道题，约 220 credits（6 次试问 120 + 评分 100）。存成私有草稿不跑。'
+      qaNote: '按「发布…」才跑自测：6 道题，约 220 credits（6 次自测提问 120 + 评分 100）。存成私有草稿不跑。'
     }
   },
   en: {
@@ -3088,7 +3125,7 @@ const MX = {
     ready: n => `All ${n} sources ready`, busy: (r, t) => `${r} of ${t} ready · ${t - r} processing`, bad: (r, t, f) => `${r} of ${t} ready · ${f} failed`, modNote: 'An admin took it down; only you can see it',
     week: 'Answers this week', helpful: 'Helpful', earned: 'Earned this month', noFee: 'No fee',
     know: 'Knowledge', statsB: 'Stats', settings: 'Settings', more: 'More actions', publish: 'Publish…', review: 'Review', confirm: 'Confirm',
-    menu: ['Open public page', 'Video intro', 'View as visitor', 'Unpublish'], menuPriv: ['Video intro', 'Make public', 'Delete'], menuDraft: ['View as visitor', 'MCP activity', 'Delete draft'],
+    tryIt: 'Try it', menu: ['Try it', 'Open public page', 'View as visitor', 'Unpublish'], menuPriv: ['Try it', 'Make public', 'Delete'], menuDraft: ['Try it', 'View as visitor', 'MCP activity', 'Delete draft'],
     tOwner: 'Prototype: opens that management page', tPublish: 'Prototype: opens the same pre-publish check',
     draftT: 'Unfinished new Ree', draftP: 'Step 2 of 3 · Name: HK IPO Subscription Notes · saved yesterday 21:40', draftGo: 'Continue', draftDrop: 'Discard', tDrop: 'Prototype: asks first, then discards the draft',
     mcpCardT: 'Build with Claude / Codex', mcpCardP: 'Lots of material on your computer and the web? Let them sort it and create a draft over MCP.', mcpCardGo: 'How to connect',
@@ -3156,7 +3193,7 @@ function ownerCard(r, i, lang) {
   const pend = wait ? `<p class="kr pend">${I('hand')} ${M.waitFor[wait]}</p>` : '';
   const om = `<div class="om"><a href="#" data-act="toast" data-msg="${M.tOwner}"><b>${wk ? fmt(wk) : '—'}</b><small>${M.week}</small></a><a href="#" data-act="toast" data-msg="${M.tOwner}"><b>${help ? help + '%' : '—'}</b><small>${M.helpful}</small></a><a href="#" data-act="toast" data-msg="${M.tOwner}"><b>${fee ? fmt(earn) : '—'}</b><small>${fee ? M.earned : M.noFee}</small></a></div>`;
   const menuItems = status === 'pub' ? M.menu : status === 'draft' ? M.menuDraft : M.menuPriv;
-  const more = `<div class="qa-menu"><button class="ib-sm" aria-label="${M.more}" title="${M.more}" aria-haspopup="menu" aria-expanded="false" data-act="qamenu">${I('more')}</button><div class="qm" role="menu">${menuItems.map(m => `<button role="menuitem" data-act="toast" data-msg="${M.tOwner}">${m}</button>`).join('')}</div></div>`;
+  const more = `<div class="qa-menu"><button class="ib-sm" aria-label="${M.more}" title="${M.more}" aria-haspopup="menu" aria-expanded="false" data-act="qamenu">${I('more')}</button><div class="qm" role="menu">${menuItems.map(m => `<button role="menuitem" ${m === M.tryIt ? `data-go="try" data-state="${status === 'draft' ? 'draft' : 'list'}"` : `data-act="toast" data-msg="${M.tOwner}"`}>${m}</button>`).join('')}</div></div>`;
   const setIc = `<button class="ib-sm" aria-label="${M.settings}" title="${M.settings}" data-act="toast" data-msg="${M.tOwner}">${I('pen')}</button>`;
   const know = `<button class="bt2 sm" data-go="know" data-state="list">${I('book')} ${M.know}</button>`;
   const foot = wait === 'publish' ? `<button class="bt1 sm" data-go="mine" data-state="mcpcheck">${I('globe')} ${M.review}</button>${know}<span class="sp"></span>${more}`
@@ -3164,7 +3201,7 @@ function ownerCard(r, i, lang) {
     : wait === 'delete' ? `<button class="bt2 sm" data-go="mine" data-state="mcpdel">${I('hand')} ${M.pendBtn.delete}</button>${know}<span class="sp"></span>${more}`
     : status === 'unpub' ? `<button class="bt1 sm" data-act="toast" data-msg="${M.tPublish}">${I('globe')} ${M.publish}</button>${know}<span class="sp"></span>${setIc}${more}`
     : `${know}<button class="bt2 sm" data-act="toast" data-msg="${M.tOwner}">${I('chart')} ${M.statsB}</button><span class="sp"></span>${setIc}${more}`;
-  return `<article class="rcard ocard"><a class="rc-cov" href="#ree-own" aria-label="${esc(name)}">${cover(id, ini, ci, { lang, noVideo: 1 })}<span class="cov-tags">${tags}</span></a>
+  return `<article class="rcard ocard"><a class="rc-cov" href="#ree-own" aria-label="${esc(name)}">${cover(id, ini, ci, { lang })}<span class="cov-tags">${tags}</span></a>
     <div class="rc-body"><div class="rc-top">${avatar('a', ini, ci)}<div class="rc-id"><b>${esc(name)}</b><small>${catName(cat, X)}<span>·</span>${X.price(fee)}</small></div></div>
     ${kr}${pend}${om}<div class="rc-foot">${foot}</div></div></article>`;
 }
@@ -3264,7 +3301,7 @@ function checkDlg(st, lang) {
   const total = ups.length + (deny ? 1 : 0) + (hdb ? 9 : 8);
   const qaHead = fail
     ? `<div class="qat-s"><span class="sc no">4 / 6</span><span class="sx">${z ? '能答 3/4 · 不该答 1/2 · 标准：能答至少 3/4，不该答的全部拒答' : 'Should answer 3/4 · should decline 1/2 · bar: at least 3 of 4 answered and every decline declined'}</span><span class="badge err">${I('x')} ${z ? '未通过' : 'Failed'}</span></div>`
-    : `<div class="qat-s"><span class="sc ok">6 / 6</span><span class="sx">${z ? '能答 4/4 · 不该答 2/2 · 6 次试问 120 + 评分 100 credits' : 'Should answer 4/4 · should decline 2/2 · 6 test asks 120 + grading 100 credits'}</span><span class="badge ok">${I('check')} ${z ? '通过' : 'Passed'}</span></div>`;
+    : `<div class="qat-s"><span class="sc ok">6 / 6</span><span class="sx">${z ? '能答 4/4 · 不该答 2/2 · 6 次自测提问 120 + 评分 100 credits' : 'Should answer 4/4 · should decline 2/2 · 6 test asks 120 + grading 100 credits'}</span><span class="badge ok">${I('check')} ${z ? '通过' : 'Passed'}</span></div>`;
   const blocker = deny ? (z ? '先删掉禁止的来源' : 'Remove the disallowed source first') : !upl ? (z ? '先确认有权使用上传的资料' : 'Confirm you may use the uploads first') : !rights ? (z ? '先确认有权使用未核实的网站' : 'Confirm you may use the unverified site first') : '';
   const primary = fail && !force ? `<button class="bt-err" ${blocker ? 'disabled' : ''} data-go="mine" data-state="qaforce">${z ? 'QA 没通过，仍然发布…' : 'Publish anyway…'}</button>`
     : force ? `<button class="bt-err solid" ${blocker ? 'disabled' : ''} data-go="mine" data-state="list">${z ? '确定发布' : 'Yes, publish'}</button>`
@@ -3338,7 +3375,7 @@ function wizard(st, lang) {
       <div class="fld"><label for="wz-name">${W.name}</label><input autocomplete="off" class="inp" id="wz-name" name="name" value="${esc(W.nameV)}"></div>
       <div class="fld"><label for="wz-intro">${W.intro}</label><textarea class="inp" id="wz-intro" name="intro" rows="3">${esc(W.introV)}</textarea><span class="hn">${W.introHint}</span></div>
       <div class="media"><div class="fld"><span class="lb">${W.avatar}</span><div class="av-up">${avatar('a', '新加', 0)}<div class="vis"><button class="on">${W.avGen}</button><button data-act="toast" data-msg="${W.tUp}">${W.avUp}</button></div></div></div>
-        <div class="fld"><span class="lb">${W.cover} <small>16:9</small></span><div class="cov-up"><div class="cv">${cover('mine', '新加', 0, { noVideo: 1 })}</div><div class="row-wrap"><button class="bt2 sm" data-act="toast" data-msg="${W.tUp}">${I('image')} ${W.coverUp}</button></div><span class="hn">${W.coverHint}</span></div></div></div>
+        <div class="fld"><span class="lb">${W.cover} <small>16:9</small></span><div class="cov-up"><div class="cv">${cover('mine', '新加', 0)}</div><div class="row-wrap"><button class="bt2 sm" data-act="toast" data-msg="${W.tUp}">${I('image')} ${W.coverUp}</button></div><span class="hn">${W.coverHint}</span></div></div></div>
       <div class="fld"><span class="lb">${W.cat}</span><div class="cats wrap" role="radiogroup" aria-label="${W.cat}">${cats.map(([k, n]) => `<button class="catc ${k === 'professional' ? 'on' : ''}" role="radio" aria-checked="${k === 'professional'}">${n}</button>`).join('')}</div></div>
       <div class="fld"><span class="lb">${W.qs} <small>${W.qsV.length} / 5</small></span><div class="sq">${W.qsV.map((q, i) => `<div class="sq-r"><input autocomplete="off" class="inp" name="q${i}" value="${esc(q)}" aria-label="${W.qs} ${i + 1}"><button class="ib-sm" aria-label="${W.remove}" title="${W.remove}" data-act="toast" data-msg="${W.tRemove}">${I('x')}</button></div>`).join('')}</div>
         <div class="row-wrap"><button class="bt2 sm" data-act="toast" data-msg="${W.tAddQ}">${I('plus')} ${W.addQ}</button><button class="bt2 sm" data-act="toast" data-msg="${W.tSuggest}">${I('spark')} ${W.suggest}</button></div><span class="hn">${W.qsHint}</span></div></div>`;
@@ -3524,7 +3561,7 @@ function bountyDetail(st, lang = ui.lang) {
   const ann = `<section class="bsec"><h2>${t('公告', 'Brief')}</h2><div class="bann">${ended ? `<p>${t('这个悬赏已经结束，4 个名额都发完了。题目不会公开。', 'This bounty has ended; all 4 places were won. The questions stay private.')}</p>` : `<p>${t('我们想要一个真正懂白垩纪海洋爬行动物的 Ree：能讲清沧龙、蛇颈龙和鱼龙各是什么、怎么演化、怎么灭绝，而且每句话都有出处。', 'We want a Ree that really knows Cretaceous marine reptiles: what mosasaurs, plesiosaurs and ichthyosaurs were, how they evolved and how they died out, with a source for every claim.')}</p><p>${t('资料建议用论文、博物馆和大学的公开页面、正规出版的书。科普视频和百科可以参考，但别只靠它们，评分会看引用对不对得上。', 'Use papers, museum and university pages and published books. Pop-science videos and wikis are fine as a start, but grading checks that citations actually support the answer.')}</p>`}</div></section>`;
   const kp = `<section class="bsec"><h2>${t('范围和知识点', 'Scope and knowledge points')}</h2><ul class="kps">${kps.map(k => `<li>${I('check')} ${k}</li>`).join('')}</ul><p class="fine">${ended ? '' : t('题目只会出在这些知识点里；不该答的题（超出范围的）也算题目，Ree 要会拒答。', 'Questions come only from these points. Some are out of scope on purpose; your Ree should decline those.')}</p></section>`;
   const rl = `<section class="bsec"><h2>${t('规则', 'Rules')}</h2><ul class="brules">${rules.map(([ic, r]) => `<li>${I(ic)}<span>${r}</span></li>`).join('')}</ul></section>`;
-  const win = `<section class="bsec"><h2>${t('拿到奖励的 Ree', 'Winning Rees')} <small>${winners.length} / ${b[6]}</small></h2><div class="bwin">${winners.map(([cv, ini, n, o, d, ci]) => `<a class="wree" href="#ree-user"><span class="wr-c">${cover(cv, ini, ci, { noVideo: 1 })}</span><span class="wr-b">${avatar('a', ini, ci)}<span><b>${esc(n)}</b><small>${o} · ${d}</small></span></span></a>`).join('')}</div><p class="fine">${t('都是公开的 Ree，可以直接去问。题目、回答和分数不公开。', 'All public Rees you can ask. Questions, answers and scores stay private.')}</p></section>`;
+  const win = `<section class="bsec"><h2>${t('拿到奖励的 Ree', 'Winning Rees')} <small>${winners.length} / ${b[6]}</small></h2><div class="bwin">${winners.map(([cv, ini, n, o, d, ci]) => `<a class="wree" href="#ree-user"><span class="wr-c">${cover(cv, ini, ci)}</span><span class="wr-b">${avatar('a', ini, ci)}<span><b>${esc(n)}</b><small>${o} · ${d}</small></span></span></a>`).join('')}</div><p class="fine">${t('都是公开的 Ree，可以直接去问。题目、回答和分数不公开。', 'All public Rees you can ask. Questions, answers and scores stay private.')}</p></section>`;
   const side = `<aside class="rp-side"><div class="pcard2 bside"><div class="pc2-h"><span>${B.reward}</span><b>${fmt(b[3])} <small>credits</small></b></div><p class="fine">${t('每个过关的人都拿这么多，可以提现。', 'Each winner gets this, withdrawable.')}</p>
       <dl><dt>${B.fee}</dt><dd>${fmt(b[4])} credits</dd><dt>${t('题目', 'Questions')}</dt><dd>${t(`${b[2]} 道 · 不公开`, `${b[2]} · hidden`)}</dd><dt>${t('名额', 'Places')}</dt><dd>${ended ? t('已发完', 'all won') : B.left(b)}</dd><dt>${t('截止', 'Ends')}</dt><dd>${z ? b[8] : b[9]}</dd><dt>${t('每人', 'Runs each')}</dt><dd>${t(`最多 ${b[10]} 次`, `up to ${b[10]}`)}</dd><dt>${t('参加', 'Entrants')}</dt><dd>${ended ? 31 : 17}</dd><dt>${t('奖励池', 'Pool')}</dt><dd>${fmt(b[3] * b[6])}</dd></dl><p class="fine">${t(`奖励池 = 奖励 × 名额（${b[6]} 个）`, `Pool = reward × ${b[6]} places`)}</p>
       ${ended ? `<button class="bt2 full" disabled>${t('已结束', 'Ended')}</button>` : entered ? `<div class="note n-info">${I('check')}<span>${t('你已参加，用「海洋爬行动物笔记」', 'You entered with “Marine Reptile Notes”')}</span></div>` : `<button class="bt1 full" data-go="bounty" data-state="enter">${I('trophy')} ${t('参加', 'Enter')}</button><p class="fine">${t('参加不收费，跑盲测才收', 'Entering is free; runs cost')}</p>`}</div></aside>`;
@@ -3663,10 +3700,10 @@ const KN_FOLDERS = { zh: ['未分组', '论文笔记', '博物馆和大学'], en
 const KN_KIND = { zh: { document: '文档', audio: '音频', text: '粘贴文字', page: '单个网页', site: '整站', github: 'GitHub' }, en: { document: 'Document', audio: 'Audio', text: 'Pasted text', page: 'Web page', site: 'Website', github: 'GitHub' } };
 function reeMgmtHead(active, lang, flag = '') {
   const z = lang === 'zh', t = (a, b) => z ? a : b;
-  const tabs = [['know', 'list', t('知识库', 'Knowledge'), 'book'], ['rset', 'edit', t('设置', 'Settings'), 'pen'], ['rset', 'stats', t('统计', 'Stats'), 'chart'], ['', 'video', t('视频介绍', 'Video'), 'play'], ['', 'try', t('试问', 'Try it'), 'msg']];
-  const badges = flag === 'won' ? `<span class="badge ok">${I('globe')} ${t('公开 · 已发布', 'Public · Published')}</span><span class="badge ok">${I('trophy')} ${t('拿过悬赏奖励', 'Bounty winner')}</span>` : flag === 'mod' ? `<span class="badge err">${I('shield')} ${t('已下架', 'Taken down')}</span>` : `<span class="badge mute">${I('lock')} ${t('仅自己', 'Private')}</span><span class="badge warn">${I('trophy')} ${t('参加悬赏中', 'In a bounty')}</span>`;
+  const tabs = [['know', 'list', t('知识库', 'Knowledge'), 'book'], ['rset', 'edit', t('设置', 'Settings'), 'pen'], ['rset', 'stats', t('统计', 'Stats'), 'chart'], ['try', 'list', t('试问', 'Try it'), 'msg']];
+  const badges = flag === 'won' ? `<span class="badge ok">${I('globe')} ${t('公开 · 已发布', 'Public · Published')}</span><span class="badge ok">${I('trophy')} ${t('拿过悬赏奖励', 'Bounty winner')}</span>` : flag === 'mod' ? `<span class="badge err">${I('shield')} ${t('已下架', 'Taken down')}</span>` : flag === 'draft' ? `<span class="badge mute">${I('pen')} ${t('草稿', 'Draft')}</span><span class="badge info">${I('term')} ${t('来自 MCP · Claude Code', 'Via MCP · Claude Code')}</span>` : `<span class="badge mute">${I('lock')} ${t('仅自己', 'Private')}</span><span class="badge warn">${I('trophy')} ${t('参加悬赏中', 'In a bounty')}</span>`;
   return `<div class="rm-head"><a class="text-l" href="#mine-list">${I('back')} ${t('我的 Ree', 'My Rees')}</a><div class="rm-id">${avatar('a', '海洋', 1)}<div><b>${t('海洋爬行动物笔记', 'Marine Reptile Notes')}</b><small>${badges}</small></div><span class="sp"></span><a class="bt2 sm" href="#ree-own">${I('eye')} ${t('看 Ree 页', 'View Ree page')}</a></div>
-    <div class="ptabs left rm-tabs" role="tablist">${tabs.map(([p, s, n, ic]) => { const on = (p === 'know' && active === 'list') || active === p + ':' + s; return `<button role="tab" class="${on ? 'on' : ''}" aria-selected="${on}" ${p ? `data-go="${p}" data-state="${s}"` : `data-act="toast" data-msg="${t('原型：照现状保留，这一轮不重画', 'Prototype: kept as today; not redrawn this round')}"`}>${I(ic)} ${n}</button>`; }).join('')}</div></div>`;
+    <div class="ptabs left rm-tabs" role="tablist">${tabs.map(([p, s, n, ic]) => { const on = (p === 'know' && active === 'list') || active === p + ':' + s; return `<button role="tab" class="${on ? 'on' : ''}" aria-selected="${on}" data-go="${p}" data-state="${s}">${I(ic)} ${n}</button>`; }).join('')}</div></div>`;
 }
 function knRow(r, i, lang, opts = {}) {
   const z = lang === 'zh', t = (a, b) => z ? a : b;
@@ -3776,7 +3813,7 @@ function rsSettings(st, lang) {
   const sec = (id, h, body) => `<section class="rs-sec" aria-labelledby="${id}"><h2 id="${id}">${h}</h2>${body}</section>`;
   const err = st === 'edit-err' ? `<div class="note n-err" role="alert">${I('x')}<span>${t('查询费应为 0–10,000 的整数。', 'The creator fee must be a whole number from 0 to 10,000.')}</span></div>` : '';
   const ident = sec('rs-a', t('基本资料', 'Identity'), `<div class="media"><div class="fld"><span class="lb">${t('头像', 'Avatar')}</span><div class="av-up">${avatar('a', '海洋', 1)}<div class="row-wrap"><button class="bt2 sm">${I('image')} ${t('更换', 'Change')}</button><button class="ic-t">${t('用默认', 'Use default')}</button></div><div class="swatch" role="radiogroup" aria-label="${t('默认头像颜色', 'Default avatar colour')}">${['#8b6cff', '#c9b6ff', '#e7c995', '#9ccfa9', '#f3a7b9', '#9aa3b8'].map((c, i) => `<button role="radio" aria-checked="${i === 0}" aria-label="${t('颜色', 'Colour')} ${i + 1}" style="background:${c}" class="${i === 0 ? 'on' : ''}"></button>`).join('')}</div></div></div>
-      <div class="fld"><span class="lb">${t('封面', 'Cover')} <small>16:9</small></span><div class="cov-up"><div class="cv">${cover('sd', '海洋', 1, { noVideo: 1 })}</div><div class="row-wrap"><button class="bt2 sm" data-go="rset" data-state="cover">${I('image')} ${t('更换封面', 'Change cover')}</button><button class="ic-t">${I('trash')} ${t('移除封面', 'Remove cover')}</button></div><span class="hn">${t('JPG、PNG 或 WebP，最大 5 MB。裁成 16:9（1280 × 720）。封面和头像随设置一起保存。', 'JPG, PNG or WebP, up to 5 MB, cropped to 16:9 (1280 × 720). Cover and avatar are saved with your settings.')}</span></div></div></div>
+      <div class="fld"><span class="lb">${t('封面', 'Cover')} <small>16:9</small></span><div class="cov-up"><div class="cv">${cover('sd', '海洋', 1)}</div><div class="row-wrap"><button class="bt2 sm" data-go="rset" data-state="cover">${I('image')} ${t('更换封面', 'Change cover')}</button><button class="ic-t">${I('trash')} ${t('移除封面', 'Remove cover')}</button></div><span class="hn">${t('JPG、PNG 或 WebP，最大 5 MB。裁成 16:9（1280 × 720）。封面和头像随设置一起保存。', 'JPG, PNG or WebP, up to 5 MB, cropped to 16:9 (1280 × 720). Cover and avatar are saved with your settings.')}</span></div></div></div>
     <div class="fld"><label for="rs-name">${t('名字', 'Name')} <small>15 / 40</small></label><input autocomplete="off" class="inp" id="rs-name" name="rsname" value="${esc(name)}"></div>
     <div class="fld"><label for="rs-intro">${t('一句话介绍', 'One-line intro')} <small>58 / 240</small></label><textarea class="inp" id="rs-intro" name="rsintro" rows="2">${t('讲白垩纪的沧龙、蛇颈龙和鱼龙：分类、演化和灭绝，每句都带论文或博物馆出处。', 'Cretaceous mosasaurs, plesiosaurs and ichthyosaurs: classification, evolution and extinction, each answer sourced from papers or museums.')}</textarea></div>`);
   const tags = t(['古生物', '沧龙', '中生代'], ['paleontology', 'mosasaurs', 'Mesozoic']);
@@ -3806,7 +3843,7 @@ function rsSettings(st, lang) {
       <a class="text-l" href="#notif-mcp">${I('activity')} ${t('MCP 活动', 'MCP activity')} ${I('arrow')}</a></section>`;
   const bt = won ? `<section class="rs-card"><h3>${I('trophy')} ${t('悬赏', 'Bounty')}</h3><p><b>${t('白垩纪海洋爬行动物', 'Cretaceous marine reptiles')}</b></p><span class="badge ok">${I('check')} ${t('拿到奖励 20,000 · 11 月 30 日', 'Won 20,000 · 30 Nov')}</span><p class="fine">${t('要公开到 2027 年 2 月 28 日 · 还剩 88 天', 'Public until 28 Feb 2027 · 88 days to go')}</p><p class="fine">${t('拿过奖励的 Ree 不能再参加别的悬赏。', 'A Ree that has won can’t enter another bounty.')}</p></section>`
     : `<section class="rs-card"><h3>${I('trophy')} ${t('悬赏', 'Bounty')}</h3><p><b>${t('白垩纪海洋爬行动物', 'Cretaceous marine reptiles')}</b></p><span class="badge err">${I('x')} ${t('没过关 6 / 8 · 还能跑 2 次', 'Failed 6/8 · 2 runs left')}</span><p class="fine">${t('21:11 后可以再试。每次盲测开始时拍知识快照。', 'Next run after 21:11. Each run snapshots the knowledge when it starts.')}</p><a class="text-l" href="#bounty-cooldown">${t('看悬赏', 'View bounty')} ${I('arrow')}</a></section>`;
-  const over = `<aside class="rs-side"><section class="rs-card rs-over"><div class="cv">${cover('sd', '海洋', 1, { noVideo: 1 })}</div><b>${esc(name)}</b><span class="tagx">${t('学习与知识', 'Learning')}</span><p class="fine">${t('讲白垩纪的沧龙、蛇颈龙和鱼龙……', 'Cretaceous mosasaurs, plesiosaurs and ichthyosaurs…')}</p><div class="kn-acts"><a class="ic-t" href="#know-list">${I('book')} ${t('知识来源 14', 'Knowledge sources 14')}</a><button class="ic-t">${I('msg')} ${t('试问', 'Try it')}</button>${won ? `<a class="ic-t" href="#ree-own">${I('globe')} ${t('看公开页', 'View public page')}</a>` : ''}</div></section>${won || mod ? '' : pend}${mod ? '' : bt}</aside>`;
+  const over = `<aside class="rs-side"><section class="rs-card rs-over"><div class="cv">${cover('sd', '海洋', 1)}</div><b>${esc(name)}</b><span class="tagx">${t('学习与知识', 'Learning')}</span><p class="fine">${t('讲白垩纪的沧龙、蛇颈龙和鱼龙……', 'Cretaceous mosasaurs, plesiosaurs and ichthyosaurs…')}</p><div class="kn-acts"><a class="ic-t" href="#know-list">${I('book')} ${t('知识来源 14', 'Knowledge sources 14')}</a><a class="ic-t" href="#try-list">${I('msg')} ${t('试问', 'Try it')}</a>${won ? `<a class="ic-t" href="#ree-own">${I('globe')} ${t('看公开页', 'View public page')}</a>` : ''}</div></section>${won || mod ? '' : pend}${mod ? '' : bt}</aside>`;
   const foot = `<div class="wz-foot"><small>${I('pen')} ${t('有 2 处没保存', '2 unsaved changes')}</small><span class="sp"></span><button class="bt2">${t('放弃修改', 'Discard')}</button><button class="bt1">${I('check')} ${t('保存', 'Save')}</button></div>`;
   return `<div class="rs-g"><div class="rs-main">${err}${ident}${persona}${pub}${share}${danger}${foot}</div>${over}</div>`;
 }
@@ -3814,7 +3851,7 @@ function rsStats(st, lang) {
   const z = lang === 'zh', t = (a, b) => z ? a : b, empty = st === 'stats-empty', wk = st === 'stats-week';
   const per = [t('全部时间', 'All time'), t('日', 'Day'), t('周', 'Week'), t('月', 'Month'), t('自定义', 'Custom')];
   const pi = wk ? 2 : empty ? 1 : 0;
-  const cards = [[empty ? '0' : wk ? '96' : '1,214', wk ? t('本周成功回答', 'Answers this week') : t('成功回答', 'Answers'), t('没回答的不算', 'unanswered not counted')], [empty ? '0' : wk ? '41' : '388', t('留着的回答', 'Saved answers'), ''], ['12 / 14', t('已就绪的来源', 'Ready sources'), t('共 14 个', '14 in all')], [empty ? '0' : wk ? '960' : '12,140', wk ? t('本周查询收入', 'Fee income this week') : t('查询收入', 'Fee income'), 'credits']];
+  const cards = [[empty ? '0' : wk ? '96' : '1,214', wk ? t('本周成功回答', 'Answers this week') : t('成功回答', 'Answers'), t('含你的试问，没回答的不算', 'includes your tries; unanswered not counted')], [empty ? '0' : wk ? '41' : '388', t('留着的回答', 'Saved answers'), ''], ['12 / 14', t('已就绪的来源', 'Ready sources'), t('共 14 个', '14 in all')], [empty ? '0' : wk ? '960' : '12,140', wk ? t('本周查询收入', 'Fee income this week') : t('查询收入', 'Fee income'), 'credits']];
   const bars = wk ? [12, 18, 9, 22, 14, 11, 10] : [40, 62, 55, 80, 96, 70, 120, 88, 110, 134, 102, 150];
   const labels = wk ? t(['周一', '周二', '周三', '周四', '周五', '周六', '周日'], ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) : t(['1 月', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12 月'], ['Jan', '', '', 'Apr', '', '', 'Jul', '', '', 'Oct', '', 'Dec']);
   const mx = Math.max(...bars);
@@ -3824,20 +3861,20 @@ function rsStats(st, lang) {
   const topS = t([['Russell 1967 沧龙系统分类笔记.pdf', 212], ['Mosasaurs · Natural History Museum', 140], ['古生物讲座 0315.m4a', 96]], [['Russell 1967 mosasaur systematics notes.pdf', 212], ['Mosasaurs · Natural History Museum', 140], ['Paleontology lecture 0315.m4a', 96]]);
   const rows = wk ? t([['+10 credits', 'Mia Chen 问了「沧龙是怎么灭绝的？」', '今天 14:02'], ['+10 credits', '一个公开帖子请它回答', '今天 11:40'], ['+10 credits', 'Dev Patel 私下问了一个问题', '昨天 21:15']], [['+10 credits', 'Mia Chen asked “How did mosasaurs go extinct?”', 'today 14:02'], ['+10 credits', 'Answered a public post', 'today 11:40'], ['+10 credits', 'Dev Patel asked privately', 'yesterday 21:15']])
     : t([['海王龙和沧龙属怎么区分？', 'Russell 1967 · p.4', '今天 14:02'], ['鱼龙是胎生的吗？', '鱼龙胎生化石综述 · 第 2 节', '今天 11:40'], ['沧龙的牙齿能吃硬壳吗？', 'Mosasaurs · NHM', '昨天 21:15']], [['How do you tell Tylosaurus from Mosasaurus?', 'Russell 1967 · p.4', 'today 14:02'], ['Did ichthyosaurs give live birth?', 'Ichthyosaur review · §2', 'today 11:40'], ['Could mosasaurs crush shells?', 'Mosasaurs · NHM', 'yesterday 21:15']]);
-  const table = empty ? `<p class="fine" style="padding:10px 14px">${t('还没有成功回答。', 'No answers yet.')}</p>` : `<div class="adm-tbl"><div class="adm-r hd st3"><span>${wk ? t('收入记录', 'Income') : t('问题 / 回答', 'Question / answer')}</span><span>${wk ? t('金额', 'Amount') : t('引用的来源', 'Cited source')}</span><span>${t('时间', 'When')}</span></div>${rows.map(r => wk ? `<div class="adm-r st3"><span class="c-t" data-l="${t('收入记录', 'Income')}"><b>${r[1]}</b></span><span data-l="${t('金额', 'Amount')}" class="okc"><b>${r[0]}</b></span><span data-l="${t('时间', 'When')}">${r[2]}</span></div>` : `<div class="adm-r st3"><span class="c-t" data-l="${t('问题', 'Question')}"><b>${r[0]}</b><small><button class="text-l">${t('看回答', 'Show answer')}</button></small></span><span data-l="${t('引用的来源', 'Cited source')}">${r[1]}</span><span data-l="${t('时间', 'When')}">${r[2]}</span></div>`).join('')}</div><div class="kn-pg"><span class="fine">${t('第 1–20 项，共 1,214 项', '1–20 of 1,214')}</span><label class="sortp">${t('每页', 'Per page')}<select name="rspp" aria-label="${t('每页', 'Per page')}"><option>20</option><option>50</option><option>100</option></select>${I('chevd')}</label></div>`;
+  const table = empty ? `<p class="fine" style="padding:10px 14px">${t('还没有留着的回答。', 'No saved answers yet.')}</p>` : `<div class="adm-tbl"><div class="adm-r hd st3"><span>${wk ? t('收入记录', 'Income') : t('问题 / 回答', 'Question / answer')}</span><span>${wk ? t('金额', 'Amount') : t('引用的来源', 'Cited source')}</span><span>${t('时间', 'When')}</span></div>${rows.map(r => wk ? `<div class="adm-r st3"><span class="c-t" data-l="${t('收入记录', 'Income')}"><b>${r[1]}</b></span><span data-l="${t('金额', 'Amount')}" class="okc"><b>${r[0]}</b></span><span data-l="${t('时间', 'When')}">${r[2]}</span></div>` : `<div class="adm-r st3"><span class="c-t" data-l="${t('问题', 'Question')}"><b>${r[0]}</b><small><button class="text-l">${t('看回答', 'Show answer')}</button></small></span><span data-l="${t('引用的来源', 'Cited source')}">${r[1]}</span><span data-l="${t('时间', 'When')}">${r[2]}</span></div>`).join('')}</div><div class="kn-pg"><span class="fine">${wk ? t('第 1–20 项，共 96 项', '1–20 of 96') : t('第 1–20 项，共 388 项', '1–20 of 388')}</span><label class="sortp">${t('每页', 'Per page')}<select name="rspp" aria-label="${t('每页', 'Per page')}"><option>20</option><option>50</option><option>100</option></select>${I('chevd')}</label></div>`;
   return `<div class="rs-stats"><div class="mr-head"><div class="t"><h1>${t('使用统计', 'Usage statistics')}</h1><p>${t('只有你能看到。官方账号不显示收入。', 'Only you can see this. Official accounts don’t see income.')}</p></div></div>
     <div class="rs-per"><div class="cats" role="tablist" aria-label="${t('时间', 'Period')}">${per.map((p, i) => `<button role="tab" class="catc ${i === pi ? 'on' : ''}" aria-selected="${i === pi}" data-go="rset" data-state="${i === 2 ? 'stats-week' : i === 1 ? 'stats-empty' : 'stats'}">${p}</button>`).join('')}</div><span class="fine">${wk ? t('11 月 24 日–30 日 · ', '24–30 Nov · ') : empty ? t('今天 · ', 'Today · ') : ''}${t('UTC+8 · 周一为每周起点', 'UTC+8 · weeks start Monday')}</span></div>
     <div class="rp-stats">${cards.map(([v, l, s]) => `<a class="rs" href="#"><b>${v}</b><span>${l}${s ? ` · ${s}` : ''}</span></a>`).join('')}</div>
-    <section class="rs-sec"><h2>${wk ? t('收入趋势', 'Income trend') : t('用量趋势', 'Usage trend')} <small>${empty ? '' : wk ? '960 credits' : t('1,214 次', '1,214 answers')}</small></h2>${chart}<p class="fine">${t('成功回答指有出处、计了费的回答；收入是别人付给你的查询费。', 'An answer counts when it has sources and was charged; income is the creator fee others paid you.')}</p></section>
+    <section class="rs-sec"><h2>${wk ? t('收入趋势', 'Income trend') : t('用量趋势', 'Usage trend')} <small>${empty ? '' : wk ? '960 credits' : t('1,214 次', '1,214 answers')}</small></h2>${chart}<p class="fine">${t('成功回答指有出处、计了费的回答，包括你的试问，清空试问后也不变；明细和「留着的回答」里没有试问的内容。收入是别人付给你的查询费。', 'An answer counts when it has sources and was charged. Your tries are included, and clearing them doesn’t change the number. Their content isn’t in Details or Saved answers. Income is the creator fee others paid you.')}</p></section>
     ${empty ? '' : `<div class="grid2 rs-tops"><section class="rs-sec"><h2>${t('问得最多的问题', 'Most-asked questions')} <span class="tbd-tag">${t('暂定', 'Proposed')}</span></h2><ol class="rs-top">${topQ.map(([q, n]) => `<li><span>${q}</span><b>${n}</b></li>`).join('')}</ol></section><section class="rs-sec"><h2>${t('被引用最多的来源', 'Most-cited sources')} <span class="tbd-tag">${t('暂定', 'Proposed')}</span></h2><ol class="rs-top">${topS.map(([q, n]) => `<li><span>${q}</span><b>${n}</b></li>`).join('')}</ol></section></div>`}
-    <section class="rs-sec"><div class="rs-th"><h2>${t('明细', 'Details')}</h2><span class="sp"></span><label class="srch">${I('search')}<span class="sr">${t('搜索', 'Search')}</span><input type="search" name="rsq2" placeholder="${t('搜索问题', 'Search questions')}"></label><label class="sortp">${t('看', 'View')}<select name="rsview" aria-label="${t('看', 'View')}"><option ${wk ? '' : 'selected'}>${t('成功回答', 'Answers')}</option><option ${wk ? 'selected' : ''}>${t('查询费收入', 'Fee income')}</option></select>${I('chevd')}</label></div>${table}</section>
+    <section class="rs-sec"><div class="rs-th"><h2>${t('明细', 'Details')}</h2><span class="sp"></span><label class="srch">${I('search')}<span class="sr">${t('搜索', 'Search')}</span><input type="search" name="rsq2" placeholder="${t('搜索问题', 'Search questions')}"></label><label class="sortp">${t('看', 'View')}<select name="rsview" aria-label="${t('看', 'View')}"><option ${wk ? '' : 'selected'}>${t('留着的回答', 'Saved answers')}</option><option ${wk ? 'selected' : ''}>${t('查询费收入', 'Fee income')}</option></select>${I('chevd')}</label></div>${table}</section>
     ${empty ? '' : `<div class="grid2"><section class="rs-sec"><h2>${t('引用核对', 'Citation checks')}</h2><div class="rp-stats two">${[['212', t('核对过的回答', 'Answers checked')], ['3%', t('引用不支持', 'Not supported')], ['9%', t('部分支持', 'Partly supported')], ['1%', t('没有引用', 'No citation')]].map(([v, l]) => `<div class="rs"><b>${v}</b><span>${l}</span></div>`).join('')}</div></section><section class="rs-sec"><h2>${t('分享页', 'Share page')}</h2><div class="rp-stats two">${[['2,340', t('访问', 'Visits')], ['1,102', t('访客', 'Visitors')], ['186', t('提问', 'Questions')], ['16.9%', t('转化', 'Conversion')]].map(([v, l]) => `<div class="rs"><b>${v}</b><span>${l}</span></div>`).join('')}</div></section></div>`}</div>`;
 }
 function rsDlg(st, lang) {
   const z = lang === 'zh', t = (a, b) => z ? a : b;
   if (st === 'won-private') return keepPubDlg(lang).replace(/data-go="mine" data-state="list"/g, 'data-go="rset" data-state="won"').replace('data-act="dlgclose-bg"', 'data-act="rsdlg-bg"');
   if (st === 'cover') return `<div class="dlg-shade" data-act="rsdlg-bg"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="rs-c"><div class="dlg-h"><span class="cc-ic">${I('image')}</span><div><h2 id="rs-c">${t('裁剪封面', 'Crop cover image')}</h2><p>${t('拖动或用方向键移动，缩放 1–3 倍。导出 1280 × 720。', 'Drag or use arrow keys to move; zoom 1–3×. Exports 1280 × 720.')}</p></div><button class="fav" aria-label="${t('关闭', 'Close')}" data-go="rset" data-state="edit">${I('x')}</button></div>
-    <div class="dlg-b"><div class="crop"><div class="crop-img">${cover('sd', '海洋', 1, { noVideo: 1 })}</div><div class="crop-box" aria-hidden="true"></div></div><label class="fld"><span class="lb">${t('缩放', 'Zoom')} <small>140%</small></span><input type="range" name="rszoom" min="100" max="300" value="140"></label></div>
+    <div class="dlg-b"><div class="crop"><div class="crop-img">${cover('sd', '海洋', 1)}</div><div class="crop-box" aria-hidden="true"></div></div><label class="fld"><span class="lb">${t('缩放', 'Zoom')} <small>140%</small></span><input type="range" name="rszoom" min="100" max="300" value="140"></label></div>
     <div class="dlg-f"><span class="sp"></span><button class="bt2" data-go="rset" data-state="edit">${t('取消', 'Cancel')}</button><button class="bt1" data-go="rset" data-state="edit">${t('用这个封面', 'Use this cover')}</button></div></div></div>`;
   return `<div class="dlg-shade" data-act="rsdlg-bg"><div class="dlg sm" role="dialog" aria-modal="true" aria-labelledby="rs-d"><div class="dlg-h"><span class="cc-ic" style="background:var(--err-bg);color:var(--err-tx)">${I('trash')}</span><div><h2 id="rs-d">${t('删除「海洋爬行动物笔记」？', 'Delete “Marine Reptile Notes”?')}</h2><p>${t('它会从我的 Ree 里消失，知识不再参与回答；过去的回答还会显示它的名字。', 'It leaves My Rees and its knowledge stops answering; past answers still show its name.')}</p></div><button class="fav" aria-label="${t('关闭', 'Close')}" data-go="rset" data-state="edit">${I('x')}</button></div>
     <div class="dlg-b"><div class="note n-info">${I('trophy')}<span>${t('它在参加悬赏「白垩纪海洋爬行动物」。删除后这次参加作废，已扣的盲测费不退。', 'It’s in the “Cretaceous marine reptiles” bounty. Deleting it withdraws the entry; run fees already paid aren’t refunded.')}</span></div><label class="fld"><span class="lb">${t('输入名字确认', 'Type the name to confirm')}</span><input autocomplete="off" class="inp" name="rsdel" placeholder="${t('海洋爬行动物笔记', 'Marine Reptile Notes')}"></label></div>
@@ -3850,6 +3887,85 @@ function rsetPage(st, lang = ui.lang) {
   const dlg = ['cover', 'won-private', 'delete'].includes(st) ? rsDlg(st, lang) : '';
   return `<section class="dA ex mr rset ${en ? 'en' : ''}" lang="${en ? 'en' : 'zh-CN'}"><div class="ex-bg" aria-hidden="true"></div>${topBar('a', L, true, langMenu(lang), 'mine')}<div class="ex-in">${reeMgmtHead(stats ? 'rset:stats' : 'rset:edit', lang, st === 'won' || st === 'won-private' ? 'won' : st === 'moderated' ? 'mod' : '')}${body}</div><div class="h-foot"><span>${L.privacy}</span><span>${L.terms}</span></div>${dlg}</section>`;
 }
+
+/* -------- Try it: /rees/[id]/chat (zh / en). Each try is a private post with source "test"; cards newest first, not a chat. -------- */
+const TY_STATES = [['list', '试问记录'], ['empty', '还没有试问'], ['noready', '没有就绪的知识'], ['processing', '知识处理中'], ['sending', '提问中'], ['answering', '正在回答'], ['source', '出处面板'], ['noans', '没有依据 · 未收费'], ['failed', '没能回答 · 未收费'], ['credits', '余额不足'], ['long', '问题太长'], ['rate', '问得太快'], ['senderr', '没发出去'], ['clear', '清空确认'], ['cleared', '已清空'], ['cleared-some', '已清空 · 还有一条在回答'], ['draft', '试问 MCP 建的草稿']];
+const TY_MAX = 300, TY_FEE = 20;
+const TY_LONG = {
+  zh: '我在整理一份给中学生看的白垩纪海洋爬行动物导览，想请你帮我把沧龙、蛇颈龙和鱼龙放在一起比较：它们分别生活在什么时期、体型有多大、吃什么、怎么游泳、怎么生宝宝、牙齿和颈部有什么特点、化石主要在哪里发现、和今天的哪些动物关系更近、为什么有的在白垩纪结束前就消失了、有的一直活到大灭绝，还有哪些说法在学界仍有争议、哪些是网上常见的误解，'.repeat(2),
+  en: 'I am putting together a guide to Cretaceous marine reptiles for school students, and I would like you to compare mosasaurs, plesiosaurs and ichthyosaurs: when each lived, how big they were, what they ate, how they swam, how they gave birth, what their teeth and necks were like, where their fossils are found, and why some died out early.'
+};
+const TY_ITEMS = [
+  { q: ['沧龙是恐龙吗？', 'Are mosasaurs dinosaurs?'], w: ['12 分钟前', '12 min ago'], s: 'ok', a: ['不是。沧龙是海生的有鳞目爬行动物，和今天的蜥蜴、蛇关系更近 [1]。它们用尾巴推动身体游泳 [2]。', 'No. Mosasaurs were marine squamates, closer to today’s lizards and snakes [1]. They swam by driving their tails [2].'], c: ['mos', 'swim'] },
+  { q: ['鱼龙是下蛋还是直接生宝宝？', 'Did ichthyosaurs lay eggs or give birth?'], w: ['昨天 21:05', 'yesterday 21:05'], s: 'ok', a: ['直接生宝宝。有化石保存了母体内和正在出生的幼体 [1]。', 'They gave birth to live young. Some fossils preserve young inside the mother or being born [1].'], c: ['birth'] }
+];
+Object.assign(QREES, { md: [null, '海洋', 1, 'Lin Wei', 0] });
+Object.assign(QCITE.zh, {
+  mos: ['Mosasaurs · Natural History Museum', '网页 · 第 2 段', '', '沧龙是生活在海里的有鳞目爬行动物，不是恐龙。', '它们和今天的蜥蜴、蛇关系更近。'],
+  swim: ['Mosasaurs · Natural History Museum', '网页 · 第 5 段', '', '沧龙主要靠尾巴推动身体，四肢像桨一样控制方向。', ''],
+  birth: ['Ichthyosaur birth · UCMP', '网页 · 第 3 段', '', '一些鱼龙化石保存了母体内的幼体，也有正在出生的幼体。', '']
+});
+Object.assign(QCITE.en, {
+  mos: ['Mosasaurs · Natural History Museum', 'Web page · paragraph 2', '', 'Mosasaurs were squamate reptiles that lived in the sea. They were not dinosaurs.', 'They are closer to today’s lizards and snakes.'],
+  swim: ['Mosasaurs · Natural History Museum', 'Web page · paragraph 5', '', 'Mosasaurs moved mainly with their tails and steered with paddle-like limbs.', ''],
+  birth: ['Ichthyosaur birth · UCMP', 'Web page · paragraph 3', '', 'Some ichthyosaur fossils preserve young inside the mother, and some show young being born.', '']
+});
+function tryItem(it, lang) {
+  const z = lang === 'zh', t = (a, b) => z ? a : b, p = v => v[z ? 0 : 1];
+  const name = t('海洋爬行动物笔记', 'Marine Reptile Notes');
+  const head = `<div class="qa-ah">${avatar('a', '海洋', 1)}<div class="qa-an"><b>${name}</b>${it.s === 'ok' ? `<small>${TY_FEE} credits</small>` : ''}</div></div>`;
+  const body = it.s === 'ok' ? `<div class="qa-a">${head}<div class="qa-b">${esc(p(it.a)).replace(/\[(\d)\]/g, (m, n) => `<button class="cite" data-act="cite" data-a="md" data-c="${it.c[n - 1]}" aria-label="${t('出处', 'Source')} ${n}">${n}</button>`)}</div><div class="qa-src">${it.c.map((c, i) => `<button class="src" data-act="cite" data-a="md" data-c="${c}">[${i + 1}] ${esc(QCITE[lang][c][0])}</button>`).join('')}</div></div>`
+    : it.s === 'wait' ? `<div class="qa-a waiting" role="status">${head}<div class="qa-b"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span> <span class="muted2">${t('正在回答…', 'Answering…')}</span></div></div>`
+    : it.s === 'none' ? `<div class="note n-warn">${I('search')}<span>${t('它的知识里没有找到依据，没有收费。可以补充知识后再试。', 'Nothing in its knowledge supports an answer, so nothing was charged. Add knowledge and try again.')}</span></div>`
+    : `<div class="note n-err">${I('alert')}<span>${t('这次没能回答，没有收费。请稍后再试。', 'It could not answer this time, and nothing was charged. Try again later.')}</span></div>`;
+  return `<article class="ty-i"><div class="ty-m"><span class="uav me">LW</span><b>${t('你', 'You')}</b><span>· ${p(it.w)}</span><span class="vis-p priv">${I('lock')} ${t('只有你能看到', 'Only you')}</span></div>
+    <h2><a href="#qa-priv">${esc(p(it.q))}</a></h2>${body}
+    <div class="ty-f"><a class="ic-t" href="#qa-priv">${I('msg')} ${t('打开帖子', 'Open post')}</a>${it.s === 'none' ? `<a class="bt2 sm" href="#know-add">${I('plus')} ${t('去补充知识', 'Add knowledge')}</a>` : ''}</div></article>`;
+}
+function tryPage(st, lang = ui.lang) {
+  const L = T[lang], z = lang === 'zh', en = !z, t = (a, b) => z ? a : b;
+  const name = t('海洋爬行动物笔记', 'Marine Reptile Notes');
+  const noReady = st === 'noready' || st === 'processing', none = noReady || ['empty', 'cleared'].includes(st);
+  const asked = ui.tyQ ? [ui.tyQ, ui.tyQ] : ['蛇颈龙的脖子能抬多高？', 'How high could plesiosaurs raise their necks?'];
+  const now = s => ({ q: asked, w: ['刚刚', 'just now'], s });
+  const items = none ? [] : st === 'cleared-some' ? [now('wait')]
+    : [...(['answering', 'clear'].includes(st) ? [now('wait')] : st === 'noans' ? [{ q: ['恐龙蛋是什么颜色的？', 'What colour were dinosaur eggs?'], w: ['1 分钟前', '1 min ago'], s: 'none' }] : st === 'failed' ? [{ ...now('fail'), w: ['1 分钟前', '1 min ago'] }] : []), ...TY_ITEMS];
+  const val = st === 'long' ? TY_LONG[lang] : ['sending', 'credits', 'rate', 'senderr'].includes(st) ? asked[z ? 0 : 1] : '';
+  const len = val.trim().length, over = len > TY_MAX, busy = st === 'sending';
+  const err = st === 'credits' ? `<div class="note n-warn" role="alert">${I('wallet')}<span>${t('余额不足：需要 20 credits，当前 8。', 'Not enough credits: 20 needed, 8 available.')}</span><a class="bt2 sm" href="#acct-balance">${I('coins')} ${t('去充值', 'Top up')}</a></div>`
+    : st === 'long' ? `<div class="note n-err" role="alert">${I('alert')}<span>${t('问题最多 300 字。删短一点再问。', 'Questions take up to 300 characters. Shorten it and ask again.')}</span></div>`
+    : st === 'rate' ? `<div class="note n-warn" role="alert">${I('clock')}<span>${t('问得太快了，42 秒后再试。问题还在，没有收费。', 'Too many questions. Try again in 42 seconds. Your question is still here and nothing was charged.')}</span></div>`
+    : st === 'senderr' ? `<div class="note n-err" role="alert">${I('alert')}<span>${t('没有发出去，请稍后再试。', 'It was not sent. Please try again.')}</span></div>`
+    : st === 'noready' ? `<div class="note n-info">${I('book')}<span>${t('知识还没有就绪，就绪后才能试问。', 'Its knowledge is not ready yet. You can try it once it is.')}</span><a class="bt2 sm" href="#know-list">${t('去知识库', 'Go to Knowledge')}</a></div>`
+    : st === 'processing' ? `<div class="note n-info" role="status">${I('loader')}<span>${t('3 个知识来源正在处理。有一个就绪就能试问，页面会自动更新。', '3 knowledge sources are processing. You can try it once one is ready; this page updates by itself.')}</span><a class="bt2 sm" href="#know-list">${t('去知识库', 'Go to Knowledge')}</a></div>` : '';
+  const ph = t('问一个问题…', 'Ask a question…'), lbl = t(`问「${name}」一个问题`, `Ask ${name} a question`);
+  const compose = `<div class="mr-bar ty-c" id="mrBar">${err}<div class="box compact ${noReady ? 'off' : ''}"><div class="box-row">${I('msg')}<label class="sr" for="tyq">${lbl}</label><textarea id="tyq" name="tyq" rows="1" maxlength="350" placeholder="${esc(ph)}" aria-describedby="tyCost tyCount" ${noReady || busy ? 'disabled' : ''}>${esc(val)}</textarea><button class="go" id="tySend" data-act="tysend" ${noReady || busy || !len || over ? 'disabled' : ''}>${I(busy ? 'loader' : 'send')}<span>${busy ? t('提问中…', 'Asking…') : t('试问', 'Ask')}</span></button></div>
+      <div class="bar"><span class="hint" id="tyCost">${t('最多 20 credits · 没有回答不收费', 'Up to 20 credits · nothing charged without an answer')}</span><span class="cnt-n ${over ? 'over' : ''} ${len <= 250 ? 'lo' : ''}" id="tyCount">${len} / ${TY_MAX}</span></div></div></div>`;
+  const ex = noReady ? '' : `<div class="ty-ex" id="tyEx" ${val ? 'hidden style="display:none"' : ''}><span class="muted2">${t('可以这样问', 'Try asking')}</span>${(z ? ['沧龙是恐龙吗？', '蛇颈龙的脖子有多少节颈椎？', '鱼龙怎么生宝宝？'] : ['Are mosasaurs dinosaurs?', 'How many neck bones did plesiosaurs have?', 'How did ichthyosaurs give birth?']).map(q => `<button class="chip" data-act="tyfill" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>`;
+  const note = st.startsWith('cleared') ? `<div class="note n-ok" role="status">${I('check')}<span>${st === 'cleared' ? t('已清空。', 'Cleared.') : t('已清空。正在回答的 1 条还在，答完后可以再清空。', 'Cleared. The 1 still being answered stays; you can clear it once it’s done.')}</span></div>` : '';
+  const list = items.length ? `<div class="ty-list">${items.map(i => tryItem(i, lang)).join('')}</div>${items.length > 1 ? `<p class="fine">${t('最新的在最前，只显示最近 30 条。', 'Newest first. Only the latest 30 are shown.')}</p>` : ''}` : `<p class="rs-card ty-none">${t('还没有试问。问一个问题，看看它怎么回答。', 'Nothing tried yet. Ask a question to see how it answers.')}</p>`;
+  const row = (ic, h, p, a) => `<div><b>${I(ic)} ${h}</b><p class="fine">${p}</p>${a}</div>`;
+  const side = `<aside class="rs-side"><section class="rs-card"><h3>${I('lock')} ${t('试问的规则', 'How tries work')}</h3><ul class="rules"><li>${I('eye')}<span>${t('只有你能看到，不计入公开回答数和排行。有回答的试问会算进你自己统计页的「成功回答」，清空后也不变。', 'Only you see them. They don’t count toward the public answer count or rankings. Answered tries do count under “Answers” on your own Stats page, and clearing them doesn’t change that.')}</span></li><li>${I('coins')}<span>${t('每个回答 20 credits 基本费。问自己的 Ree 没有查询费；没有回答不收费。', '20-credit base fee per answer. Your own Ree has no creator fee, and no answer means no charge.')}</span></li><li>${I('msg')}<span>${t('每个问题单独成帖，打开帖子可以追问。追问也按回答收费。', 'Each question is its own post. Open it to follow up; follow-up answers cost the same.')}</span></li></ul></section>
+    <section class="rs-card"><h3>${I('search')} ${t('和这些不一样', 'Not the same as')}</h3>${row('eye', t('用访客身份看', 'View as visitor'), t('看访客打开 Ree 页会看到什么。', 'Shows what visitors see on the Ree page.'), '')}${row('flask', t('发布前自测', 'Self-test before publishing'), t('发布时自动出题、自动评分。试问由你自己提问，不评分。', 'Runs its own questions and grades them when you publish. A try uses your question and isn’t graded.'), '')}${row('trophy', t('悬赏盲测', 'Bounty blind test'), t('试问不会用掉盲测次数，也看不到盲测题目。', 'A try never uses a blind-test run and never shows its questions.'), '')}</section></aside>`;
+  const dlg = st === 'clear' ? `<div class="dlg-shade" data-act="tydlg-bg"><div class="dlg sm" role="dialog" aria-modal="true" aria-labelledby="ty-cl"><div class="dlg-h"><span class="cc-ic" style="background:var(--err-bg);color:var(--err-tx)">${I('trash')}</span><div><h2 id="ty-cl">${t('清空全部试问？', 'Clear every try?')}</h2><p>${t('已完成的会被永久删除，不能恢复。', 'Finished ones are deleted for good and can’t be restored.')}</p></div><button class="fav" aria-label="${t('关闭', 'Close')}" data-go="try" data-state="list">${I('x')}</button></div>
+    <div class="dlg-b"><ul class="rules"><li>${I('trash')}<span>${t('帖子里的追问一起删除，没显示的更早的试问也会删除。', 'Follow-ups go with their posts, and so do older tries not shown here.')}</span></li><li>${I('loader')}<span>${t('正在回答的（包括追问）会保留。', 'Anything still being answered stays, follow-ups included.')}</span></li><li>${I('coins')}<span>${t('扣费记录保留，不会退款。', 'Charge records are kept, and nothing is refunded.')}</span></li></ul></div>
+    <div class="dlg-f"><span class="sp"></span><button class="bt2" data-go="try" data-state="list">${t('取消', 'Cancel')}</button><button class="bt-err" data-go="try" data-state="cleared-some">${I('trash')} ${t('清空', 'Clear')}</button></div></div></div>` : '';
+  return `<section class="dA ex mr ty ${en ? 'en' : ''}" lang="${en ? 'en' : 'zh-CN'}"><div class="ex-bg" aria-hidden="true"></div>${topBar('a', L, true, langMenu(lang), 'mine')}<div class="ex-in">${reeMgmtHead('try:list', lang, st === 'draft' ? 'draft' : '')}<div class="rs-g ty-g"><div class="ty-main"><div class="ty-h"><div><h1>${t(`试问「${name}」`, `Try ${name}`)}</h1><p>${t('用自己的问题试试它的回答。', 'Try its answers with your own questions.')}</p></div>${items.length ? `<button class="ic-t" data-go="try" data-state="clear">${I('trash')} ${t('清空', 'Clear')}</button>` : ''}</div>${note}${compose}${ex}${list}</div>${side}</div></div><div class="h-foot"><span>${L.privacy}</span><span>${L.terms}</span></div>${dlg}</section>`;
+}
+function trySync() {
+  const q = document.getElementById('tyq'); if (!q) return;
+  const n = q.value.trim().length, c = document.getElementById('tyCount'), ex = document.getElementById('tyEx');
+  c.textContent = `${n} / ${TY_MAX}`; c.classList.toggle('over', n > TY_MAX); c.classList.toggle('lo', n <= 250);
+  document.getElementById('tySend').disabled = !n || n > TY_MAX;
+  if (ex) { ex.hidden = !!q.value; ex.style.display = q.value ? 'none' : ''; }
+}
+function trySend() {
+  const q = document.getElementById('tyq'), b = document.getElementById('tySend');
+  if (!q || !b || b.disabled) return;
+  ui.tyQ = q.value.trim(); go('try', 'answering');
+}
+document.addEventListener('input', e => { if (e.target.id === 'tyq') trySync(); });
+document.addEventListener('keydown', e => { if (e.target.id === 'tyq' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); trySend(); } });
 
 /* -------- Notifications and MCP activity: /notifications, /notifications/mcp (zh / en). Since 11-29 there is no internal agent, so 「Agent 活动」 is 「MCP 活动」. -------- */
 const NT_STATES = [['all', '全部通知 · 有未读'], ['read', '全部已读'], ['bounty', '只看悬赏'], ['empty', '暂无通知'], ['pending', '待你确认'], ['mcp', 'MCP 活动'], ['mcp-undo', 'MCP · 撤销确认'], ['mcp-empty', 'MCP · 还没有连接']];
@@ -3867,6 +3983,7 @@ const NOTES = [
   [0, 'bounty', 'check', '申诉成立：「海洋爬行动物笔记」改为通过审核，奖励 20,000 credits 进入发放。', 'Appeal upheld: “Marine Reptile Notes” is approved; the 20,000-credit reward goes to payout.', '核对后，那 9 条笔记都标了论文出处，内容和知识点对得上。', 'On checking, the 9 notes all cite papers and match the knowledge points.', '11 月 27 日', '27 Nov', [['看悬赏', 'View bounty', '#bounty-appeal-ok']]],
   [0, 'money', 'users', '你邀请的 Mia Chen 注册了：+5,000 可提现 credits（暂定，线上没有这条通知）', 'Mia Chen joined from your invite: +5,000 withdrawable credits (proposed; not live)', '', '', '11 月 26 日', '26 Nov', [['邀请', 'Invites', '#acct-invite']]],
   [0, 'money', 'coins', '今天有访客没能在分享页向「新加坡个人所得税」免登录提问：余额不够付 20 credits', 'A visitor couldn’t ask “Singapore Income Tax” on its share page today: not enough credits for the 20-credit fee', '', '', '11 月 25 日', '25 Nov', [['去充值', 'Top up', '#acct-balance'], ['免登录提问设置', 'Visitor question settings', '#rset-edit']]],
+  [0, 'bounty', 'lock', '你的 Ree「远古鲨鱼图鉴」因违规被管理员下架，未提现的悬赏奖励 12,000 credits 已收回。', 'Your Ree “Ancient Sharks Field Guide” was taken down for a violation, and 12,000 unwithdrawn bounty credits were reclaimed.', '多条知识和引用的论文对不上，像是编造的。奖励 20,000 里已提现的 8,000 不追。', 'Several knowledge items don’t match the papers they cite and appear fabricated. The 8,000 of the 20,000 reward already withdrawn is not pursued.', '11 月 21 日', '21 Nov', [['查看余额', 'View balance', '#acct-balance'], ['悬赏条款', 'Bounty terms', '#site-bounty']]],
   [0, 'account', 'lock', '你的 Ree「公司员工手册 2023」已被管理员下架', 'Your Ree “Company Handbook 2023” was taken down by an admin', '内容涉及未公开的公司内部资料。', 'It contains unpublished internal company material.', '11 月 20 日', '20 Nov', [['查看设置', 'View settings', '#rset-moderated']]],
   [0, 'account', 'shield', '身份验证已通过，可以申请提现了', 'Identity verified; you can request payouts', '', '', '11 月 18 日', '18 Nov', [['查看身份验证', 'View verification', '#acct-payout']]]
 ];
@@ -4001,10 +4118,10 @@ function sitePage(st, lang = ui.lang) {
   let body = '';
   if (st === 'pricing') {
     const tier = (name, price, per, credits, lines, cta, cls = '') => `<article class="tier ${cls}">${cls === 'hot' ? `<span class="rib">${t('让好奇心一直在线', 'KEEP YOUR CURIOSITY GOING')}</span>` : ''}<b>${name}</b><div class="tp"><span>${price}</span><small>${per}</small></div><p class="tc">${credits}</p><ul>${lines.map(l => `<li>${I('check')} ${l}</li>`).join('')}</ul>${cta}</article>`;
-    const costs = t([['问一个 Ree', '20 credits / 次回答；别人的 Ree 再加作者设的查询费'], ['公开发帖', '免费，每天最多 30 条'], ['公开帖子的每个回答', '20 credits / 次，每帖最多 5 个、100 credits'], ['圆桌总结', '30 credits / 次'], ['没有 Ree 能回答时的 AI 通用回答', '20 credits'], ['处理知识', '按第三方实际成本（先预留 1 credit）'], ['音频转写', '按转写模型实际成本'], ['视频脚本', '5 credits / 次'], ['15 秒视频导出', '第一次免费，之后 50 credits'], ['悬赏盲测', '每次由悬赏写明（例如 200 credits），开始时扣，没过不退']],
-      [['Ask a Ree', '20 credits / answer; other people’s Rees add their creator fee'], ['Public post', 'Free, up to 30 a day'], ['Each answer on a public post', '20 credits, at most 5 per post (100 credits)'], ['Round-table summary', '30 credits each'], ['General AI answer when no Ree can', '20 credits'], ['Process knowledge', 'Actual third-party cost (1 credit reserved first)'], ['Audio transcription', 'Actual transcription model cost'], ['Video script', '5 credits each'], ['15-second video export', 'First one free, then 50 credits'], ['Bounty blind test', 'Set by each bounty (e.g. 200 credits), charged at the start, not refunded on a fail']]);
-    const faq = t([['Plan 和 Pack 有什么不同？', 'Plan 每月 $10，50,000 credits，当期用完作废；有 Plan 才能买 Pack：每个 $10，100,000 credits，不过期。'], ['私密提问怎么收费？', '发出前显示价格并预留：每个选中的 Ree 20 基本费，付费 Ree 再加查询费。没回答的 Ree 不收费。'], ['公开帖子怎么收费？', '发帖免费，每天最多 30 条。免费 Ree 和你自己的 Ree 每个回答 20，每帖最多 5 个自动回答、100 credits。付费 Ree 要你同意才回答。'], ['没有 Ree 能回答怎么办？', '给一个 AI 通用回答，20 credits，没有出处，帖子留在「待回答」里。'], ['作者能把收入提现吗？', '要先完成身份和税务验证并填 PayPal；最低提现 500,000 credits（$50）。查询费收入 30 天后才能提；悬赏奖励到账就能提。'], ['视频介绍多少钱？', '15 秒。脚本 5 credits；每个 Ree 第一次导出免费，之后 50 credits。'], ['可以用 Claude 或 Codex 建 Ree 吗？', '可以。在账户的 API key 页接上 re0 的 MCP，它们建的是草稿，发布、查询费和删除要你确认。花费照上表算。']],
-      [['What’s the difference between Plan and Pack?', 'Plan is $10 a month for 50,000 credits that lapse each cycle. An active Plan unlocks Packs: $10 for 100,000 credits that never expire.'], ['What do private questions cost?', 'The price is shown and held before sending: 20 base credits per Ree you pick, plus a paid Ree’s fee. Rees that don’t answer cost nothing.'], ['What do public posts cost?', 'Posting is free, up to 30 a day. Each answer from a free Ree or your own costs 20, at most 5 automatic answers and 100 credits per post. Paid Rees answer only once you agree.'], ['What if no Ree can answer?', 'You get a general AI answer for 20 credits, without sources, and the post stays under Unanswered.'], ['Can creators withdraw earnings?', 'After identity and tax verification and adding PayPal; the minimum is 500,000 credits ($50). Fee income can be withdrawn after 30 days; bounty rewards as soon as they arrive.'], ['What does a video intro cost?', '15 seconds. Script 5 credits; the first export per Ree is free, then 50 credits.'], ['Can I build a Ree with Claude or Codex?', 'Yes. Connect re0’s MCP from API keys in your account. What they build is a draft; publishing, fees and deletes need your OK. Costs are as above.']]);
+    const costs = t([['问一个 Ree', '20 credits / 次回答；别人的 Ree 再加作者设的查询费'], ['公开发帖', '免费，每天最多 30 条'], ['公开帖子的每个回答', '20 credits / 次，每帖最多 5 个、100 credits'], ['圆桌总结', '30 credits / 次'], ['没有 Ree 能回答时的 AI 通用回答', '20 credits'], ['处理知识', '按第三方实际成本（先预留 1 credit）'], ['音频转写', '按转写模型实际成本'], ['悬赏盲测', '每次由悬赏写明（例如 200 credits），开始时扣，没过不退']],
+      [['Ask a Ree', '20 credits / answer; other people’s Rees add their creator fee'], ['Public post', 'Free, up to 30 a day'], ['Each answer on a public post', '20 credits, at most 5 per post (100 credits)'], ['Round-table summary', '30 credits each'], ['General AI answer when no Ree can', '20 credits'], ['Process knowledge', 'Actual third-party cost (1 credit reserved first)'], ['Audio transcription', 'Actual transcription model cost'], ['Bounty blind test', 'Set by each bounty (e.g. 200 credits), charged at the start, not refunded on a fail']]);
+    const faq = t([['Plan 和 Pack 有什么不同？', 'Plan 每月 $10，50,000 credits，当期用完作废；有 Plan 才能买 Pack：每个 $10，100,000 credits，不过期。'], ['私密提问怎么收费？', '发出前显示价格并预留：每个选中的 Ree 20 基本费，付费 Ree 再加查询费。没回答的 Ree 不收费。'], ['公开帖子怎么收费？', '发帖免费，每天最多 30 条。免费 Ree 和你自己的 Ree 每个回答 20，每帖最多 5 个自动回答、100 credits。付费 Ree 要你同意才回答。'], ['没有 Ree 能回答怎么办？', '给一个 AI 通用回答，20 credits，没有出处，帖子留在「待回答」里。'], ['作者能把收入提现吗？', '要先完成身份和税务验证并填 PayPal；最低提现 500,000 credits（$50）。查询费收入 30 天后才能提；悬赏奖励到账就能提。'], ['可以用 Claude 或 Codex 建 Ree 吗？', '可以。在账户的 API key 页接上 re0 的 MCP，它们建的是草稿，发布、查询费和删除要你确认。花费照上表算。']],
+      [['What’s the difference between Plan and Pack?', 'Plan is $10 a month for 50,000 credits that lapse each cycle. An active Plan unlocks Packs: $10 for 100,000 credits that never expire.'], ['What do private questions cost?', 'The price is shown and held before sending: 20 base credits per Ree you pick, plus a paid Ree’s fee. Rees that don’t answer cost nothing.'], ['What do public posts cost?', 'Posting is free, up to 30 a day. Each answer from a free Ree or your own costs 20, at most 5 automatic answers and 100 credits per post. Paid Rees answer only once you agree.'], ['What if no Ree can answer?', 'You get a general AI answer for 20 credits, without sources, and the post stays under Unanswered.'], ['Can creators withdraw earnings?', 'After identity and tax verification and adding PayPal; the minimum is 500,000 credits ($50). Fee income can be withdrawn after 30 days; bounty rewards as soon as they arrive.'], ['Can I build a Ree with Claude or Codex?', 'Yes. Connect re0’s MCP from API keys in your account. What they build is a draft; publishing, fees and deletes need your OK. Costs are as above.']]);
     body = `<div class="sh"><p class="ey2">${t('小小的价格，大大的知识世界', 'SMALL PRICE. A WORLD OF KNOWLEDGE.')}</p><h1>${t('简单的价格，<br>清楚的价值。', 'Simple pricing.<br>Clear value.')}</h1><p>${t('一个 Plan 就能多探索一些。按实际用量付费，每个 credit 花在哪都看得见。', 'One plan to explore more. Pay for actual use and see where every credit goes.')}</p><span class="pill">1 credit = $0.0001</span></div>
       <div class="tiers">${tier(t('免费', 'Free'), '$0', '', t('注册送 100,000 credits', '100,000 welcome credits'), t(['建 Ree、加知识、提问', '没回答不收费', '随时升级'], ['Build Rees, add knowledge, ask', 'No answer, no charge', 'Upgrade any time']), `<a class="bt2" href="#login-default">${t('开始探索', 'Start exploring')}</a>`)}${tier('Plan', '$10.00', t('/ 月', '/ month'), t('每月 50,000 credits', '50,000 credits a month'), t(['当期优先使用', '当期有效，用不完作废', '解锁 Pack'], ['Spent first', 'Valid this cycle; unused credits lapse', 'Unlocks Packs']), `<a class="bt1" href="#acct-balance">${t('订阅 Plan', 'Subscribe')}</a>`, 'hot')}${tier('Pack', '$10.00', t('/ 个', '/ pack'), t('每个 100,000 credits', '100,000 credits each'), t(['一次买 1–10 个', '永不过期', '要有 Plan 才能买'], ['Buy 1–10 at a time', 'Never expires', 'Available with a Plan']), `<a class="bt2" href="#acct-buy">${t('购买 Pack', 'Buy Pack')}</a>`)}</div>
       <p class="fine sc">${t('价格以控制台设置为准，可能有优惠。有兑换码？', 'Prices follow the console settings and may have promotions. Have a code?')} <a class="text-l" href="#acct-redeem">${t('去兑换', 'Redeem it')}</a></p>
@@ -4045,15 +4162,16 @@ function sitePage(st, lang = ui.lang) {
 /* -------- index -------- */
 function indexPage() {
   const tbd = [
-    ['后台：MCP 连接页（新）', '线上只有用户详情里的 API key 标签（能强制吊销，记提问次数和花费）。原型加了一页看全站的 key、客户端、MCP 操作记录和 MCP 限额；客户端名取自 MCP 握手，可以伪造，只作参考。'],
-    ['后台：MCP 限额的数字', '读取每分钟 60 / 每小时 1,000，写入 10 / 120，提问照「提问」20 / 300。都是占位，也放进了「请求限额」表（标暂定）。'],
-    ['后台：MCP 操作记录', '每条记 key、客户端、操作、对象 Ree、结果（成功 / 待主人确认 / 主人拒绝 / 被限流 / 失败）和花费。线上没有这份记录，要后端先记下来。'],
+    ['试问：没能回答单独提示', '系统出错时，线上和「没有依据」显示同一句话。接口已经分得出来，「没能回答」的文案也有，只是没用上。改版分开提示，两种都不收费；只有没有依据时才给「去补充知识」。'],
+    ['试问：太快时写明等多久', '线上收到 429 时只说「没有发出去」，虽然接口已经返回要等几秒。改版写出秒数并保留问题。用的是「提问」限额（默认每分钟 20、每小时 300）。'],
+    ['试问：字数和按钮', '问题最多 300 字。线上输入框能输到 350 字，发出后才报错。改版加字数显示，超过 300 字就不能发。'],
+    ['试问：几处新的链接和提示', '「我的 Ree」卡片菜单里的「试问」、没有就绪知识时的「去知识库」、没有依据时的「去补充知识」、右栏的规则和区别说明、只显示最近 30 条的提示、清空后还有一条在回答的提示，线上都没有。清空确认从行内改成确认框。'],
+    ['试问：输入框吸顶 / 吸底', '桌面上输入框滚动时吸顶；手机上固定在底部，随时能问。线上不吸附。'],
+    ['后台：MCP 连接页（新）', '线上只有用户详情里的 API key 标签（能强制吊销，记提问次数和花费）。原型加了一页看全站的 key、客户端、MCP 操作记录和 MCP 限额（限额和记录 11-30 已定，见第 12 页说明）；客户端名取自 MCP 握手，可以伪造，只作参考。'],
     ['后台：来源策略页（新，待法务确认）', '线上没有这一页，规则只写在抓取脚本的说明里（SSO 要署名、只在 03:00–07:00 SGT 抓、间隔 8 秒、遇到 WAF 就停；MAS 拒绝）。原型画成域名规则表 + 自动停止记录，恢复抓取要管理员确认。'],
     ['后台：没有 admin:create', '线上没有 admin:create 脚本：第一位管理员在空安装的 /admin/login 创建，之后都由所有者在「管理员」里生成一次性激活链接（7 天、只能用一次、不发邮件）。原型照线上画。'],
-    ['后台：闲置超时', '侧栏文字写「30 分钟闲置超时」，代码里只找到 8 小时会话上限。原型只写 8 小时，要确认哪个对。'],
     ['后台：悬赏放在哪', '悬赏后台（第 17–25 版）原样保留，放进左栏「治理」组，和其他页共用一套导航；悬赏的待办在概览「值得你看一下」里也列一条。'],
     ['后台：用户 API key 的两列', '用户详情的 API key 表加了「客户端」和「MCP 调用」两列（新）。'],
-    ['后台：下架拿过奖励的 Ree', '管理员下架不受「公开 90 天」限制，但要不要收回悬赏奖励没定，原型在下架框里提示「按悬赏条款处理（暂定）」。'],
     ['后台：手机版', '手机只做精简版：左栏变成顶部「菜单」下拉（分组照旧），表格每行一张卡片，筛选条换行。'],
     ['法律：来源策略页', '线上没有来源策略表，也没有这一页。原型按 agent-first.md §7.1 画了一页（禁止 / 需要署名 / 未核实，mas.gov.sg、sso.agc.gov.sg 两个例子），标「待法务确认」；上线前要有正式文字。'],
     ['法律：悬赏条款是占位', '悬赏条款一页是占位文字，按 bounties.md Q10，用户或律师确认前不能当正式条款。条款和隐私的正文照线上，不改。'],
@@ -4098,13 +4216,12 @@ function indexPage() {
     ['统计多久刷新', '每小时缓存一次。'],
     ['首页提问之后去哪', '回车后进入 Explore 的搜索结果（/explore?q=…，链接能分享、能后退）；首页下拉只预览前 3 个，并有「在 Explore 看全部」。'],
     ['Explore 的两类内容', 'Rees 和帖子分成两个标签，默认 Rees；搜索时只搜 Ree（按知识匹配），帖子标签里按问题搜帖子留到以后。'],
-    ['Ree 列表的样子', '从现在的单列信息流改成卡片网格（桌面 3 列）；卡片上不再放封面视频，视频留给 Ree 页。'],
+    ['Ree 列表的样子', '从现在的单列信息流改成卡片网格（桌面 3 列）；卡片上只有静态封面。'],
     ['右栏去掉', '现在的右栏（我收藏的、本周问得最多、创建 Ree 横幅）去掉：收藏变成列表上方的一行，「本周问得最多」放进排序，创建 Ree 放到「我的 Ree」的「新建 Ree」。'],
     ['搜不到时', '给两个下一步：自己建一个讲这个的 Ree（进新建第一步），或者公开发帖等 Ree 来答（沿用现在的 AI 通用回答规则）。'],
     ['加载方式', '无限滚动（提前 800px 加载），保留「加载更多」按钮兜底；搜索结果一次给前 10 个，和现在一样。'],
-    ['Ree 页的标签', '沿用现在的三块：回答（它回答过的帖子）、评论、介绍（视频、可以问这些、知识概况、作者和作者的其他 Ree）。默认打开「回答」。'],
+    ['Ree 页的标签', '沿用现在的三块：回答（它回答过的帖子）、评论、介绍（可以问这些、知识概况、作者和作者的其他 Ree）。默认打开「回答」。'],
     ['Ree 页的提问框', '只问这个 Ree：公开问 / 私下问切换，价格写在旁边。作者在所有者条里改设置和知识，不再有「告诉 re0 要改什么」。'],
-    ['视频介绍', '封面可以取自视频的海报帧；视频本身只在 Ree 页「介绍」里播放，列表和页头都不自动播放。'],
     ['品牌写法', '全文统一写 re0（小写）。示例数据里官方账号和官方 Ree 的显示名也改成 re0 Official、re0 User Guide；线上现在是 RE0 Official，要不要一起改线上数据需要你定。'],
     ['登录方式', '照现状只有 Google 和 GitHub，第一次登录就是注册，不加邮箱和密码。'],
     ['登录后带回刚才的内容', '未登录时输入的问题先存在这个浏览器里（sessionStorage），链接只带 returnTo，不把问题本身放进 URL（避免出现在日志和分享链接里）。登录后回到原页面并恢复内容，不会自动发出：要再点一次发送。卡上有「不用了」可以丢掉草稿。'],
@@ -4120,7 +4237,7 @@ function indexPage() {
     ['圆桌总结', '保留，放在第一轮回答下面，只有发帖人能生成（30 credits，所有人可见）。'],
     ['Ree 页吸顶', '封面和名字滚出顶部后，一条 Ree 条（头像、名字、标记、价格、「问它」）和回答 / 评论 / 介绍标签一起吸顶；站点顶栏不吸顶，吸顶时由 Ree 条代替（左边的 re0 标志可回首页），所以不会叠两层。「问它」滚回提问框并聚焦，不另开提问框。所有者条太高，不吸顶；作者在 Ree 条上看到「你的 Ree」和「设置」。'],
     ['知识概况公开到什么程度', '只公开来源数量、类型占比、总字数和最近更新时间，不公开来源标题和网址（和现在「知识正文不公开」一致）。'],
-    ['卡片上的主人信息', '保留线上的状态、知识就绪数、成功回答、知识库和统计入口；新增「本周回答」「有帮助」「本月收入」三格（没设查询费的写「无查询费」）。设置和更多操作（公开页、视频介绍、用访客身份看、暂停发布 / 设为公开、删除）收进两个图标按钮，一行放得下。'],
+    ['卡片上的主人信息', '保留线上的状态、知识就绪数、成功回答、知识库和统计入口；新增「本周回答」「有帮助」「本月收入」三格（没设查询费的写「无查询费」）。设置和更多操作（公开页、用访客身份看、暂停发布 / 设为公开、删除）收进两个图标按钮，一行放得下。'],
     ['列表视图和批量操作', '照现状保留卡片 / 列表切换和「选择」后批量设为公开或私有（一次最多 100 个，已下架的跳过）。原型只画卡片视图。'],
     ['空状态', '还没有 Ree 时不放统计和「待你确认」，只留「还没有 Ree」和两条路：新建 Ree、用 Claude / Codex 创建。'],
     ['「我的 Ree」吸顶', '吸顶的是 Ree 列表的工具条（我创建的 / 我的收藏、状态筛选、搜索、排序），滚到列表时贴顶；「待你确认」不吸顶。手机上贴顶时只留状态筛选和搜索（约 96px），标签、排序、视图切换回到原位再显示。'],
@@ -4130,7 +4247,7 @@ function indexPage() {
   ];
   const order = [
     ['首页', '已定稿；2026-11-29 去掉了「让 re0 做」。一个输入框只用来问：先列出能回答的 Ree，再选公开问或私下问；背景是问答气泡墙，三个统计数。', 'done'],
-    ['Explore', '已按反馈修改：卡片加封面（图片 / 视频海报 / 回退），往下滚时输入框收成单行，和标签、分类一起吸顶。搜不到时给「自己建一个」和「公开发帖」。', 'done'],
+    ['Explore', '已按反馈修改：卡片加封面（上传的图片 / 默认封面），往下滚时输入框收成单行，和标签、分类一起吸顶。搜不到时给「自己建一个」和「公开发帖」。', 'done'],
     ['Ree 页', '已定稿。大封面 + 头像，介绍、标签、四个数字；「问它」的提问框；回答 / 评论 / 介绍三个标签；右栏价格卡和相关 Ree；作者看到所有者条；滚动时 Ree 条和标签吸顶。', 'done'],
     ['提问和回答', '已定稿。公开帖子和私密提问合成一种对话页：问题、各 Ree 的回答和 [n] 引用（点开看出处），追问框在底部；长回答用文章排版。', 'done'],
     ['登录 / 注册', '已定稿。首页的气泡墙做背景，中间一张登录卡：Google / GitHub、刚才输入的问题、邀请、注册礼、条款。', 'done'],
@@ -4138,10 +4255,11 @@ function indexPage() {
     ['悬赏', '本轮，新功能，等确认。第 18 版按 bounties.md §12.1 的决定改：每次盲测拍快照、只按名额、公开才能领奖、冷却和申诉；第 25 版：申诉改判时名额已满，管理员先加一个名额再改判。', 'now'],
     ['知识库', '第 20 版，等确认。来源列表 + 手动添加，和新建第一步同一套；你上传的单独一组，MCP 加的标客户端，悬赏中的 Ree 提示快照规则。', 'now'],
     ['Ree 设置 / 统计', '第 21 版，等确认。设置、发布与定价、分享页、危险区和统计；右栏有待你确认和悬赏状态，拿过奖励的 Ree 转私有或删除前警告。', 'now'],
+    ['试问', '第 30 版，等确认。主人用自己的问题试自己的 Ree：输入框、示例问题、按时间倒序的回答卡、出处面板、清空，以及没就绪、没有依据、没能回答、余额不足等状态。', 'now'],
     ['通知 / MCP 活动', '第 22 版，等确认。通知、待你确认、MCP 活动三个标签；悬赏通知；能撤销的 MCP 操作给撤销。', 'now'],
     ['账户、余额、API key', '第 23 版，等确认。资料和登录、连接与域名、余额和流水、购买、兑换码和邀请、收入和提现、身份验证、API key 兼 MCP 连接中心。', 'now'],
     ['价格、关于、法律', '第 24 版，等确认。价格、关于（含让 agent 通过 MCP 建 Ree）、条款和隐私（正文不改）、来源策略（待法务确认）、悬赏条款（占位）。', 'now'],
-    ['管理后台', '第 26 版，等确认。登录和 TOTP、概览、流量、模型、Firecrawl、请求限额、价格、兑换码、邀请、用户、认证、生成调用、知识成本、KYC、充值、提现、Rees、帖子、审计、管理员，加上 MCP 连接和来源策略（新）；悬赏后台放进同一个导航。', 'now']
+    ['管理后台', '第 27 版，等确认。登录和 TOTP、概览、流量、模型、Firecrawl、请求限额、价格、兑换码、邀请、用户、认证、生成调用、知识成本、KYC、充值、提现、Rees、帖子、审计、管理员，加上 MCP 连接和来源策略（新）；悬赏后台放进同一个导航。', 'now']
   ];
   const archived = [
     ['b', 'B · 星图 Constellation', 'Ree 是夜空里糖果色的发光小星球，玻璃输入框，橙到粉渐变按钮，暗色为主。'],
@@ -4151,6 +4269,7 @@ function indexPage() {
     <p class="ey">re0 · redesign · direction A chosen</p>
     <h1>re0 全新改版：方向 A「气泡」</h1>
     <p class="lede2">本地文件：<code>~/Documents/re0-redesign/re0-redesign.html</code>（双击即可离线打开，字体断网时退回系统字体）。<br>用户选定了方向 A。这一轮把首页按 A 定稿，并把 A 整理成一份设计规范（顶部「设计规范」），之后每一页都从规范取值。首页在顶部「首页」里，第二行切换 4 个状态和中 / 英文。示例数字：官方 4,836 + 大家分享的 1,284 = 一共 6,120。</p>
+    <div class="flag"><b>决定 · 2026-11-30（第 28 版）：去掉 Ree 的视频介绍。</b>不再生成视频，已有的视频也不再播放；Ree 页、我的 Ree、Ree 管理头、价格页和后台里的视频入口、价格都去掉，只给视频配音用的模型也去掉。封面只用上传的图片，没有就用默认封面，不再取视频画面。已有的视频数据和扣费、退款记录都保留：旧记录在收支明细和后台里照常能查，不会有新的视频扣费；要清理数据得另行确认。线上暂时不变，等改版上线时再去掉。</div>
     <div class="flag"><b>决定 · 2026-11-29：放弃在 re0 里用对话建 Ree。</b>re0 里只手动建 Ree；自动建 Ree 交给其他工具：Claude、Codex 这类 agent 整理好知识后，通过 re0 的 MCP 来建。所以首页、Explore、提问页的输入框只用来问，不再判断「是问还是做」；「让 re0 做」、指令卡、任务页（/agent/[id]）和它的 7 种状态都去掉。MCP 建的 Ree 先是草稿，公开、查询费和删除要主人在 re0 上确认。同时补上了建 Ree 时缺的上传文件。<br>要同步回 <code>docs/design/agent-first.md</code>：§3（入口、任务页）、§5.3、§6.3、§8、§11 按这个决定改写；§7 的发布前检查和自测保留，挪到手动发布和 MCP 草稿的发布上；§13、§14 里关于意图识别的条目一起删掉。这一轮没有改那份文档。</div>
     <div class="hero-thumb"><div class="thumb big" role="link" tabindex="0" data-go="home" data-state="in" aria-label="打开首页"><div class="scale" aria-hidden="true" inert>${home('a', 'in', true, 'zh')}</div></div>
       <div class="dir-b"><h3>首页 · 定稿 <span class="new">11-29 改</span></h3>
@@ -4164,7 +4283,7 @@ function indexPage() {
         <a class="open" data-go="explore" data-state="search" href="#explore-search">看搜索结果 ${I('arrow')}</a></div></div>
     <div class="hero-thumb" style="margin-top:16px"><div class="thumb big" role="link" tabindex="0" data-go="ree" data-state="user" aria-label="打开 Ree 页"><div class="scale" aria-hidden="true" inert>${reePage('user', 'zh')}</div></div>
       <div class="dir-b"><h3>Ree 页 · 第 3 页 <span class="new">已定稿</span></h3>
-        <p>覆盖现在 Ree 页的功能：封面和视频介绍、头像、名字、作者和角色、介绍、标签、数字、向它提问（公开 / 私下）、回答过的帖子、评论、可以问什么、作者和作者的其他 Ree、价格和信任说明、收藏、分享、相关 Ree；作者还能看到管理入口。</p>
+        <p>覆盖现在 Ree 页的功能：封面、头像、名字、作者和角色、介绍、标签、数字、向它提问（公开 / 私下）、回答过的帖子、评论、可以问什么、作者和作者的其他 Ree、价格和信任说明、收藏、分享、相关 Ree；作者还能看到管理入口。</p>
         <div class="changed"><b>6 个状态</b><span>用户的 Ree、官方 Ree、自己的 Ree（作者视角）、未登录，以及评论、介绍两个标签。中英文各一套。11-29：所有者条去掉「告诉 re0 要改什么」和「最近 re0 改动」。</span></div>
         <a class="open" data-go="ree" data-state="own" href="#ree-own">看作者视角 ${I('arrow')}</a></div></div>
     <div class="hero-thumb" style="margin-top:16px"><div class="thumb big" role="link" tabindex="0" data-go="qa" data-state="pub" aria-label="打开提问和回答"><div class="scale" aria-hidden="true" inert>${qaPage('pub', 'zh')}</div></div>
@@ -4198,10 +4317,17 @@ function indexPage() {
         <a class="open" data-go="know" data-state="add" href="#know-add">看加资料 ${I('arrow')}</a> <a class="open" data-go="know" data-state="preview-site" href="#know-preview-site">看整站预览 ${I('arrow')}</a></div></div>
     <div class="hero-thumb" style="margin-top:16px"><div class="thumb big" role="link" tabindex="0" data-go="rset" data-state="edit" aria-label="打开 Ree 设置"><div class="scale" aria-hidden="true" inert>${rsetPage('edit', 'zh')}</div></div>
       <div class="dir-b"><h3>Ree 设置 / 统计 · 第 8 页 <span class="new">第 21 版，等确认</span></h3>
-        <p>和知识库共用一个 Ree 管理头：返回我的 Ree、头像和名字、状态徽章、看 Ree 页，下面是知识库 / 设置 / 统计 / 视频介绍 / 试问五个标签（视频和试问照现状，不重画）。设置覆盖线上全部字段：头像（上传、默认颜色）、16:9 封面和裁剪、名字 40 字、一句话介绍 240 字、主分类 9 选 1、细分标签最多 3 个、回答方式与人设 4,000 字、示例问题最多 3 个；谁能看和发布、查询费 0–10,000（全部给作者）、过往公开问答、回答相关公开帖子；分享页样式和免登录提问（每人每天、每天总数、今天花了多少）；危险区删除（输入名字确认）。底部固定的保存条。右栏：Ree 概览、MCP 发来的「待你确认」、悬赏状态。</p>
-        <p>统计覆盖线上全部：时间（全部 / 日 / 周 / 月 / 自定义，UTC+8、周一起算）、四张数字卡、用量或收入趋势柱状图、明细（成功回答 / 查询费收入，搜索、每页 20 / 50 / 100）、引用核对、分享页数据；官方账号不显示收入。</p>
+        <p>和知识库共用一个 Ree 管理头：返回我的 Ree、头像和名字、状态徽章、看 Ree 页，下面是知识库 / 设置 / 统计 / 试问四个标签（试问见第 13 页）。设置覆盖线上全部字段：头像（上传、默认颜色）、16:9 封面和裁剪、名字 40 字、一句话介绍 240 字、主分类 9 选 1、细分标签最多 3 个、回答方式与人设 4,000 字、示例问题最多 3 个；谁能看和发布、查询费 0–10,000（全部给作者）、过往公开问答、回答相关公开帖子；分享页样式和免登录提问（每人每天、每天总数、今天花了多少）；危险区删除（输入名字确认）。底部固定的保存条。右栏：Ree 概览、MCP 发来的「待你确认」、悬赏状态。</p>
+        <p>统计覆盖线上全部：时间（全部 / 日 / 周 / 月 / 自定义，UTC+8、周一起算）、四张数字卡、用量或收入趋势柱状图、明细（留着的回答 / 查询费收入，搜索、每页 20 / 50 / 100；「成功回答」的数字包括主人的试问，明细里没有试问的内容）、引用核对、分享页数据；官方账号不显示收入。</p>
         <div class="changed"><b>10 个状态</b><span>设置、保存出错、裁剪封面、拿过悬赏奖励的 Ree、拿过奖励 · 转私有警告、删除确认、已下架、统计 · 全部时间、统计 · 本周 · 收入、统计 · 没有记录。中英文各一套。新增（线上没有，标暂定）：转让、问得最多的问题、被引用最多的来源。</span></div>
         <a class="open" data-go="rset" data-state="won" href="#rset-won">看拿过奖励的 Ree ${I('arrow')}</a> <a class="open" data-go="rset" data-state="stats" href="#rset-stats">看统计 ${I('arrow')}</a></div></div>
+    <div class="hero-thumb" style="margin-top:16px"><div class="thumb big" role="link" tabindex="0" data-go="try" data-state="list" aria-label="打开试问"><div class="scale" aria-hidden="true" inert>${tryPage('list', 'zh')}</div></div>
+      <div class="dir-b"><h3>试问 · 第 13 页 <span class="new">第 30 版，等确认</span></h3>
+        <p>线上地址是 /rees/[id]/chat。主人用自己的问题试自己的 Ree，共用 Ree 管理头。每个问题是一条只有主人能看到的私密帖子，不计入公开回答数和排行；有回答的试问会算进主人自己统计页的「成功回答」，清空后也不变，内容不会出现在「留着的回答」里；每个回答 20 credits 基本费，没有查询费，没有回答不收费，也不会出 AI 通用回答。输入框为空时显示最多 3 个示例问题，点了只填进去，不会发送；Cmd / Ctrl + Enter 发送。回答按时间倒序，最多显示最近 30 条，每条单独成卡，不是连续聊天；点出处打开面板，主人可以打开来源；要追问就打开帖子（原型里先跳到已有的私密对话示例）。</p>
+        <p>清空会永久删除所有已完成的试问，包括没显示的和帖子里的追问；正在回答的会保留，扣费记录也保留。试问和「用访客身份看」、发布前自测、悬赏盲测是四回事：不用盲测次数，也看不到盲测题目。只要 Ree 是自己的、没删除、有就绪的知识就能试问，私有的、已下架的和 MCP 建的草稿都可以；新建向导里还没存成 Ree 的草稿不行。</p>
+        <div class="changed"><b>${TY_STATES.length} 个状态</b><span>${TY_STATES.map(x => x[1]).join('、')}。中英文各一套。没有画「价格变了」：接口虽然有这个错误，但试问固定按 20 credits 基本费算，自己的 Ree 又没有查询费，实际不会出现。</span></div>
+        <div class="changed"><b>还没有设计的页面（主人用，和「我的 Ree」有关，只列出来）</b><span>· /rees/[id]/preview：用访客身份看，也能预览还没保存的设置（?draft=）。<br>· /workspace/answers：所有 Ree 的成功回答明细，可按 Ree 或逐条看。<br>· /workspace/sources：所有 Ree 的知识来源，可按 Ree、类型和状态筛选。<br>不用设计：/rees/[id] 会跳到设置，/workspace 和 /dashboard 会跳到「我的 Ree」；/rees/[id]/video 和 /videos（视频工作室）随视频功能一起去掉。</span></div>
+        <a class="open" data-go="try" data-state="answering" href="#try-answering">看正在回答 ${I('arrow')}</a> <a class="open" data-go="try" data-state="noans" href="#try-noans">看没有依据 ${I('arrow')}</a></div></div>
     <div class="hero-thumb" style="margin-top:16px"><div class="thumb big" role="link" tabindex="0" data-go="notif" data-state="mcp" aria-label="打开 MCP 活动"><div class="scale" aria-hidden="true" inert>${notifPage('mcp', 'zh')}</div></div>
       <div class="dir-b"><h3>通知 / MCP 活动 · 第 9 页 <span class="new">第 22 版，等确认</span></h3>
         <p>三个标签：通知、待你确认、MCP 活动。通知覆盖线上全部类型（帖子有 Ree 回答、付费 Ree 等你同意、被引用、追问、追问有回答、AI 通用回答、提现四种结果、管理员调余额、访客没能免登录提问、下架和恢复、认证、角色、身份验证），每条有说明（管理员的原因）、时间和链接；未读的有珊瑚圆点，打开页面就标为已读，也有「全部标为已读」；每页 20 条；不发邮件。新增悬赏通知：盲测过关、没过关、6 小时冷却到了、申诉结果；MCP 发来的确认也进通知。</p>
@@ -4216,15 +4342,16 @@ function indexPage() {
         <a class="open" data-go="acct" data-state="keys" href="#acct-keys">看 API key 和 MCP ${I('arrow')}</a></div></div>
     <div class="hero-thumb" style="margin-top:16px"><div class="thumb big" role="link" tabindex="0" data-go="site" data-state="pricing" aria-label="打开价格"><div class="scale" aria-hidden="true" inert>${sitePage('pricing', 'zh')}</div></div>
       <div class="dir-b"><h3>价格、关于、法律 · 第 11 页 <span class="new">第 24 版，等确认</span></h3>
-        <p>价格照线上的数字：1 credit = $0.0001；免费注册送 100,000；Plan $10 / 月 50,000（当期作废）；Pack $10 100,000（不过期，1–10 个，要有 Plan）；花费表（问 Ree 20、公开帖子每个回答 20 每帖最多 100、圆桌总结 30、AI 通用回答 20、处理知识和转写按实际成本、视频脚本 5、导出首次免费之后 50，新增悬赏盲测一行）；作者收入（20 基本费归 re0，查询费全部归作者，充值部分 30 天后可提现，悬赏奖励到账就能提）；提现（KYC 和税表、PayPal、最低 500,000 = $50、人工审核打款）；估算条；常见问题 6 条加 1 条新的（用 Claude / Codex 建 Ree）。</p>
+        <p>价格照线上的数字：1 credit = $0.0001；免费注册送 100,000；Plan $10 / 月 50,000（当期作废）；Pack $10 100,000（不过期，1–10 个，要有 Plan）；花费表（问 Ree 20、公开帖子每个回答 20 每帖最多 100、圆桌总结 30、AI 通用回答 20、处理知识和转写按实际成本，新增悬赏盲测一行）；作者收入（20 基本费归 re0，查询费全部归作者，充值部分 30 天后可提现，悬赏奖励到账就能提）；提现（KYC 和税表、PayPal、最低 500,000 = $50、人工审核打款）；估算条；常见问题 5 条加 1 条新的（用 Claude / Codex 建 Ree）。</p>
         <p>关于页沿用线上的顺序（开头、来源、三个特点、三步、价格一览、常见问题、结尾），新增一节「让你的 agent 来建 Ree」：拿 key → 接到 Claude Code / Codex → 让它整理并建草稿 → 你检查后发布。条款和隐私只换版式，正文和目录一个字不改（最近更新 2026 年 11 月 24 日）。新增两页都标明：来源策略（禁止 / 需要署名 / 未核实，mas.gov.sg 禁止、sso.agc.gov.sg 需署名，线上还没有这张表）标「待法务确认」；悬赏条款标「占位 · 待用户或律师确认」（Q10）。</p>
         <div class="changed"><b>6 个状态</b><span>价格、关于、服务条款、隐私政策、来源策略（新）、悬赏条款（占位）。中英文各一套。未登录顶栏的「价格」「关于」和页脚都链到这里。</span></div>
         <a class="open" data-go="site" data-state="bounty" href="#site-bounty">看悬赏条款（占位）${I('arrow')}</a></div></div>
       <div class="hero-thumb" style="margin-top:16px"><div class="thumb big" role="link" tabindex="0" data-go="console" data-state="overview" aria-label="打开管理后台"><div class="scale" aria-hidden="true" inert>${consolePage('overview', 'zh')}</div></div>
-      <div class="dir-b"><h3>管理后台 · 第 12 页 <span class="new">第 26 版，等确认</span></h3>
+      <div class="dir-b"><h3>管理后台 · 第 12 页 <span class="new">第 27 版，等确认</span></h3>
         <p>照线上 /admin 的全部功能重画，用 A 的 0.78 倍密度：登录（首次安装建第一位管理员、邀请激活、密码 + TOTP、5 次失败锁 15 分钟）；左栏按线上分四组——平台（概览、流量、模型、Firecrawl、请求限额、价格与促销、兑换码、邀请与任务、用户、认证申请）、用量与成本（生成调用、知识处理成本）、信任与交易（KYC、充值、提现审核、提现记录）、治理（Rees、公开帖子、悬赏、MCP 连接、来源策略、审计、管理员）。</p>
-        <p>每个列表都是同一套：可点的统计卡、搜索和筛选、「共 N 条」、导出、分页；要写理由的操作（调 credits、下架、拒绝）都走确认框。悬赏后台原样保留，挂在「治理」里。新加的是 MCP 连接（全站 key、客户端、操作记录、MCP 限额）和来源策略（SSO 署名和抓取时段、MAS 拒绝、WAF 自动停止），都标了暂定 / 待法务确认。</p>
-        <div class="changed"><b>37 个状态</b><span>登录、首次安装、激活邀请、登录锁定、概览、流量、模型、Firecrawl、请求限额、价格与促销、兑换码、生成兑换码、邀请与任务、用户、用户详情、调整 credits、用户 API key、认证申请、认证审核、生成调用、知识处理成本、KYC 记录、KYC 审核、充值记录、提现审核、提现详情、记录打款、提现记录、Rees、Ree 详情、下架 Ree、公开帖子、MCP 连接、MCP 操作记录、来源策略、审计、管理员。中英文各一套，手机是精简版。</span></div>
+        <p>每个列表都是同一套：可点的统计卡、搜索和筛选、「共 N 条」、导出、分页；要写理由的操作（调 credits、下架、拒绝）都走确认框。悬赏后台原样保留，挂在「治理」里。新加的是 MCP 连接（全站 key、客户端、操作记录、MCP 限额）和来源策略（SSO 署名和抓取时段、MAS 拒绝、WAF 自动停止），MCP 连接页和来源策略页标了暂定 / 待法务确认；MCP 限额和操作记录已定。</p>
+        <div class="changed"><b>决定 · 2026-11-30（第 27 版）</b><span>MCP 限额分三档：读取每分钟 60 / 每小时 1,000，写入 10 / 120，提问照「提问」20 / 300。MCP 每次调用都记一条操作记录（key、客户端、操作、对象 Ree、结果、花费），后端要新建这份记录。管理员会话闲置 30 分钟退出，最长 8 小时，加了「闲置退出」登录状态。下架拿过悬赏奖励的 Ree 要选原因：违规（抄袭或编造知识）收回还没提现的奖励，要勾选确认；其他原因不收回；主人收到的通知写明收回了多少。</span></div>
+        <div class="changed"><b>39 个状态</b><span>登录、闲置退出、首次安装、激活邀请、登录锁定、概览、流量、模型、Firecrawl、请求限额、价格与促销、兑换码、生成兑换码、邀请与任务、用户、用户详情、调整 credits、用户 API key、认证申请、认证审核、生成调用、知识处理成本、KYC 记录、KYC 审核、充值记录、提现审核、提现详情、记录打款、提现记录、Rees、Ree 详情、下架 Ree（违规）、下架 Ree（其他原因）、公开帖子、MCP 连接、MCP 操作记录、来源策略、审计、管理员。中英文各一套，手机是精简版。</span></div>
         <a class="open" data-go="console" data-state="login" href="#console-login">看后台登录 ${I('arrow')}</a></div></div>
     <h2>暂定，等用户确认</h2><div class="rows q">${tbd.map(([k, v]) => `<div class="rw rw2"><b>${k} <span class="tbd">暂定</span></b><span>${v}</span></div>`).join('')}</div>
     <h2>首页输入框只用来问</h2>
@@ -4353,8 +4480,8 @@ function specPage() {
       <p class="sp-note">加载用骨架卡（和真卡同尺寸，微光扫过，减少动态效果时不动）。列表无限滚动，提前 800px 加载下一批；同时保留「加载更多」按钮兜底，到底写「这一类就这些了，共 N 个」。</p></div>
     <h2>封面、吸顶和 Ree 页组件</h2>
     <div class="sp-card"><h3>Ree 封面</h3><div class="row-wrap" style="align-items:flex-start">
-      ${[['hr', 'HR', 1, '有封面图'], ['bnt', 'BNT', 4, '封面取自视频'], ['ts', 'TS', 3, '没有封面（回退）']].map(([id, ini, ci, l]) => `<div style="width:220px;display:grid;gap:6px"><div style="border-radius:18px;overflow:hidden">${cover(id, ini, ci)}</div><small class="sp-note" style="margin:0">${l}</small></div>`).join('')}</div>
-      <p class="sp-note">16:9，对应 coverBlob（裁剪器也是 16:9）。顺序：上传的封面图 → 介绍视频的海报帧（左上角标「视频封面」，列表里不播放）→ 回退：用头像色做浅渐变，铺一层淡淡的知识节点图案，右下角放头像的两个字。卡片里封面通栏，头像 44 压在封面下沿、带 3px 卡片色描边；收藏按钮放在封面右上角。Ree 页用 16:7 的大封面、84 的头像。搜索结果卡在右侧放 168 宽的小封面（手机隐藏），收藏行只用头像。</p></div>
+      ${[['hr', 'HR', 1, '上传的封面图'], ['bnt', 'BNT', 4, '上传的封面图'], ['ts', 'TS', 3, '没有封面（默认封面）']].map(([id, ini, ci, l]) => `<div style="width:220px;display:grid;gap:6px"><div style="border-radius:18px;overflow:hidden">${cover(id, ini, ci)}</div><small class="sp-note" style="margin:0">${l}</small></div>`).join('')}</div>
+      <p class="sp-note">16:9，对应 coverBlob（裁剪器也是 16:9）。顺序：上传的封面图 → 默认封面：用头像色做浅渐变，铺一层淡淡的知识节点图案，右下角放头像的两个字。卡片里封面通栏，头像 44 压在封面下沿、带 3px 卡片色描边；收藏按钮放在封面右上角。Ree 页用 16:7 的大封面、84 的头像。搜索结果卡在右侧放 168 宽的小封面（手机隐藏），收藏行只用头像。</p></div>
     <div class="sp-card"><h3>吸顶（所有页面共用一套规则）</h3><div class="rows">
       <div class="rw rw2"><b>共同规则</b><span>吸顶区域只有一块：贴在页面最上沿，背景 --bg 94% 加模糊和一道浅阴影；站点顶栏不吸顶，不和吸顶区叠两层。收起和展开都用两个阈值（进入、退出各一个），避免在边界来回抖。高度、位移、阴影 250ms；开了减少动态效果时直接切换。手机上吸顶区不超过约 100px。</span></div>
       <div class="rw rw2"><b>列表页（Explore）</b><span>往下滚过 160px 收起，回到 60px 以内展开。收起后输入框变单行（隐藏提示行），和 Rees / 帖子标签、分类、排序一起贴顶。手机：输入框 ~44px + 标签和分类一行 ~36px，隐藏标签数字和排序。</span></div>
@@ -4424,6 +4551,8 @@ function specPage() {
     <h2>知识库组件</h2>
     <div class="sp-card"><h3>来源行、参与回答开关</h3><div class="kn-grp" style="max-width:860px"><div class="sg upl">${I('upload')} <b>你上传的 · 2</b><span>由你确认有权使用</span></div><div class="kn-list">${knRow(KN_ROWS[1], 1, 'zh')}${knRow(KN_ROWS[4], 4, 'zh')}</div></div>
       <p class="sp-note">一行一个来源：勾选框、类型图标（34，圆角 12；失败的变浅红）、名字（14/900，点开预览）、下面一行类型 · 网址或文件名（等宽小字）· 文件夹小标签 ·「来自 MCP · 客户端名」（信息色徽章）；失败的在名字下面写原因和「重试 · 预留 1 credit」。右边依次是状态徽章、参与回答开关（32 × 18，开 = 成功色）、大小和时间、更多操作。来源按「你上传的」「网上抓的」两组放在浅底圆角 18 的组里，组标题和发布前检查一样。窄屏每行折成两到三行。批量选中后，筛选条下面那一行变成深色操作条。</p></div>
+    <div class="sp-card"><h3>试问：输入框和回答卡</h3><div style="max-width:780px">${tryItem(TY_ITEMS[0], 'zh')}</div>
+      <p class="sp-note">输入框用紧凑提问框（圆角 24），下面一行左边写价格，右边是字数（超过 300 变错误色，不能发；手机上超过 250 才显示）。报错和没就绪的提示贴在输入框上面，问题不清空；没就绪时输入框改成虚线灰底。桌面滚动时输入框吸顶，手机上贴在底部，示例问题留在列表上方，不跟着吸附。回答卡是白卡、圆角 24：你和时间、紫色「只有你能看到」、问题（17/900，点开帖子）、浅底的回答气泡和出处小标签，底部是「打开帖子」。正在回答用虚线框加三个点；没有依据用警告色，没能回答用错误色，两种都写明没有收费。</p></div>
     <h2>文案语气</h2><div class="sp-card"><div class="rows">
       <div class="rw rw2"><b>口语、短句</b><span>「随便问，每句回答都带出处」「没回答不收费」「先不发布」。用「你」，不用「您」。</span></div>
       <div class="rw rw2"><b>花钱的事说清楚</b><span>凡是要花 credits 的按钮旁边都写上限和「没用完的退回」或「不点不花钱」。</span></div>
@@ -4432,9 +4561,9 @@ function specPage() {
 }
 
 /* ---- Admin console (管理后台, 0.78x density) ---- */
-const CN_STATES = [['login', '登录'], ['bootstrap', '首次安装'], ['enrol', '激活邀请'], ['locked', '登录锁定'], ['overview', '概览'], ['traffic', '流量'], ['models', '模型'], ['firecrawl', 'Firecrawl'], ['limits', '请求限额'], ['pricing', '价格与促销'], ['redeem', '兑换码'], ['redeem-new', '生成兑换码'], ['invites', '邀请与任务'], ['users', '用户'], ['user', '用户详情'], ['user-credits', '调整 credits'], ['user-keys', '用户 · API key'], ['verifs', '认证申请'], ['verif', '认证审核'], ['calls', '生成调用'], ['kcosts', '知识处理成本'], ['kyc', 'KYC 记录'], ['kyc-rev', 'KYC 审核'], ['purchases', '充值记录'], ['payouts', '提现审核'], ['payout', '提现详情'], ['payout-pay', '记录打款'], ['phist', '提现记录'], ['rees', 'Rees'], ['ree', 'Ree 详情'], ['ree-down', '下架 Ree'], ['posts', '公开帖子'], ['mcp', 'MCP 连接'], ['mcp-log', 'MCP 操作记录'], ['policy', '来源策略'], ['audit', '审计'], ['admins', '管理员']];
-const CN_PARENT = { user: 'users', 'user-credits': 'users', 'user-keys': 'users', verif: 'verifs', 'redeem-new': 'redeem', 'kyc-rev': 'kyc', payout: 'payouts', 'payout-pay': 'payouts', ree: 'rees', 'ree-down': 'rees', 'mcp-log': 'mcp' };
-const CN_DLG_BACK = { 'user-credits': 'user', 'redeem-new': 'redeem', 'ree-down': 'ree' };
+const CN_STATES = [['login', '登录'], ['idle', '闲置退出'], ['bootstrap', '首次安装'], ['enrol', '激活邀请'], ['locked', '登录锁定'], ['overview', '概览'], ['traffic', '流量'], ['models', '模型'], ['firecrawl', 'Firecrawl'], ['limits', '请求限额'], ['pricing', '价格与促销'], ['redeem', '兑换码'], ['redeem-new', '生成兑换码'], ['invites', '邀请与任务'], ['users', '用户'], ['user', '用户详情'], ['user-credits', '调整 credits'], ['user-keys', '用户 · API key'], ['verifs', '认证申请'], ['verif', '认证审核'], ['calls', '生成调用'], ['kcosts', '知识处理成本'], ['kyc', 'KYC 记录'], ['kyc-rev', 'KYC 审核'], ['purchases', '充值记录'], ['payouts', '提现审核'], ['payout', '提现详情'], ['payout-pay', '记录打款'], ['phist', '提现记录'], ['rees', 'Rees'], ['ree', 'Ree 详情'], ['ree-down', '下架 Ree · 违规'], ['ree-down2', '下架 Ree · 其他原因'], ['posts', '公开帖子'], ['mcp', 'MCP 连接'], ['mcp-log', 'MCP 操作记录'], ['policy', '来源策略'], ['audit', '审计'], ['admins', '管理员']];
+const CN_PARENT = { user: 'users', 'user-credits': 'users', 'user-keys': 'users', verif: 'verifs', 'redeem-new': 'redeem', 'kyc-rev': 'kyc', payout: 'payouts', 'payout-pay': 'payouts', ree: 'rees', 'ree-down': 'rees', 'ree-down2': 'rees', 'mcp-log': 'mcp' };
+const CN_DLG_BACK = { 'user-credits': 'user', 'redeem-new': 'redeem', 'ree-down': 'ree', 'ree-down2': 'ree' };
 // key, icon, zh, en, count/new
 const CN_NAV = [
   [['平台', 'PLATFORM'], [['overview', 'chart', '概览', 'Overview'], ['traffic', 'activity', '流量', 'Traffic'], ['models', 'cpu', '模型', 'Models'], ['firecrawl', 'globe', 'Firecrawl', 'Firecrawl'], ['limits', 'clock', '请求限额', 'Rate limits'], ['pricing', 'coins', '价格与促销', 'Pricing & promotions'], ['redeem', 'gift', '兑换码', 'Redeem codes'], ['invites', 'hand', '邀请与任务', 'Invitations & tasks'], ['users', 'users', '用户', 'Users'], ['verifs', 'check', '认证申请', 'Verification requests', 4]]],
@@ -4506,15 +4635,16 @@ function cnLogin(st, lang) {
     body = `<label class="fld"><span class="lb">${t('名字', 'Name')}</span><input class="inp" name="cnname" value="Ben Ong" readonly></label><label class="fld"><span class="lb">${t('邮箱', 'Email')}</span><input class="inp" name="cnemail" value="ben@re0.io" readonly></label><label class="fld"><span class="lb">${t('设置密码', 'Set a password')} <small>${t('至少 12 个字符', 'At least 12 characters')}</small></span><input class="inp" type="password" name="cnpw" autocomplete="new-password"></label>${totp}${code}<button class="bt1" data-go="console" data-state="overview">${t('激活并进入控制台', 'Activate and open console')}</button><a class="cn-lfine" href="#console-login" data-go="console" data-state="login">${t('已经是管理员？登录', 'Existing administrator? Sign in')}</a>`;
   } else {
     h = t('欢迎回到控制台。', 'Welcome back to the console.'); p = t('用管理员账号和两步验证代码登录。', 'Sign in with your administrator account and two-factor code.');
-    body = `${st === 'locked' ? `<div class="note n-err" role="alert">${I('lock')}<span>${t('失败次数太多，15 分钟后再试。', 'Too many failed attempts. Try again in 15 min.')}</span></div>` : ''}<label class="fld"><span class="lb">${t('管理员邮箱', 'Administrator email')}</span><input class="inp" type="email" name="cnemail" autocomplete="username" value="${st === 'locked' ? 'ana@re0.io' : ''}"></label><label class="fld"><span class="lb">${t('密码', 'Password')}</span><input class="inp" type="password" name="cnpw" autocomplete="current-password" value="${st === 'locked' ? 'xxxxxxxxxxxxxx' : ''}"></label>${code}<button class="bt1" ${st === 'locked' ? 'disabled' : 'data-go="console" data-state="overview"'}>${I('lock')} ${t('登录控制台', 'Sign in to console')}</button>
+    if (st === 'idle') { h = t('闲置太久，已退出，请重新登录。', 'You were idle too long. Please sign in again.'); p = t('登录后回到你刚才打开的页面。', 'You’ll return to the page you had open.'); }
+    body = `${st === 'locked' ? `<div class="note n-err" role="alert">${I('lock')}<span>${t('失败次数太多，15 分钟后再试。', 'Too many failed attempts. Try again in 15 min.')}</span></div>` : ''}${st === 'idle' ? `<div class="note n-info" role="status">${I('clock')}<span>${t('30 分钟没有操作就会退出，没保存的改动不会保留。', 'Sessions end after 30 minutes without activity; unsaved changes are not kept.')}</span></div>` : ''}<label class="fld"><span class="lb">${t('管理员邮箱', 'Administrator email')}</span><input class="inp" type="email" name="cnemail" autocomplete="username" value="${st === 'locked' || st === 'idle' ? 'ana@re0.io' : ''}"></label><label class="fld"><span class="lb">${t('密码', 'Password')}</span><input class="inp" type="password" name="cnpw" autocomplete="current-password" value="${st === 'locked' ? 'xxxxxxxxxxxxxx' : ''}"></label>${code}<button class="bt1" ${st === 'locked' ? 'disabled' : 'data-go="console" data-state="overview"'}>${I('lock')} ${t('登录控制台', 'Sign in to console')}</button>
       <div class="note n-info">${I('help')}<span><b>${t('登录不了？', 'Can’t sign in?')}</b> ${t('请另一位管理员在「管理员」里重新生成激活链接。', 'Ask another administrator to reissue your activation link from Administrators.')}</span></div>`;
   }
-  sub = `<p class="cn-lfine">${t('连续 5 次失败会锁定 15 分钟。每次登录都记进审计。管理员会话和用户登录分开，最长 8 小时。', '5 failed attempts lock the account for 15 minutes. Every sign-in is written to the audit log. Admin sessions are separate from user sign-in and last up to 8 hours.')}</p>`;
+  sub = `<p class="cn-lfine">${t('连续 5 次失败会锁定 15 分钟。每次登录都记进审计。管理员会话和用户登录分开：闲置 30 分钟退出，最长 8 小时。', '5 failed attempts lock the account for 15 minutes. Every sign-in is written to the audit log. Admin sessions are separate from user sign-in: they end after 30 minutes idle, 8 hours at most.')}</p>`;
   return `<section class="dA cn-login ${en ? 'en' : ''}" lang="${en ? 'en' : 'zh-CN'}"><div class="cn-lc"><div class="cn-eb"><span>RE0 / ${t('平台控制台', 'PLATFORM CONSOLE')}</span><a href="#home-out" data-go="home" data-state="out">${t('回到网站', 'Back to website')}</a></div><div class="card"><span class="cc-ic">${I('shield')}</span><h1>${h}</h1><p>${p}</p>${body}</div>${sub}<a class="cn-lfine" href="#login">${t('用户登录', 'User sign-in')}</a></div></section>`;
 }
 
 function consolePage(st, lang = ui.lang) {
-  if (['login', 'bootstrap', 'enrol', 'locked'].includes(st)) return cnLogin(st, lang);
+  if (['login', 'idle', 'bootstrap', 'enrol', 'locked'].includes(st)) return cnLogin(st, lang);
   const z = lang === 'zh', t = (a, b) => z ? a : b;
   const act = (s, msg) => `data-act="toast" data-msg="${esc(msg)}"`;
   const go = s => `data-go="console" data-state="${s}"`;
@@ -4528,7 +4658,7 @@ function consolePage(st, lang = ui.lang) {
       + cnKpi([['9,214', t('30 天 AI 通用回答', 'AI general answers, 30 days'), t('41 次失败已退款 · 12 次余额不足跳过', '41 failed and refunded · 12 skipped for balance')], ['99.4%', t('AI 回答成功率', 'AI answer success rate')], ['184,280', t('AI 回答平台收入 credits', 'AI answer platform revenue, credits')], ['92% / 8%', t('有用 / 没用', 'Helpful / not helpful')]])
       + `<div class="cn-2">${cnCard(t('知识，通过提问连起来。', 'Knowledge, connected through questions.'), `${cnChart(CN_SERIES)}<div class="cn-lg"><span><i></i>${t('每日成功回答', 'Successful answers per day')}</span><span>${t('含 1,820 次未登录', 'incl. 1,820 without sign-in')}</span></div>`)}
         ${cnCard(t('值得你看一下', 'Worth your attention.'), cnLn([[`${I('coins')} ${t('提现待处理', 'Payouts to process')}`, `<a href="#console-payouts" ${go('payouts')}>3 ${I('arrow')}</a>`], [`${I('eye')} ${t('身份验证待审', 'Identity checks to review')}`, `<a href="#console-kyc" ${go('kyc')}>2 ${I('arrow')}</a>`], [`${I('check')} ${t('认证申请待审', 'Verification requests to review')}`, `<a href="#console-verifs" ${go('verifs')}>4 ${I('arrow')}</a>`], [`${I('cpu')} ${t('向量重建任务进行中', 'Embedding rebuild jobs running')}`, `<a href="#console-models" ${go('models')}>1 ${I('arrow')}</a>`], [`${I('trophy')} ${t('悬赏：盲测待审核 · 申诉', 'Bounties: runs to review · appeals')}`, `<a href="#admin-review" data-go="admin" data-state="review">3 · 2 ${I('arrow')}</a>`], [`${I('plug')} ${t('MCP：本周被限流的 key', 'MCP: keys rate-limited this week')}`, `<a href="#console-mcp" ${go('mcp')}>2 ${I('arrow')}</a>`], [`${I('wallet')} ${t('最近 30 天收入 credits', 'Earned credits, last 30 days')}`, '<b>412,600</b>']]))}</div>`
-      + cnCard(t('模型用量和估算成本', 'Model usage & estimated cost'), cnTbl([t('类型', 'Kind'), t('当前模型', 'Active model'), t('本月调用', 'Calls this month'), t('估算成本 · USD', 'Estimated cost · USD')], [[t('生成', 'Generation'), 'claude-sonnet-5-5', '204,118', '$1,842.10'], [t('向量化', 'Embedding'), 'text-embedding-3-large', '1,208,441', '$96.40'], [t('转写', 'Transcription'), 'whisper-1', '312', '$41.80'], [t('配音', 'Voiceover'), 'tts-1-hd', '88', '$6.20']], cnG(1, 1.6, 1, 1)), `<a class="text-l" href="#console-calls" ${go('calls')}>${t('看生成调用', 'View generation calls')}</a>`)
+      + cnCard(t('模型用量和估算成本', 'Model usage & estimated cost'), cnTbl([t('类型', 'Kind'), t('当前模型', 'Active model'), t('本月调用', 'Calls this month'), t('估算成本 · USD', 'Estimated cost · USD')], [[t('生成', 'Generation'), 'claude-sonnet-5-5', '204,118', '$1,842.10'], [t('向量化', 'Embedding'), 'text-embedding-3-large', '1,208,441', '$96.40'], [t('转写', 'Transcription'), 'whisper-1', '312', '$41.80']], cnG(1, 1.6, 1, 1)), `<a class="text-l" href="#console-calls" ${go('calls')}>${t('看生成调用', 'View generation calls')}</a>`)
       + cnCard(t('最近的管理操作', 'Recent management actions'), cnTbl([t('时间', 'Time'), t('管理员', 'Administrator'), t('操作', 'Action'), t('对象', 'Target')], [['11-29 14:02', 'Ana', t('下架 Ree', 'Take down Ree'), 'ree_8fk2…'], ['11-29 11:40', 'Ana', t('申诉改判 · 加 1 个名额', 'Appeal overturned · 1 place added'), 'bty_exo'], ['11-29 09:15', 'Ben Ong', t('批准提现', 'Approve payout'), 'pay_31c…'], ['11-28 18:22', t('系统', 'System'), t('向量重建开始', 'Re-embed started'), 'model_emb']], cnG(1, 1, 1.6, 1)), `<a class="text-l" href="#console-audit" ${go('audit')}>${t('看审计记录', 'View audit log')}</a>`);
   } else if (st === 'traffic') {
     m = cnH(t('流量', 'Traffic'), t('最近 30 天 · 机器人和管理后台不计', 'Last 30 days · bots and the console are not counted'), `<button class="cn-sel" ${act('', P + t('选时间段', 'pick a period'))}>${t('全部 / 日 / 周 / 月 / 自定', 'All / day / week / month / custom')} ${I('chevd')}</button>`)
@@ -4543,16 +4673,16 @@ function consolePage(st, lang = ui.lang) {
       + `<div class="adm-2">${chain(t('生成 · 免费用户', 'Generation · free users'), [[1, 'claude-haiku-5-5', t('可用', 'Available'), 'ok', t('今天 18,204 次 · 失败 12', 'Today 18,204 calls · 12 failed'), A()], [2, 'gpt-5-mini', t('冷却中 · 限流', 'Cooling down · rate limited'), 'warn', t('今天 402 次 · 失败 61', 'Today 402 calls · 61 failed'), `<button class="ic-t" ${act('', P + t('冷却已清除', 'cooldown cleared'))}>${t('清除冷却', 'Clear cooldown')}</button>`]])}
         ${chain(t('生成 · Plan 用户', 'Generation · Plan users'), [[1, 'claude-sonnet-5-5', t('可用', 'Available'), 'ok', t('今天 9,880 次 · 失败 3', 'Today 9,880 calls · 3 failed'), A()], [2, 'claude-haiku-5-5', t('可用', 'Available'), 'ok', t('备用 · 今天 0 次', 'Backup · today 0 calls'), A()]], `<p class="fine">${t('最近切换：11 月 27 日 03:12 主用超时，切到备用 4 分钟。', 'Recent switches: 27 Nov 03:12, primary timed out, backup for 4 min.')}</p>`)}
         ${chain(t('向量化', 'Embedding'), [[1, 'text-embedding-3-large', t('可用', 'Available'), 'ok', t('今天 41,220 次', 'Today 41,220 calls'), A()]], `<div class="fld"><span class="lb">${t('重建并切换 · 进行中', 'Rebuild & switch · running')} <small>31,840 / 48,215</small></span><div class="cn-bar"><i style="width:66%"></i></div></div>`)}
-        ${chain(t('转写 · 配音', 'Transcription · Voiceover'), [[1, 'whisper-1', t('可用', 'Available'), 'ok', t('转写 · 今天 14 次', 'Transcription · today 14 calls'), A()], [1, 'tts-1-hd', t('已暂停', 'Paused'), 'mute', t('配音 · 今天 0 次', 'Voiceover · today 0 calls'), A(false)]])}</div>`;
+        ${chain(t('转写', 'Transcription'), [[1, 'whisper-1', t('可用', 'Available'), 'ok', t('今天 14 次', 'Today 14 calls'), A()]])}</div>`;
   } else if (st === 'firecrawl') {
     m = cnH('Firecrawl', t('抓网页和网站用的 key。普通账号轮流用；主账号只在都不可用时兜底。', 'Keys for fetching pages and sites. Ordinary accounts rotate; the main account is only a fallback.'), `<button class="bt1 sm" ${act('', P + t('添加 key', 'add a key'))}>${I('plus')} ${t('添加 key', 'Add key')}</button><button class="ic-t" ${act('', P + t('已刷新', 'refreshed'))}>${I('refresh')} ${t('刷新', 'Refresh')}</button>`)
       + cnKpi([['4', t('已保存的 key', 'Saved keys')], ['3', t('现在可用', 'Available now')], ['12,804', t('分配次数', 'Allocations')]], 'k3')
       + cnTbl([t('Key', 'Key'), t('类型', 'Type'), t('状态', 'Status'), t('最近分配', 'Last allocated'), t('最近结果', 'Last result'), ''], [[`<b>main</b><small class="cn-mono">fc-…a91c</small>`, t('主账号 · 只兜底', 'Main · fallback only'), cnB('info', t('待命', 'On standby')), '11-26 22:10', '200', `<button class="ic-t" ${act('', P + t('编辑', 'edit'))}>${t('编辑', 'Edit')}</button>`], [`<b>pool-1</b><small class="cn-mono">fc-…3be0</small>`, t('普通 · 轮流', 'Ordinary · rotation'), cnB('ok', t('轮流中', 'In rotation')), '11-29 14:20', '200', `<button class="ic-t" ${act('', P + t('已停用', 'disabled'))}>${t('停用', 'Disable')}</button>`], [`<b>pool-2</b><small class="cn-mono">fc-…77d2</small>`, t('普通 · 轮流', 'Ordinary · rotation'), cnB('warn', t('冷却中 · 429', 'Cooling down · 429')), '11-29 14:18', '429', `<button class="ic-t" ${act('', P + t('编辑', 'edit'))}>${t('编辑', 'Edit')}</button>`], [`<b>pool-3</b><small class="cn-mono">fc-…0e41</small>`, t('普通 · 轮流', 'Ordinary · rotation'), cnB('mute', t('已停用', 'Disabled')), '11-20 09:02', '401', `<button class="ic-t" ${act('', P + t('删除前确认', 'confirm before delete'))}>${I('trash')}</button>`]], cnG(1.3, 1.2, 1, 1, .6, 1))
       + cnCard(t('默认解析成本', 'Default parsing cost'), `<div class="fee">${t('每页', 'Per page')} <input class="mini-in" name="fcc" value="0.001"> USD · ${t('单个 key 可以覆盖', 'a key can override it')}</div><p class="fine">${t('环境变量兜底：已配置 · 解析服务 api.firecrawl.dev', 'Environment fallback: configured · parse service api.firecrawl.dev')}</p>`);
   } else if (st === 'limits') {
-    const rows = [['ask', t('提问', 'Ask'), 20, 300, 1, 1], ['comment', t('评论', 'Comment'), 5, 30], ['publicQa', t('公开问答', 'Public Q&A'), 30, 300], ['post', t('发帖', 'Post'), 5, 30, 0, 1], ['postAction', t('帖子操作', 'Post action'), 30, 300, 0, 1], ['uploadToken', t('上传凭证', 'Upload token'), 30, 200], ['domainVerify', t('域名验证', 'Domain verify'), 5, 30], ['browse', t('浏览', 'Browse'), 120, '2,000'], ['mcpRead', t('MCP 读取（新）', 'MCP reads (new)'), 60, '1,000', 0, 0, 1], ['mcpWrite', t('MCP 写入（新）', 'MCP writes (new)'), 10, 120, 0, 1, 1]];
+    const rows = [['ask', t('提问', 'Ask'), 20, 300, 1, 1], ['comment', t('评论', 'Comment'), 5, 30], ['publicQa', t('公开问答', 'Public Q&A'), 30, 300], ['post', t('发帖', 'Post'), 5, 30, 0, 1], ['postAction', t('帖子操作', 'Post action'), 30, 300, 0, 1], ['uploadToken', t('上传凭证', 'Upload token'), 30, 200], ['domainVerify', t('域名验证', 'Domain verify'), 5, 30], ['browse', t('浏览', 'Browse'), 120, '2,000'], ['mcpRead', t('MCP 读取', 'MCP reads'), 60, '1,000', 0, 0, 1], ['mcpWrite', t('MCP 写入', 'MCP writes'), 10, 120, 0, 1, 1]];
     m = cnH(t('请求限额', 'Rate limits'), t('改动 30 秒内全站生效。', 'Changes take effect everywhere within 30 seconds.'))
-      + cnTbl([t('限额', 'Limit'), t('每分钟', 'Per minute'), t('每小时', 'Per hour'), t('状态', 'Status'), ''], rows.map(([k, n, a, b, chg, money, nw]) => [`<b>${n}</b><small class="cn-mono">${k}</small>${money ? cnB('warn', t('调用模型，花钱', 'Calls models, costs money')) : ''}${nw ? ' ' + cnB('info', t('暂定', 'Tentative')) : ''}`, `<input class="mini-in" name="lm-${k}" value="${chg ? 30 : a}" aria-label="${n} ${t('每分钟', 'per minute')}">`, `<input class="mini-in" name="lh-${k}" value="${b}" aria-label="${n} ${t('每小时', 'per hour')}">`, chg ? cnB('warn', t('已改', 'Changed')) : cnB('mute', t('默认', 'Default')), `<button class="ic-t" ${act('', P + t('已保存', 'saved'))}>${t('保存', 'Save')}</button>${chg ? `<button class="ic-t" ${act('', P + t('恢复默认 20 / 300', 'reset to 20 / 300'))}>${t('恢复默认', 'Reset')}</button>` : ''}`]), cnG(1.6, .8, .8, .8, 1))
+      + cnTbl([t('限额', 'Limit'), t('每分钟', 'Per minute'), t('每小时', 'Per hour'), t('状态', 'Status'), ''], rows.map(([k, n, a, b, chg, money, nw]) => [`<b>${n}</b><small class="cn-mono">${k}</small>${money ? cnB('warn', t('调用模型，花钱', 'Calls models, costs money')) : ''}${nw ? ' ' + cnB('info', t('新', 'New')) : ''}`, `<input class="mini-in" name="lm-${k}" value="${chg ? 30 : a}" aria-label="${n} ${t('每分钟', 'per minute')}">`, `<input class="mini-in" name="lh-${k}" value="${b}" aria-label="${n} ${t('每小时', 'per hour')}">`, chg ? cnB('warn', t('已改', 'Changed')) : cnB('mute', t('默认', 'Default')), `<button class="ic-t" ${act('', P + t('已保存', 'saved'))}>${t('保存', 'Save')}</button>${chg ? `<button class="ic-t" ${act('', P + t('恢复默认 20 / 300', 'reset to 20 / 300'))}>${t('恢复默认', 'Reset')}</button>` : ''}`]), cnG(1.6, .8, .8, .8, 1))
       + cnCard(t('豁免的账号', 'Exempt accounts'), `<div class="cn-fb"><label class="cn-s">${I('users')}<input name="exq" placeholder="${t('邮箱或用户 ID', 'Email or user ID')}"></label><label class="cn-s"><input name="exn" maxlength="200" placeholder="${t('备注（选填）', 'Note (optional)')}"></label><button class="bt1 sm" ${act('', P + t('已添加，默认豁免上传凭证和浏览', 'added; exempt from upload token and browse by default'))}>${t('添加', 'Add')}</button></div>`
         + cnTbl([t('账号', 'Account'), t('豁免', 'Exempt from'), t('备注', 'Note'), ''], [[cnWho('RE', 're0 Official', 2, 'official@re0.io'), 'uploadToken · browse · ask', t('官方 Ree 批量导入', 'Bulk import for official Rees'), `<button class="ic-t" ${act('', P + t('保存范围', 'scope saved'))}>${t('保存范围', 'Save scope')}</button><button class="ic-t" ${act('', P + t('移除前确认', 'confirm before removal'))}>${t('移除', 'Remove')}</button>`]], cnG(1.4, 1.4, 1.2, 1)));
   } else if (st === 'pricing') {
@@ -4560,7 +4690,7 @@ function consolePage(st, lang = ui.lang) {
     m = cnH(t('价格与促销', 'Pricing & promotions'), t('改价格后新订单立即生效；Paddle 没配置时 Plan / Pack 不能改。', 'Price changes apply to new orders at once; Plan / Pack need Paddle configured.'), `<button class="bt1 sm" ${act('', P + t('已保存', 'saved'))}>${t('保存', 'Save')}</button>`)
       + `<div class="adm-2">${cnCard('Plan', `${f(t('原价 USD', 'Regular USD'), '10.00')}${f(t('每月 credits', 'Credits per month'), '50,000')}<div class="fld"><span class="lb">${t('限时促销', 'Timed promotion')} ${cnB('ok', t('进行中', 'Active'))}</span><span class="fee">$8.00 · ${t('11 月 25 日 – 12 月 2 日', '25 Nov – 2 Dec')}</span></div>`)}
         ${cnCard('Pack', `${f(t('原价 USD', 'Regular USD'), '10.00')}${f(t('每包 credits', 'Credits per pack'), '100,000')}<div class="fld"><span class="lb">${t('限时促销', 'Timed promotion')} ${cnB('mute', t('已结束', 'Ended'))}</span><span class="fee">$9.00 · ${t('11 月 1 日 – 11 月 7 日', '1 – 7 Nov')}</span></div>`)}
-        ${cnCard(t('其他价格', 'Other prices'), `${f(t('新用户赠送', 'New user welcome credits'), '100,000', 'credits')}${f(t('视频脚本', 'Video script'), '5', 'credits')}${f(t('视频导出（首次免费）', 'Video export (first free)'), '50', 'credits')}`)}
+        ${cnCard(t('其他价格', 'Other prices'), `${f(t('新用户赠送', 'New user welcome credits'), '100,000', 'credits')}`)}
         ${cnCard(t('收入 credits 的兑换和抵扣', 'Earned conversion and deductions'), `<label class="sw on"><input type="checkbox" name="ec1" checked><i></i><span>${t('允许兑换成普通 credits', 'Allow conversion')}</span></label>${f(t('比例 · 最少', 'Rate · minimum'), '1:1', '· 100')}<label class="sw on"><input type="checkbox" name="ec2" checked><i></i><span>${t('允许抵扣购买', 'Allow paying for purchases')}</span></label>${f(t('每美分', 'Per US cent'), '100', t('收入 credits · 最多 100% · Paddle 最低 100¢', 'earned credits · up to 100% · Paddle minimum 100¢'))}`)}
         ${cnCard(t('基础设施成本', 'Infrastructure costs'), `${f(t('传输', 'Transfer'), '0.15', '$ / GB')}${f(t('Blob 存储', 'Blob storage'), '0.023', '$ / GB-month')}${f(t('数据库存储', 'DB storage'), '0.35', '$ / GB-month')}${f(t('索引倍数 · 每段额外字节', 'Index multiplier · extra bytes per passage'), '1.6', '· 512')}`)}</div>`;
   } else if (st === 'redeem' || st === 'redeem-new') {
@@ -4668,16 +4798,22 @@ function consolePage(st, lang = ui.lang) {
     m = cnH('Rees', t('下架会把 Ree 设为私有并通知主人。置顶的 Ree 排在 Explore「推荐」和首页示例最前。', 'Takedowns make the Ree private and notify its owner. Pinned Rees lead Explore’s Recommended order and the home examples.'))
       + cnFb(lang, t('搜名字、主人、邮箱或 ID…', 'Search name, owner, email or ID…'), [[t('可见性', 'Visibility'), t('全部', 'All')], [t('置顶', 'Pinned'), t('全部', 'All')], [t('排序', 'Sort'), t('最新', 'Newest')]]) + cnRes(lang, '3,912')
       + cnTbl(['Ree', t('主人', 'Owner'), t('可见性', 'Visibility'), t('来源', 'Sources'), t('查询费', 'Owner fee'), t('成功回答', 'Answers'), ''], [[`<b>${t('海洋爬行动物笔记', 'Marine Reptile Notes')}</b><small>${t('古生物 · 悬赏获奖', 'Paleontology · bounty winner')}</small>`, 'Lin Wei', `${cnB('ok', t('公开', 'Public'))} ${cnB('info', t('置顶 2', 'Pinned 2'))}`, '14', '40', '1,204', `<button class="ic-t" ${go('ree')}>${t('详情', 'Details')}</button><button class="ic-t" ${go('ree-down')}>${t('下架', 'Take down')}</button>`], [`<b>${t('新加坡个税指南', 'Singapore Tax Guide')}</b><small>${t('官方 · 法律', 'Official · Law')}</small>`, 're0 Official', cnB('ok', t('公开', 'Public')), '62', '0', '8,402', `<button class="ic-t" ${go('ree')}>${t('详情', 'Details')}</button>`], [`<b>Crypto Signals Daily</b><small>${t('财经', 'Finance')}</small>`, 'Zhou Jie', cnB('err', t('已下架', 'Taken down')), '3', '500', '12', `<button class="ic-t" ${act('', P + t('恢复要写理由', 'restoring needs a reason'))}>${t('恢复', 'Restore')}</button>`]], cnG(1.8, .9, 1.1, .5, .6, .7, 1));
-  } else if (st === 'ree' || st === 'ree-down') {
+  } else if (st === 'ree' || st.startsWith('ree-down')) {
     m = `<div class="crumb"><a class="text-l" href="#console-rees" ${go('rees')}>${I('back')} Rees</a></div>` + cnH(`${t('海洋爬行动物笔记', 'Marine Reptile Notes')} ${cnB('ok', t('公开', 'Public'))} ${cnB('info', t('置顶 2', 'Pinned 2'))}`, `Lin Wei · ree_8fk2a1 · ${t('拿过悬赏奖励：公开要保持到 2 月 26 日', 'Bounty winner: must stay public until 26 Feb')}`, `<button class="ic-t" ${act('', P + t('打开公开页', 'open the public page'))}>${I('globe')} ${t('公开页', 'Public page')}</button><button class="ic-t" ${act('', P + t('改置顶：位置 1–999，备注选填', 'change pin: position 1–999, optional note'))}>${t('改置顶', 'Change pin')}</button><button class="ic-t" ${act('', P + t('已取消置顶', 'unpinned'))}>${t('取消置顶', 'Unpin')}</button><button class="bt-err sm" ${go('ree-down')}>${t('下架 Ree', 'Take down Ree')}</button>`)
       + cnKpi([['1,204', t('成功回答', 'Successful answers')], ['14', t('来源', 'Sources')], ['14', t('已就绪', 'Ready sources')], ['60', t('每次成功回答', 'Per answer'), t('平台 20 + 主人 40', 'Platform 20 + creator 40')]])
       + cnTabs([['ov', t('概览', 'Overview')], ['src', t('来源', 'Sources')], ['st', t('用量统计', 'Usage statistics')], ['qa', t('公开问答', 'Public Q&A')], ['log', t('管理记录', 'Management log')]], 'ov')
       + `<div class="cn-2">${cnCard(t('身份', 'Identity'), cnLn([['ID · slug', 'ree_8fk2a1 · marine-reptile-notes'], [t('分类 · 标签', 'Category · tags'), t('古生物 · 沧龙、蛇颈龙', 'Paleontology · mosasaurs, plesiosaurs')], [t('创建 · 更新', 'Created · updated'), t('10 月 2 日 · 11 月 27 日', '2 Oct · 27 Nov')], [t('知识', 'Knowledge'), t('14 个来源 · 9 个你上传的 · 2 个来自 MCP', '14 sources · 9 uploaded · 2 via MCP')]]))}
         ${cnCard(t('公开问答', 'Public Q&A'), cnTbl([t('问题', 'Question'), t('状态', 'Status'), ''], [[t('沧龙是恐龙吗？', 'Are mosasaurs dinosaurs?'), cnB('ok', t('已发布', 'Published')), `<button class="ic-t" ${act('', P + t('已隐藏', 'hidden'))}>${t('隐藏', 'Hide')}</button>`], [t('（3 次举报后自动隐藏）', '(Hidden after 3 reports)'), cnB('mute', t('已隐藏', 'Hidden')), `<button class="ic-t" ${act('', P + t('已恢复', 'restored'))}>${t('恢复', 'Restore')}</button>`]], cnG(2, .8, .6)))}</div>`;
-    if (st === 'ree-down') extra = cnDlg(lang, 'rd-dn', 'eyeoff', t('下架这个 Ree？', 'Take down this Ree?'), t('Ree 会变成私有，主人不能自己重新发布；主人会收到通知和理由。', 'The Ree becomes private and the owner can’t republish it; they get a notice with the reason.'),
-      `<div class="note n-warn">${I('trophy')}<span>${t('它拿过悬赏奖励，要公开到 2 月 26 日。管理员下架不受这个限制，但请在理由里写清楚；奖励是否收回按悬赏条款处理（暂定）。', 'It won a bounty and must stay public until 26 Feb. An admin takedown isn’t bound by that, but say why in the reason; whether the reward is reclaimed follows the bounty terms (tentative).')}</span></div>
+    if (st.startsWith('ree-down')) { const vio = st === 'ree-down';
+      const pk = (k, ic, n, d) => `<label class="pk ${(k === 'ree-down') === vio ? 'on' : ''}" data-go="console" data-state="${k}"><input type="radio" name="rdk" ${(k === 'ree-down') === vio ? 'checked' : ''}><span><b>${I(ic)} ${n}</b><small>${d}</small></span></label>`;
+      extra = cnDlg(lang, 'rd-dn', 'eyeoff', t('下架这个 Ree？', 'Take down this Ree?'), t('Ree 会变成私有，主人不能自己重新发布；主人会收到通知和理由。', 'The Ree becomes private and the owner can’t republish it; they get a notice with the reason.'),
+      `<div class="note n-info">${I('trophy')}<span>${t('它拿过悬赏「白垩纪海洋爬行动物」的奖励 20,000 credits，要公开到 2 月 26 日。管理员下架不受这个限制。', 'It won 20,000 credits in the “Cretaceous marine reptiles” bounty and must stay public until 26 Feb. An admin takedown isn’t bound by that.')}</span></div>
+       <div class="fld"><span class="lb">${t('下架原因', 'Reason type')} <small>${t('必选', 'Required')}</small></span><div class="pick" role="radiogroup" aria-label="${t('下架原因', 'Reason type')}">${pk('ree-down', 'alert', t('违规', 'Violation'), t('抄袭或编造知识', 'Copied or fabricated knowledge'))}${pk('ree-down2', 'more', t('其他原因', 'Other reason'), t('比如主人要求、法律要求', 'e.g. owner or legal request'))}</div></div>
+       ${vio ? `<div class="note n-err">${I('coins')}<span><b>${t('收回未提现的悬赏奖励 12,000 credits。', 'Reclaim 12,000 unwithdrawn bounty credits.')}</b> ${t('奖励 20,000 里已经提现 8,000，这部分不追。', 'Of the 20,000 reward, 8,000 was already withdrawn and is not pursued.')}</span></div>
+       <label class="ck"><input type="checkbox" name="rdck"><span>${t('我确认这个 Ree 抄袭或编造了知识，收回 12,000 credits。主人的通知里会写明。', 'I confirm this Ree copied or fabricated knowledge; reclaim 12,000 credits. The owner’s notice will say so.')}</span></label>`
+       : `<div class="note n-ok">${I('check')}<span>${t('不收回奖励。', 'The reward is not reclaimed.')}</span></div>`}
        <label class="fld"><span class="lb">${t('理由', 'Reason')} <small>${t('必填，3–300 字，主人能看到', 'Required, 3–300 characters, visible to the owner')}</small></span><textarea class="inp" rows="3" name="rdr"></textarea></label>`,
-      `<button class="bt-err" ${act('', P + t('已下架，主人收到通知', 'taken down; the owner is notified'))}>${t('下架', 'Take down')}</button>`, 'ree', true);
+      `<button class="bt-err" ${act('', P + (vio ? t('已下架，收回 12,000 credits，主人收到通知', 'taken down; 12,000 credits reclaimed; the owner is notified') : t('已下架，主人收到通知', 'taken down; the owner is notified')))}>${vio ? t('下架并收回 12,000', 'Take down & reclaim 12,000') : t('下架', 'Take down')}</button>`, 'ree', true); }
   } else if (st === 'posts') {
     m = cnH(t('公开帖子', 'Public posts'), t('3 个人举报后自动隐藏。下架和恢复都不用写理由。', 'Posts are hidden automatically after 3 reporters. Take down and restore need no reason.'))
       + cnTabs([['rep', `${t('被举报', 'Reported')} <span class="cnt">4</span>`], ['quote', `${t('待审核引用', 'Quotes to review')} <span class="cnt">2</span>`], ['down', t('已下架', 'Taken down')], ['all', t('全部', 'All')]], 'rep')
@@ -4693,7 +4829,7 @@ function consolePage(st, lang = ui.lang) {
         ${cnCard(t('MCP 限额', 'MCP limits'), cnLn([[t('读取（搜索、看 Ree）', 'Reads (search, view Rees)'), t('每分钟 60 · 每小时 1,000', '60 / min · 1,000 / hour')], [t('写入（建草稿、加知识、改资料）', 'Writes (drafts, knowledge, edits)'), t('每分钟 10 · 每小时 120', '10 / min · 120 / hour')], [t('提问', 'Asks'), t('照「提问」限额 20 / 300', 'Same as Ask: 20 / 300')]]) + `<a class="text-l" href="#console-limits" ${go('limits')}>${t('在请求限额里改', 'Change in Rate limits')}</a>`)}</div>`
       + cnFb(lang, t('搜用户、邮箱或 key 末尾', 'Search user, email or key tail'), [[t('客户端', 'Client'), t('全部', 'All')], [t('状态', 'Status'), t('有效', 'Active')], [t('排序', 'Sort'), t('最近使用', 'Last used')]], false) + cnRes(lang, '1,284', false)
       + cnTbl([t('Key', 'Key'), t('用户', 'User'), t('客户端', 'Client'), t('最近使用', 'Last used'), t('今天', 'Today'), t('状态', 'Status'), ''], [[`<b>Claude Code · MBP</b><small class="cn-mono">re0_sk_…4f2a</small>`, 'Lin Wei', 'Claude Code', '13:58', t('412 次 · 写入 38', '412 calls · 38 writes'), cnB('ok', t('有效', 'Active')), `<button class="ic-t" ${go('mcp-log')}>${t('记录', 'Log')}</button><button class="ic-t" ${act('', P + t('强制吊销这把 key？立即失效，记进审计。', 'Force-revoke this key? It stops working at once and is audited.'))}>${t('吊销', 'Revoke')}</button>`], [`<b>bulk-import</b><small class="cn-mono">re0_sk_…a7e1</small>`, 'Zhou Jie', 'Codex', '13:41', `${t('1,204 次 · 写入 1,120', '1,204 calls · 1,120 writes')}`, cnB('warn', t('被限流 · 31 次', 'Rate-limited · 31')), `<button class="ic-t" ${go('mcp-log')}>${t('记录', 'Log')}</button><button class="ic-t" ${act('', P + t('强制吊销', 'force revoke'))}>${t('吊销', 'Revoke')}</button>`], [`<b>research</b><small class="cn-mono">re0_sk_…22c9</small>`, 'Hannah Kerr', t('没报', 'Not reported'), t('11 月 27 日', '27 Nov'), '0', cnB('ok', t('有效', 'Active')), `<button class="ic-t" ${go('mcp-log')}>${t('记录', 'Log')}</button>`]], cnG(1.4, .8, .8, .7, 1, 1, 1));
-    else m += `<div class="note n-info">${I('help')}<span>${t('线上还没有这份记录（暂定）。每条记下：哪把 key、哪个客户端、调用了什么、对哪个 Ree、结果和花费。要主人确认的操作在这里显示「待主人确认」，主人在 re0 上确认或拒绝后更新。', 'Live has no such log yet (tentative). Each row records the key, client, tool, target Ree, result and cost. Actions needing the owner show “Awaiting owner” until they confirm or decline on re0.')}</span></div>`
+    else m += `<div class="note n-info">${I('help')}<span>${t('MCP 每次调用都记一条（新，后端要新建这份记录）。每条记下：哪把 key、哪个客户端、调用了什么、对哪个 Ree、结果和花费。要主人确认的操作在这里显示「待主人确认」，主人在 re0 上确认或拒绝后更新。', 'Every MCP call is logged (new; the backend needs this log). Each row records the key, client, tool, target Ree, result and cost. Actions needing the owner show “Awaiting owner” until they confirm or decline on re0.')}</span></div>`
       + cnFb(lang, t('搜用户、Ree 或 key', 'Search user, Ree or key'), [[t('工具', 'Tool'), t('全部', 'All')], [t('结果', 'Result'), t('全部', 'All')], [t('时间', 'Time'), t('今天', 'Today')]]) + cnRes(lang, '18,420')
       + cnTbl([t('时间', 'Time'), t('用户 · 客户端', 'User · client'), t('操作', 'Tool'), t('对象', 'Target'), t('结果', 'Result'), 'Credits'], [['13:58:02', 'Lin Wei · Claude Code', t('加知识（网页）', 'Add knowledge (web page)'), t('海洋爬行动物笔记', 'Marine Reptile Notes'), cnB('ok', t('成功', 'Done')), '1'], ['13:57:40', 'Lin Wei · Claude Code', t('请求发布', 'Request publish'), t('海洋爬行动物笔记', 'Marine Reptile Notes'), cnB('warn', t('待主人确认', 'Awaiting owner')), '0'], ['13:41:11', 'Zhou Jie · Codex', t('建草稿', 'Create draft'), 'Crypto Signals 12', cnB('err', t('被限流', 'Rate-limited')), '0'], ['13:20:05', 'Grace Liu · Codex', t('改查询费', 'Change query fee'), t('粤语声调', 'Cantonese Tones'), cnB('mute', t('主人拒绝', 'Owner declined')), '0'], ['12:02:44', 'Hannah Kerr · Claude Code', t('跑自测', 'Run self-test'), t('凌星法笔记', 'Transit Notes'), cnB('ok', t('成功', 'Done')), '120']], cnG(.7, 1.3, 1.1, 1.2, .9, .5));
   } else if (st === 'policy') {
@@ -4719,11 +4855,11 @@ function consolePage(st, lang = ui.lang) {
 
 /* -------- chrome & render -------- */
 function chrome() {
-  const withStates = ['home', 'explore', 'ree', 'qa', 'login', 'mine', 'bounty', 'admin', 'know', 'rset', 'notif', 'acct', 'site', 'console'];
+  const withStates = ['home', 'explore', 'ree', 'qa', 'login', 'mine', 'bounty', 'admin', 'know', 'rset', 'try', 'notif', 'acct', 'site', 'console'];
   const tabs = PAGES.map(([k, l]) => `<button class="rc-tab" data-go="${k}" ${k === route.page && withStates.includes(k) ? `data-state="${route.state}"` : ''} ${route.page === k ? 'aria-current="page"' : ''}>${l}</button>`).join('');
   const pg = route.page;
-  const states = !withStates.includes(pg) ? '' : `<div class="rc-row"><span class="rc-label">状态</span>${statesFor(pg).map(([k, l]) => `<button class="rc-state" data-go="${pg}" data-state="${k}" aria-pressed="${k === route.state}">${l}</button>`).join('')}<span class="rc-sep"></span><span class="rc-label">语言</span>${LANGS.map(([k, n]) => `<button class="rc-state" data-act="lang" data-lang="${k}" aria-pressed="${ui.lang === k}">${n}</button>`).join('')}<span class="rc-note">${pg === 'explore' ? 'Explore · 已按反馈修改' : pg === 'ree' ? 'Ree 页 · 已定稿' : pg === 'qa' ? '提问和回答 · 已定稿' : pg === 'login' ? '登录 / 注册 · 已定稿' : pg === 'mine' ? '我的 Ree · 第 6 页 · 11-29 改成手动建 + MCP，等确认' : pg === 'bounty' ? '悬赏 · 新功能 · 等确认' : pg === 'admin' ? '管理后台预览 · 0.78 倍密度 · 等确认' : pg === 'know' ? '知识库 · 第 7 页 · 等确认' : pg === 'rset' ? 'Ree 设置 / 统计 · 第 8 页 · 等确认' : pg === 'notif' ? '通知 / MCP 活动 · 第 9 页 · 等确认' : pg === 'acct' ? '账户、余额、API key · 第 10 页 · 等确认' : pg === 'site' ? '价格、关于、法律 · 第 11 页 · 等确认' : pg === 'console' ? '管理后台 · 第 12 页 · 0.78 倍密度 · 等确认' : '首页 · 已定稿'}</span></div>`;
-  document.getElementById('rc').innerHTML = `<div class="rc-row"><span class="rc-brand">re0 全新改版 <small>方向 A · 第 7–12 页等确认</small></span>${tabs}</div>${states}`;
+  const states = !withStates.includes(pg) ? '' : `<div class="rc-row"><span class="rc-label">状态</span>${statesFor(pg).map(([k, l]) => `<button class="rc-state" data-go="${pg}" data-state="${k}" aria-pressed="${k === route.state}">${l}</button>`).join('')}<span class="rc-sep"></span><span class="rc-label">语言</span>${LANGS.map(([k, n]) => `<button class="rc-state" data-act="lang" data-lang="${k}" aria-pressed="${ui.lang === k}">${n}</button>`).join('')}<span class="rc-note">${pg === 'explore' ? 'Explore · 已按反馈修改' : pg === 'ree' ? 'Ree 页 · 已定稿' : pg === 'qa' ? '提问和回答 · 已定稿' : pg === 'login' ? '登录 / 注册 · 已定稿' : pg === 'mine' ? '我的 Ree · 第 6 页 · 11-29 改成手动建 + MCP，等确认' : pg === 'bounty' ? '悬赏 · 新功能 · 等确认' : pg === 'admin' ? '管理后台预览 · 0.78 倍密度 · 等确认' : pg === 'know' ? '知识库 · 第 7 页 · 等确认' : pg === 'rset' ? 'Ree 设置 / 统计 · 第 8 页 · 等确认' : pg === 'try' ? '试问 · 第 13 页 · 等确认' : pg === 'notif' ? '通知 / MCP 活动 · 第 9 页 · 等确认' : pg === 'acct' ? '账户、余额、API key · 第 10 页 · 等确认' : pg === 'site' ? '价格、关于、法律 · 第 11 页 · 等确认' : pg === 'console' ? '管理后台 · 第 12 页 · 0.78 倍密度 · 等确认' : '首页 · 已定稿'}</span></div>`;
+  document.getElementById('rc').innerHTML = `<div class="rc-row"><span class="rc-brand">re0 全新改版 <small>方向 A · 第 7–13 页等确认</small></span>${tabs}</div>${states}`;
 }
 function fitThumbs() { document.querySelectorAll('.thumb').forEach(t => t.style.setProperty('--s', t.clientWidth / 1440)); }
 const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -4739,10 +4875,10 @@ function render(fresh) {
   parse();
   chrome();
   document.querySelector('.cite-panel')?.remove(); document.querySelector('.cite-shade')?.remove();
-  document.getElementById('app').innerHTML = route.page === 'index' ? indexPage() : route.page === 'spec' ? specPage() : route.page === 'explore' ? explore(route.state) : route.page === 'ree' ? reePage(route.state) : route.page === 'qa' ? qaPage(route.state) : route.page === 'login' ? loginPage(route.state) : route.page === 'mine' ? minePage(route.state) : route.page === 'bounty' ? bountyPage(route.state) : route.page === 'admin' ? adminPage(route.state) : route.page === 'know' ? knowPage(route.state) : route.page === 'rset' ? rsetPage(route.state) : route.page === 'notif' ? notifPage(route.state) : route.page === 'acct' ? acctPage(route.state) : route.page === 'site' ? sitePage(route.state) : route.page === 'console' ? consolePage(route.state) : home('a', route.state);
+  document.getElementById('app').innerHTML = route.page === 'index' ? indexPage() : route.page === 'spec' ? specPage() : route.page === 'explore' ? explore(route.state) : route.page === 'ree' ? reePage(route.state) : route.page === 'qa' ? qaPage(route.state) : route.page === 'login' ? loginPage(route.state) : route.page === 'mine' ? minePage(route.state) : route.page === 'bounty' ? bountyPage(route.state) : route.page === 'admin' ? adminPage(route.state) : route.page === 'know' ? knowPage(route.state) : route.page === 'rset' ? rsetPage(route.state) : route.page === 'try' ? tryPage(route.state) : route.page === 'notif' ? notifPage(route.state) : route.page === 'acct' ? acctPage(route.state) : route.page === 'site' ? sitePage(route.state) : route.page === 'console' ? consolePage(route.state) : home('a', route.state);
   document.documentElement.style.setProperty('--rc-h', document.getElementById('rc').offsetHeight + 'px');
   fitThumbs();
-  if (route.page === 'qa' && route.state === 'cite') { const c = document.querySelector('#app .qa-b .cite'); if (c) openCite(c); }
+  if ((route.page === 'qa' && route.state === 'cite') || (route.page === 'try' && route.state === 'source')) { const c = document.querySelector('#app .qa-b .cite'); if (c) openCite(c); }
   if (fresh && route.page === 'home') countUp();
   startPh();
 }
@@ -4778,6 +4914,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.q
   if (e.key === 'Escape' && route.page === 'admin' && document.querySelector('#app .dlg-shade')) { go('admin', 'appeal-full'); return; }
   if (e.key === 'Escape' && route.page === 'notif' && document.querySelector('#app .dlg-shade')) { go('notif', 'mcp'); return; }
   if (e.key === 'Escape' && route.page === 'rset' && document.querySelector('#app .dlg-shade')) { go('rset', route.state === 'won-private' ? 'won' : 'edit'); return; }
+  if (e.key === 'Escape' && route.page === 'try' && document.querySelector('#app .dlg-shade')) { go('try', 'list'); return; }
   if (e.key === 'Escape' && route.page === 'know' && document.querySelector('#app .dlg-shade')) { go('know', 'batch'); return; }
   if (e.key === 'Escape' && route.page === 'bounty' && document.querySelector('#app .dlg-shade')) { go('bounty', 'detail'); return; }
   if (e.key === 'Escape' && route.page === 'mine' && document.querySelector('#app .dlg-shade')) { go('mine', ['check', 'qafail', 'qaforce'].includes(route.state) ? 'pub' : 'list'); return; } if (e.key === 'Escape' && document.querySelector('.lang.open')) { const b = document.querySelector('.lang.open .lang-btn'); closeLang(); b?.focus(); } });
@@ -4801,6 +4938,9 @@ document.addEventListener('click', e => {
   if (a === 'mcptab2') { ui.mcpTab = t.dataset.tab; const y = window.scrollY; render(); window.scrollTo(0, y); document.querySelector(`#app [data-act="mcptab2"][data-tab="${ui.mcpTab}"]`)?.focus({ preventScroll: true }); return; }
   if (a === 'ntdlg-bg') { if (e.target === t) go('notif', 'mcp'); return; }
   if (a === 'rsdlg-bg') { if (e.target === t) go('rset', route.state === 'won-private' ? 'won' : 'edit'); return; }
+  if (a === 'tydlg-bg') { if (e.target === t) go('try', 'list'); return; }
+  if (a === 'tyfill') { const q = document.getElementById('tyq'); if (q) { q.value = t.dataset.q; trySync(); q.focus(); } return; }
+  if (a === 'tysend') { trySend(); return; }
   if (a === 'kndlg-bg') { if (e.target === t) go('know', 'batch'); return; }
   if (a === 'btclose-bg') { if (e.target === t) go('bounty', 'detail'); return; }
   if (a === 'btpick') { ui.btPick = +t.dataset.i; const d = document.querySelector('#app .dlg-shade'); const tmp = document.createElement('div'); tmp.innerHTML = enterDlg(route.state, ui.lang); d?.replaceWith(tmp.firstElementChild); document.querySelector(`#app [data-act="btpick"][data-i="${ui.btPick}"]`)?.focus(); return; }
