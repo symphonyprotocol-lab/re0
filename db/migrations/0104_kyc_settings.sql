@@ -1,4 +1,4 @@
--- 0103_kyc_settings: the identity verification availability switch. Additive: one empty table.
+-- 0104_kyc_settings: the identity verification availability switch. Additive: one empty table.
 -- No row means closed and the column defaults to closed, so submissions are closed after this
 -- migration until the owner opens them in the console. Nothing here opens them.
 CREATE TABLE "kyc_settings" (

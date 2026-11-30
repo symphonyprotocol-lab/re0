@@ -1,5 +1,5 @@
 {
-  "id": "efa37774-ab2a-4918-ad36-0e2b79a76c01",
+  "id": "d236aaee-6b25-4985-a21f-53e5e3a46b38",
   "prevId": "148c5dc6-bced-467c-8628-1967e25af07e",
   "version": "7",
   "dialect": "postgresql",
@@ -113,6 +113,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {
@@ -3976,72 +3983,6 @@
         "kyc_record_submission_check": {
           "name": "kyc_record_submission_check",
           "value": "status = 'reset' or (legal_name is not null and country is not null and document_kind is not null and document_last4 is not null and document_expires is not null and tax_form is not null and tax_declared_at is not null and consent_at is not null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.kyc_settings": {
-      "name": "kyc_settings",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "default": 1
-        },
-        "open": {
-          "name": "open",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "revision": {
-          "name": "revision",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "kyc_settings_updated_by_administrator_id_fk": {
-          "name": "kyc_settings_updated_by_administrator_id_fk",
-          "tableFrom": "kyc_settings",
-          "tableTo": "administrator",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "kyc_settings_singleton_check": {
-          "name": "kyc_settings_singleton_check",
-          "value": "id = 1"
         }
       },
       "isRLSEnabled": false

@@ -51,7 +51,7 @@ const { reportingDate } = await import('@/lib/domain/statistics');
 const { ADMIN_SESSION_COOKIE, SESSION_COOKIE } = await import('@/lib/http/cookies');
 const { publicCopyValues } = await import('@/lib/services/public-copy');
 const { messages } = await import('@/i18n');
-const { PAYOUT_MIN_CREDITS } = await import('@/lib/constants');
+const { ADMIN_SESSION_IDLE_MS, PAYOUT_MIN_CREDITS } = await import('@/lib/constants');
 const kyc = await import('@/lib/services/kyc');
 const payouts = await import('@/lib/services/payouts');
 const availability = await import('@/lib/services/kyc-availability');
@@ -465,6 +465,26 @@ describeWithDb('the identity submission switch', () => {
     expect((await put({ open: false, revision: 'default' })).status).toBe(409);
     expect((await put({ open: false, revision: opened.availability.revision })).status).toBe(200);
     expect(await availability.kycSubmissionsOpen()).toBe(false);
+  });
+
+  it('refuses a console session that went idle, for opening and for closing', async () => {
+    const path = '/api/admin/kyc-settings';
+    const owner = await newAdministrator('owner');
+    const { token } = await openAdminSession(owner, new Date(Date.now() - ADMIN_SESSION_IDLE_MS));
+    jar.cookies = { [ADMIN_SESSION_COOKIE]: token };
+    for (const open of [false, true]) {
+      await resetKycSubmissions(open);
+      const { revision } = await availability.kycAvailability();
+      expect((await consoleRoute.GET(request(path, 'GET'))).status).toBe(401);
+      expect((await consoleRoute.PUT(request(path, 'PUT', { open: !open, revision }))).status).toBe(401);
+      expect(await availability.kycAvailability()).toEqual({ open, revision });
+    }
+    expect(await audits(owner)).toHaveLength(0);
+
+    /* The same owner, signed in again. */
+    jar.cookies = { [ADMIN_SESSION_COOKIE]: (await openAdminSession(owner)).token };
+    const { revision } = await availability.kycAvailability();
+    expect((await consoleRoute.PUT(request(path, 'PUT', { open: false, revision }))).status).toBe(200);
   });
 
   it('adds the note to the public payout answer only while closed', async () => {
