@@ -30,7 +30,7 @@ describe('generation call report access', () => {
     expect(response.headers.get('content-type')).toContain('text/csv');
     expect(modelCallReport).toHaveBeenLastCalledWith(expect.objectContaining({ audience: 'plan' }), { all: true });
     expect(await response.text()).toContain('Cost USD');
-    expect(recordExport).toHaveBeenCalledWith('admin', 'model-calls', 0, { audience: 'plan' });
+    expect(recordExport).toHaveBeenCalledWith('admin', 'model-calls', 0, expect.objectContaining({ audience: 'plan' }));
     /* Past the cap: refused after the count, never loaded in full. */
     vi.mocked(modelCallReport).mockClear();
     vi.mocked(modelCallReport).mockResolvedValue({ items: [], models: [], summary: {}, total: CSV_MAX_ROWS + 1, page: 1, size: 20 } as unknown as Awaited<ReturnType<typeof modelCallReport>>);

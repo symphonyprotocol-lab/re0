@@ -6,11 +6,14 @@
 import { NextResponse } from 'next/server';
 import { CREDIT_USD } from '@/lib/constants';
 import { toCsv } from '@/lib/domain/csv';
+import type { ExportName, ExportView } from '@/lib/domain/export-filters';
 import { codeState } from '@/lib/domain/redeem';
 import type { ListResult } from '@/lib/domain/list';
 import { reportingTime } from '@/lib/domain/statistics';
 import { fail, json } from '@/lib/http/respond';
 import { AdminInputError, recordExport } from '@/lib/services/admin';
+import type { CostRunRow } from '@/lib/services/admin-knowledge-costs';
+import type { ModelCallDetail } from '@/lib/services/admin-model-calls';
 import type { AdminReeRow } from '@/lib/services/admin-rees';
 import type { AdminUserRow } from '@/lib/services/admin-users';
 import type { AuditRow } from '@/lib/services/admin-audit';
@@ -20,7 +23,7 @@ import type { KycListItem } from '@/lib/services/kyc';
 import type { PayoutListItem } from '@/lib/services/payouts';
 import type { BatchSummary, CodeExportRow, RedemptionRow } from '@/lib/services/admin-redeem';
 
-export function csvResponse(name: string, headers: readonly string[], rows: readonly (readonly unknown[])[]): NextResponse {
+export function csvResponse(name: ExportName, headers: readonly string[], rows: readonly (readonly unknown[])[]): NextResponse {
   return new NextResponse(toCsv(headers, rows), {
     headers: {
       'content-type': 'text/csv; charset=utf-8',
@@ -38,26 +41,24 @@ export function wantsCsv(request: Request): boolean {
 export const CSV_MAX_ROWS = 50_000;
 
 /**
- * An export leaves an audit row (`admin.export`): which list, how many rows,
- * and the filters, since exports carry KYC names and PayPal addresses.
+ * A list endpoint: a JSON page, or the full filtered export. An export is
+ * counted first, capped, and audited (`admin.export`) before the file is
+ * sent, since exports carry KYC names and PayPal addresses. `view` is the
+ * parsed view `load` reads; the record keeps only what `exportFilters`
+ * allows of it, and nothing of the request.
  */
-export async function auditExport(administratorId: string, request: Request, name: string, rows: number): Promise<void> {
-  const query = Object.fromEntries([...new URL(request.url).searchParams].filter(([key]) => key !== 'format'));
-  await recordExport(administratorId, name, rows, query);
-}
-
-/** A list endpoint: JSON page, or the full filtered export (counted first, capped, audited). */
 export async function listOrCsv<T>(
   request: Request,
   administrator: { id: string },
   load: (all: boolean) => Promise<ListResult<T>>,
-  csv: { name: string; headers: readonly string[]; row: (item: T) => readonly unknown[] },
+  csv: { name: ExportName; headers: readonly string[]; row: (item: T) => readonly unknown[] },
+  view: ExportView,
 ): Promise<NextResponse> {
   if (wantsCsv(request)) {
     const { total } = await load(false);
     if (total > CSV_MAX_ROWS) return fail('export_too_large', 413, { total, max: CSV_MAX_ROWS });
     const { items } = await load(true);
-    await auditExport(administrator.id, request, csv.name, items.length);
+    await recordExport(administrator.id, csv.name, items.length, view);
     return csvResponse(csv.name, csv.headers, items.map(csv.row));
   }
   return json(await load(false));
@@ -93,19 +94,19 @@ export function adminFailure(error: unknown): NextResponse {
 const time = (value: Date | null | undefined) => reportingTime(value);
 
 export const USERS_CSV = {
-  name: 'users',
+  name: 'users' as const,
   headers: ['ID', 'Name', 'Email', 'Role', 'Status', 'Membership', 'Plan', 'Pack', 'Earned', 'Welcome', 'KYC', 'Created (UTC+8)', 'Last sign-in (UTC+8)'],
   row: (u: AdminUserRow) => [u.id, u.name, u.email, u.role, u.status, u.membership, u.plan, u.pack, u.earned, u.welcome, u.kyc, time(u.createdAt), time(u.lastLoginAt)],
 };
 
 export const PURCHASES_CSV = {
-  name: 'purchases',
+  name: 'purchases' as const,
   headers: ['ID', 'Name', 'Email', 'Type', 'Quantity', 'Amount', 'Currency', 'Credits', 'Reversed credits', 'Status', 'Paddle transaction', 'Created (UTC+8)'],
   row: (p: PurchaseRow) => [p.id, p.name, p.email, p.kind, p.quantity, (p.amountMinor / 100).toFixed(2), p.currency, p.credits, p.reversedCredits, p.status, p.paddleTransactionId, time(p.createdAt)],
 };
 
 export const SUBSCRIPTIONS_CSV = {
-  name: 'subscriptions',
+  name: 'subscriptions' as const,
   headers: ['ID', 'Name', 'Email', 'Status', 'Renewal', 'Period start (UTC+8)', 'Period end (UTC+8)', 'Plan remaining', 'Paddle subscription', 'Created (UTC+8)'],
   row: (s: SubscriptionRow) => [
     s.id,
@@ -122,25 +123,25 @@ export const SUBSCRIPTIONS_CSV = {
 };
 
 export const AUDIT_CSV = {
-  name: 'audit',
+  name: 'audit' as const,
   headers: ['ID', 'Time (UTC+8)', 'Administrator', 'Action', 'Target', 'Before', 'After'],
   row: (a: AuditRow) => [a.id, time(a.createdAt), a.administrator ?? '', a.action, a.target ?? '', a.before ?? null, a.after ?? null],
 };
 
 export const VERIFICATIONS_CSV = {
-  name: 'verifications',
+  name: 'verifications' as const,
   headers: ['ID', 'Name', 'Email', 'Status', 'Requirements met', 'Statement', 'Links', 'Reviewer', 'Reason', 'Submitted (UTC+8)', 'Decided (UTC+8)'],
   row: (v: VerificationListItem) => [v.id, v.name, v.email, v.status, `${v.passed}/5`, v.statement, v.links.join(' '), v.reviewer ?? '', v.rejectedReason ?? '', time(v.createdAt), time(v.decidedAt)],
 };
 
 export const REES_CSV = {
-  name: 'rees',
+  name: 'rees' as const,
   headers: ['ID', 'Name', 'Slug', 'Visibility', 'Owner', 'Owner email', 'Owner role', 'Query fee', 'Sources', 'Ready sources', 'Moderation reason', 'Pin', 'Created (UTC+8)'],
   row: (r: AdminReeRow) => [r.id, r.name, r.slug, r.visibility, r.ownerName, r.ownerEmail, r.ownerRole, r.queryFee, r.sources, r.readySources, r.moderatedReason ?? '', r.pinOrder ?? '', time(r.createdAt)],
 };
 
 export const KYC_CSV = {
-  name: 'kyc',
+  name: 'kyc' as const,
   headers: ['ID', 'User ID', 'Name', 'Email', 'Status', 'Legal name', 'Country', 'Document', 'Document last4', 'Expires', 'Tax form', 'Declared', 'Reviewer', 'Reason', 'Originals deleted', 'Submitted (UTC+8)', 'Decided (UTC+8)', 'Reset (UTC+8)'],
   row: (k: KycListItem) => [
     k.id,
@@ -167,7 +168,7 @@ export const KYC_CSV = {
 const dollars = (credits: number | null) => (credits === null ? '' : (credits * CREDIT_USD).toFixed(4));
 
 export const PAYOUTS_CSV = {
-  name: 'payouts',
+  name: 'payouts' as const,
   headers: ['ID', 'User ID', 'Name', 'Email', 'Status', 'Credits', 'Requested USD', 'Net paid USD', 'Fee USD', 'PayPal email', 'Transfer ID', 'Reviewer', 'Review note', 'Paid / failed by', 'Failure reason', 'Requested (UTC+8)', 'Reviewed (UTC+8)', 'Resolved (UTC+8)'],
   row: (p: PayoutListItem) => [
     p.id,
@@ -191,12 +192,24 @@ export const PAYOUTS_CSV = {
   ],
 };
 
+export const MODEL_CALLS_CSV = {
+  name: 'model-calls' as const,
+  headers: ['ID', 'Time (UTC+8)', 'Model', 'Configuration', 'User ID', 'User', 'Email', 'Audience', 'Purpose', 'Status', 'Duration ms', 'Input tokens', 'Output tokens', 'Usage known', 'Cost USD', 'Cost basis', 'Input USD/token', 'Output USD/token', 'Price source', 'Price revision', 'Endpoint', 'Provider request ID', 'Error code'],
+  row: (r: ModelCallDetail) => [r.id, time(r.createdAt), r.model, r.configName, r.userId, r.userName, r.userEmail, r.audience, r.purpose, r.status, r.durationMs, r.inputTokens, r.outputTokens, r.usageKnown, r.costUsd, r.costBasis, r.rate?.usdPerUnit, r.rate?.outputUsdPerUnit, r.rate?.source, r.priceRevision, r.endpoint, r.requestId, r.errorCode],
+};
+
+export const KNOWLEDGE_COSTS_CSV = {
+  name: 'knowledge-costs' as const,
+  headers: ['Record ID', 'Run ID', 'Source ID', 'Source', 'Ree', 'User', 'Email', 'Kind', 'Status', 'Known supplier USD', 'Complete supplier USD', 'Net credits', 'Returned credits', 'Held credits', 'Calls', 'Unresolved calls', 'Metered', 'Reserved (UTC+8)', 'Closed (UTC+8)', 'Supplier receipts'],
+  row: (r: CostRunRow) => [r.id, r.runId, r.knowledgeId, r.title, r.reeName, r.name, r.email, r.kind, r.status, r.knownCostUsd, r.costUsd, r.chargedCredits, r.refundedCredits, r.heldCredits, r.calls, r.unresolved, r.metered, time(r.createdAt), time(r.closedAt), r.charges],
+};
+
 /* Redeem codes (docs/design/redeem-codes.md 3.5): target and limits spelled out, times in UTC+8. */
 const redeemTarget = (kind: 'plan' | 'pack', planMonths: number | null, packQuantity: number | null) =>
   kind === 'plan' ? `Plan ${planMonths} month(s)` : `Pack x${packQuantity}`;
 
 export const REDEEM_BATCHES_CSV = {
-  name: 'redeem-batches',
+  name: 'redeem-batches' as const,
   headers: ['ID', 'Name', 'Kind', 'Target', 'Credits', 'Codes', 'Uses per code', 'Uses per user', 'Redemptions', 'Status', 'Starts (UTC+8)', 'Expires (UTC+8)', 'Created by', 'Created (UTC+8)', 'Note'],
   row: (b: BatchSummary) => [
     b.id,
@@ -219,7 +232,7 @@ export const REDEEM_BATCHES_CSV = {
 
 export function redeemCodesCsv(batch: BatchSummary) {
   return {
-    name: 'redeem-codes',
+    name: 'redeem-codes' as const,
     headers: ['Code', 'Batch', 'Kind', 'Target', 'Credits', 'Uses per code', 'Redemptions', 'Code status', 'Batch status', 'Starts (UTC+8)', 'Expires (UTC+8)'],
     row: (c: CodeExportRow) => [
       c.code,
@@ -239,7 +252,7 @@ export function redeemCodesCsv(batch: BatchSummary) {
 
 export function redeemRedemptionsCsv(batch: BatchSummary) {
   return {
-    name: 'redeem-redemptions',
+    name: 'redeem-redemptions' as const,
     headers: ['Redeemed (UTC+8)', 'User email', 'User ID', 'Code (last 4)', 'Batch', 'Kind', 'Credits', 'Plan starts (UTC+8)', 'Plan ends (UTC+8)'],
     row: (r: RedemptionRow) => [time(r.createdAt), r.email, r.userId, r.last4, batch.name, r.kind, r.credits, time(r.planStartsAt), time(r.planEndsAt)],
   };

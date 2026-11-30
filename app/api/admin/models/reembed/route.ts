@@ -25,9 +25,9 @@ export async function POST(request: NextRequest) {
   }
 }
 
-/** Progress. A poll that finds the job quiet for a while takes the next step itself. */
+/** Progress. A poll that finds the job quiet for a while takes the next step itself; it does not count as the administrator's activity. */
 export async function GET(request: NextRequest) {
-  const administrator = await apiAdministrator(request);
+  const administrator = await apiAdministrator(request, { activity: false });
   if (administrator instanceof Response) return administrator;
   const job = await latestReembedJob();
   if (job && reembedStalled(job)) after(() => runReembed().then(() => undefined));

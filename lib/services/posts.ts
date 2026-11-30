@@ -94,6 +94,7 @@ import { attachImages, checkedImages, hasSameImages, imagesReadableFor, ensureIm
 import { ceilingFor } from '@/lib/services/rate-limit-settings';
 import { VISITOR_ASK_NOTE } from '@/lib/domain/visitor-ask';
 import { channelIdOf, channelsFor, fileUnderChannels } from '@/lib/services/channels';
+import { consolePost, lockConsolePost } from '@/lib/services/console-posts';
 
 const { post, postVote, postAnswer: answer, postAnswerVote: vote, postAnswerFeedback: feedback, postAnswerReport: report, postSave: save, postFollowup: followup, ree, user } = schema;
 
@@ -2027,17 +2028,10 @@ const followupReports = sql<number>`(select coalesce(sum(rf.report_count), 0) fr
 const aiReports = sql<number>`(select coalesce(sum(rai.report_count), 0) from ${schema.postAiAnswer} rai where rai.post_id = ${postId})::int`;
 const allReports = sql<number>`(${post.reportCount} + ${answerReports} + ${followupReports} + ${aiReports})`;
 
-/**
- * What the console lists: public posts past review (published or taken
- * down) and out of their authors' trash -- private posts are their authors'
- * alone, administrators included; a trashed one is shown to no one else.
- * `q` searches the question and its detail.
- */
+/** What the console lists (`consolePost`); `q` searches the question and its detail. */
 function adminPostScope(q: string | null | undefined): SQL {
   return and(
-    inArray(post.status, ['published', 'hidden']),
-    eq(post.visibility, 'public'),
-    isNull(post.deletedAt),
+    consolePost(),
     q?.trim() ? sql`${searchable} ilike ${`%${q.trim().replace(/[%_\\]/g, '\\$&')}%`}` : undefined,
   )!;
 }
@@ -2084,10 +2078,11 @@ export async function adminPostCounts(q?: string | null): Promise<Record<AdminPo
 /**
  * Posts quoting a post that was taken down or an answer that was hidden, waiting for an administrator:
  * their answers may restate what was quoted. Until reviewed they stay
- * public (default, see the PR); the console shows how many wait.
+ * public (default, see the PR); the console shows how many of those it
+ * lists wait.
  */
 export async function quoteReviewCount(): Promise<number> {
-  const [row] = await db().select({ n: sql<number>`count(*)::int` }).from(post).where(isNotNull(post.quoteReviewAt));
+  const [row] = await db().select({ n: sql<number>`count(*)::int` }).from(post).where(and(consolePost(), isNotNull(post.quoteReviewAt)));
   return row?.n ?? 0;
 }
 
@@ -2105,13 +2100,15 @@ export async function flagQuotingAnswer(tx: Executor, answerId: string): Promise
  * An administrator reviews a post quoting a taken-down post or a hidden answer: `keep` lets its
  * answers stand; `hide_answers` hides every shown answer (the post itself
  * stays, its card already says the quote is gone). Either clears the flag
- * and is in the management log.
+ * and is in the management log. Only a post the console lists as waiting
+ * (`lockConsolePost`): one in the trash keeps its flag, and waits again once
+ * its author restores it.
  */
 export async function adminReviewQuote(administratorId: string, id: string, action: 'keep' | 'hide_answers'): Promise<boolean> {
   if (!isUuid(id)) return false;
   return db().transaction(async (tx) => {
-    const [before] = await tx.select({ question: post.question, flagged: post.quoteReviewAt }).from(post).where(eq(post.id, id)).for('update');
-    if (!before?.flagged) return false;
+    const before = await lockConsolePost(tx, id);
+    if (!before?.quoteReviewAt) return false;
     let hidden = 0;
     if (action === 'hide_answers') {
       const rows = await tx
@@ -2128,11 +2125,11 @@ export async function adminReviewQuote(administratorId: string, id: string, acti
   });
 }
 
-/** An administrator hides a published post, or restores one an administrator or reports hid; either is in the management log. */
+/** An administrator hides a published post, or restores one an administrator or reports hid, among those the console lists (`lockConsolePost`); either is in the management log. */
 export async function adminSetPost(administratorId: string, id: string, show: boolean): Promise<boolean> {
   if (!isUuid(id)) return false;
   return db().transaction(async (tx) => {
-    const [before] = await tx.select({ status: post.status, hiddenBy: post.hiddenBy, question: post.question }).from(post).where(eq(post.id, id)).for('update');
+    const before = await lockConsolePost(tx, id);
     if (!before || before.status !== (show ? 'hidden' : 'published')) return false;
     if (show) {
       await tx.update(post).set({ status: 'published', hiddenBy: null, reportCount: 0 }).where(eq(post.id, id));

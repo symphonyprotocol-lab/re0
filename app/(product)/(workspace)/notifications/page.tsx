@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
+import { submissionClosed } from '@/lib/domain/kyc';
 import { currentUser } from '@/lib/http/session';
+import { kycOverview } from '@/lib/services/kyc';
 import { listNotices } from '@/lib/services/notices';
 import { serverMessages } from '@/i18n/server';
 import { FeedColumns } from '@/components/shell/feed-columns';
@@ -13,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** `/notifications` -- 通知 (v5): the in-app notices, newest first, 20 a page; a settings tab until now (`/settings?tab=notices` redirects here). */
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [user, { t }, query] = await Promise.all([currentUser(), serverMessages(), searchParams]);
-  const list = await listNotices(user!.id, Number(query.page) || 1);
+  const [list, identity] = await Promise.all([listNotices(user!.id, Number(query.page) || 1), kycOverview(user!.id)]);
   return (
     <FeedColumns title={t.common.nav.notifications}>
       <div className="px-[18px] pt-4 pb-10">
@@ -23,6 +25,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
           page={list.page}
           size={list.size}
           unread={list.unread}
+          identityClosed={submissionClosed(identity)}
         />
       </div>
     </FeedColumns>

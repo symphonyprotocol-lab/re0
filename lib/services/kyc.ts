@@ -18,6 +18,7 @@ import { uploadTicket, type UploadTicket } from '@/lib/infra/blob';
 import { blobInfo, deleteBlobs, listByPrefix, signedReadUrl } from '@/lib/infra/blob-access';
 import { db, schema, type Executor } from '@/lib/infra/db';
 import { AdminInputError, audit } from '@/lib/services/admin';
+import { holdKycSubmissionsOpen, kycSubmissionsOpen } from '@/lib/services/kyc-availability';
 import { notify } from '@/lib/services/notices';
 
 export type KycRow = typeof schema.kycRecord.$inferSelect;
@@ -48,17 +49,19 @@ export const userKycState = sql<KycState>`coalesce((select k.status from ${schem
 /* ------------------------------------------------------------- the user */
 
 export interface KycOverview {
+  /** Whether users may submit right now (`kyc_settings`). */
+  open: boolean;
   state: KycState;
   official: boolean;
   /** The newest record, without the image pathnames. */
   record: Omit<KycRow, 'documentBlob' | 'selfieBlob'> & { hasDocument: boolean; hasSelfie: boolean };
 }
 
-export async function kycOverview(userId: string): Promise<{ state: KycState; official: boolean; record: KycOverview['record'] | null }> {
+export async function kycOverview(userId: string): Promise<Omit<KycOverview, 'record'> & { record: KycOverview['record'] | null }> {
   const database = db();
   const [account] = await database.select({ role: schema.user.role }).from(schema.user).where(eq(schema.user.id, userId)).limit(1);
   const latest = await latestKyc(database, userId);
-  return { state: kycState(latest), official: account?.role === 'official', record: latest ? withoutPaths(latest) : null };
+  return { open: await kycSubmissionsOpen(), state: kycState(latest), official: account?.role === 'official', record: latest ? withoutPaths(latest) : null };
 }
 
 function withoutPaths({ documentBlob, selfieBlob, ...row }: KycRow): KycOverview['record'] {
@@ -76,9 +79,12 @@ async function submitter(executor: Executor, userId: string): Promise<{ role: Us
 
 /**
  * A Blob token for one image, scoped to `kyc/<user>/<random>.<ext>`, the
- * type and 10 MB. Only someone who may submit gets one.
+ * type and 10 MB. Only someone who may submit gets one, and only while
+ * submissions are open. A ticket issued before they close may still upload;
+ * `submitKyc` refuses that file, and the purge deletes it as unsubmitted.
  */
 export async function kycUploadTicket(userId: string, input: { contentType?: unknown; size?: unknown }): Promise<UploadTicket & { contentType: string }> {
+  if (!(await kycSubmissionsOpen())) throw new KycRefused('kyc_closed');
   const contentType = typeof input.contentType === 'string' ? input.contentType : '';
   const extension = KYC_IMAGE_TYPES[contentType];
   const size = Number(input.size ?? 0);
@@ -92,9 +98,12 @@ export async function kycUploadTicket(userId: string, input: { contentType?: unk
  * Submits the identity details, both images and the tax declaration. The
  * images are checked in Blob (there, an allowed type, ≤ 10 MB, used by no
  * other record) before the row is written; the state is checked again under
- * a per-user lock, so two tabs cannot both submit.
+ * a per-user lock, so two tabs cannot both submit. Whether submissions are
+ * open is checked first and again under its own lock in the transaction that
+ * writes the row: after a save closing them, none that checks gets through.
  */
 export async function submitKyc(userId: string, input: Record<string, unknown>, now = new Date()): Promise<KycRow> {
+  if (!(await kycSubmissionsOpen())) throw new KycRefused('kyc_closed');
   await submitter(db(), userId);
   const parsed = parseKycSubmission(userId, input, reportingDate(now));
   if ('error' in parsed) throw new KycRefused(parsed.error);
@@ -105,6 +114,7 @@ export async function submitKyc(userId: string, input: Record<string, unknown>, 
   }
   return db().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`kyc:${userId}`}))`);
+    if (!(await holdKycSubmissionsOpen(tx))) throw new KycRefused('kyc_closed');
     await submitter(tx, userId);
     const [used] = await tx
       .select({ id: schema.kycRecord.id })

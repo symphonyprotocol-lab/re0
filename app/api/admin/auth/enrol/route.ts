@@ -2,10 +2,10 @@ import type { NextRequest } from 'next/server';
 import { setAdminCookie } from '@/lib/http/admin';
 import { body, fail, json } from '@/lib/http/respond';
 import { sameOrigin } from '@/lib/http/session';
-import { AdminInputError, openAdminSession } from '@/lib/services/admin';
+import { AdminInputError, openSessionFor } from '@/lib/services/admin';
 import { acceptInvite } from '@/lib/services/admin-administrators';
 
-/** An invited administrator sets a password and binds TOTP through their link, then is signed in. */
+/** An invited administrator sets a password and binds TOTP through their link (audited with it), then is signed in. */
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request.headers)) return fail('cross_origin', 403);
   const input = await body(request);
@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
       sealedSecret: String(input.sealedSecret ?? ''),
       code: String(input.code ?? ''),
     });
-    const session = await openAdminSession(administrator.id);
+    const session = await openSessionFor(administrator);
     const response = json({ ok: true });
     setAdminCookie(response, session.token, session.expiresAt);
     return response;

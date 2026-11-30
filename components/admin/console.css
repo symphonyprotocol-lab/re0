@@ -619,6 +619,31 @@
   background: #fff0f0;
   margin-bottom: 14px;
 }
+:where(.console-app, .admin-login-page) .recovery-notice {
+  font-size: 12px;
+  line-height: 1.7;
+  color: #7a4b08;
+  background: #fff8e8;
+  border: 1px solid #f2dfb5;
+  border-radius: 9px;
+  padding: 13px 16px;
+  margin-bottom: 22px;
+  overflow-wrap: anywhere;
+}
+:where(.console-app, .admin-login-page) .recovery-notice ul {
+  margin: 5px 0;
+  padding-left: 17px;
+  list-style: disc;
+}
+:where(.console-app, .admin-login-page) .recovery-notice a {
+  text-decoration: underline;
+}
+:where(.console-app, .admin-login-page) .admin-recovery-note {
+  font-size: 12px;
+  line-height: 1.7;
+  color: #7a4b08;
+  margin-bottom: 16px;
+}
 :where(.console-app, .admin-login-page) .two-col {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -1626,6 +1626,25 @@
 .settings-page .kyc-page-fields:disabled .kyc-upload input {
   cursor: default;
 }
+.settings-page .kyc-closed-alert {
+  margin: 0 0 20px;
+}
+.settings-page .kyc-closed-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin: 0;
+}
+.settings-page .kyc-closed-facts dt {
+  font-size: 11px;
+  color: #8192ae;
+  margin-bottom: 4px;
+}
+.settings-page .kyc-closed-facts dd {
+  font-size: 13px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .settings-page .kyc-page-actions {
   display: flex;
   justify-content: flex-end;
@@ -1700,7 +1719,8 @@
   .settings-page .kyc-page-guide {
     display: block;
   }
-  .settings-page.kyc-page .two-col {
+  .settings-page.kyc-page .two-col,
+  .settings-page .kyc-closed-facts {
     grid-template-columns: minmax(0, 1fr);
   }
   .settings-page .kyc-page-actions {

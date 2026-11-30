@@ -9,7 +9,7 @@ import { periodStart, RECENT_PERIODS, type PurchasesView, type RecentPeriod } fr
 import { clampPage, likePattern, type ListResult } from '@/lib/domain/list';
 import { db, schema } from '@/lib/infra/db';
 import { bucketStart, trendOf } from '@/lib/services/admin-finance';
-import { assertConsole, type Administrator } from '@/lib/services/admin';
+import { assertConsole, audit, type Administrator } from '@/lib/services/admin';
 
 export interface PurchaseRow {
   id: string;
@@ -196,7 +196,10 @@ export async function purchaseCounts(administrator: Administrator) {
 /**
  * One payment: the row, its grant, the ledger rows that point at it
  * (purchase, refunds, chargebacks) and every Paddle notification about the
- * transaction, as stored.
+ * transaction, as stored. Each call that returns a notification is one view
+ * and writes one `purchase.payload.view` audit row first: the purchase is the
+ * target, with its user and how many notifications, never their data. No
+ * row, no payload. Call it once per response.
  */
 export async function purchaseDetail(administrator: Administrator, id: string) {
   assertConsole(administrator);
@@ -219,5 +222,8 @@ export async function purchaseDetail(administrator: Administrator, id: string) {
       .orderBy(asc(schema.billingEvent.receivedAt)),
     database.select().from(schema.creditDebt).where(eq(schema.creditDebt.purchaseId, id)),
   ]);
+  if (events.length) {
+    await audit(database, { administratorId: administrator.id, action: 'purchase.payload.view', target: row.purchase.id, after: { user: row.purchase.userId, events: events.length } });
+  }
   return { ...row, grant: grant[0] ?? null, entries, events, debts };
 }

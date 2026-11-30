@@ -60,7 +60,7 @@ export function middleware(request: NextRequest): NextResponse {
   /* Only the URL says which language a page is in; a client cannot send it. */
   headers.delete(LOCALE_HEADER);
   if (localized) headers.set(LOCALE_HEADER, localized.locale);
-  if ((path === '/admin' || path.startsWith('/admin/')) && path !== '/admin/login') {
+  if ((path === '/admin' || path.startsWith('/admin/')) && path !== '/admin/login' && path !== '/admin/recover') {
     // A signed-out deep link signs in first, then comes back (`next`).
     if (!request.cookies.has(ADMIN_SESSION_COOKIE)) return NextResponse.redirect(new URL(adminLoginHref(path + request.nextUrl.search), request.url));
     headers.set(PATH_HEADER, path + request.nextUrl.search);

@@ -4,6 +4,7 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Children, Fragment, type ReactNode } from 'react';
 import { useI18n } from '@/i18n/client';
 import { LanguageMenu } from '@/components/ui/language-menu';
+import { formatDateTime } from '@/i18n/format';
 import { CI } from '@/components/admin/console-icon';
 import { useConsoleShell } from '@/components/admin/console-shell';
 
@@ -114,6 +115,29 @@ export function ConsoleTopbar({
   );
 }
 
+/** Says that administrators were recovered, frozen or made owner in the past week; it cannot be dismissed. */
+function RecoveryNotices() {
+  const { t, locale } = useI18n();
+  const { recoveries } = useConsoleShell();
+  if (!recoveries.length) return null;
+  const n = t.consoleRecovery.notice;
+  return (
+    <section className="recovery-notice" aria-label={n.title}>
+      <strong>{n.title}</strong>
+      <ul>
+        {recoveries.map((item) => (
+          <li key={item.id}>
+            {[formatDateTime(item.createdAt, locale), (t.console.actions as Record<string, string>)[item.action] ?? item.action, item.email].filter(Boolean).join(' · ')}
+          </li>
+        ))}
+      </ul>
+      <p>
+        {n.body} <Link href="/admin/audit?q=admin.recovery">{n.link}</Link>
+      </p>
+    </section>
+  );
+}
+
 /**
  * A console page: its `ConsoleTopbar` (the first child) beside the page's
  * `main.console-content` (the rest), which ends with the console's foot line
@@ -126,6 +150,7 @@ export function ConsolePage({ children }: { children: ReactNode }) {
     <>
       {topbar}
       <main id="main" tabIndex={-1} className="console-content">
+        <RecoveryNotices />
         {content}
         <div className="console-foot">
           <span>{t.console.footer}</span>

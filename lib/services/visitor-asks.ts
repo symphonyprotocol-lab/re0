@@ -2,6 +2,12 @@
  * Visitor asks on the share page (lib/domain/visitor-ask.ts says what they
  * are; docs/visitor-asks.md why).
  *
+ * The share page, the box's status and asking follow one rule
+ * (`targetOf`): the Ree is public, its owner lets visitors ask (else
+ * `closed`), and it has a source to answer from -- the page's own count,
+ * `readySources` (else `not_ready`). Asking checks it first, and again in
+ * its transaction with the Ree's row locked, before anything is taken.
+ *
  * Asking (`askAsVisitor`), in one transaction, all or nothing:
  *   1. a question is counted under every key it falls under, each a row of
  *      `anonymous_chat_quota` for the UTC day -- the browser fingerprint and
@@ -26,7 +32,7 @@
  * when it does not (`closeAnswer`, `finishPost`). No AI general answer.
  */
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
 import { anonymousDay, ipBucket } from '@/lib/domain/anonymous-chat';
 import { InsufficientCredits } from '@/lib/domain/credits';
 import { POST_DUPLICATE_WINDOW_MS, POST_PREVIEW_CHARS, postInputError } from '@/lib/domain/post';
@@ -43,12 +49,12 @@ import {
   type VisitorAskView,
 } from '@/lib/domain/visitor-ask';
 import { QUERY_BASE_FEE } from '@/lib/constants';
-import { db, schema, type Tx } from '@/lib/infra/db';
+import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 import { quotaKeyHash } from '@/lib/services/anonymous-chat';
 import { balanceOf, placeHold } from '@/lib/services/credits';
 import { notify } from '@/lib/services/notices';
 import { fileUnderExistingChannels } from '@/lib/services/channels';
-import { publicRee } from '@/lib/services/explore';
+import { publicRee, readySources } from '@/lib/services/explore';
 import { hitRateBucket } from '@/lib/services/rate-limit';
 import { effectiveCeiling } from '@/lib/services/rate-limit-settings';
 
@@ -66,23 +72,27 @@ export function validFingerprint(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{28,64}$/.test(value);
 }
 
-interface AskableRee {
+interface VisitorTarget {
   id: string;
   ownerId: string;
   name: string;
   perVisitor: number;
   perDay: number | null;
+  /** Why visitors cannot ask it now; null when they can. */
+  refusal: 'closed' | 'not_ready' | null;
 }
 
-/** The Ree a visitor may ask on its share page now: public, and its owner lets visitors ask. */
-async function askableRee(slug: string): Promise<AskableRee | null> {
-  if (typeof slug !== 'string' || !slug || slug.length > 200) return null;
-  const [row] = await db()
-    .select({ id: ree.id, ownerId: ree.ownerId, name: ree.name, perVisitor: ree.visitorAsksPerVisitor, perDay: ree.visitorAsksPerDay })
+/** A public Ree by `which`, and whether visitors may ask it now (see the head of this file); `lock` holds its row as read until the transaction ends. */
+async function targetOf(executor: Executor, which: SQL, lock = false): Promise<VisitorTarget | null> {
+  const query = executor
+    .select({ id: ree.id, ownerId: ree.ownerId, name: ree.name, perVisitor: ree.visitorAsksPerVisitor, perDay: ree.visitorAsksPerDay, on: ree.visitorAsks, sources: readySources })
     .from(ree)
-    .where(and(eq(ree.slug, slug), publicRee(), eq(ree.visitorAsks, true)))
+    .where(and(which, publicRee()))
     .limit(1);
-  return row ?? null;
+  const [row] = await (lock ? query.for('share') : query);
+  if (!row) return null;
+  const { on, sources, ...target } = row;
+  return { ...target, refusal: !on ? 'closed' : sources === 0 ? 'not_ready' : null };
 }
 
 /* ------------------------------------------------------------------ quota */
@@ -101,7 +111,7 @@ export function visitorKeyOf(visitorId: string): Promise<string> {
 }
 
 /** Every key one question to this Ree counts under (see the head of this file). */
-async function keysFor(target: AskableRee, visitor: Visitor & { ip: string }): Promise<QuotaKey[]> {
+async function keysFor(target: Pick<VisitorTarget, 'id' | 'perVisitor' | 'perDay'>, visitor: Visitor & { ip: string }): Promise<QuotaKey[]> {
   const prefix = `va:${target.id}:`;
   const keys: QuotaKey[] = [
     { hash: prefix + (await quotaKeyHash('fp', visitor.fingerprint)), scope: 'visitor', limit: target.perVisitor },
@@ -164,8 +174,8 @@ export async function askAsVisitor(slug: string, input: { question: string; lang
   /* Without an address only keys the client makes up would count it. */
   const ip = visitor.ip?.trim();
   if (!ip) return { ok: false, error: 'network_limit' };
-  const target = await askableRee(slug);
-  if (!target) return { ok: false, error: 'closed' };
+  const target = slug && slug.length <= 200 ? await targetOf(db(), eq(ree.slug, slug)) : null;
+  if (!target || target.refusal) return { ok: false, error: target?.refusal ?? 'closed' };
   /* After the cheap refusals, so a closed Ree takes nothing of the address's minute. */
   if (!(await hitRateBucket(`visitor-ask:ip:${ipBucket(ip)}`, VISITOR_ASK_IP_PER_MINUTE, 60, now))) return { ok: false, error: 'network_limit' };
   const question = redact(input.question.trim(), input.lang);
@@ -183,6 +193,9 @@ export async function askAsVisitor(slug: string, input: { question: string; lang
         .where(and(eq(post.source, 'visitor'), eq(post.mentionReeId, target.id), eq(post.visitorKey, visitorKey), eq(post.question, question), gte(post.createdAt, new Date(now.getTime() - POST_DUPLICATE_WINDOW_MS))))
         .limit(1);
       if (same) return { ok: true, id: same.id, duplicate: true } as const;
+      /* As it is now, and kept so until this commits: a Ree that changed since the check above takes nothing. */
+      const current = await targetOf(tx, eq(ree.id, target.id), true);
+      if (!current || current.refusal) return { ok: false, error: current?.refusal ?? 'closed' } as const;
       await takeKeys(tx, keys, day);
       const holdId = await placeHold(tx, { userId: target.ownerId, kind: 'post', ledger: 'post_answer', amount: QUERY_BASE_FEE, refId: id, reeId: target.id, note: VISITOR_ASK_NOTE }, now);
       await tx.insert(post).values({
@@ -221,23 +234,19 @@ export function visitorAskState(row: { status: string; answerState: string; answ
 }
 
 /**
- * The box's state for this browser: whether the owner lets visitors ask,
+ * The box's state for this browser: whether visitors may ask this Ree now,
  * how many questions it has left today (the fewest any of its keys leaves),
  * what stops it when something does, and its questions of the last
  * `VISITOR_ASK_LIST_DAYS` days.
  */
 export async function visitorAskStatus(slug: string, visitor: Visitor, now = new Date()): Promise<VisitorAskStatus | null> {
-  const [target] = await db()
-    .select({ id: ree.id, ownerId: ree.ownerId, open: ree.visitorAsks, perVisitor: ree.visitorAsksPerVisitor, perDay: ree.visitorAsksPerDay })
-    .from(ree)
-    .where(and(eq(ree.slug, slug), publicRee()))
-    .limit(1);
+  const target = await targetOf(db(), eq(ree.slug, slug));
   if (!target) return null;
   const visitorKey = await visitorKeyOf(visitor.visitorId);
   const asked = await askedBy(target.id, visitorKey, now);
-  if (!target.open) return { reeId: target.id, open: false, remaining: 0, limit: target.perVisitor, blocked: 'closed', asked };
+  if (target.refusal) return { reeId: target.id, open: false, remaining: 0, limit: target.perVisitor, blocked: target.refusal, asked };
   const ip = visitor.ip?.trim();
-  const keys = validFingerprint(visitor.fingerprint) && ip ? await keysFor({ id: target.id, ownerId: target.ownerId, name: '', perVisitor: target.perVisitor, perDay: target.perDay }, { ...visitor, ip }) : null;
+  const keys = validFingerprint(visitor.fingerprint) && ip ? await keysFor(target, { ...visitor, ip }) : null;
   if (!keys) return { reeId: target.id, open: true, remaining: target.perVisitor, limit: target.perVisitor, blocked: ip ? null : 'network_limit', asked };
   const counts = await countsOf(keys, anonymousDay(now));
   const left = (key: QuotaKey) => Math.max(0, key.limit - (counts.get(key.hash) ?? 0));
@@ -297,9 +306,9 @@ function pausedNoticeKey(reeId: string): string {
 /**
  * Tells a Ree's owner that visitors could not ask it today because their
  * balance cannot cover one answer's base fee: at most once per Ree per UTC
- * day, however many visitors were refused, and only while visitor asks are
- * on, the Ree is public and the balance is still short (one topped up since
- * says nothing). The day's place is a row of `anonymous_chat_quota` taken
+ * day, however many visitors were refused, and only while visitors may
+ * otherwise ask it (`targetOf`) and the balance is still short (one topped
+ * up since says nothing). The day's place is a row of `anonymous_chat_quota` taken
  * with `on conflict do nothing` in the notice's own transaction, so
  * concurrent refusals write one notice; the next day may write another.
  * Called after the visitor's response (the ask route), best-effort; answers
@@ -307,12 +316,8 @@ function pausedNoticeKey(reeId: string): string {
  */
 export async function tellOwnerVisitorsBlocked(reeId: string, now = new Date()): Promise<boolean> {
   return db().transaction(async (tx) => {
-    const [target] = await tx
-      .select({ id: ree.id, ownerId: ree.ownerId, name: ree.name })
-      .from(ree)
-      .where(and(eq(ree.id, reeId), publicRee(), eq(ree.visitorAsks, true)))
-      .limit(1);
-    if (!target) return false;
+    const target = await targetOf(tx, eq(ree.id, reeId));
+    if (!target || target.refusal) return false;
     /* The day's place first: once taken, every later call stops here, before reading the balance. */
     const taken = await tx.execute(sql`
       insert into anonymous_chat_quota (key_hash, day, rounds, attempts) values (${pausedNoticeKey(target.id)}, ${anonymousDay(now)}, 1, 1)

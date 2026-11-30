@@ -16,7 +16,7 @@ export default async function AdministratorsPage() {
   return (
     <ConsolePage>
       <ConsoleTopbar crumbs={[{ label: t.console.nav.home, href: '/admin/overview' }, { label: t.console.nav.administrators }]} />
-      <AdministratorsBoard initial={items.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() }))} self={administrator.id} owner={administrator.role === 'owner'} selfEmail={administrator.email} />
+      <AdministratorsBoard initial={items.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() }))} self={administrator.id} owner={administrator.role === 'owner'} />
     </ConsolePage>
   );
 }

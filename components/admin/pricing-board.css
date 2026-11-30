@@ -54,6 +54,15 @@
   align-items: start;
 }
 
+/* The identity submission switch on the KYC page. */
+.console-content .kyc-availability-card { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 24px; margin: 0 0 24px; }
+.kyc-availability-card .muted { margin-top: 8px; font-size: 12px; }
+.kyc-availability-card .form-error { margin-top: 10px; }
+.kyc-availability-card > .btn { flex: none; }
+@media (max-width: 760px) {
+  .console-content .kyc-availability-card { flex-direction: column; align-items: stretch; }
+}
+
 /* Payout minimum: the site-wide card on the payout review page, and one user's own on the user page. */
 .payout-minimum-form { margin: 0 0 24px; }
 .payout-minimum-user { display: grid; gap: 10px; margin-top: 12px; }

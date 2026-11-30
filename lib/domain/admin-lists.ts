@@ -59,6 +59,7 @@ export function usersView(params: Params) {
 }
 export type UsersView = ReturnType<typeof usersView>;
 
+export const PURCHASE_KINDS = ['plan', 'pack'] as const;
 export const PURCHASE_STATUSES = ['paid', 'refunded', 'chargeback'] as const;
 export const SUBSCRIPTION_STATUSES = ['active', 'cancelled', 'expired'] as const;
 
@@ -78,7 +79,7 @@ export function purchasesView(params: Params, now: Date = new Date()) {
     status: subscriptions
       ? pick(params, 'status', ['all', ...SUBSCRIPTION_STATUSES] as const, 'all')
       : pick(params, 'status', ['all', ...PURCHASE_STATUSES] as const, 'all'),
-    kind: subscriptions ? 'all' : pick(params, 'kind', ['all', 'plan', 'pack'] as const, 'all'),
+    kind: subscriptions ? 'all' : pick(params, 'kind', ['all', ...PURCHASE_KINDS] as const, 'all'),
     ...time,
     sort: subscriptions ? pick(params, 'sort', TIME_SORTS, 'newest') : pick(params, 'sort', AMOUNT_SORTS, 'newest'),
   };
@@ -149,7 +150,7 @@ export function redeemBatchesView(params: Params) {
   return {
     ...common(params),
     status: pick(params, 'status', ['all', ...REDEEM_BATCH_PHASES] as const, 'all'),
-    kind: pick(params, 'kind', ['all', 'plan', 'pack'] as const, 'all'),
+    kind: pick(params, 'kind', ['all', ...PURCHASE_KINDS] as const, 'all'),
     period: pick(params, 'period', RECENT_PERIODS, 'all'),
     sort: pick(params, 'sort', TIME_SORTS, 'newest'),
   };
