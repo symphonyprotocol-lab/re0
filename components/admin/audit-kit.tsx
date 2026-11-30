@@ -31,6 +31,7 @@ export function auditTargetHref(action: string, target: string | null): string |
   if (action.startsWith('firecrawl.key.')) return '/admin/firecrawl';
   if (action.startsWith('rate_limit.exempt.')) return `/admin/users/${target}`;
   if (action === 'admin.create' || action === 'admin.disable' || action === 'admin.invite.reissue' || action === 'admin.login.locked') return '/admin/administrators';
+  if (action.startsWith('admin.recovery.')) return '/admin/administrators';
   return null;
 }
 

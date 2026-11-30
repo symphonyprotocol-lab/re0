@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { Fragment, createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useI18n } from '@/i18n/client';
 import { formatNumber } from '@/i18n/format';
+import type { RecoveryNotice } from '@/lib/services/admin-recovery';
 import { CI, type ConsoleIconName } from '@/components/admin/console-icon';
 import { BrandMark, BrandName } from '@/components/ui/brand-mark';
 import { RouteMotion } from '@/components/shell/workspace-main';
@@ -40,11 +41,13 @@ const NAV: { key: NavKey; icon: ConsoleIconName }[] = [
 interface ConsoleShellState {
   collapsed: boolean;
   environment: ConsoleEnvironment;
+  /** Administrator recovery steps of the past week, which every page shows. */
+  recoveries: RecoveryNotice[];
   toggleCollapsed: () => void;
   openDrawer: () => void;
 }
 
-const ConsoleShellContext = createContext<ConsoleShellState>({ collapsed: false, environment: 'production', toggleCollapsed: () => {}, openDrawer: () => {} });
+const ConsoleShellContext = createContext<ConsoleShellState>({ collapsed: false, environment: 'production', recoveries: [], toggleCollapsed: () => {}, openDrawer: () => {} });
 
 /** The rail's folded state and the drawer, for the top bar each page renders (`ConsoleTopbar`). */
 export function useConsoleShell(): ConsoleShellState {
@@ -83,6 +86,7 @@ export function ConsoleShell({
   environment,
   pendingVerifications,
   openPayouts = 0,
+  recoveries = [],
   initialCollapsed = false,
   children,
 }: {
@@ -92,6 +96,7 @@ export function ConsoleShell({
   initialCollapsed?: boolean;
   pendingVerifications: number;
   openPayouts?: number;
+  recoveries?: RecoveryNotice[];
   children: ReactNode;
 }) {
   const { t, locale } = useI18n();
@@ -115,7 +120,7 @@ export function ConsoleShell({
   const badge = (key: NavKey) => (key === 'verifications' ? pendingVerifications : key === 'payouts' ? openPayouts : null);
 
   return (
-    <ConsoleShellContext.Provider value={{ collapsed, environment, toggleCollapsed, openDrawer: () => setDrawer(true) }}>
+    <ConsoleShellContext.Provider value={{ collapsed, environment, recoveries, toggleCollapsed, openDrawer: () => setDrawer(true) }}>
       <div className="console-app">
         <aside className={`console-sidebar ${collapsed ? 'is-collapsed' : ''} ${drawer ? 'mobile-open' : ''}`} id="sidebar">
           <div className="console-brand">

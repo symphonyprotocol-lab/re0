@@ -458,6 +458,9 @@ export const ADMIN_SESSION_LIFETIME_MS = 8 * 60 * 60 * 1000;
 export const ADMIN_MAX_FAILED_ATTEMPTS = 5;
 export const ADMIN_LOCKOUT_MS = 15 * 60 * 1000;
 export const ADMIN_PASSWORD_MIN = 12;
+/** A recovery link's lifetime, and how long the console shows that a recovery step happened. */
+export const ADMIN_RECOVERY_TTL_MINUTES = 15;
+export const ADMIN_RECOVERY_NOTICE_DAYS = 7;
 
 /* -------------------------------------------------------------- user auth */
 

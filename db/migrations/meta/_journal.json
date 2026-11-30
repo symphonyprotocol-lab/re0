@@ -708,6 +708,13 @@
       "when": 1795688614698,
       "tag": "0102_drop_workspace_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796040685028,
+      "tag": "0103_admin_recovery",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,7 @@
 /**
  * Authenticated encryption for values the server hands to a browser and
  * expects back unchanged: the OAuth and GitHub-connect handshake cookies, the
- * console's first-run and enrolment TOTP secrets, and administrator invite
+ * console's first-run, enrolment and recovery TOTP secrets, and administrator invite
  * links. AES-GCM under a key derived from AUTH_SECRET.
  *
  * Every ticket is bound to its purpose: the purpose is the AES-GCM additional
@@ -16,7 +16,7 @@
 import { base64UrlDecode, base64UrlEncode } from '@/lib/infra/crypto/tokens';
 import { authSecret } from '@/lib/infra/crypto/secrets';
 
-export type SealPurpose = 'oauth-handshake' | 'github-connect' | 'admin-bootstrap-totp' | 'admin-enrol-totp' | 'admin-invite';
+export type SealPurpose = 'oauth-handshake' | 'github-connect' | 'admin-bootstrap-totp' | 'admin-enrol-totp' | 'admin-invite' | 'admin-recovery-totp';
 
 const VERSION = 'v2';
 const encoder = new TextEncoder();

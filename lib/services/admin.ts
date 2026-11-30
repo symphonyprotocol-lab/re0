@@ -191,10 +191,10 @@ export function adminSessionHash(token: string): Promise<string> {
   return hmacSha256(authSecret(), `admin-session:${token}`);
 }
 
-export async function openAdminSession(administratorId: string, now = new Date()): Promise<{ token: string; expiresAt: Date }> {
+export async function openAdminSession(administratorId: string, now = new Date(), executor: Executor = db()): Promise<{ token: string; expiresAt: Date }> {
   const token = randomToken();
   const expiresAt = new Date(now.getTime() + ADMIN_SESSION_LIFETIME_MS);
-  await db().insert(schema.adminSession).values({ id: await adminSessionHash(token), administratorId, expiresAt });
+  await executor.insert(schema.adminSession).values({ id: await adminSessionHash(token), administratorId, expiresAt });
   return { token, expiresAt };
 }
 
@@ -226,7 +226,7 @@ export class AdminRateLimitError extends Error {
   }
 }
 
-async function signInRateRules(email: string, ip: string | null | undefined) {
+export async function signInRateRules(email: string, ip: string | null | undefined) {
   /* Digests, so `rate_bucket` holds no email or address in the clear. */
   const address = ip || 'unknown';
   const [pair, source] = await Promise.all([
@@ -253,7 +253,10 @@ async function signInRateRules(email: string, ip: string | null | undefined) {
  *   is right; a lock that has run out starts the count again. Only someone
  *   holding the password can trigger this lock.
  *
- * A TOTP step is spent on use. Expired console sessions are swept on success.
+ * A TOTP step is spent on use, in one transaction with the new session and
+ * its audit row, and only while the account is still the one that was
+ * checked: the same password and authenticator, and not disabled. Expired
+ * console sessions are swept on success.
  */
 export async function signInAdministrator(input: { email: string; password: string; code: string; ip?: string | null }, now = new Date()) {
   const database = db();
@@ -276,7 +279,7 @@ export async function signInAdministrator(input: { email: string; password: stri
       failedAttempts: attempts,
       lockedUntil: sql`case when ${attempts} >= ${ADMIN_MAX_FAILED_ATTEMPTS} then ${new Date(now.getTime() + ADMIN_LOCKOUT_MS)}::timestamptz else null end`,
     })
-    .where(and(eq(schema.administrator.id, account.id), or(isNull(schema.administrator.lockedUntil), lte(schema.administrator.lockedUntil, now))))
+    .where(and(unchanged(account), or(isNull(schema.administrator.lockedUntil), lte(schema.administrator.lockedUntil, now))))
     .returning({ attempts: schema.administrator.failedAttempts, totpLastCounter: schema.administrator.totpLastCounter });
   if (!claim) throw new AdminInputError('invalid_credentials');
 
@@ -288,22 +291,30 @@ export async function signInAdministrator(input: { email: string; password: stri
     }
     throw new AdminInputError('invalid_credentials');
   }
-  /* Spend the step atomically: a second sign-in with the same code loses this race. */
-  const [burned] = await database
-    .update(schema.administrator)
-    .set({ failedAttempts: 0, lockedUntil: null, totpLastCounter: counter })
-    .where(
-      and(
-        eq(schema.administrator.id, account.id),
-        or(isNull(schema.administrator.totpLastCounter), lt(schema.administrator.totpLastCounter, counter)),
-      ),
-    )
-    .returning({ id: schema.administrator.id });
-  if (!burned) throw new AdminInputError('invalid_credentials');
+  const session = await database.transaction(async (tx) => {
+    /* Spend the step atomically: a second sign-in with the same code loses this race. */
+    const [burned] = await tx
+      .update(schema.administrator)
+      .set({ failedAttempts: 0, lockedUntil: null, totpLastCounter: counter })
+      .where(and(unchanged(account), or(isNull(schema.administrator.totpLastCounter), lt(schema.administrator.totpLastCounter, counter))))
+      .returning({ id: schema.administrator.id });
+    if (!burned) throw new AdminInputError('invalid_credentials');
+    const opened = await openAdminSession(account.id, now, tx);
+    await audit(tx, { administratorId: account.id, action: 'admin.login', target: account.email });
+    return opened;
+  });
   /* Not a failure: give back the throttle slots this attempt held. */
   await slots.release();
   await database.delete(schema.adminSession).where(lt(schema.adminSession.expiresAt, now));
-  const session = await openAdminSession(account.id, now);
-  await audit(database, { administratorId: account.id, action: 'admin.login', target: account.email });
   return session;
+}
+
+/** The account as it was read: the same credentials, and not disabled since. */
+function unchanged(account: Administrator) {
+  return and(
+    eq(schema.administrator.id, account.id),
+    eq(schema.administrator.passwordHash, account.passwordHash),
+    eq(schema.administrator.totpSecretCipher, account.totpSecretCipher),
+    isNull(schema.administrator.disabledAt),
+  );
 }

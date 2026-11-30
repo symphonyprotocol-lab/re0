@@ -35,6 +35,7 @@ import * as share from './pages/share';
 import * as apiKeys from './pages/api-keys';
 import * as redeemAdmin from './pages/redeem-admin';
 import * as consoleConfirm from './pages/console-confirm';
+import * as consoleRecovery from './pages/console-recovery';
 import * as invites from './pages/invites';
 import * as posts from './pages/posts';
 import type { Locale } from './locale';
@@ -51,7 +52,7 @@ const mcp = { apiKeys };
 /* Redeem codes sit in their own spread too. */
 const redeem = { redeemAdmin };
 /* The components review's console confirmations sit in their own spread too. */
-const confirmations = { consoleConfirm };
+const confirmations = { consoleConfirm, consoleRecovery };
 /* Invitations and starter tasks sit in their own spread too. */
 const invitations = { invites };
 /* v5's public posts sit in their own spread too. */
