@@ -260,7 +260,7 @@ describeWithDb('post images', () => {
     expect(await posts.moderatePost(refused.id)).toBe('rejected');
   });
 
-  it('lets the author always see their images, anyone else only while the post is public and live, administrators any public post', async () => {
+  it('lets the author always see their images, anyone else only while the post is public and live, administrators those the console lists', async () => {
     const author = await user('img-author');
     const reader = await user('img-reader');
     const pathname = upload(author);
@@ -271,10 +271,11 @@ describeWithDb('post images', () => {
     expect(await images.visiblePostImage(id, author)).toEqual(seen);
     expect(await images.visiblePostImage(id, reader)).toBeNull();
     expect(await images.visiblePostImage(id, null)).toBeNull();
-    expect(await images.visiblePostImage(id, null, true)).toEqual(seen);
+    expect(await images.visiblePostImage(id, null, true)).toBeNull();
     await db().update(schema.post).set({ status: 'published', publishedAt: new Date() }).where(eq(schema.post.id, made.id));
     expect(await images.visiblePostImage(id, reader)).toEqual(seen);
     expect(await images.visiblePostImage(id, null)).toEqual(seen);
+    expect(await images.visiblePostImage(id, null, true)).toEqual(seen);
     /* No such row, or not an id. */
     expect(await images.visiblePostImage(crypto.randomUUID(), author)).toBeNull();
     expect(await images.visiblePostImage('nope', author)).toBeNull();

@@ -38,7 +38,8 @@ function outcomeTone(outcome: string): 'green' | 'orange' | 'red' | 'grey' {
 /**
  * `/admin/purchases/[id]` (prototype admin-records.js `detail()`), read-only:
  * the payment, its grant, the ledger rows and debts it caused, and every
- * Paddle notification about it ("Webhook 冲回结果").
+ * Paddle notification about it ("Webhook 冲回结果"). The stored notifications
+ * are part of the page, so every load with any is a recorded view.
  */
 export default async function PurchaseDetailPage({ params, searchParams }: Props) {
   const administrator = await requireAdministrator();
@@ -46,6 +47,7 @@ export default async function PurchaseDetailPage({ params, searchParams }: Props
   if (!UUID.test(id)) notFound();
   const query = await searchParams;
   const { t, locale } = await serverMessages();
+  /* One call per render: it records the view. */
   const data = await purchaseDetail(administrator, id);
   if (!data) notFound();
   const p = t.consoleUsers.purchases;

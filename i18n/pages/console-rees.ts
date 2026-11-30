@@ -202,7 +202,7 @@ export const zh = {
     },
     audit: {
       title: '管理记录',
-      lede: '仅展示这个 Ree 的管理操作。',
+      lede: '仅展示这个 Ree 的管理操作和来源内容查看记录。',
     },
   },
   source: {
@@ -229,7 +229,7 @@ export const zh = {
     text: '解析正文',
     transcript: '音频转写正文',
     truncated: '正文较长，只显示前 {shown} 个字符（共 {total} 个）。',
-    footer: '按来源保存的解析文本，供管理员核对内容。',
+    footer: '按来源保存的解析文本，供管理员核对内容。每次查看均记录审计。',
     children: { site: '站点页面', github: '仓库文件', audio: '转写分段', other: '子项' },
     childSearch: '搜索标题或路径…',
     childSearchLabel: '查找子页面或文件',
@@ -252,7 +252,7 @@ export const zh = {
   },
   audit: {
     title: '审计日志',
-    lede: '只读追溯管理员、操作对象与变更前后内容。',
+    lede: '只读追溯管理员、操作对象与变更前后内容；查看身份材料、来源内容和 Paddle 原始数据也会逐次记录。',
     search: '搜索管理员、操作或对象编号…',
     cards: { total: '审计记录', administrators: '管理员', actions: '操作类型' },
     filters: { action: '操作', period: '时间', sort: '排序' },
@@ -318,9 +318,9 @@ export const zh = {
     name: '管理员名称',
     email: '管理员邮箱',
     submit: '启用并进入后台',
-    invalid: '启用链接无效或已过期，请向管理员索取新的链接。下面可以用已有账号登录。',
+    invalid: '启用链接无效或已过期，请向所有者索取新的链接。下面可以用已有账号登录。',
     errors: {
-      invite_invalid: '启用链接无效或已过期，请向管理员索取新的链接。',
+      invite_invalid: '启用链接无效或已过期，请向所有者索取新的链接。',
       password: '密码至少 12 个字符。',
       totp: '验证码不正确，请检查验证器后重试。',
     },
@@ -526,7 +526,7 @@ export const en: Shape<typeof zh> = {
     },
     audit: {
       title: 'Management log',
-      lede: 'Management actions for this Ree only.',
+      lede: 'Management actions and source content views for this Ree only.',
     },
   },
   source: {
@@ -553,7 +553,7 @@ export const en: Shape<typeof zh> = {
     text: 'Extracted text',
     transcript: 'Audio transcript',
     truncated: 'Long text: showing the first {shown} of {total} characters.',
-    footer: 'Saved extracted text for administrator review.',
+    footer: 'Saved extracted text for administrator review. Every view is recorded in the audit log.',
     children: { site: 'Website pages', github: 'Repository files', audio: 'Transcript segments', other: 'Items' },
     childSearch: 'Search title or path…',
     childSearchLabel: 'Find pages or files',
@@ -576,7 +576,7 @@ export const en: Shape<typeof zh> = {
   },
   audit: {
     title: 'Audit log',
-    lede: 'Trace administrators, targets and before/after changes.',
+    lede: 'Trace administrators, targets and before/after changes. Each view of identity files, source content and raw Paddle data is recorded too.',
     search: 'Administrator, action or target ID…',
     cards: { total: 'Audit records', administrators: 'Administrators', actions: 'Action types' },
     filters: { action: 'Action', period: 'Time', sort: 'Sort' },
@@ -642,9 +642,9 @@ export const en: Shape<typeof zh> = {
     name: 'Administrator name',
     email: 'Administrator email',
     submit: 'Activate and open console',
-    invalid: 'This enrolment link is invalid or expired. Ask an administrator for a new one. You can sign in with an existing account below.',
+    invalid: 'This enrolment link is invalid or expired. Ask the owner for a new one. You can sign in with an existing account below.',
     errors: {
-      invite_invalid: 'This enrolment link is invalid or expired. Ask an administrator for a new one.',
+      invite_invalid: 'This enrolment link is invalid or expired. Ask the owner for a new one.',
       password: 'Use at least 12 characters.',
       totp: 'The code is incorrect. Check your authenticator and try again.',
     },

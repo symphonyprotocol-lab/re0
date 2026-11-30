@@ -245,7 +245,7 @@ export default async function UserDetailPage({ params, searchParams }: Props) {
               <code key="txn">{row.paddleTransactionId}</code>,
               <PurchaseStatusTag key="status" t={t} status={row.status} />,
               formatDateTime(row.createdAt, locale),
-              <Link key="action" href={`/admin/purchases/${row.id}?from=${back}`} className="btn secondary sm">
+              <Link key="action" href={`/admin/purchases/${row.id}?from=${back}`} prefetch={false} className="btn secondary sm">
                 {p.transaction}
               </Link>,
             ])}

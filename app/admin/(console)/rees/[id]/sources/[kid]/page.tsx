@@ -82,7 +82,8 @@ function ContentBody({ text, query, code }: { text: string; query: string; code:
  * the crumbs that lead back). Find-in-text (`contentQ`) marks and
  * counts matches; a site's pages or a repository's files are searchable
  * (`childQ`), 30 to a page (`childPage`), and picking one (`child`) shows
- * only its part of the text. All of it lives in the URL.
+ * only its part of the text. All of it lives in the URL. Every load sends the
+ * text again, so each is a recorded view; links here are never prefetched.
  */
 export default async function AdminSourcePage({ params, searchParams }: Props) {
   const administrator = await requireAdministrator();
@@ -94,7 +95,9 @@ export default async function AdminSourcePage({ params, searchParams }: Props) {
   const back = reeBackPath(query);
   const filter = sourceFilter(query);
   const valid = UUID.test(id) && UUID.test(kid);
-  const [detail, found] = valid ? await Promise.all([adminRee(administrator, id), adminReeSource(administrator, id, kid, filter)]) : [null, null];
+  const detail = valid ? await adminRee(administrator, id) : null;
+  /* One call per render: it records the view. */
+  const found = detail ? await adminReeSource(administrator, id, kid, filter, param(query, 'child')) : null;
   const sourcesHref = reeDetailHref(id, back.from, 'sources', sourceParams(filter));
   const crumbs = [
     { label: t.console.nav.home, href: '/admin/overview' },
@@ -120,8 +123,7 @@ export default async function AdminSourcePage({ params, searchParams }: Props) {
   const contentQ = param(query, 'contentQ').trim().slice(0, 200);
   const childQ = param(query, 'childQ').trim().slice(0, 200);
   const children = source.children;
-  const childParam = param(query, 'child');
-  const childIndex = /^\d+$/.test(childParam) && Number(childParam) < children.length ? Number(childParam) : null;
+  const childIndex = found.child;
   const selected = childIndex === null ? null : children[childIndex]!;
   const needle = childQ.toLowerCase();
   const filteredChildren = children
@@ -166,7 +168,7 @@ export default async function AdminSourcePage({ params, searchParams }: Props) {
         </>
       );
     return href ? (
-      <Link href={href} className={`admin-source-adjacent ${direction}`} aria-label={label} title={title}>
+      <Link href={href} prefetch={false} className={`admin-source-adjacent ${direction}`} aria-label={label} title={title}>
         {content}
       </Link>
     ) : (
@@ -265,12 +267,12 @@ export default async function AdminSourcePage({ params, searchParams }: Props) {
                 </form>
               </div>
               <div className="admin-source-child-list">
-                <Link href={previewHref({ child: null })} className={childIndex === null ? 'active' : undefined} aria-current={childIndex === null ? 'true' : undefined}>
+                <Link href={previewHref({ child: null })} prefetch={false} className={childIndex === null ? 'active' : undefined} aria-current={childIndex === null ? 'true' : undefined}>
                   <CI name="layers" />
                   <span>{s.allText}</span>
                 </Link>
                 {childItems.map(({ child, index }) => (
-                  <Link key={index} href={previewHref({ child: index })} className={index === childIndex ? 'active' : undefined} aria-current={index === childIndex ? 'true' : undefined}>
+                  <Link key={index} href={previewHref({ child: index })} prefetch={false} className={index === childIndex ? 'active' : undefined} aria-current={index === childIndex ? 'true' : undefined}>
                     <CI name={source.kind === 'github' ? 'code' : source.kind === 'audio' ? 'clock' : 'file'} />
                     <span>{[child.time !== undefined ? clock(child.time) : '', child.path || child.label || (child.time === undefined ? s.untitled : '')].filter(Boolean).join(' ')}</span>
                   </Link>
@@ -280,12 +282,12 @@ export default async function AdminSourcePage({ params, searchParams }: Props) {
               <div className="admin-source-child-pagination">
                 <span>{fill(s.childPages, { page: childPage, pages: childPages })}</span>
                 {childPage > 1 && (
-                  <Link href={previewHref({ childPage: childPage - 1 > 1 ? childPage - 1 : null })} className="text-link">
+                  <Link href={previewHref({ childPage: childPage - 1 > 1 ? childPage - 1 : null })} prefetch={false} className="text-link">
                     {s.childPrevious}
                   </Link>
                 )}
                 {childPage < childPages && (
-                  <Link href={previewHref({ childPage: childPage + 1 })} className="text-link">
+                  <Link href={previewHref({ childPage: childPage + 1 })} prefetch={false} className="text-link">
                     {s.childNext}
                   </Link>
                 )}
@@ -309,7 +311,7 @@ export default async function AdminSourcePage({ params, searchParams }: Props) {
             {contentQ && (
               <div className="admin-source-search-result" role="status">
                 {fill(s.matches, { n: n(matches) })}
-                <Link href={previewHref({ contentQ: null })} className="text-link">
+                <Link href={previewHref({ contentQ: null })} prefetch={false} className="text-link">
                   {s.clear}
                 </Link>
               </div>

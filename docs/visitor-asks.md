@@ -4,7 +4,8 @@ Decided 2026-11-24. A Ree's owner can let signed-out visitors ask the Ree on its
 
 ## Shape
 
-- **Off by default.** It is switched on per Ree under 设置 → 分享页免登录提问. It works only while the Ree is public.
+- **Off by default.** It is switched on per Ree under 设置 → 分享页免登录提问. It works only while the Ree is public and has at least one source that is ready, enabled and not deleted.
+- **One set of rules.** The share page, the status and the ask use the same rules, including the same source count (`readySources`). `closed` means the owner has it off or the Ree is not public. `not_ready` means there is no source to answer from. An ask checks them before it counts or holds anything, then again in its transaction with the Ree's row locked (`for share`), so a Ree that changed in between writes nothing. A source that changes after that does not stop a question already accepted: if none is ready when it is answered, it gets no answer and the fee is given back.
 - **A visitor's question is a public post** with `source = 'visitor'` and no author. It shows as "一位访客 / A visitor". It names the Ree and goes through the normal content review. Once published it appears in the feed, on the Ree page and at `/p/[id]`.
 - **Only that Ree answers.** It is never matched to other Rees and gets no AI general answer, because the owner would be paying for those.
 - **Channels:** its `#tags` file it under channels that already exist, read after redaction, in the transaction that writes the post (`fileUnderExistingChannels`). It is listed there once review publishes it. A visitor never creates a channel; only signed-in users do (decided 2026-11-25).
@@ -16,7 +17,7 @@ Decided 2026-11-24. A Ree's owner can let signed-out visitors ask the Ree on its
 - Each answer costs the owner the base fee (`QUERY_BASE_FEE`, 20). The query fee of one's own Ree is waived, the same as when the owner asks it.
 - The fee is **held from the owner when the visitor asks**. If the balance cannot cover it, the question is refused with `owner_credits` and nothing is counted. The balance is never overdrawn.
 - **The owner is told** with an in-app notice, `visitor_ask_paused`; the app sends no email. It names the Ree and links to top up and to the Ree's visitor-ask settings.
-  - It is sent at most once per Ree per UTC day, and only while visitor asks are on and the balance is still short.
+  - It is sent at most once per Ree per UTC day, and only while visitors may otherwise ask the Ree and the balance is still short.
   - It fires when an ask is refused, and also when the status the box polls shows `owner_credits`, because a blocked box never sends.
   - The day's place is a `va:<ree>:owner-notice` row in `anonymous_chat_quota`, taken with `on conflict do nothing` in the notice's own transaction, so racing refusals write one notice.
   - It runs after the visitor's response (`after()`), best-effort, and errors are logged.
