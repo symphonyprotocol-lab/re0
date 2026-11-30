@@ -757,6 +757,8 @@ export const adminSession = pgTable(
       .notNull()
       .references(() => administrator.id, { onDelete: 'cascade' }),
     expiresAt: timestampTz('expires_at').notNull(),
+    /** Last activity, written at most once a minute; the session ends 30 minutes after it. */
+    lastSeenAt: timestampTz('last_seen_at').notNull().defaultNow(),
   },
   (t) => [index('admin_session_administrator_idx').on(t.administratorId)],
 );
@@ -2389,6 +2391,18 @@ export const payoutSettings = pgTable('payout_settings', {
   check('payout_settings_singleton_check', sql`id = 1`),
   check('payout_settings_min_check', sql`min_credits between 1 and 100000000`),
 ]);
+
+/**
+ * Whether users may submit identity verification, as set on the console's
+ * KYC page. No row means closed; the column defaults to closed too.
+ */
+export const kycSettings = pgTable('kyc_settings', {
+  id: integer('id').primaryKey().default(1),
+  open: boolean('open').notNull().default(false),
+  revision: uuid('revision').notNull().defaultRandom(),
+  updatedBy: uuid('updated_by').references(() => administrator.id, { onDelete: 'set null' }),
+  updatedAt: timestampTz('updated_at').notNull().defaultNow(),
+}, () => [check('kyc_settings_singleton_check', sql`id = 1`)]);
 
 /**
  * What earned credits may do besides a payout (docs/design/earned-credits.md),

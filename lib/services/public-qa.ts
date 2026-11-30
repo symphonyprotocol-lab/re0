@@ -43,6 +43,7 @@ import { isUuid } from '@/lib/domain/list';
 import { db, schema } from '@/lib/infra/db';
 import { publicRee } from '@/lib/services/explore';
 import { audit } from '@/lib/services/admin';
+import { consolePost, lockConsolePost } from '@/lib/services/console-posts';
 import { generationForUser } from '@/lib/services/generation';
 import { answeredPostCounts, flagQuotingAnswer, ownerActOnAnswer, reportAnswer, setAnswerHelpful, shownAnswer, visiblePost, type OwnerAction } from '@/lib/services/posts';
 import { syncPublicQa } from '@/lib/services/public-qa-sync';
@@ -347,16 +348,18 @@ export interface AdminPublicQa {
   createdAt: string;
 }
 
+/** A follow-up past review (shown or taken down) and not deleted. Needs `post_followup`. */
+const consoleFollowup = (): SQL => and(inArray(schema.postFollowup.status, ['published', 'hidden']), isNull(schema.postFollowup.deletedAt))!;
+
 /**
- * The answers the console may see and act on: on a public post past review
- * (shown or taken down) out of its author's trash, and for a follow-up's
- * answer, a follow-up past review and not deleted. A private post's -- a
- * private question, a 试问, an MCP ask -- is its author's alone,
- * administrators included (as `adminPosts`).
+ * The answers the console may see and act on: on a post the console lists
+ * (`consolePost`), and for a follow-up's answer, a `consoleFollowup`. A
+ * private post's -- a private question, a 试问, an MCP ask -- is its
+ * author's alone, administrators included.
  */
 const consoleAnswer = (): SQL =>
-  sql`(${post.visibility} = 'public' and ${post.status} in ('published', 'hidden') and ${post.deletedAt} is null
-    and (${answer.followupId} is null or exists (select 1 from ${schema.postFollowup} cf where cf.id = ${answer.followupId} and cf.status in ('published', 'hidden') and cf.deleted_at is null)))`;
+  sql`(${consolePost()}
+    and (${answer.followupId} is null or exists (select 1 from ${schema.postFollowup} where ${schema.postFollowup.id} = ${answer.followupId} and ${consoleFollowup()})))`;
 
 /** A Ree's public answers for the console (shown and hidden), reported first. */
 export async function adminPublicQa(reeId: string, limit = 50): Promise<AdminPublicQa[]> {
@@ -390,17 +393,31 @@ export async function adminPublicQa(reeId: string, limit = 50): Promise<AdminPub
   }));
 }
 
-/** An administrator hides an answer, or restores one an owner or reports hid; either is in the management log. */
+/**
+ * An administrator hides an answer, or restores one reports or an
+ * administrator hid; either is in the management log. Only an answer the
+ * console lists (`consoleAnswer`), checked under locks in the order the
+ * rest takes them: its follow-up, the answer, its post (`lockConsolePost`).
+ */
 export async function adminSetPublicQa(administratorId: string, reeId: string, id: string, show: boolean): Promise<boolean> {
   if (!isUuid(reeId) || !isUuid(id)) return false;
   return db().transaction(async (tx) => {
-    const [before] = await tx
-      .select({ hiddenBy: answer.hiddenBy, postId: answer.postId, question: post.question })
+    /* Which follow-up it answers never changes: read without a lock, so the follow-up can be locked first. */
+    const [on] = await tx.select({ followupId: answer.followupId }).from(answer).where(and(eq(answer.id, id), eq(answer.reeId, reeId)));
+    if (!on) return false;
+    if (on.followupId) {
+      const [asked] = await tx.select({ id: schema.postFollowup.id }).from(schema.postFollowup).where(and(eq(schema.postFollowup.id, on.followupId), consoleFollowup())).for('update');
+      if (!asked) return false;
+    }
+    const [given] = await tx
+      .select({ hiddenBy: answer.hiddenBy, postId: answer.postId })
       .from(answer)
-      .innerJoin(post, eq(post.id, answer.postId))
-      .where(and(eq(answer.id, id), eq(answer.reeId, reeId), eq(answer.state, 'answered'), consoleAnswer()))
-      .for('update', { of: answer });
-    if (!before || (before.hiddenBy !== null) !== show) return false;
+      .where(and(eq(answer.id, id), eq(answer.reeId, reeId), eq(answer.state, 'answered')))
+      .for('update');
+    const listed = given && (await lockConsolePost(tx, given.postId));
+    if (!listed) return false;
+    const before = { ...given, question: listed.question };
+    if ((before.hiddenBy !== null) !== show) return false;
     /* The owner's hiding is theirs: an administrator restores only what an administrator or reports hid. */
     if (show && before.hiddenBy === 'owner') return false;
     if (show) {

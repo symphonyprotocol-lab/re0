@@ -7,7 +7,7 @@
  */
 import { and, asc, count, desc, eq, gte, ilike, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import { REDEEM } from '@/lib/constants';
-import { periodStart, type RedeemBatchesView, type RedeemBatchView } from '@/lib/domain/admin-lists';
+import { periodStart, redeemExportFilters, type RedeemBatchesView, type RedeemBatchView } from '@/lib/domain/admin-lists';
 import { clampPage, isUuid, likePattern, type ListResult } from '@/lib/domain/list';
 import {
   batchCredits,
@@ -357,7 +357,7 @@ export async function exportCodes(administratorId: string, batchId: string, view
   );
   /* A code that will not open (ADMIN_SECRET_KEY changed) fails the export, as "显示" does, rather than writing blank codes. */
   if (opened.some((row) => row.code === null)) throw new AdminInputError('sealed');
-  await audit(db(), { administratorId, action: 'redeem.batch.export', target: batchId, after: { codes: opened.length, status: view.status, q: view.q || null } });
+  await audit(db(), { administratorId, action: 'redeem.batch.export', target: batchId, after: { codes: opened.length, ...redeemExportFilters(view) } });
   return { batch, rows: opened.map((row) => ({ ...row, code: row.code! })) };
 }
 

@@ -37,9 +37,11 @@ type Upload = { name: string; pathname: string | null; progress: number | null }
  * tax form and both declarations -- beside a guide. Read-only while the
  * submission waits and once verified; after a rejection or a
  * re-verification request the form opens again, prefilled except for the
- * images.
+ * images. While submissions are closed -- on arrival, or when an upload or
+ * the submission is refused because they closed meanwhile -- there is no
+ * form and no file picker, only the notice and the user's own status.
  */
-export function IdentityForm({ state, record, today }: { state: KycState; record: IdentityRecord | null; today: string }) {
+export function IdentityForm({ open, state, record, today }: { open: boolean; state: KycState; record: IdentityRecord | null; today: string }) {
   const { t, locale } = useI18n();
   const p = t.payouts;
   const f = p.identity;
@@ -49,9 +51,16 @@ export function IdentityForm({ state, record, today }: { state: KycState; record
   const [uploads, setUploads] = useState<Record<KycSlot, Upload | null>>({ document: null, selfie: null });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  /* Submissions closed while this form was open. */
+  const [interrupted, setInterrupted] = useState(false);
   const errors = f.errors as Record<string, string>;
   /* The newest pick per slot: an earlier photo that finishes uploading later does not replace it. */
   const picks = useRef<Record<KycSlot, number>>({ document: 0, selfie: 0 });
+
+  function closedMeanwhile() {
+    setInterrupted(true);
+    router.refresh();
+  }
 
   async function pick(slot: KycSlot, file: File | undefined) {
     if (!file) return;
@@ -64,6 +73,7 @@ export function IdentityForm({ state, record, today }: { state: KycState; record
     }
     setUploads((current) => ({ ...current, [slot]: { name: file.name, pathname: null, progress: 0 } }));
     const result = await uploadKycImage(file, (progress) => latest() && setUploads((current) => ({ ...current, [slot]: { name: file.name, pathname: null, progress } })));
+    if ('error' in result && result.error === 'kyc_closed') return closedMeanwhile();
     if (!latest()) return;
     if ('error' in result) {
       setUploads((current) => ({ ...current, [slot]: null }));
@@ -93,6 +103,7 @@ export function IdentityForm({ state, record, today }: { state: KycState; record
       },
     });
     setBusy(false);
+    if (!result.ok && result.data.error === 'kyc_closed') return closedMeanwhile();
     if (!result.ok) {
       setError(errors[result.data.error ?? ''] ?? errors.generic!);
       return;
@@ -103,6 +114,8 @@ export function IdentityForm({ state, record, today }: { state: KycState; record
 
   const uploading = Object.values(uploads).some((upload) => upload && upload.progress !== null);
   const feedback = record?.reason && (state === 'rejected' || state === 'reset') ? record.reason : null;
+
+  if (!open || interrupted) return <IdentityClosed state={state} record={record} interrupted={interrupted} />;
 
   return (
     <>
@@ -275,6 +288,78 @@ export function IdentityForm({ state, record, today }: { state: KycState; record
             <p>{f.protectBody}</p>
           </section>
         </aside>
+      </div>
+    </>
+  );
+}
+
+/** The page while submissions are closed: what that means for this user, and their own status, read-only. */
+function IdentityClosed({ state, record, interrupted }: { state: KycState; record: IdentityRecord | null; interrupted: boolean }) {
+  const { t, locale } = useI18n();
+  const p = t.payouts;
+  const f = p.identity;
+  const c = f.closed;
+  const body = state === 'verified' ? c.verified : state === 'pending' ? c.pending : state === 'none' ? c.none : c.resubmit;
+  const submitted = state === 'pending' || state === 'verified';
+  const facts: [string, string][] = record
+    ? [
+        [f.legalName, record.legalName ?? '—'],
+        [f.country, record.country ?? '—'],
+        [f.documentKind, record.documentKind ? p.kyc.kinds[record.documentKind] : '—'],
+        [f.last4, record.documentLast4 ? `•••• ${record.documentLast4}` : '—'],
+        [f.expires, record.documentExpires ?? '—'],
+        [f.taxForm, record.taxForm ? p.kyc.taxForms[record.taxForm] : '—'],
+      ]
+    : [];
+  return (
+    <>
+      <div className="kyc-page-intro">
+        <div>
+          <h1>{c.title}</h1>
+          <p>{body}</p>
+        </div>
+        {state !== 'none' && <KycStateTag state={state} label={p.kyc.status[state]} />}
+      </div>
+      {interrupted && (
+        <p role="alert" className="kyc-feedback kyc-closed-alert">
+          {c.interrupted}
+        </p>
+      )}
+      {record && (
+        <section className="card kyc-form-section">
+          <div className="kyc-section-title">
+            <span>
+              <I name="shield" />
+            </span>
+            <div>
+              <h2>{c.statusTitle}</h2>
+              <p>
+                {p.kyc.status[state]}
+                {submitted && ` · ${fill(f.submittedAt, { time: formatDateTime(record.createdAt, locale) })}`}
+                {state !== 'pending' && state !== 'reset' && record.decidedAt && ` · ${fill(f.reviewedAt, { time: formatDateTime(record.decidedAt, locale) })}`}
+              </p>
+            </div>
+          </div>
+          <dl className="kyc-closed-facts">
+            {facts.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {record.reason && (state === 'rejected' || state === 'reset') && (
+            <div className="kyc-feedback mt16" role="status">
+              <strong>{f.feedback}</strong>
+              <p>{record.reason}</p>
+            </div>
+          )}
+        </section>
+      )}
+      <div className="kyc-page-actions">
+        <Link href="/settings?tab=balance" className="btn secondary">
+          {c.back}
+        </Link>
       </div>
     </>
   );

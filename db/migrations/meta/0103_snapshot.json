@@ -1,5 +1,5 @@
 {
-  "id": "04a98583-cb50-4c66-9ccf-ef584f0ba2f9",
+  "id": "d236aaee-6b25-4985-a21f-53e5e3a46b38",
   "prevId": "148c5dc6-bced-467c-8628-1967e25af07e",
   "version": "7",
   "dialect": "postgresql",
@@ -92,97 +92,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.admin_recovery": {
-      "name": "admin_recovery",
-      "schema": "",
-      "columns": {
-        "administrator_id": {
-          "name": "administrator_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "recovery_id": {
-          "name": "recovery_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "token_digest": {
-          "name": "token_digest",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "frozen_at": {
-          "name": "frozen_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "admin_recovery_token_key": {
-          "name": "admin_recovery_token_key",
-          "columns": [
-            {
-              "expression": "token_digest",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "admin_recovery_administrator_id_administrator_id_fk": {
-          "name": "admin_recovery_administrator_id_administrator_id_fk",
-          "tableFrom": "admin_recovery",
-          "tableTo": "administrator",
-          "columnsFrom": [
-            "administrator_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "admin_recovery_kind_check": {
-          "name": "admin_recovery_kind_check",
-          "value": "kind in ('reset', 'enable')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.admin_session": {
       "name": "admin_session",
       "schema": "",
@@ -204,6 +113,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {

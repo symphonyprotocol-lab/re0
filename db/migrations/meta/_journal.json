@@ -712,8 +712,22 @@
     {
       "idx": 102,
       "version": "7",
-      "when": 1796040685028,
-      "tag": "0103_admin_recovery",
+      "when": 1795997855335,
+      "tag": "0103_admin_session_last_seen",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1796044074885,
+      "tag": "0104_kyc_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1796046297947,
+      "tag": "0105_admin_recovery",
       "breakpoints": true
     }
   ]

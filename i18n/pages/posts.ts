@@ -61,6 +61,7 @@ export const zh = {
     rejected: '这个问题没有通过内容审核，没有公开，也没有扣费。',
     errors: {
       closed: '发布者已关闭免登录提问，登录后可以继续提问。',
+      not_ready: '知识还在准备中，就绪后就能提问。',
       visitor_limit: '今天的免登录提问次数用完了，登录后可以继续提问。',
       network_limit: '你所在网络今天的免登录提问次数用完了，或者提交太频繁，登录后可以继续提问。',
       capacity: '今天的免登录提问名额已满，登录后可以继续提问。',
@@ -566,6 +567,7 @@ export const en: Shape<typeof zh> = {
     rejected: 'This question did not pass review. It was not published and nobody was charged.',
     errors: {
       closed: 'The creator has turned off questions without signing in. Sign in to keep asking.',
+      not_ready: 'Its knowledge is still being prepared. You can ask once it is ready.',
       visitor_limit: 'You have used today’s questions without signing in. Sign in to keep asking.',
       network_limit: 'Your network has used today’s questions without signing in, or is sending too fast. Sign in to keep asking.',
       capacity: 'Today’s questions without signing in are all taken. Sign in to keep asking.',

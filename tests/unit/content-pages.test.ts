@@ -37,6 +37,7 @@ vi.mock('@/lib/services/public-copy', async () => {
       postMaxAnswers: String(p.POST_MAX_ANSWERS),
       payoutMinCredits: '500,000',
       payoutMinUsd: '$50.00',
+      identityFaq: '',
       inviteFaq: '',
     }),
   };

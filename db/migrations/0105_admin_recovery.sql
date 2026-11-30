@@ -1,4 +1,4 @@
--- 0103_admin_recovery: recovery links for administrators (docs/admin-recovery.md,
+-- 0105_admin_recovery: recovery links for administrators (docs/admin-recovery.md,
 -- scripts/admin-recovery.ts). One row per account; only the token's digest is stored.
 --
 -- A new table and nothing else, so the version already running is not affected. Creating the foreign

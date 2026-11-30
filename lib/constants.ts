@@ -455,6 +455,10 @@ export const DEFAULT_MODELS: Record<ModelKind, string> = {
 /* ------------------------------------------------------------- admin, 2.5 */
 
 export const ADMIN_SESSION_LIFETIME_MS = 8 * 60 * 60 * 1000;
+/** A console session also ends after this long without activity, within the lifetime above. */
+export const ADMIN_SESSION_IDLE_MS = 30 * 60 * 1000;
+/** Activity is written at most this often, so a session can end up to this much early. */
+export const ADMIN_SESSION_TOUCH_MS = 60 * 1000;
 export const ADMIN_MAX_FAILED_ATTEMPTS = 5;
 export const ADMIN_LOCKOUT_MS = 15 * 60 * 1000;
 export const ADMIN_PASSWORD_MIN = 12;

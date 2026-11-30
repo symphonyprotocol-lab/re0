@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
+import { withKycSubmissionsOpen } from '../fixtures/kyc-submissions';
 
 vi.mock('@/lib/infra/blob-access', () => ({
   blobInfo: async () => ({ size: 200_000, contentType: 'image/png' }),
@@ -15,6 +16,8 @@ vi.mock('@/lib/infra/blob-access', () => ({
 }));
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
+
+withKycSubmissionsOpen();
 
 const { db, schema } = await import('@/lib/infra/db');
 const { addGrant } = await import('@/lib/services/credits');

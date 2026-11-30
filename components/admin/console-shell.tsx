@@ -4,7 +4,8 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { usePathname } from 'next/navigation';
 import { Fragment, createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useI18n } from '@/i18n/client';
-import { formatNumber } from '@/i18n/format';
+import { fill, formatNumber } from '@/i18n/format';
+import { ADMIN_SESSION_IDLE_MS } from '@/lib/constants';
 import type { RecoveryNotice } from '@/lib/services/admin-recovery';
 import { CI, type ConsoleIconName } from '@/components/admin/console-icon';
 import { BrandMark, BrandName } from '@/components/ui/brand-mark';
@@ -162,7 +163,7 @@ export function ConsoleShell({
           <div className="console-sidebar-bottom">
             <div className="console-status">
               <i className="dot" />
-              {c.nav.session}
+              {fill(c.nav.session, { minutes: ADMIN_SESSION_IDLE_MS / 60_000 })}
             </div>
             <Link href="/" className="console-back">
               <CI name="external" />

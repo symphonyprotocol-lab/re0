@@ -27,10 +27,11 @@ export function auditTargetHref(action: string, target: string | null): string |
   if (action.startsWith('user.') || action.startsWith('verification.')) return `/admin/users/${target}`;
   if (action.startsWith('ree.')) return `/admin/rees/${target}`;
   if (action.startsWith('kyc.')) return `/admin/kyc/${target}`;
+  if (action.startsWith('purchase.')) return `/admin/purchases/${target}`;
   if (action.startsWith('payout.')) return `/admin/payouts/${target}`;
   if (action.startsWith('firecrawl.key.')) return '/admin/firecrawl';
   if (action.startsWith('rate_limit.exempt.')) return `/admin/users/${target}`;
-  if (action === 'admin.create' || action === 'admin.disable' || action === 'admin.invite.reissue' || action === 'admin.login.locked') return '/admin/administrators';
+  if (action === 'admin.create' || action === 'admin.enrol' || action === 'admin.disable' || action === 'admin.invite.reissue' || action === 'admin.login.locked') return '/admin/administrators';
   if (action.startsWith('admin.recovery.')) return '/admin/administrators';
   return null;
 }

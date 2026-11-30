@@ -8,6 +8,7 @@ import { documentValid } from '@/lib/domain/kyc';
 import { param } from '@/lib/domain/list';
 import { reportingDate } from '@/lib/domain/statistics';
 import { kycDetail } from '@/lib/services/kyc';
+import { kycSubmissionsOpen } from '@/lib/services/kyc-availability';
 import { serverMessages } from '@/i18n/server';
 import { fill, formatDateTime } from '@/i18n/format';
 import { ReasonAction } from '@/components/admin/list-client';
@@ -47,7 +48,7 @@ export default async function KycReviewPage({ params, searchParams }: Props) {
   if (!UUID.test(id)) notFound();
   const query = await searchParams;
   const { t, locale } = await serverMessages();
-  const data = await kycDetail(id);
+  const [data, submissionsOpen] = await Promise.all([kycDetail(id), kycSubmissionsOpen()]);
   if (!data) notFound();
   const k = t.consolePayouts.kyc;
   const d = t.consolePayouts.kycDetail;
@@ -131,7 +132,7 @@ export default async function KycReviewPage({ params, searchParams }: Props) {
             {record.reason && <div className="kyc-feedback">{record.reason}</div>}
             {user.role === 'official' && <p className="form-hint">{d.official}</p>}
             {reviewable ? (
-              <KycDecision id={record.id} name={record.legalName ? `${user.name} · ${record.legalName}` : user.name} />
+              <KycDecision id={record.id} submissionsOpen={submissionsOpen} name={record.legalName ? `${user.name} · ${record.legalName}` : user.name} />
             ) : (
               <>
                 <p className="muted small">{record.status === 'reset' ? d.resetRow : data.latest ? d.processed : d.historical}</p>
@@ -142,7 +143,7 @@ export default async function KycReviewPage({ params, searchParams }: Props) {
                     className="btn secondary sm mt16"
                     title={d.resetTitle}
                     subtitle={user.name}
-                    body={d.resetBody}
+                    body={submissionsOpen ? d.resetBody : `${d.resetBody} ${d.resetClosed}`}
                     confirmLabel={d.resetConfirm}
                     reason={{ min: ADMIN_REASON.min, max: ADMIN_REASON.max, required: true, label: d.resetReason }}
                     errors={t.consolePayouts.errors}
