@@ -28,13 +28,13 @@ async function copyText(text: string): Promise<boolean> {
 /**
  * The console's administrators page (2.5, prototype `manage-admins`): every
  * administrator with role, status and who added them; disable another one
- * (never yourself or the owner); copy a pending invitee's enrolment link
- * again; add one, which answers a one-time enrolment link to hand over --
- * nothing is emailed. Only the owner sees these actions (the server refuses
- * anyone else); an inviter may still copy their own invitee's link. The server renders the first list; every change
- * reloads it from `/api/admin/administrators`.
+ * (never yourself or the owner); copy a fresh enrolment link for a pending
+ * invitee, which voids the previous one; add one, which answers a one-time
+ * enrolment link to hand over -- nothing is emailed. Only the owner sees
+ * these actions (the server refuses anyone else). The server renders the
+ * first list; every change reloads it from `/api/admin/administrators`.
  */
-export function AdministratorsBoard({ initial, self, owner, selfEmail }: { initial: AdministratorItem[]; self: string; owner: boolean; selfEmail: string }) {
+export function AdministratorsBoard({ initial, self, owner }: { initial: AdministratorItem[]; self: string; owner: boolean }) {
   const { t, locale } = useI18n();
   const a = t.consoleRees.administrators;
   const toast = useToast();
@@ -119,7 +119,7 @@ export function AdministratorsBoard({ initial, self, owner, selfEmail }: { initi
     </span>,
     <Clip key="by" value={item.createdBy} />,
     <div key="actions" className="flex">
-      {item.status === 'invited' && (owner || item.createdBy === selfEmail) && (
+      {owner && item.status === 'invited' && (
         <button type="button" className="btn ghost sm" onClick={() => void copyLink(item)} disabled={busy === item.id}>
           <CI name="copy" />
           {a.copyLink}

@@ -210,7 +210,7 @@ export default async function PurchasesPage({ searchParams }: Props) {
                   <Tag tone={row.status === 'paid' ? 'green' : row.status === 'refunded' ? 'grey' : 'red'}>{p.status[row.status]}</Tag>
                   <Subline>{time(row.createdAt)}</Subline>
                 </Fragment>,
-                <OpenLink key="action" href={`/admin/purchases/${row.id}?from=${back}`}>
+                <OpenLink key="action" href={`/admin/purchases/${row.id}?from=${back}`} prefetch={false}>
                   {p.transaction}
                 </OpenLink>,
               ])}

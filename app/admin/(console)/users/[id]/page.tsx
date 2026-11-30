@@ -18,6 +18,7 @@ import { listApiKeys } from '@/lib/services/api-keys';
 import { redemptionsOf } from '@/lib/services/redeem';
 import { DotAvatar, RoleChecks, RoleHistory, RolePanel } from '@/components/admin/user-detail-roles';
 import { kycHistory } from '@/lib/services/kyc';
+import { kycSubmissionsOpen } from '@/lib/services/kyc-availability';
 import { listNotices } from '@/lib/services/notices';
 import { consoleReeAnswers } from '@/lib/services/ree-counts';
 import { payoutsOf } from '@/lib/services/payouts';
@@ -150,7 +151,7 @@ export default async function UserDetailPage({ params, searchParams }: Props) {
       </section>
     );
   } else if (tab === 'kyc') {
-    const records = await kycHistory(id);
+    const [records, submissionsOpen] = await Promise.all([kycHistory(id), kycSubmissionsOpen()]);
     const k = d.kyc;
     const kp = t.consolePayouts.kyc;
     const kd = t.consolePayouts.kycDetail;
@@ -195,7 +196,7 @@ export default async function UserDetailPage({ params, searchParams }: Props) {
                   className="btn ghost sm"
                   title={kd.resetTitle}
                   subtitle={user.name}
-                  body={kd.resetBody}
+                  body={submissionsOpen ? kd.resetBody : `${kd.resetBody} ${kd.resetClosed}`}
                   confirmLabel={kd.resetConfirm}
                   reason={{ min: ADMIN_REASON.min, max: ADMIN_REASON.max, required: true, label: kd.resetReason }}
                   errors={t.consolePayouts.errors}
@@ -244,7 +245,7 @@ export default async function UserDetailPage({ params, searchParams }: Props) {
               <code key="txn">{row.paddleTransactionId}</code>,
               <PurchaseStatusTag key="status" t={t} status={row.status} />,
               formatDateTime(row.createdAt, locale),
-              <Link key="action" href={`/admin/purchases/${row.id}?from=${back}`} className="btn secondary sm">
+              <Link key="action" href={`/admin/purchases/${row.id}?from=${back}`} prefetch={false} className="btn secondary sm">
                 {p.transaction}
               </Link>,
             ])}

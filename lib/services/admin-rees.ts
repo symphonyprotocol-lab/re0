@@ -187,13 +187,21 @@ export async function adminReeSources(administrator: Administrator, reeId: strin
   return { items, total, page, size: ADMIN_SOURCE_PAGE_SIZE };
 }
 
-/** One source, read-only, with its neighbours in the filtered list for previous / next. */
-export async function adminReeSource(administrator: Administrator, reeId: string, knowledgeId: string, filter: SourceFilter) {
+/**
+ * One source, read-only, with its neighbours in the filtered list for
+ * previous / next. Each call that returns content is one view and writes one
+ * `ree.source.view` audit row first: the Ree is the target, with the source's
+ * id and kind and the picked child's index, never its text, title or path.
+ * No row, no content. Call it once per response. `childParam` is the page's
+ * raw parameter; the parsed index comes back (null: the whole text).
+ */
+export async function adminReeSource(administrator: Administrator, reeId: string, knowledgeId: string, filter: SourceFilter, childParam = '') {
   assertConsole(administrator);
   const database = db();
   const [row] = await database
     .select({
       id: schema.knowledge.id,
+      reeId: schema.knowledge.reeId,
       title: schema.knowledge.title,
       kind: schema.knowledge.kind,
       source: schema.knowledge.source,
@@ -215,8 +223,14 @@ export async function adminReeSource(administrator: Administrator, reeId: string
   const ids = (await database.select({ id: schema.knowledge.id }).from(schema.knowledge).where(sourcesWhere(reeId, filter)).orderBy(...sourceOrder)).map((entry) => entry.id);
   const at = ids.indexOf(knowledgeId);
   const [chunks] = await database.select({ n: count() }).from(schema.chunk).where(eq(schema.chunk.knowledgeId, knowledgeId));
+  const child = /^\d+$/.test(childParam) && Number(childParam) < row.children.length ? Number(childParam) : null;
+  /* Last, so a failed read leaves no row; a failed write throws before anything is returned. */
+  if (row.content || row.children.length) {
+    await audit(database, { administratorId: administrator.id, action: 'ree.source.view', target: row.reeId, after: { source: row.id, kind: row.kind, ...(child === null ? {} : { child }) } });
+  }
   return {
     source: row,
+    child,
     chunks: chunks?.n ?? 0,
     position: at >= 0 ? at + 1 : null,
     total: ids.length,

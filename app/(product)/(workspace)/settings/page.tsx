@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { submissionClosed } from '@/lib/domain/kyc';
 import { currentUser } from '@/lib/http/session';
 import { githubRepositoryAccess } from '@/lib/infra/identity/github';
 import { githubConnectionFor, listDomains } from '@/lib/services/connections';
@@ -14,6 +15,7 @@ import { RoleTab } from '@/components/settings/role-tab';
 import { ApiKeysTab } from '@/components/settings/api-keys-tab';
 import { appBaseUrl } from '@/lib/http/cookies';
 import { listApiKeys } from '@/lib/services/api-keys';
+import { kycOverview } from '@/lib/services/kyc';
 import { invitePanel } from '@/lib/services/invites';
 import { InviteTab } from '@/components/settings/invite-tab';
 import '@/components/settings/settings.css';
@@ -92,7 +94,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             ) : tab === 'api' ? (
               <ApiKeysTab keys={(await listApiKeys(user.id)).map(serializeKey)} mcpUrl={`${appBaseUrl()}/api/mcp`} />
             ) : tab === 'invite' ? (
-              <InviteTab panel={await invitePanel(user.id)} />
+              <InviteTab panel={await invitePanel(user.id)} identityClosed={submissionClosed(await kycOverview(user.id))} />
             ) : tab === 'balance' ? (
               <BalanceTab userId={user.id} query={query} />
             ) : (

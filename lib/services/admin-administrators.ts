@@ -9,10 +9,10 @@
  * the first administrator did; the link works once and for seven days.
  *
  * Only the owner manages administrators: adds, disables, and re-issues an
- * enrolment link (the original inviter may also re-issue theirs). The check
- * reads the acting administrator's row in the same transaction, so it holds
- * whatever the caller passes. Each link carries the row's `invite_nonce`;
- * re-issuing rotates it, so the previous link stops working.
+ * enrolment link. The check reads the acting administrator's row in the same
+ * transaction, so it holds whatever the caller passes. Each link carries the
+ * row's `invite_nonce`; re-issuing rotates it, so the previous link stops
+ * working. Enrolling is audited in the transaction that enables the account.
  */
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { ADMIN_INVITE_TTL_MS, ADMIN_PASSWORD_MIN } from '@/lib/constants';
@@ -69,16 +69,13 @@ async function inviteToken(id: string, nonce: string, now: Date): Promise<string
 const newNonce = () => randomToken();
 
 /**
- * The acting administrator, read (and locked) in the caller's transaction:
- * an unknown or disabled one is refused, and so is anyone but the owner
- * unless `alsoAllowed` says otherwise.
+ * Refuses anyone but an active, enrolled owner. The acting administrator's
+ * row is read (and locked) in the caller's transaction.
  */
-async function actingAdministrator(tx: Executor, administratorId: string, alsoAllowed: (actor: Administrator) => boolean = () => false): Promise<Administrator> {
+async function assertOwner(tx: Executor, administratorId: string): Promise<void> {
   /* Shared lock: the actor cannot be disabled under this transaction. */
   const [actor] = await tx.select().from(schema.administrator).where(eq(schema.administrator.id, administratorId)).for('share');
-  if (!actor || actor.disabledAt || invited(actor)) throw new AdminInputError('owner_only');
-  if (actor.role !== 'owner' && !alsoAllowed(actor)) throw new AdminInputError('owner_only');
-  return actor;
+  if (!actor || actor.disabledAt || invited(actor) || actor.role !== 'owner') throw new AdminInputError('owner_only');
 }
 
 function parseNameEmail(raw: { name?: unknown; email?: unknown }) {
@@ -93,7 +90,7 @@ export async function inviteAdministrator(administratorId: string, raw: { name?:
   const { name, email } = parseNameEmail(raw);
   const nonce = newNonce();
   const created = await db().transaction(async (tx) => {
-    await actingAdministrator(tx, administratorId);
+    await assertOwner(tx, administratorId);
     const [existing] = await tx.select({ id: schema.administrator.id }).from(schema.administrator).where(eq(schema.administrator.email, email)).limit(1);
     if (existing) throw new AdminInputError('email_taken');
     /* Two invites racing past the check above meet the unique index here. */
@@ -110,18 +107,17 @@ export async function inviteAdministrator(administratorId: string, raw: { name?:
 }
 
 /**
- * A fresh link for an administrator who has not enrolled yet, by the owner
- * or whoever invited them. The row's nonce rotates, so every earlier link
- * for it stops working; audited like the invitation itself.
+ * A fresh link for an administrator who has not enrolled yet; only the owner
+ * issues one. The row's nonce rotates, so every earlier link for it stops
+ * working; audited like the invitation itself.
  */
 export async function reissueInvite(administratorId: string, id: string, now = new Date()): Promise<string> {
   const nonce = newNonce();
   await db().transaction(async (tx) => {
     /* The actor's row first, then the target's, in the same order as disabling. */
-    const actor = await actingAdministrator(tx, administratorId, () => true);
+    await assertOwner(tx, administratorId);
     const [row] = await tx.select().from(schema.administrator).where(eq(schema.administrator.id, id)).for('update');
     if (!row) throw new AdminInputError('not_found');
-    if (actor.role !== 'owner' && row.createdBy !== actor.id) throw new AdminInputError('owner_only');
     if (row.disabledAt || !invited(row)) throw new AdminInputError('stale');
     await tx.update(schema.administrator).set({ inviteNonce: nonce }).where(eq(schema.administrator.id, id));
     await audit(tx, { administratorId, action: 'admin.invite.reissue', target: id, before: { email: row.email }, after: { email: row.email, linkRotated: true } });
@@ -151,6 +147,11 @@ export async function enrolmentChallenge(token: string, now = new Date()) {
   return { name: row.name, email: row.email, secret, sealedSecret: await seal('admin-enrol-totp', { secret, issuedAt: now.getTime(), binding: row.id }) };
 }
 
+/**
+ * Sets the invitee's password and TOTP, once. The account is enabled and the
+ * enrolment audited (by the invitee, with no credential in the row) in one
+ * transaction: neither happens without the other.
+ */
 export async function acceptInvite(input: { token: string; password: string; sealedSecret: string; code: string }, now = new Date()): Promise<Administrator> {
   const row = await invitedAdministrator(input.token, now);
   if (!row) throw new AdminInputError('invite_invalid');
@@ -159,28 +160,39 @@ export async function acceptInvite(input: { token: string; password: string; sea
   if (!challenge || challenge.binding !== row.id || now.getTime() - challenge.issuedAt > 60 * 60 * 1000) throw new AdminInputError('totp');
   const counter = await verifyTotpCounter(challenge.secret, input.code, now);
   if (counter === null) throw new AdminInputError('totp');
-  const [enrolled] = await db()
-    .update(schema.administrator)
-    .set({ passwordHash: await hashPassword(input.password), totpSecretCipher: await sealCredential(challenge.secret, 'totp'), totpLastCounter: counter, inviteNonce: null })
-    .where(
-      and(
-        eq(schema.administrator.id, row.id),
-        eq(schema.administrator.passwordHash, ''),
-        sql`${schema.administrator.disabledAt} is null`,
-        /* A link re-issued while this one was being filled in wins. */
-        row.inviteNonce === null ? isNull(schema.administrator.inviteNonce) : eq(schema.administrator.inviteNonce, row.inviteNonce),
-      ),
-    )
-    .returning();
-  if (!enrolled) throw new AdminInputError('invite_invalid');
-  return enrolled;
+  const passwordHash = await hashPassword(input.password);
+  const totpSecretCipher = await sealCredential(challenge.secret, 'totp');
+  return db().transaction(async (tx) => {
+    const [enrolled] = await tx
+      .update(schema.administrator)
+      .set({ passwordHash, totpSecretCipher, totpLastCounter: counter, inviteNonce: null })
+      .where(
+        and(
+          eq(schema.administrator.id, row.id),
+          eq(schema.administrator.passwordHash, ''),
+          sql`${schema.administrator.disabledAt} is null`,
+          /* A link re-issued while this one was being filled in wins. */
+          row.inviteNonce === null ? isNull(schema.administrator.inviteNonce) : eq(schema.administrator.inviteNonce, row.inviteNonce),
+        ),
+      )
+      .returning();
+    if (!enrolled) throw new AdminInputError('invite_invalid');
+    await audit(tx, {
+      administratorId: enrolled.id,
+      action: 'admin.enrol',
+      target: enrolled.id,
+      before: { email: enrolled.email, status: 'invited' },
+      after: { email: enrolled.email, role: enrolled.role, status: 'active' },
+    });
+    return enrolled;
+  });
 }
 
 /** Disabling ends the administrator's sessions. Only the owner disables; nobody disables themself or the owner. */
 export async function disableAdministrator(administratorId: string, id: string, now = new Date()): Promise<void> {
   if (administratorId === id) throw new AdminInputError('self');
   await db().transaction(async (tx) => {
-    await actingAdministrator(tx, administratorId);
+    await assertOwner(tx, administratorId);
     const [row] = await tx.select().from(schema.administrator).where(eq(schema.administrator.id, id)).for('update');
     if (!row) throw new AdminInputError('not_found');
     if (row.role === 'owner') throw new AdminInputError('owner');

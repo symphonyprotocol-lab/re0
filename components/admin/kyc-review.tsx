@@ -112,9 +112,10 @@ export function KycFiles({ id, available }: { id: string; available: boolean }) 
 /**
  * The newest pending submission's decision (prototype `#manual-kyc-review`):
  * "已比对" must be ticked to approve; rejecting needs a 3–300 character
- * note, which the user reads.
+ * note, which the user reads. While submissions are closed, the
+ * confirmation says the user cannot resubmit.
  */
-export function KycDecision({ id, name }: { id: string; name: string }) {
+export function KycDecision({ id, name, submissionsOpen }: { id: string; name: string; submissionsOpen: boolean }) {
   const { t } = useI18n();
   const d = t.consolePayouts.kycDetail;
   const c = t.consoleConfirm.kyc;
@@ -136,7 +137,7 @@ export function KycDecision({ id, name }: { id: string; name: string }) {
     const approve = decision === 'verified';
     ask({
       title: approve ? c.approveTitle : c.rejectTitle,
-      body: fill(approve ? c.approveBody : c.rejectBody, { name }),
+      body: fill(approve ? c.approveBody : submissionsOpen ? c.rejectBody : c.rejectBodyClosed, { name }),
       label: approve ? c.approve : c.reject,
       danger: !approve,
       run: () => send(decision, reason),

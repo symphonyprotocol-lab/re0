@@ -4,10 +4,12 @@
  * never disagree with them: the welcome gift, the site-wide payout minimum,
  * and the invitation rule (the withdrawable quota and the per-inviter
  * limit, or the "gift credits only" wording when either is 0) -- and the
+ * identity verification note while submissions are closed, and the
  * posts' fees and limits, which are code constants (lib/domain/post.ts).
  */
 import { formatCreditsUsd } from '@/lib/domain/payouts';
 import { withdrawableInvitesPossible } from '@/lib/domain/invites';
+import { kycSubmissionsOpen } from '@/lib/services/kyc-availability';
 import { rewardSettings } from '@/lib/services/invites';
 import { sitePayoutMinimum } from '@/lib/services/payout-minimum';
 import { welcomeCredits } from '@/lib/services/signup-reward';
@@ -20,7 +22,7 @@ import type { Locale } from '@/i18n/locale';
 import { effectiveCeiling } from '@/lib/services/rate-limit-settings';
 
 export async function publicCopyValues(t: Messages, locale: Locale): Promise<Record<string, string>> {
-  const [welcome, payoutMin, rewards, postDailyLimit] = await Promise.all([welcomeCredits(), sitePayoutMinimum(), rewardSettings(), effectiveCeiling('postsPerDay')]);
+  const [welcome, payoutMin, rewards, postDailyLimit, identityOpen] = await Promise.all([welcomeCredits(), sitePayoutMinimum(), rewardSettings(), effectiveCeiling('postsPerDay'), kycSubmissionsOpen()]);
   const n = (value: number) => formatNumber(value, locale);
   const numbers = {
     welcomeCredits: n(welcome.credits),
@@ -43,6 +45,8 @@ export async function publicCopyValues(t: Messages, locale: Locale): Promise<Rec
   return {
     ...numbers,
     inviteRule: fill(t.legal.inviteRule[kind], numbers),
+    /* Ends in a space where the sentence after it needs one. */
+    identityFaq: identityOpen ? '' : t.payouts.identity.closed.note + (locale === 'en' ? ' ' : ''),
     inviteFaq: fill(t.site.faqInvite[kind], numbers),
   };
 }
