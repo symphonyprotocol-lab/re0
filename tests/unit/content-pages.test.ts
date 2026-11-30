@@ -24,7 +24,6 @@ vi.mock('@/lib/services/pricing', async () => {
   return { currentPricing: async () => ({ plan: price('plan'), pack: price('pack') }) };
 });
 vi.mock('@/lib/services/signup-reward', () => ({ welcomeCredits: async () => ({ credits: 100_000 }) }));
-vi.mock('@/lib/services/video-pricing', () => ({ videoScriptPrice: async () => ({ credits: 5 }), videoExportPrice: async () => ({ credits: 50 }) }));
 vi.mock('@/lib/services/public-copy', async () => {
   const { QUERY_BASE_FEE: fee } = await import('@/lib/constants');
   const p = await import('@/lib/domain/post');

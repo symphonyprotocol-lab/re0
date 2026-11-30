@@ -409,7 +409,7 @@
   color: var(--color-muted);
   font-size: 14px;
 }
-.share-hero-video {
+.share-hero-cover {
   min-width: 0;
   align-self: center;
   overflow: hidden;
@@ -793,12 +793,6 @@ a.share-question:hover svg {
 }
 .share-qa .share-cite {
   background: var(--tone-tint);
-}
-
-.share-video {
-  max-width: 880px;
-  overflow: hidden;
-  border-radius: 22px;
 }
 
 /* 它的回答从哪里来: the count, its kinds in one bar, then the sources answers cited. */

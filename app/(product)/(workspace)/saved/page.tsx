@@ -51,7 +51,7 @@ export default async function SavedPage({ searchParams }: { searchParams: Promis
     );
   }
   const list = await listFavoriteRees(user!.id, Number(query.page) || 1);
-  const cards = await reeCards(list.items.map((item) => item.id), new Map(), { includeIntros: true });
+  const cards = await reeCards(list.items.map((item) => item.id), new Map());
   const pages = Math.max(1, Math.ceil(list.total / list.size));
   const renderedAt = Date.now();
   return (

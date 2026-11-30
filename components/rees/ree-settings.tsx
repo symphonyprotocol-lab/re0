@@ -4,7 +4,6 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { useNavigationRouter as useRouter } from '@/components/shell/navigation-provider';
 import { useEffect, useState, type ReactNode } from 'react';
 import { sampleQuestionList, validateReeFields, type ReeFieldError } from '@/lib/domain/ree';
-import type { IntroProps } from '@/lib/domain/video';
 import type { ReeCategory, ReeColor } from '@/lib/constants';
 import type { Ree } from '@/lib/services/rees';
 import { api, uploadToBlob } from '@/lib/client/upload';
@@ -54,7 +53,7 @@ function formOf(ree: Ree): ReeFormState {
  * pricing as three sections of one form. The summary follows edits as
  * they're made, while `sources` counts all live sources.
  */
-export function ReeSettings({ ree, sources, video, topbar, visitorAsksToday = 0 }: { ree: Ree; sources: number; video: IntroProps | null; topbar: ReactNode; visitorAsksToday?: number }) {
+export function ReeSettings({ ree, sources, topbar, visitorAsksToday = 0 }: { ree: Ree; sources: number; topbar: ReactNode; visitorAsksToday?: number }) {
   const { t, locale } = useI18n();
   const s = t.reeSetup.settings;
   const router = useRouter();
@@ -194,9 +193,9 @@ export function ReeSettings({ ree, sources, video, topbar, visitorAsksToday = 0 
                     value={cover}
                     disabled={saving}
                     onChange={(file) => setCoverEdit(file ? { file } : null)}
+                    name={form.name}
                     avatar={form.avatarBlob}
                     color={form.color}
-                    video={video}
                     palette={<ReeAvatarColors value={form.color} onChange={update} compact />}
                   >
                     <ReeAvatarEditor

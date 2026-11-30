@@ -379,7 +379,6 @@ export function ReeOverviewTab({ t, locale, detail, from }: { t: Messages; local
                   ))
                 : '—'}
             </Field>
-            <Field label={r.identity.video}>{detail.hasVideo ? r.identity.videoReady : r.identity.videoNone}</Field>
             <Field label={r.identity.created}>{formatDateTime(ree.createdAt, locale)}</Field>
             <Field label={r.identity.updated}>{formatDateTime(ree.updatedAt, locale)}</Field>
           </dl>

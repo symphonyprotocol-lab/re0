@@ -14,13 +14,11 @@ import { EARNED_BOUNDS } from '@/lib/constants';
 const localTime = (iso: string) => new Date(Date.parse(iso) + 8 * 3600_000).toISOString().slice(0, 16);
 const utcTime = (value: string) => (value ? new Date(`${value}:00+08:00`).toISOString() : '');
 
-export function PricingBoard({ initial, configured, welcome, videoScript, videoExport, infraCosts, earned }: {
+export function PricingBoard({ initial, configured, welcome, infraCosts, earned }: {
   initial: PricingView;
   earned: EarnedSettingsView;
   configured: boolean;
   welcome: CreditAmountView;
-  videoScript: CreditAmountView;
-  videoExport: CreditAmountView;
   infraCosts: InfraCostRatesView;
 }) {
   const { t } = useI18n();
@@ -33,9 +31,7 @@ export function PricingBoard({ initial, configured, welcome, videoScript, videoE
         <span>{p.note}</span>
       </div>
       {!configured && <p role="status">{p.unavailable}</p>}
-      <CreditAmountForm kind="welcome" initial={welcome} />
-      <CreditAmountForm kind="video_script" initial={videoScript} />
-      <CreditAmountForm kind="video_export" initial={videoExport} />
+      <WelcomeCreditsForm initial={welcome} />
       <InfraCostForm initial={infraCosts} />
       <EarnedForm initial={earned} />
       <div className="pricing-admin-grid">
@@ -171,13 +167,10 @@ function PriceForm({ kind, initial, configured }: { kind: 'plan' | 'pack'; initi
   );
 }
 
-const creditAmountKeys = { welcome: 'welcome', video_script: 'videoScript', video_export: 'videoExport' } as const;
-
-function CreditAmountForm({ initial, kind }: { initial: CreditAmountView; kind: keyof typeof creditAmountKeys }) {
+function WelcomeCreditsForm({ initial }: { initial: CreditAmountView }) {
   const { t, locale } = useI18n();
   const p = t.pricingAdmin;
-  const key = creditAmountKeys[kind];
-  const labels = p[key];
+  const labels = p.welcome;
   const [saved, setSaved] = useState(initial);
   const [amount, setAmount] = useState(String(initial.credits));
   const [busy, setBusy] = useState(false);
@@ -191,10 +184,10 @@ function CreditAmountForm({ initial, kind }: { initial: CreditAmountView; kind: 
       const response = await fetch('/api/admin/pricing', {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ kind, credits, revision: saved.revision }),
+        body: JSON.stringify({ kind: 'welcome', credits, revision: saved.revision }),
       });
-      const result = (await response.json()) as Partial<Record<typeof key, CreditAmountView>> & { error?: keyof typeof p.errors };
-      const updated = result[key];
+      const result = (await response.json()) as { welcome?: CreditAmountView; error?: keyof typeof p.errors };
+      const updated = result.welcome;
       if (!response.ok || !updated) {
         setMessage((result.error && p.errors[result.error]) || t.common.errors.generic);
         return;
@@ -223,7 +216,7 @@ function CreditAmountForm({ initial, kind }: { initial: CreditAmountView; kind: 
             className="input"
             type="number"
             required
-            min={kind === 'welcome' ? 0 : 1}
+            min={0}
             max="100000000"
             step="1"
             value={amount}

@@ -63,14 +63,7 @@ export interface CreditAmountView {
   revision: string;
 }
 
-function validCreditAmount(value: unknown, min: number): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= 100_000_000;
-}
-
 export function validWelcomeCredits(value: unknown): value is number {
-  return validCreditAmount(value, 0);
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 100_000_000;
 }
 
-export function validVideoCredits(value: unknown): value is number {
-  return validCreditAmount(value, 1);
-}

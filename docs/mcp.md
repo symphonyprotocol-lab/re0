@@ -111,8 +111,8 @@ cost more than `max_cost`; neither charges or saves anything. `client_token`
 (a UUID you pick) makes a retry return what the first call made.
 
 Not available through MCP: uploading documents or audio (the browser uploads
-them straight to storage), Ree avatars and covers, knowledge folders, video
-intros, the public Q&A tools, and reporting content — use the web for those.
+them straight to storage), Ree avatars and covers, knowledge folders,
+the public Q&A tools, and reporting content — use the web for those.
 
 Tool calls are limited to 30 a minute per key and 60 a minute per account,
 and an action the web limits (posting, asking, commenting, browsing…) counts

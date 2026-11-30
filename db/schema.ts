@@ -68,7 +68,8 @@ import {
 } from '@/lib/domain/post';
 import { PUBLIC_QA_ANSWER_MAX_CHARS, PUBLIC_QA_HIDERS, PUBLIC_QA_SOURCES, PUBLIC_QA_STATUSES, type PublicQaHider, type PublicQaSource, type PublicQaStatus } from '@/lib/domain/public-qa';
 import { CHAIN_AUDIENCES, COOLING_REASONS, type ChainAudience, type SwitchingClass } from '@/lib/domain/model-failover';
-import { MODEL_KINDS, VIDEO_EXPORT_TEMPLATES, VIDEO_TEMPLATES, type ModelKind } from '@/lib/constants';
+import { STORED_MODEL_KINDS, type StoredModelKind } from '@/lib/constants';
+import { VIDEO_EXPORT_TEMPLATES, VIDEO_TEMPLATES, type VideoScenes } from '@/lib/domain/legacy-video';
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 const timestampTz = (name: string) => timestamp(name, { withTimezone: true });
@@ -777,7 +778,7 @@ export const modelConfig = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     name: text('name').notNull(),
-    kind: text('kind').$type<ModelKind>().notNull(),
+    kind: text('kind').$type<StoredModelKind>().notNull(),
     transport: text('transport').$type<'gateway' | 'openai_compatible'>().notNull(),
     baseUrl: text('base_url'),
     model: text('model').notNull(),
@@ -815,7 +816,7 @@ export const modelConfig = pgTable(
     uniqueIndex('model_config_one_enabled_key').on(t.kind).where(sql`enabled`),
     uniqueIndex('model_config_one_enabled_plan_key').on(t.kind).where(sql`enabled_plan`),
     check('model_config_enabled_plan_check', sql`not enabled_plan or kind = 'generation'`),
-    check('model_config_kind_check', oneOf('kind', MODEL_KINDS)),
+    check('model_config_kind_check', oneOf('kind', STORED_MODEL_KINDS)),
     check('model_config_transport_check', oneOf('transport', ['gateway', 'openai_compatible'])),
     check(
       'model_config_base_url_check',
@@ -835,7 +836,7 @@ export const modelChain = pgTable(
   'model_chain',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    kind: text('kind').$type<ModelKind>().notNull(),
+    kind: text('kind').$type<StoredModelKind>().notNull(),
     audience: text('audience').$type<ChainAudience>().notNull(),
     modelConfigId: uuid('model_config_id').notNull().references(() => modelConfig.id, { onDelete: 'cascade' }),
     position: integer('position').notNull(),
@@ -847,7 +848,7 @@ export const modelChain = pgTable(
   (t) => [
     uniqueIndex('model_chain_entry_key').on(t.kind, t.audience, t.modelConfigId),
     uniqueIndex('model_chain_position_key').on(t.kind, t.audience, t.position),
-    check('model_chain_kind_check', oneOf('kind', MODEL_KINDS)),
+    check('model_chain_kind_check', oneOf('kind', STORED_MODEL_KINDS)),
     check('model_chain_audience_check', oneOf('audience', CHAIN_AUDIENCES)),
     check('model_chain_audience_kind_check', sql`(kind = 'generation') = (audience in ('free', 'plan'))`),
     check('model_chain_position_check', sql`position >= 0`),
@@ -2212,7 +2213,7 @@ export const reeVideo = pgTable(
     accentColor: text('accent_color').notNull().default('#127ee3'),
     aspect: text('aspect').$type<'16:9' | '9:16'>().notNull().default('16:9'),
     music: boolean('music').notNull().default(true),
-    scenes: jsonb('scenes').$type<import('@/lib/domain/video').VideoScenes>(),
+    scenes: jsonb('scenes').$type<VideoScenes>(),
     exportsCount: integer('exports_count').notNull().default(0),
     /** Beyond 4: when the current script was generated. */
     generatedAt: timestampTz('generated_at'),

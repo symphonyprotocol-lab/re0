@@ -3,9 +3,9 @@
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { DEFAULT_MODELS, MODEL_ID_MAX_LENGTH, MODEL_KINDS, MODEL_NAME_MAX_LENGTH, MODEL_TIMEOUT_MS, type ModelKind } from '@/lib/constants';
+import { MODEL_ID_MAX_LENGTH, MODEL_KINDS, MODEL_NAME_MAX_LENGTH, MODEL_TIMEOUT_MS, type ModelKind } from '@/lib/constants';
 import type { GenerationAudience, ModelTransport } from '@/lib/domain/models';
-import type { ModelConfigView, ModelUse } from '@/lib/services/models';
+import type { ModelConfigView, ModelUse, RetiredModelView } from '@/lib/services/models';
 import type { ServicePricingInput } from '@/lib/domain/service-pricing';
 import { ServiceCostFields } from '@/components/admin/service-cost-fields';
 import { api } from '@/lib/client/upload';
@@ -78,6 +78,8 @@ function JobCard({ job }: { job: ReembedJobView }) {
   );
 }
 
+type Deletable = ModelConfigView | RetiredModelView;
+
 interface Draft {
   id: string | null;
   name: string;
@@ -113,7 +115,7 @@ export function ModelsBoard({ initial, initialJob }: { initial: Board; initialJo
   const [saving, setSaving] = useState(false);
   const [probes, setProbes] = useState<Record<string, { busy: boolean; ok?: boolean; text?: string }>>({});
   const [activate, setActivate] = useState<{ config: ModelConfigView; audience: GenerationAudience } | null>(null);
-  const [removing, setRemoving] = useState<ModelConfigView | null>(null);
+  const [removing, setRemoving] = useState<Deletable | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [job, setJob] = useState<ReembedJobView | null>(initialJob);
   const board = initial;
@@ -164,8 +166,8 @@ export function ModelsBoard({ initial, initialJob }: { initial: Board; initialJo
             costPricing: config.costPricing,
             supportsImages: config.supportsImages,
           }
-        : { id: null, name: kind === 'speech' ? 'OpenAI TTS-1' : '', kind, transport: 'gateway',
-            baseUrl: '', model: kind === 'speech' ? DEFAULT_MODELS.speech : '',
+        : { id: null, name: '', kind, transport: 'gateway',
+            baseUrl: '', model: '',
             apiKey: '', timeout: 60, enabled: false, tail: null, inputUsdPerMillion: '', outputUsdPerMillion: '', costPricing: null, supportsImages: false },
     );
   };
@@ -234,7 +236,7 @@ export function ModelsBoard({ initial, initialJob }: { initial: Board; initialJo
       return;
     }
     const result = await api<{ activated: boolean; reembed: boolean; error?: string }>(`/api/admin/models/${config.id}/activate`, { method: 'POST', json: { audience } });
-    if (!result.ok) return toast(result.data.error === 'voice_key_required' ? m.speechSetup : t.common.errors.generic);
+    if (!result.ok) return toast(t.common.errors.generic);
     router.refresh();
   };
 
@@ -247,13 +249,13 @@ export function ModelsBoard({ initial, initialJob }: { initial: Board; initialJo
   };
   const blocked = (name: string, uses: readonly ModelUse[]) => fill(m.deleteBlocked, { name, uses: uses.map((use) => m.uses[use]).join(locale === 'zh' ? '、' : ', ') });
 
-  const askDelete = (config: ModelConfigView) => {
-    const uses = usesOf(config);
+  const askDelete = (config: Deletable) => {
+    const uses = 'kind' in config ? usesOf(config) : config.enabled ? (['speech'] as const) : [];
     if (uses.length > 0) return toast(blocked(config.name, uses));
     setRemoving(config);
   };
 
-  const doDelete = async (config: ModelConfigView) => {
+  const doDelete = async (config: Deletable) => {
     setDeleting(true);
     const result = await api<{ error?: string; uses?: ModelUse[] }>(`/api/admin/models/${config.id}`, { method: 'DELETE' });
     setDeleting(false);
@@ -298,7 +300,6 @@ export function ModelsBoard({ initial, initialJob }: { initial: Board; initialJo
       <div className="model-kind-grid">
         {MODEL_KINDS.map((kind) => {
           const configs = board.configs.filter((config) => config.kind === kind);
-          const active = configs.find((config) => config.enabled);
           return (
             <section key={kind} className="card model-kind">
               <div className="model-kind-head">
@@ -316,12 +317,6 @@ export function ModelsBoard({ initial, initialJob }: { initial: Board; initialJo
                   <ChainPanel kind={kind} audience={audience} board={board} onProbe={probe} probing={Object.fromEntries(Object.entries(probes).map(([id, state]) => [id, state.busy]))} />
                 </div>
               ))}
-              {kind === 'speech' && !active && (
-                <div className="info-strip mb16">
-                  <CI name="info" />
-                  <span>{m.speechSetup}</span>
-                </div>
-              )}
               {configs.map((config) => {
                 const result = probes[config.id];
                 const line = probeLine(config);
@@ -400,6 +395,40 @@ export function ModelsBoard({ initial, initialJob }: { initial: Board; initialJo
             </section>
           );
         })}
+        {/* Kept voiceover entries (`speech`): readable, and deletable when not marked in use. */}
+        {board.retired.length > 0 && (
+          <section className="card model-kind">
+            <div className="model-kind-head">
+              <span className="model-kind-icon">
+                <CI name="audio" />
+              </span>
+              <div>
+                <h2>{m.retired.title}</h2>
+                <p>{m.retired.note}</p>
+              </div>
+            </div>
+            {board.retired.map((config) => (
+              <article key={config.id} className="model-config">
+                <div className="between">
+                  <strong>{config.name}</strong>
+                  <Tag tone="grey">{config.enabled ? m.retired.lastUsed : m.inactive}</Tag>
+                </div>
+                <code>{config.model}</code>
+                <p>{m.transports[config.transport]}</p>
+                <div className="between model-key">
+                  <span>
+                    <CI name="lock" /> {config.hasKey ? `•••• ${config.apiKeyTail ?? ''}` : m.noKey}
+                  </span>
+                  {!config.enabled && (
+                    <button type="button" className="icon-btn" aria-label={`${m.delete} ${config.name}`} title={m.delete} onClick={() => askDelete(config)}>
+                      <CI name="trash" />
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </section>
+        )}
       </div>
       <ChainEvents events={board.events} />
 
@@ -439,9 +468,7 @@ export function ModelsBoard({ initial, initialJob }: { initial: Board; initialJo
             <div className="field">
               <label htmlFor="model-kind">{m.form.kind}</label>
               <select id="model-kind" value={draft.kind} disabled={Boolean(draft.id)} onChange={(event) => {
-                const kind = event.target.value as ModelKind;
-                if (kind === 'speech' || draft.kind === 'speech') open(kind);
-                else setDraft({ ...draft, kind, costPricing: null });
+                setDraft({ ...draft, kind: event.target.value as ModelKind, costPricing: null });
               }}>
                 {MODEL_KINDS.map((kind) => (
                   <option key={kind} value={kind}>
@@ -452,7 +479,7 @@ export function ModelsBoard({ initial, initialJob }: { initial: Board; initialJo
             </div>
             <div className="field">
               <label htmlFor="model-transport">{m.form.transport}</label>
-              <select id="model-transport" value={draft.transport} disabled={locked || draft.kind === 'speech'} onChange={(event) => setDraft({ ...draft, transport: event.target.value as ModelTransport, inputUsdPerMillion: '', outputUsdPerMillion: '' })}>
+              <select id="model-transport" value={draft.transport} disabled={locked} onChange={(event) => setDraft({ ...draft, transport: event.target.value as ModelTransport, inputUsdPerMillion: '', outputUsdPerMillion: '' })}>
                 <option value="gateway">{m.transports.gateway}</option>
                 <option value="openai_compatible">{m.transports.openai_compatible}</option>
               </select>
@@ -460,7 +487,7 @@ export function ModelsBoard({ initial, initialJob }: { initial: Board; initialJo
             {draft.transport === 'openai_compatible' && (
               <div className="field">
                 <label htmlFor="model-base">{m.form.baseUrl}</label>
-                <input id="model-base" type="url" required placeholder="https://api.example.com/v1" value={draft.baseUrl} disabled={locked || draft.kind === 'speech'} onChange={(event) => setDraft({ ...draft, baseUrl: event.target.value })} />
+                <input id="model-base" type="url" required placeholder="https://api.example.com/v1" value={draft.baseUrl} disabled={locked} onChange={(event) => setDraft({ ...draft, baseUrl: event.target.value })} />
               </div>
             )}
             <div className="field">

@@ -5,7 +5,6 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import type { ReactNode } from 'react';
 import { welcomeCredits } from '@/lib/services/signup-reward';
 import { publicCopyValues } from '@/lib/services/public-copy';
-import { videoExportPrice, videoScriptPrice } from '@/lib/services/video-pricing';
 import { currentUser } from '@/lib/http/session';
 import { db } from '@/lib/infra/db';
 import { hasActivePlan } from '@/lib/services/billing';
@@ -18,7 +17,7 @@ import { publicPage } from '@/lib/seo';
 import { pricingJsonLd } from '@/lib/jsonld';
 import { ContentPage } from '@/components/site/content-page';
 
-const FAQ = ['q3', 'q4', 'q7', 'q9', 'q5', 'q6'] as const;
+const FAQ = ['q3', 'q4', 'q7', 'q9', 'q5'] as const;
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t, locale } = await serverMessages();
@@ -32,21 +31,16 @@ export async function generateMetadata(): Promise<Metadata> {
  * (2.3). In the shell's wide column since v6 (content-page.css).
  */
 export default async function PricingPage() {
-  const [user, { t, locale }, prices, welcome, scriptPrice, exportPrice] = await Promise.all([
-    currentUser(), serverMessages(), currentPricing(), welcomeCredits(), videoScriptPrice(), videoExportPrice(),
+  const [user, { t, locale }, prices, welcome] = await Promise.all([
+    currentUser(), serverMessages(), currentPricing(), welcomeCredits(),
   ]);
   const publicValues = await publicCopyValues(t, locale);
   const p = t.site.pricing;
   const planActive = user ? await hasActivePlan(db(), user.id) : false;
   const packLocked = Boolean(user) && !planActive;
   /* Public posts (v6): publishing, each answer and the round-table summary, after asking a Ree; then the AI's general answer when no Ree can answer. */
-  const costs = (['ask', 'postPublish', 'postAnswer', 'postSummary', 'aiAnswer', 'process', 'audio', 'script', 'export'] as const).map((key) => p.costs[key]);
-  const videoPrices = {
-    scriptCredits: formatNumber(scriptPrice.credits, locale),
-    exportCredits: formatNumber(exportPrice.credits, locale),
-  };
-  const faqValues = { ...pricingFaqValues(prices, locale, t.site.prices), ...videoPrices, ...publicValues };
-  const rowValues = { ...videoPrices, ...publicValues };
+  const costs = (['ask', 'postPublish', 'postAnswer', 'postSummary', 'aiAnswer', 'process', 'audio'] as const).map((key) => p.costs[key]);
+  const faqValues = { ...pricingFaqValues(prices, locale, t.site.prices), ...publicValues };
   return (
     <ContentPage title={p.title}>
       <JsonLd data={pricingJsonLd(prices, locale, p.lede)} />
@@ -153,8 +147,8 @@ export default async function PricingPage() {
               {costs.map((row) => (
                 <tr key={row.activity}>
                   <td>{row.activity}</td>
-                  <td>{fill(row.cost, rowValues)}</td>
-                  <td>{fill(row.details, rowValues)}</td>
+                  <td>{fill(row.cost, publicValues)}</td>
+                  <td>{fill(row.details, publicValues)}</td>
                 </tr>
               ))}
             </tbody>

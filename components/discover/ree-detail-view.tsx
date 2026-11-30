@@ -23,10 +23,8 @@ import { PublicListSection } from '@/components/discover/public-list';
 import { PublicVisit, rememberExploreReturn, useExploreReturn } from '@/components/discover/public-visit';
 import { ReeComments } from '@/components/discover/ree-comments';
 import { ReeFavoriteButton } from '@/components/rees/ree-favorite-button';
-import { PublicIntro } from '@/components/video/public-intro';
 import { useI18n } from '@/i18n/client';
 import { useReePreviewDraft } from '@/lib/client/ree-preview';
-import type { IntroProps } from '@/lib/domain/video';
 import '@/components/discover/feed.css';
 import '@/components/ui/tabs.css';
 
@@ -45,11 +43,11 @@ const RELATED_SHOWN = 3;
  * avatar, name, introduction, tags, author, figures), then three tabs --
  * 回答的帖子 (向 {name} 提问, the box that names it and posts publicly or
  * asks privately, then the public posts it answered as post cards), 评论
- * and 介绍 (video, what to ask, the author and their other Rees) -- and the
+ * and 介绍 (what to ask, the author and their other Rees) -- and the
  * "使用这个 Ree" column, whose 向它提问 goes to the box (稿 2, section 6).
  */
 export function ReeDetailView({
-  savedRee, query, viewerId, preview, draftId, related, author, video, comments, posts, examples, favoriteIds, renderedAt,
+  savedRee, query, viewerId, preview, draftId, related, author, comments, posts, examples, favoriteIds, renderedAt,
 }: {
   savedRee: PublicRee;
   query: Search;
@@ -58,7 +56,6 @@ export function ReeDetailView({
   draftId?: string;
   related: PublicList | null;
   author: PublicList | null;
-  video: IntroProps | null;
   comments: ReeCommentPage | null;
   posts: ReePostPage | null;
   /** 已回答的问题, server-rendered under the introduction (components/discover/ree-examples.tsx); none on a preview or a Ree with nothing answered. */
@@ -155,7 +152,7 @@ export function ReeDetailView({
   const body = (
           <section className="card ree-profile min-w-0 p-5 sm:p-7" aria-label={ree.name}>
             <header>
-              <ReeIdentityCover src={coverSrc} avatar={ree.avatarBlob} color={ree.color} video={video} />
+              <ReeIdentityCover src={coverSrc} name={ree.name} avatar={ree.avatarBlob} color={ree.color} />
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-[1_1_190px]">
                   <span className="font-mono text-[10px] tracking-[0.18em] text-muted">{p.eyebrow}</span>
@@ -255,18 +252,6 @@ export function ReeDetailView({
             </div>
 
             <div role="tabpanel" hidden={tab !== 'intro'}>
-              {video && (
-                <section className="mt-7">
-                  <h2 className="flex items-center gap-2 text-[14px] font-bold">
-                    <Icon name="film" className="size-4 text-blue" />
-                    {p.video}
-                  </h2>
-                  <div className="mt-3">
-                    <PublicIntro ree={ree} video={video} autoPlay={one(query.video) === '1'} />
-                    <p className="mt-2 text-[11px] text-muted">{t.video.player.note}</p>
-                  </div>
-                </section>
-              )}
               {ree.sampleQuestions.length > 0 && (
                 <section className="mt-7">
                   <h2 className="flex items-center gap-2 text-[14px] font-bold">

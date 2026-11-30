@@ -1,7 +1,8 @@
 import { generateSpeech } from 'ai';
 import WebSocket from 'ws';
 import { OPENAI_SPEECH_BASE, VIDEO_FPS, VIDEO_FRAMES } from '@/lib/constants';
-import { demoSpeechText, type DemoCue } from '@/lib/domain/product-demo';
+import type { DemoCue } from '@/lib/domain/legacy-video';
+import { demoSpeechText } from '@/lib/domain/product-demo';
 import { reportedGatewayCost } from '@/lib/domain/provider-cost';
 import { gatewayFor, type ModelEndpoint } from '@/lib/infra/ai/models';
 
@@ -43,10 +44,12 @@ function wavPcm(wav: Buffer): Buffer {
   throw new Error('Expected mono 24 kHz PCM narration in a WAV file');
 }
 
+/** The voice a script was started with. `speech` entries are no longer read (`MODEL_KINDS`). */
+export type VoiceEndpoint = Omit<ModelEndpoint, 'kind'>;
 type SpeechTake = { pcm: Buffer; costUsd: string | null };
 
 /** Speak each beat separately so subtitle boundaries come from the actual samples. */
-export async function speakDemoLines(endpoint: ModelEndpoint, lines: readonly string[]): Promise<SpeechTake[]> {
+export async function speakDemoLines(endpoint: VoiceEndpoint, lines: readonly string[]): Promise<SpeechTake[]> {
   if (endpoint.transport === 'gateway') {
     const model = gatewayFor(endpoint).speechModel(endpoint.model);
     const abortSignal = AbortSignal.timeout(endpoint.timeoutMs);
@@ -67,7 +70,7 @@ export async function speakDemoLines(endpoint: ModelEndpoint, lines: readonly st
   return takes.map((pcm) => ({ pcm, costUsd: null }));
 }
 
-async function speakRealtimeLines(endpoint: ModelEndpoint, lines: readonly string[]): Promise<Buffer[]> {
+async function speakRealtimeLines(endpoint: VoiceEndpoint, lines: readonly string[]): Promise<Buffer[]> {
   if (!endpoint.apiKey || endpoint.transport !== 'openai_compatible' || endpoint.baseUrl !== OPENAI_SPEECH_BASE) {
     throw new Error('Configure an OpenAI voice model and API key under Admin → Models.');
   }

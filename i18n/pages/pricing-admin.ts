@@ -1,7 +1,7 @@
 import type { Shape } from '@/i18n/format';
 export const zh = {
   title: '价格与促销',
-  description: '管理注册赠送积分、视频脚本和导出价格、知识处理的基础设施成本、收入（Earned）的转换与购买抵扣，以及 Plan 和 Pack 的价格与积分额度。促销按 UTC+8 自动开始和结束。',
+  description: '管理注册赠送积分、知识处理的基础设施成本、收入（Earned）的转换与购买抵扣，以及 Plan 和 Pack 的价格与积分额度。促销按 UTC+8 自动开始和结束。',
   welcome: {
     title: '新用户注册赠送',
     amount: '赠送积分（credits）',
@@ -9,22 +9,6 @@ export const zh = {
     note: '仅影响保存后新注册的用户，已有用户余额不变。设为 0 可关闭赠送，无需配置支付服务。',
     save: '保存赠送额度',
     saved: '赠送额度已保存',
-  },
-  videoScript: {
-    title: '视频脚本价格',
-    amount: '每次生成或重新生成的积分',
-    current: '当前脚本价',
-    note: '适用于视频脚本的生成和重新生成。带旁白的产品演示还会按用量计收配音费。价格从下次生成起生效。',
-    save: '保存视频脚本价格',
-    saved: '视频脚本价格已保存',
-  },
-  videoExport: {
-    title: '视频导出价格',
-    amount: '后续每次导出的积分',
-    current: '当前导出价',
-    note: '每个 Ree 首次导出免费。已导出过的版本可免费重用。价格适用于保存后启动的导出。',
-    save: '保存视频导出价格',
-    saved: '视频导出价格已保存',
   },
   infraCosts: {
     title: '基础设施成本',
@@ -86,8 +70,6 @@ export const zh = {
     invalid_provider_pricing: '请检查服务地址、模型、单价及计费单位，不能重复配置同一账户和模型。',
     invalid_welcome_credits: '请输入 0 到 100,000,000 之间的整数积分。',
     invalid_infra_costs: '单价须大于 0（最多 12 位小数），索引倍数须在 1 到 100 之间（最多 4 位小数），片段额外字节数须为 1 到 100,000 之间的整数。',
-    invalid_video_script_credits: '请输入 1 到 100,000,000 之间的整数积分。',
-    invalid_video_export_credits: '请输入 1 到 100,000,000 之间的整数积分。',
     invalid_pricing: '请检查金额及积分额度。积分须为 1 到 100,000,000 之间的整数。新促销价须低于常规价，结束时间须晚于开始时间和当前时间。',
     pricing_conflict: '价格已被其他管理员修改，请刷新后重试。',
     payment_provider: '支付服务同步失败，价格未保存。请检查 Paddle API 权限后重试。',
@@ -98,7 +80,7 @@ export const zh = {
 export const en: Shape<typeof zh> = {
   title: 'Pricing & promotions',
   description:
-    'Manage welcome credits, video script and export pricing, the infrastructure costs knowledge is billed at, converting and paying with Earned credits, and the prices and allowances for Plan and Pack. Promotions start and end automatically in UTC+8.',
+    'Manage welcome credits, the infrastructure costs knowledge is billed at, converting and paying with Earned credits, and the prices and allowances for Plan and Pack. Promotions start and end automatically in UTC+8.',
   welcome: {
     title: 'New user welcome credits',
     amount: 'Welcome amount (credits)',
@@ -106,22 +88,6 @@ export const en: Shape<typeof zh> = {
     note: 'Only affects new registrations after saving; existing balances stay the same. Set to 0 to disable the gift. No payment provider is required.',
     save: 'Save welcome amount',
     saved: 'Welcome amount saved',
-  },
-  videoScript: {
-    title: 'Video script price',
-    amount: 'Credits per generation or regeneration',
-    current: 'Current script price',
-    note: 'Applies to generating or regenerating a video script. Narrated demos also incur a usage-based voiceover fee. The new price applies from the next generation.',
-    save: 'Save video script price',
-    saved: 'Video script price saved',
-  },
-  videoExport: {
-    title: 'Video export price',
-    amount: 'Credits per later export',
-    current: 'Current export price',
-    note: 'The first export is free for each Ree. Previously exported versions can be reused for free. The price applies to exports started after saving.',
-    save: 'Save video export price',
-    saved: 'Video export price saved',
   },
   infraCosts: {
     title: 'Infrastructure costs',
@@ -183,8 +149,6 @@ export const en: Shape<typeof zh> = {
     invalid_provider_pricing: 'Check endpoint, model, prices and units. Duplicate account/model rates are not allowed.',
     invalid_welcome_credits: 'Enter a whole number of credits between 0 and 100,000,000.',
     invalid_infra_costs: 'Rates must be above 0 (up to 12 decimals), the index multiplier between 1 and 100 (up to 4 decimals), and the extra bytes per passage a whole number from 1 to 100,000.',
-    invalid_video_script_credits: 'Enter a whole number of credits between 1 and 100,000,000.',
-    invalid_video_export_credits: 'Enter a whole number of credits between 1 and 100,000,000.',
     invalid_pricing: 'Check the price and allowance. Credits must be a whole number from 1 to 100,000,000. New promotions must offer a lower price and end after the start and the current time.',
     pricing_conflict: 'Another administrator changed pricing. Refresh and try again.',
     payment_provider: 'Payment provider sync failed; pricing was not saved. Check Paddle API permissions and retry.',

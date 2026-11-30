@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { ModelKind } from '@/lib/constants';
 import type { GenerationAudience } from '@/lib/domain/models';
-import type { ChainEntryView, ChainKey, ModelConfigView, ModelHealthEventView, ModelHealthView } from '@/lib/services/models';
+import type { ChainEntryView, ChainKey, ModelConfigView, ModelHealthEventView, ModelHealthView, RetiredModelView } from '@/lib/services/models';
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDateTime, formatNumber } from '@/i18n/format';
@@ -19,6 +19,7 @@ export type EventWire = Wire<ModelHealthEventView>;
 
 export interface ChainBoard {
   configs: ModelConfigView[];
+  retired: RetiredModelView[];
   chains: Record<ChainKey, ChainEntryView[]>;
   health: Record<string, HealthWire>;
   today: Record<string, { calls: number; failed: number }>;
@@ -66,7 +67,6 @@ export function ChainPanel({ kind, audience, board, onProbe, probing }: {
   const now = Date.now();
   const byId = new Map(board.configs.map((config) => [config.id, config]));
   const candidates = board.configs.filter((config) => config.kind === kind && !items.some((item) => item.id === config.id));
-  const single = kind === 'speech';
 
   const failed = (error?: string) => {
     const code = error as keyof typeof m.errors | undefined;
@@ -160,7 +160,7 @@ export function ChainPanel({ kind, audience, board, onProbe, probing }: {
             <li
               key={item.id}
               className={`model-chain-item ${item.active ? '' : 'paused'} ${dragging === index ? 'dragging' : ''}`}
-              draggable={!busy && !single}
+              draggable={!busy}
               onDragStart={(event) => { setDragging(index); event.dataTransfer.effectAllowed = 'move'; }}
               onDragOver={(event) => { if (dragging !== null) event.preventDefault(); }}
               onDrop={(event) => { event.preventDefault(); if (dragging !== null) move(dragging, index); setDragging(null); }}
@@ -168,7 +168,7 @@ export function ChainPanel({ kind, audience, board, onProbe, probing }: {
             >
               <div className="between">
                 <span className="flex">
-                  {!single && <span className="model-chain-grip" title={c.drag} aria-hidden="true">⋮⋮</span>}
+                  <span className="model-chain-grip" title={c.drag} aria-hidden="true">⋮⋮</span>
                   <span className={`model-chain-pos ${item.active && label === c.primary ? 'primary' : ''}`}>{label}</span>
                   <strong>{config.name}</strong>
                 </span>
@@ -183,20 +183,18 @@ export function ChainPanel({ kind, audience, board, onProbe, probing }: {
                 {fill(c.today, { calls: formatNumber(today?.calls ?? 0, locale), failed: formatNumber(today?.failed ?? 0, locale) })}
               </p>
               <div className="flex model-chain-actions">
-                {!single && <>
-                  <button type="button" className="icon-btn" aria-label={c.up} title={c.up} disabled={busy || index === 0} onClick={() => move(index, index - 1)}>↑</button>
-                  <button type="button" className="icon-btn" aria-label={c.down} title={c.down} disabled={busy || index === items.length - 1} onClick={() => move(index, index + 1)}>↓</button>
-                </>}
+                <button type="button" className="icon-btn" aria-label={c.up} title={c.up} disabled={busy || index === 0} onClick={() => move(index, index - 1)}>↑</button>
+                <button type="button" className="icon-btn" aria-label={c.down} title={c.down} disabled={busy || index === items.length - 1} onClick={() => move(index, index + 1)}>↓</button>
                 <button type="button" className="btn secondary sm" disabled={probing[item.id]} onClick={() => onProbe(config)}>{probing[item.id] ? m.probing : m.probe}</button>
                 {cooling && <button type="button" className="btn secondary sm" disabled={busy} onClick={() => clear(item.id)}>{c.clear}</button>}
-                {!single && <button type="button" className="btn secondary sm" disabled={busy} onClick={() => save(items.map((entry, at) => (at === index ? { ...entry, active: !entry.active } : entry)))}>{item.active ? c.pause : c.resume}</button>}
-                {!single && items.length > 1 && <button type="button" className="btn secondary sm" disabled={busy} onClick={() => remove(item.id)}>{c.remove}</button>}
+                <button type="button" className="btn secondary sm" disabled={busy} onClick={() => save(items.map((entry, at) => (at === index ? { ...entry, active: !entry.active } : entry)))}>{item.active ? c.pause : c.resume}</button>
+                {items.length > 1 && <button type="button" className="btn secondary sm" disabled={busy} onClick={() => remove(item.id)}>{c.remove}</button>}
               </div>
             </li>
           );
         })}
       </ol>
-      {!single && candidates.length > 0 && (
+      {candidates.length > 0 && (
         <div className="flex model-chain-add">
           <select aria-label={c.addPick} value={pick} onChange={(event) => setPick(event.target.value)} disabled={busy}>
             <option value="">{c.addPick}</option>
@@ -205,7 +203,7 @@ export function ChainPanel({ kind, audience, board, onProbe, probing }: {
           <button type="button" className="btn sm" disabled={busy || !pick} onClick={add}>{busy && pick ? c.adding : c.add}</button>
         </div>
       )}
-      <p className="model-chain-note">{single ? c.speechNote : kind === 'embedding' ? c.embeddingNote : audience === 'plan' ? `${c.order} ${c.planNote}` : c.order}</p>
+      <p className="model-chain-note">{kind === 'embedding' ? c.embeddingNote : audience === 'plan' ? `${c.order} ${c.planNote}` : c.order}</p>
     </div>
   );
 }

@@ -7,7 +7,6 @@ import { reeUrl } from '@/lib/seo';
 import { currentUser } from '@/lib/http/session';
 import { publicReeBySlug as lookup, type PublicRee } from '@/lib/services/public-rees';
 import { reeCitedSources, reeSourceMix } from '@/lib/services/share-landing';
-import { introsFor } from '@/lib/services/video';
 import { reePostPicks } from '@/lib/services/posts';
 import { publicTags } from '@/lib/domain/explore';
 import { askOption, REE_ASK_ANCHOR, SHARE_POST_PICKS, type PostView } from '@/lib/domain/post';
@@ -18,7 +17,7 @@ import { Icon } from '@/components/ui/icons';
 import { ReeAvatar, UserAvatar } from '@/components/ui/ree-avatar';
 import { RoleBadge } from '@/components/discover/role-badge';
 import { AuthorProfile } from '@/components/discover/author-profile';
-import { PublicIntro } from '@/components/video/public-intro';
+import { DefaultCover } from '@/components/rees/default-cover';
 import { KIND_ICONS } from '@/components/knowledge/kind-icons';
 import { ShareFrame } from '@/components/share/share-frame';
 import { ShareVisit } from '@/components/share/share-visit';
@@ -91,9 +90,9 @@ function Cites({ post, label }: { post: PostView; label: string }) {
  * out, laid out as the Ree's own landing page (design A, 2026-11-25: flat
  * grounds, the real exchange leading). The first screen: who it is, who
  * made it, 向 {name} 提问 and its figures, its price first, beside one real
- * exchange from a public post (else its introduction video). Then the box
+ * exchange from a public post (else its cover). Then the box
  * itself with 可以这样问它 beside it, whose questions go into it; more of
- * what people asked; the video when the exchange took the hero; where its
+ * what people asked; where its
  * answers come from; and a dark foot with the last ask and the creator.
  * Only public things: a public Ree's public posts, shown answers and the
  * counts every public page shows -- never a source nobody was shown, a
@@ -102,8 +101,8 @@ function Cites({ post, label }: { post: PostView; label: string }) {
  * The owner may pick the product style instead (lib/domain/share-style.ts):
  * the product's photo -- the Ree's cover -- leads beside its name, what it
  * is and who makes it; then its features and specifications, as the owner
- * typed them; then the same box, picks, video and sources. Without a cover
- * the hero keeps the real exchange, else the video.
+ * typed them; then the same box, picks and sources. Without a cover
+ * the hero keeps the real exchange, else the default cover.
  *
  * Each open is a visit and each post published from the box a conversion
  * (lib/services/share.ts); a visitor's box offers 登录后提问 and comes back
@@ -115,13 +114,11 @@ export default async function SharePage({ params, searchParams }: Props) {
   if (!ree) notFound();
   const s = t.share.page;
   const n = (value: number) => formatNumber(value, locale);
-  const [intros, picks, mix, cited] = await Promise.all([
-    introsFor([ree.id]),
+  const [picks, mix, cited] = await Promise.all([
     reePostPicks(ree.id, SHARE_POST_PICKS, user?.id),
     reeSourceMix(ree.id),
     reeCitedSources(ree.id),
   ]);
-  const video = intros.get(ree.id) ?? null;
   const own = user?.id === ree.ownerId;
   const ready = ree.sources > 0;
   const category = t.common.categories[ree.category as keyof typeof t.common.categories] ?? ree.category;
@@ -133,9 +130,10 @@ export default async function SharePage({ params, searchParams }: Props) {
   const ask = fill(s.ask, { name: ree.name });
   const tone = TONES.has(ree.color) ? `tone-${ree.color}` : '';
   const product = ree.shareStyle === 'product' ? ree.productSheet : null;
-  const photo = product && ree.coverBlob ? `/media/${ree.coverBlob}` : null;
-  /* The hero's right side: the product photo, else one real exchange, else the introduction video. */
-  const side = photo ? 'photo' : proof ? 'proof' : video ? 'video' : null;
+  const cover = ree.coverBlob ? `/media/${ree.coverBlob}` : null;
+  const photo = product ? cover : null;
+  /* The hero's right side: the product photo, else one real exchange, else the cover. */
+  const side = photo ? 'photo' : proof ? 'proof' : 'cover';
   /* The exchange the hero did not take leads the picks. */
   const listed = side === 'proof' ? highlights : answered;
   const title = product?.product || ree.name;
@@ -293,9 +291,10 @@ export default async function SharePage({ params, searchParams }: Props) {
                 </div>
               </figure>
             )}
-            {side === 'video' && video && (
-              <div className="share-hero-video">
-                <PublicIntro ree={ree} video={video} autoPlay={one(query.video) === '1'} />
+            {side === 'cover' && (
+              <div className="share-hero-cover">
+                {/* eslint-disable-next-line @next/next/no-img-element -- served by /media with its own checks, as above */}
+                {cover ? <img src={cover} alt="" className="aspect-video w-full object-cover" /> : <DefaultCover name={ree.name} color={ree.color} />}
               </div>
             )}
           </div>
@@ -377,17 +376,6 @@ export default async function SharePage({ params, searchParams }: Props) {
                 {fill(s.allAnswers, { n: n(picks.total) })}
                 <Icon name="arrow" />
               </Link>
-            </div>
-          </section>
-        )}
-
-        {video && side !== 'video' && (
-          <section className="share-band" aria-labelledby="share-video">
-            <div className="share-wrap">
-              <h2 id="share-video" className="share-h2">{t.discover.public.video}</h2>
-              <div className="share-video mt-10">
-                <PublicIntro ree={ree} video={video} autoPlay={one(query.video) === '1'} />
-              </div>
             </div>
           </section>
         )}

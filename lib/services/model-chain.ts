@@ -7,7 +7,7 @@
  * primary (design Q9).
  */
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
-import type { ModelKind } from '@/lib/constants';
+import type { StoredModelKind } from '@/lib/constants';
 import { chainAudience, type ChainAudience } from '@/lib/domain/model-failover';
 import { schema, type Executor } from '@/lib/infra/db';
 
@@ -15,11 +15,11 @@ export interface ChainItem { configId: string; active: boolean }
 export type ChainRow = typeof schema.modelChain.$inferSelect;
 
 /** Serializes every change to a kind's entries and lists (the same lock `enable` always took). */
-export async function lockKind(tx: Executor, kind: ModelKind): Promise<void> {
+export async function lockKind(tx: Executor, kind: StoredModelKind): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`model-config:${kind}`}))`);
 }
 
-export async function readChain(tx: Executor, kind: ModelKind, audience: ChainAudience): Promise<ChainRow[]> {
+export async function readChain(tx: Executor, kind: StoredModelKind, audience: ChainAudience): Promise<ChainRow[]> {
   return tx.select().from(schema.modelChain)
     .where(and(eq(schema.modelChain.kind, kind), eq(schema.modelChain.audience, audience)))
     .orderBy(asc(schema.modelChain.position));
@@ -30,7 +30,7 @@ export async function readAllChains(tx: Executor): Promise<ChainRow[]> {
 }
 
 /** Replaces a list (positions from 0 in the given order) and moves the mirror to its first active entry. */
-export async function writeChain(tx: Executor, kind: ModelKind, audience: ChainAudience, items: readonly ChainItem[], administratorId: string | null, now = new Date()): Promise<void> {
+export async function writeChain(tx: Executor, kind: StoredModelKind, audience: ChainAudience, items: readonly ChainItem[], administratorId: string | null, now = new Date()): Promise<void> {
   /* Delete and insert: shuffling positions in place would trip the unique (kind, audience, position) index midway. */
   await tx.delete(schema.modelChain).where(and(eq(schema.modelChain.kind, kind), eq(schema.modelChain.audience, audience)));
   if (items.length > 0) {
@@ -42,7 +42,7 @@ export async function writeChain(tx: Executor, kind: ModelKind, audience: ChainA
 }
 
 /** `enabled` (`enabled_plan` for the Plan list) on the list's first active entry and on nothing else of the kind. */
-export async function syncPrimary(tx: Executor, kind: ModelKind, audience: ChainAudience, administratorId: string | null, now = new Date()): Promise<void> {
+export async function syncPrimary(tx: Executor, kind: StoredModelKind, audience: ChainAudience, administratorId: string | null, now = new Date()): Promise<void> {
   const field = audience === 'plan' ? 'enabledPlan' : 'enabled';
   const [first] = await tx.select({ id: schema.modelChain.modelConfigId }).from(schema.modelChain)
     .where(and(eq(schema.modelChain.kind, kind), eq(schema.modelChain.audience, audience), eq(schema.modelChain.active, true)))
