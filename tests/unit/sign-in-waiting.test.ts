@@ -3,6 +3,8 @@
  * address the visitor goes back to, read from this tab, shown only to whom
  * it belongs, and still there after signing in.
  */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { askDraftKey, HOME_DRAFT, keepAskDraft, readAskDraft } from '@/components/ask/drafts';
 import { HOME_LOGIN } from '@/components/ask/flow';
@@ -10,6 +12,28 @@ import { waitingAt } from '@/components/login/waiting';
 import { safeReturnTo } from '@/lib/domain/auth';
 import { GET as redeem } from '@/app/redeem/route';
 import { NextRequest } from 'next/server';
+import { AskDialog } from '@/components/ask/ask-dialog';
+import { roundtableHref } from '@/components/discover/roundtable-entry';
+import { I18nProvider } from '@/i18n/client';
+import { messages } from '@/i18n';
+
+/* The post window as it is, up to its box: only which draft it would use is looked at. */
+const win = vi.hoisted(() => ({ query: '', draftKey: undefined as string | null | undefined }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: () => {}, replace: () => {} }), useSearchParams: () => new URLSearchParams(win.query) }));
+vi.mock('next/dynamic', () => ({
+  default: () => (props: { draftKey?: string | null }) => {
+    win.draftKey = props.draftKey;
+    return null;
+  },
+}));
+
+/** The draft the post window puts back at this query: undefined when it does not open, null when it opens on something else. */
+function windowDraft(query: string): string | null | undefined {
+  win.query = query;
+  win.draftKey = undefined;
+  renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t: messages('zh'), children: createElement(AskDialog, { owner: 'a' }) }));
+  return win.draftKey;
+}
 
 function tab() {
   const kept = new Map<string, string>();
@@ -75,5 +99,47 @@ describe('what waits for a visitor after signing in', () => {
       expect(at(`/login?returnTo=${encodeURIComponent(back)}`), back).toBeNull();
     }
     expect(at('/login')).toBeNull();
+  });
+
+  it('follows the post window exactly: the draft it would put back, or nothing', () => {
+    const values = ['', 'x', ' '];
+    const queries = ['compose=public', 'compose=private', 'compose=', 'compose=x', 'compose=PUBLIC', 'compose=public&compose=x', 'compose=x&compose=public', 'compose=public&name=x&qa=y', 'compose=public&rees=,', 'compose=public&ree=&ree=x', 'compose=public&ree=x&ree=', 'q=x&compose=public', 'tab=latest&compose=private'];
+    for (const name of ['ree', 'quote', 'rees', 'ask']) for (const value of values) queries.push(`compose=private&${name}=${encodeURIComponent(value)}`);
+    const opens = { draft: 0, other: 0, not: 0 };
+    for (const query of queries) {
+      const shown = windowDraft(query);
+      opens[shown === undefined ? 'not' : shown === null ? 'other' : 'draft'] += 1;
+      for (const path of ['/', '/zh', '/en/explore', '/r/tax', '/en/r/tax', '/p/1', '/rees']) {
+        expect(at(`/login?returnTo=${encodeURIComponent(`${path}?${query}`)}`), `${path}?${query}`).toEqual(shown ? { kind: 'draft', key: shown } : null);
+      }
+    }
+    /* All three really happen above. */
+    for (const count of Object.values(opens)) expect(count).toBeGreaterThan(2);
+  });
+
+  it('shows nothing for the links that open the window on something else, whatever is kept', () => {
+    keepAskDraft(HOME_DRAFT, null, { text: '首页的问题', visibility: 'private' });
+    keepAskDraft(askDraftKey('tax'), null, { text: 'Ree 的问题', visibility: 'public' });
+    /* 引用提问, 发帖问它 and 一起问, as post-detail.tsx, ree-detail-view.tsx and roundtable-entry.tsx make them. */
+    for (const back of ['/p/1?compose=public&quote=1', '/p/1?compose=public&quote=1&qa=2', `/r/tax?compose=public&ree=1&name=${encodeURIComponent('个税')}`, roundtableHref('怎么申报？', ['1', '2'])]) {
+      for (const prefix of ['', '/en', '/zh']) expect(at(`/login?returnTo=${encodeURIComponent(prefix + back)}`), prefix + back).toBeNull();
+    }
+    expect(readAskDraft(HOME_DRAFT, null)?.text).toBe('首页的问题');
+    expect(readAskDraft(askDraftKey('tax'), null)?.text).toBe('Ree 的问题');
+  });
+
+  it('shows 首页’s question at 首页 itself, not at the posts feed that shares its address', () => {
+    for (const back of ['/', '/en', '/zh', '/?utm_source=x', '/?tab=nothing', '/?q=', '/?q=a&q=b']) expect(at(`/login?returnTo=${encodeURIComponent(back)}`), back).toEqual({ kind: 'draft', key: HOME_DRAFT });
+    for (const back of ['/?tab=latest', '/en?tab=for_you', '/zh?tab=channels', '/?q=%E7%A8%8E', '/en?q=tax&tab=x']) expect(at(`/login?returnTo=${encodeURIComponent(back)}`), back).toBeNull();
+  });
+
+  it('shows nothing where the address does not keep the window open, or comes with a draft of its own', () => {
+    /* No post window on a share page; the others go somewhere else without `compose`. */
+    for (const back of ['/s/tax', '/en/s/tax', '/dashboard', '/workspace', '/videos', '/chats', '/chats/1', '/talk', '/rees/1', '/rees/1/video', '/explore?tab=posts', '/en/explore?tab=unanswered']) {
+      const query = back.includes('?') ? '&' : '?';
+      expect(at(`/login?returnTo=${encodeURIComponent(`${back}${query}compose=public`)}`), back).toBeNull();
+    }
+    for (const back of ['/rees/new', '/rees/1/settings', '/workspace/answers']) expect(at(`/login?returnTo=${encodeURIComponent(`${back}?compose=public`)}`), back).toEqual({ kind: 'draft', key: HOME_DRAFT });
+    for (const value of ['handoff', '', 'x']) expect(at(`/login?returnTo=${encodeURIComponent(`/?compose=private&draft=${value}`)}`), value).toBeNull();
   });
 });
