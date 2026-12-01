@@ -207,8 +207,8 @@ export async function postAllowance(userId: string, now = new Date()): Promise<{
  * charged on its own (`processPost`) -- but a balance below one base fee
  * could pay for no answer, so it is refused with a top-up. One user's posts
  * are counted under an advisory lock against the daily limit. Idempotent: the
- * same `clientToken`, or the same text within `POST_DUPLICATE_WINDOW_MS`,
- * returns the post already made (`duplicate`).
+ * same `clientToken`, or the same public text within
+ * `POST_DUPLICATE_WINDOW_MS`, returns the post already made (`duplicate`).
  */
 export async function publishPost(userId: string, input: PostInput, now = new Date()): Promise<PublishOutcome> {
   const invalid = postInputError(input.question, input.detail ?? '');
@@ -249,8 +249,9 @@ export async function publishPost(userId: string, input: PostInput, now = new Da
             isNull(post.deletedAt),
             or(
               clientToken ? eq(post.clientToken, clientToken) : undefined,
-              /* The same text quoting the same thing (or nothing): quoting something else is another post. With images, the same uploads in the same order too. */
+              /* The same text posted publicly, quoting the same thing (or nothing): a private question with the same words is another post, and so is quoting something else. With images, the same uploads in the same order too. */
               and(
+                eq(post.visibility, 'public'),
                 hasSameImages(post.id, images.map((image) => image.pathname)),
                 eq(post.question, question),
                 eq(post.detail, detail),

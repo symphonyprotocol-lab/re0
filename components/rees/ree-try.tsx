@@ -6,6 +6,7 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import type { CitationSnapshot } from '@/lib/domain/answer';
 import { POST_QUESTION_MAX, type PostView } from '@/lib/domain/post';
+import { isSendKey } from '@/lib/client/ime';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber, formatRelative } from '@/i18n/format';
 import { AnswerText, CitationChips, CitationDrawer } from '@/components/posts/answer-parts';
@@ -147,7 +148,7 @@ export function ReeTry({ ree, readiness, initial }: { ree: TryRee; readiness: { 
             disabled={!ready}
             onChange={(event) => setQuestion(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void send();
+              if (isSendKey(event)) void send();
             }}
           />
           {ready && ree.sampleQuestions.length > 0 && !question && (

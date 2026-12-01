@@ -2,20 +2,16 @@
 
 import type { ReactNode } from 'react';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
-import { MobileTop } from '@/components/shell/mobile-top';
 import { useI18n } from '@/i18n/client';
 import { Icon } from '@/components/ui/icons';
 import './columns.css';
 import '@/components/ui/tabs.css';
 
 /**
- * The centre and right columns of the three-column frame (v5): a sticky
- * head with the page's title (and a way back, and tabs), the page itself,
- * and the right column -- search, suggestions -- which folds away below
- * 1100px. On a phone the head gains the brand and the menu that opens the
- * navigation drawer (`MobileTop`, the same line `Topbar` starts with). Used
- * by the feed-like pages; the creator tools keep their full-width pages and
- * top bar.
+ * An old feed page's columns: the centre one, with a sticky head -- the
+ * page's title, a way back, tabs -- and the right one (search,
+ * suggestions), which folds away below 1200px. A page in the new design
+ * does not use it (docs/design/redesign-build.md).
  */
 export function FeedColumns({ title, back, tabs, rail, heading = true, wide = false, children }: {
   title: ReactNode;
@@ -34,7 +30,6 @@ export function FeedColumns({ title, back, tabs, rail, heading = true, wide = fa
   return (
     <div className={wide ? 'xmain-grid is-wide' : 'xmain-grid'}>
       <div className="xcol">
-        <MobileTop />
         <header className="xcol-head">
           <div className="xcol-title">
             {back && (

@@ -141,6 +141,7 @@ export function ReeDetailView({
     <p className="post-ask rounded-xl border border-line bg-wash px-4 py-3 text-[12px] text-muted">{p.anonymous.noSources}</p>
   ) : (
     <ReeAsk
+      owner={viewerId ?? null}
       ree={{ id: ree.id, slug: ree.slug, name: ree.name }}
       option={askOption(ree, owner)}
       takesPosts={ree.takesPosts}

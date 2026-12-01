@@ -771,8 +771,6 @@ export async function explore(
   query: ExploreQuery,
   batch: ExploreBatch,
   { timing = untimed, offset = 0 }: {
-    /** Ignored: cards have no videos. The home page still passes it; goes when it stops. */
-    includeIntros?: boolean;
     timing?: StepTimer;
     /** Browsing without a cursor: Rees to skip first (`/explore?page=N`, a numbered page of the same order). */
     offset?: number;

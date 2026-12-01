@@ -1,0 +1,117 @@
+/**
+ * The site's frame (docs/design/redesign-build.md): every place the old
+ * sidebar, bottom bar and sign-up bar led to is still one click or one menu
+ * away, signed in or not; the language has one place, the header; and the
+ * private pages an old `Topbar` or `FeedColumns` draws add no header of
+ * their own.
+ */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { I18nProvider } from '@/i18n/client';
+import { messages } from '@/i18n';
+
+let pathname = '/settings';
+let search = '';
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: () => undefined, replace: () => undefined, back: () => undefined, refresh: () => undefined, prefetch: () => undefined }),
+  usePathname: () => pathname,
+  useSearchParams: () => new URLSearchParams(search),
+}));
+
+const { SiteFrame, currentPlace } = await import('@/components/shell/site-frame');
+const { VisitorShell } = await import('@/components/shell/visitor-shell');
+const { Topbar } = await import('@/components/shell/topbar');
+const { FeedColumns } = await import('@/components/shell/feed-columns');
+
+const plan = { active: false, cancelAtPeriodEnd: false, warn: false, used: 0, allowance: 0, remaining: 0, percent: 0 };
+const user = { id: 'user-1', name: 'Sample user', avatar: null, balance: 1_250, welcome: 0, debt: 0, plan: plan as never, reeCount: 3, unreadNotices: 0, activities: { visible: true, dot: false } };
+type Frame = Parameters<typeof SiteFrame>[0];
+const render = (locale: 'zh' | 'en', children: ReturnType<typeof createElement>) => renderToStaticMarkup(createElement(I18nProvider, { locale, t: messages(locale), children }));
+const signedIn = (locale: 'zh' | 'en', over: Partial<NonNullable<Frame['user']>> = {}, children: Frame['children'] = null) => render(locale, createElement(SiteFrame, { user: { ...user, ...over }, children }));
+const links = (html: string) => [...html.matchAll(/href="([^"]*)"/g)].map((match) => match[1]!);
+const languages = (html: string) => html.match(/class="site-language"/g) ?? [];
+
+afterEach(() => {
+  pathname = '/settings';
+  search = '';
+});
+
+describe('signed in', () => {
+  it('leads to every place the sidebar did, the post window, the balance and signing out', () => {
+    const html = signedIn('zh');
+    expect(links(html)).toEqual(
+      expect.arrayContaining(['/zh', '/zh/explore', '/rees', '/notifications', '/me/posts?tab=all', '/saved', '/activities', '/settings?tab=account', '/settings?tab=balance', '/settings?compose=public', '/zh/about', '/zh/pricing', '/zh/legal/privacy', '/zh/legal/terms']),
+    );
+    expect(html).toMatch(/<form (?=[^>]*action="\/api\/auth\/logout")(?=[^>]*method="post")/);
+    expect(html).not.toContain('/videos');
+    /* Nothing that is not built yet. */
+    expect(html).not.toContain('/bounties');
+    expect(html).not.toContain('待你确认');
+  });
+
+  it('says the unread notices, and the balance with what is owed and left of the Plan, in words', () => {
+    expect(signedIn('zh', { unreadNotices: 120 })).toMatch(/aria-label="通知，120 条未读"[\s\S]*?>99\+</);
+    const html = signedIn('en', { welcome: 1_000, debt: 40, plan: { ...plan, active: true, warn: true, used: 950, allowance: 1_000, remaining: 50, percent: 95 } as never });
+    expect(html).toMatch(/aria-label="[^"]*1,250 credits available, incl\. 1,000 bonus; Plan used 950 of 1,000 this cycle, 50 left[^"]*40 credits owed[^"]*"[^>]*site-balance is-low/);
+    expect(html).toContain('width:95%');
+  });
+
+  it('has the post window; a visitor does not', () => {
+    expect(signedIn('en')).toContain('<dialog');
+    expect(render('en', createElement(VisitorShell, { children: null }))).not.toContain('<dialog');
+  });
+});
+
+describe('a visitor', () => {
+  it('leads to Rees, 价格, 关于 and signing in, which comes back to this page', () => {
+    pathname = '/en/r/some-ree';
+    const html = render('en', createElement(VisitorShell, { children: null }));
+    expect(links(html)).toEqual(expect.arrayContaining(['/en', '/en/explore', '/en/pricing', '/en/about', '/en/legal/privacy', '/en/legal/terms', '/login?returnTo=%2Fen%2Fr%2Fsome-ree']));
+    expect(html).not.toContain('/api/auth/logout');
+    expect(html).not.toContain('href="/rees"');
+  });
+});
+
+describe('登录 in a visitor’s phone menu', () => {
+  it('comes back to this page in its language, query and all, and is a menu item search engines do not follow', () => {
+    pathname = '/en/c/travel';
+    search = 'sort=new&q=tide tables';
+    const html = render('en', createElement(VisitorShell, { children: null }));
+    const link = /<a [^>]*site-menu-login[^>]*>/.exec(html)![0];
+    expect(link).toContain(`href="/login?returnTo=${encodeURIComponent('/en/c/travel?sort=new&q=tide+tables')}"`);
+    expect(link).toContain('rel="nofollow"');
+    expect(link).toContain('role="menuitem"');
+    expect(html.slice(html.indexOf(link))).toMatch(/^<a [^>]*><svg[\s\S]*?<span>Log in<\/span>/);
+    /* The same place as the header's two. */
+    expect(links(html).filter((href) => href.startsWith('/login'))).toHaveLength(3);
+    expect(new Set(links(html).filter((href) => href.startsWith('/login'))).size).toBe(1);
+  });
+});
+
+describe('the language', () => {
+  it('is once, in the header, around either kind of old page', () => {
+    for (const page of [createElement(Topbar, { crumbs: [{ label: 'x' }] }), createElement(FeedColumns, { title: 'x', children: null })]) {
+      expect(languages(signedIn('zh', {}, page))).toHaveLength(1);
+      expect(languages(render('en', createElement(VisitorShell, { children: page })))).toHaveLength(1);
+      expect(render('zh', page)).not.toContain('site-');
+    }
+    expect(signedIn('en')).toContain('aria-label="Interface language: English"');
+  });
+
+  it('on a language URL is a link to the same page in the other one, in the HTML while the menu is closed', () => {
+    pathname = '/en/r/some-ree';
+    const html = render('en', createElement(VisitorShell, { children: null }));
+    expect(html).toMatch(/role="menu"[^>]*hidden/);
+    expect(html).toMatch(/<a role="menuitemradio"[^>]*href="\/zh\/r\/some-ree" hrefLang="zh" data-locale-switch=""/);
+    expect(html).not.toContain('href="/en/r/some-ree"');
+  });
+});
+
+describe('the current place', () => {
+  it('is marked whatever language the address is in', () => {
+    expect(['/en/explore', '/zh/r/x', '/rees/1/settings', '/workspace/answers', '/en/pricing', '/about', '/en', '/settings'].map(currentPlace)).toEqual(['rees', 'rees', 'mine', 'mine', 'pricing', 'about', null, null]);
+    pathname = '/zh/explore';
+    expect(signedIn('zh')).toMatch(/aria-current="page" class="workspace-link site-place" href="\/zh\/explore"/);
+  });
+});

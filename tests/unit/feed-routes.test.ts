@@ -19,6 +19,7 @@ const { DEFAULT_RETURN_TO, safeReturnTo } = await import('@/lib/domain/auth');
 });
 
 const home = await import('@/app/(product)/page');
+const feed = await import('@/app/(product)/posts-feed/page');
 const rees = await import('@/app/(product)/(discover)/explore/page');
 const about = await import('@/app/(product)/(site)/about/page');
 const chats = await import('@/app/(product)/(workspace)/chats/page');
@@ -32,7 +33,7 @@ const { DEFAULT_RETURN_TO, safeReturnTo } = await import('@/lib/domain/auth');
 
 describe('the front page and 了解 RE0', () => {
   it('keeps / as the front page: its title, description and canonical', async () => {
-    const meta = await home.generateMetadata({ searchParams: Promise.resolve({}) });
+    const meta = await home.generateMetadata();
     const t = messages('zh');
     expect(meta.title).toEqual({ absolute: `${t.site.home.title} · RE0` });
     expect(meta.description).toBe(t.site.seo.description);
@@ -41,7 +42,7 @@ describe('the front page and 了解 RE0', () => {
   });
 
   it('keeps a post search on / out of search results, under the front page\'s canonical (v6)', async () => {
-    const meta = await home.generateMetadata({ searchParams: Promise.resolve({ q: 'refund' }) });
+    const meta = await feed.generateMetadata({ searchParams: Promise.resolve({ q: 'refund' }) });
     expect(String(meta.alternates?.canonical)).toMatch(/\/zh$/);
     expect(meta.robots).toMatchObject({ index: false });
   });

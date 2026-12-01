@@ -41,11 +41,6 @@ export class VideoError extends Error {
   }
 }
 
-/** The home page still asks for its cards' videos; there are none to show. Goes when it stops asking. */
-export async function introsFor(_reeIds: readonly string[]): Promise<Map<string, null>> {
-  return new Map();
-}
-
 async function videoOf(executor: Executor, reeId: string, lock = false): Promise<VideoRow | null> {
   const query = executor.select().from(schema.reeVideo).where(eq(schema.reeVideo.reeId, reeId));
   const [row] = await (lock ? query.for('update') : query);

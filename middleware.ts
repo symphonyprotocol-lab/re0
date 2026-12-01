@@ -3,6 +3,7 @@ import { ADMIN_SESSION_COOKIE, LOCALE_COOKIE, PATH_HEADER, SESSION_COOKIE } from
 import { adminLoginHref } from '@/lib/http/admin-next';
 import { WORKSPACE_PATHS } from '@/lib/http/private-paths';
 import { contentSecurityPolicy, createNonce, policyHeaderName } from '@/lib/http/csp';
+import { POSTS_FEED_ROUTE, postsViewOf } from '@/lib/domain/posts-view';
 import { localeFromRequest } from '@/i18n/locale';
 import { isLocalizedPath, LOCALE_HEADER, localePath, SEARCH_DEFAULT_LOCALE, splitLocale } from '@/i18n/paths';
 
@@ -44,6 +45,7 @@ export const SITEMAP_INDEX_ROUTE = '/sitemap-index.xml';
 export function middleware(request: NextRequest): NextResponse {
   if (request.nextUrl.pathname === '/sitemap.xml') return NextResponse.rewrite(new URL(SITEMAP_INDEX_ROUTE, request.url));
   const search = request.nextUrl.search;
+  if (request.nextUrl.pathname === POSTS_FEED_ROUTE) return NextResponse.redirect(new URL(`/${search}`, request.url));
   const localized = splitLocale(request.nextUrl.pathname);
   if (localized && !isLocalizedPath(localized.path)) return NextResponse.redirect(new URL(localized.path + search, request.url));
   const path = localized?.path ?? request.nextUrl.pathname;
@@ -55,6 +57,10 @@ export function middleware(request: NextRequest): NextResponse {
     response.headers.set('Vary', 'Cookie, Accept-Language');
     if (unspoken) response.headers.set('Cache-Control', 'private, no-store');
     return response;
+  }
+  /* An old link to Explore's posts: the feed, which `/` alone no longer is. Until Explore has its 帖子 tab. */
+  if (localized && path === '/explore' && request.nextUrl.searchParams.get('tab') === 'posts' && !request.nextUrl.searchParams.get('q')?.trim()) {
+    return NextResponse.redirect(new URL(`${localePath(localized.locale, '/')}?tab=for_you`, request.url));
   }
   const headers = new Headers(request.headers);
   /* Only the URL says which language a page is in; a client cannot send it. */
@@ -78,7 +84,9 @@ export function middleware(request: NextRequest): NextResponse {
   headers.delete('content-security-policy');
   headers.delete('content-security-policy-report-only');
   headers.set(name, policy);
-  const response = localized ? NextResponse.rewrite(new URL(path + search, request.url), { request: { headers } }) : NextResponse.next({ request: { headers } });
+  /* `/?tab=…` and `/?q=…` are the posts feed, a page of its own behind the same address. */
+  const page = path === '/' && postsViewOf(request.nextUrl.searchParams) ? POSTS_FEED_ROUTE : path;
+  const response = localized ? NextResponse.rewrite(new URL(page + search, request.url), { request: { headers } }) : NextResponse.next({ request: { headers } });
   response.headers.set(name, policy);
   return response;
 }

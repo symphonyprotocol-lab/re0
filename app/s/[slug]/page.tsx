@@ -313,6 +313,7 @@ export default async function SharePage({ params }: Props) {
                 )}
                 <div className="share-ask-box min-w-0">
                   <ReeAsk
+                    owner={user?.id ?? null}
                     ree={{ id: ree.id, slug: ree.slug, name: ree.name }}
                     option={askOption(ree, own)}
                     takesPosts={ree.takesPosts}
