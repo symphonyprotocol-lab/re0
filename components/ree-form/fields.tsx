@@ -43,18 +43,32 @@ export function Counter({ text, max }: { text: string; max: number }) {
   return <>{fill(t.reeSetup.fields.counter, { count: formatNumber(charLength(text), locale), max: formatNumber(max, locale) })}</>;
 }
 
-export function NameFields({ value, onChange }: Props) {
+export function NameFields(props: Props) {
+  return (
+    <>
+      <NameField {...props} />
+      <DescriptionField {...props} />
+    </>
+  );
+}
+
+export function NameField({ value, onChange }: Props) {
   const { t } = useI18n();
   const f = t.reeSetup.fields;
   return (
-    <>
-      <Field id="ree-name" label={f.name} note={<Counter text={value.name} max={REE_LIMITS.name} />}>
-        <Input id="ree-name" name="name" required autoComplete="off" maxLength={REE_LIMITS.name} value={value.name} placeholder={f.namePlaceholder} onChange={(event) => onChange({ name: event.target.value })} />
-      </Field>
-      <Field id="ree-description" label={f.description} note={<Counter text={value.description} max={REE_LIMITS.description} />}>
-        <Textarea id="ree-description" name="description" rows={3} maxLength={REE_LIMITS.description} value={value.description} placeholder={f.descriptionPlaceholder} onChange={(event) => onChange({ description: event.target.value })} />
-      </Field>
-    </>
+    <Field id="ree-name" label={f.name} note={<Counter text={value.name} max={REE_LIMITS.name} />}>
+      <Input id="ree-name" name="name" required autoComplete="off" maxLength={REE_LIMITS.name} value={value.name} placeholder={f.namePlaceholder} onChange={(event) => onChange({ name: event.target.value })} />
+    </Field>
+  );
+}
+
+export function DescriptionField({ value, onChange }: Props) {
+  const { t } = useI18n();
+  const f = t.reeSetup.fields;
+  return (
+    <Field id="ree-description" label={f.description} note={<Counter text={value.description} max={REE_LIMITS.description} />}>
+      <Textarea id="ree-description" name="description" rows={3} maxLength={REE_LIMITS.description} value={value.description} placeholder={f.descriptionPlaceholder} onChange={(event) => onChange({ description: event.target.value })} />
+    </Field>
   );
 }
 
@@ -74,8 +88,50 @@ export function ColorField({ value, onChange, id }: Props & { id: string }) {
   );
 }
 
-/** The main category and up to three tags: suggested ones or the owner's own. */
-export function CategoryFields({ value, onChange }: Props) {
+export function CategoryFields(props: Props) {
+  return (
+    <>
+      <CategoryField {...props} />
+      <TagsField {...props} />
+    </>
+  );
+}
+
+export function CategoryField({ value, onChange }: Props) {
+  const { t } = useI18n();
+  const f = t.reeSetup.fields;
+  return (
+    <div className="ui-field">
+      <span className="ui-field-label" id="ree-category-label">
+        {f.category}
+      </span>
+      <Select
+        className="rform-select"
+        name="category"
+        required
+        aria-labelledby="ree-category-label"
+        aria-describedby="ree-category-hint"
+        value={value.category}
+        onChange={(event) => onChange({ category: event.target.value as ReeCategory })}
+      >
+        <option value="" disabled>
+          {f.categoryPlaceholder}
+        </option>
+        {REE_CATEGORIES.map((id) => (
+          <option key={id} value={id}>
+            {t.common.categories[id]}
+          </option>
+        ))}
+      </Select>
+      <p id="ree-category-hint" className="ui-field-hint">
+        {f.categoryHint}
+      </p>
+    </div>
+  );
+}
+
+/** Up to three tags: suggested ones for the category, or the owner's own. */
+export function TagsField({ value, onChange }: Props) {
   const { t, locale } = useI18n();
   const f = t.reeSetup.fields;
   const { category, tags } = value;
@@ -83,6 +139,12 @@ export function CategoryFields({ value, onChange }: Props) {
   const [error, setError] = useState('');
   /* An empty list of suggestions is explained only once the category or the search has changed. */
   const [touched, setTouched] = useState(false);
+  const [seen, setSeen] = useState(category);
+  if (seen !== category) {
+    setSeen(category);
+    setTouched(true);
+    setError('');
+  }
   const full = tags.length >= REE_LIMITS.tags;
   const has = (tag: string) => tags.some((existing) => existing.toLocaleLowerCase() === tag.toLocaleLowerCase());
 
@@ -102,111 +164,93 @@ export function CategoryFields({ value, onChange }: Props) {
   const suggestions = [...new Set(pool)].filter((tag) => (!query || tag.toLocaleLowerCase().includes(query)) && !has(tag)).slice(0, 8);
 
   return (
-    <>
-      <div className="ui-field">
-        <span className="ui-field-label" id="ree-category-label">
-          {f.category}
-        </span>
-        <Select
-          className="rform-select"
-          name="category"
-          required
-          aria-labelledby="ree-category-label"
-          aria-describedby="ree-category-hint"
-          value={category}
+    <Field id="ree-tags" label={f.tags} note={fill(f.counter, { count: tags.length, max: REE_LIMITS.tags })} hint={f.tagsHint} error={error || undefined}>
+      {tags.length > 0 && (
+        <ul className="rform-tags">
+          {tags.map((tag) => (
+            <li key={tag}>
+              <button
+                type="button"
+                className="ui-chip"
+                aria-label={fill(f.tagRemove, { tag })}
+                onClick={() => {
+                  setError('');
+                  onChange({ tags: tags.filter((existing) => existing !== tag) });
+                }}
+              >
+                <span>{tag}</span>
+                <Icon name="close" className="" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="rform-row">
+        <Input
+          id="ree-tags"
+          type="search"
+          autoComplete="off"
+          placeholder={f.tagInput}
+          maxLength={100}
+          value={input}
+          aria-describedby={fieldNote('ree-tags')}
+          aria-invalid={Boolean(error)}
           onChange={(event) => {
-            setError('');
             setTouched(true);
-            onChange({ category: event.target.value as ReeCategory });
+            setInput(event.target.value);
           }}
-        >
-          <option value="" disabled>
-            {f.categoryPlaceholder}
-          </option>
-          {REE_CATEGORIES.map((id) => (
-            <option key={id} value={id}>
-              {t.common.categories[id]}
-            </option>
-          ))}
-        </Select>
-        <p id="ree-category-hint" className="ui-field-hint">
-          {f.categoryHint}
-        </p>
+          onKeyDown={(event) => {
+            /* Enter adds the tag and never saves the form; the Enter that ends an input method's word does neither. */
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            if (isEnterKey(event)) add(input);
+          }}
+        />
+        <Button disabled={!query || full} onClick={() => add(input)}>
+          {f.tagAdd}
+        </Button>
       </div>
-      <Field id="ree-tags" label={f.tags} note={fill(f.counter, { count: tags.length, max: REE_LIMITS.tags })} hint={f.tagsHint} error={error || undefined}>
-        {tags.length > 0 && (
-          <ul className="rform-tags">
-            {tags.map((tag) => (
-              <li key={tag}>
-                <button
-                  type="button"
-                  className="ui-chip"
-                  aria-label={fill(f.tagRemove, { tag })}
-                  onClick={() => {
-                    setError('');
-                    onChange({ tags: tags.filter((existing) => existing !== tag) });
-                  }}
-                >
-                  <span>{tag}</span>
-                  <Icon name="close" className="" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="rform-row">
-          <Input
-            id="ree-tags"
-            type="search"
-            autoComplete="off"
-            placeholder={f.tagInput}
-            maxLength={100}
-            value={input}
-            aria-describedby={fieldNote('ree-tags')}
-            aria-invalid={Boolean(error)}
-            onChange={(event) => {
-              setTouched(true);
-              setInput(event.target.value);
-            }}
-            onKeyDown={(event) => {
-              /* Enter adds the tag and never saves the form; the Enter that ends an input method's word does neither. */
-              if (event.key !== 'Enter') return;
-              event.preventDefault();
-              if (isEnterKey(event)) add(input);
-            }}
-          />
-          <Button disabled={!query || full} onClick={() => add(input)}>
-            {f.tagAdd}
-          </Button>
-        </div>
-        <div className="rform-tags">
-          {suggestions.map((tag) => (
-            <button key={tag} type="button" className="ui-chip" disabled={full} onClick={() => add(tag)}>
-              <Icon name="plus" className="" />
-              <span>{tag}</span>
-            </button>
-          ))}
-          {!suggestions.length && touched && <p className="ui-small">{query ? f.tagNoMatch : f.tagNoCategory}</p>}
-        </div>
-      </Field>
-    </>
+      <div className="rform-tags">
+        {suggestions.map((tag) => (
+          <button key={tag} type="button" className="ui-chip" disabled={full} onClick={() => add(tag)}>
+            <Icon name="plus" className="" />
+            <span>{tag}</span>
+          </button>
+        ))}
+        {!suggestions.length && touched && <p className="ui-small">{query ? f.tagNoMatch : f.tagNoCategory}</p>}
+      </div>
+    </Field>
   );
 }
 
 /** How it answers, and the questions its page suggests. */
-export function AnswerFields({ value, onChange, children }: Props & { children?: ReactNode }) {
+export function AnswerFields({ children, ...props }: Props & { children?: ReactNode }) {
+  return (
+    <>
+      <PromptField {...props} />
+      <SamplesField {...props} />
+      {children}
+    </>
+  );
+}
+
+export function PromptField({ value, onChange }: Props) {
   const { t } = useI18n();
   const f = t.reeSetup.fields;
   return (
-    <>
-      <Field id="ree-prompt" label={f.prompt} note={<Counter text={value.systemPrompt} max={REE_LIMITS.systemPrompt} />} hint={f.promptHint}>
-        <Textarea id="ree-prompt" name="prompt" rows={5} maxLength={REE_LIMITS.systemPrompt} value={value.systemPrompt} placeholder={f.promptPlaceholder} aria-describedby={fieldNote('ree-prompt')} onChange={(event) => onChange({ systemPrompt: event.target.value })} />
-      </Field>
-      <Field id="ree-samples" label={f.samples} hint={f.samplesHint}>
-        <Textarea id="ree-samples" name="samples" rows={4} value={value.sampleQuestions} placeholder={f.samplesPlaceholder} aria-describedby={fieldNote('ree-samples')} onChange={(event) => onChange({ sampleQuestions: event.target.value })} />
-      </Field>
-      {children}
-    </>
+    <Field id="ree-prompt" label={f.prompt} note={<Counter text={value.systemPrompt} max={REE_LIMITS.systemPrompt} />} hint={f.promptHint}>
+      <Textarea id="ree-prompt" name="prompt" rows={5} maxLength={REE_LIMITS.systemPrompt} value={value.systemPrompt} placeholder={f.promptPlaceholder} aria-describedby={fieldNote('ree-prompt')} onChange={(event) => onChange({ systemPrompt: event.target.value })} />
+    </Field>
+  );
+}
+
+export function SamplesField({ value, onChange, hint }: Props & { hint?: ReactNode }) {
+  const { t } = useI18n();
+  const f = t.reeSetup.fields;
+  return (
+    <Field id="ree-samples" label={f.samples} hint={hint ?? f.samplesHint}>
+      <Textarea id="ree-samples" name="samples" rows={4} value={value.sampleQuestions} placeholder={f.samplesPlaceholder} aria-describedby={fieldNote('ree-samples')} onChange={(event) => onChange({ sampleQuestions: event.target.value })} />
+    </Field>
   );
 }
 

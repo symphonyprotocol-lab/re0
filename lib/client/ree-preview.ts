@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { onSignOut } from '@/lib/client/sign-out';
 import type { PublicRee } from '@/lib/services/public-rees';
 
 type PreviewFields = Pick<PublicRee, 'name' | 'description' | 'avatarBlob' | 'color' | 'category' | 'tags' | 'sampleQuestions'> & {
@@ -45,24 +46,9 @@ export function forgetReePreviews(): void {
   kept.clear();
 }
 
-let listening = false;
-/* Signing out is a form post that leaves the page, which a browser may keep for its back button, memory and all. */
-function listenForSignOut(): void {
-  if (listening || typeof document === 'undefined') return;
-  listening = true;
-  document.addEventListener(
-    'submit',
-    (event) => {
-      const form = event.target as HTMLFormElement;
-      if (form.getAttribute?.('action') === '/api/auth/logout') forgetReePreviews();
-    },
-    true,
-  );
-}
-
 /** Keeps what the preview shows and answers its address. It replaces this Ree's last one; a preview already open keeps what it read. */
 export function reePreviewHref(ree: ReeIdentity, fields: PreviewFields, cover: Cover, now = Date.now()): string {
-  listenForSignOut();
+  onSignOut(forgetReePreviews);
   forgetOthers(ree.ownerId);
   for (const [id, draft] of previews) if (same(draft.ree, ree)) previews.delete(id);
   const id = crypto.randomUUID();
@@ -94,7 +80,7 @@ export function openPreviewDraft(draftId: string, ree: ReeIdentity, now = Date.n
 }
 
 export function keepSettingsDraft<T>(ree: ReeIdentity, draft: T): void {
-  listenForSignOut();
+  onSignOut(forgetReePreviews);
   forgetOthers(ree.ownerId);
   kept.delete(ree.id);
   kept.set(ree.id, { ree: { id: ree.id, ownerId: ree.ownerId }, draft });
