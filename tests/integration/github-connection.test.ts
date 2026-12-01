@@ -200,7 +200,7 @@ describe.skipIf(!TEST_DATABASE_URL)('GitHub connections', () => {
     const name = uniqueName('ghconn');
     const { userId } = await app.auth.createSession({ provider: 'github', subject: name, handle: name, email: `${name}@example.test`, displayName: 'G', avatarUrl: null }, 'en', '/');
     users.push(userId);
-    if (connected) await app.connections.saveGithubConnection(userId, { accessToken: TOKEN, login: 'made-up', scope: 'repo' });
+    if (connected) expect(await refusal(app.connections.saveGithubConnection(userId, { accessToken: TOKEN, login: 'made-up', scope: 'repo' }))).toBe('accepted');
     await app.rees.saveDraft(userId, { ...newReeDraft(), name: 'Sources', category: 'technology', step: 4, reached: 4 });
     const { ree } = await app.rees.createReeFromDraft(userId);
     return { userId, reeId: ree.id };
@@ -211,7 +211,7 @@ describe.skipIf(!TEST_DATABASE_URL)('GitHub connections', () => {
     const sealed = await sealedToken(userId);
     const damaged = damage(sealed);
     expect(damaged === sealed).toBe(false);
-    await db().update(schema.githubConnection).set({ encryptedToken: damaged }).where(eq(schema.githubConnection.userId, userId));
+    expect(await refusal(db().update(schema.githubConnection).set({ encryptedToken: damaged }).where(eq(schema.githubConnection.userId, userId)))).toBe('accepted');
   }
 
   const NOT_CONNECTED = { status: 422, body: expect.objectContaining({ error: 'github_not_connected' }) as unknown };
@@ -323,7 +323,7 @@ describe.skipIf(!TEST_DATABASE_URL)('GitHub connections', () => {
       expect(values.some((value) => output.includes(value))).toBe(false);
       expect(/decrypt|encrypt|cipher|credential|secret|sealed|ADMIN_SECRET_KEY|OperationError/i.test(output)).toBe(false);
       /* The three refused imports were recorded, so the check above had something to read. */
-      expect(printed.filter((line) => line.includes('code=github_not_connected'))).toHaveLength(3);
+      expect(printed.filter((line) => line.includes('code=github_not_connected')).length).toBe(3);
 
       /* Undamaged, it opens again as it was. */
       const again = await startApp({ main: FIRST }, mode);
@@ -413,7 +413,7 @@ describe.skipIf(!TEST_DATABASE_URL)('GitHub connections', () => {
     }, 30_000);
   });
 
-  it('asked nothing outside the fake GitHub', () => {
+  it('asked GitHub only at its API and file hosts', () => {
     expect(web.requests.length).toBeGreaterThan(0);
     expect([...new Set(web.requests.map((url) => new URL(url).host))].sort()).toEqual(['api.github.com', 'raw.githubusercontent.com']);
   });
