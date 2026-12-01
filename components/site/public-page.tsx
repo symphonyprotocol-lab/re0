@@ -25,14 +25,14 @@ export function PublicPage({ children }: { children: ReactNode }) {
   );
 }
 
-/** What the frame's footer does not say: the copyright, that Paddle is the merchant of record, and the console's sign-in. */
+/** What the frame's footer, right after it, does not say: the copyright, that Paddle is the merchant of record, and the console's sign-in. */
 function SmallPrint() {
   const { t } = useI18n();
   const f = t.site.footer;
   return (
     <div className="pub-print">
       <span>
-        {t.publicPages.rights} {f.care}
+        © 2026 RE0. {f.care}
       </span>
       <span>{f.paddle}</span>
       <Link href="/admin/login">{f.admin}</Link>

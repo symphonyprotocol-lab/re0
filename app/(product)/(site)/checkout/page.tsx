@@ -101,7 +101,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
               </>
             )}
           </section>
-          <Note icon="shield">{t.publicPages.checkout.paddleNote}</Note>
+          <Note icon="shield">{c.paddleNote}</Note>
         </div>
         <CheckoutPanel
           price={previous?.price ?? prices[kind]}

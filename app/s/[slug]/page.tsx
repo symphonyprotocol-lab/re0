@@ -288,7 +288,7 @@ export default async function SharePage({ params }: Props) {
             {side === 'cover' && (
               <div className="share-hero-cover">
                 {/* eslint-disable-next-line @next/next/no-img-element -- served by /media with its own checks, as above */}
-                {cover ? <img src={cover} alt="" className="aspect-video w-full object-cover" /> : <DefaultCover name={ree.name} color={ree.color} />}
+                {cover ? <img src={cover} alt="" className="aspect-video w-full object-cover" /> : <DefaultCover id={ree.id} name={ree.name} color={ree.color} />}
               </div>
             )}
           </div>
