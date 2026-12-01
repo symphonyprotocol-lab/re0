@@ -10,7 +10,10 @@
 | 首页 `/` | 新 |
 | 发帖窗口 `?compose=…`（任何页面都能打开） | 新，用共用提问框 |
 | 帖子流 `/?tab=…`、帖子搜索 `/?q=…`、频道列表 `/?tab=channels` | 旧样式，等 Explore 的「帖子」标签 |
-| 其他用户页面，包括 `/login` 和 `/s/[slug]` | 旧样式；前者在新框架里，后两个有自己的框架 |
+| `/login` | 新，有自己的顶栏（`components/site/bare-top.tsx`） |
+| `/pricing`、`/about`、`/checkout`、`/legal/*`、全站找不到页面，以及 `(site)` 的加载状态 | 新，共用 `components/site/public-page.tsx` |
+| `/s/[slug]` 和它的找不到页面 | 旧样式，有自己的框架 |
+| 其他用户页面 | 旧样式，在新框架里 |
 | 管理后台 | 这次不改 |
 
 换完一页就更新这张表。
