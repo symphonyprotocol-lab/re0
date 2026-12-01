@@ -355,6 +355,17 @@ function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
   }
 }
 
+/**
+ * Not `with (force)`: that also ends the server's own processes in the
+ * database, such as autovacuum, which re0_test may not do, so the drop
+ * fails. A plain drop has the server stop autovacuum, and waits up to 5 s
+ * for the rest. What the tests left connected is re0_test's, and ended first.
+ */
+async function dropDatabase(name: string): Promise<void> {
+  await asRole(`select pg_terminate_backend(pid) from pg_stat_activity where datname = '${name}' and usesysid = current_user::regrole and pid <> pg_backend_pid()`);
+  await asRole(`drop database "${name}"`);
+}
+
 async function cleanUp(lock: Lock, before: readonly OwnedDatabase[], run: string): Promise<boolean> {
   let clean = true;
   try {
@@ -365,7 +376,7 @@ async function cleanUp(lock: Lock, before: readonly OwnedDatabase[], run: string
         /* Without the lock another run may have started: only this run's own name is certain to be ours. */
         if (entry.name !== run && !(await lock.held())) throw new Error('the lock was lost, so it may be another run\'s');
         const still = await asRole(`select 1 from pg_database where oid = ${Number(entry.oid)} and datname = '${entry.name}' and datdba = current_user::regrole`);
-        if (still.length > 0) await asRole(`drop database "${entry.name}" with (force)`);
+        if (still.length > 0) await dropDatabase(entry.name);
       } catch (error) {
         clean = false;
         say(`did not drop ${entry.name}: ${error instanceof Error ? error.message : 'unknown'}`);

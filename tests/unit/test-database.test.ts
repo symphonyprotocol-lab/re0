@@ -145,7 +145,7 @@ else {
         expect(call.input).toMatch(/^do \$\$ begin\n {2}create role re0_test login createdb nosuperuser nocreaterole noreplication nobypassrls/);
       }
     }
-    const dropped = calls.flatMap((call) => /^drop database "(.+)" with \(force\)$/.exec(call.input)?.[1] ?? []);
+    const dropped = calls.flatMap((call) => /^drop database "(.+)"$/.exec(call.input)?.[1] ?? []);
     return { ...result, calls, dropped, run: /create database "(\w+)" template template0/.exec(calls.map((call) => call.input).join('\n'))?.[1] };
   }
 
