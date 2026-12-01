@@ -7,6 +7,7 @@ import { KnowledgeStep } from '@/components/ree-create/knowledge-step';
 import { changedFields, mainFormOf, saveRee, type MainForm, type SaveAnswer } from '@/components/ree-create/save';
 import { AvatarField } from '@/components/ree-form/avatar-field';
 import { CoverField, useCoverSrc } from '@/components/ree-form/cover-field';
+import { CoverImage } from '@/components/ree-form/cover-image';
 import { AnswerFields, CategoryFields, ColorField, FeeField, NameFields, VisibilityField } from '@/components/ree-form/fields';
 import { DefaultCover } from '@/components/rees/default-cover';
 import { useNavigationRouter } from '@/components/shell/navigation-provider';
@@ -247,12 +248,9 @@ export function NewReeSteps({ ree, step }: { ree: Ree; step: Step }) {
         <aside className="rform-side rnew-side" aria-label={s.overview}>
           <Card>
             <div className="rform-cover">
-              {coverSrc ? (
-                // eslint-disable-next-line @next/next/no-img-element -- /media, or a local file not uploaded yet
-                <img src={coverSrc} alt="" />
-              ) : (
+              <CoverImage src={coverSrc}>
                 <DefaultCover name={form.name} color={form.color} />
-              )}
+              </CoverImage>
             </div>
             <h2 className="ui-h3">{form.name.trim() || ree.name}</h2>
             {form.category && <Badge>{t.common.categories[form.category]}</Badge>}
