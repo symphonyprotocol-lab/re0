@@ -54,7 +54,7 @@ export function ReeCover({ ree }: { ree: Pick<ReeCardData, 'id' | 'name' | 'colo
     // eslint-disable-next-line @next/next/no-img-element -- /media serves it at its own size
     <img src={`/media/${ree.coverBlob}`} alt="" loading="lazy" decoding="async" className="rcard-img" />
   ) : (
-    <DefaultCover name={ree.name} color={ree.color} />
+    <DefaultCover id={ree.id} name={ree.name} color={ree.color} />
   );
 }
 

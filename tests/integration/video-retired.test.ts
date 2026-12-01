@@ -13,6 +13,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { eq } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
 import { SESSION_COOKIE } from '@/lib/http/cookies';
+import { avatarColor, reeInitials } from '@/lib/domain/ree-mark';
 
 const request = vi.hoisted(() => ({ token: '' }));
 vi.mock('next/headers', () => ({
@@ -188,8 +189,9 @@ suite('a Ree that had a video', () => {
     for (const item of (await explore({ q: '', category: null, sort: 'active' }, { cursor: null, size: 24 })).items) expect(item).not.toHaveProperty('video');
     const html = renderToStaticMarkup(createElement(ReeCover, { ree: card! }));
     expect(html).toContain('class="default-cover');
-    expect(html).toContain('--cover:#9ccfa9');
-    expect(html).toContain('RH');
+    expect(html).toContain(`--cover:var(--color-re-${avatarColor(card!)})`);
+    expect(html).toContain(`>${reeInitials(card!.name)}</span>`);
+    expect([avatarColor(card!), reeInitials(card!.name)]).toEqual(['c1', 'RH']);
     const uploaded = renderToStaticMarkup(createElement(ReeCover, { ree: { ...card!, coverBlob: 'ree-covers/a/b.png' } }));
     expect(uploaded).toContain('src="/media/ree-covers/a/b.png"');
     expect(uploaded).not.toContain('default-cover');
