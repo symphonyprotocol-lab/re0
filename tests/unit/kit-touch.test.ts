@@ -7,6 +7,17 @@ const css = readFileSync(join(__dirname, '../../components/ui/kit/kit.css'), 'ut
 const touch = css.slice(css.indexOf('@media (pointer: coarse) {'));
 const px = (text: string, rule: RegExp) => Number(rule.exec(text)?.[1]);
 
+/** A page's own look for a select may not take away the ring that shows its focus. */
+describe('a select with a look of its own', () => {
+  it('still shows its focus', () => {
+    const form = readFileSync(join(__dirname, '../../components/ree-form/ree-form.css'), 'utf8');
+    const plain = form.indexOf('.rform-select.ui-select {');
+    const focus = form.search(/\.rform-select\.ui-select:focus-within \{ box-shadow: 0 0 0 3px/);
+    expect(form.slice(plain, form.indexOf('}', plain))).toContain('box-shadow: none');
+    expect(focus).toBeGreaterThan(plain);
+  });
+});
+
 describe('the kit under a finger', () => {
   it('lets both sizes of icon button be pressed over a 44px square', () => {
     const size = px(css, /\n\.ui-icon-btn \{[^}]*?\n\s*width: (\d+)px;/);
