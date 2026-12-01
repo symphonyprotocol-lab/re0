@@ -6,6 +6,7 @@
 import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
 import { movedPostsPath, POSTS_TABS, postsHref, postsView } from '@/lib/domain/posts-view';
+import { LOCALE_COOKIE } from '@/lib/http/cookies';
 import { middleware } from '@/middleware';
 
 const HOST = 'https://re0.test';
@@ -47,16 +48,39 @@ describe('the feed’s old addresses', () => {
     expect(follow('/en?q=tea&compose=private&rees=a%2Cb').at).toBe('/en/explore?posts=latest&q=tea&compose=private&rees=a%2Cb');
   });
 
-  it('take the reader’s language first when they have none', () => {
-    expect(follow('/?tab=latest')).toMatchObject({ at: '/en/explore?posts=latest', steps: 2 });
-    expect(follow('/explore?tab=unanswered', { 'accept-language': 'zh-CN' })).toMatchObject({ at: '/zh/explore?posts=unanswered', steps: 2 });
-    expect(follow('/?q=tea', {})).toMatchObject({ at: '/en/explore?posts=latest&q=tea', steps: 2 });
+  it('search with one, trimmed and cut as the page cuts it; given twice or blank, it is 为你推荐', () => {
+    for (const locale of ['zh', 'en']) {
+      for (const at of [`/${locale}/explore?tab=posts`, `/${locale}/explore?tab=posts&tab=x`]) {
+        for (const blank of ['', '&q=', '&q=+%20', '&q=&q=tea']) expect(follow(at + blank), at + blank).toMatchObject({ at: `/${locale}/explore?posts=for_you`, steps: 1 });
+      }
+      expect(follow(`/${locale}/explore?tab=posts&q=a&q=b`).at).toBe(`/${locale}/explore?posts=for_you`);
+      expect(follow(`/${locale}/explore?utm_source=x&tab=posts&q=+tea+&compose=public&rees=a,b&ref=y`).at).toBe(`/${locale}/explore?posts=latest&q=tea&utm_source=x&compose=public&rees=a%2Cb&ref=y`);
+      expect(follow(`/${locale}/explore?tab=posts&q=${'x'.repeat(300)}`).at).toBe(`/${locale}/explore?posts=latest&q=${'x'.repeat(200)}`);
+      expect(follow(`/${locale}/explore?tab=posts&q=${'x'.repeat(199)}${encodeURIComponent('😀')}`).at).toBe(`/${locale}/explore?posts=latest&q=${'x'.repeat(199)}`);
+    }
+    /* Two different tabs and a search: a Ree search, as it was. */
+    expect(follow('/en/explore?tab=posts&tab=x&q=tea')).toMatchObject({ at: '/en/explore?tab=posts&tab=x&q=tea', steps: 0 });
   });
 
-  it('are not stored by the browser', () => {
-    const response = middleware(new NextRequest(`${HOST}/en?tab=latest`));
-    expect(response.status).toBe(308);
-    expect(response.headers.get('cache-control')).toBe('private, no-store');
+  it('take the reader’s language in the same step when they have none', () => {
+    expect(follow('/?tab=latest')).toMatchObject({ at: '/en/explore?posts=latest', steps: 1 });
+    expect(follow('/explore?tab=unanswered', { 'accept-language': 'zh-CN' })).toMatchObject({ at: '/zh/explore?posts=unanswered', steps: 1 });
+    expect(follow('/explore?tab=posts&q=tea', { 'accept-language': 'en', cookie: `${LOCALE_COOKIE}=zh` })).toMatchObject({ at: '/zh/explore?posts=latest&q=tea', steps: 1 });
+    expect(follow('/?q=tea', {})).toMatchObject({ at: '/en/explore?posts=latest&q=tea', steps: 1 });
+  });
+
+  it('are moved for now only, and not stored by the browser', () => {
+    /* Without a language too, and for a crawler, which gets 308 from the plain address of any other page. */
+    for (const path of ['/en?tab=latest', '/zh/explore?tab=posts&q=tea', '/?q=tea', '/explore?tab=unanswered']) {
+      for (const method of ['GET', 'HEAD']) {
+        for (const headers of [{}, { 'accept-language': 'zh' }, { 'accept-language': 'zh', rsc: '1', 'next-router-prefetch': '1' }] as Record<string, string>[]) {
+          const response = middleware(new NextRequest(HOST + path, { method, headers }));
+          expect(response.status, `${method} ${path}`).toBe(307);
+          expect(response.headers.get('cache-control')).toBe('private, no-store');
+        }
+      }
+    }
+    expect(middleware(new NextRequest(`${HOST}/explore?q=tea`)).status).toBe(308);
   });
 
   it('are only the ones that opened the feed: the rest of 首页 and Explore stay where they are', () => {
@@ -79,11 +103,15 @@ describe('the new address', () => {
 
   it('ends any trip that starts with a redirect live used to make for good', () => {
     /* What a browser or search engine may remember from before: old address, then where it went. */
-    for (const [from, to] of [['/explore?tab=unanswered', '/?tab=unanswered'], ['/explore?tab=posts&q=tea', '/?q=tea'], ['/explore?tab=posts', '/']] as const) {
-      const end = follow(`/en${to === '/' ? '' : to.slice(1)}`);
-      expect(end.at).not.toContain(`${from}`);
-      expect(end.at).not.toContain('tab=');
+    for (const [to, end] of [['/?tab=unanswered', '/explore?posts=unanswered'], ['/?q=tea', '/explore?posts=latest&q=tea']] as const) {
+      for (const locale of ['zh', 'en'] as const) {
+        /* It went to the address without a language, which asks for one again. */
+        expect(follow(to, { 'accept-language': locale })).toMatchObject({ at: `/${locale}${end}`, steps: 1 });
+        expect(follow(`/${locale}${to.slice(1)}`)).toMatchObject({ at: `/${locale}${end}`, steps: 1 });
+      }
     }
+    /* `/explore?tab=posts` alone went to `/`, which is 首页 and never moves. */
+    expect(follow('/', { 'accept-language': 'zh' })).toMatchObject({ at: '/zh', steps: 1 });
   });
 
   it('says what it asks for', () => {

@@ -24,7 +24,8 @@ export const POSTS_PARAM = 'posts';
 /** What a search of posts is sorted by: it has no order of its own. */
 const SEARCH_TAB: PostsTab = 'latest';
 
-const searchOf = (params: Params) => (typeof params.q === 'string' ? params.q.trim().slice(0, 200) : '') || null;
+/** At most 200 units, never ending on half of an emoji. */
+const searchOf = (params: Params) => (typeof params.q === 'string' ? params.q.trim().slice(0, 200).replace(/[\uD800-\uDBFF]$/, '') : '') || null;
 
 /** What Explore's address asks for; null for its Rees. An unknown tab is 为你推荐. */
 export function postsView(params: Params): PostsView | null {
@@ -57,6 +58,8 @@ export function movedPostsPath(path: string, search: URLSearchParams): string | 
   } else if (path === '/explore' && !search.has(POSTS_PARAM)) {
     if (one('tab') === 'posts') tab = q ? SEARCH_TAB : 'for_you';
     if (one('tab') === 'unanswered') tab = 'unanswered';
+    /* With nothing to search for, the first `tab` always decided. */
+    if (search.get('tab') === 'posts' && !search.get('q')?.trim()) tab = 'for_you';
   }
   if (!tab) return null;
   const next = new URLSearchParams(search);
