@@ -36,6 +36,11 @@
   gap: 12px;
   min-width: 0;
 }
+.buy-account > span {
+  background: linear-gradient(135deg, var(--color-re-c1), var(--color-re-c2));
+  color: #fff;
+  font-weight: 900;
+}
 .buy-account p {
   display: grid;
   min-width: 0;

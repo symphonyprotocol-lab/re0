@@ -71,9 +71,6 @@
 .law-contents a:focus-visible {
   outline-offset: -3px;
 }
-.law-text section {
-  scroll-margin-top: 16px;
-}
 .law-text h2 {
   font-size: 17px;
   font-weight: 900;
@@ -123,6 +120,9 @@
   .law-contents a {
     display: flex;
     align-items: center;
+    min-height: 44px;
+  }
+  .law-text > .ui-link {
     min-height: 44px;
   }
 }

@@ -153,8 +153,8 @@
   accent-color: var(--color-re-coral-600);
   cursor: pointer;
 }
-/* Not a text field: its focus shows like a button's. */
-.price-range.price-range:focus-visible {
+/* Not a text field: its focus shows like a button's. Four classes outweigh the kit's rule for fields. */
+.pub-section .price-range.price-range:focus-visible {
   border-radius: 8px;
   outline: 3px solid var(--color-re-info);
   outline-offset: 3px;
