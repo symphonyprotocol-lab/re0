@@ -12,11 +12,29 @@ import { I18nProvider } from '@/i18n/client';
 import { messages, type Locale } from '@/i18n';
 
 const state = vi.hoisted(() => ({ locale: 'zh' as 'zh' | 'en', user: null as { id: string } | null, pathname: '/' }));
-vi.mock('next/navigation', () => ({ usePathname: () => state.pathname, useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {}, prefetch: () => {} }), useSearchParams: () => new URLSearchParams() }));
+vi.mock('next/navigation', () => ({
+  redirect: (to: string) => {
+    throw new Error(`redirected to ${to}`);
+  },
+  usePathname: () => state.pathname, useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {}, prefetch: () => {} }), useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('@/lib/http/session', () => ({ currentUser: async () => state.user }));
 vi.mock('@/i18n/server', async () => {
   const { messages: all } = await import('@/i18n');
   return { serverMessages: async () => ({ t: all(state.locale), locale: state.locale }) };
+});
+/* The pages' own data, made up. */
+vi.mock('@/lib/infra/db', () => ({ db: () => ({}) }));
+vi.mock('@/lib/infra/paddle', () => ({ paddleConfig: () => null }));
+vi.mock('@/lib/services/signup-reward', () => ({ welcomeCredits: async () => ({ credits: 100_000 }) }));
+vi.mock('@/lib/services/billing', () => ({ hasActivePlan: async () => false }));
+vi.mock('@/lib/services/ree-favorites', () => ({ favoriteReeIds: async () => [] }));
+vi.mock('@/lib/services/explore', () => ({ activeRees: async () => [] }));
+vi.mock('@/lib/services/earned', () => ({ earnedBalance: async () => ({ deductible: 0, checkoutHeld: 0, maturing: 0 }), earnedSettings: async () => ({ deductEnabled: true, deductCreditsPerCent: 100, deductMaxPercent: 100, deductMinChargeMinor: 100 }) }));
+vi.mock('@/lib/services/public-copy', () => ({ publicCopyValues: async () => ({ identityFaq: '' }) }));
+vi.mock('@/lib/services/pricing', async () => {
+  const { defaultPrice } = await import('@/lib/domain/pricing');
+  return { currentPricing: async () => ({ plan: defaultPrice('plan'), pack: defaultPrice('pack') }), ownsPaddleTransaction: async () => false, pendingCheckoutPricing: async () => null };
 });
 /* The signed-in frame without its queries: the same SiteFrame, a sample account. */
 vi.mock('@/components/shell/workspace-frame', async () => {
@@ -28,8 +46,21 @@ vi.mock('@/components/shell/workspace-frame', async () => {
 
 const { VisitorShell } = await import('@/components/shell/visitor-shell');
 const { WorkspaceFrame } = await import('@/components/shell/workspace-frame');
-const { PublicPage } = await import('@/components/site/public-page');
 const { default: NotFound } = await import('@/app/not-found');
+const { default: PricingPage } = await import('@/app/(product)/(site)/pricing/page');
+const { default: AboutPage } = await import('@/app/(product)/(site)/about/page');
+const { default: CheckoutPage } = await import('@/app/(product)/(site)/checkout/page');
+const { default: TermsPage } = await import('@/app/(product)/(site)/legal/terms/page');
+const { default: PrivacyPage } = await import('@/app/(product)/(site)/legal/privacy/page');
+
+/** Every page with the small print, by its address. */
+const PAGES: [string, () => Promise<ReactNode>][] = [
+  ['/pricing', PricingPage],
+  ['/about', AboutPage],
+  ...(['plan', 'pack'] as const).map((kind): [string, () => Promise<ReactNode>] => [`/checkout?kind=${kind}`, () => CheckoutPage({ searchParams: Promise.resolve({ kind }) })]),
+  ['/legal/terms', TermsPage],
+  ['/legal/privacy', PrivacyPage],
+];
 
 /* Written out, not read from the texts: what the old footer said. */
 const SMALL_PRINT = {
@@ -52,10 +83,17 @@ function expectOneFooter(html: string, locale: Locale) {
 
 for (const locale of ['zh', 'en'] as const) {
   describe(`the footer in ${locale}`, () => {
-    it('is whole and there once on the site’s own pages, signed in or not', () => {
-      const page = createElement(PublicPage, null, createElement('h1', null, 'x'));
-      for (const Frame of [VisitorShell, WorkspaceFrame] as ((props: { children: ReactNode }) => ReactNode)[]) expectOneFooter(render(locale, createElement(Frame, null, page)), locale);
-    });
+    for (const [address, page] of PAGES) {
+      it(`is whole and there once on ${address}, signed in or not`, async () => {
+        state.locale = locale;
+        for (const [user, Frame] of [[null, VisitorShell], [{ id: 'u', name: 'Sample', email: 'sample@example.test', avatarBlob: null }, WorkspaceFrame]] as const) {
+          Object.assign(state, { user, pathname: address.split('?')[0] });
+          const html = render(locale, createElement(Frame as (props: { children: ReactNode }) => ReactNode, null, await page()));
+          expectOneFooter(html, locale);
+          expect(html.match(/<h1\b/g)).toHaveLength(1);
+        }
+      });
+    }
 
     it('is whole and there once on the not-found page, at any address, signed in or not', async () => {
       state.locale = locale;
