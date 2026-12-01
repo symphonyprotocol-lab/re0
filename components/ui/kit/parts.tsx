@@ -1,5 +1,6 @@
 import type { ComponentProps, CSSProperties, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
 import { Icon, type IconName } from '@/components/ui/icons';
+import { AvatarPicture } from '@/components/ui/kit/avatar-picture';
 import { imageUrl } from '@/components/ui/ree-avatar';
 import { avatarColor, reeInitials } from '@/lib/domain/ree-mark';
 
@@ -171,8 +172,7 @@ export function ReeMarkAvatar({ ree, size = 34 }: { ree: ReeMark; size?: number 
   const src = imageUrl(ree.avatar);
   return (
     <span className="ui-avatar" style={{ '--avatar': `${size}px`, ...reeColor(ree) } as CSSProperties} aria-hidden="true">
-      {/* eslint-disable-next-line @next/next/no-img-element -- /media serves it at its own size */}
-      {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : reeInitials(ree.name)}
+      {src ? <AvatarPicture src={src}>{reeInitials(ree.name)}</AvatarPicture> : reeInitials(ree.name)}
     </span>
   );
 }
