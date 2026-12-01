@@ -5,7 +5,7 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { LinkTabs } from '@/components/ui/kit/choices';
 import { AnswerBubble, Button, Citation, Input, QuestionBubble, ReeMarkAvatar } from '@/components/ui/kit/parts';
-import { FEED_TABS } from '@/lib/domain/post';
+import { POSTS_PARAM, POSTS_TABS, postsHref } from '@/lib/domain/posts-view';
 import type { Messages } from '@/i18n';
 
 /** How many questions and Rees the section under the box lists. */
@@ -29,8 +29,8 @@ export function sampleQuestions(wall: readonly WallItem[]): string[] {
  * Under 首页's first screen, a section v45 does not draw: the way to every
  * posts feed, channels and the post search, and some questions, answers and
  * Rees as plain text and links -- for whoever the wall says nothing to (a
- * screen reader, a crawler), and until Explore has its 帖子 tab. The feeds
- * themselves are `/?tab=…` and `/?q=…` (components/posts/posts-feed.tsx).
+ * screen reader, a crawler). The feeds themselves are Explore's 帖子 tab
+ * (components/explore/posts-explore.tsx).
  *
  * `posts` stands in for the wall's questions when there are none of those.
  */
@@ -53,7 +53,8 @@ export function HomePosts({ t, wall, posts, rees, waiting }: {
           </h2>
           <p className="ui-small">{p.body}</p>
         </div>
-        <form role="search" action="/" className="front-search" aria-label={t.posts.explore.searchPosts}>
+        <form role="search" action="/explore" className="front-search" aria-label={t.posts.explore.searchPosts}>
+          <input type="hidden" name={POSTS_PARAM} value="latest" />
           <Input round type="search" name="q" maxLength={200} required aria-label={t.posts.explore.searchPosts} placeholder={t.posts.explore.searchPosts} />
           <Button type="submit" look="white">
             {p.search}
@@ -63,7 +64,7 @@ export function HomePosts({ t, wall, posts, rees, waiting }: {
       <LinkTabs
         toTop
       label={t.posts.tabs.label}
-        items={[...FEED_TABS, 'channels' as const].map((tab) => ({ href: `/?tab=${tab}`, label: t.posts.tabs[tab], current: false, count: tab === 'unanswered' && waiting > 0 ? waiting : undefined }))}
+        items={POSTS_TABS.map((tab) => ({ href: postsHref(tab), label: t.posts.tabs[tab], current: false, count: tab === 'unanswered' && waiting > 0 ? waiting : undefined }))}
       />
       <div className="front-qas">
         {qas.length > 0

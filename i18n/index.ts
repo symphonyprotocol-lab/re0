@@ -41,6 +41,7 @@ import * as ui from './pages/ui';
 import * as home from './pages/home';
 import * as account from './pages/account';
 import * as content from './pages/content';
+import * as explore from './pages/explore';
 import type { Locale } from './locale';
 
 /* Step 5's pages sit in their own spread, so other steps' additions to the first object merge cleanly. */
@@ -64,6 +65,7 @@ const siteTraffic = { traffic };
 const redesign = {
   account,
   content,
+  explore,
   home,
   ui,
 };
