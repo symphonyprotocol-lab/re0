@@ -18,6 +18,8 @@ const NEW = [
   'components/ask/ask-box.css',
   'components/home/home.css',
   'components/home/wall.css',
+  'components/login/login.css',
+  'components/site/bare-top.css',
   'components/site/public-page.css',
   'components/site/legal-document.css',
 ];

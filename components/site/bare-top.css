@@ -1,0 +1,13 @@
+/* The header outside the site's frame (bare-top.tsx): see-through, over the page's own background. */
+.bare-top {
+  background: none;
+}
+.bare-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.bare-back svg {
+  width: 16px;
+  height: 16px;
+}

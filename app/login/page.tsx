@@ -1,5 +1,6 @@
 import { welcomeCredits } from '@/lib/services/signup-reward';
 import { inviteLanding } from '@/lib/services/invites';
+import { homeWall } from '@/lib/services/home';
 import { fill, formatNumber } from '@/i18n/format';
 import type { Metadata } from 'next';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
@@ -8,158 +9,99 @@ import { isLoginError, safeReturnTo } from '@/lib/domain/auth';
 import { currentUser } from '@/lib/http/session';
 import { UNLISTED_ROBOTS } from '@/lib/seo';
 import { serverMessages } from '@/i18n/server';
-import { BrandMark } from '@/components/ui/brand-mark';
-import { LanguageMenu } from '@/components/ui/language-menu';
-import { Wordmark } from '@/components/site/site-shell';
-import { LoginIcon } from './login-icons';
-import './login.css';
+import { SignInProviders } from '@/components/login/providers';
+import { SignInWaiting } from '@/components/login/sign-in-waiting';
+import { SignInWall } from '@/components/login/sign-in-wall';
+import { BareTop } from '@/components/site/bare-top';
+import { Icon } from '@/components/ui/icons';
+import { Badge, Note } from '@/components/ui/kit/parts';
+import { UI_ROOT } from '@/components/ui/kit/root';
+import '@/components/login/login.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await serverMessages();
   return { title: t.login.title, robots: UNLISTED_ROBOTS };
 }
 
+const TITLE_ID = 'signin-title';
+
 /**
- * `/login`: Google or GitHub, then back where the visitor was going. The
- * prototype's `#/login` (suite.js `login()`), styled by login.css with its
- * class names. `?invite=CODE` (an inviter's link) rides through the OAuth
- * round trip and counts only if the sign-in creates a new account.
+ * `/login`: Google or GitHub, then back where the visitor was going, over
+ * 首页's bubble wall. What they were doing is on the card (SignInWaiting).
+ * `?invite=CODE` (an inviter's link) rides through the OAuth round trip and
+ * counts only if the sign-in creates a new account.
  */
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const params = await searchParams;
   const returnTo = safeReturnTo(params.returnTo);
   if (await currentUser()) redirect(returnTo);
-  const [{ t, locale }, welcome, invite] = await Promise.all([serverMessages(), welcomeCredits(), params.invite ? inviteLanding(params.invite) : null]);
+  const { t, locale } = await serverMessages();
+  const [welcome, invite, wall] = await Promise.all([welcomeCredits(), params.invite ? inviteLanding(params.invite) : null, homeWall(locale)]);
   const l = t.login;
-  const il = t.invites.login;
-  /* A bad link says so; switched-off invitations simply show no invitation. */
-  const inviteNote = invite?.state === 'unknown' ? il.unknown : null;
-  const error = isLoginError(params.error) ? l.errors[params.error] : null;
+  const p = t.publicPages.login;
+  const error = isLoginError(params.error) ? params.error : null;
+  const inviteCode = invite?.code ?? null;
   return (
-    <div className="suite-login">
-      <section className="suite-login-story">
-        <Wordmark label={`RE0 ${t.site.nav.home}`} />
-        <div>
-          <p className="eyebrow">{l.eyebrowLeft}</p>
-          <h1>
-            {l.headline1}
-            <br />
-            {l.headline2a}
-            <em>{l.headline2b}</em>
-          </h1>
-          <p>
-            {l.lede1}
-            <br />
-            {l.lede2}
-          </p>
-          <div className="login-story-card">
-            <div className="login-story-ree">
-              <span className="dot-avatar" aria-hidden="true">
-                <LoginIcon name="ree" strokeWidth={1.6} />
-              </span>
-              <div>
-                <strong>{l.previewTitle}</strong>
-                <small>{l.previewBody}</small>
-              </div>
-            </div>
-            <div className="login-source-chain">
-              <LoginIcon name="file" />
-              <i />
-              <LoginIcon name="ree" />
-              <i />
-              <LoginIcon name="chat" />
-              <i />
-              <LoginIcon name="light" />
-            </div>
-          </div>
-        </div>
-        <span className="mono">RE0 / YOUR KNOWLEDGE. A NEW VOICE.</span>
-      </section>
-      <main id="main" tabIndex={-1} className="suite-login-form">
-        <div>
-          <div className="login-top-link">
-            <Link href="/" className="text-link">
-              <LoginIcon name="arrow" />
-              {l.back}
-            </Link>
-            <LanguageMenu />
-          </div>
-          <BrandMark className="login-mobile-mark" size={33} />
-          <p className="eyebrow">{l.eyebrow}</p>
-          <h2>
-            {l.hello1}
-            <br />
-            {l.hello2}
-          </h2>
-          <p>{l.subtitle}</p>
-          {invite?.state === 'open' && invite.inviterName && (
-            <div className="login-welcome login-invite">
-              <LoginIcon name="sparkle" />
-              <div>
-                <strong>{fill(il.invited, { name: invite.inviterName })}</strong>
-                <span>{il.invitedBody}</span>
-              </div>
-            </div>
-          )}
-          {inviteNote && (
-            <p role="status" className="login-invite-note">
-              {inviteNote}
+    <div className={`${UI_ROOT} signin`}>
+      <SignInWall items={wall}>
+        <BareTop />
+        <main id="main" tabIndex={-1} className="signin-main">
+          <div className="signin-card">
+            <span className="signin-bubble" aria-hidden="true">
+              0
+            </span>
+            <h1 id={TITLE_ID} tabIndex={-1}>
+              {p.hello}
+            </h1>
+            <p className="signin-subtitle">{p.subtitle}</p>
+            {/* A bad link says so; switched-off invitations simply show no invitation. */}
+            {invite?.state === 'open' && invite.inviterName && (
+              <Note icon="users">
+                <b>{fill(p.invited, { name: invite.inviterName })}</b>
+                <br />
+                {t.invites.login.invitedBody}
+              </Note>
+            )}
+            {invite?.state === 'unknown' && (
+              <Note tone="warn" role="status">
+                {t.invites.login.unknown}
+              </Note>
+            )}
+            <SignInWaiting returnTo={returnTo} plainHref={inviteCode ? `/login?invite=${encodeURIComponent(inviteCode)}` : '/login'} titleId={TITLE_ID} />
+            {error && (
+              <Note tone={error === 'oauth_canceled' ? 'warn' : 'err'} role="alert">
+                {error === 'oauth_canceled' ? p.canceled : l.errors[error]}
+              </Note>
+            )}
+            <SignInProviders returnTo={returnTo} invite={inviteCode} />
+            {welcome.credits > 0 && (
+              <p className="signin-gift">
+                <Badge tone="ok" icon="gift">
+                  {fill(l.giftAmount, { welcomeCredits: formatNumber(welcome.credits, locale) })}
+                </Badge>
+                <span>{l.giftText}</span>
+              </p>
+            )}
+            <p className="signin-terms">
+              {l.termsBefore}{' '}
+              <Link href="/legal/terms" className="ui-link">
+                {l.termsLink}
+              </Link>{' '}
+              {l.termsAnd}{' '}
+              <Link href="/legal/privacy" className="ui-link">
+                {l.privacyLink}
+              </Link>
+              {l.termsAfter}
             </p>
-          )}
-          <div className="oauth-buttons">
-            <form action="/api/auth/google/start" method="post">
-              <input type="hidden" name="returnTo" value={returnTo} />
-              {invite?.code && <input type="hidden" name="invite" value={invite.code} />}
-              <button type="submit" className="btn secondary full">
-                <span className="google-letter" aria-hidden="true">
-                  G
-                </span>
-                {l.google}
-              </button>
-            </form>
-            <form action="/api/auth/github/start" method="post">
-              <input type="hidden" name="returnTo" value={returnTo} />
-              {invite?.code && <input type="hidden" name="invite" value={invite.code} />}
-              <button type="submit" className="btn secondary full">
-                <LoginIcon name="github" />
-                {l.github}
-              </button>
-            </form>
-          </div>
-          {error && (
-            <p role="alert" className="login-error">
-              {error}
-            </p>
-          )}
-          {welcome.credits > 0 && <div className="login-welcome">
-            <LoginIcon name="sparkle" />
-            <div>
-              <strong>{fill(l.giftAmount, { welcomeCredits: formatNumber(welcome.credits, locale) })}</strong>
-              <span>{l.giftText}</span>
+            <div className="signin-more">
+              <Link href="/explore" className="ui-link">
+                {l.explore}
+                <Icon name="arrow" className="" />
+              </Link>
             </div>
           </div>
-          }
-          <p className="login-terms">
-            {l.termsBefore}{' '}
-            <Link href="/legal/terms" className="text-link">
-              {l.termsLink}
-            </Link>{' '}
-            {l.termsAnd}{' '}
-            <Link href="/legal/privacy" className="text-link">
-              {l.privacyLink}
-            </Link>
-            {l.termsAfter}
-          </p>
-          <div className="login-other">
-            <Link href="/explore" className="text-link">
-              {l.explore}
-            </Link>
-            <Link href="/admin/login" className="text-link">
-              {l.admin}
-            </Link>
-          </div>
-        </div>
-      </main>
+        </main>
+      </SignInWall>
     </div>
   );
 }
