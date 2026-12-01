@@ -92,8 +92,9 @@ export function keptSettingsDraft<T>(ree: ReeIdentity): T | undefined {
   return entry && same(entry.ree, ree) ? (entry.draft as T) : undefined;
 }
 
-/** The form has it again. */
+/** The form has it again. Opening it is also how another account is noticed. */
 export function dropSettingsDraft(ree: ReeIdentity): void {
+  forgetOthers(ree.ownerId);
   if (keptSettingsDraft(ree) !== undefined) kept.delete(ree.id);
 }
 
