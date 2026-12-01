@@ -173,3 +173,12 @@
 @media (pointer: coarse) {
   .rkn-folder-button, .rkn-child, .rkn-name, .rkn-folder-new { min-height: 44px; }
 }
+
+/* ---- The last add may have worked (the add window) --------------------- */
+
+.rkn-unsure { display: grid; gap: 10px; padding: 14px; border: 2px solid var(--color-re-coral-600); border-radius: var(--radius-re-action); overflow-wrap: anywhere; }
+.rkn-unsure ul { display: grid; gap: 8px; }
+.rkn-unsure li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rkn-unsure li > span:first-child { min-width: 0; font-weight: 800; }
+.rkn-unsure li small { display: block; color: var(--color-re-muted); font-size: 12.5px; }
+.rkn-unsure-row { display: flex; flex-wrap: wrap; gap: 8px; }

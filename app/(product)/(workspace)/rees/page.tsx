@@ -51,7 +51,7 @@ export default async function ReesPage({ searchParams }: { searchParams: Promise
     <main className={`${UI_ROOT} ui-page`}>
       <div className="ui-page-in">
         <ReesHead t={t} lede={t.myRees.lede} />
-        <MyRees result={JSON.parse(JSON.stringify(result))} totals={totals} figures={figures} query={query} draft={draft && { name: draft.name, step: draft.step }} />
+        <MyRees result={JSON.parse(JSON.stringify(result))} totals={totals} figures={figures} query={query} draft={draft && { name: draft.name }} />
       </div>
     </main>
   );

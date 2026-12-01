@@ -20,6 +20,7 @@ const NEW = [
   'components/home/wall.css',
   'components/knowledge/ree-knowledge.css',
   'components/my-rees/my-rees.css',
+  'components/ree-create/ree-create.css',
   'components/ree-form/ree-form.css',
   'components/statistics/owner/owner-stats.css',
 ];

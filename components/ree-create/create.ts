@@ -105,12 +105,13 @@ export async function inOneTab<T>(owner: string, run: () => Promise<T>, locks: L
  * What pressing 创建 does. Nothing is saved or sent while this account has
  * an attempt here whose result is not known.
  */
-export async function attemptCreate(owner: string, draft: ReeDraft, request: Pick<CreateSteps, 'save' | 'post'>, locks: LockManagerLike | undefined): Promise<CreateResult | 'busy'> {
-  return inOneTab<CreateResult>(owner, async () => {
+export async function attemptCreate(owner: string, draft: ReeDraft, request: Pick<CreateSteps, 'save' | 'post'>, locks: LockManagerLike | undefined): Promise<CreateResult | { kind: 'busy' }> {
+  const result = await inOneTab<CreateResult>(owner, async () => {
     if (hasMarker(owner)) return { kind: 'unknown' };
     const attempt = crypto.randomUUID();
     return createRee(draft, { ...request, mark: () => writeMarker(owner, attempt), unmark: () => clearMarker(owner, attempt) });
   }, locks);
+  return result === 'busy' ? { kind: 'busy' } : result;
 }
 
 /** The fields this step does not show, each with the refusals that are about it. */

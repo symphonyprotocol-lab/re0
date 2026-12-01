@@ -8,14 +8,18 @@ import { parseGithubRepo, parseWebUrl } from '@/lib/domain/sources';
 import { api, uploadToBlob } from '@/lib/client/upload';
 import { audioFileSeconds } from '@/lib/client/audio';
 import { useI18n } from '@/i18n/client';
-import { fill, formatBytes, formatNumber } from '@/i18n/format';
+import { fill, formatBytes, formatDateTime, formatNumber } from '@/i18n/format';
 import { Icon } from '@/components/ui/icons';
 import { Dialog } from '@/components/ui/kit/dialog';
 import { Segmented } from '@/components/ui/kit/choices';
 import { Button, Checkbox, Field, fieldNote, Input, Note, Textarea } from '@/components/ui/kit/parts';
+import { addOutcomeOf } from '@/components/ree-create/create';
+import { StatusBadge } from '@/components/knowledge/status-badge';
 import { pastedLengths } from '@/components/knowledge/pasted-text';
 import { GithubRepositoryPicker } from '@/components/knowledge/github-repository-picker';
 import { errorText, SOURCE_ICONS } from '@/components/knowledge/shared';
+
+type Recent = { id: string; title: string; kind: AddKnowledgeKind; status: string; updatedAt: string };
 
 /** What a new source would reserve, from what the form holds so far (8.2). */
 export function estimateFor(kind: AddKnowledgeKind, input: { bytes?: number }): number {
@@ -48,6 +52,11 @@ export function FixLink({ code }: { code: string | undefined }) {
  * straight to Blob and are then submitted, repositories, pages and websites
  * by URL, and pasted text as it is. The estimate is the initial reservation; the real price is
  * settled after processing. Opened inside a folder, the source lands there.
+ *
+ * No answer does not mean nothing was added, and adding is charged. So after
+ * a result that is not known nothing is sent again by itself: what is in the
+ * Ree now is read and shown here, and only a button that says what it may do
+ * adds it again. Closing the dialog keeps that state.
  */
 export function AddKnowledgeModal({
   open,
@@ -55,15 +64,19 @@ export function AddKnowledgeModal({
   folder,
   onClose,
   onAdded,
+  onUnsure,
 }: {
   open: boolean;
   reeId: string;
   folder?: { id: string; name: string } | null;
   onClose: () => void;
   onAdded: () => void;
+  /** It may have been added: the page reads its list again. */
+  onUnsure: () => void;
 }) {
   const { t, locale } = useI18n();
   const m = t.knowledge.addModal;
+  const u = t.myRees.unsure;
   const [kind, setKind] = useState<AddKnowledgeKind>('document');
   const [file, setFile] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
@@ -75,6 +88,10 @@ export function AddKnowledgeModal({
   /* The knowledge POST is on the wire: it cannot be taken back, so the dialog stays open until it answers. */
   const [registering, setRegistering] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
+  /* The last add may have worked. `recent`: what the Ree has now, newest first, once it has been read. */
+  const [unsure, setUnsure] = useState<{ folder: string | null; recent: Recent[] | null; reading: boolean } | null>(null);
+  /* Taken before anything is awaited: a second press in the same moment finds it taken. */
+  const sending = useRef(false);
   /* The submission in flight: Cancel, Escape and reset abort it, so nothing is uploaded or registered after. */
   const submission = useRef<AbortController | null>(null);
   useEffect(() => () => submission.current?.abort(), []);
@@ -86,6 +103,11 @@ export function AddKnowledgeModal({
   useEffect(() => {
     if (error) errorRef.current?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [error]);
+  const unsureRef = useRef<HTMLElement>(null);
+  const isUnsure = unsure !== null;
+  useEffect(() => {
+    if (isUnsure) unsureRef.current?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+  }, [isUnsure]);
   /* `stale`: connected, but GitHub no longer honours the token (an add came back `github_not_connected`). */
   const [githubStatus, setGithubStatus] = useState<'checking' | 'connected' | 'stale' | 'disconnected' | 'unavailable'>('checking');
   const [githubAccessUrl, setGithubAccessUrl] = useState('');
@@ -136,10 +158,25 @@ export function AddKnowledgeModal({
     setBusy(false);
     setRegistering(false);
     setProgress(null);
+    setUnsure(null);
     setGithubStatus('checking');
+  };
+  const readRecent = async (into: string | null) => {
+    setUnsure({ folder: into, recent: null, reading: true });
+    const result = await api<{ items?: Recent[] }>(`/api/rees/${reeId}/knowledge?sort=new&size=20`);
+    setUnsure({ folder: into, recent: result.ok && result.data.items ? result.data.items.slice(0, 5) : null, reading: false });
+    if (result.ok) onUnsure();
   };
   const close = () => {
     if (registering) return;
+    /* Kept, with what was entered: opened again, it still says the last add may have worked. */
+    if (unsure) {
+      submission.current?.abort();
+      submission.current = null;
+      setBusy(false);
+      setProgress(null);
+      return onClose();
+    }
     reset();
     setDomains(null);
     onClose();
@@ -174,7 +211,18 @@ export function AddKnowledgeModal({
   };
 
   const submit = async () => {
-    if (busy) return;
+    if (sending.current) return;
+    sending.current = true;
+    try {
+      await send();
+    } finally {
+      sending.current = false;
+    }
+  };
+
+  /* Into the folder it was first meant for. A file is uploaded again: two sources must not share one. */
+  const send = async () => {
+    const into = unsure ? unsure.folder : (folder?.id ?? null);
     setError(null);
     let body: Record<string, unknown>;
     const controller = new AbortController();
@@ -211,15 +259,17 @@ export function AddKnowledgeModal({
     }
     if (signal.aborted) return;
     setRegistering(true);
-    const result = await api<{ id?: string; error?: string }>(`/api/rees/${reeId}/knowledge`, { method: 'POST', json: { ...body, folderId: folder?.id ?? null } });
+    const result = await api<{ id?: string; error?: string }>(`/api/rees/${reeId}/knowledge`, { method: 'POST', json: { ...body, folderId: into } });
     if (submission.current === controller) submission.current = null;
     setRegistering(false);
     setBusy(false);
-    if (result.ok) {
+    const outcome = addOutcomeOf(result);
+    if (outcome.kind === 'done') {
       reset();
       onAdded();
       return;
     }
+    if (outcome.kind === 'unknown') return readRecent(into);
     const code = result.status === 402 ? 'insufficient_credits' : result.data.error;
     if (code === 'github_not_connected' && githubStatus === 'connected') setGithubStatus('stale');
     setError({ text: errorText(t, code), code });
@@ -239,11 +289,17 @@ export function AddKnowledgeModal({
       footer={
         <>
           <Button look="white" onClick={close} disabled={registering}>
-            {t.common.actions.cancel}
+            {unsure ? t.common.actions.close : t.common.actions.cancel}
           </Button>
-          <Button type="submit" form="rkn-add-form" look="primary" busy={busy}>
-            {progress !== null ? fill(m.uploading, { percent: progress }) : m.submit}
-          </Button>
+          {unsure ? (
+            <Button look="danger" busy={busy || unsure.reading} disabled={!unsure.recent} onClick={() => void submit()}>
+              {progress !== null ? fill(m.uploading, { percent: progress }) : u.again}
+            </Button>
+          ) : (
+            <Button type="submit" form="rkn-add-form" look="primary" busy={busy}>
+              {progress !== null ? fill(m.uploading, { percent: progress }) : m.submit}
+            </Button>
+          )}
         </>
       }
     >
@@ -253,26 +309,26 @@ export function AddKnowledgeModal({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          void submit();
+          if (!unsure) void submit();
         }}
       >
         {/* Fixed once something is being sent: what is on the wire would not match what is shown. */}
-        <fieldset disabled={busy}>
+        <fieldset disabled={busy || unsure !== null}>
           <legend className="ui-sr">{t.myRees.knowledge.kind}</legend>
-          <Segmented label={t.myRees.knowledge.kind} items={ADD_KNOWLEDGE_KINDS.map((key) => ({ key, label: t.common.kinds[key], icon: SOURCE_ICONS[key] }))} value={kind} onChange={choose} disabled={busy} />
+          <Segmented label={t.myRees.knowledge.kind} items={ADD_KNOWLEDGE_KINDS.map((key) => ({ key, label: t.common.kinds[key], icon: SOURCE_ICONS[key] }))} value={kind} onChange={choose} disabled={busy || unsure !== null} />
           {fileKind && (
             <>
               <label
                 className={`rkn-drop${dragging ? ' is-over' : ''}`}
                 onDragOver={(event) => {
                   event.preventDefault();
-                  if (!busy) setDragging(true);
+                  if (!busy && !unsure) setDragging(true);
                 }}
                 onDragLeave={() => setDragging(false)}
                 onDrop={(event) => {
                   event.preventDefault();
                   setDragging(false);
-                  if (!busy) void pick(event.dataTransfer.files?.[0]);
+                  if (!busy && !unsure) void pick(event.dataTransfer.files?.[0]);
                 }}
               >
                 <Icon name={kind === 'audio' ? 'audio' : 'upload'} className="" />
@@ -339,6 +395,44 @@ export function AddKnowledgeModal({
           <strong>{fill(m.estimateValue, { credits: formatNumber(estimate, locale) })}</strong>
         </div>
         <p className="ui-small">{m.note}</p>
+        {unsure && (
+          <section ref={unsureRef} className="rkn-unsure" role="alert" aria-labelledby="rkn-unsure-title">
+            <h3 id="rkn-unsure-title" className="ui-h3">
+              {u.title}
+            </h3>
+            <p>{u.body}</p>
+            {unsure.reading ? (
+              <p className="ui-small">{u.reading}</p>
+            ) : unsure.recent ? (
+              <>
+                <b>{unsure.recent.length ? u.recent : u.none}</b>
+                <ul>
+                  {unsure.recent.map((item) => (
+                    <li key={item.id}>
+                      <span>
+                        {item.title}
+                        <small>
+                          {t.common.kinds[item.kind]} · {formatDateTime(item.updatedAt, locale)}
+                        </small>
+                      </span>
+                      <StatusBadge status={item.status} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="ui-small">{u.readFailed}</p>
+            )}
+            <div className="rkn-unsure-row">
+              <Button small look="white" icon="refresh" disabled={busy || unsure.reading} onClick={() => void readRecent(unsure.folder)}>
+                {u.read}
+              </Button>
+              <Button small look="white" disabled={busy || unsure.reading} onClick={reset}>
+                {u.drop}
+              </Button>
+            </div>
+          </section>
+        )}
         {error && (
           <div ref={errorRef}>
             <Note tone="err" role="alert">

@@ -543,6 +543,7 @@ export function KnowledgeManager({ reeId }: { reeId: string }) {
           toast(k.addModal.added);
           await refreshAll();
         }}
+        onUnsure={() => void refreshAll()}
       />
 
       <KnowledgeDialogs

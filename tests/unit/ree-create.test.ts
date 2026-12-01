@@ -244,10 +244,17 @@ describe('pressing create', () => {
   it('sends one request however often it is pressed, then none', async () => {
     const run = oneAtATime();
     const to = server();
-    const press = () => run(() => attemptCreate(me, oldDraft, to, undefined), (result) => result !== 'busy' && result.kind === 'created');
+    const press = () => run(() => attemptCreate(me, oldDraft, to, undefined), (result) => result.kind === 'created');
     expect(await Promise.all([press(), press(), press()])).toEqual([{ kind: 'created', id: ID }, 'busy', 'busy']);
     expect(await press()).toBe('busy');
     expect(to.sent).toEqual(['PUT', 'POST']);
+  });
+
+  it('says when another tab is creating, and sends nothing', async () => {
+    const to = server();
+    expect(await attemptCreate(me, oldDraft, to, { request: async (_name, _options, work) => work(null) })).toEqual({ kind: 'busy' });
+    expect(to.sent).toEqual([]);
+    expect(hasMarker(me)).toBe(false);
   });
 
   it('may be pressed again after a refusal or a failed save', async () => {

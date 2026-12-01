@@ -244,11 +244,11 @@ export function PromptField({ value, onChange }: Props) {
   );
 }
 
-export function SamplesField({ value, onChange, hint }: Props & { hint?: ReactNode }) {
+export function SamplesField({ value, onChange, hint, optional = false }: Props & { hint?: ReactNode; optional?: boolean }) {
   const { t } = useI18n();
   const f = t.reeSetup.fields;
   return (
-    <Field id="ree-samples" label={f.samples} hint={hint ?? f.samplesHint}>
+    <Field id="ree-samples" label={f.samples} note={optional ? t.reeCreate.optional : undefined} hint={hint ?? f.samplesHint}>
       <Textarea id="ree-samples" name="samples" rows={4} value={value.sampleQuestions} placeholder={f.samplesPlaceholder} aria-describedby={fieldNote('ree-samples')} onChange={(event) => onChange({ sampleQuestions: event.target.value })} />
     </Field>
   );

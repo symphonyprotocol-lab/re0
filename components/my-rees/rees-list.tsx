@@ -132,7 +132,7 @@ function Figure({ value, label }: { value: string; label: string }) {
 }
 
 /** The unfinished Ree (one per account). Discarding clears only the draft: no Ree exists yet. */
-function DraftCard({ draft, onDiscard }: { draft: { name: string; step: number }; onDiscard: () => void }) {
+function DraftCard({ draft, onDiscard }: { draft: { name: string }; onDiscard: () => void }) {
   const { t } = useI18n();
   const d = t.myRees.draft;
   return (
@@ -141,7 +141,7 @@ function DraftCard({ draft, onDiscard }: { draft: { name: string; step: number }
         <h2 id="myr-draft-title" className="ui-h3">
           {d.title}
         </h2>
-        <p className="ui-small">{fill(draft.name ? d.named : d.body, { step: draft.step, name: draft.name })}</p>
+        <p className="ui-small">{draft.name ? fill(d.named, { name: draft.name }) : d.body}</p>
       </div>
       <div className="myr-draft-actions">
         <Link href="/rees/new" className={buttonClass('dark', { small: true })}>
@@ -169,7 +169,7 @@ export function MyRees({ result, totals, figures, query, draft }: {
   totals: { rees: number; public: number; private: number; sources: number; readySources: number; answers: number };
   figures: MyReeFigures;
   query: MyReesQuery;
-  draft: { name: string; step: number } | null;
+  draft: { name: string } | null;
 }) {
   const { t, locale } = useI18n();
   const r = t.rees;
