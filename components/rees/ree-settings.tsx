@@ -190,6 +190,7 @@ export function ReeSettings({ ree, sources, topbar, visitorAsksToday = 0 }: { re
                 <h2>{s.identity}</h2>
                 <IdentityFields value={form} onChange={update} media={
                   <ReeCoverEditor
+                    id={ree.id}
                     value={cover}
                     disabled={saving}
                     onChange={(file) => setCoverEdit(file ? { file } : null)}

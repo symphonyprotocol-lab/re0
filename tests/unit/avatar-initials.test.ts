@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DefaultCover } from '@/components/rees/default-cover';
 import { avatarInitials, UserAvatar } from '@/components/ui/ree-avatar';
+import { graphemes } from '@/lib/domain/graphemes';
+import { reeInitials } from '@/lib/domain/ree-mark';
 
 const FAMILY = '👨‍👩‍👧';
 
@@ -41,11 +43,20 @@ describe('avatarInitials', () => {
 
   it('reaches the page as valid text, so the sent HTML and the browser’s text match', () => {
     for (const name of ['🚀 Rocket Guide', '📚 知识库', 'AI 🚀', '🚀', FAMILY]) {
-      for (const html of [renderToStaticMarkup(createElement(DefaultCover, { name })), renderToStaticMarkup(createElement(UserAvatar, { name }))]) {
-        expect(html).toContain(`>${avatarInitials(name)}<`);
+      for (const [html, initials] of [
+        [renderToStaticMarkup(createElement(DefaultCover, { id: 'a', name })), reeInitials(name)],
+        [renderToStaticMarkup(createElement(UserAvatar, { name })), avatarInitials(name)],
+      ] as const) {
+        expect(html).toContain(`>${initials}<`);
         /* What UTF-8 turns half an emoji into. */
         expect(Buffer.from(html, 'utf8').toString('utf8')).toBe(html);
       }
     }
   });
+});
+
+it('graphemes gives whole characters, and none for empty text', () => {
+  expect(graphemes('')).toEqual([]);
+  expect(graphemes('新👩\u200d🔬e\u0301🇸🇬')).toEqual(['新', '👩\u200d🔬', 'e\u0301', '🇸🇬']);
+  expect(graphemes('\ud83d')).toHaveLength(1);
 });

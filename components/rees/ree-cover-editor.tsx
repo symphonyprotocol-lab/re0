@@ -9,7 +9,8 @@ import { ReeIdentityCover } from '@/components/rees/ree-identity-cover';
 
 const ACCEPT = Object.keys(REE_IMAGE_EXTENSIONS).join(',');
 
-export function ReeCoverEditor({ value, disabled, onChange, name, avatar, color, palette, children }: {
+export function ReeCoverEditor({ id, value, disabled, onChange, name, avatar, color, palette, children }: {
+  id: string;
   value: File | string | null;
   disabled: boolean;
   onChange: (file: File | null) => void;
@@ -53,7 +54,7 @@ export function ReeCoverEditor({ value, disabled, onChange, name, avatar, color,
 
   return (
     <div className="ree-identity-media">
-      <ReeIdentityCover src={src} name={name} avatar={avatar} color={color} alt={src ? c.label : c.defaultLabel}>
+      <ReeIdentityCover id={id} src={src} name={name} avatar={avatar} color={color} alt={src ? c.label : c.defaultLabel}>
         {palette}
       </ReeIdentityCover>
       <div className="ree-identity-controls">
