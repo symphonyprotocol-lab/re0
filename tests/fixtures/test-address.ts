@@ -1,0 +1,28 @@
+/**
+ * The tests only accept the databases made for them: the temporary one of a
+ * local run, and CI's own. Everything that reads TEST_DATABASE_URL calls
+ * `checkTestAddress` first, before it can connect.
+ *
+ * The addresses are compared as they are written, never parsed, so nothing
+ * added to one or spelled another way gets through. Unset, the database
+ * tests are skipped; set to anything else, even empty, the file fails. The
+ * address is not in the error: it may hold a password.
+ */
+
+/** `test_run_` is scripts/test-database.mts's; the other words are for people's own runs on the same server. */
+const LOCAL = /^postgres:\/\/re0_test:re0_test@127\.0\.0\.1:5432\/test_(run|discover|rees|account|public|migration|coordinator)_[0-9a-f]{8}$/;
+const LOCAL_PROXY = '127.0.0.1:5433/v2';
+
+/** As in .github/workflows/test.yml. */
+const CI = 'postgres://postgres:pw@127.0.0.1:5439/re0';
+const CI_PROXY = '127.0.0.1:5440/v2';
+
+export function isTestAddress(address: string, proxy: string | undefined): boolean {
+  return (LOCAL.test(address) && proxy === LOCAL_PROXY) || (address === CI && proxy === CI_PROXY);
+}
+
+export function checkTestAddress(): void {
+  const address = process.env.TEST_DATABASE_URL;
+  if (address === undefined || isTestAddress(address, process.env.TEST_WS_PROXY)) return;
+  throw new Error('TEST_DATABASE_URL and TEST_WS_PROXY are not those of a test database. Run the tests with ./scripts/test-integration.sh, which makes one.');
+}

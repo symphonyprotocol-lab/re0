@@ -3,6 +3,10 @@
  * secrets, and model endpoints pointed at a local fake. Import it first.
  */
 import { beforeAll, vi } from 'vitest';
+import { checkTestAddress } from '../fixtures/test-address';
+
+/* Here too: a config of one's own may leave local-postgres.ts out. */
+checkTestAddress();
 
 export const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 

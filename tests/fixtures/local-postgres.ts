@@ -1,26 +1,21 @@
 /**
- * Points the Neon serverless driver at a plain local Postgres.
+ * Points the Neon serverless driver at the test server's Postgres.
  *
  * The integration tests exercise the same driver production uses
  * (`drizzle-orm/neon-serverless`), and that driver speaks the Postgres wire
- * protocol over a WebSocket rather than over TCP. Against Neon there is a
- * proxy on the other end; against a local container there is not, so this file
- * tells the driver where a local one is listening.
+ * protocol over a WebSocket rather than over TCP. A plain Postgres has no
+ * proxy on the other end, so this file tells the driver where one is
+ * listening: `TEST_WS_PROXY`. It changes nothing about the queries -- same
+ * driver, same SQL, same transactions.
  *
- * Loaded only when `TEST_WS_PROXY` is set, and it changes nothing about the
- * queries -- same driver, same SQL, same transactions. Running the suite
- * against Neon needs neither this file nor the variable:
- *
- *   TEST_DATABASE_URL='postgres://...' npx vitest run tests/integration
- *
- * Running it against a local container needs both, plus any WebSocket-to-TCP
- * proxy in front of Postgres:
- *
- *   TEST_DATABASE_URL='postgres://postgres:pw@127.0.0.1:5432/re0' \
- *   TEST_WS_PROXY='127.0.0.1:5433/v2' \
- *   npx vitest run tests/integration --setupFiles ./tests/fixtures/local-postgres.ts
+ * Vitest loads it before every test file (vitest.config.mts), so it is also
+ * where an address that is not a test database's stops the file. To run the
+ * tests with a database: ./scripts/test-integration.sh.
  */
 import { neonConfig } from '@neondatabase/serverless';
+import { checkTestAddress } from './test-address';
+
+checkTestAddress();
 
 const proxy = process.env.TEST_WS_PROXY;
 

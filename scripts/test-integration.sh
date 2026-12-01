@@ -11,9 +11,10 @@
 # Other ones: 2 refused before running, 75 another run is active, 1 a
 # migration failed or the clean-up did, 129/130/143 stopped by a signal.
 #
-# It makes no container, never connects to the `re0` database, and gives the
-# tests none of your keys. One run at a time, from any checkout. How, and
-# what it will drop, is in scripts/test-database.mts.
+# It makes no container, uses docker on this computer only, never connects to
+# the `re0` database, and gives the tests none of your keys. One run at a
+# time, from any checkout. How, and what it will drop, is in
+# scripts/test-database.mts.
 #
 # CI has a server of its own and runs the same steps on it
 # (.github/workflows/test.yml): the migrations in order, one statement at a

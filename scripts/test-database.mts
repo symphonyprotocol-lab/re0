@@ -2,8 +2,8 @@
  * What scripts/test-integration.sh runs: the test suite on a temporary
  * database of the local server (`npm run db:up`), dropped afterwards.
  *
- * It only ever uses the two running containers (`docker inspect`, `docker
- * exec`): it makes, starts and removes none. Everything runs as the role
+ * It only ever uses the two running containers, on this computer (`docker
+ * inspect`, `docker exec`): it makes, starts and removes none. Everything runs as the role
  * re0_test, which may create databases and has no rights in `re0`, except
  * the two steps of `prepareServer`. It never connects to `re0`.
  *
@@ -19,7 +19,7 @@
  * people make by hand, and are left alone. Any other new one is named, left
  * alone, and the run fails.
  */
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -38,6 +38,8 @@ const CONFIG = 'scripts/test-database.vitest.mts';
 /** pg_advisory_lock's two numbers, in the `postgres` database. Another script that runs the tests on this server has to take the same lock. */
 export const LOCK = [7230, 1] as const;
 const BUSY = 75;
+/** For a question to the server or docker; nothing that changes anything is cut short. */
+const CHECK_MS = 15_000;
 const STOP_GRACE_MS = 10_000;
 const LOCK_CHECK_MS = 3_000;
 const PROTECTED = ['re0', 'postgres', 'template0', 'template1'];
@@ -96,34 +98,120 @@ export function leftBehind(before: readonly OwnedDatabase[], after: readonly Own
   return { drop: made.filter((entry) => ours(entry.name)), unknown: made.filter((entry) => !ours(entry.name)) };
 }
 
-/* ------------------------------------------------------------------ docker */
-
 interface Result {
   code: number | null;
   stdout: string;
   stderr: string;
 }
 
+/* ---------------------------------------------------------------- stopping */
+
+const SIGNALS = { SIGHUP: 129, SIGINT: 130, SIGTERM: 143 } as const;
+type Stop = keyof typeof SIGNALS;
+
+let stopped: Stop | null = null;
+let lost = false;
+/** What a signal cuts short: only questions asked before anything is changed. */
+const cutShort = new Set<() => void>();
+
+/** Called between steps, and right before each that changes something. */
+function stopping(): void {
+  if (lost) throw new Refusal('nothing more is started.', 1);
+  if (stopped) throw new Refusal(`stopped by ${stopped}`, SIGNALS[stopped]);
+}
+
+/** A question: given up after CHECK_MS, and at once on a signal (`early`). `end` ends what is being waited for. */
+async function bounded<T>(what: string, early: boolean, answer: Promise<T>, end: () => void): Promise<T> {
+  if (early) stopping();
+  let timer: NodeJS.Timeout | undefined;
+  let onSignal: () => void = () => undefined;
+  const given = new Promise<never>((_, reject) => {
+    const giveUp = (reason: Refusal) => {
+      end();
+      reject(reason);
+    };
+    timer = setTimeout(() => giveUp(new Refusal(`${what} did not answer within ${CHECK_MS / 1_000} s.`)), CHECK_MS);
+    onSignal = () => giveUp(new Refusal(`stopped by ${stopped}`, stopped ? SIGNALS[stopped] : 1));
+    if (early) cutShort.add(onSignal);
+  });
+  try {
+    return await Promise.race([answer, given]);
+  } finally {
+    clearTimeout(timer);
+    cutShort.delete(onSignal);
+    answer.catch(() => undefined);
+  }
+}
+
+/* ------------------------------------------------------------------ docker */
+
+/** Every call is given this by name, so nothing in the environment or docker's settings can point it elsewhere. */
+let endpoint: string | null = null;
+
+/** Without what could choose another docker, or how to reach it. */
+export function dockerEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const chosen = ['DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH'];
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !chosen.includes(name))) as NodeJS.ProcessEnv;
+}
+
 /** In a session of its own, so Ctrl+C reaches this script alone and not a step it is waiting for. */
-function docker(command: 'inspect' | 'exec', args: string[], input = ''): Promise<Result> {
-  return new Promise((resolve, reject) => {
-    const child = spawn('docker', [command, ...args], { detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
+function start(args: string[], env: NodeJS.ProcessEnv): { child: ChildProcessWithoutNullStreams; result: Promise<Result> } {
+  const child = spawn('docker', args, { detached: true, stdio: ['pipe', 'pipe', 'pipe'], env });
+  const result = new Promise<Result>((resolve, reject) => {
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (chunk) => (stdout += chunk));
     child.stderr.on('data', (chunk) => (stderr += chunk));
     child.on('error', (error: NodeJS.ErrnoException) => reject(error.code === 'ENOENT' ? new Refusal('docker is not installed, or not on PATH.') : error));
     child.on('close', (code) => resolve({ code, stdout, stderr }));
-    /* A step that fails early stops reading; its exit code says so. */
-    child.stdin.on('error', () => undefined);
-    child.stdin.end(input);
   });
+  /* A step that fails early stops reading; its exit code says so. */
+  child.stdin.on('error', () => undefined);
+  return { child, result };
+}
+
+/** `change`: waited for however long it takes. `check`: a question. `early`: one asked before anything is changed. */
+type Kind = 'change' | 'check' | 'early';
+
+function onEndpoint(args: string[]): string[] {
+  if (!endpoint) throw new Error('docker was called before its endpoint was checked');
+  return ['--host', endpoint, ...args];
+}
+
+async function docker(kind: Kind, command: 'inspect' | 'exec', args: string[], input = ''): Promise<Result> {
+  if (kind === 'early') stopping();
+  const { child, result } = start(onEndpoint([command, ...args]), dockerEnvironment(process.env));
+  child.stdin.end(input);
+  return kind === 'change' ? result : bounded('docker', kind === 'early', result, () => child.kill('SIGKILL'));
+}
+
+/**
+ * The address of the docker the caller's command line would use, if it is a
+ * socket on this computer. Its own rules: DOCKER_HOST, or else
+ * DOCKER_CONTEXT, or else the current context. Both set is refused, as which
+ * one is meant is not clear. This reads docker's settings, and reaches none.
+ */
+async function localEndpoint(): Promise<string> {
+  const host = process.env.DOCKER_HOST;
+  if (host && process.env.DOCKER_CONTEXT) throw new Refusal('DOCKER_HOST and DOCKER_CONTEXT are both set. Unset one and try again.');
+  let found = host;
+  if (!found) {
+    const name = process.env.DOCKER_CONTEXT;
+    if (name && !/^[a-zA-Z0-9][\w.+-]*$/.test(name)) throw new Refusal('DOCKER_CONTEXT is not the name of a context.');
+    const { child, result } = start(['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}', ...(name ? [name] : [])], dockerEnvironment(process.env));
+    child.stdin.end();
+    const { code, stdout } = await bounded('docker', true, result, () => child.kill('SIGKILL'));
+    if (code !== 0) throw new Refusal('could not tell which docker is in use (docker context inspect failed).');
+    found = stdout.replace(/\n$/, '');
+  }
+  if (!/^unix:\/\/\/[^\s]+$/.test(found)) throw new Refusal('docker is not set to a socket on this computer, so nothing was done. The tests only run on the local database server.');
+  return found;
 }
 
 const psql = (role: string, database: string) => ['-i', POSTGRES, 'psql', '-X', '-q', '-At', '-F', '\t', '-v', 'ON_ERROR_STOP=1', '-U', role, '-d', database];
 
-async function asRole(sql: string, database = 'postgres'): Promise<string[][]> {
-  const { code, stdout, stderr } = await docker('exec', psql(ROLE, database), sql);
+async function asRole(kind: Kind, sql: string, database = 'postgres'): Promise<string[][]> {
+  const { code, stdout, stderr } = await docker(kind, 'exec', psql(ROLE, database), sql);
   if (code !== 0) throw new Error(stderr.trim() || `psql ended with ${code}`);
   return stdout.split('\n').filter(Boolean).map((line) => line.split('\t'));
 }
@@ -132,18 +220,64 @@ function urlOf(database: string): string {
   return `postgres://${ROLE}:${ROLE}@127.0.0.1:5432/${database}`;
 }
 
-async function assertRunning(): Promise<void> {
-  for (const name of [POSTGRES, WSPROXY]) {
-    const { code, stdout } = await docker('inspect', ['--type', 'container', '-f', '{{.State.Running}}', name]);
-    if (code !== 0 || stdout.trim() !== 'true') throw new Refusal(`${name} is not running. Start the local database with \`npm run db:up\`, then try again.`);
+/** Running, and publishing the one port the tests use, to this computer only. */
+async function assertContainers(): Promise<void> {
+  for (const [name, port] of [[POSTGRES, '5432'], [WSPROXY, '5433']] as const) {
+    const { code, stdout } = await docker('early', 'inspect', ['--type', 'container', '-f', '{{.State.Running}} {{json .NetworkSettings.Ports}}', name]);
+    const [, running, ports] = /^(\S+) (.*)$/.exec(stdout.trim()) ?? [];
+    if (code !== 0 || running !== 'true') throw new Refusal(`${name} is not running. Start the local database with \`npm run db:up\`, then try again.`);
+    if (!publishesOnly(ports!, port)) throw new Refusal(`${name} does not publish exactly 127.0.0.1:${port}, as docker-compose.yml has it, so nothing was done.`);
   }
+}
+
+/** `ports`: docker's JSON, each of the container's ports and where it is published (null: it is not). */
+export function publishesOnly(ports: string, port: string): boolean {
+  let all: Record<string, { HostIp: string; HostPort: string }[] | null>;
+  try {
+    all = JSON.parse(ports);
+  } catch {
+    return false;
+  }
+  const published = Object.entries(all ?? {}).flatMap(([inside, to]) => (to ?? []).map((entry) => `${entry.HostIp}:${entry.HostPort}->${inside}`));
+  return published.length === 1 && published[0] === `127.0.0.1:${port}->${port}/tcp`;
+}
+
+/**
+ * Connects as the tests will, through the proxy and with the role's
+ * password, and checks that the server there is the one `docker exec`
+ * reaches. It needs the role, so it cannot come before that is made; it
+ * comes before everything else that changes anything. What it connects to
+ * is the `postgres` database, which holds no data.
+ */
+async function assertSameServer(): Promise<void> {
+  const started = 'select extract(epoch from pg_postmaster_start_time())::text as at';
+  const [[here] = []] = await asRole('early', started);
+  const { Client, neonConfig } = await import('@neondatabase/serverless');
+  Object.assign(neonConfig, { wsProxy: () => PROXY_ADDRESS, useSecureWebSocket: false, pipelineTLS: false, pipelineConnect: false });
+  const client = new Client({ connectionString: urlOf('postgres') });
+  client.on('error', () => undefined);
+  const close = () => void client.end().catch(() => undefined);
+  let there: string | undefined;
+  try {
+    const asked = async () => {
+      await client.connect();
+      return (await client.query<{ at: string }>(started)).rows[0]?.at;
+    };
+    there = await bounded(WSPROXY, true, asked(), close);
+  } catch (error) {
+    if (error instanceof Refusal) throw error;
+    throw new Refusal(`${ROLE} cannot connect through ${WSPROXY}: ${error instanceof Error ? error.message : 'unknown'}. The role's password may have been changed.`);
+  } finally {
+    close();
+  }
+  if (!here || here !== there) throw new Refusal(`${WSPROXY} leads to another server than ${POSTGRES}, so nothing more was done.`);
 }
 
 /* -------------------------------------------------- setting the server up */
 
 /**
  * The only statement run as `postgres`, in its maintenance database, and only
- * when re0_test cannot connect. An existing role is never changed. The second
+ * when the server says there is no re0_test. An existing role is never changed. The second
  * of two runs at once finds the first one's.
  */
 const CREATE_ROLE = `do $$ begin
@@ -152,11 +286,18 @@ exception when duplicate_object or unique_violation then null;
 end $$;`;
 
 async function createRoleIfMissing(): Promise<void> {
-  const connects = async () => (await docker('exec', psql(ROLE, 'postgres'), 'select 1')).code === 0;
-  if (await connects()) return;
-  const made = await docker('exec', psql('postgres', 'postgres'), CREATE_ROLE);
+  const connect = async () => {
+    const { code, stderr } = await docker('early', 'exec', psql(ROLE, 'postgres'), 'select 1');
+    return { ok: code === 0, missing: stderr.includes(`role "${ROLE}" does not exist`), stderr: stderr.trim() };
+  };
+  const first = await connect();
+  if (first.ok) return;
+  if (!first.missing) throw new Refusal(`the role ${ROLE} cannot connect, and was not changed: ${first.stderr || 'no reason given'}`);
+  stopping();
+  const made = await docker('change', 'exec', psql('postgres', 'postgres'), CREATE_ROLE);
   if (made.code !== 0) throw new Refusal(`could not create the role ${ROLE}: ${made.stderr.trim()}`);
-  if (!(await connects())) throw new Refusal(`the role ${ROLE} exists but cannot connect. It was not changed: check it, or drop it to have it made again.`);
+  const second = await connect();
+  if (!second.ok) throw new Refusal(`the role ${ROLE} was made but cannot connect: ${second.stderr || 'no reason given'}`);
 }
 
 /**
@@ -182,14 +323,15 @@ export function needsTrustedLine(settings: string): boolean {
 }
 
 async function trustVectorIfUnset(): Promise<void> {
-  const shell = async (user: 'postgres' | 'root', script: string) => {
-    const result = await docker('exec', ['-u', user, POSTGRES, 'sh', '-c', script]);
+  const shell = async (kind: Kind, user: 'postgres' | 'root', script: string) => {
+    const result = await docker(kind, 'exec', ['-u', user, POSTGRES, 'sh', '-c', script]);
     if (result.code !== 0) throw new Refusal(`could not check vector.control in ${POSTGRES}: ${result.stderr.trim()}`);
     return result.stdout;
   };
-  if (needsTrustedLine(await shell('postgres', READ_TRUSTED))) {
-    await shell('root', ADD_TRUSTED);
-    if (needsTrustedLine(await shell('postgres', READ_TRUSTED))) throw new Refusal(`could not mark vector as trusted in ${POSTGRES}`);
+  if (needsTrustedLine(await shell('early', 'postgres', READ_TRUSTED))) {
+    stopping();
+    await shell('change', 'root', ADD_TRUSTED);
+    if (needsTrustedLine(await shell('early', 'postgres', READ_TRUSTED))) throw new Refusal(`could not mark vector as trusted in ${POSTGRES}`);
   }
 }
 
@@ -201,7 +343,7 @@ const PROTECTED_LIST = PROTECTED.map((name) => `'${name}'`).join(', ');
  * was granted in `re0` shows here without connecting to it. (A right granted
  * to PUBLIC is nobody's in particular and does not show.)
  */
-const EXCESS_RIGHTS = `
+export const EXCESS_RIGHTS = `
 with me as (select * from pg_roles where rolname = current_user)
 select 'it may do more than log in and create databases' from me where rolsuper or rolcreaterole or rolreplication or rolbypassrls
 union all select 'it may not create databases' from me where not rolcreatedb
@@ -217,7 +359,7 @@ union all select distinct 'it owns or was granted something shared by all databa
   where s.refclassid = 'pg_authid'::regclass and s.refobjid = me.oid and s.dbid = 0 and s.classid <> 'pg_database'::regclass;`;
 
 async function assertLimited(): Promise<void> {
-  const excess = (await asRole(EXCESS_RIGHTS)).map(([line]) => line);
+  const excess = (await asRole('early', EXCESS_RIGHTS)).map(([line]) => line);
   if (excess.length > 0) throw new Refusal(`the role ${ROLE} is not the limited role the tests need: ${excess.join('; ')}. Nothing was changed.`);
 }
 
@@ -235,7 +377,7 @@ interface Lock {
 
 async function takeLock(): Promise<Lock> {
   const who = `re0 tests: ${basename(process.cwd())}`.replace(/[^\w :.-]/g, '_').slice(0, 60);
-  const child = spawn('docker', ['exec', '-e', `PGAPPNAME=${who}`, ...psql(ROLE, 'postgres')], { detached: true, stdio: ['pipe', 'pipe', 'ignore'] });
+  const child = spawn('docker', onEndpoint(['exec', '-e', `PGAPPNAME=${who}`, ...psql(ROLE, 'postgres')]), { detached: true, stdio: ['pipe', 'pipe', 'ignore'], env: dockerEnvironment(process.env) });
   const ended = new Promise<void>((resolve) => child.on('close', () => resolve()));
   let over = false;
   let releasing = false;
@@ -273,7 +415,8 @@ async function takeLock(): Promise<Lock> {
   const failed = new Promise<never>((_, reject) => child.on('error', reject));
   /* One after the answer is for nobody: `close` deals with the rest. */
   failed.catch(() => undefined);
-  const answer = await Promise.race([ask(`select pg_try_advisory_lock(${LOCK.join(', ')})`), failed]);
+  /* Cut short, its connection ends, and the server lets go of the lock if it had given it. */
+  const answer = await bounded('the server', true, Promise.race([ask(`select pg_try_advisory_lock(${LOCK.join(', ')})`), failed]), () => child.kill('SIGKILL'));
   if (answer === null) throw new Error('the connection for the lock ended before it answered');
 
   /*
@@ -308,50 +451,89 @@ async function takeLock(): Promise<Lock> {
     };
   }
   await release();
-  const [holder] = await asRole(`select a.application_name from pg_locks l join pg_stat_activity a using (pid)
+  const [holder] = await asRole('early', `select a.application_name from pg_locks l join pg_stat_activity a using (pid)
     where l.locktype = 'advisory' and l.granted and l.classid = ${LOCK[0]} and l.objid = ${LOCK[1]} and l.objsubid = 2 limit 1`);
   throw new Refusal(`another test run is active (${holder?.[0] || 'it may be ending now'}). Nothing was changed; try again when it has ended.`, BUSY);
 }
 
 /* ------------------------------------------------------------------ the run */
 
-const owned = async (): Promise<OwnedDatabase[]> =>
-  (await asRole('select oid, datname from pg_database where datdba = current_user::regrole order by datname')).map(([oid, name]) => ({ oid: oid!, name: name! }));
+const owned = async (kind: Kind): Promise<OwnedDatabase[]> =>
+  (await asRole(kind, 'select oid, datname from pg_database where datdba = current_user::regrole order by datname')).map(([oid, name]) => ({ oid: oid!, name: name! }));
 
-async function migrate(database: string, stopping: () => void): Promise<void> {
+async function migrate(database: string): Promise<void> {
   for (const file of readdirSync(MIGRATIONS).filter((name) => /^\d{4}_.*\.sql$/.test(name)).sort()) {
     stopping();
     /* psql runs and commits the statements one by one, as CI does. */
-    await asRole(readFileSync(join(MIGRATIONS, file), 'utf8'), database).catch((error: Error) => {
+    await asRole('change', readFileSync(join(MIGRATIONS, file), 'utf8'), database).catch((error: Error) => {
       throw new Refusal(`migration ${file} failed: ${error.message}`, 1);
     });
   }
 }
-
-/** Connects as the tests will: through the proxy, with the role's password. */
-async function assertReachable(database: string): Promise<void> {
-  const { Client, neonConfig } = await import('@neondatabase/serverless');
-  Object.assign(neonConfig, { wsProxy: () => PROXY_ADDRESS, useSecureWebSocket: false, pipelineTLS: false, pipelineConnect: false });
-  const client = new Client({ connectionString: urlOf(database), connectionTimeoutMillis: 10_000 });
-  client.on('error', () => undefined);
-  try {
-    await client.connect();
-    await client.query('select 1');
-  } catch (error) {
-    throw new Refusal(`${ROLE} cannot connect through ${WSPROXY}: ${error instanceof Error ? error.message : 'unknown'}. The role's password may have been changed.`);
-  } finally {
-    await client.end().catch(() => undefined);
-  }
-}
-
-const SIGNALS = { SIGHUP: 129, SIGINT: 130, SIGTERM: 143 } as const;
-type Stop = keyof typeof SIGNALS;
 
 function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
   try {
     if (child.pid) process.kill(-child.pid, signal);
   } catch {
     /* It has ended. */
+  }
+}
+
+let vitest: ChildProcess | null = null;
+let killer: NodeJS.Timeout | undefined;
+
+function stopTests(signal: NodeJS.Signals): void {
+  const child = vitest;
+  if (!child) return;
+  signalGroup(child, signal);
+  killer ??= setTimeout(() => signalGroup(child, 'SIGKILL'), STOP_GRACE_MS);
+}
+
+function runTests(args: string[], lock: Lock, home: string, database: string): Promise<number> {
+  return new Promise<number>((resolve, reject) => {
+    const child = spawn(VITEST, vitestArguments(args), {
+      detached: true,
+      stdio: ['ignore', 'inherit', 'inherit', lock.connection],
+      env: testEnvironment(process.env, home, database) as NodeJS.ProcessEnv,
+    });
+    vitest = child;
+    child.on('error', reject);
+    child.on('close', (code, signal) => {
+      vitest = null;
+      clearTimeout(killer);
+      /* Nothing it started may still be using the databases. */
+      signalGroup(child, 'SIGKILL');
+      resolve(code ?? (signal === 'SIGKILL' ? 137 : signal && signal in SIGNALS ? SIGNALS[signal as Stop] : 1));
+    });
+  });
+}
+
+/* ---------------------------------------------------------------- cleaning up */
+
+/** In every query: this one database, this role's connections, and never the one asking. */
+const connectionsTo = (name: string) => `from pg_stat_activity where datname = '${name}' and usesysid = current_user::regrole and pid <> pg_backend_pid()`;
+export const endConnections = (name: string) => `select pg_terminate_backend(pid) ${connectionsTo(name)}`;
+export const countConnections = (name: string) => `select count(*) ${connectionsTo(name)}`;
+/** One row only while the database listed is still that one, under that name, and still re0_test's. */
+export const stillOurs = (entry: OwnedDatabase) => `select 1 from pg_database where oid = ${Number(entry.oid)} and datname = '${entry.name}' and datdba = current_user::regrole`;
+
+const isOurs = async (entry: OwnedDatabase) => (await asRole('check', stillOurs(entry))).length === 1;
+
+/**
+ * The tests are over, but the server may still be working on the last thing
+ * they asked for -- making another database, say. Their connections are to
+ * the run's database: closed to new ones, and waited for until they are
+ * gone, nothing they asked for can still turn up after the list is made.
+ */
+async function closeOff(entry: OwnedDatabase): Promise<void> {
+  if (!(await isOurs(entry))) return;
+  await asRole('change', `alter database "${entry.name}" with allow_connections false`);
+  for (const until = Date.now() + CHECK_MS; ; ) {
+    await asRole('check', endConnections(entry.name));
+    const [[open] = []] = await asRole('check', countConnections(entry.name));
+    if (open === '0') return;
+    if (Date.now() > until) throw new Error(`${open ?? 'some'} of the tests' connections to ${entry.name} have not ended`);
+    await new Promise((resolve) => setTimeout(resolve, 100));
   }
 }
 
@@ -364,34 +546,38 @@ function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
  * One statement at a time: a drop cannot run in a transaction.
  */
 async function dropDatabase(name: string): Promise<void> {
-  await asRole(`alter database "${name}" with allow_connections false`);
-  await asRole(`select pg_terminate_backend(pid) from pg_stat_activity where datname = '${name}' and usesysid = current_user::regrole and pid <> pg_backend_pid()`);
-  await asRole(`drop database "${name}"`);
+  await asRole('change', `alter database "${name}" with allow_connections false`);
+  await asRole('check', endConnections(name));
+  await asRole('change', `drop database "${name}"`);
 }
 
 async function cleanUp(lock: Lock, before: readonly OwnedDatabase[], run: string): Promise<boolean> {
   let clean = true;
+  const failed = (what: string, error: unknown) => {
+    clean = false;
+    say(`${what}: ${error instanceof Error ? error.message : 'unknown'}`);
+  };
   try {
-    const { drop, unknown } = leftBehind(before, await owned(), run);
+    const own = leftBehind(before, await owned('check'), run).drop.find((entry) => entry.name === run);
+    if (own) await closeOff(own).catch((error: unknown) => failed(`could not close ${run}`, error));
+    const { drop, unknown } = leftBehind(before, await owned('check'), run);
     for (const entry of drop) {
       /* Each on its own: one that fails does not keep the others. */
       try {
         /* Without the lock another run may have started: only this run's own name is certain to be ours. */
         if (entry.name !== run && !(await lock.held())) throw new Error('the lock was lost, so it may be another run\'s');
-        const still = await asRole(`select 1 from pg_database where oid = ${Number(entry.oid)} and datname = '${entry.name}' and datdba = current_user::regrole`);
-        if (still.length > 0) await dropDatabase(entry.name);
+        if (await isOurs(entry)) await dropDatabase(entry.name);
       } catch (error) {
-        clean = false;
-        say(`did not drop ${entry.name}: ${error instanceof Error ? error.message : 'unknown'}`);
+        failed(`did not drop ${entry.name}`, error);
       }
     }
-    if (unknown.length > 0) {
-      clean = false;
-      say(`left alone, since nothing says this run made them: ${unknown.map((entry) => entry.name).join(', ')}`);
-    }
+    if (unknown.length > 0) failed('left alone', new Error(`nothing says this run made ${unknown.map((entry) => entry.name).join(', ')}`));
+    /* Once more, while the lock is still held. */
+    const last = leftBehind(before, await owned('check'), run);
+    const left = [...last.drop, ...last.unknown].map((entry) => entry.name);
+    if (left.length > 0) failed('still there after cleaning up', new Error(left.join(', ')));
   } catch (error) {
-    clean = false;
-    say(`could not clean up (this run's database is ${run}): ${error instanceof Error ? error.message : 'unknown'}`);
+    failed(`could not clean up (this run's database is ${run})`, error);
   }
   return clean;
 }
@@ -401,31 +587,21 @@ async function main(args: string[]): Promise<number> {
   if (old.length > 0) throw new Refusal(`${old.join(', ')}: no longer used. The tests run on the local database server (\`npm run db:up\`), in a temporary database. Unset and try again.`);
   if (!existsSync(VITEST)) throw new Refusal('install the dependencies first (npm ci).');
 
-  let stopped: Stop | null = null;
-  let vitest: ChildProcess | null = null;
-  const stopTests = (signal: NodeJS.Signals) => {
-    if (!vitest) return;
-    const child = vitest;
-    signalGroup(child, signal);
-    setTimeout(() => signalGroup(child, 'SIGKILL'), STOP_GRACE_MS).unref();
-  };
   for (const signal of Object.keys(SIGNALS) as Stop[]) {
     process.on(signal, () => {
       if (stopped) return say('already stopping: cleaning up first.');
       stopped = signal;
       stopTests(signal);
+      for (const end of [...cutShort]) end();
     });
   }
   /* A closed terminal must not stop the clean-up. */
   for (const stream of [process.stdout, process.stderr]) stream.on('error', () => undefined);
-  let lost = false;
-  const stopping = () => {
-    if (lost) throw new Refusal('nothing more is started.', 1);
-    if (stopped) throw new Refusal(`stopped by ${stopped}`, SIGNALS[stopped]);
-  };
 
-  await assertRunning();
+  endpoint = await localEndpoint();
+  await assertContainers();
   await createRoleIfMissing();
+  await assertSameServer();
   const lock = await takeLock();
   /* Without the lock another run may start, and take what this one makes for its own. */
   lock.onLost(() => {
@@ -436,35 +612,19 @@ async function main(args: string[]): Promise<number> {
   try {
     await assertLimited();
     await trustVectorIfUnset();
-    const before = await owned();
+    const before = await owned('early');
     const run = `test_run_${randomBytes(4).toString('hex')}`;
     const home = mkdtempSync(join(tmpdir(), 're0-test-home-'));
     let status = 1;
     try {
       stopping();
-      await asRole(`create database "${run}" template template0`);
-      await migrate(run, stopping);
-      await assertReachable(run);
+      await asRole('change', `create database "${run}" template template0`);
+      await migrate(run);
       stopping();
       say(`running in ${run}`);
-      status = await new Promise<number>((resolve, reject) => {
-        const child = spawn(VITEST, vitestArguments(args), {
-          detached: true,
-          stdio: ['ignore', 'inherit', 'inherit', lock.connection],
-          env: testEnvironment(process.env, home, run) as NodeJS.ProcessEnv,
-        });
-        vitest = child;
-        child.on('error', reject);
-        child.on('close', (code, signal) => {
-          /* Nothing it started may still be using the databases. */
-          signalGroup(child, 'SIGKILL');
-          resolve(code ?? (signal === 'SIGKILL' ? 137 : signal && signal in SIGNALS ? SIGNALS[signal as Stop] : 1));
-        });
-      });
-      vitest = null;
+      status = await runTests(args, lock, home, run);
     } catch (error) {
-      if (!(error instanceof Refusal)) say(error instanceof Error ? error.message : 'unknown error');
-      else say(error.message);
+      say(error instanceof Error ? error.message : 'unknown error');
       status = error instanceof Refusal ? error.status : 1;
     }
     if (stopped) status = SIGNALS[stopped as Stop];
