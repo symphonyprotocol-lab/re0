@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
 import { AI_ANSWER_FEE, type AiAnswerView } from '@/lib/domain/post';
 import { AnswerText } from '@/components/content/answer-text';
 import { Action, ConfirmAction, Pending } from '@/components/content/bits';
@@ -177,8 +177,9 @@ export interface AiGuideItem {
   icon: IconName;
   title: string;
   body: string;
-  /** Opens a page; or `onClick` does something here. */
+  /** Opens a page; with `onFollow`, called as it is pressed, the post window over this one. Or `onClick` does something here. */
   href?: string;
+  onFollow?: (event: MouseEvent<HTMLElement>) => void;
   onClick?: (element: HTMLElement) => void;
 }
 
@@ -201,7 +202,7 @@ export function AiGuide({ items, children }: { items: AiGuideItem[]; children?: 
             </>
           );
           return item.href ? (
-            <Link key={item.title} href={item.href} className="ans-guide-item" scroll={false}>
+            <Link key={item.title} href={item.href} className="ans-guide-item" scroll={!item.onFollow} onClick={item.onFollow}>
               {inner}
             </Link>
           ) : (

@@ -1,0 +1,105 @@
+/* A post's page and a channel's (components/post-page). Answers and cards are components/content. */
+.postpg { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 24px; }
+.postpg-main, .postpg-thread, .postpg-quotes { display: grid; gap: 16px; min-width: 0; }
+:is(.postpg-main, .postpg-thread, .postpg-quotes, .postpg-q, .postpg-round, .postpg-paid, .postpg-box) > * { min-width: 0; }
+.postpg-back { justify-self: start; }
+.postpg-main :is(.ui-note, .postpg-visitor) { overflow-wrap: anywhere; }
+
+/* ---- The question ---- */
+.postpg-q { display: grid; justify-items: start; gap: 10px; }
+.postpg-q > * { max-width: 100%; }
+.postpg-title { padding: 14px 18px; border-radius: 24px 24px 24px 6px; background: var(--color-re-ink); color: #fff; font-size: 21px; font-weight: 900; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Blue on the dark bubble would be too faint. */
+.postpg-title .post-tag { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.postpg-detail { max-width: 70ch; font-size: 15px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.postpg-acts { display: flex; flex-wrap: wrap; align-items: center; justify-self: stretch; gap: 2px; margin-left: -10px; }
+.postpg-more { margin-left: auto; }
+.postpg-rename { display: flex; flex-wrap: wrap; align-items: center; justify-self: stretch; gap: 8px; }
+.postpg-rename input { flex: 1 1 220px; }
+
+/* ---- Answers, and 圆桌总结 ---- */
+.postpg-head { display: grid; gap: 2px; scroll-margin-top: calc(var(--top-bar, 56px) + 16px); }
+.postpg-main .ans { scroll-margin-top: calc(var(--top-bar, 56px) + 16px); }
+.postpg-summary { display: grid; gap: 8px; min-width: 0; padding: 16px 18px; border-radius: var(--radius-re-card); background: var(--color-re-info-bg); }
+.postpg-summary h2 { display: flex; align-items: center; gap: 8px; }
+:is(.postpg-summary h2, .postpg-write) > svg { flex: none; width: 18px; height: 18px; color: var(--color-re-coral-500); }
+.postpg-source { display: inline-flex; align-items: center; min-height: 22px; max-width: 100%; margin: 0 2px; padding: 0 8px; border-radius: 8px; background: var(--color-re-bg); color: var(--color-re-muted); font-size: 12px; font-weight: 800; line-height: 1.5; text-align: left; overflow-wrap: anywhere; }
+button.postpg-source { color: var(--color-re-coral-700); cursor: pointer; }
+button.postpg-source:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ui-card.postpg-write { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.postpg-write > div { flex: 1 1 220px; min-width: 0; }
+
+/* ---- Rees waiting for a price to be agreed to ---- */
+.ui-card.postpg-paid { display: grid; gap: 12px; }
+.postpg-request { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--color-re-line); }
+.postpg-request-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* ---- Follow-ups ---- */
+.postpg-thread { padding-top: 16px; border-top: 1px solid var(--color-re-line); }
+.postpg-round { display: grid; gap: 10px; scroll-margin-top: calc(var(--top-bar, 56px) + 16px); }
+.postpg-round + .postpg-round { padding-top: 16px; border-top: 1px dashed var(--color-re-line); }
+.postpg-round-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
+.postpg-round-head > b { min-width: 0; color: var(--color-re-ink); font-weight: 800; overflow-wrap: anywhere; }
+.postpg-round-head > :is(.content-act, .content-confirm) { margin-left: auto; }
+.postpg-round-q { justify-self: start; max-width: 100%; padding: 10px 14px; border-radius: 18px 18px 18px 4px; background: var(--color-re-ink); color: #fff; font-size: 15px; font-weight: 800; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.postpg-round-q span { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- The follow-up box ---- */
+.postpg-box { display: grid; gap: 10px; padding: 14px 16px; border-radius: 26px; background: var(--color-re-card); box-shadow: var(--shadow-re-lg); scroll-margin-block: calc(var(--top-bar, 56px) + 16px); }
+.postpg-box:focus-within { box-shadow: 0 0 0 4px rgb(255 90 60 / 0.12), var(--shadow-re-lg); }
+.postpg-box textarea { width: 100%; min-height: 44px; padding: 8px 0; background: transparent; font-size: 16px; font-weight: 700; line-height: 1.5; resize: vertical; }
+.postpg-box textarea::placeholder { color: var(--color-re-muted); font-weight: 600; opacity: 1; }
+.postpg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.postpg-chip { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 4px 6px 4px 8px; border-radius: var(--radius-re-pill); background: var(--color-re-bg); font-size: 13px; font-weight: 800; }
+.postpg-chip > span:not(.ui-avatar) { min-width: 0; overflow-wrap: anywhere; }
+.postpg-chip small { color: var(--color-re-muted); }
+.postpg-chip button { position: relative; display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; }
+.postpg-chip button:hover { background: var(--color-re-card); }
+.postpg-chip button svg { width: 13px; height: 13px; }
+.postpg-picker { display: grid; gap: 6px; min-width: 0; padding: 10px; border: 1px solid var(--color-re-line); border-radius: 18px; }
+.postpg-picks { display: grid; gap: 2px; min-width: 0; max-height: 280px; padding: 4px; overflow-y: auto; }
+.postpg-pick { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 7px 8px; border-radius: 12px; font-size: 13.5px; font-weight: 800; text-align: left; cursor: pointer; }
+.postpg-pick:is(:hover, :focus-visible, [aria-selected='true']) { background: var(--color-re-bg); }
+.postpg-pick > span:not(.ui-avatar) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.postpg-pick small { color: var(--color-re-muted); }
+.postpg-box-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.postpg-box-foot > small { flex: 1 1 160px; min-width: 0; color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; overflow-wrap: anywhere; }
+.postpg-box-foot > .ui-btn { margin-left: auto; }
+.ui-card.postpg-visitor { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.postpg-visitor > div { flex: 1 1 260px; min-width: 0; }
+.postpg-visitor p { color: var(--color-re-muted); font-size: 13.5px; }
+
+/* ---- Beside it ---- */
+.postpg-side { position: sticky; top: calc(var(--top-bar, 56px) + 16px); display: grid; gap: 14px; }
+.ui-card.postpg-card { display: grid; justify-items: start; gap: 10px; }
+.postpg-card > * { min-width: 0; max-width: 100%; }
+.postpg-card h2 { display: flex; align-items: center; gap: 8px; }
+.postpg-card :is(h2, li) > svg { flex: none; width: 16px; height: 16px; color: var(--color-re-muted); }
+.postpg-card > p { color: var(--color-re-muted); font-size: 13px; overflow-wrap: anywhere; }
+.postpg-card :is(ol, ul) { display: grid; justify-self: stretch; gap: 8px; }
+.postpg-card ul li { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
+.postpg-card ul li > svg { margin-top: 3px; }
+.postpg-ree { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 44px; }
+.postpg-ree > span:last-of-type { min-width: 0; }
+.postpg-ree b { display: block; font-size: 13.5px; font-weight: 900; line-height: 1.35; overflow-wrap: anywhere; }
+.postpg-ree:hover b { color: var(--color-re-coral-600); }
+.postpg-ree small { color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
+
+/* ---- A channel ---- */
+.postpg-channel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.postpg-channel > div { flex: 1 1 260px; min-width: 0; }
+.postpg-channel h1 { overflow-wrap: anywhere; }
+.postpg-channel p { color: var(--color-re-muted); overflow-wrap: anywhere; }
+.postpg-channel > .ui-btn { max-width: 100%; overflow-wrap: anywhere; }
+
+@media (max-width: 980px) {
+  .postpg { grid-template-columns: minmax(0, 1fr); }
+  .postpg-side { position: static; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); align-items: start; }
+}
+@media (max-width: 680px) {
+  .postpg-title { padding: 12px 15px; font-size: 18px; }
+}
+@media (pointer: coarse) {
+  .postpg-chip button::before { content: ''; position: absolute; inset: -10px; }
+  button.postpg-source { min-height: 32px; }
+}

@@ -13,7 +13,7 @@ import type { PostView, PrivateReeOption } from '@/lib/domain/post';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/p/x', useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }), useSearchParams: () => new URLSearchParams() }));
 
-const { PostDetail } = await import('@/components/posts/post-detail');
+const { PostView: PostPageView } = await import('@/components/post-page/post-view');
 const { PostFeed } = await import('@/components/posts/post-feed');
 const { PrivatePostForm } = await import('@/components/posts/composer');
 const { MyPostsFilter, MyPostsTabs, parseMineFilter } = await import('@/components/posts/my-posts-tabs');
@@ -39,14 +39,14 @@ const privatePost: PostView = {
 };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const render = (node: (props: any) => React.ReactNode, props: Record<string, unknown>) => renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t, children: createElement(node as never, props as never) }));
-const page = (post: PostView) => render(PostDetail, { initial: post, signedIn: true, now: Date.parse('2026-11-20T01:00:00Z'), loginHref: '/login' });
+const page = (post: PostView) => render(PostPageView, { initial: post, viewerId: 'me', now: Date.parse('2026-11-20T01:00:00Z') });
 
 describe('a private post\'s page', () => {
   const html = page(privatePost);
 
   it('marks it private where the category was, and offers the owner\'s actions', () => {
-    expect(html).toContain('<span class="private-badge">');
-    expect(html).toContain('私密 · 仅你可见');
+    expect(html.match(/私密 · 仅你可见/g)).toHaveLength(2);
+    expect(html).not.toContain(t.common.categories.business);
     for (const label of ['置顶', '归档', '重命名', '转为公开', '移到回收站']) expect(html).toContain(`</svg>${label}</button>`);
   });
 
@@ -54,8 +54,8 @@ describe('a private post\'s page', () => {
     expect(html).toContain('</svg>没帮助</button>');
     expect(html).toContain('</svg>复制</button>');
     expect(html).toContain('继续问 个税顾问');
-    expect(html).toContain('<span class="answer-cost">50 credits</span>');
-    expect(html).not.toContain('post-match');
+    expect(html).toContain('<span class="ans-cost">50 credits</span>');
+    expect(html).not.toContain('匹配 ');
     expect(html).toContain('你选的 2 个 Ree');
     expect(html).toContain('这次提问共扣了你 70 credits。');
   });
@@ -69,22 +69,22 @@ describe('a private post\'s page', () => {
     expect(html).toContain('继续问点什么？@ 指定 Ree，也可以加别的 Ree');
     expect(html).toContain('最多 70 credits · 没有回答不收费');
     const converted = page({ ...privatePost, publishedCopyId: '00000000-0000-4000-8000-000000000009' });
-    expect(converted).toMatch(/href="[^"]*\/p\/00000000-0000-4000-8000-000000000009"[^>]*>.*已转为公开 →/);
+    expect(converted).toMatch(/href="[^"]*\/p\/00000000-0000-4000-8000-000000000009"[^>]*><svg[^>]*>(?:(?!<\/a>).)*已转为公开/);
     expect(converted).not.toContain('</svg>转为公开</button>');
   });
 
   it('leads with its title once renamed, the question under it', () => {
     const renamed = page({ ...privatePost, title: '个税扣除' });
-    expect(renamed).toContain('<h1 class="post-page-question">个税扣除</h1><p class="post-page-detail">换工作后，个税的专项附加扣除需要重新填吗？</p>');
+    expect(renamed).toContain('<h1 class="postpg-title">个税扣除</h1><p class="postpg-detail">换工作后，个税的专项附加扣除需要重新填吗？</p>');
   });
 });
 
-describe('a public post\'s page, unchanged', () => {
+describe('a public post\'s page', () => {
   const html = page(base);
 
   it('keeps its category, 有帮助 counts, link, quote and report, and none of the private actions', () => {
-    expect(html).not.toContain('private-badge');
-    expect(html).toContain('<span class="tag">');
+    expect(html).not.toContain('私密');
+    expect(html).toContain(`>${t.common.categories.business}</span>`);
     expect(html).toContain('有帮助 2');
     expect(html).toContain('title="复制链接"');
     expect(html).toContain('引用提问');

@@ -15,7 +15,7 @@ import type { PostView } from '@/lib/domain/post';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/p/x', useRouter: () => ({ refresh: () => {}, push: () => {} }), useSearchParams: () => new URLSearchParams() }));
 
-const { PostDetail } = await import('@/components/posts/post-detail');
+const { PostView: PostPageView } = await import('@/components/post-page/post-view');
 const { PostCard } = await import('@/components/posts/post-card');
 
 describe('plainOf', () => {
@@ -55,9 +55,9 @@ const post: PostView = {
 
 describe('a post\'s round-table summary', () => {
   it('shows each source marker as its own chip: a button with a citation, a plain chip without', () => {
-    const html = renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t, children: createElement(PostDetail, { initial: post, signedIn: false, now: Date.parse('2026-11-19T01:00:00Z'), loginHref: '/login' }) }));
-    expect(html).toMatch(/<button[^>]*class="synthesis-source"[^>]*>设计系统顾问 2<\/button><button[^>]*class="synthesis-source"[^>]*>设计系统顾问 7<\/button>/);
-    expect(html).toMatch(/<span class="synthesis-source plain">APAGE 3<\/span>/);
+    const html = renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t, children: createElement(PostPageView, { initial: post, viewerId: null, now: Date.parse('2026-11-19T01:00:00Z') }) }));
+    expect(html).toMatch(/<button[^>]*class="postpg-source"[^>]*>设计系统顾问 2<\/button><button[^>]*class="postpg-source"[^>]*>设计系统顾问 7<\/button>/);
+    expect(html).toMatch(/<span class="postpg-source">APAGE 3<\/span>/);
     expect(html).not.toContain('设计系统顾问 2设计系统顾问 7');
   });
 });
@@ -75,8 +75,8 @@ describe('a post\'s 👍 and 💬 (2026-11-20)', () => {
 
   it('opens the post at its answers from the card, and scrolls to them on the post', () => {
     expect(render(PostCard, { post, now: 0, signedIn: false })).toMatch(/<a title="回答" aria-label="回答 \d+" class="workspace-link icon-btn" href="(\/zh)?\/p\/00000000-0000-4000-8000-000000000001#answers">/);
-    const page = render(PostDetail, { initial: post, signedIn: false, now: 0, loginHref: '/login' });
-    expect(page).toContain('<a href="#answers" class="icon-btn" title="回答"');
-    expect(page).toMatch(/<div class="post-answers-head scroll-mt-24" id="answers">/);
+    const page = render(PostPageView, { initial: post, viewerId: null, now: 0 });
+    expect(page).toContain('<a href="#answers" class="content-act" title="回答" aria-label="回答 2">');
+    expect(page).toContain('<div id="answers" class="postpg-head">');
   });
 });

@@ -13,7 +13,7 @@ import type { PostView } from '@/lib/domain/post';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/p/x', useRouter: () => ({ refresh: () => {}, push: () => {} }), useSearchParams: () => new URLSearchParams() }));
 
-const { PostDetail } = await import('@/components/posts/post-detail');
+const { PostView: PostPageView } = await import('@/components/post-page/post-view');
 
 const t = messages('zh');
 const p = t.posts.page;
@@ -33,7 +33,7 @@ const base: PostView = {
   deleted: false,
 };
 const render = (post: PostView) =>
-  renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t, children: createElement(PostDetail, { initial: post, signedIn: true, now: Date.parse('2026-11-19T01:00:00Z'), loginHref: '/login' }) }));
+  renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t, children: createElement(PostPageView, { initial: post, viewerId: 'me', now: Date.parse('2026-11-19T01:00:00Z') }) }));
 
 describe('paid requests on the post page', () => {
   it('shows the author each waiting paid Ree with its creator, price and both choices', () => {

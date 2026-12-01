@@ -18,7 +18,7 @@ import { QUERY_BASE_FEE } from '@/lib/constants';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/p/x', useRouter: () => ({ refresh: () => {}, push: () => {} }), useSearchParams: () => new URLSearchParams() }));
 
-const { PostDetail } = await import('@/components/posts/post-detail');
+const { PostView: PostPageView } = await import('@/components/post-page/post-view');
 const { PostCard } = await import('@/components/posts/post-card');
 
 const zh = messages('zh');
@@ -26,6 +26,10 @@ const en = messages('en');
 const a = zh.posts.ai;
 /* The unmatched line up to its quoted word (the markup escapes the quotes). */
 const unmatched = zh.posts.card.unmatched.split('。')[0]!;
+/* The same on the post's page. */
+const noAnswer = `<b>${zh.content.post.noAnswer}</b>`;
+/* The AI's answer, named as one. */
+const AI_CARD = `class="ans" aria-label="${zh.posts.ai.title}"`;
 /* A line as the markup has it (quotes escaped). */
 const html_ = (text: string) => text.replace(/"/g, '&quot;');
 
@@ -39,8 +43,10 @@ const base: PostView = {
   summary: null, summaryStale: false, summaryRewriteFree: false, hiddenBy: null, quote: null, quotes: 0, images: [], channels: [], paidRequests: [], spent: null,
   aiAnswer: answered, followupCount: 0, followups: [], followupCandidates: [], followupBlocked: null, followupAiOnly: false, deleted: false,
 };
+/* The follow-up box's way to pick a Ree. */
+const AT = `</svg>${zh.posts.followupComposer.at}</button>`;
 const now = Date.parse('2026-11-20T01:00:00Z');
-const page = (post: PostView) => renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t: zh, children: createElement(PostDetail, { initial: post, signedIn: true, now, loginHref: '/login' }) }));
+const page = (post: PostView) => renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t: zh, children: createElement(PostPageView, { initial: post, viewerId: 'me', now }) }));
 const card = (post: PostView) => renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t: zh, children: createElement(PostCard, { post, now, signedIn: true }) }));
 
 describe('the model is a general assistant with no sources', () => {
@@ -87,8 +93,8 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
     const html = page(base);
     expect(html).toContain(html_(a.state));
     expect(a.state).not.toContain('只有你能看到');
-    expect(html).toContain('post-answer ai-answer');
-    expect(html).toContain(`>${a.title}</strong>`);
+    expect(html).toContain(AI_CARD);
+    expect(html).toContain(`>${a.title}</b>`);
     expect(html).toContain(a.noSource);
     /* A public post's, passed review: everyone reads it, so no "仅你可见" and no review note. */
     expect(html).not.toContain(a.onlyYou);
@@ -98,24 +104,26 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
     expect(html).toContain(`>${fill(a.cost, { n: String(AI_ANSWER_FEE) })}</span>`);
     for (const label of [a.helpful, a.unhelpful, a.copy]) expect(html).toContain(`</svg>${label}</button>`);
     expect(html).toContain(a.guideTitle);
-    for (const label of [a.rephrase, a.mention, a.create]) expect(html).toContain(`<strong>${label}</strong>`);
-    /* 换个说法再问 opens the composer with the question in it. */
-    expect(html).toContain('compose=public&amp;ask=');
+    for (const label of [zh.postPage.rephrase, a.mention, a.create]) expect(html).toContain(`<b>${label}</b>`);
+    /* 换个说法 says that it asks in public, and opens the post window with the question kept in the tab, not in the address. */
+    expect(zh.postPage.rephrase).toContain('公开');
+    expect(html).toContain('compose=public&amp;draft=handoff"');
+    expect(html).not.toContain('ask=');
     /* No "nobody could answer" line and no follow-up box: nobody to ask on. */
-    expect(html).not.toContain(unmatched);
+    expect(html).not.toContain(noAnswer);
     expect(html).not.toContain(zh.posts.followupComposer.placeholder);
   });
 
   it('reads as before for anyone else while there is none they may read: no card, the unmatched line', () => {
     const html = page({ ...base, author: { kind: 'user', name: '林夏', avatar: null, mine: false }, aiAnswer: null });
-    expect(html).not.toContain('ai-answer');
+    expect(html).not.toContain(AI_CARD);
     expect(html).not.toContain(a.guideTitle);
-    expect(html).toContain(unmatched);
+    expect(html).toContain(noAnswer);
   });
 
   it('shows anyone else a public post’s reviewed AI answer: the same card, no 仅你可见, no votes or cost, no guidance', () => {
     const html = page({ ...base, author: { kind: 'user', name: '林夏', avatar: null, mine: false }, aiAnswer: public_ });
-    expect(html).toContain('post-answer ai-answer');
+    expect(html).toContain(AI_CARD);
     expect(html).toContain(html_(a.stateOthers));
     expect(html).toContain(a.noSource);
     expect(html).toContain(a.note);
@@ -126,10 +134,10 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
     expect(html).toContain(`</svg>${a.copy}</button>`);
     expect(html).not.toContain(fill(a.cost, { n: String(AI_ANSWER_FEE) }));
     expect(html).not.toContain(a.guideTitle);
-    expect(html).not.toContain(unmatched);
+    expect(html).not.toContain(noAnswer);
     /* A visitor reads it too, and gets the sign-in line to ask the AI on. */
-    const visitor = renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t: zh, children: createElement(PostDetail, { initial: { ...base, author: { kind: 'user', name: '林夏', avatar: null, mine: false }, aiAnswer: public_, followupAiOnly: true }, signedIn: false, now, loginHref: '/login' }) }));
-    expect(visitor).toContain('post-answer ai-answer');
+    const visitor = renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t: zh, children: createElement(PostPageView, { initial: { ...base, author: { kind: 'user', name: '林夏', avatar: null, mine: false }, aiAnswer: public_, followupAiOnly: true }, viewerId: null, now }) }));
+    expect(visitor).toContain(AI_CARD);
     expect(visitor).not.toContain(a.onlyYou);
     expect(visitor).toContain(zh.posts.followupComposer.signIn);
     expect(visitor).not.toContain(a.askMore);
@@ -168,14 +176,14 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
     expect(html).toContain(fill(a.skipped, { fee: String(AI_ANSWER_FEE) }));
     expect(html).toContain('/settings?tab=balance');
     expect(html).toContain(fill(a.generate, { fee: String(AI_ANSWER_FEE) }));
-    expect(html).toContain(unmatched);
+    expect(html).toContain(noAnswer);
   });
 
   it('shows the private author the AI-only state and 加 Ree', () => {
     const html = page({ ...base, visibility: 'private', candidates: 0, skipped: 0 });
     expect(html).toContain(a.stateAiOnly);
-    expect(html).toContain(`<strong>${a.addRee}</strong>`);
-    expect(html).not.toContain(`<strong>${a.create}</strong>`);
+    expect(html).toContain(`<b>${a.addRee}</b>`);
+    expect(html).not.toContain(`<b>${a.create}</b>`);
   });
 
   it('answers the asker of a follow-up no Ree answered; anyone else reads the line as before', () => {
@@ -188,7 +196,7 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
     const mine = page(post);
     expect(mine).toContain(a.followupNote);
     expect(mine).toContain('取决于城市的规则。');
-    expect(mine).toContain(`<strong>${a.postAnew}</strong>`);
+    expect(mine).toContain(`<b>${zh.postPage.postAnew}</b>`);
     expect(mine).not.toContain(zh.posts.followups.noAnswerMine);
     const theirs = page({ ...post, followups: [{ ...round, author: { ...round.author, mine: false }, aiAnswer: null, spent: null }] });
     expect(theirs).not.toContain('取决于城市的规则。');
@@ -197,7 +205,7 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
     const reviewed = page({ ...post, followups: [{ ...round, author: { ...round.author, mine: false }, aiAnswer: { ...public_, text: '取决于城市的规则。' }, spent: null }] });
     expect(reviewed).toContain('取决于城市的规则。');
     expect(reviewed).toContain(a.followupNote);
-    expect(reviewed).not.toContain(`<strong>${a.postAnew}</strong>`);
+    expect(reviewed).not.toContain(`<b>${zh.postPage.postAnew}</b>`);
     expect(reviewed).not.toContain(a.onlyYou);
     /* The box says the AI steps in when no Ree can, at the base fee. */
     expect(mine).toContain(fill(a.followupCost, { fee: String(QUERY_BASE_FEE) }));
@@ -211,7 +219,7 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
     expect(html).toContain(zh.posts.followupComposer.placeholderAi);
     expect(html).toContain(`>${cost}</small>`);
     /* No Ree to @, and no "the AI steps in when no Ree can" line: it is the AI's box. */
-    expect(html).not.toContain('fu-at-btn');
+    expect(html).not.toContain(AT);
     expect(html).not.toContain(fill(a.followupCost, { fee: String(AI_ANSWER_FEE) }));
 
     /* Without it (anyone else, or a post a Ree is in): no action, no box. */
@@ -245,14 +253,14 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
     expect(folded).not.toContain(a.askMore);
     /* The box is the public one again: the first round's Ree to @. */
     expect(folded).toContain(zh.posts.followupComposer.placeholder);
-    expect(folded).toContain('fu-at-btn');
+    expect(folded).toContain(AT);
   });
 
   it('reads the same in a private thread no Ree is in (只问 AI)', () => {
     const html = page({ ...base, visibility: 'private', candidates: 0, skipped: 0 });
     expect(html).toContain(`</svg>${a.askMore}</button>`);
     expect(html).toContain(`>${fill(a.followupAiOnly, { fee: String(AI_ANSWER_FEE) })}</small>`);
-    expect(html).not.toContain('fu-at-btn');
+    expect(html).not.toContain(AT);
   });
 
   it('previews it on the feed card for everyone, marked AI 通用回答, in place of "nobody could answer"', () => {

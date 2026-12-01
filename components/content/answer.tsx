@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import type { CitationSnapshot } from '@/lib/domain/answer';
 import type { PostAnswerView } from '@/lib/domain/post';
 import { Action, actionClass, ConfirmAction, Pending } from '@/components/content/bits';
@@ -56,7 +56,7 @@ export interface AnswerActions {
   /** 继续问 this Ree. */
   onAskMore?: () => void;
   /** 引用: where the new post starts, or the way to sign in (`nofollow`). */
-  quote?: { href: string; nofollow?: boolean };
+  quote?: { href: string; nofollow?: boolean; onFollow?: (event: MouseEvent<HTMLElement>) => void };
 }
 
 /**
@@ -128,7 +128,15 @@ export function AnswerArticle({ answer, isPrivate = false, busy = false, actions
           </Action>
         )}
         {actions.quote && (
-          <Link rel={actions.quote.nofollow ? 'nofollow' : undefined} href={actions.quote.href} className={actionClass()} title={fill(t.posts.quote.quoteAnswerHint, { name: answer.reeName })}>
+          <Link
+            rel={actions.quote.nofollow ? 'nofollow' : undefined}
+            href={actions.quote.href}
+            /* The post window opens over this page, where it is; signing in is another page. */
+            scroll={Boolean(actions.quote.nofollow)}
+            className={actionClass()}
+            title={fill(t.posts.quote.quoteAnswerHint, { name: answer.reeName })}
+            onClick={actions.quote.onFollow}
+          >
             <Icon name="quote" className="" />
             {t.posts.quote.quoteAnswer}
           </Link>
