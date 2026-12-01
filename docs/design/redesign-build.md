@@ -13,6 +13,7 @@
 | `/login` | 新，有自己的顶栏（`components/site/bare-top.tsx`） |
 | `/pricing`、`/about`、`/checkout`、`/legal/*`、全站找不到页面，以及 `(site)` 的加载状态 | 新，共用 `components/site/public-page.tsx` |
 | `/s/[slug]` 和它的找不到页面 | 旧样式，有自己的框架 |
+| `/settings`（全部标签）、`/settings/identity`、`/notifications`、`/activities` | 新 |
 | 其他用户页面 | 旧样式，在新框架里 |
 | 管理后台 | 这次不改 |
 

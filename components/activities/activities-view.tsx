@@ -10,11 +10,10 @@ import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDate, formatNumber } from '@/i18n/format';
 import { useToast } from '@/components/ui/toast';
-import { PIcon } from '@/components/rees/proto-icon';
+import { Row, Rows, Section } from '@/components/account/parts';
+import { Icon, type IconName } from '@/components/ui/icons';
+import { Badge, Button, buttonClass, Input, Note } from '@/components/ui/kit/parts';
 import { InviteCopy } from '@/components/settings/invite-copy';
-import '@/components/rees/ree-pages.css';
-import '@/components/rees/owned-rees.css';
-import './activities.css';
 
 /** The invite block's figures, decided on the server with the invite tab's own rule (`invitePanelCopy`). */
 export interface InviteSummary {
@@ -25,10 +24,11 @@ export interface InviteSummary {
   ownCap: number;
 }
 
+const TASK_ICON: Record<Activities['tasks'][number]['key'], IconName> = { signup: 'user', first_ree: 'ree', first_post: 'chat', first_helpful: 'thumbUp' };
+
 /**
  * `/activities` (docs/design/invitations.md): the daily check-in, the
- * starter tasks and a short invite block, in the styles of the task guide
- * that used to sit on the Rees page. Never dismissed; it exists while an
+ * starter tasks and a short invite block. Never dismissed; it exists while an
  * activity is available (the page redirects otherwise), and says so when
  * nothing more can be claimed today.
  */
@@ -41,71 +41,49 @@ export function ActivitiesView({ activities, invite }: { activities: Activities;
   /* Registering is always there and always done: with nothing else, no task pays anything now. */
   const noTasks = tasks.length === 1;
   return (
-    <main className="page owned-rees-page activities-page">
-      <div className="page-head">
-        <div>
-          <p className="eyebrow">{a.eyebrow}</p>
-          <h1>{a.title}</h1>
-          <p>{a.lede}</p>
-        </div>
-      </div>
+    <>
+      {!activities.state.claimable && <Note tone="ok">{a.nothing}</Note>}
 
-      {!activities.state.claimable && (
-        <p role="status" className="activities-nothing">
-          <PIcon name="check" />
-          {a.nothing}
-        </p>
-      )}
-
-      <section className="card task-guide" aria-labelledby="activities-check-in">
-        <div className="task-guide-head">
-          <div>
-            <h2 id="activities-check-in">{a.checkIn.title}</h2>
-          </div>
-        </div>
-        <ol className="task-guide-list">
+      <Section headingId="activities-check-in" title={a.checkIn.title}>
+        <Rows>
           <CheckInRow status={activities.checkIn} othersAvailable={tasks.some((item) => !item.done)} />
-        </ol>
-      </section>
+        </Rows>
+      </Section>
 
-      <section className="card task-guide" aria-labelledby="activities-tasks">
-        <div className="task-guide-head">
-          <div>
-            <h2 id="activities-tasks">
-              {a.tasks.title}
-              {!noTasks && <span className="task-guide-progress mono">{fill(a.tasks.progress, { done: n(done), total: n(tasks.length) })}</span>}
-            </h2>
-            <p>{noTasks ? a.tasks.none : done === tasks.length ? a.tasks.allDone : a.tasks.lede}</p>
-          </div>
-        </div>
-        <ol className="task-guide-list">
+      <Section headingId="activities-tasks" title={a.tasks.title} aside={!noTasks && <span className="ui-small">{fill(a.tasks.progress, { done: n(done), total: n(tasks.length) })}</span>}>
+        <p className="ui-small">{noTasks ? a.tasks.none : done === tasks.length ? a.tasks.allDone : t.account.activities.tasksLede}</p>
+        <Rows>
           {tasks.map((item) => {
             const copy = a.tasks.items[item.key];
             return (
-              <li key={item.key} className={item.done ? 'done' : ''}>
-                <span className="task-guide-check" role="img" aria-label={item.done ? a.done : a.pending}>
-                  <PIcon name={item.done ? 'check' : 'clock'} />
-                </span>
-                <div>
-                  <strong>{copy.title}</strong>
-                  <span>{copy.body}</span>
-                </div>
-                {item.credits !== null && <small className="mono">{fill(a.reward, { n: n(item.credits) })}</small>}
+              <Row
+                item
+                key={item.key}
+                done={item.done}
+                icon={
+                  <span role="img" aria-label={item.done ? a.done : a.pending}>
+                    <Icon name={item.done ? 'check' : TASK_ICON[item.key]} className="" />
+                  </span>
+                }
+                title={<strong>{copy.title}</strong>}
+                note={<p>{copy.body}</p>}
+              >
+                {item.credits !== null && <span className="acct-amount is-in">{fill(a.reward, { n: n(item.credits) })}</span>}
                 {item.key !== 'signup' && !item.done ? (
-                  <Link href={TASK_HREF[item.key]} className="btn secondary sm">
+                  <Link href={TASK_HREF[item.key]} className={buttonClass('secondary', { small: true })}>
                     {a.go}
                   </Link>
                 ) : (
-                  <span className="task-guide-state">{a.done}</span>
+                  <Badge tone="ok" icon="check">{a.done}</Badge>
                 )}
-              </li>
+              </Row>
             );
           })}
-        </ol>
-      </section>
+        </Rows>
+      </Section>
 
       <InviteBlock invite={invite} />
-    </main>
+    </>
   );
 }
 
@@ -150,23 +128,26 @@ function CheckInRow({ status: initial, othersAvailable }: { status: CheckInStatu
             : c.offNote;
   const open = state === 'available' || state === 'done_today';
   return (
-    <li className={`task-guide-check-in ${state === 'available' ? '' : 'done'}${state === 'off' || state === 'expired' ? ' closed' : ''}`}>
-      <span className="task-guide-check" role="img" aria-label={state === 'available' ? a.pending : a.done}>
-        <PIcon name={state === 'available' ? 'clock' : 'check'} />
-      </span>
-      <div>
-        <strong>{open ? fill(c.progress, { ...used, date }) : state === 'off' && status.used === 0 ? c.off : fill(c.used, used)}</strong>
-        <span>{note}</span>
-      </div>
-      {status.credits > 0 && open && <small className="mono">{fill(a.reward, { n: n(status.credits) })}</small>}
+    <Row
+      item
+      done={state !== 'available' && state !== 'off' && state !== 'expired'}
+      icon={
+        <span role="img" aria-label={state === 'available' ? a.pending : a.done}>
+          <Icon name={state === 'available' ? 'gift' : state === 'off' || state === 'expired' ? 'clock' : 'check'} className="" />
+        </span>
+      }
+      title={<strong>{open ? fill(c.progress, { ...used, date }) : state === 'off' && status.used === 0 ? c.off : fill(c.used, used)}</strong>}
+      note={<p>{note}</p>}
+    >
+      {status.credits > 0 && open && <span className="acct-amount is-in">{fill(a.reward, { n: n(status.credits) })}</span>}
       {state === 'available' ? (
-        <button type="button" className="btn sm" onClick={checkIn} disabled={busy}>
+        <Button look="primary" small icon="gift" onClick={checkIn} busy={busy}>
           {busy ? c.busy : c.button}
-        </button>
+        </Button>
       ) : (
-        <span className="task-guide-state">{state === 'done_today' ? c.doneToday : c[state]}</span>
+        <Badge tone={state === 'done_today' || state === 'finished' ? 'ok' : undefined}>{state === 'done_today' ? c.doneToday : c[state]}</Badge>
       )}
-    </li>
+    </Row>
   );
 }
 
@@ -189,29 +170,24 @@ function InviteBlock({ invite }: { invite: InviteSummary }) {
             ? fill(p.ownCapReached, { cap: n(invite.ownCap) })
             : null;
   return (
-    <section className="card task-guide activities-invite" aria-labelledby="activities-invite">
-      <div className="task-guide-head">
-        <div>
-          <h2 id="activities-invite">{a.title}</h2>
-          <p>{invite.credits > 0 ? fill(withdrawableNow ? a.body : a.bodyGift, { n: n(invite.credits) }) : p.ledeOff}</p>
-          {status && (
-            <p role="status" className="activities-invite-status">
-              {status}
-            </p>
-          )}
-          {copy.progress && <p className="mono">{fill(p.ownProgress, { used: n(Math.min(invite.ownWithdrawable, invite.ownCap)), cap: n(invite.ownCap) })}</p>}
-        </div>
-      </div>
+    <Section headingId="activities-invite" title={a.title}>
+      <p>{invite.credits > 0 ? fill(withdrawableNow ? a.body : a.bodyGift, { n: n(invite.credits) }) : p.ledeOff}</p>
+      {status && (
+        <Note tone={copy.status === 'closed' ? 'warn' : 'info'} icon={copy.status === 'closed' ? 'pause' : 'gift'}>
+          {status}
+        </Note>
+      )}
+      {copy.progress && <p className="ui-small">{fill(p.ownProgress, { used: n(Math.min(invite.ownWithdrawable, invite.ownCap)), cap: n(invite.ownCap) })}</p>}
       {copy.status !== 'closed' && (
-        <div className="activities-invite-link">
-          <input readOnly value={invite.link} aria-label={p.link} />
+        <div className="acct-inline">
+          <Input readOnly value={invite.link} aria-label={p.link} />
           <InviteCopy link={invite.link} />
         </div>
       )}
-      <Link href="/settings?tab=invite" className="text-link activities-invite-more">
+      <Link href="/settings?tab=invite" className="ui-link">
         {a.details}
-        <PIcon name="arrow" />
+        <Icon name="arrow" className="" />
       </Link>
-    </section>
+    </Section>
   );
 }

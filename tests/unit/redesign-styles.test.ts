@@ -26,6 +26,7 @@ const NEW = [
   'components/site/legal-document.css',
   'components/site/not-found-card.css',
   'components/site/pricing.css',
+  'components/account/account.css',
   'components/content/answer.css',
   'components/content/bits.css',
   'components/content/favorite-button.css',
