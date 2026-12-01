@@ -56,8 +56,6 @@ export const zh = {
   open: '打开工作台',
   openLabel: '打开工作台：{name}',
   clearFilters: '清除筛选',
-  videoLink: '视频介绍',
-  noVideo: '暂无视频介绍',
   emptyTitle: '没有匹配的 Ree',
   emptyBody: '试试其他关键词，或清除筛选条件。',
   firstTitle: '从你的第一个 Ree 开始',
@@ -66,7 +64,6 @@ export const zh = {
   searchEcho: '搜索: {q}',
   perPageLabel: '我的 Ree 每页数量',
   status: { published: '公开 · 已发布', unpublished: '公开 · 未发布', public: '公开', private: '仅自己', moderated: '已下架' },
-  video: { create: '制作视频', edit: '编辑视频', label: '视频介绍：{name}' },
   rowLabels: {
     knowledge: '管理知识：{name}',
     statistics: '查看使用统计：{name}',
@@ -178,8 +175,6 @@ export const en: Shape<typeof zh> = {
   open: 'Open studio',
   openLabel: 'Open studio: {name}',
   clearFilters: 'Clear filters',
-  videoLink: 'Video',
-  noVideo: 'No video introduction yet',
   emptyTitle: 'No matching Rees',
   emptyBody: 'Try another keyword or clear your filters.',
   firstTitle: 'Start with your first Ree',
@@ -188,7 +183,6 @@ export const en: Shape<typeof zh> = {
   searchEcho: 'Search: {q}',
   perPageLabel: 'My Rees per page',
   status: { published: 'Public · Published', unpublished: 'Public · Unpublished', public: 'Public', private: 'Private', moderated: 'Taken down' },
-  video: { create: 'Create video', edit: 'Edit video', label: 'Video: {name}' },
   rowLabels: {
     knowledge: 'Manage knowledge: {name}',
     statistics: 'View statistics: {name}',

@@ -34,7 +34,7 @@ vi.mock('@/i18n/server', async () => {
 
 const card = (n: number): ReeCard => ({
   id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, slug: `ree-${n}`, name: `Ree number ${n}`, description: 'd', avatarBlob: null, coverBlob: null, color: 'default', category: 'life', tags: [],
-  ownerId: 'o', ownerName: 'Owner', role: 'normal', queryFee: 0, price: 20, sources: 1, answers: 0, positiveRate: null, excerpt: null, createdAt: new Date(), pinned: false, video: null, asked7: 0, lastAnsweredAt: null, publicQa: 0,
+  ownerId: 'o', ownerName: 'Owner', role: 'normal', queryFee: 0, price: 20, sources: 1, answers: 0, positiveRate: null, excerpt: null, createdAt: new Date(), pinned: false, asked7: 0, lastAnsweredAt: null, publicQa: 0,
 } as unknown as ReeCard);
 const listing = vi.hoisted(() => ({ total: 100, calls: [] as unknown[][] }));
 vi.mock('@/lib/services/explore', () => ({
@@ -45,7 +45,6 @@ vi.mock('@/lib/services/explore', () => ({
   allowSearch: async () => true,
 }));
 vi.mock('@/lib/services/ree-favorites', () => ({ favoriteReeIds: async () => [], listFavoriteRees: async () => ({ items: [] }) }));
-vi.mock('@/lib/services/video', () => ({ introsFor: async () => new Map() }));
 
 const t = messages('zh');
 const { ExploreView, SiteRail } = await import('@/components/discover/explore-view');

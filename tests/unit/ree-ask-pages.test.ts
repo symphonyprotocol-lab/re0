@@ -30,7 +30,6 @@ vi.mock('@/i18n/server', async () => {
   const { messages: load } = await import('@/i18n');
   return { serverMessages: async () => ({ t: load('zh'), locale: 'zh' }) };
 });
-vi.mock('@/lib/services/video', () => ({ introsFor: async () => new Map() }));
 
 const ree: PublicRee = {
   id: '00000000-0000-4000-8000-0000000000b1', slug: 'tax', name: '个税顾问', description: '个人所得税和年度汇算。', avatarBlob: null, coverBlob: null, color: 'default',
@@ -78,7 +77,7 @@ const share = async () => wrap((await SharePage({ params: Promise.resolve({ slug
 const reePage = (viewerId?: string, { sparse = false }: { sparse?: boolean } = {}) =>
   wrap(
     createElement(ReeDetailView, {
-      savedRee: sparse ? { ...ree, answers: 0 } : ree, query: {}, viewerId, preview: false, related: null, author: null, video: null,
+      savedRee: sparse ? { ...ree, answers: 0 } : ree, query: {}, viewerId, preview: false, related: null, author: null,
       comments: { items: [], total: 0, next: null } as never, posts: sparse ? { items: [], total: 0, next: null } : { items: [post], total: 1, next: null }, renderedAt: Date.parse('2026-11-20T01:00:00Z'),
       examples: sparse ? null : createElement(ReeExamples, { examples: [example], locale: 'zh', labels: t.discover.public.examples }),
     }),

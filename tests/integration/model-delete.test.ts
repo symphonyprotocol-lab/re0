@@ -7,6 +7,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { eq, inArray, sql } from 'drizzle-orm';
+import { isModelKind } from '@/lib/domain/models';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
@@ -52,10 +53,16 @@ describeWithDb('model deletion', () => {
     forgetHealthCache();
   });
 
-  const entry = async (kind: 'generation' | 'embedding' | 'transcription' | 'speech', name: string, model: string) => {
+  const entry = async (kind: 'generation' | 'embedding' | 'transcription', name: string, model: string) => {
     const config = await models.createModelConfig(administratorId, { name: uniqueName(name), kind, transport: 'gateway', model, apiKey: 'sk-test-9876', timeoutMs: 10_000 });
     created.push(config.id);
     return config;
+  };
+  /** A voiceover entry kept from before the kind was retired. */
+  const keptVoice = async (name: string) => {
+    const [row] = await db().insert(schema.modelConfig).values({ name: uniqueName(name), kind: 'speech', transport: 'gateway', model: 'openai/tts-1', apiKeyCipher: 'sealed', apiKeyTail: '9876', timeoutMs: 10_000 }).returning();
+    created.push(row!.id);
+    return row!;
   };
   const chain = (kind: 'generation' | 'embedding' | 'transcription' | 'speech', audience: 'free' | 'plan' | 'all', ids: string[]) =>
     db().transaction((tx) => writeChain(tx, kind, audience, ids.map((configId) => ({ configId, active: true })), administratorId));
@@ -69,7 +76,7 @@ describeWithDb('model deletion', () => {
     await chain('generation', 'plan', [plan.id, both.id]);
     const transcription = await entry('transcription', 'transcribe', 'openai/whisper-1');
     await chain('transcription', 'all', [transcription.id]);
-    const speech = await entry('speech', 'voice', 'openai/tts-1');
+    const speech = await keptVoice('voice');
     await chain('speech', 'all', [speech.id]);
 
     expect(await refusal(models.deleteModelConfig(administratorId, free.id))).toMatchObject({ code: 'in_use', uses: ['generation:free'] });
@@ -122,6 +129,40 @@ describeWithDb('model deletion', () => {
     /* And a deleted entry cannot be switched to. */
     await expect(startReembed(administratorId, candidate.id)).rejects.toMatchObject({ code: 'not_found' });
     await expect(models.activateModelConfig(administratorId, candidate.id)).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('keeps voiceover entries readable and deletable, never created, changed, tested or used', async () => {
+    const used = await keptVoice('kept-used');
+    const spare = await keptVoice('kept-spare');
+    await chain('speech', 'all', [used.id]);
+    const snapshot = () => db().select().from(schema.modelConfig).where(inArray(schema.modelConfig.id, [used.id, spare.id])).orderBy(schema.modelConfig.id);
+    const before = await snapshot();
+
+    const board = await models.listModelConfigs();
+    expect(board.configs.some((config) => (config.kind as string) === 'speech')).toBe(false);
+    expect(board.chains).not.toHaveProperty('speech');
+    expect(board.retired.find((row) => row.id === used.id)).toEqual({ id: used.id, name: used.name, model: 'openai/tts-1', transport: 'gateway', apiKeyTail: '9876', hasKey: true, enabled: true });
+    expect(board.retired.find((row) => row.id === spare.id)).toMatchObject({ enabled: false });
+
+    const values = { name: uniqueName('voice'), kind: 'speech', transport: 'gateway', model: 'openai/tts-1', apiKey: 'sk-test-9876', timeoutMs: 10_000 };
+    expect(await refusal(models.createModelConfig(administratorId, values))).toMatchObject({ code: 'kind' });
+    expect(await refusal(models.updateModelConfig(administratorId, spare.id, values))).toMatchObject({ code: 'kind' });
+    expect(await refusal(models.activateModelConfig(administratorId, spare.id))).toMatchObject({ code: 'kind' });
+    expect(await refusal(models.probeModelConfig(administratorId, spare.id))).toMatchObject({ code: 'kind' });
+    expect(isModelKind('speech')).toBe(false);
+    /* Its cooldown is never probed. */
+    await db().insert(schema.modelHealth).values({ modelConfigId: used.id, state: 'cooling', reason: 'auth', coolingUntil: new Date(Date.now() + 60_000), consecutiveFailures: 1 });
+    await models.probeCoolingModels();
+    const [health] = await db().select().from(schema.modelHealth).where(eq(schema.modelHealth.modelConfigId, used.id));
+    expect(health!.lastProbeAt).toBeNull();
+    expect(await snapshot()).toEqual(before);
+
+    /* Deleting is as before: refused while it is the one in use. */
+    expect(await refusal(models.deleteModelConfig(administratorId, used.id))).toMatchObject({ code: 'in_use', uses: ['speech'] });
+    await models.deleteModelConfig(administratorId, spare.id);
+    const [deleted] = await db().select().from(schema.modelConfig).where(eq(schema.modelConfig.id, spare.id));
+    expect(deleted).toMatchObject({ kind: 'speech', apiKeyCipher: null, deletedAt: expect.any(Date) });
+    await chain('speech', 'all', []);
   });
 
   it('deletes an unused entry: audited, hidden everywhere, history kept', async () => {

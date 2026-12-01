@@ -56,8 +56,6 @@ import { db, schema } from '@/lib/infra/db';
 import { embedQuestion, type QuestionVector } from '@/lib/services/retrieval';
 import { BASE_SPACE, chunkVector, profileInSpace, spaceOf } from '@/lib/services/embedding-space';
 import { endpointFor } from '@/lib/infra/ai/models';
-import type { IntroProps } from '@/lib/domain/video';
-import { introsFor } from '@/lib/services/video';
 import { votesByOthers } from '@/lib/services/ree-feedback';
 import { answersByOthersOf } from '@/lib/services/ree-counts';
 import { hitRateBucket } from '@/lib/services/rate-limit';
@@ -109,8 +107,6 @@ export interface ReeCard {
   createdAt: Date;
   /** Pinned by an administrator; it leads Discover's default order and the home page. */
   pinned: boolean;
-  /** Introduction when requested by the caller and available. */
-  video: IntroProps | null;
   /** Other people's questions in the last 7 days (the hourly `ree.rank`). */
   asked7: number;
   /** The latest answer to someone else within those 7 days, ISO; null for none. */
@@ -155,26 +151,18 @@ type CardRow = Awaited<ReturnType<typeof cardQuery>>[number];
 
 function toCard(row: CardRow, excerpt: string | null = null): ReeCard {
   const { up, down, rank, ...rest } = row;
-  return { ...rest, price: QUERY_BASE_FEE + row.queryFee, positiveRate: positiveRate(up, down), excerpt, video: null, asked7: rank.asked7 ?? 0, lastAnsweredAt: rank.lastAnsweredAt ?? null };
-}
-
-/** Step 7: each card's introduction, if it has one. */
-async function withIntros(cards: ReeCard[]): Promise<ReeCard[]> {
-  const intros = await introsFor(cards.map((card) => card.id));
-  return cards.map((card) => ({ ...card, video: intros.get(card.id) ?? null }));
+  return { ...rest, price: QUERY_BASE_FEE + row.queryFee, positiveRate: positiveRate(up, down), excerpt, asked7: rank.asked7 ?? 0, lastAnsweredAt: rank.lastAnsweredAt ?? null };
 }
 
 /** Cards for these public Rees, in the order given. */
 export async function reeCards(
   ids: readonly string[],
   excerpts: ReadonlyMap<string, string> = new Map(),
-  { includeIntros = true } = {},
 ): Promise<ReeCard[]> {
   if (ids.length === 0) return [];
   const rows = await cardQuery().where(and(inArray(schema.ree.id, [...ids]), publicRee()));
   const byId = new Map(rows.map((row) => [row.id, row]));
-  const cards = ids.map((id) => byId.get(id)).filter((row): row is CardRow => Boolean(row)).map((row) => toCard(row, excerpts.get(row.id) ?? null));
-  return includeIntros ? withIntros(cards) : cards;
+  return ids.map((id) => byId.get(id)).filter((row): row is CardRow => Boolean(row)).map((row) => toCard(row, excerpts.get(row.id) ?? null));
 }
 
 /** explore's "本周问得最多": the public Rees with the most questions from other people this week (the hourly `ree.rank`). */
@@ -782,7 +770,8 @@ function afterKey(sort: ExploreSort, key: ExploreKey): SQL {
 export async function explore(
   query: ExploreQuery,
   batch: ExploreBatch,
-  { includeIntros = true, timing = untimed, offset = 0 }: {
+  { timing = untimed, offset = 0 }: {
+    /** Ignored: cards have no videos. The home page still passes it; goes when it stops. */
     includeIntros?: boolean;
     timing?: StepTimer;
     /** Browsing without a cursor: Rees to skip first (`/explore?page=N`, a numbered page of the same order). */
@@ -800,7 +789,6 @@ export async function explore(
     let cards = await timing.measure('cards', () => reeCards(
       hits.map((hit) => hit.reeId),
       new Map(hits.map((hit) => [hit.reeId, hit.excerpt])),
-      { includeIntros },
     ));
     if (query.sort === 'answers') cards = [...cards].sort((a, b) => b.answers - a.answers);
     if (query.sort === 'free') cards = [...cards].sort((a, b) => a.queryFee - b.queryFee);
@@ -828,7 +816,7 @@ export async function explore(
   const cards = page.map(({ key: _key, ...row }) => toCard(row));
   return {
     mode: 'browse',
-    items: includeIntros ? await withIntros(cards) : cards,
+    items: cards,
     total,
     nextCursor: more && last ? encodeExploreCursor(query.sort, last.key) : null,
   };
@@ -844,7 +832,7 @@ export async function activeRees(limit: number, { officialOnly = false }: { offi
     .where(and(publicRee(), officialOnly ? eq(schema.user.role, 'official') : undefined))
     .orderBy(...keyColumns('active').map((column) => desc(column)))
     .limit(limit);
-  return withIntros(rows.map((row) => toCard(row)));
+  return rows.map((row) => toCard(row));
 }
 
 /* ----------------------------------------------------------- rate limits */

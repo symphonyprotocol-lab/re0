@@ -10,9 +10,14 @@
  *       administrator hides or restores it on its own.
  *   S7  the rail's 待回答 count is reused for a minute.
  * (S6, the cover's cache, is in post-cover.test.ts; B2 in posts-round3.)
+ *
+ * These run the real sweeps, with a clock set ahead, and count every post:
+ * on a database of this file's own, each test ended before the next one
+ * starts (own-database.ts, imported first).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
+import { tracked } from '../fixtures/own-database';
 import { pointModelsAt, TEST_DATABASE_URL, uniqueName, uniqueWord } from './setup';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
 import type { AiAnswerer } from '@/lib/services/ai-answers';
@@ -81,7 +86,7 @@ const postRow = async (id: string) => (await db().select().from(schema.post).whe
 const holdRow = async (id: string) => (await db().select().from(schema.creditHold).where(eq(schema.creditHold.id, id)))[0]!;
 
 describeWithDb('release review fixes', () => {
-  it('holds a free requested Ree\'s base fee with the request, and gives it back when no run finished it (S1)', async () => {
+  it('holds a free requested Ree\'s base fee with the request, and gives it back when no run finished it (S1)', tracked(async () => {
     const free = await makeRee();
     const second = await makeRee();
     const author = await user('rr-request', 200);
@@ -105,9 +110,9 @@ describeWithDb('release review fixes', () => {
     expect(await credits.balanceOf(db(), author)).toBe(start);
     /* No longer busy: another Ree may be asked. */
     expect(await posts.requestReeAnswer(author, id, second.reeId)).toMatchObject({ ok: true, state: 'answering' });
-  });
+  }));
 
-  it('turns a free request the balance cannot cover into a card, in the same transaction (S1)', async () => {
+  it('turns a free request the balance cannot cover into a card, in the same transaction (S1)', tracked(async () => {
     const free = await makeRee();
     const author = await user('rr-short', AI_ANSWER_FEE + BASE);
     const id = await unansweredPost(author);
@@ -116,9 +121,9 @@ describeWithDb('release review fixes', () => {
     expect(made).toMatchObject({ ok: true, state: 'awaiting' });
     const row = await answerRow((made as { id: string }).id);
     expect(row).toMatchObject({ state: 'awaiting', baseHoldId: null });
-  });
+  }));
 
-  it('holds a base fee only while its answer still runs (S3)', async () => {
+  it('holds a base fee only while its answer still runs (S3)', tracked(async () => {
     const free = await makeRee();
     const author = await user('rr-settled', 200);
     const id = await unansweredPost(author);
@@ -130,9 +135,9 @@ describeWithDb('release review fixes', () => {
     expect(await credits.balanceOf(db(), author)).toBe(start);
     const holds = await db().select().from(schema.creditHold).where(eq(schema.creditHold.refId, row!.id));
     expect(holds).toEqual([]);
-  });
+  }));
 
-  it('times a dead run from its claim, not from publishing (S3), and stops between rows when the budget is spent (S2)', async () => {
+  it('times a dead run from its claim, not from publishing (S3), and stops between rows when the budget is spent (S2)', tracked(async () => {
     const author = await user('rr-dead', 200);
     const id = await unansweredPost(author);
     const now = new Date();
@@ -149,9 +154,9 @@ describeWithDb('release review fixes', () => {
 
     await posts.processStalePosts(deps, { now: later, budgetMs: 60_000, concurrency: 1 });
     expect((await postRow(id)).answerState).toBe('done');
-  });
+  }));
 
-  it('reviews no AI answer once the sweep\'s budget is spent (S2)', async () => {
+  it('reviews no AI answer once the sweep\'s budget is spent (S2)', tracked(async () => {
     const author = await user('rr-review', 200);
     const posted = await posts.publishPost(author, { question: `Why do my orchid roots rot? ${uniqueWord('ask')}`, lang: 'en' });
     if (!posted.ok) throw new Error(posted.error);
@@ -167,9 +172,9 @@ describeWithDb('release review fixes', () => {
     expect((await db().select().from(schema.postAiAnswer).where(eq(schema.postAiAnswer.id, row!.id)))[0]!.review).toBe('pending');
     await ai.sweepAiAnswers(later, { judge: approve }, { budgetMs: 60_000 });
     expect((await db().select().from(schema.postAiAnswer).where(eq(schema.postAiAnswer.id, row!.id)))[0]!.review).toBe('passed');
-  });
+  }));
 
-  it('gives back chat holds the release left open (S4)', async () => {
+  it('gives back chat holds the release left open (S4)', tracked(async () => {
     const asker = await user('rr-chat', 100);
     const refId = crypto.randomUUID();
     const holdId = await db().transaction((tx) => credits.placeHold(tx, { userId: asker, kind: 'chat' as never, amount: BASE, refId, note: 'chat' }));
@@ -182,9 +187,9 @@ describeWithDb('release review fixes', () => {
     expect(await credits.balanceOf(db(), asker)).toBe(100);
     const entries = await db().select({ reason: schema.creditEntry.reason, delta: schema.creditEntry.delta }).from(schema.creditEntry).where(and(eq(schema.creditEntry.userId, asker), eq(schema.creditEntry.refId, refId)));
     expect(entries).toContainEqual({ reason: 'query_refund', delta: BASE });
-  });
+  }));
 
-  it('takes a reported AI answer down, and lets an administrator hide or restore it on its own (S5)', async () => {
+  it('takes a reported AI answer down, and lets an administrator hide or restore it on its own (S5)', tracked(async () => {
     const author = await user('rr-ai-author', 200);
     const reader = await user('rr-ai-reader');
     const id = await unansweredPost(author);
@@ -223,22 +228,22 @@ describeWithDb('release review fixes', () => {
     expect((await postRow(id)).status).toBe('published');
     const logged = await db().select({ action: schema.adminAudit.action }).from(schema.adminAudit).where(eq(schema.adminAudit.target, row!.id));
     expect(logged.map((entry) => entry.action).sort()).toEqual(['post.ai.hide', 'post.ai.restore']);
-  });
+  }));
 
-  it('reports nothing of a private post\'s AI answer (S5)', async () => {
+  it('reports nothing of a private post\'s AI answer (S5)', tracked(async () => {
     const author = await user('rr-ai-private', 200);
     const id = await unansweredPost(author);
     await db().update(schema.post).set({ visibility: 'private' }).where(eq(schema.post.id, id));
     const [row] = await db().select().from(schema.postAiAnswer).where(eq(schema.postAiAnswer.postId, id));
     expect(await ai.reportAiAnswer(row!.id, 'net:x')).toBe(false);
-  });
+  }));
 
-  it('counts the rail\'s 待回答 at most once a minute (S7)', async () => {
+  it('counts the rail\'s 待回答 at most once a minute (S7)', tracked(async () => {
     const author = await user('rr-count', 200);
     const at = Date.now() + 10 * 3_600_000;
     const before = await posts.unansweredCount(at);
     await unansweredPost(author);
     expect(await posts.unansweredCount(at + 1_000)).toBe(before);
     expect(await posts.unansweredCount(at + posts.UNANSWERED_COUNT_TTL_MS + 1)).toBe(before + 1);
-  });
+  }));
 });

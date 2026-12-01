@@ -101,6 +101,16 @@ describe('/media avatars', () => {
   });
 });
 
+describe('/media videos', () => {
+  it('are retired: nothing under their prefixes reaches the store', async () => {
+    for (const segments of [['videos', reeId, `${file}.mp4`], ['video-narration', reeId, `${file}.wav`]]) {
+      expect((await get(...segments)).status).toBe(404);
+      expect((await getWith('?download=1', ...segments)).status).toBe(404);
+    }
+    expect(fetched).toEqual([]);
+  });
+});
+
 describe('/media post images', () => {
   it('serves a post image by its row id, only to a viewer the post allows, never cached for long', async () => {
     access.visible = false;

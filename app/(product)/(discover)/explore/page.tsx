@@ -6,7 +6,6 @@ import { clientIp } from '@/lib/http/client-ip';
 import { currentUser } from '@/lib/http/session';
 import { allowSearch, explore } from '@/lib/services/explore';
 import { favoriteReeIds, listFavoriteRees } from '@/lib/services/ree-favorites';
-import { introsFor } from '@/lib/services/video';
 import { publicPage, UNLISTED_ROBOTS } from '@/lib/seo';
 import { serverMessages } from '@/i18n/server';
 import { localePath } from '@/i18n/paths';
@@ -80,20 +79,18 @@ export default async function ExplorePage({ searchParams }: Props) {
   if (page === null || (query.q && params.page !== undefined)) permanentRedirect(localePath(locale, explorePagePath(query, 1)));
   const limited = Boolean(query.q) && !(await allowSearch({ ip: clientIp(await headers()), userId: user?.id ?? null }));
   const listed = limited ? { ...query, q: '' } : query;
-  const result = await explore(listed, { cursor: null, size: EXPLORE_PAGE_SIZE }, { includeIntros: false, offset: (page - 1) * EXPLORE_PAGE_SIZE });
+  const result = await explore(listed, { cursor: null, size: EXPLORE_PAGE_SIZE }, { offset: (page - 1) * EXPLORE_PAGE_SIZE });
   /* Past the last page there is nothing to show: a real 404 (no loading boundary wraps this page). */
   if (page > 1 && (result.mode !== 'browse' || page > explorePageCount(result.total))) notFound();
-  const [favoriteIds, coverVideos, saved] = await Promise.all([
+  const [favoriteIds, saved] = await Promise.all([
     user ? favoriteReeIds(user.id, result.items.map((ree) => ree.id)) : undefined,
-    introsFor(result.items.filter((ree) => !ree.coverBlob).map((ree) => ree.id)),
     user ? listFavoriteRees(user.id, 1).then((list) => list.items.slice(0, RAIL_SAVED)) : undefined,
   ]);
-  const items = result.items.map((ree) => ({ ...ree, video: coverVideos.get(ree.id) ?? null }));
   const words = describe(t, listed, page);
   return (
     <FeedColumns title={t.common.nav.discover} heading={false} rail={<SiteRail saved={saved} signedIn={Boolean(user)} />}>
-      <ExploreJsonLd query={query} page={page} locale={locale} rees={items} name={words.title} description={words.body} />
-      <ExploreView query={query} result={{ ...result, items }} limited={limited} signedIn={Boolean(user)} favoriteIds={favoriteIds} viewerId={user?.id} renderedAt={Date.now()} page={page} intro={{ title: words.heading, body: words.body }} />
+      <ExploreJsonLd query={query} page={page} locale={locale} rees={result.items} name={words.title} description={words.body} />
+      <ExploreView query={query} result={result} limited={limited} signedIn={Boolean(user)} favoriteIds={favoriteIds} viewerId={user?.id} renderedAt={Date.now()} page={page} intro={{ title: words.heading, body: words.body }} />
     </FeedColumns>
   );
 }

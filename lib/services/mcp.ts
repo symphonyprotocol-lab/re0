@@ -178,7 +178,7 @@ export async function searchReesTool(caller: ApiKeyCaller, input: SearchInput, i
   const limit = Math.min(Math.max(input.limit ?? MCP_SEARCH_MAX, 1), MCP_SEARCH_MAX);
   let found;
   try {
-    found = await explore({ q: query, category, sort }, { cursor: query ? null : (input.cursor ?? null), size: query ? MCP_SEARCH_MAX : limit }, { includeIntros: false });
+    found = await explore({ q: query, category, sort }, { cursor: query ? null : (input.cursor ?? null), size: query ? MCP_SEARCH_MAX : limit });
   } catch (error) {
     if (error instanceof ExploreCursorError) throw invalidInput('invalid_cursor', 'cursor is not one search_rees handed out for this category and sort.');
     throw error;

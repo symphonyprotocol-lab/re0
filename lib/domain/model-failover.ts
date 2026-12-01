@@ -8,7 +8,7 @@
  * Everything here is pure: what an error means, how long a model cools,
  * and the order a request tries the list in.
  */
-import type { ModelKind } from '@/lib/constants';
+import type { StoredModelKind } from '@/lib/constants';
 
 /** What a failed attempt says about the model. `caller` and `aborted` are the request's own problem: never switch. */
 export const FAILURE_CLASSES = ['quota', 'rate_limit', 'server', 'timeout', 'auth', 'model_missing', 'caller', 'aborted'] as const;
@@ -19,15 +19,8 @@ export const COOLING_REASONS = ['quota', 'rate_limit', 'server', 'timeout', 'aut
 
 export const CHAIN_AUDIENCES = ['free', 'plan', 'all'] as const;
 export type ChainAudience = (typeof CHAIN_AUDIENCES)[number];
-/** Kinds with a list of more than one entry. Speech keeps a single entry: a narration must not change voice. */
-export const FAILOVER_KINDS = ['generation', 'embedding', 'transcription'] as const satisfies readonly ModelKind[];
-
-export function chainAudience(kind: ModelKind, audience: 'free' | 'plan' = 'free'): ChainAudience {
+export function chainAudience(kind: StoredModelKind, audience: 'free' | 'plan' = 'free'): ChainAudience {
   return kind === 'generation' ? audience : 'all';
-}
-
-export function hasFailover(kind: ModelKind): boolean {
-  return (FAILOVER_KINDS as readonly string[]).includes(kind);
 }
 
 const SECOND = 1000;

@@ -1,63 +1,17 @@
 /**
  * The logic behind the components review fixes (rebuild review section 七),
- * without a browser: the video export's identity (C4), request ordering
+ * without a browser: request ordering
  * (C11), `api()` on a dropped connection (C5, C6), the redeem plaintext kept
  * by code id (C7), the payment link's owner (C12) and the unsaved-changes
  * link check (C14).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderInputs, renderKey, type IntroProps, type VideoScenes } from '@/lib/domain/video';
 import { latestRequest } from '@/lib/client/latest';
 import { ABORTED, api, NETWORK_ERROR } from '@/lib/client/upload';
 import { revealedFor } from '@/lib/client/revealed-code';
 import { paymentLinkAccess, transactionBelongsTo } from '@/lib/domain/payment-link';
 import { customUserId } from '@/lib/infra/paddle';
 import { leavesPage } from '@/lib/client/unsaved';
-
-const SCENES = {
-  opening: { name: '退款小助手', position: 'Refund policy, explained' },
-  sources: { titles: ['Policy.pdf'] },
-  answer: { question: 'Can I get a refund?', answer: 'Within 30 days.' },
-  closing: { cta: 'Ask it' },
-} as VideoScenes;
-const PROPS: IntroProps = {
-  template: 'product-demo',
-  accent: '#127ee3',
-  aspect: '16:9',
-  music: true,
-  narrationUrl: '/media/videos/ree/narration-1.mp3',
-  scenes: SCENES,
-  ree: { avatarUrl: null, color: 'default', price: 20, slug: 'refunds', shareUrl: null, sourcesTotal: 2 },
-};
-
-describe('video export identity (C4)', () => {
-  it('ignores what no frame draws: price, sources, share link, avatar, slug and the unused scenes', () => {
-    const changed: IntroProps = {
-      ...PROPS,
-      ree: { avatarUrl: '/media/avatars/u/a.png', color: 'rose', price: 70, slug: 'refunds-2', shareUrl: 'https://re0.ai/r/refunds-2', sourcesTotal: 9 },
-      scenes: { ...SCENES, sources: { titles: ['Another.pdf'] }, answer: { question: 'q', answer: 'a' }, closing: { cta: 'Go' } },
-    };
-    expect(renderKey(changed)).toBe(renderKey(PROPS));
-  });
-
-  it('changes with everything the frames do draw', () => {
-    const variants: IntroProps[] = [
-      { ...PROPS, accent: '#000000' },
-      { ...PROPS, aspect: '9:16' },
-      { ...PROPS, music: false },
-      { ...PROPS, template: 'user-manual' },
-      { ...PROPS, narrationUrl: '/media/videos/ree/narration-2.mp3' },
-      { ...PROPS, scenes: { ...SCENES, opening: { ...SCENES.opening, name: 'Another name' } } },
-      { ...PROPS, scenes: { ...SCENES, demo: { kind: 'article-summary' } as unknown as VideoScenes['demo'] } },
-    ];
-    const keys = new Set([renderKey(PROPS), ...variants.map(renderKey)]);
-    expect(keys.size).toBe(variants.length + 1);
-  });
-
-  it('keeps the opening position out (only the name is drawn)', () => {
-    expect(renderInputs({ ...PROPS, scenes: { ...SCENES, opening: { ...SCENES.opening, position: 'x' } } })).toEqual(renderInputs(PROPS));
-  });
-});
 
 describe('request ordering (C11)', () => {
   it('lets only the newest request land, whatever order the answers come back in', async () => {

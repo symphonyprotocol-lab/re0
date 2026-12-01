@@ -8,7 +8,9 @@ export const maxDuration = 300;
 /**
  * Vercel Cron (vercel.json, every 15 minutes): releases the holds of video
  * exports whose tab closed before they finished, 30 minutes after they
- * started (rebuild-proposal.md 8.3 "中断的视频导出解冻"). Same `CRON_SECRET`
+ * started (rebuild-proposal.md 8.3 "中断的视频导出解冻"). Also an
+ * interrupted script's. Nothing starts either any more; this settles what
+ * was open when videos were retired, then goes. Same `CRON_SECRET`
  * gate as the other jobs. Idempotent.
  */
 export async function GET(request: NextRequest) {

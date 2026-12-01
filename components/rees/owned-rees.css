@@ -1,7 +1,7 @@
 /*
  * `/rees` (My Rees), ported from the prototype (rebuild-prototype styles.css
  * `.page` / `.metric` / `.filter` / `.dot-card`, discovery.css toolbar and
- * pagers, discovery-video.css owned covers, public-dot.css placeholder,
+ * pagers, owned covers,
  * owned-rees.css) with its class names, breakpoints and cascade order, every
  * rule scoped to `.owned-rees-page`. Tokens and base type: ree-pages.css.
  */
@@ -638,7 +638,7 @@
   display: none;
 }
 }
-/* discovery-video.css */
+/* owned covers */
 .owned-rees-page .creator-dot-card {
   overflow: hidden;
   min-height: 0px;
@@ -708,99 +708,6 @@
   height: 100%;
   object-fit: cover;
   border-radius: inherit;
-}
-/* public-dot.css */
-.owned-rees-page .public-dot-video-placeholder {
-  position: relative;
-  overflow: hidden;
-  aspect-ratio: 16 / 9;
-  display: grid;
-  place-items: center;
-  padding: 0px 18px;
-  border: 1px solid rgb(227, 234, 245);
-  border-radius: 12px;
-  background: radial-gradient(circle at 95% 0px, rgb(232, 239, 252) 0px, rgb(232, 239, 252) 24%, transparent 24.2%), linear-gradient(135deg, rgb(245, 248, 255), rgb(237, 243, 255));
-  text-align: center;
-}
-.owned-rees-page .public-dot-video-placeholder-brand {
-  position: absolute;
-  top: 18px;
-  left: 20px;
-  right: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: rgb(115, 152, 200);
-  font: 600 12px var(--mono);
-}
-.owned-rees-page .public-dot-video-placeholder-brand >span {
-  color: rgb(163, 180, 205);
-  font: 5px var(--mono);
-  letter-spacing: 1px;
-}
-.owned-rees-page .public-dot-video-placeholder >div {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  min-width: 0px;
-}
-.owned-rees-page .public-dot-video-placeholder .dot-avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 13px;
-}
-.owned-rees-page .public-dot-video-placeholder strong {
-  color: rgb(78, 108, 150);
-  font-size: clamp(14px, 2vw, 22px);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.owned-rees-page .public-dot-video-placeholder-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: rgb(141, 159, 185);
-  font-size: 10px;
-}
-.owned-rees-page .public-dot-video-placeholder-status svg {
-  width: 14px;
-  height: 14px;
-}
-.owned-rees-page .public-dot-video-placeholder-caption {
-  position: absolute;
-  bottom: 18px;
-  left: 12px;
-  right: 12px;
-  color: rgb(154, 174, 201);
-  font-size: 9px;
-}
-@media (max-width: 760px) {
-  .owned-rees-page .public-dot-video-placeholder-brand {
-  top: 10px;
-  left: 12px;
-  right: 12px;
-  font-size: 9px;
-}
-  .owned-rees-page .public-dot-video-placeholder-brand >span {
-  font-size: 4px;
-  letter-spacing: 0.5px;
-}
-  .owned-rees-page .public-dot-video-placeholder >div {
-  gap: 6px;
-}
-  .owned-rees-page .public-dot-video-placeholder .dot-avatar {
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
-}
-  .owned-rees-page .public-dot-video-placeholder-status {
-  font-size: 9px;
-}
-  .owned-rees-page .public-dot-video-placeholder-caption {
-  bottom: 8px;
-  font-size: 7px;
-}
 }
 /* discovery.css */
 .owned-rees-page .discovery-scale-notice {

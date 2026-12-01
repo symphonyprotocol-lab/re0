@@ -1,5 +1,3 @@
-import { AVATAR_COLORS } from '@/video/theme';
-
 /*
  * What the site's and the posts' link previews share (1200×630, `next/og`):
  * a white ground with the brand's faint rings, the ink and blue of
@@ -21,6 +19,16 @@ export const PAPER = {
   dashed: '#bfd3f0',
   ring: 'rgba(18,126,227,0.13)',
 } as const;
+
+/** The six Ree colours (components/ui/ree-avatar.tsx) for a Ree without an uploaded avatar. */
+const AVATAR_COLORS: Record<string, { background: string; ink: string; border: string }> = {
+  default: { background: '#eef4ff', ink: '#127ee3', border: '#e0eafa' },
+  lilac: { background: '#f1edfb', ink: '#9275bf', border: '#e8e1f5' },
+  sand: { background: '#f9f4ec', ink: '#a18a60', border: '#eee7da' },
+  sage: { background: '#eaf4f0', ink: '#5b8e7e', border: '#dfebe5' },
+  rose: { background: '#faf0f0', ink: '#b47e81', border: '#f2e5e5' },
+  slate: { background: '#edf0f6', ink: '#7589a9', border: '#e0e6ef' },
+};
 
 /** The two rings in the corner, as on the Ree card, on white. */
 export function Rings() {

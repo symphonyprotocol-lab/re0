@@ -132,16 +132,7 @@ export async function adminRee(administrator: Administrator, id: string) {
     .where(eq(schema.ree.id, id))
     .limit(1);
   if (!row) return null;
-  const [summary, [video]] = await Promise.all([
-    sourceSummary([id]),
-    database
-      .select({ reeId: schema.reeVideo.reeId })
-      .from(schema.reeVideo)
-      .where(and(eq(schema.reeVideo.reeId, id), eq(schema.reeVideo.generated, true)))
-      .limit(1),
-  ]);
-  /* 视频介绍 已制作 once a script has been generated (prototype admin-ree-detail.js `video.generated`). */
-  return { ...row, sources: summary, hasVideo: Boolean(video) };
+  return { ...row, sources: await sourceSummary([id]) };
 }
 export type AdminReeDetail = NonNullable<Awaited<ReturnType<typeof adminRee>>>;
 

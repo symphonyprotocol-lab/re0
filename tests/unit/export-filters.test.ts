@@ -86,7 +86,7 @@ const WAYS: [string, RegExp, string[]][] = [
   ['sends CSV', /(?:text|application)\/csv|\.csv[`'"]/, ['components/admin/redeem-codes.tsx', LISTS]],
   /* The codes' own export is recorded by `exportCodes`. */
   ['answers with CSV', /\bcsvResponse\b|\bwantsCsv\b/, [CODES, LISTS]],
-  ['sends a download', /content-disposition/i, ['app/api/rees/[id]/knowledge/[kid]/file/route.ts', 'app/api/rees/[id]/knowledge/[kid]/text/route.ts', 'app/media/[...path]/route.ts', LISTS]],
+  ['sends a download', /content-disposition/i, ['app/api/rees/[id]/knowledge/[kid]/file/route.ts', 'app/api/rees/[id]/knowledge/[kid]/text/route.ts', LISTS]],
   ['records an export', /\brecordExport\b/, [LISTS, 'lib/services/admin.ts']],
   ['writes an export record', /action:\s*['"](?:admin\.export|redeem\.batch\.export)['"]/, ['lib/services/admin-redeem.ts', 'lib/services/admin.ts']],
 ];
