@@ -1,0 +1,132 @@
+'use client';
+
+import { useState, type ReactNode } from 'react';
+import { Icon, type IconName } from '@/components/ui/icons';
+import { Badge } from '@/components/ui/kit/parts';
+import { useI18n } from '@/i18n/client';
+import { fill } from '@/i18n/format';
+import './bits.css';
+
+/*
+ * Small pieces the cards and answers share. Like everything in
+ * components/content, they only have a look inside a `.ui` root.
+ */
+
+/** The classes of a small text action (有帮助, 举报, 继续问…), for a link that looks like one. */
+export const actionClass = (className = '') => `content-act ${className}`.trim();
+
+/** A small text action. `pressed` makes it a toggle. */
+export function Action({ icon, pressed, disabled, title, label, onClick, children }: {
+  icon: IconName;
+  pressed?: boolean;
+  disabled?: boolean;
+  title?: string;
+  /** Its name, when the text alone does not say it. */
+  label?: string;
+  onClick: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <button type="button" className={actionClass()} aria-pressed={pressed} disabled={disabled} title={title} aria-label={label} onClick={onClick}>
+      <Icon name={icon} className="" />
+      {children}
+    </button>
+  );
+}
+
+/**
+ * An action that asks once before it happens, in place (举报, 删除, 隐藏):
+ * the first press shows `question` with the action's name and 取消, focus
+ * on 取消. Cancelling or Escape gives the focus back to the action.
+ */
+export function ConfirmAction({ icon, label, question, confirmLabel = label, disabled, onConfirm }: {
+  icon: IconName;
+  label: string;
+  question: string;
+  confirmLabel?: string;
+  disabled?: boolean;
+  onConfirm: () => void;
+}) {
+  const { t } = useI18n();
+  const [asking, setAsking] = useState(false);
+  const [back, setBack] = useState(false);
+  const cancel = () => {
+    setAsking(false);
+    setBack(true);
+  };
+  if (!asking) {
+    return (
+      <button
+        type="button"
+        className={actionClass()}
+        disabled={disabled}
+        ref={(element) => {
+          if (!element || !back) return;
+          element.focus();
+          setBack(false);
+        }}
+        onClick={() => setAsking(true)}
+      >
+        <Icon name={icon} className="" />
+        {label}
+      </button>
+    );
+  }
+  return (
+    <span
+      className="content-confirm"
+      role="group"
+      aria-label={question}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation();
+        cancel();
+      }}
+    >
+      <span>{question}</span>
+      <button
+        type="button"
+        className={actionClass('is-danger')}
+        disabled={disabled}
+        onClick={() => {
+          setAsking(false);
+          setBack(true);
+          onConfirm();
+        }}
+      >
+        {confirmLabel}
+      </button>
+      <button type="button" className={actionClass()} autoFocus onClick={cancel}>
+        {t.common.actions.cancel}
+      </button>
+    </span>
+  );
+}
+
+/** What is still being written, as one line: three dots and the words. A screen reader hears it once; with reduced motion the dots stay still. */
+export function Pending({ children }: { children: ReactNode }) {
+  return (
+    <span className="content-pending" role="status">
+      <span className="content-dots" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
+      <span>{children}</span>
+    </span>
+  );
+}
+
+/** 认证 or 官方 beside a Ree's owner, from the owner's current role; nothing for anyone else. */
+export function RoleTag({ role }: { role: string | null | undefined }) {
+  const { t } = useI18n();
+  if (role !== 'verified' && role !== 'official') return null;
+  const label = t.discover.roles[role];
+  return (
+    <span title={fill(t.discover.roles.title, { role: label })} className="content-role">
+      <Badge tone={role === 'official' ? 'ok' : 'info'} icon={role === 'official' ? 'globe' : 'shield'}>
+        {label}
+      </Badge>
+    </span>
+  );
+}

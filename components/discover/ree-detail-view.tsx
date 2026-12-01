@@ -153,7 +153,7 @@ export function ReeDetailView({
   const body = (
           <section className="card ree-profile min-w-0 p-5 sm:p-7" aria-label={ree.name}>
             <header>
-              <ReeIdentityCover src={coverSrc} name={ree.name} avatar={ree.avatarBlob} color={ree.color} />
+              <ReeIdentityCover id={ree.id} src={coverSrc} name={ree.name} avatar={ree.avatarBlob} color={ree.color} />
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-[1_1_190px]">
                   <span className="font-mono text-[10px] tracking-[0.18em] text-muted">{p.eyebrow}</span>

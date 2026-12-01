@@ -1,4 +1,5 @@
 import { REE_COLORS, type ReeColor } from '@/lib/constants';
+import { graphemes } from '@/lib/domain/graphemes';
 
 /**
  * How a Ree without a picture is drawn in the new design (设计规范, Ree
@@ -10,15 +11,29 @@ export type ReeMarkColor = (typeof REE_MARK_COLORS)[number];
 
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 
-/** A Chinese name's first two characters; otherwise the first and last words' initials, or one word's first two letters. */
+/** A character that is in a word: it starts with a letter or a digit, whatever marks follow. */
+const IN_WORD = /^[\p{L}\p{N}]/u;
+
+/**
+ * A Chinese name's first two characters; otherwise the first and last
+ * words' initials, or one word's first two letters. A character is never
+ * split: an emoji, or a letter and its marks, is there whole or not at all.
+ */
 export function reeInitials(name: string): string {
-  const trimmed = name.trim();
-  if (CJK.test(Array.from(trimmed)[0] ?? '')) return Array.from(trimmed.replace(/\s+/g, '')).slice(0, 2).join('');
+  const characters = graphemes(name.trim());
+  if (CJK.test(Array.from(characters[0] ?? '')[0] ?? '')) return characters.filter((character) => !/^\s/.test(character)).slice(0, 2).join('');
   /* Only words that start with a letter or a digit: "Q&A (2026)" has no "(" in it. */
-  const words = trimmed.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  const first = words[0] ?? 'R';
-  const letters = words.length > 1 ? `${Array.from(first)[0]}${Array.from(words[words.length - 1]!)[0]}` : Array.from(first).slice(0, 2).join('');
-  return letters.toUpperCase();
+  const words: string[][] = [];
+  let open = false;
+  for (const character of characters) {
+    const inWord = IN_WORD.test(character);
+    if (inWord && open) words[words.length - 1]!.push(character);
+    else if (inWord) words.push([character]);
+    open = inWord;
+  }
+  const first = words[0] ?? ['R'];
+  const letters = words.length > 1 ? [first[0]!, words[words.length - 1]![0]!] : first.slice(0, 2);
+  return letters.join('').toUpperCase();
 }
 
 /** Each colour an owner can pick (设置 · 默认头像配色) as the nearest of the six; `default` is not a pick. */

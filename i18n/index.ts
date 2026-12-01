@@ -40,6 +40,7 @@ import * as posts from './pages/posts';
 import * as ui from './pages/ui';
 import * as home from './pages/home';
 import * as account from './pages/account';
+import * as content from './pages/content';
 import type { Locale } from './locale';
 
 /* Step 5's pages sit in their own spread, so other steps' additions to the first object merge cleanly. */
@@ -62,6 +63,7 @@ const siteTraffic = { traffic };
 /* The new design's texts sit in their own spread too: one page a line, in alphabetical order, so pages added at the same time merge easily. */
 const redesign = {
   account,
+  content,
   home,
   ui,
 };
