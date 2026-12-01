@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { IdentityProvider } from '@/lib/domain/auth';
+import { createLeaving } from '@/components/login/leaving';
 import { Icon } from '@/components/ui/icons';
 import { useI18n } from '@/i18n/client';
 import { fill } from '@/i18n/format';
@@ -25,22 +26,20 @@ function GoogleMark() {
 
 /**
  * The two ways to sign in: plain forms, so they work before the page's
- * script does. A press shows where it is going and the other button waits;
- * coming back with the browser's Back starts over.
+ * script does. A press shows where it is going and the other button waits,
+ * until it can be tried again (leaving.ts).
  */
 export function SignInProviders({ returnTo, invite }: { returnTo: string; invite: string | null }) {
   const { t } = useI18n();
   const [going, setGoing] = useState<IdentityProvider | null>(null);
+  const leaving = useRef<ReturnType<typeof createLeaving> | null>(null);
   useEffect(() => {
-    const back = (event: PageTransitionEvent) => {
-      if (event.persisted) setGoing(null);
-    };
-    window.addEventListener('pageshow', back);
-    return () => window.removeEventListener('pageshow', back);
+    const current = createLeaving({ window, document }, setGoing);
+    leaving.current = current;
+    return () => current.dispose();
   }, []);
   const start = (event: FormEvent, provider: IdentityProvider) => {
-    if (going) event.preventDefault();
-    else setGoing(provider);
+    if (leaving.current && !leaving.current.press(provider)) event.preventDefault();
   };
   return (
     <div className="signin-providers" aria-busy={going !== null}>
