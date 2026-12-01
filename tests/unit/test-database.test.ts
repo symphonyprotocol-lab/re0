@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { leftBehind, needsTrustedLine, oldVariables, testEnvironment } from '../../scripts/test-database.mjs';
+import { leftBehind, needsTrustedLine, oldVariables, testEnvironment, vitestArguments } from '../../scripts/test-database.mjs';
 
 const ROOT = process.cwd();
 
@@ -45,6 +45,12 @@ describe('what the tests get', () => {
       PATH: '/bin', TZ: 'UTC', NODE_OPTIONS: '--no-warnings', HOME: '/tmp/empty', npm_config_offline: 'true',
       TEST_DATABASE_URL: 'postgres://re0_test:re0_test@127.0.0.1:5432/test_run_0a1b2c3d', TEST_WS_PROXY: '127.0.0.1:5433/v2',
     });
+  });
+
+  it('reads no .env files, and passes every argument on as it is', () => {
+    expect(vitestArguments(['a.test.ts', '-t', 'some name'])).toEqual(['run', '--config', 'scripts/test-database.vitest.mts', 'a.test.ts', '-t', 'some name']);
+    for (const theirs of [['-c', 'x.mts'], ['--config', 'x.mts'], ['--config=x.mts']]) expect(vitestArguments(theirs)).toEqual(['run', ...theirs]);
+    expect(readFileSync(join(ROOT, 'scripts/test-database.vitest.mts'), 'utf8')).toContain('envDir: false');
   });
 
   it('notices the old variables, even empty', () => {

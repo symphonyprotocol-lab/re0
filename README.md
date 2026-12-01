@@ -122,7 +122,7 @@ How `./scripts/test-integration.sh` uses the server (`scripts/test-database.mts`
 - Everything runs as the role `re0_test`, which may create databases and has no rights in `re0`. The first run creates it. If the role has any other rights, the script stops and changes nothing.
 - The migrations install `vector`, so the first run also adds `trusted = true` to the extension's control file in `re0-dev-pg`. That lets `re0_test` install it in its own databases. The line is in the container, not the volume, so if the container is recreated, the next run adds it again.
 - One run at a time, from any checkout: the others stop with status 75. The lock is a Postgres advisory lock, which the server releases when the run ends, even after a crash. A crashed run's databases stay: later runs leave them alone, so drop them by hand. Names starting with `dev_` are for databases you make yourself as `re0_test`, and are never touched.
-- The tests get none of your environment apart from a few settings such as `PATH` and `NODE_OPTIONS`, and an empty `HOME`. `PG_CONTAINER`, `PG_PORT` and `WS_PORT` are no longer used, and the script stops if any is set.
+- The tests get none of your environment apart from a few settings such as `PATH` and `NODE_OPTIONS`, and an empty `HOME`. They read no `.env` files (unless you pass your own `--config`). `PG_CONTAINER`, `PG_PORT` and `WS_PORT` are no longer used, and the script stops if any is set.
 
 `./scripts/smoke-real-model.sh` (the tests on real models) is disabled until it is reworked to use this server.
 

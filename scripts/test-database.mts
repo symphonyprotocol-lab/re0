@@ -33,6 +33,8 @@ const PROXY_ADDRESS = '127.0.0.1:5433/v2';
 const ROLE = 're0_test';
 const MIGRATIONS = 'db/migrations';
 const VITEST = 'node_modules/.bin/vitest';
+/** The repo's config, reading no `.env` files. */
+const CONFIG = 'scripts/test-database.vitest.mts';
 /** pg_advisory_lock's two numbers, in the `postgres` database. Another script that runs the tests on this server has to take the same lock. */
 export const LOCK = [7230, 1] as const;
 const BUSY = 75;
@@ -68,6 +70,12 @@ export function testEnvironment(env: NodeJS.ProcessEnv, home: string, database: 
     TEST_DATABASE_URL: urlOf(database),
     TEST_WS_PROXY: PROXY_ADDRESS,
   };
+}
+
+/** The caller's arguments, as they are. Their own `--config` is used instead of ours: vitest takes one. */
+export function vitestArguments(args: readonly string[]): string[] {
+  const theirs = args.some((arg) => /^(-c|--config)(=|$)/.test(arg));
+  return ['run', ...(theirs ? [] : ['--config', CONFIG]), ...args];
 }
 
 /** own-database.ts, the migration tests and database-cutover.test.ts. */
@@ -395,7 +403,7 @@ async function main(args: string[]): Promise<number> {
       stopping();
       say(`running in ${run}`);
       status = await new Promise<number>((resolve, reject) => {
-        const child = spawn(VITEST, ['run', ...args], {
+        const child = spawn(VITEST, vitestArguments(args), {
           detached: true,
           stdio: ['ignore', 'inherit', 'inherit', lock.connection],
           env: testEnvironment(process.env, home, run) as NodeJS.ProcessEnv,
