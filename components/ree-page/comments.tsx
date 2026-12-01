@@ -1,0 +1,202 @@
+'use client';
+
+import { useRef, useState, type FormEvent } from 'react';
+import { AuthorAvatar } from '@/components/content/post-parts';
+import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
+import { Icon } from '@/components/ui/icons';
+import { Button, buttonClass, Field, fieldNote, Note, StateCard, Textarea } from '@/components/ui/kit/parts';
+import { useI18n } from '@/i18n/client';
+import { fill, formatDateTime, formatNumber, formatRelative } from '@/i18n/format';
+import { REE_COMMENT_MAX_LENGTH, REE_COMMENTS_ANCHOR, reeCommentContent, type ReeComment, type ReeCommentPage } from '@/lib/domain/ree-comment';
+import './ree-page.css';
+
+export type CommentIssue = 'loadError' | 'publishError' | 'invalid' | 'expired' | 'unavailable' | 'rateLimited' | 'removeError';
+
+/** What a refused comment says. */
+export function publishIssue(status: number): CommentIssue {
+  return status === 401 ? 'expired' : status === 404 ? 'unavailable' : status === 422 ? 'invalid' : status === 429 ? 'rateLimited' : 'publishError';
+}
+
+/** With a new comment on top, once: sending again after a lost answer gives the same one back. */
+export function withComment(page: ReeCommentPage, comment: ReeComment): ReeCommentPage {
+  return page.items.some((item) => item.id === comment.id) ? page : { ...page, items: [comment, ...page.items], total: page.total + 1 };
+}
+
+export function withoutComment(page: ReeCommentPage, id: string): ReeCommentPage {
+  return page.items.some((item) => item.id === id) ? { ...page, items: page.items.filter((item) => item.id !== id), total: Math.max(0, page.total - 1) } : page;
+}
+
+/** A Ree's public comments. Whoever wrote one, or owns the Ree, may delete it. */
+export function ReeComments({ reeId, initial, signedIn, loginHref, now: renderedAt }: { reeId: string; initial: ReeCommentPage; signedIn: boolean; loginHref: string; now: number }) {
+  const { t, locale } = useI18n();
+  const c = t.discover.public.comments;
+  const [page, setPage] = useState(initial);
+  const [now, setNow] = useState(renderedAt);
+  const [draft, setDraft] = useState('');
+  const [pending, setPending] = useState<'post' | 'load' | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [issue, setIssue] = useState<CommentIssue | null>(null);
+  const [posted, setPosted] = useState(false);
+  /* The same words keep their id, so a comment whose answer was lost is not posted twice. */
+  const attempt = useRef<{ id: string; content: string } | null>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const content = reeCommentContent(draft);
+  const endpoint = `/api/rees/${reeId}/comments`;
+
+  async function publish(event: FormEvent) {
+    event.preventDefault();
+    if (pending || !content) return;
+    setPending('post');
+    setPosted(false);
+    setIssue(null);
+    try {
+      attempt.current = attempt.current?.content === content ? attempt.current : { id: crypto.randomUUID(), content };
+      const response = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(attempt.current) });
+      if (!response.ok) {
+        if (response.status === 409) attempt.current = null;
+        return setIssue(publishIssue(response.status));
+      }
+      const { comment } = (await response.json()) as { comment: ReeComment };
+      setPage((current) => withComment(current, comment));
+      attempt.current = null;
+      setNow(Date.now());
+      setDraft('');
+      setPosted(true);
+      input.current?.focus({ preventScroll: true });
+    } catch {
+      setIssue('publishError');
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function remove(id: string) {
+    if (removing) return;
+    setRemoving(id);
+    setIssue(null);
+    try {
+      const response = await fetch(`${endpoint}/${id}`, { method: 'DELETE' });
+      /* Already gone is done. */
+      if (!response.ok && response.status !== 404) return setIssue(response.status === 401 ? 'expired' : 'removeError');
+      setPage((current) => withoutComment(current, id));
+      /* The button that had the focus is gone with its comment. */
+      list.current?.focus({ preventScroll: true });
+    } catch {
+      setIssue('removeError');
+    } finally {
+      setRemoving(null);
+    }
+  }
+
+  async function more() {
+    if (!page.next || pending) return;
+    setPending('load');
+    setIssue(null);
+    try {
+      const response = await fetch(`${endpoint}?before=${encodeURIComponent(page.next)}`);
+      if (!response.ok) return setIssue(response.status === 404 ? 'unavailable' : 'loadError');
+      const older = (await response.json()) as ReeCommentPage;
+      setPage((current) => ({ ...older, items: [...current.items, ...older.items] }));
+      setNow(Date.now());
+    } catch {
+      setIssue('loadError');
+    } finally {
+      setPending(null);
+    }
+  }
+
+  return (
+    <section id={REE_COMMENTS_ANCHOR} className="reepg-comments" aria-labelledby="reepg-comments">
+      <header>
+        <h2 id="reepg-comments" className="ui-h3" aria-live="polite">
+          {fill(c.count, { n: formatNumber(page.total, locale) })}
+        </h2>
+        <p className="ui-small">{c.description}</p>
+      </header>
+      {signedIn ? (
+        <form className="ui-card reepg-write" onSubmit={publish}>
+          <Field id="reepg-comment" label={c.label} note={`${draft.length} / ${REE_COMMENT_MAX_LENGTH}`} hint={c.visibility}>
+            <Textarea
+              id="reepg-comment"
+              ref={input}
+              rows={3}
+              maxLength={REE_COMMENT_MAX_LENGTH}
+              placeholder={c.placeholder}
+              aria-describedby={fieldNote('reepg-comment')}
+              readOnly={pending === 'post'}
+              value={draft}
+              onChange={(event) => {
+                setDraft(event.target.value);
+                setPosted(false);
+              }}
+            />
+          </Field>
+          <div className="reepg-write-foot">
+            <span role="status">{posted && c.published}</span>
+            <Button type="submit" small icon="send" busy={pending === 'post'} disabled={Boolean(pending) || !content}>
+              {pending === 'post' ? c.publishing : c.publish}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <div className="ui-card reepg-signin">
+          <div>
+            <b>{c.signInHeading}</b>
+            <p className="ui-small">{c.signInHint}</p>
+          </div>
+          <Link rel="nofollow" href={loginHref} className={buttonClass('secondary', { small: true })}>
+            {c.signIn}
+            <Icon name="arrow" className="" />
+          </Link>
+        </div>
+      )}
+      {issue && (
+        <Note tone="err" role="alert">
+          {fill(c[issue], { max: REE_COMMENT_MAX_LENGTH })}{' '}
+          {issue === 'expired' && (
+            <Link rel="nofollow" href={loginHref}>
+              {c.signIn}
+            </Link>
+          )}
+        </Note>
+      )}
+      <div ref={list} tabIndex={-1} className="reepg-comment-list">
+        {page.items.length === 0 ? (
+          <StateCard icon="chat" title={c.emptyTitle} body={c.emptyBody} />
+        ) : (
+          <>
+            <p className="ui-small">{c.newestFirst}</p>
+            <ul aria-label={c.list}>
+              {page.items.map((comment) => (
+                <li key={comment.id}>
+                  <AuthorAvatar author={{ kind: 'user', name: comment.authorName, avatar: comment.authorAvatar, mine: false }} size={30} />
+                  <div>
+                    <div className="reepg-comment-by">
+                      <b>{comment.authorName}</b>
+                      <time dateTime={comment.createdAt} title={formatDateTime(comment.createdAt, locale)}>
+                        {formatRelative(comment.createdAt, now, locale, c.justNow)}
+                      </time>
+                      {comment.canDelete && (
+                        <button type="button" className="content-act" aria-label={c.removeLabel} disabled={removing !== null} onClick={() => void remove(comment.id)}>
+                          <Icon name="trash" className="" />
+                          {removing === comment.id ? c.removing : c.remove}
+                        </button>
+                      )}
+                    </div>
+                    <p>{comment.content}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {page.next && (
+              <Button look="white" small busy={pending === 'load'} disabled={Boolean(pending)} onClick={() => void more()}>
+                {pending === 'load' ? c.loading : c.more}
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
