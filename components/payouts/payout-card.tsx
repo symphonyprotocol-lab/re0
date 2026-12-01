@@ -102,9 +102,9 @@ export async function PayoutCard({ userId }: { userId: string }) {
           {verified ? (
             <RequestPayoutButton withdrawable={overview.withdrawable} minimum={overview.minimum} email={overview.paypalEmail} enabled={stage === 'eligible'} />
           ) : closed ? (
-            <Button disabled>{c.closedTag}</Button>
+            <Button look="white" disabled>{c.closedTag}</Button>
           ) : kyc === 'pending' ? (
-            <Button disabled>{c.pending}</Button>
+            <Button look="white" disabled>{c.pending}</Button>
           ) : (
             <Link href="/settings/identity" className={buttonClass('primary')}>
               {c.verify}

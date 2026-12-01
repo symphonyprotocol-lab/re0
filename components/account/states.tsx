@@ -31,6 +31,7 @@ export function AccountError({ error, reset }: { error: Error & { digest?: strin
   return (
     <main className={`${UI_ROOT} ui-page`}>
       <div className="ui-page-in acct-page is-narrow">
+        <h1 className="ui-sr">{t.account.title}</h1>
         <StateCard
           error
           icon="info"

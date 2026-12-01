@@ -11,6 +11,7 @@ import { ConvertEarned } from '@/components/billing/convert-earned';
 import { earnedSettings } from '@/lib/services/earned';
 import { PayoutCard } from '@/components/payouts/payout-card';
 import { Perks, Section } from '@/components/account/parts';
+import { ScrollToHash } from '@/components/account/scroll-to-hash';
 import { Badge, Button, buttonClass, Note } from '@/components/ui/kit/parts';
 
 /** Current balances, subscriptions, purchases, and payout management. */
@@ -191,6 +192,7 @@ export async function BalanceTab({ userId, query }: { userId: string; query: Rec
         {t.payouts.card.heading}
       </h2>
       <PayoutCard userId={userId} />
+      <ScrollToHash />
     </>
   );
 }

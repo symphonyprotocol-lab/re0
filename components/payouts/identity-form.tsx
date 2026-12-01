@@ -316,7 +316,7 @@ function IdentityClosed({ state, record, interrupted }: { state: KycState; recor
         </Section>
       )}
       <div className="acct-acts">
-        <Link href="/settings?tab=balance" className={buttonClass('secondary')}>
+        <Link href="/settings?tab=balance" className={buttonClass('white')}>
           {c.back}
         </Link>
       </div>
