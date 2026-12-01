@@ -1,0 +1,50 @@
+/* The share page's frame (share-shell.tsx), its own `.ui` root. */
+.shp {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.shp::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 420px;
+  background:
+    radial-gradient(30% 70% at 10% 0%, var(--color-re-blob-1), transparent 70%),
+    radial-gradient(28% 70% at 90% 0%, var(--color-re-blob-3), transparent 70%),
+    radial-gradient(30% 60% at 55% 0%, var(--color-re-blob-2), transparent 70%);
+  opacity: 0.8;
+  pointer-events: none;
+  content: '';
+}
+.shp-main {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 18px;
+  box-sizing: border-box;
+  width: min(1072px, 100%);
+  margin-inline: auto;
+  padding: 10px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px));
+}
+.shp-powered {
+  padding: 0 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  color: var(--color-re-muted);
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+}
+.shp-powered a:hover {
+  color: var(--color-re-ink);
+}
+@media (pointer: coarse) {
+  .shp-powered a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

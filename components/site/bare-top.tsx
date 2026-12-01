@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { Menu } from '@/components/ui/kit/menu';
@@ -12,12 +13,13 @@ import '@/components/shell/site-frame.css';
 import './bare-top.css';
 
 /**
- * The header of a page outside the site's frame (sign-in): the logo, the
- * way back and the language, with the frame header's look. Its own
+ * The header of a page outside the site's frame (sign-in, a share page):
+ * the logo, the way back (`back`), the language and then the page's own
+ * button (`children`), with the frame header's look. Its own
  * component because the frame's brings the post window and the account
  * menu with it.
  */
-export function BareTop({ signedIn = false }: { signedIn?: boolean }) {
+export function BareTop({ signedIn = false, back = true, children }: { signedIn?: boolean; back?: boolean; children?: ReactNode }) {
   const { t, locale } = useI18n();
   const { items, busy } = useLanguageChoices(signedIn);
   return (
@@ -26,10 +28,12 @@ export function BareTop({ signedIn = false }: { signedIn?: boolean }) {
         <span className="site-brand-bubble">0</span>
         {t.ui.brand}
       </Link>
-      <Link href="/" className="site-place bare-back">
-        <Icon name="arrowLeft" className="" />
-        {t.login.back}
-      </Link>
+      {back && (
+        <Link href="/" className="site-place bare-back">
+          <Icon name="arrowLeft" className="" />
+          {t.login.back}
+        </Link>
+      )}
       <Menu
         label={fill(t.common.language.current, { name: LOCALE_NAMES[locale] })}
         menuLabel={t.common.language.label}
@@ -67,6 +71,7 @@ export function BareTop({ signedIn = false }: { signedIn?: boolean }) {
           );
         })}
       </Menu>
+      {children}
     </header>
   );
 }

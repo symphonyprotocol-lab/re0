@@ -46,6 +46,11 @@ export const zh = {
     paddleNote: '结账由 Paddle 托管，Paddle 作为经销商处理付款、税费与发票。re0 不接触你的银行卡信息。',
     balance: '去余额页',
   },
+  share: {
+    unknown: '暂时查不到今天还能问几次，你仍然可以提问。',
+    mineNote: '这个浏览器最近 {days} 天的提问，最多 {max} 条。',
+    powered: '由 re0 提供',
+  },
 };
 
 export const en: Shape<typeof zh> = {
@@ -87,5 +92,10 @@ export const en: Shape<typeof zh> = {
     packName: 're0 Pack',
     paddleNote: 'Checkout is hosted by Paddle, our merchant of record, which handles payment, tax, and invoices. re0 never sees your card details.',
     balance: 'Go to balance',
+  },
+  share: {
+    unknown: 'We can’t check how many questions you have left today. You can still ask.',
+    mineNote: 'Questions from this browser in the last {days} days, up to {max}.',
+    powered: 'Powered by re0',
   },
 };

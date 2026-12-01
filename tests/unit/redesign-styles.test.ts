@@ -20,6 +20,8 @@ const NEW = [
   'components/home/home.css',
   'components/home/wall.css',
   'components/login/login.css',
+  'components/share/share-shell.css',
+  'components/share/visitor-ask-box.css',
   'components/site/about.css',
   'components/site/bare-top.css',
   'components/site/public-page.css',
