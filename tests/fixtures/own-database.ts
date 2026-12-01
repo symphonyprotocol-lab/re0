@@ -18,14 +18,12 @@
  * after WAIT_MS cannot be stopped from here, so every later test fails
  * without starting, rather than run beside it.
  */
+import './first';
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createPool, db } from '@/lib/infra/db';
 import { dropDatabase } from './drop-database';
-import { checkTestAddress } from './test-address';
-
-checkTestAddress();
 
 const SHARED_URL = process.env.TEST_DATABASE_URL;
 const MIGRATIONS = join(process.cwd(), 'db/migrations');

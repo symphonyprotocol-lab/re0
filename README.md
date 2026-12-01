@@ -122,8 +122,8 @@ How `./scripts/test-integration.sh` uses the server (`scripts/test-database.mts`
 - Everything runs as the role `re0_test`, which may create databases and has been given no access to the tables in `re0`. The first run creates it. If the role has been given any other rights, the script stops and changes nothing. Rights granted to `PUBLIC` still apply to it, as to every role, and it is no protection against code that means harm.
 - The migrations install `vector`, so the first run also adds `trusted = true` to the extension's control file in `re0-dev-pg`. That lets `re0_test` install it in its own databases. The line is in the container, not the volume, so if the container is recreated, the next run adds it again.
 - One run at a time, from any checkout: the others stop with status 75. The lock is a Postgres advisory lock, which the server releases when the run ends, even after a crash. Names starting with `dev_` are for databases you make yourself as `re0_test`, and are never touched.
-- The tests get none of your environment apart from a few settings such as `PATH` and `NODE_OPTIONS`, and an empty `HOME`. They read no `.env` files. If you pass your own `--config`, it replaces the script's: extend `scripts/test-database.vitest.mts` (with Vitest's `mergeConfig`), or set `envDir: false` and keep the `setupFiles` of `vitest.config.mts`. `PG_CONTAINER`, `PG_PORT` and `WS_PORT` are no longer used, and the script stops if any is set.
-- The tests only accept the databases made for them (`tests/fixtures/test-address.ts`): with any other `TEST_DATABASE_URL` or `TEST_WS_PROXY`, they fail before connecting. With `TEST_DATABASE_URL` unset, the tests that need a database are skipped.
+- The tests get none of your environment apart from a few settings such as `PATH` and `NODE_OPTIONS`, and an empty `HOME`. They read no `.env` files. If you pass your own `--config`, it replaces the script's: make it with Vitest's `mergeConfig`, from `scripts/test-database.vitest.mts`. `PG_CONTAINER`, `PG_PORT` and `WS_PORT` are no longer used, and the script stops if any is set.
+- The tests use only their own database address and proxy (`tests/fixtures/first.ts`), and only accept the databases made for them (`tests/fixtures/test-address.ts`). If `TEST_DATABASE_URL` is set to anything else, or without its own `TEST_WS_PROXY`, they fail before connecting. If it is unset, the tests that need a database are skipped, and `TEST_WS_PROXY` is ignored. A database test imports `tests/integration/setup.ts` before any of the app.
 
 A run that was killed (`kill -9`) leaves its databases, and later runs leave them alone. To drop one, first make sure no test run is active, and do not start one until you have finished. This prints `0` when there is none:
 
@@ -131,7 +131,7 @@ A run that was killed (`kill -9`) leaves its databases, and later runs leave the
 docker exec re0-dev-pg psql -X -At -U re0_test -d postgres -c "select count(*) from pg_locks where locktype = 'advisory' and classid = 7230 and objid = 1 and granted"
 ```
 
-Then drop it by its exact name, which the run printed when it started (`test_run_` and 8 characters). This is an example:
+Then drop the run's own database by its exact name, which the run printed before making it (`test_run_` and 8 characters). If you don't have the exact name the run printed, leave it and ask. Don't guess from a list. Leave any `own_*`, `m*`, `cutover_*` or `fresh_*` databases alone too. This is an example:
 
 ```bash
 docker exec re0-dev-pg psql -X -U re0_test -d postgres -c 'drop database "test_run_0a1b2c3d"'

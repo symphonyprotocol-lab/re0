@@ -3,9 +3,12 @@
  * database of the local server (`npm run db:up`), dropped afterwards.
  *
  * It only ever uses the two running containers, on this computer (`docker
- * inspect`, `docker exec`): it makes, starts and removes none. Everything runs as the role
- * re0_test, which may create databases and has no rights in `re0`, except
- * the two steps of `prepareServer`. It never connects to `re0`.
+ * inspect`, `docker exec`): it makes, starts and removes none. Everything
+ * runs as the role re0_test, except one step each of `createRoleIfMissing`
+ * and `trustVectorIfUnset`. The role may create databases and has been given
+ * no access to the tables in `re0`. Rights granted to PUBLIC still apply to
+ * it, as to every role, and it is no protection against code that means
+ * harm. This script never connects to `re0`.
  *
  * One run at a time, whichever checkout it is from: a run holds a Postgres
  * advisory lock on a connection of its own. Vitest holds that connection
@@ -111,6 +114,7 @@ type Stop = keyof typeof SIGNALS;
 
 let stopped: Stop | null = null;
 let lost = false;
+let cleaning = false;
 /** What a signal cuts short: only questions asked before anything is changed. */
 const cutShort = new Set<() => void>();
 
@@ -591,6 +595,7 @@ async function main(args: string[]): Promise<number> {
     process.on(signal, () => {
       if (stopped) return say('already stopping: cleaning up first.');
       stopped = signal;
+      if (cleaning) say('cleaning up first.');
       stopTests(signal);
       for (const end of [...cutShort]) end();
     });
@@ -609,6 +614,7 @@ async function main(args: string[]): Promise<number> {
     say('the lock was lost (did the server restart?), so the run stops.');
     stopTests('SIGTERM');
   });
+  let result = 1;
   try {
     await assertLimited();
     await trustVectorIfUnset();
@@ -618,17 +624,18 @@ async function main(args: string[]): Promise<number> {
     let status = 1;
     try {
       stopping();
+      /* Named first: after a hard kill, this is how to know whose it is. */
+      say(`this run's database is ${run}`);
       await asRole('change', `create database "${run}" template template0`);
       await migrate(run);
       stopping();
-      say(`running in ${run}`);
       status = await runTests(args, lock, home, run);
     } catch (error) {
       say(error instanceof Error ? error.message : 'unknown error');
       status = error instanceof Refusal ? error.status : 1;
     }
-    if (stopped) status = SIGNALS[stopped as Stop];
-    else if (lost) status = 1;
+    if (lost) status = 1;
+    cleaning = true;
     let clean = await cleanUp(lock, before, run);
     try {
       rmSync(home, { recursive: true, force: true });
@@ -636,10 +643,12 @@ async function main(args: string[]): Promise<number> {
       clean = false;
       say(`could not remove the tests' empty home, ${home}`);
     }
-    return clean ? status : status || 1;
+    result = clean ? status : status || 1;
   } finally {
     await lock.release();
   }
+  /* Whenever it came, even while cleaning up, which was still finished. */
+  return stopped ? SIGNALS[stopped as Stop] : result;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

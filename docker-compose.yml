@@ -11,8 +11,10 @@
 #
 # Postgres 18 matches production (Neon). The integration tests
 # (scripts/test-integration.sh) run on this server too, in temporary
-# databases they drop, as a role with no rights in `re0`. The project and
-# volume names are fixed so every worktree shares the same server.
+# databases they drop, as a role given no access to the tables in `re0`.
+# Rights granted to PUBLIC still apply to it, as to every role, and it is no
+# protection against code that means harm. The project and volume names are
+# fixed so every worktree shares the same server.
 name: re0-dev
 
 services:

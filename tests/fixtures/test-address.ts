@@ -1,7 +1,7 @@
 /**
  * The tests only accept the databases made for them: the temporary one of a
- * local run, and CI's own. Everything that reads TEST_DATABASE_URL calls
- * `checkTestAddress` first, before it can connect.
+ * local run, and CI's own, in GitHub Actions. first.ts calls
+ * `checkTestAddress` before anything can connect.
  *
  * The addresses are compared as they are written, never parsed, so nothing
  * added to one or spelled another way gets through. Unset, the database
@@ -17,12 +17,12 @@ const LOCAL_PROXY = '127.0.0.1:5433/v2';
 const CI = 'postgres://postgres:pw@127.0.0.1:5439/re0';
 const CI_PROXY = '127.0.0.1:5440/v2';
 
-export function isTestAddress(address: string, proxy: string | undefined): boolean {
-  return (LOCAL.test(address) && proxy === LOCAL_PROXY) || (address === CI && proxy === CI_PROXY);
+export function isTestAddress(address: string, proxy: string | undefined, githubActions: string | undefined): boolean {
+  return (LOCAL.test(address) && proxy === LOCAL_PROXY) || (githubActions === 'true' && address === CI && proxy === CI_PROXY);
 }
 
 export function checkTestAddress(): void {
   const address = process.env.TEST_DATABASE_URL;
-  if (address === undefined || isTestAddress(address, process.env.TEST_WS_PROXY)) return;
+  if (address === undefined || isTestAddress(address, process.env.TEST_WS_PROXY, process.env.GITHUB_ACTIONS)) return;
   throw new Error('TEST_DATABASE_URL and TEST_WS_PROXY are not those of a test database. Run the tests with ./scripts/test-integration.sh, which makes one.');
 }

@@ -2,18 +2,14 @@
  * Shared set-up for the integration files: the database under test, the
  * secrets, and model endpoints pointed at a local fake. Import it first.
  */
+import '../fixtures/first';
 import { beforeAll, vi } from 'vitest';
-import { checkTestAddress } from '../fixtures/test-address';
-
-/* Here too: a config of one's own may leave local-postgres.ts out. */
-checkTestAddress();
 
 export const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 
 process.env.DATABASE_URL = TEST_DATABASE_URL ?? 'postgres://unused';
 process.env.AUTH_SECRET ??= 'test-auth-secret-that-is-long-enough-0000';
 process.env.ADMIN_SECRET_KEY ??= 'test-admin-secret-key-that-is-long-enough';
-delete process.env.DATABASE_WS_PROXY;
 
 export function pointModelsAt(baseUrl: string): void {
   process.env.GENERATION_BASE_URL = baseUrl;

@@ -2,8 +2,9 @@
  * scripts/test-database.mts, which ./scripts/test-integration.sh runs. Its
  * decisions are called directly; its steps run against a made-up `docker`
  * and database driver, which note each call and answer as told. The real
- * docker is not on PATH, and the runs all end before the tests would start,
- * so no container or database is touched.
+ * docker is not on PATH, and in place of vitest is a script that only notes
+ * it was started, so no container or database is touched. What happens once
+ * vitest runs is checked by hand, on a real server.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { spawn } from 'node:child_process';
@@ -140,7 +141,8 @@ describe('vector.control', () => {
   });
 });
 
-describe('scripts/test-integration.sh', () => {
+/* Each starts the script several times; on a busy computer that takes a while. */
+describe('scripts/test-integration.sh', { timeout: 30_000 }, () => {
   const SOCKET = 'unix:///made-up/docker.sock';
   let dir: string;
   beforeEach(() => {
@@ -148,7 +150,10 @@ describe('scripts/test-integration.sh', () => {
     for (const name of ['bin', 'scripts', 'db/migrations', 'node_modules/@neondatabase/serverless']) mkdirSync(join(dir, name), { recursive: true });
     cpSync(join(ROOT, 'scripts/test-integration.sh'), join(dir, 'scripts/test-integration.sh'));
     cpSync(join(ROOT, 'scripts/test-database.mts'), join(dir, 'scripts/test-database.mts'));
-    for (const name of ['tsx', '.bin']) symlinkSync(join(ROOT, 'node_modules', name), join(dir, 'node_modules', name));
+    symlinkSync(join(ROOT, 'node_modules/tsx'), join(dir, 'node_modules/tsx'));
+    mkdirSync(join(dir, 'node_modules/.bin'));
+    writeFileSync(join(dir, 'node_modules/.bin/vitest'), `#!${process.execPath}\nrequire('node:fs').writeFileSync(${JSON.stringify(join(dir, 'vitest-started'))}, '');\n`);
+    chmodSync(join(dir, 'node_modules/.bin/vitest'), 0o755);
     /* All of PATH: no real docker can be found. */
     symlinkSync(process.execPath, join(dir, 'bin/node'));
     for (const name of ['dirname', 'bash']) symlinkSync(['/usr/bin', '/bin'].map((at) => join(at, name)).find((at) => existsSync(at))!, join(dir, 'bin', name));
@@ -203,6 +208,12 @@ else {
     for (; (process.answered ??= 0) < asked; process.answered += 1) process.stdout.write(fake.lockLost ? '0\\n' : '1\\n');
   });
   process.stdin.on('end', () => {
+    if (!fake.pause || process.locked || !input.startsWith(fake.pause)) return answer();
+    /* Held until the test lets it go on, as a slow step would be. */
+    fs.writeFileSync(dir + '/hanging', String(process.pid));
+    const waiting = setInterval(() => { if (fs.existsSync(dir + '/continue')) { clearInterval(waiting); fs.appendFileSync(dir + '/finished', input + '\\n'); answer(); } }, 20);
+  });
+  const answer = () => {
     const before = noted();
     note(input);
     if (process.locked) return;
@@ -230,7 +241,7 @@ else {
     if (input.includes('broken')) return end('', 3, 'column "broken" does not exist');
     if (fake.dropFails && input.startsWith('drop database')) return end('', 1, 'no');
     end('');
-  });
+  };
 }
 `,
     );
@@ -247,23 +258,33 @@ else {
 
   interface Call { host: string | null; args: string[]; input: string; chosen: string[] }
 
-  /** `interrupt`: sends SIGINT once the made-up docker says it is waiting. */
+  /** `interrupt`: sends SIGINT once the made-up docker says it is waiting; with `fake.pause`, the step then goes on. */
   async function start(fake: Record<string, unknown> = {}, env: Record<string, string> = {}, { interrupt = false, endpoint = SOCKET } = {}) {
     writeFileSync(join(dir, 'fake.json'), JSON.stringify(fake));
-    for (const name of ['calls.jsonl', 'connected']) writeFileSync(join(dir, name), '');
-    rmSync(join(dir, 'hanging'), { force: true });
+    for (const name of ['calls.jsonl', 'connected', 'finished']) writeFileSync(join(dir, name), '');
+    for (const name of ['hanging', 'continue', 'vitest-started']) rmSync(join(dir, name), { force: true });
     const child = spawn(join(dir, 'bin/bash'), [join(dir, 'scripts/test-integration.sh')], {
       stdio: ['ignore', 'ignore', 'pipe'],
       env: { PATH: join(dir, 'bin'), TMPDIR: dir, NODE_ENV: 'test', ...(process.env.NODE_OPTIONS ? { NODE_OPTIONS: process.env.NODE_OPTIONS } : {}), ...env },
     });
     let stderr = '';
+    let beforeGoingOn = '';
     child.stderr.on('data', (chunk) => (stderr += chunk));
     const ended = new Promise<number | null>((resolve) => child.on('close', resolve));
     if (interrupt) {
       while (!existsSync(join(dir, 'hanging'))) await new Promise((resolve) => setTimeout(resolve, 20));
       child.kill('SIGINT');
+      if (fake.pause) {
+        /* Long enough to see that it was not cut short. */
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        expect([child.exitCode, readFileSync(join(dir, 'finished'), 'utf8')]).toEqual([null, '']);
+        beforeGoingOn = stderr;
+        writeFileSync(join(dir, 'continue'), '');
+      }
     }
     const status = await ended;
+    const finished = readFileSync(join(dir, 'finished'), 'utf8').split('\n').filter(Boolean);
+    const testsStarted = existsSync(join(dir, 'vitest-started'));
     const calls = readFileSync(join(dir, 'calls.jsonl'), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as Call);
     const connected = readFileSync(join(dir, 'connected'), 'utf8').split('\n').filter(Boolean);
     /* Whatever happens: every call but the one that reads docker's settings names the local socket, nothing else chooses one, no container is made or changed, `re0` is never connected to, and `postgres` does its one step. */
@@ -281,7 +302,7 @@ else {
     for (const address of connected) expect(address).toBe('postgres://re0_test:re0_test@127.0.0.1:5432/postgres');
     const dropped = calls.flatMap((call) => /^drop database "(.+)"$/.exec(call.input)?.[1] ?? []);
     const creates = calls.filter((call) => call.input.includes('create role')).length;
-    return { status, stderr, calls, connected, dropped, creates, run: /create database "(\w+)" template template0/.exec(calls.map((call) => call.input).join('\n'))?.[1] };
+    return { status, stderr, calls, connected, dropped, creates, finished, testsStarted, beforeGoingOn, run: /create database "(\w+)" template template0/.exec(calls.map((call) => call.input).join('\n'))?.[1] };
   }
   const executed = (calls: Call[]) => calls.filter((call) => call.args[0] === 'exec');
 
@@ -294,7 +315,7 @@ else {
     }
   });
 
-  it('refuses a docker anywhere but a socket on this computer, before anything is asked of it', { timeout: 30_000 }, async () => {
+  it('refuses a docker anywhere but a socket on this computer, before anything is asked of it', async () => {
     const elsewhere = ['ssh://made-up.example', 'tcp://127.0.0.1:2375', 'npipe:////./pipe/made-up', 'unix://made-up', 'unix:///a b'];
     for (const address of elsewhere) {
       const byHost = await start({}, { DOCKER_HOST: address });
@@ -313,7 +334,7 @@ else {
     }
   });
 
-  it('follows DOCKER_HOST or DOCKER_CONTEXT to a local socket, and names it on every call', { timeout: 15_000 }, async () => {
+  it('follows DOCKER_HOST or DOCKER_CONTEXT to a local socket, and names it on every call', async () => {
     const other = 'unix:///made-up/other.sock';
     const byHost = await start({ busy: true }, { DOCKER_HOST: other, DOCKER_TLS_VERIFY: '1' }, { endpoint: other });
     expect([byHost.status, byHost.calls.some((call) => call.args[0] === 'context')]).toEqual([75, false]);
@@ -347,7 +368,7 @@ else {
     }
   });
 
-  it('gives up on a question nobody answers, and at once on Ctrl+C, changing nothing', { timeout: 20_000 }, async () => {
+  it('gives up on a question nobody answers, and at once on Ctrl+C, changing nothing', async () => {
     for (const hang of ['inspect', 'role']) {
       const began = Date.now();
       const stopped = await start({ hang, noRole: true }, {}, { interrupt: true });
@@ -401,7 +422,7 @@ else {
     expect(steps).toEqual([stillOurs({ oid: '21', name: 'own_22222222' }), 'alter database "own_22222222" with allow_connections false', endConnections('own_22222222'), 'drop database "own_22222222"']);
   });
 
-  it('closes the run\'s database and waits for its connections before it lists what is left', { timeout: 20_000 }, async () => {
+  it('closes the run\'s database and waits for its connections before it lists what is left', async () => {
     /* One the server only finished making once the tests' connections had ended. */
     const result = await start({ after: '20\tRUN\n', late: '21\town_33333333\n' });
     expect(result.dropped).toEqual([result.run, 'own_33333333']);
@@ -415,6 +436,36 @@ else {
     const stuck = await start({ after: '20\tRUN\n', stuck: true });
     expect([stuck.status, stuck.dropped]).toEqual([1, [stuck.run]]);
     expect(stuck.stderr).toContain(`could not close ${stuck.run}: 1 of the tests' connections`);
+  });
+
+  it('names its database before it makes it', async () => {
+    const result = await start({ after: '20\tRUN\n', pause: 'create database' }, {}, { interrupt: true });
+    expect([result.status, result.testsStarted, result.dropped]).toEqual([130, false, [result.run]]);
+    /* Printed while the step that makes it was still held. */
+    expect(result.beforeGoingOn).toContain(`this run's database is ${result.run}`);
+  });
+
+  it('lets the last migration finish after Ctrl+C, then cleans up without starting the tests', async () => {
+    writeFileSync(join(dir, 'db/migrations/0001_broken.sql'), 'select last;');
+    const result = await start({ after: '20\tRUN\n21\town_22222222\n', pause: 'select last' }, {}, { interrupt: true });
+    expect([result.status, result.testsStarted, result.finished]).toEqual([130, false, ['select last;']]);
+    expect(result.dropped).toEqual([result.run, 'own_22222222']);
+    expect(result.stderr).not.toContain('still there');
+  });
+
+  it('finishes cleaning up when Ctrl+C comes then, and says so in its status', async () => {
+    writeFileSync(join(dir, 'db/migrations/0001_broken.sql'), 'select last;');
+    const after = '20\tRUN\n21\town_22222222\n';
+    const undisturbed = await start({ after });
+    expect([undisturbed.status, undisturbed.testsStarted, undisturbed.dropped]).toEqual([0, true, [undisturbed.run, 'own_22222222']]);
+    const result = await start({ after, pause: 'drop database "test_run_' }, {}, { interrupt: true });
+    expect([result.status, result.testsStarted, result.dropped]).toEqual([130, true, [result.run, 'own_22222222']]);
+    expect(result.finished).toEqual([`drop database "${result.run}"`]);
+    /* One that cannot be dropped is still reported. */
+    const failed = await start({ after, pause: 'drop database "test_run_', dropFails: true }, {}, { interrupt: true });
+    expect(failed.status).toBe(130);
+    expect(failed.stderr).toContain(`did not drop ${failed.run}: no`);
+    expect(failed.stderr).toContain(`still there after cleaning up: ${failed.run}, own_22222222`);
   });
 
   it('drops nothing that is no longer the one it listed', async () => {

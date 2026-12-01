@@ -11,10 +11,10 @@
  * GitHub, the sites and DNS are stubbed; transcription and embeddings go to
  * the local fake endpoint.
  */
+import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { KNOWLEDGE_SLOT_POOLS, WELCOME_CREDITS } from '@/lib/constants';
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { and, asc, eq } from 'drizzle-orm';
 import { FAKE_MP3_FRAME_SECONDS, FAKE_MP3_PIECE_FRAMES, fakeMp3, startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
 import { authorization, html, jsonResponse, startFakeWeb, text, type FakeWeb } from '../fixtures/fake-web';
