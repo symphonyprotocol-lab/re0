@@ -11,8 +11,8 @@ export const zh = {
     viewAnswers: '{n} 个 Ree 回答了 · 查看全部',
     noAnswer: '还没有 Ree 能回答',
     noAnswerBody: '它会出现在"待回答"里，给创作者参考。',
-    privateNoAnswer: '没有 Ree 回答这次提问',
-    privateNoAnswerBody: '这是私密提问，只有你能看到，不会出现在"待回答"里。',
+    privateNoAnswer: '这次没有 Ree 能回答，没有收费。',
+    privateNoAnswerBody: '这是私密提问，不会出现在「待回答」里。',
     signInToSave: '登录后收藏',
   },
   ree: {
@@ -33,8 +33,8 @@ export const en: Shape<typeof zh> = {
     viewAnswers: 'Answers: {n} · See all',
     noAnswer: 'No Ree can answer this yet',
     noAnswerBody: 'It is listed under Unanswered, for creators to see.',
-    privateNoAnswer: 'No Ree answered this question',
-    privateNoAnswerBody: 'It is private: only you see it, and it is never listed under Unanswered.',
+    privateNoAnswer: 'No Ree could answer, and you weren’t charged.',
+    privateNoAnswerBody: 'It’s private, so it isn’t listed under Unanswered.',
     signInToSave: 'Sign in to save',
   },
   ree: {
