@@ -19,9 +19,11 @@ const NEW = [
   'components/home/home.css',
   'components/home/wall.css',
   'components/login/login.css',
+  'components/site/about.css',
   'components/site/bare-top.css',
   'components/site/public-page.css',
   'components/site/legal-document.css',
+  'components/site/pricing.css',
 ];
 
 /** Old names the frame talks about on purpose: the old page's column inside it, and the old small print it makes way for. */

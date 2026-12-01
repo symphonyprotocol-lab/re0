@@ -1,7 +1,7 @@
 import { currentPricing } from '@/lib/services/pricing';
 import { welcomeCredits } from '@/lib/services/signup-reward';
 import { fill, formatNumber } from '@/i18n/format';
-import { ProductPrice, PromotionNotice, pricingFaqValues } from '@/components/site/product-price';
+import { pricingFaqValues } from '@/components/site/product-price';
 import type { Metadata } from 'next';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { HOME_EXAMPLE_REES } from '@/lib/constants';
@@ -10,14 +10,16 @@ import { activeRees } from '@/lib/services/explore';
 import { favoriteReeIds } from '@/lib/services/ree-favorites';
 import { serverMessages } from '@/i18n/server';
 import { Icon, type IconName } from '@/components/ui/icons';
-import { ReeAvatar } from '@/components/ui/ree-avatar';
-import { DemoTrigger, HomeDemo } from '@/components/site/home-demo';
-import { RoleBadge } from '@/components/discover/role-badge';
-import { ReeFavoriteButton } from '@/components/rees/ree-favorite-button';
+import { Badge, buttonClass, ReeMarkAvatar } from '@/components/ui/kit/parts';
+import { AnswerDemo, DemoButton } from '@/components/site/answer-demo';
+import { Faq } from '@/components/site/faq';
+import { Price, Promotion } from '@/components/site/price';
+import { PublicPage } from '@/components/site/public-page';
+import { SaveRee } from '@/components/site/save-ree';
 import { publicPage, SITE_NAME } from '@/lib/seo';
 import { publicCopyValues } from '@/lib/services/public-copy';
-import { ContentPage } from '@/components/site/content-page';
-import '@/components/site/site.css';
+import '@/components/site/pricing.css';
+import '@/components/site/about.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t, locale } = await serverMessages();
@@ -26,262 +28,194 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const FAQ = ['q1', 'q2', 'q8', 'q3', 'q4'] as const;
 
+const SOURCES = [
+  ['file', 'document'],
+  ['text', 'markdown'],
+  ['audio', 'audio'],
+  ['github', 'github'],
+  ['globe', 'web'],
+  ['text', 'notes'],
+] as const satisfies readonly (readonly [IconName, string])[];
+
+const FEATURES = [
+  ['book', 'teach'],
+  ['shield', 'ask'],
+  ['users', 'connect'],
+] as const satisfies readonly (readonly [IconName, string])[];
+
 /**
- * `/about` (了解 RE0; until v5 this was `/`, prototype `#/`, suite.js
- * `home`): the answer example, the six kinds of source, how it works,
- * example Rees with their 15-second introductions, the price in brief, and
- * the FAQ. `/` is now the feed (app/(product)/page.tsx). In the shell's
- * wide column since v6, as cards (content-page.css); the answer demo keeps
- * its own look (site.css).
+ * `/about` (了解 re0): what a Ree is, with a sample answer; the six kinds of
+ * source; what it does and how to start; official Rees; the price in brief
+ * and the questions.
  */
 export default async function AboutPage() {
   const [user, { t, locale }, examples, prices, welcome] = await Promise.all([currentUser(), serverMessages(), activeRees(HOME_EXAMPLE_REES, { officialOnly: true }), currentPricing(), welcomeCredits()]);
   const publicValues = await publicCopyValues(t, locale);
-  const favoriteIds = user ? await favoriteReeIds(user.id, examples.map(ree => ree.id)) : undefined;
+  const favoriteIds = user ? await favoriteReeIds(user.id, examples.map((ree) => ree.id)) : undefined;
   const h = t.site.home;
+  const gift = { welcomeCredits: formatNumber(welcome.credits, locale) };
   const createHref = user ? '/rees/new' : `/login?returnTo=${encodeURIComponent('/rees/new')}`;
-  const sources: [IconName, keyof typeof h.sources][] = [
-    ['file', 'document'],
-    ['text', 'markdown'],
-    ['audio', 'audio'],
-    ['github', 'github'],
-    ['globe', 'web'],
-    ['text', 'notes'],
-  ];
+  const createRel = user ? undefined : 'nofollow';
   const values = { ...pricingFaqValues(prices, locale, t.site.prices), ...publicValues };
   return (
-    <ContentPage title={t.site.visitor.aboutTitle} heading={false}>
-      <section className="xp-hero">
-        <div>
-          <p className="eyebrow">{h.pill}</p>
-          <h1 className="mt-2">
+    <PublicPage>
+      <header className="pub-hero">
+        <span className="pub-pill">{h.pill}</span>
+        <h1>
+          <span>
             {h.headline1}
             {h.headline2}
-            <em>{h.headlineEm}</em>
-          </h1>
-          <p>
-            {h.lede1}
-            <br />
-            {h.lede2}
-          </p>
-          <div className="xp-hero-actions">
-            <Link rel={user ? undefined : 'nofollow'} href={createHref} className="btn btn-sm">
-              {h.ctaCreate}
-              <Icon name="arrow" className="size-4" />
-            </Link>
-            <DemoTrigger label={h.ctaDemo} />
-          </div>
-          <div className="xp-hero-checks">
-            {welcome.credits > 0 && (
-              <span>
-                <Icon name="check" />
-                {fill(h.trialCredits, { welcomeCredits: formatNumber(welcome.credits, locale) })}
-              </span>
-            )}
-            <span>
-              <Icon name="check" />
-              {h.trialScope}
-            </span>
-          </div>
-        </div>
-        <HomeDemo />
-      </section>
-
-      <section className="xp-card">
-        <div className="xp-head">
-          <h2>{h.sourcesLead}</h2>
-        </div>
-        <div className="xp-sources">
-          {sources.map(([icon, key]) => (
-            <span key={key} className="tag">
-              <Icon name={icon} />
-              {h.sources[key]}
-            </span>
-          ))}
-        </div>
-      </section>
-
-      <section>
-        <div className="xp-head">
-          <p className="eyebrow">A SMALL IDEA. A COMPLETE EXPERIENCE.</p>
-          <h2>
-            {h.featureTitle1}
-            {h.featureTitle2}
-          </h2>
-          <p>
-            {h.featureLede1}
-            {h.featureLede2}
-          </p>
-        </div>
-        <div className="xp-grid3">
-          <article className="xp-feature">
-            <div className="xp-feature-art">
-              {(
-                [
-                  ['file', 'product-notes.md'],
-                  ['audio', 'team-conversation.m4a'],
-                  ['github', 'your-repository'],
-                ] as const
-              ).map(([icon, name]) => (
-                <span key={name} className="tag">
-                  <Icon name={icon} />
-                  {name}
-                </span>
-              ))}
-            </div>
-            <b>01 / TEACH</b>
-            <h3>{h.teach.title}</h3>
-            <p>{h.teach.body}</p>
-          </article>
-          <article className="xp-feature">
-            <div className="xp-feature-quote">
-              “{h.ask.quote1}
-              {h.ask.quote2}”
-              <small>
-                <Icon name="file" /> {h.ask.cite}
-              </small>
-            </div>
-            <b>02 / ASK</b>
-            <h3>{h.ask.title}</h3>
-            <p>{h.ask.body}</p>
-          </article>
-          <article className="xp-feature">
-            <div className="xp-feature-art">
-              <ReeAvatar size="sm" />
-              <ReeAvatar color="lilac" size="sm" />
-              <ReeAvatar color="sage" size="sm" />
-              <span>{h.connect.caption}</span>
-            </div>
-            <b>03 / CONNECT</b>
-            <h3>{h.connect.title}</h3>
-            <p>{h.connect.body}</p>
-          </article>
-        </div>
-      </section>
-
-      <section>
-        <div className="xp-head">
-          <p className="eyebrow">LESS SETUP. MORE ANSWERS.</p>
-          <h2>
-            {h.workflowTitle}
-            {h.workflowEm}
-          </h2>
-          <Link rel={user ? undefined : 'nofollow'} href={createHref} className="text-link">
-            {h.start}
-            <Icon name="arrow" className="size-3.5" />
+          </span>{' '}
+          <span>{h.headlineEm}</span>
+        </h1>
+        <p className="pub-lede">
+          {h.lede1} {h.lede2}
+        </p>
+        <div className="pub-actions">
+          <Link rel={createRel} href={createHref} className={buttonClass('primary')}>
+            <Icon name="plus" className="" />
+            {h.ctaCreate}
           </Link>
+          <DemoButton label={h.ctaDemo} />
         </div>
-        <div className="xp-grid3">
-          {(
-            [
-              ['01', 'step1'],
-              ['02', 'step2'],
-              ['03', 'step3'],
-            ] as const
-          ).map(([number, key]) => (
-            <article key={key} className="xp-step">
-              <b>{number}</b>
-              <h3>{h[key].title}</h3>
-              <p>{h[key].body}</p>
-            </article>
-          ))}
-        </div>
-      </section>
+        <p className="ui-small">{[welcome.credits > 0 && fill(h.trialCredits, gift), h.trialScope].filter(Boolean).join(' · ')}</p>
+      </header>
 
-      <section className="scroll-mt-24" id="home-ree-examples">
-        <div className="xp-head">
-          <p className="eyebrow">A COMPANION FOR EVERY CURIOSITY</p>
+      <AnswerDemo />
+
+      <section id="home-ree-examples" className="pub-section about-rees">
+        <div className="pub-head">
+          <p className="pub-eyebrow">A COMPANION FOR EVERY CURIOSITY</p>
           <h2>
-            {h.examplesTitle}
-            {h.examplesEm}
+            {h.examplesTitle} {h.examplesEm}
           </h2>
-          <Link href="/explore" className="text-link">
+          <Link href="/explore" className="ui-link">
             {h.more}
-            <Icon name="arrow" className="size-3.5" />
+            <Icon name="arrow" className="" />
           </Link>
-          <p>{examples.length ? t.discover.home.note : h.examplesNote}</p>
         </div>
-        <div className="xp-grid3">
-          {/* Official Rees only, pinned then most active; the illustrative three only while there are none. */}
+        <p className="pub-text">{examples.length ? t.discover.home.note : h.examplesNote}</p>
+        {/* Official Rees only, pinned then most active; three marked as examples only while there are none. */}
+        <div className="pub-tiles">
           {examples.length
             ? examples.map((ree) => (
-                <article key={ree.id} className="xp-ree">
-                  <div className="xp-ree-top">
-                    <ReeAvatar avatar={ree.avatarBlob} color={ree.color} size="sm" />
-                    {ree.ownerId !== user?.id && <ReeFavoriteButton ree={ree} favorite={favoriteIds?.includes(ree.id)} returnTo="/about#home-ree-examples" />}
+                <article key={ree.id}>
+                  <div className="about-ree-top">
+                    <ReeMarkAvatar ree={{ id: ree.id, name: ree.name, avatar: ree.avatarBlob, color: ree.color }} />
+                    {ree.ownerId !== user?.id && <SaveRee ree={ree} favorite={favoriteIds?.includes(ree.id)} returnTo="/about#home-ree-examples" />}
                   </div>
-                  <h3>
-                    {ree.name}
-                    <RoleBadge role={ree.role} />
-                  </h3>
+                  <h3>{ree.name}</h3>
+                  {ree.role === 'official' && (
+                    <Badge tone="info" icon="globe">
+                      {t.discover.roles.official}
+                    </Badge>
+                  )}
                   <p className="line-clamp-3">{ree.description}</p>
-                  <div className="xp-ree-foot">
-                    <span className="mono">
-                      {ree.price} <small>{h.perAnswer}</small>
-                    </span>
-                    <Link href={`/r/${ree.slug}`} className="text-link">
-                      {h.details}
-                      <Icon name="arrow" className="size-3.5" />
-                    </Link>
-                  </div>
+                  <ReePrice price={ree.price} unit={h.perAnswer} />
+                  <Link href={`/r/${ree.slug}`} className="ui-link">
+                    {h.details}
+                    <span className="ui-sr">{ree.name}</span>
+                    <Icon name="arrow" className="" />
+                  </Link>
                 </article>
               ))
-            : (
-                [
-                  ['design', 'default'],
-                  ['code', 'lilac'],
-                  ['read', 'sand'],
-                ] as const
-              ).map(([key, color]) => (
-                <article key={key} className="xp-ree">
-                  <div className="xp-ree-top">
-                    <ReeAvatar color={color} size="sm" />
-                    <span className="tag">{h.example}</span>
-                  </div>
+            : (['design', 'code', 'read'] as const).map((key) => (
+                <article key={key}>
+                  <ReeMarkAvatar ree={{ id: key, name: h.examples[key].name }} />
                   <h3>{h.examples[key].name}</h3>
+                  <Badge>{h.example}</Badge>
                   <p>{h.examples[key].body}</p>
-                  <div className="xp-ree-foot">
-                    <span className="mono">
-                      {h.examples[key].fee} <small>{h.perAnswer}</small>
-                    </span>
-                  </div>
+                  <ReePrice price={h.examples[key].fee} unit={h.perAnswer} />
                 </article>
               ))}
         </div>
       </section>
 
-      <section className="xp-card xp-plan">
-        <div>
-          <p className="eyebrow">SIMPLE CREDITS. CLEAR VALUE.</p>
-          <h2 className="text-[15px] font-[750]">
-            {h.priceTitle1}
-            {h.priceTitle2}
+      <section className="pub-section">
+        <h2>{h.sourcesLead}</h2>
+        <ul className="about-sources">
+          {SOURCES.map(([icon, key]) => (
+            <li key={key}>
+              <Icon name={icon} className="" />
+              {h.sources[key]}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="pub-section">
+        <div className="pub-head">
+          <p className="pub-eyebrow">A SMALL IDEA. A COMPLETE EXPERIENCE.</p>
+          <h2>
+            {h.featureTitle1} {h.featureTitle2}
           </h2>
-          <p>
-            {h.priceBody1}
-            <br />
-            {h.priceBody2}
-          </p>
-          <Link href="/pricing" className="btn-secondary btn-sm">
-            {h.priceCta}
-            <Icon name="arrow" className="size-4" />
+        </div>
+        <p className="pub-text">
+          {h.featureLede1} {h.featureLede2}
+        </p>
+        <div className="pub-tiles">
+          {FEATURES.map(([icon, key]) => (
+            <div key={key}>
+              <Icon name={icon} className="" />
+              <h3>{h[key].title}</h3>
+              <p>{h[key].body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="pub-section">
+        <div className="pub-head">
+          <p className="pub-eyebrow">LESS SETUP. MORE ANSWERS.</p>
+          <h2>
+            {h.workflowTitle} {h.workflowEm}
+          </h2>
+          <Link rel={createRel} href={createHref} className="ui-link">
+            {h.start}
+            <Icon name="arrow" className="" />
           </Link>
         </div>
-        <div className="xp-tier">
-          <div className="flex items-center justify-between">
-            <span className="eyebrow">PLAN</span>
-            <span className="tag blue">{h.monthly}</span>
-          </div>
-          <p className="xp-price">
-            <ProductPrice price={prices.plan} kind="plan" locale={locale} labels={t.site.prices} />
+        <ol className="pub-tiles">
+          {(['step1', 'step2', 'step3'] as const).map((key, index) => (
+            <li key={key}>
+              <span className="pub-step" aria-hidden="true">
+                {index + 1}
+              </span>
+              <h3>{h[key].title}</h3>
+              <p>{h[key].body}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="pub-section about-price">
+        <div>
+          <p className="pub-eyebrow">SIMPLE CREDITS. CLEAR VALUE.</p>
+          <h2>
+            {h.priceTitle1} {h.priceTitle2}
+          </h2>
+          <p className="pub-text">
+            {h.priceBody1} {h.priceBody2}
+          </p>
+          <Link href="/pricing" className={buttonClass('secondary')}>
+            {h.priceCta}
+            <Icon name="arrow" className="" />
+          </Link>
+        </div>
+        <div className="about-plan">
+          <p>
+            <b>Plan</b> <Badge tone="info">{h.monthly}</Badge>
+          </p>
+          <p className="price-amount">
+            <Price price={prices.plan} locale={locale} />
             <small>/ {h.perMonth}</small>
           </p>
-          <PromotionNotice price={prices.plan} kind="plan" locale={locale} labels={t.site.prices} />
-          <p className="xp-credits">{formatNumber(prices.plan.credits, locale)} credits</p>
-          <ul>
+          <Promotion price={prices.plan} kind="plan" locale={locale} labels={t.site.prices} />
+          <p className="price-grant">{formatNumber(prices.plan.credits, locale)} credits</p>
+          <ul className="pub-points">
             {[h.planPerk1, h.planPerk2, h.planPerk3].map((perk) => (
               <li key={perk}>
-                <Icon name="check" />
+                <Icon name="check" className="" />
                 {perk}
               </li>
             ))}
@@ -289,41 +223,35 @@ export default async function AboutPage() {
         </div>
       </section>
 
-      <section className="xp-card">
-        <div className="xp-head">
-          <p className="eyebrow">{t.site.faq.eyebrow}</p>
+      <section className="pub-section">
+        <div className="pub-head">
+          <p className="pub-eyebrow">{t.site.faq.eyebrow}</p>
           <h2>
-            {h.faqTitle1}
-            {h.faqTitle2}
+            {h.faqTitle1} {h.faqTitle2}
           </h2>
         </div>
-        <div className="xp-faq">
-          {FAQ.map((key) => (
-            <details key={key}>
-              <summary>
-                {t.site.faq[key].q}
-                <Icon name="plus" />
-              </summary>
-              <p>{fill(t.site.faq[key].a, values)}</p>
-            </details>
-          ))}
-        </div>
+        <Faq items={FAQ.map((key) => ({ q: t.site.faq[key].q, a: fill(t.site.faq[key].a, values) }))} />
       </section>
 
-      <section className="xp-cta">
-        <div>
-          <p className="eyebrow text-[#c4cce0]">YOUR KNOWLEDGE. A NEW POSSIBILITY.</p>
-          <h2>
-            {h.finalTitle}
-            <em>{h.finalEm}</em>
-          </h2>
-          {welcome.credits > 0 && <p>{fill(h.finalNote, { welcomeCredits: formatNumber(welcome.credits, locale) })}</p>}
-        </div>
-        <Link rel={user ? undefined : 'nofollow'} href={createHref} className="btn btn-sm">
+      <section className="pub-hero is-last">
+        <p className="pub-eyebrow">YOUR KNOWLEDGE. A NEW POSSIBILITY.</p>
+        <h2>
+          {h.finalTitle} {h.finalEm}
+        </h2>
+        {welcome.credits > 0 && <p className="pub-text">{fill(h.finalNote, gift)}</p>}
+        <Link rel={createRel} href={createHref} className={buttonClass('dark')}>
           {h.ctaCreate}
-          <Icon name="arrow" className="size-4" />
+          <Icon name="arrow" className="" />
         </Link>
       </section>
-    </ContentPage>
+    </PublicPage>
+  );
+}
+
+function ReePrice({ price, unit }: { price: number | string; unit: string }) {
+  return (
+    <p>
+      <b>{price}</b> {unit}
+    </p>
   );
 }

@@ -5,7 +5,7 @@ import { CREDIT_USD, ESTIMATOR, QUERY_BASE_FEE } from '@/lib/constants';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber, formatUsd } from '@/i18n/format';
 
-/** The pricing page's slider (prototype `.pricing-estimator`, `#question-range`): answers on your own Ree, in credits and dollars. */
+/** The pricing page's slider: answers on your own Ree, in credits, dollars and a share of the Plan's live credits. */
 export function Estimator({ planCredits }: { planCredits: number }) {
   const { t, locale } = useI18n();
   const e = t.site.pricing.estimator;
@@ -15,22 +15,17 @@ export function Estimator({ planCredits }: { planCredits: number }) {
   const usd = formatUsd(Math.round(credits * CREDIT_USD * 100), locale);
   const share = new Intl.NumberFormat(locale === 'zh' ? 'zh-CN' : 'en-US', { style: 'percent', maximumFractionDigits: 1 }).format(credits / planCredits);
   return (
-    <section className="pricing-estimator card">
-      <div>
-        <h2>{e.title}</h2>
-        <p>{e.body}</p>
-      </div>
-      <div>
-        <label htmlFor={id}>
-          {e.label}
-          <strong>{formatNumber(answers, locale)}</strong>
-        </label>
-        <input id={id} type="range" min={ESTIMATOR.min} max={ESTIMATOR.max} step={ESTIMATOR.step} value={answers} onChange={(event) => setAnswers(Number(event.target.value))} />
-        <p aria-live="polite">
-          <strong className="mono">{formatNumber(credits, locale)}</strong> credits <span>{fill(e.approx, { usd })}</span>
-        </p>
-        <small className="estimator-share">{fill(e.share, { percent: share })}</small>
-      </div>
+    <section className="pub-section">
+      <h2>{e.title}</h2>
+      <p className="pub-text">{e.body}</p>
+      <label htmlFor={id} className="price-label">
+        {e.label}
+        <output htmlFor={id}>{formatNumber(answers, locale)}</output>
+      </label>
+      <input id={id} type="range" className="price-range" min={ESTIMATOR.min} max={ESTIMATOR.max} step={ESTIMATOR.step} value={answers} aria-valuetext={formatNumber(answers, locale)} onChange={(event) => setAnswers(Number(event.target.value))} />
+      <p className="price-estimate" aria-live="polite">
+        <strong>{formatNumber(credits, locale)} credits</strong> {fill(e.approx, { usd })} · {fill(e.share, { percent: share })}
+      </p>
     </section>
   );
 }

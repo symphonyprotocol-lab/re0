@@ -1,0 +1,206 @@
+/* 关于 (app/(product)/(site)/about and answer-demo.tsx), inside a `.ui` root. */
+
+/* ---- The sample answer ------------------------------------------------ */
+
+.about-demo {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: var(--radius-re-card);
+  background: var(--color-re-card);
+  box-shadow: var(--shadow-re-lg);
+}
+.about-demo-sources {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 14px;
+  border-right: 1px solid var(--color-re-line);
+  background: var(--color-re-bg);
+}
+.about-demo-sources li {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.about-demo-sources svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+}
+.about-demo-sources span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.about-demo-sources small {
+  display: block;
+  color: var(--color-re-muted);
+}
+/* As tall as the longest answer needs, so picking another question moves little. */
+.about-demo-talk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: start;
+  gap: 10px;
+  min-height: 250px;
+  padding: 16px;
+}
+.about-demo-ree {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.about-demo-answer {
+  padding: 10px 14px;
+  border-radius: 4px 18px 18px 18px;
+  background: var(--color-re-bg);
+  white-space: pre-line;
+}
+.about-demo-cite {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: var(--color-re-bg);
+  color: var(--color-re-muted);
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+.about-demo-cite:hover {
+  color: var(--color-re-ink);
+}
+.about-demo-cite svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.about-demo-cite span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.about-demo-passage {
+  max-width: 100%;
+  padding: 9px 12px;
+  border-left: 3px solid var(--color-re-c2);
+  border-radius: 14px;
+  background: var(--color-re-bg);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.about-demo-passage small {
+  display: block;
+  color: var(--color-re-muted);
+}
+.about-picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.about-picks .ui-small {
+  flex-basis: 100%;
+}
+/* A whole question has to be readable. */
+.about-picks .ui-chip > span {
+  white-space: normal;
+  text-align: left;
+}
+
+/* ---- Rees, sources, the price ----------------------------------------- */
+
+.about-rees {
+  scroll-margin-top: 16px;
+}
+.about-ree-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.about-save[aria-pressed='true'] {
+  background: var(--color-re-coral-50);
+  color: var(--color-re-coral-600);
+}
+.about-save[aria-pressed='true'] svg {
+  fill: currentcolor;
+}
+.about-sources {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.about-sources li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--color-re-bg);
+  font-size: 13.5px;
+  font-weight: 800;
+}
+.about-sources svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--color-re-coral-600);
+}
+.about-price {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+  align-items: center;
+  gap: 20px;
+}
+.about-price > div {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  min-width: 0;
+}
+.about-price h2 {
+  font-size: 17px;
+  font-weight: 900;
+}
+.about-price > .about-plan {
+  justify-items: stretch;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--color-re-bg);
+}
+.about-plan .ui-badge {
+  background: var(--color-re-card);
+}
+
+@media (max-width: 880px) {
+  .about-demo,
+  .about-price {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .about-demo-sources {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-right: 0;
+    border-bottom: 1px solid var(--color-re-line);
+  }
+}
+@media (max-width: 680px) {
+  .about-sources {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (pointer: coarse) {
+  .about-demo-cite,
+  .about-rees .ui-link {
+    min-height: 44px;
+  }
+}
