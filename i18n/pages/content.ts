@@ -25,6 +25,9 @@ export const zh = {
     unpublishedTitle: '发布后才能分享',
     unpublishedBody: '它已设为公开，但还没发布，分享链接现在打不开。在设置的「发布与定价」里发布后就能分享。',
     moderatedTitle: '暂时不能分享',
+    deletedBody: '这个 Ree 已经删除，不能分享。',
+    qrLoading: '正在生成二维码…',
+    qrFailed: '二维码没能生成，可以复制上面的链接。',
   },
 };
 
@@ -47,5 +50,8 @@ export const en: Shape<typeof zh> = {
     unpublishedTitle: 'Publish it to share',
     unpublishedBody: 'It’s public but not published, so its share link won’t open yet. Publish it under Publishing and pricing in Settings.',
     moderatedTitle: 'It can’t be shared right now',
+    deletedBody: 'This Ree has been deleted, so it can’t be shared.',
+    qrLoading: 'Making the QR code…',
+    qrFailed: 'The QR code could not be made. You can copy the link above.',
   },
 };

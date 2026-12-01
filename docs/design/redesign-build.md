@@ -81,7 +81,7 @@ Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：�
 | 回答 | `answer.tsx`：`AnswerArticle`（`actions` 里没给的操作不显示）、`WaitingAnswer`（正在回答）、`answerRee`；`answer-text.tsx`：`AnswerText`、`AnswerSources`，只要正文和出处时用（例如试问） |
 | AI 通用回答 | `ai-answer.tsx`：`AiRound`（各种状态）、`AiAnswerCard`、`AiGuide` |
 | 出处面板 | `source-panel.tsx`：`SourcePanel`。只有能管理这个知识库的人才传 `canOpen` |
-| 收藏和分享 | `favorite-button.tsx`：`FavoriteButton`，访客不传 `favorite`，主人自己的 Ree 不放；`share-button.tsx`：`ShareButton`，公开但没发布的 Ree 用 `state="unpublished"` |
+| 收藏和分享 | `favorite-button.tsx`：`FavoriteButton`，访客不传 `favorite`，主人自己的 Ree 不放；`share-button.tsx`：`ShareButton`。`state` 必填，用 `share-state.ts` 的 `shareStateOf(ree)` 算；只有列表里全是已公开、已发布的 Ree 时，才可以直接写 `"public"`。`settingsHref` 只传给主人 |
 | 小组件 | `bits.tsx`：`Action`（小的文字操作）、`ConfirmAction`（原地确认）、`Pending`（三个点）、`RoleTag`（官方、认证） |
 
 ```tsx
@@ -95,6 +95,9 @@ const [source, setSource] = useState<CitationSnapshot | null>(null);
   {rees.map((ree) => <ReeCard key={ree.id} ree={ree} returnTo="/saved" favorite now={now} />)}
 </div>
 <PostCard post={post} signedIn={signedIn} now={now} />
+
+{/* Ree 管理头 */}
+<ShareButton ree={ree} state={shareStateOf(ree)} settingsHref={`/rees/${ree.id}/settings`} look="button" />
 ```
 
 - `now` 是服务端渲染页面的时间，从服务端组件传下来，不要在客户端组件里用 `Date.now()`，否则两边的文字可能不一样。
@@ -106,13 +109,14 @@ const [source, setSource] = useState<CitationSnapshot | null>(null);
 有上传的封面就用图片，没有就用 `components/rees/default-cover.tsx` 的 `DefaultCover`，新旧页面都用它，不要另做一个：
 
 ```tsx
-{cover ? <img src={cover} alt="" /> : <DefaultCover name={ree.name} color={ree.color} />}
+{cover ? <img src={cover} alt="" /> : <DefaultCover id={ree.id} name={ree.name} color={ree.color} />}
 ```
 
 - 服务端和客户端组件都能用，样式会自己引入。它是新旧页面共用的样式，不用写进测试的 `NEW`；新的 CSS 里也不要用 `default-cover` 这个类名。
 - 默认是 16:9，占满外层宽度，所以外层要有宽度；放在 flex 里时尤其要注意。别的形状用 `className` 设置，例如 Ree 页的 16:7。圆角放在外层，并加上 `overflow: hidden`。
 - 封面只是装饰时不传 `alt`，读屏软件会跳过它。旁边没有 Ree 的名字时，把名字传给 `alt`。
-- 封面现在用自己的颜色和取字规则，可能和头像不一样。已定要统一成 `ree-mark.ts`，但会单独改。**换页面时不要改 `default-cover.tsx`，也不要在页面里改它的颜色或文字。**
+- 颜色和两个字与头像一样，都由 `lib/domain/ree-mark.ts` 决定。`id` 必须是 Ree 真正的 id，不要用 slug 或名字代替。文字用深色，在六种颜色上都看得清。不要在页面里改它的颜色或文字。
+- emoji、带声调的字母等不会被拆开，规则在 `lib/domain/graphemes.ts`；人的头像也用它。
 - 视频介绍已经下线，新页面不要再放视频、海报或相关入口。旧视频和账目的收尾工作（`lib/services/video.ts`、`abandon-exports` 定时任务、四张视频表、已有文件和旧链接）不归换页面的会话管，不要改。
 
 ### 加载速度和布局跳动
