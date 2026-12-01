@@ -1,13 +1,16 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { DISPLAY_NAME_MAX } from '@/lib/constants';
 import { PROFILE_LIMITS, profileChanges, type ProfileDetails } from '@/lib/domain/account';
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDateTime } from '@/i18n/format';
+import type { Locale } from '@/i18n/locale';
+import { changeLanguage } from '@/components/account/language-change';
 import { Row, Section } from '@/components/account/parts';
+import { useOneAtATime } from '@/components/content/one-at-a-time';
 import { Segmented } from '@/components/ui/kit/choices';
 import { Button, Field, fieldNote, Input, Note, Textarea } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
@@ -68,10 +71,26 @@ export function AccountForm({ account }: { account: Account }) {
     }
   };
 
-  const switchLanguage = async () => {
-    await api('/api/account', { method: 'PATCH', json: { lang: locale === 'zh' ? 'en' : 'zh' } });
-    router.refresh();
-  };
+  const { run: runLanguage } = useOneAtATime();
+  const [refreshing, startRefresh] = useTransition();
+  const refreshed = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (refreshing) return;
+    refreshed.current?.();
+    refreshed.current = null;
+  }, [refreshing]);
+  const switchLanguage = (lang: Locale) =>
+    runLanguage(() =>
+      changeLanguage({
+        save: async () => (await api('/api/account', { method: 'PATCH', json: { lang } })).ok,
+        refresh: () =>
+          new Promise((resolve) => {
+            refreshed.current = resolve;
+            startRefresh(() => router.refresh());
+          }),
+        failed: () => toast(t.common.errors.generic),
+      }),
+    );
 
   return (
     <>
@@ -133,7 +152,7 @@ export function AccountForm({ account }: { account: Account }) {
           </fieldset>
         </form>
       </Section>
-      <Section title={s.login.title}>
+      <Section headingId="profile-login-heading" title={s.login.title}>
         <Row
           icon={<ProviderMark provider={account.provider} />}
           title={<strong>{fill(s.login.signIn, { provider: providerName })}</strong>}
@@ -175,7 +194,7 @@ export function AccountForm({ account }: { account: Account }) {
             { key: 'en', label: 'English' },
           ]}
           value={locale}
-          onChange={(next) => next !== locale && void switchLanguage()}
+          onChange={(next) => next !== locale && void switchLanguage(next)}
         />
       </Section>
     </>
