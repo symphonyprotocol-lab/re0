@@ -115,6 +115,16 @@ describe('what the form keeps', () => {
     expect(keptSettingsDraft(ree('r1'))).toBeUndefined();
   });
 
+  it('is gone once another account opens its own settings, without opening a preview', () => {
+    const id = idOf(reePreviewHref(ree('r1'), fields('mine'), null));
+    keepSettingsDraft(ree('r1'), 'mine');
+    /* What the settings form does as it opens. */
+    expect(keptSettingsDraft(ree('r2', 'owner-2'))).toBeUndefined();
+    dropSettingsDraft(ree('r2', 'owner-2'));
+    expect(keptSettingsDraft(ree('r1'))).toBeUndefined();
+    expect(openPreviewDraft(id, ree('r1'))).toBeNull();
+  });
+
   it('goes with the preview after a save or a discard, and leaves other Rees alone', () => {
     const one = idOf(reePreviewHref(ree('r1'), fields('one'), null));
     const two = idOf(reePreviewHref(ree('r2'), fields('two'), null));
