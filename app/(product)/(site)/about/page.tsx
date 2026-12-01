@@ -11,12 +11,12 @@ import { favoriteReeIds } from '@/lib/services/ree-favorites';
 import { serverMessages } from '@/i18n/server';
 import { Icon, type IconName } from '@/components/ui/icons';
 import { Badge, buttonClass, ReeMarkAvatar } from '@/components/ui/kit/parts';
-import { FavoriteButton } from '@/components/content/favorite-button';
 import { AnswerDemo, DemoButton } from '@/components/site/answer-demo';
 import { Faq } from '@/components/site/faq';
 import { Price, Promotion } from '@/components/site/price';
 import { joined } from '@/components/site/joined';
 import { PublicPage } from '@/components/site/public-page';
+import { SaveRee } from '@/components/site/save-ree';
 import { publicPage, SITE_NAME } from '@/lib/seo';
 import { publicCopyValues } from '@/lib/services/public-copy';
 import '@/components/site/pricing.css';
@@ -103,7 +103,7 @@ export default async function AboutPage() {
                 <article key={ree.id}>
                   <div className="about-ree-top">
                     <ReeMarkAvatar ree={{ id: ree.id, name: ree.name, avatar: ree.avatarBlob, color: ree.color }} />
-                    {ree.ownerId !== user?.id && <FavoriteButton ree={ree} favorite={favoriteIds?.includes(ree.id)} returnTo="/about#home-ree-examples" />}
+                    {ree.ownerId !== user?.id && <SaveRee ree={ree} favorite={favoriteIds?.includes(ree.id)} returnTo="/about#home-ree-examples" />}
                   </div>
                   <h3>{ree.name}</h3>
                   {ree.role === 'official' && (
