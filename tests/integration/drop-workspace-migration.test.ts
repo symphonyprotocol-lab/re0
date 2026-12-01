@@ -82,14 +82,20 @@ async function seed(): Promise<void> {
   await q(`insert into rate_limit_setting(name, per_minute, per_hour) values ('workspaceWrite', 10, 100)`);
 }
 
-/** Tables, columns (type, null, default), constraints and indexes of `public`, one line each. */
+/**
+ * Tables, columns (type, null, default), constraints and indexes of `public`,
+ * one line each. Since Postgres 18 every NOT NULL column also has a
+ * constraint of type `n`. A plain one says only what the column's `null=NO`
+ * says, on 16 too, plus a name nothing uses, so it is left out. One that is
+ * NOT VALID or NO INHERIT stays: the column reads `null=NO` all the same.
+ */
 async function shape(target: Pool): Promise<Set<string>> {
   const rows = await target.query<{ line: string }>(`
     select 'table ' || table_name as line from information_schema.tables where table_schema = 'public'
     union all
     select format('column %s.%s %s null=%s default=%s', table_name, column_name, data_type, is_nullable, coalesce(column_default, '')) from information_schema.columns where table_schema = 'public'
     union all
-    select format('constraint %s.%s %s', conrelid::regclass, conname, pg_get_constraintdef(oid)) from pg_constraint where connamespace = 'public'::regnamespace
+    select format('constraint %s.%s %s', conrelid::regclass, conname, pg_get_constraintdef(oid)) from pg_constraint where connamespace = 'public'::regnamespace and (contype <> 'n' or not convalidated or connoinherit)
     union all
     select format('index %s', indexdef) from pg_indexes where schemaname = 'public'`);
   return new Set(rows.rows.map((row) => row.line));
