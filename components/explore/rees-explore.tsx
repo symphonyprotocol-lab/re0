@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useTransition, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, useTransition, type MouseEvent, type ReactNode } from 'react';
 import { EXPLORE_RESULTS, REE_CATEGORIES } from '@/lib/constants';
 import { explorePath, type ExploreQuery, type ExploreSort } from '@/lib/domain/explore';
 import type { ExploreResult, ReeCard as Card } from '@/lib/services/explore';
@@ -174,8 +174,9 @@ export function ReesExplore(props: ReesExploreProps) {
           </>
         )}
       </div>
-      {!query.q && !query.category && page === 1 && saved}
-      {searched && together}
+      {/* These come from the server ready made, without a key: each in a fragment of its own. */}
+      <Fragment>{!query.q && !query.category && page === 1 && saved}</Fragment>
+      <Fragment>{searched && together}</Fragment>
 
       <div className="xpl-results" data-busy={pending || undefined} aria-busy={pending}>
         {result.items.length > 0 ? (
@@ -191,11 +192,11 @@ export function ReesExplore(props: ReesExploreProps) {
                 </Button>
               }
             />
-            {query.q && next}
+            <Fragment>{query.q && next}</Fragment>
           </>
         )}
       </div>
-      {footer}
+      <Fragment>{footer}</Fragment>
     </>
   );
 }
