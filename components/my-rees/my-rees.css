@@ -168,7 +168,9 @@ a.myr-ready:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
 @media (pointer: coarse) {
   .myr-views button { width: 44px; height: 44px; }
-  .myr-ready, .myr-sort, .myr-head-back { min-height: 44px; }
+  .myr-ready, .myr-sort, .myr-head-back, .myr-row-link { min-height: 44px; }
+  .myr-table td .ui-link { min-width: 44px; min-height: 44px; }
+  .myr-cell-check .ui-check { justify-content: center; min-width: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .myr-stat, .myr-results { transition: none; }
