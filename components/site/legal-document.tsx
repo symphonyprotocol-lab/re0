@@ -18,7 +18,7 @@ export function LegalDocument({ t, kind, eyebrow, sections }: { t: Messages; kin
   const other = kind === 'terms' ? 'privacy' : 'terms';
   return (
     <PublicPage>
-      <LinkTabs toTop label={t.legal.contents} items={(['terms', 'privacy'] as const).map((key) => ({ href: PAGES[key], label: t.legal[key].title, current: key === kind }))} />
+      <LinkTabs toTop label={t.publicPages.legalPages} items={(['terms', 'privacy'] as const).map((key) => ({ href: PAGES[key], label: t.legal[key].title, current: key === kind }))} />
       <article className="law">
         <header className="law-head">
           <p className="pub-eyebrow">{eyebrow}</p>

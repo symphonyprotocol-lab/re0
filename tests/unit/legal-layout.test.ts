@@ -146,6 +146,13 @@ for (const doc of ['terms', 'privacy'] as const) {
         }
       });
 
+      it('gives each of its navigations a name of its own', async () => {
+        const names = [...(await render(doc, locale)).matchAll(/<nav\b[^>]*>/g)].map((match) => /aria-label="([^"]+)"/.exec(match[0])?.[1]);
+        expect(names.length).toBeGreaterThan(1);
+        expect(names).not.toContain(undefined);
+        expect(new Set(names).size, names.join()).toBe(names.length);
+      });
+
       it('keeps its title, description, canonical address and languages', async () => {
         state.locale = locale;
         const metadata = await DOCS[doc].page.generateMetadata();
