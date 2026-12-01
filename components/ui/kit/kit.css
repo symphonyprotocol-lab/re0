@@ -450,5 +450,7 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
   .ui-btn, .ui-btn.is-sm, .ui-input, .ui-select, .ui-select select, .ui-tab, .ui-chip, .ui-menu-item, .ui-check, .ui-switch, .ui-seg button { min-height: 44px; }
   .ui-check, .ui-switch { align-items: center; }
   .ui-check input { margin-top: 0; }
-  .ui-icon-btn::before { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
+  /* It looks the same, and presses as a 44px square, past its round corners too. Two side by side need a gap of 6px, flat ones 10px. */
+  .ui-icon-btn::before { content: ''; position: absolute; inset: -3px; }
+  .ui-icon-btn.is-flat::before { inset: -5px; }
 }
