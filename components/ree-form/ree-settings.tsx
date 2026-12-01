@@ -7,6 +7,7 @@ import { ReeStateBadge } from '@/components/my-rees/state-badge';
 import { AvatarField } from '@/components/ree-form/avatar-field';
 import { changeCount } from '@/components/ree-form/changes';
 import { CoverField, useCoverSrc } from '@/components/ree-form/cover-field';
+import { CoverImage } from '@/components/ree-form/cover-image';
 import { AnswerFields, CategoryFields, ColorField, FeeField, NameFields, PostFields, VisibilityField, type ReeFormState } from '@/components/ree-form/fields';
 import { ShareStyleFields, VisitorAskFields } from '@/components/ree-form/share-fields';
 import { DefaultCover } from '@/components/rees/default-cover';
@@ -328,12 +329,9 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
         <aside className="rform-side" aria-label={s.overview}>
           <Card>
             <div className="rform-cover">
-              {coverSrc ? (
-                // eslint-disable-next-line @next/next/no-img-element -- /media, or a local file not uploaded yet
-                <img src={coverSrc} alt="" />
-              ) : (
+              <CoverImage src={coverSrc}>
                 <DefaultCover name={form.name} color={form.color} />
-              )}
+              </CoverImage>
             </div>
             <h2 className="ui-h3">{form.name.trim() || ree.name}</h2>
             {form.category && <Badge>{t.common.categories[form.category]}</Badge>}

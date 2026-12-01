@@ -49,6 +49,8 @@ export const zh = {
     pager: '目录第 {page} / {pages} 页',
     copyFailed: '没能复制链接，请再试一次。',
     kind: '来源类型',
+    domainsFailed: '没能读取已验证的域名。',
+    foldersFailed: '没能读取文件夹，现在还不能移动。',
   },
   settings: {
     changes: '有 {n} 处没保存',
@@ -114,6 +116,8 @@ export const en: Shape<typeof zh> = {
     pager: 'List page {page} of {pages}',
     copyFailed: 'The link could not be copied. Please try again.',
     kind: 'Source type',
+    domainsFailed: 'Your verified domains could not be loaded.',
+    foldersFailed: 'Your folders could not be loaded, so nothing can be moved yet.',
   },
   settings: {
     changes: 'Unsaved changes: {n}',

@@ -13,6 +13,7 @@ import { Icon } from '@/components/ui/icons';
 import { Dialog } from '@/components/ui/kit/dialog';
 import { Segmented } from '@/components/ui/kit/choices';
 import { Button, Checkbox, Field, fieldNote, Input, Note, Textarea } from '@/components/ui/kit/parts';
+import { loaded, verifiedDomains, type Loaded } from '@/components/knowledge/loaded';
 import { pastedLengths } from '@/components/knowledge/pasted-text';
 import { GithubRepositoryPicker } from '@/components/knowledge/github-repository-picker';
 import { errorText, SOURCE_ICONS } from '@/components/knowledge/shared';
@@ -111,12 +112,12 @@ export function AddKnowledgeModal({
   }, [open, kind, githubStatus]);
 
   /* A website needs a verified domain: the owner sees which before submitting (prototype app.js "已验证："). */
-  const [domains, setDomains] = useState<string[] | null>(null);
+  const [domains, setDomains] = useState<Loaded<string> | null>(null);
   useEffect(() => {
     if (!open || kind !== 'site' || domains !== null) return;
     let live = true;
     void api<{ items?: { domain: string; status: string }[] }>('/api/domains').then((result) => {
-      if (live && result.ok) setDomains((result.data.items ?? []).filter((item) => item.status === 'verified').map((item) => item.domain));
+      if (live) setDomains(verifiedDomains(loaded(result)));
     });
     return () => {
       live = false;
@@ -329,7 +330,21 @@ export function AddKnowledgeModal({
           )}
           {kind === 'site' && (
             <Note icon="shield">
-              {domains === null ? '' : domains.length ? fill(m.verifiedDomains, { domains: domains.join(', ') }) : m.noVerifiedDomains} <Link href="/settings?tab=connections">{m.verify}</Link>
+              {domains === 'failed' ? (
+                <>
+                  <span role="status">{t.myRees.knowledge.domainsFailed}</span>{' '}
+                  <button type="button" className="ui-link" onClick={() => setDomains(null)}>
+                    {t.common.actions.retry}
+                  </button>
+                </>
+              ) : domains === null ? (
+                ''
+              ) : domains.length ? (
+                fill(m.verifiedDomains, { domains: domains.join(', ') })
+              ) : (
+                m.noVerifiedDomains
+              )}{' '}
+              <Link href="/settings?tab=connections">{m.verify}</Link>
             </Note>
           )}
         </fieldset>

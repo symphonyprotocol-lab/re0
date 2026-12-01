@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { CoverImage } from '@/components/ree-form/cover-image';
 import { DefaultCover } from '@/components/rees/default-cover';
 import { Dialog } from '@/components/ui/kit/dialog';
 import { Button, Loading, Note } from '@/components/ui/kit/parts';
@@ -59,12 +60,9 @@ export function CoverField({ value, name, color, disabled, onChange }: {
         {c.label} <small>16:9</small>
       </span>
       <div className="rform-cover">
-        {src ? (
-          // eslint-disable-next-line @next/next/no-img-element -- /media, or a local file not uploaded yet
-          <img src={src} alt={c.label} />
-        ) : (
+        <CoverImage src={src} alt={c.label}>
           <DefaultCover name={name} color={color} alt={c.defaultLabel} />
-        )}
+        </CoverImage>
       </div>
       <div className="rform-row">
         <Button small icon="upload" disabled={disabled} onClick={() => input.current?.click()}>
