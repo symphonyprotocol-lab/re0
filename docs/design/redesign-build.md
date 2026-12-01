@@ -69,6 +69,38 @@ import { UI_ROOT } from '@/components/ui/kit/root';
 
 Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：主人选过颜色就用选的，没选过就按 id 固定取一个，所以要把 `ree.color` 传给头像。
 
+### 共用的 Ree、帖子和回答
+
+都在 `components/content/`，只用传进来的数据，不查询，也不含某个页面的样式。每个文件会带上自己的 CSS。都要放在 `UI_ROOT` 里（`SourcePanel` 和分享窗口自带）。
+
+| 用途 | 组件 |
+| --- | --- |
+| Ree 卡片 | `ree-card.tsx`：`ReeCard`（外层用 `rcard-grid`，三列、两列、一列）、`ReeCover`（上传的封面或默认封面）。`lib/services/explore.ts` 的 `ReeCard` 可以直接传；数据少也行，没给的就不显示（必需的见 `ReeCardData`）。`actions` 可以替换「提问」和复制分享链接的按钮 |
+| 帖子卡片 | `post-card.tsx`：`PostCard`，直接传 `PostView`。各种状态、投票、收藏和私密帖子的规则都在里面。`footer` 可以多加一行，例如主人的置顶和隐藏。卡片自己记着投票和收藏，数据换了要换 `key` |
+| 帖子的各部分 | `post-parts.tsx`：`PostMeta`、`HashtagText`、`ChannelChips`、`QuoteCard`、`PostHelpful`、`PostSave`、`PostState`、`NoAnswer`、`useCopyPostLink`；图片在 `post-images.tsx`（`PostImages`、`PostImageThumb`） |
+| 回答 | `answer.tsx`：`AnswerArticle`（`actions` 里没给的操作不显示）、`WaitingAnswer`（正在回答）、`answerRee`；`answer-text.tsx`：`AnswerText`、`AnswerSources`，只要正文和出处时用（例如试问） |
+| AI 通用回答 | `ai-answer.tsx`：`AiRound`（各种状态）、`AiAnswerCard`、`AiGuide` |
+| 出处面板 | `source-panel.tsx`：`SourcePanel`。只有能管理这个知识库的人才传 `canOpen` |
+| 收藏和分享 | `favorite-button.tsx`：`FavoriteButton`，访客不传 `favorite`，主人自己的 Ree 不放；`share-button.tsx`：`ShareButton`，公开但没发布的 Ree 用 `state="unpublished"` |
+| 小组件 | `bits.tsx`：`Action`（小的文字操作）、`ConfirmAction`（原地确认）、`Pending`（三个点）、`RoleTag`（官方、认证） |
+
+```tsx
+const [source, setSource] = useState<CitationSnapshot | null>(null);
+
+<AnswerText text={entry.text} citations={entry.citations} onSource={setSource} />
+<AnswerSources citations={entry.citations} onSource={setSource} />
+<SourcePanel citation={source} ree={{ id, name, avatar, color }} canOpen onClose={() => setSource(null)} />
+
+<div className="rcard-grid">
+  {rees.map((ree) => <ReeCard key={ree.id} ree={ree} returnTo="/saved" favorite now={now} />)}
+</div>
+<PostCard post={post} signedIn={signedIn} now={now} />
+```
+
+- `now` 是服务端渲染页面的时间，从服务端组件传下来，不要在客户端组件里用 `Date.now()`，否则两边的文字可能不一样。
+- 回答最多 3 段、没有标题、列表、代码和表格时用气泡，否则用文章排版，由 `lib/domain/answer-blocks.ts` 自动判断。AI 回答和总结也用 `AnswerText`：AI 回答加 `plain` 和 `dashed`，总结用 `marker` 画出 `[A2]`。
+- 旧的同类组件（`components/posts/post-card`、`answer-parts` 等）还给没换的页面用，新页面不要引入。
+
 ### Ree 封面
 
 有上传的封面就用图片，没有就用 `components/rees/default-cover.tsx` 的 `DefaultCover`，新旧页面都用它，不要另做一个：
@@ -212,7 +244,7 @@ Next 换页后不会卸载上一页的 CSS，所以两边都不能影响对方�
 
 | 新组件 | 谁来做 | 谁会用 |
 | --- | --- | --- |
-| Ree 卡片、帖子卡片、回答文章和出处面板 | 发现 | 我的 Ree（试问、访客预览）、账户（我的帖子、收藏）、公开页面（分享页） |
+| Ree 卡片、帖子卡片、回答文章和出处面板（已做好，见上面的「共用的 Ree、帖子和回答」） | 发现 | 我的 Ree（试问、访客预览）、账户（我的帖子、收藏）、公开页面（分享页） |
 | Ree 管理头（知识库、设置、统计、试问） | 我的 Ree | 我的 Ree 的各个页面 |
 
 - **先合并共用组件，再做要用它的页面。** 共用组件单独一个 PR，先合进 `rebuild`。需要它的页面等它合并，或者先做别的部分，不要自己另写一份。
