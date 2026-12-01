@@ -1,46 +1,37 @@
 'use client';
 
-import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useNavigationRouter as useRouter } from '@/components/shell/navigation-provider';
 import type { FormEvent } from 'react';
-import { LIST_PAGE_SIZES } from '@/lib/constants';
+import { useNavigationRouter } from '@/components/shell/navigation-provider';
+import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
+import { Icon } from '@/components/ui/icons';
+import { Button, buttonClass, Input, Select } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
-import type { FilterSelect } from '@/components/statistics/filter-form';
-import { StatIcon } from '@/components/statistics/owner/icons';
+import { LIST_PAGE_SIZES } from '@/lib/constants';
 
-/**
- * The detail tables' filter row on the owner's statistics pages, in the
- * prototype's markup (`.creator-detail-filters`, dot-statistics.js and
- * workspace-details.js `toolbar`): search, selects, a fixed note, rows per
- * page, apply and reset. Same behaviour as components/statistics/filter-form.tsx
- * (which the console keeps): it writes into the current pathname and query,
- * so the period stays as it is, and the page goes back to 1.
- */
-export function OwnerFilters({
-  search,
-  selects,
-  fixed,
-  fixedIcon = false,
-  size,
-  resetKeys,
-}: {
+export interface OwnerSelect {
+  name: string;
+  label: string;
+  value: string;
+  options: [value: string, label: string][];
+}
+
+/** A detail list's search, choices and page size, written into the current address together. The period stays as it is, and the list starts at page 1. */
+export function OwnerFilters({ search, selects, size, resetKeys = [] }: {
   search: { value: string; placeholder: string; label: string };
-  selects: FilterSelect[];
-  fixed?: string;
-  /** The prototype's check mark before the fixed note (`/workspace/answers`). */
-  fixedIcon?: boolean;
+  selects: OwnerSelect[];
   size: number;
-  /** What "reset" clears besides `q` and `page`. */
+  /** What 重置 clears besides the search and the page. */
   resetKeys?: string[];
 }) {
   const { t } = useI18n();
   const d = t.statistics.detail;
-  const router = useRouter();
+  const router = useNavigationRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const at = (query: URLSearchParams) => (query.toString() ? `${pathname}?${query}` : pathname);
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const query = new URLSearchParams(params.toString());
@@ -50,48 +41,38 @@ export function OwnerFilters({
     else query.delete('q');
     for (const select of selects) query.set(select.name, String(form.get(select.name) ?? select.value));
     query.set('size', String(form.get('size') ?? size));
-    router.push(at(query));
-  };
+    router.push(at(query), { scroll: false });
+  }
+
   const reset = new URLSearchParams(params.toString());
-  for (const key of ['q', 'page', ...(resetKeys ?? [])]) reset.delete(key);
+  for (const key of ['q', 'page', ...resetKeys]) reset.delete(key);
+
   return (
-    <form key={`${search.value}|${selects.map((select) => select.value).join('|')}|${size}`} onSubmit={submit} className="creator-detail-filters">
-      <div className="creator-detail-search">
-        <StatIcon name="search" />
-        <input type="search" name="q" aria-label={search.label} placeholder={search.placeholder} defaultValue={search.value} maxLength={200} />
+    <form key={`${search.value}|${selects.map((select) => select.value).join('|')}|${size}`} role="search" onSubmit={submit} className="ostat-filters">
+      <div className="ostat-search">
+        <Icon name="search" className="" />
+        <Input round type="search" name="q" aria-label={search.label} placeholder={search.placeholder} defaultValue={search.value} maxLength={200} />
       </div>
       {selects.map((select) => (
-        <label key={select.name}>
-          <span>{select.label}</span>
-          <select name={select.name} aria-label={select.label} defaultValue={select.value}>
-            {select.options.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-      ))}
-      {fixed && (
-        <span className="creator-detail-fixed">
-          {fixedIcon && <StatIcon name="check" />}
-          {fixed}
-        </span>
-      )}
-      <label>
-        <span>{d.size}</span>
-        <select name="size" aria-label={d.size} defaultValue={String(size)}>
-          {LIST_PAGE_SIZES.map((value) => (
+        <Select key={select.name} className="ostat-select" name={select.name} label={select.label} defaultValue={select.value}>
+          {select.options.map(([value, label]) => (
             <option key={value} value={value}>
-              {value}
+              {label}
             </option>
           ))}
-        </select>
-      </label>
-      <button type="submit" className="btn secondary sm">
+        </Select>
+      ))}
+      <Select name="size" label={d.size} defaultValue={String(size)}>
+        {LIST_PAGE_SIZES.map((value) => (
+          <option key={value} value={value}>
+            {value}
+          </option>
+        ))}
+      </Select>
+      <Button type="submit" small look="dark">
         {d.apply}
-      </button>
-      <Link href={at(reset)} className="text-link">
+      </Button>
+      <Link href={at(reset)} scroll={false} className={buttonClass('secondary', { small: true })}>
         {d.reset}
       </Link>
     </form>

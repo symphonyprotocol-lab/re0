@@ -58,6 +58,7 @@ export const zh = {
     saveFirst: '先保存，再发布。',
     danger: '危险区',
   },
+  stats: { detail: '明细', previous: '上一段时间', next: '下一段时间' },
   share: {
     unpublishedTitle: '发布后才能分享',
     unpublishedBody: '这个 Ree 还没有发布，分享页打不开。在设置里发布它，就能分享了。',
@@ -122,6 +123,7 @@ export const en: Shape<typeof zh> = {
     saveFirst: 'Save before you publish.',
     danger: 'Danger zone',
   },
+  stats: { detail: 'Details', previous: 'Previous period', next: 'Next period' },
   share: {
     unpublishedTitle: 'Publish it to share it',
     unpublishedBody: 'This Ree is not published, so its share page cannot be opened. Publish it in its settings first.',

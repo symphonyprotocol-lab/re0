@@ -1,136 +1,142 @@
-import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import type { ReactNode } from 'react';
-import { locatorLabel, type CitationSnapshot } from '@/lib/domain/answer';
+import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
+import { Icon, type IconName } from '@/components/ui/icons';
+import { Pagination } from '@/components/ui/kit/choices';
+import { Badge } from '@/components/ui/kit/parts';
 import type { Messages } from '@/i18n';
 import { fill, formatNumber } from '@/i18n/format';
 import type { Locale } from '@/i18n/locale';
-import { StatIcon, type StatIconName } from '@/components/statistics/owner/icons';
-import '@/components/statistics/owner/owner-statistics.css';
+import { locatorLabel, type CitationSnapshot } from '@/lib/domain/answer';
+import './owner-stats.css';
 
 /*
- * The owner's statistics pages (`/rees/[id]/statistics`, `/workspace/sources`,
- * `/workspace/answers`) in the prototype's markup (dot-statistics.js,
- * workspace-details.js), styled by owner-statistics.css under `.pst`. No hooks
- * and no 'use client'. The console and the dashboard keep the Tailwind pieces
- * in components/statistics/shared.tsx.
+ * Parts of the owner's statistics (`/rees/[id]/statistics`,
+ * `/workspace/answers`, `/workspace/sources`). No hooks, so the server
+ * renders them. The console has its own in components/statistics/shared.tsx.
  */
 
-/** The page wrapper: the `.pst` scope and the prototype's `.page.creator-detail-page`. */
-export function OwnerPage({ official = false, children }: { official?: boolean; children: ReactNode }) {
-  return (
-    <main className="pst">
-      <div className={`page creator-detail-page${official ? ' official-statistics' : ''}`}>{children}</div>
-    </main>
-  );
-}
-
+/** A page's title, with who can see it. */
 export function OwnerHeading({ title, lede, tag }: { title: string; lede: string; tag: string }) {
   return (
-    <div className="creator-detail-heading">
+    <header className="ostat-title">
       <div>
-        <h1>{title}</h1>
+        <h1 className="ui-h1">{title}</h1>
         <p>{lede}</p>
       </div>
-      <span className="tag blue">{tag}</span>
-    </div>
+      <Badge icon="lock">{tag}</Badge>
+    </header>
   );
 }
 
-/** The strip of totals under the heading (`/workspace/*`). */
-export function OwnerSummary({ locale, items }: { locale: Locale; items: [string, number][] }) {
+/** The way back to 我的 Ree, above the title of the pages that cover all of them. */
+export function OwnerBack({ t }: { t: Messages }) {
   return (
-    <div className="creator-detail-summary">
-      {items.map(([label, value]) => (
-        <span key={label}>
-          {label}
-          <strong>{formatNumber(value, locale)}</strong>
-        </span>
-      ))}
-    </div>
+    <Link href="/rees" className="ui-link ostat-back">
+      <Icon name="arrowLeft" className="" />
+      {t.rees.title}
+    </Link>
   );
 }
 
-/** A table that scrolls sideways inside its card on a phone, never the page. */
-export function OwnerTable({ label, heads, children, empty }: { label: string; heads: ReactNode[]; children: ReactNode[]; empty: ReactNode }) {
+export interface Figure {
+  label: string;
+  value: string;
+  note?: string;
+  /** What the figure counts, to look through. */
+  href?: string;
+}
+
+export function OwnerFigures({ items }: { items: Figure[] }) {
   return (
-    <div className="table-wrap creator-detail-table" role="region" aria-label={label} tabIndex={0}>
-      <table>
-        <thead>
-          <tr>
-            {heads.map((head, index) => (
-              <th key={index} scope="col">
-                {head}
-              </th>
+    <ul className="ostat-figures">
+      {items.map(({ label, value, note, href }) => {
+        const body = (
+          <>
+            <b>{value}</b>
+            <span>{label}</span>
+            {note && <small>{note}</small>}
+          </>
+        );
+        return (
+          <li key={label}>
+            {href ? (
+              <Link href={href} className="ostat-figure">
+                {body}
+              </Link>
+            ) : (
+              <div className="ostat-figure">{body}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** A table; on a phone each row is a block, with each cell named by its column. The first column names the row. */
+export function OwnerTable({ label, heads, rows, empty }: { label: string; heads: string[]; rows: { key: string; cells: ReactNode[] }[]; empty: ReactNode }) {
+  if (!rows.length) return <>{empty}</>;
+  return (
+    <table className="ostat-table">
+      <caption className="ui-sr">{label}</caption>
+      <thead>
+        <tr>
+          {heads.map((head) => (
+            <th key={head} scope="col">
+              {head}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.key}>
+            {row.cells.map((cell, index) => (
+              <td key={heads[index]} data-label={index ? heads[index] : undefined}>
+                {cell}
+              </td>
             ))}
           </tr>
-        </thead>
-        <tbody>
-          {children.length ? (
-            children
-          ) : (
-            <tr>
-              <td colSpan={heads.length}>{empty}</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
-export function OwnerEmpty({ icon, title, body }: { icon: StatIconName; title: string; body: string }) {
+/** Nothing in the list. It sits inside the list's card, so it is not a card itself. */
+export function OwnerEmpty({ icon, title, body, action }: { icon: IconName; title: string; body: string; action?: ReactNode }) {
   return (
-    <div className="creator-detail-empty">
-      <StatIcon name={icon} />
-      <h3>{title}</h3>
+    <div className="ui-state ostat-empty">
+      <span className="ui-state-icon">
+        <Icon name={icon} className="" />
+      </span>
+      <h2>{title}</h2>
       <p>{body}</p>
+      {action && <div className="ui-state-actions">{action}</div>}
     </div>
   );
 }
 
-/** "第 a–b 项，共 N 项" and previous / next links. */
 export function OwnerPager({ t, locale, page, size, total, href }: { t: Messages; locale: Locale; page: number; size: number; total: number; href: (page: number) => string }) {
   const p = t.statistics.pager;
   const pages = Math.max(1, Math.ceil(total / size));
   const current = Math.min(Math.max(1, page), pages);
   const n = (value: number) => formatNumber(value, locale);
   return (
-    <div className="creator-detail-pagination" role="navigation" aria-label={p.label}>
-      <span>{total ? fill(p.range, { from: n((current - 1) * size + 1), to: n(Math.min(current * size, total)), total: n(total) }) : p.empty}</span>
-      <div>
-        {current > 1 ? (
-          <Link href={href(current - 1)} className="btn secondary sm">
-            {p.previous}
-          </Link>
-        ) : (
-          <button type="button" className="btn secondary sm" disabled>
-            {p.previous}
-          </button>
-        )}
-        <span>
-          {current} / {pages}
-        </span>
-        {current < pages ? (
-          <Link href={href(current + 1)} className="btn secondary sm">
-            {p.next}
-          </Link>
-        ) : (
-          <button type="button" className="btn secondary sm" disabled>
-            {p.next}
-          </button>
-        )}
-      </div>
+    <div className="ostat-foot">
+      <span className="ui-small">{total ? fill(p.range, { from: n((current - 1) * size + 1), to: n(Math.min(current * size, total)), total: n(total) }) : p.empty}</span>
+      <Pagination page={current} pages={pages} hrefs={{ previous: current > 1 ? href(current - 1) : null, next: current < pages ? href(current + 1) : null }} />
     </div>
   );
 }
 
-/** The question, the answer behind a disclosure ("查看回答正文"). */
+/** The question, and the answer once it is opened. */
 export function OwnerAnswerCell({ question, answer, t }: { question: string; answer: string; t: Messages }) {
   const d = t.statistics.detail;
   return (
     <>
-      <strong className="creator-answer-question">{question || d.noQuestion}</strong>
-      <details className="creator-answer-detail">
+      <b>{question || d.noQuestion}</b>
+      <details className="ostat-answer">
         <summary>{d.readAnswer}</summary>
         <div>{answer}</div>
       </details>
@@ -143,11 +149,15 @@ export function OwnerCitationCell({ citation, t, locale }: { citation: CitationS
   return (
     <>
       {citation.title}
-      <small className="creator-cell-note">{locatorLabel(citation.locator, locale)}</small>
+      <small>{locatorLabel(citation.locator, locale)}</small>
     </>
   );
 }
 
 export function OwnerTakenDown({ t }: { t: Messages }) {
-  return <span className="tag red creator-taken-down">{t.statistics.workspace.takenDown}</span>;
+  return (
+    <Badge tone="err" icon="shield">
+      {t.statistics.workspace.takenDown}
+    </Badge>
+  );
 }
