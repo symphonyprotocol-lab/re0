@@ -8,6 +8,21 @@ import { useI18n } from '@/i18n/client';
 import { Field } from '@/components/ui/kit/parts';
 import { WorkspaceLink } from '@/components/shell/workspace-link';
 
+/** What the list says. The add window takes the picker away when it finds the connection stale itself, so this is not said twice. */
+export function RepositoryStatus({ loading, error, count }: { loading: boolean; error: string | null; count: number }) {
+  const { t } = useI18n();
+  const m = t.knowledge.addModal;
+  if (loading) return m.githubLoadingRepositories;
+  if (error === 'github_not_connected') {
+    return (
+      <>
+        {m.githubStale} <WorkspaceLink className="ui-link" href="/settings?tab=connections">{t.settings.connections.githubReconnect}</WorkspaceLink>
+      </>
+    );
+  }
+  return error ? m.githubRepositoriesUnavailable : count ? m.githubMissingRepository : m.githubNoRepositories;
+}
+
 export function GithubRepositoryPicker({ url, accessUrl, onSelect }: { url: string; accessUrl: string; onSelect: (url: string) => void }) {
   const { t } = useI18n();
   const m = t.knowledge.addModal;
@@ -82,9 +97,7 @@ export function GithubRepositoryPicker({ url, accessUrl, onSelect }: { url: stri
         )}
       </div>
       <div className="ui-small" role="status">
-        {loading ? m.githubLoadingRepositories : error === 'github_not_connected' ? (
-          <WorkspaceLink className="ui-link" href="/settings?tab=connections">{t.settings.connections.githubReconnect}</WorkspaceLink>
-        ) : error ? m.githubRepositoriesUnavailable : list?.repositories.length ? m.githubMissingRepository : m.githubNoRepositories}
+        <RepositoryStatus loading={loading} error={error} count={list?.repositories.length ?? 0} />
       </div>
     </Field>
   );
