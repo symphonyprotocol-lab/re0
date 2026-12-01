@@ -107,7 +107,7 @@ for (const doc of ['terms', 'privacy'] as const) {
       it('says nothing else but its name, its date, its contents, the footnote and the other page’s link', async () => {
         const html = await render(doc, locale);
         const article = html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/)![1]!;
-        const contents = html.match(/<nav\b[^>]*aria-label="([^"]+)"[^>]*>([\s\S]*?)<\/nav>/)!;
+        const contents = article.match(/<nav\b[^>]*aria-label="([^"]+)"[^>]*>([\s\S]*?)<\/nav>/)!;
         expect(decode(contents[1]!)).toBe(t.legal.contents);
         const links = [...html.matchAll(/<a\b[^>]*href="#([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((match) => [match[1], text(match[2]!)]);
         expect(links).toEqual(sections.map(([id, key], index) => [id, squash(`${index + 1}.${words(key).title}`)]));
