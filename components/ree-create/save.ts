@@ -77,7 +77,13 @@ export async function saveRee(form: MainForm, base: MainForm, request: {
   return { kind: 'failed' };
 }
 
-/** `?step=` after creating: 1 to 3, anything else the first. */
+/** `?step=` after creating: 1 to 3, anything else (or more than one) the first. */
 export function stepOf(value: unknown): 1 | 2 | 3 {
   return value === '2' ? 2 : value === '3' ? 3 : 1;
+}
+
+/** The same, from the address in the browser: the server's first page and the browser's must agree. */
+export function stepIn(search: { getAll: (name: string) => string[] }): 1 | 2 | 3 {
+  const values = search.getAll('step');
+  return stepOf(values.length === 1 ? values[0] : undefined);
 }

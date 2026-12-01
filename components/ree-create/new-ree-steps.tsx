@@ -1,10 +1,11 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { CreateFrame, type Step } from '@/components/ree-create/frame';
 import { outcomeOf } from '@/components/ree-create/create';
 import { KnowledgeStep } from '@/components/ree-create/knowledge-step';
-import { changedFields, mainFormOf, saveRee, type MainForm, type SaveAnswer } from '@/components/ree-create/save';
+import { changedFields, mainFormOf, saveRee, stepIn, type MainForm, type SaveAnswer } from '@/components/ree-create/save';
 import { AvatarField } from '@/components/ree-form/avatar-field';
 import { CoverField, useCoverSrc } from '@/components/ree-form/cover-field';
 import { CoverImage } from '@/components/ree-form/cover-image';
@@ -28,14 +29,18 @@ type CoverEdit = { file: File; pathname?: string } | null | undefined;
 /**
  * `/rees/new?ree=…`: the rest, for a Ree that exists and is not published.
  * It is an ordinary Ree: each save sends all its main fields (save.ts), and
- * publishing is its own confirmed action after one. Edits stay while moving
- * between the steps.
+ * publishing is its own confirmed action after one.
+ *
+ * All three steps are already here, so moving between them only changes the
+ * address, without asking the server for the page again: edits stay, and no
+ * answer has to arrive. Loading or refreshing one is checked by the server.
  */
-export function NewReeSteps({ ree, step }: { ree: Ree; step: Step }) {
+export function NewReeSteps({ ree }: { ree: Ree }) {
   const { t, locale } = useI18n();
   const a = t.reeCreate.after;
   const s = t.reeSetup.settings;
   const router = useNavigationRouter();
+  const step: Step = stepIn(useSearchParams());
   const toast = useToast();
   const [form, setForm] = useState<MainForm>(() => mainFormOf(ree));
   const [base, setBase] = useState<MainForm>(() => mainFormOf(ree));
@@ -51,7 +56,7 @@ export function NewReeSteps({ ree, step }: { ree: Ree; step: Step }) {
   const dirty = changedFields(form, base).length > 0 || coverEdit !== undefined;
   const shownCover = coverEdit === undefined ? cover : (coverEdit?.file ?? null);
   const coverSrc = useCoverSrc(shownCover);
-  const href = (to: Step) => `/rees/new?ree=${ree.id}&step=${to}`;
+  const go = (to: Step) => window.history.pushState(null, '', `/rees/new?ree=${ree.id}&step=${to}`);
   const settings = `/rees/${ree.id}/settings`;
   const update = (patch: Partial<MainForm>) => setForm((current) => ({ ...current, ...patch }));
   useUnsavedChanges(dirty && !leaving, a.leave);
@@ -128,10 +133,10 @@ export function NewReeSteps({ ree, step }: { ree: Ree; step: Step }) {
   }
 
   async function next() {
-    if (step === 1) return router.push(href(2), { scroll: false });
+    if (step === 1) return go(2);
     if (step === 2) {
       if ((dirty || cropping) && !(await save())) return;
-      return router.push(href(3), { scroll: false });
+      return go(3);
     }
     if (!(await save())) return;
     toast(a.finished);
@@ -162,7 +167,7 @@ export function NewReeSteps({ ree, step }: { ree: Ree; step: Step }) {
   const locked = saving || publishing || leaving;
 
   return (
-    <CreateFrame step={step} disabled={locked} onStep={(to) => router.push(href(to), { scroll: false })}>
+    <CreateFrame step={step} disabled={locked} onStep={go}>
       <div className="rform-page">
         <div className="rform-main" ref={content} tabIndex={-1} role="group" aria-label={t.reeCreate.steps[step]}>
           {step === 1 && <KnowledgeStep reeId={ree.id} />}
@@ -216,7 +221,7 @@ export function NewReeSteps({ ree, step }: { ree: Ree; step: Step }) {
                   {step === 3 && !form.isPublic && a.publicOnly}
                 </p>
                 {step > 1 && (
-                  <Button look="white" disabled={locked} onClick={() => router.push(href((step - 1) as Step), { scroll: false })}>
+                  <Button look="white" disabled={locked} onClick={() => go((step - 1) as Step)}>
                     {a.prev}
                   </Button>
                 )}

@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { NewRee } from '@/components/ree-create/new-ree';
 import { NewReeSteps } from '@/components/ree-create/new-ree-steps';
-import { stepOf } from '@/components/ree-create/save';
 import { newReeDraft } from '@/lib/domain/ree';
 import { currentUser } from '@/lib/http/session';
 import { db } from '@/lib/infra/db';
@@ -14,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.reeCreate.title };
 }
 
-type Props = { searchParams: Promise<{ ree?: string | string[]; step?: string | string[] }> };
+type Props = { searchParams: Promise<{ ree?: string | string[] }> };
 
 /**
  * `/rees/new` is the saved draft before its Ree is made (an old `?step=` is
@@ -28,5 +27,5 @@ export default async function NewReePage({ searchParams }: Props) {
   const ree = typeof params.ree === 'string' ? await ownedRee(db(), user.id, params.ree) : null;
   if (!ree) notFound();
   if (ree.isPublished || ree.moderatedAt) redirect(`/rees/${ree.id}/settings`);
-  return <NewReeSteps key={`${user.id}:${ree.id}`} ree={JSON.parse(JSON.stringify(ree))} step={stepOf(params.step)} />;
+  return <NewReeSteps key={`${user.id}:${ree.id}`} ree={JSON.parse(JSON.stringify(ree))} />;
 }

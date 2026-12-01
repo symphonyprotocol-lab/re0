@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addOutcomeOf, attemptCreate, createRee, draftSaved, hiddenFieldFor, inOneTab, outcomeOf, type Answer, type LockManagerLike } from '@/components/ree-create/create';
 import { clearMarker, forgetMarker, hasMarker, writeMarker } from '@/components/ree-create/marker';
-import { changedFields, MAIN_FIELDS, mainFormOf, mergeForSave, saveRee, stepOf, type SaveAnswer } from '@/components/ree-create/save';
+import { changedFields, MAIN_FIELDS, mainFormOf, mergeForSave, saveRee, stepIn, stepOf, type SaveAnswer } from '@/components/ree-create/save';
 import { oneAtATime } from '@/lib/client/one-at-a-time';
 import { coerceDraft, newReeDraft } from '@/lib/domain/ree';
 import type { Ree } from '@/lib/services/rees';
@@ -355,5 +355,10 @@ describe('saving a step', () => {
 
   it('shows one of the three steps', () => {
     expect(['1', '2', '3', '4', '0', '2.0', undefined, ['2', '3']].map(stepOf)).toEqual([1, 2, 3, 1, 1, 1, 1, 1]);
+  });
+
+  it('reads the step in the browser as the server would', () => {
+    const steps = { '': 1, 'step=1': 1, 'step=2': 2, 'step=3': 3, 'step=4': 1, 'step=': 1, 'step=2&step=3': 1, 'ree=x&step=3': 3 };
+    for (const [query, step] of Object.entries(steps)) expect(stepIn(new URLSearchParams(query)), query).toBe(step);
   });
 });
