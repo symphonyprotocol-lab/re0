@@ -5,6 +5,7 @@ import { PublishButton } from '@/components/my-rees/publish-button';
 import { ReesTabs } from '@/components/my-rees/rees-page-head';
 import { ReeStateBadge } from '@/components/my-rees/state-badge';
 import { useStuck } from '@/components/my-rees/use-stuck';
+import { CoverImage } from '@/components/ree-form/cover-image';
 import { DefaultCover } from '@/components/rees/default-cover';
 import { useNavigationRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
@@ -45,12 +46,9 @@ function ReeCard({ ree, figures }: { ree: ReeListItem; figures: ReeFigures }) {
   return (
     <article className="ui-card is-link myr-card" aria-label={ree.name}>
       <Link href={`${base}/settings`} className="myr-cover" aria-label={fill(r.openLabel, { name: ree.name })}>
-        {ree.coverBlob ? (
-          // eslint-disable-next-line @next/next/no-img-element -- /media serves it at its own size
-          <img src={`/media/${ree.coverBlob}`} alt="" loading="lazy" decoding="async" />
-        ) : (
+        <CoverImage src={ree.coverBlob ? `/media/${ree.coverBlob}` : null} lazy>
           <DefaultCover name={ree.name} color={ree.color} />
-        )}
+        </CoverImage>
         <span className="myr-cover-badge">
           <ReeStateBadge state={state} t={t} />
         </span>

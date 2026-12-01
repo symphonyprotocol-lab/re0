@@ -1,7 +1,7 @@
 'use client';
 
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { KNOWLEDGE_FOLDER_NAME_MAX, KNOWLEDGE_TITLE_MAX } from '@/lib/constants';
 import { holdFor, type KnowledgeKind } from '@/lib/domain/knowledge';
 import { api } from '@/lib/client/upload';
@@ -10,6 +10,7 @@ import { fill, formatNumber } from '@/i18n/format';
 import { Icon } from '@/components/ui/icons';
 import { Dialog as Window } from '@/components/ui/kit/dialog';
 import { Button, Field, Input, Note, Select } from '@/components/ui/kit/parts';
+import { loaded } from '@/components/knowledge/loaded';
 import { errorText, SOURCE_ICONS } from '@/components/knowledge/shared';
 
 /** What an action needs to know about a source: enough to list it, check it, and price a reprocess. */
@@ -87,20 +88,33 @@ export function KnowledgeDialogs({
    * library polls every 3 s while a source processes, and each poll hands a
    * new `folders` array (review C10). A newer list only refreshes the choices.
    */
+  /* Read, but not known: the choices are not all of them, so nothing is moved. */
+  const [foldersFailed, setFoldersFailed] = useState(false);
+  const foldersRequest = useRef(0);
+  const loadFolders = useCallback(async () => {
+    const request = ++foldersRequest.current;
+    setFoldersFailed(false);
+    const result = loaded(await api<{ items?: { id: string; name: string }[] }>(`/api/rees/${reeId}/folders`));
+    if (request !== foldersRequest.current) return;
+    if (result === 'failed') setFoldersFailed(true);
+    else setKnown(result);
+  }, [reeId]);
   const latestFolders = useRef(folders);
   latestFolders.current = folders;
   useEffect(() => {
     setError(null);
     setBusy(false);
+    foldersRequest.current += 1;
+    setFoldersFailed(false);
     if (dialog?.type === 'rename') setTitle(dialog.item.title);
     if (dialog?.type === 'move') {
       const current = [...new Set(dialog.items.map((item) => item.folderId ?? 'unfiled'))];
       setTarget(current.length === 1 ? current[0]! : 'unfiled');
       setNewName('');
       if (latestFolders.current) setKnown(latestFolders.current);
-      else void api<{ items: { id: string; name: string }[] }>(`/api/rees/${reeId}/folders`).then((result) => result.ok && setKnown(result.data.items));
+      else void loadFolders();
     }
-  }, [dialog, reeId]);
+  }, [dialog, loadFolders]);
   useEffect(() => {
     if (folders) setKnown(folders);
   }, [folders]);
@@ -203,7 +217,7 @@ export function KnowledgeDialogs({
         footer={
           <>
             {cancel}
-            <Button type="submit" form="knowledge-move-form" look="primary" busy={busy}>
+            <Button type="submit" form="knowledge-move-form" look="primary" busy={busy} disabled={foldersFailed}>
               {k.move.submit}
             </Button>
           </>
@@ -214,6 +228,7 @@ export function KnowledgeDialogs({
           id="knowledge-move-form"
           onSubmit={async (event) => {
             event.preventDefault();
+            if (foldersFailed) return;
             const extra = target === 'new' ? { newFolderName: newName } : { folderId: target === 'unfiled' ? null : target };
             const result = await batch('move', items, extra);
             if (!result) return;
@@ -221,6 +236,14 @@ export function KnowledgeDialogs({
             onDone(result.changed ? fill(k.done.moved, { n: result.changed, folder: name }) : k.done.alreadyThere);
           }}
         >
+          {foldersFailed && (
+            <Note tone="err" role="alert">
+              {t.myRees.knowledge.foldersFailed}{' '}
+              <button type="button" className="ui-link" onClick={() => void loadFolders()}>
+                {t.common.actions.retry}
+              </button>
+            </Note>
+          )}
           <div className="rkn-form-row">
             <Select label={k.move.target} value={target} onChange={(event) => setTarget(event.target.value)}>
               <option value="unfiled">{k.folders.unfiled}</option>
