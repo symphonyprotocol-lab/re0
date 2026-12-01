@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { Client } from '@neondatabase/serverless';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
+import { dropDatabase } from '../fixtures/drop-database';
 import {
   CutoverRefused,
   LEGACY_LAST_WHEN,
@@ -68,7 +69,7 @@ async function scalar(client: Client, text: string): Promise<unknown> {
 
 afterAll(async () => {
   for (const client of clients) await client.end().catch(() => undefined);
-  for (const name of created) await db().execute(sql.raw(`drop database if exists ${name} with (force)`));
+  for (const name of created) await dropDatabase((statement) => db().execute(sql.raw(statement)), name);
 });
 
 describeWithDb('production cutover', () => {

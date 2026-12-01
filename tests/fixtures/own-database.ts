@@ -22,6 +22,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createPool, db } from '@/lib/infra/db';
+import { dropDatabase } from './drop-database';
 
 const SHARED_URL = process.env.TEST_DATABASE_URL;
 const MIGRATIONS = join(process.cwd(), 'db/migrations');
@@ -37,10 +38,10 @@ const urlOf = (name: string) => {
 };
 
 /** Runs one statement about databases, from the shared one; it reads and writes none of its tables. */
-async function onServer(statement: string): Promise<void> {
+async function onServer(statement: string): Promise<{ rows: unknown[] }> {
   const pool = createPool(SHARED_URL!);
   try {
-    await pool.query(statement);
+    return await pool.query(statement);
   } finally {
     await pool.end();
   }
@@ -93,6 +94,6 @@ if (SHARED_URL) {
   afterAll(async () => {
     /* A connection a stuck body holds would keep the pool from ending. */
     if (!running) await db().$client.end();
-    await onServer(`drop database if exists ${OWN} with (force)`);
+    await dropDatabase(onServer, OWN);
   });
 }

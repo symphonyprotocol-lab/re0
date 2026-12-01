@@ -359,9 +359,12 @@ function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
  * Not `with (force)`: that also ends the server's own processes in the
  * database, such as autovacuum, which re0_test may not do, so the drop
  * fails. A plain drop has the server stop autovacuum, and waits up to 5 s
- * for the rest. What the tests left connected is re0_test's, and ended first.
+ * for the rest. What the tests left connected is re0_test's: it is ended
+ * first, once new connections are refused, so it cannot connect again.
+ * One statement at a time: a drop cannot run in a transaction.
  */
 async function dropDatabase(name: string): Promise<void> {
+  await asRole(`alter database "${name}" with allow_connections false`);
   await asRole(`select pg_terminate_backend(pid) from pg_stat_activity where datname = '${name}' and usesysid = current_user::regrole and pid <> pg_backend_pid()`);
   await asRole(`drop database "${name}"`);
 }

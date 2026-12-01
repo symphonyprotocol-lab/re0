@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { dropDatabase } from '../fixtures/drop-database';
 import { leftBehind, needsTrustedLine, oldVariables, testEnvironment, vitestArguments } from '../../scripts/test-database.mjs';
 
 const ROOT = process.cwd();
@@ -31,6 +32,30 @@ describe('which databases a run drops', () => {
     const others = ['re0', 'postgres', 'template0', 'template1', 'test_run_99999999', 'own_11111111; drop', 'own_1', 'notes'].map((name, index) => entry(40 + index, name));
     expect(leftBehind([], [...others, entry(60, 'dev_rees_0a1b2c3d')], run)).toEqual({ drop: [], unknown: others });
     for (const name of ['re0', 'postgres', 'template1']) expect(leftBehind([], [entry(1, name)], name).drop).toEqual([]);
+  });
+});
+
+describe('dropping a database', () => {
+  const STEPS = [/^alter database "own_11111111" with allow_connections false$/, /^select pg_terminate_backend\(pid\) .*usesysid = current_user::regrole and pid <> pg_backend_pid\(\)$/, /^drop database if exists "own_11111111"$/];
+  const asked = async (there: boolean, name = 'own_11111111') => {
+    const statements: string[] = [];
+    await dropDatabase(async (statement) => {
+      statements.push(statement);
+      return { rows: there ? [{}] : [] };
+    }, name);
+    return statements;
+  };
+
+  it('refuses new connections, ends this role\'s own, then drops, one statement each', async () => {
+    const [check, ...steps] = await asked(true);
+    expect(check).toBe("select 1 from pg_database where datname = 'own_11111111'");
+    expect(steps).toHaveLength(STEPS.length);
+    STEPS.forEach((step, index) => expect(steps[index]).toMatch(step));
+  });
+
+  it('does nothing for one that is not there, and takes only plain names', async () => {
+    expect(await asked(false)).toHaveLength(1);
+    for (const name of ['', 're0"; drop', 'Own_1', "x'y"]) await expect(asked(true, name)).rejects.toThrow(/not a test's database name/);
   });
 });
 
@@ -201,6 +226,9 @@ else {
     expect(result.stderr).toContain('migration 0001_broken.sql failed: column "broken" does not exist');
     expect(result.run).toMatch(/^test_run_[0-9a-f]{8}$/);
     expect(result.dropped).toEqual([result.run, 'own_22222222']);
+    /* Each one refused new connections, then had its own ended, then was dropped. */
+    const steps = result.calls.flatMap(({ input }) => /^(alter database|select pg_terminate_backend|drop database)/.exec(input)?.[1] ?? []);
+    expect(steps).toEqual([1, 2].flatMap(() => ['alter database', 'select pg_terminate_backend', 'drop database']));
     expect(result.stderr).toContain('left alone, since nothing says this run made them: notes');
     expect(existsSync(join(dir, 'node_modules'))).toBe(true);
   });
