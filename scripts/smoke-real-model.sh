@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+echo "smoke-real-model: disabled until it is reworked to use the re0-dev database server. Nothing was read or run." >&2
+exit 2
 #
 # Smoke test on the real models (tests/smoke/real-model.test.ts), in a
 # throwaway database like the integration suite. The models are the local

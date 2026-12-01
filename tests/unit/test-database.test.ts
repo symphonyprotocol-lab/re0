@@ -1,0 +1,214 @@
+/**
+ * scripts/test-database.mts, which ./scripts/test-integration.sh runs. Its
+ * decisions are called directly; its steps run against a made-up `docker` on
+ * PATH, which notes each call and answers as told, so no container or
+ * database is touched. The runs here all stop before they would connect.
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { leftBehind, needsTrustedLine, oldVariables, testEnvironment } from '../../scripts/test-database.mjs';
+
+const ROOT = process.cwd();
+
+describe('which databases a run drops', () => {
+  const entry = (oid: number, name: string) => ({ oid: String(oid), name });
+  const run = 'test_run_0a1b2c3d';
+
+  it('drops its own and the ones the tests name, and only new ones', () => {
+    const before = [entry(10, 'own_11111111'), entry(11, 'test_run_ffffffff')];
+    const made = [entry(20, run), entry(21, 'own_22222222'), entry(22, 'm0101_0a1b2c3d'), entry(23, 'cutover_abc_d'), entry(24, 'fresh_abc_e')];
+    expect(leftBehind(before, [...before, ...made], run)).toEqual({ drop: made, unknown: [] });
+  });
+
+  it('goes by oid: a name that was there before, on a new database, is new', () => {
+    expect(leftBehind([entry(10, 'own_11111111')], [entry(30, 'own_11111111')], run).drop).toEqual([entry(30, 'own_11111111')]);
+  });
+
+  it('never drops re0, a system database, another run\'s or one it does not know, and leaves dev_ ones out', () => {
+    const others = ['re0', 'postgres', 'template0', 'template1', 'test_run_99999999', 'own_11111111; drop', 'own_1', 'notes'].map((name, index) => entry(40 + index, name));
+    expect(leftBehind([], [...others, entry(60, 'dev_rees_0a1b2c3d')], run)).toEqual({ drop: [], unknown: others });
+    for (const name of ['re0', 'postgres', 'template1']) expect(leftBehind([], [entry(1, name)], name).drop).toEqual([]);
+  });
+});
+
+describe('what the tests get', () => {
+  it('passes a few settings on, and none of the caller\'s keys, addresses or home', () => {
+    const env = testEnvironment(
+      { PATH: '/bin', TZ: 'UTC', NODE_OPTIONS: '--no-warnings', HOME: '/home/me', DATABASE_URL: 'x', POSTGRES_URL: 'x', PGHOST: 'x', AI_GATEWAY_API_KEY: 'x', BLOB_READ_WRITE_TOKEN: 'x', VERCEL_OIDC_TOKEN: 'x', SMOKE_REAL_MODEL: '1' } as unknown as NodeJS.ProcessEnv,
+      '/tmp/empty',
+      'test_run_0a1b2c3d',
+    );
+    expect(env).toEqual({
+      PATH: '/bin', TZ: 'UTC', NODE_OPTIONS: '--no-warnings', HOME: '/tmp/empty', npm_config_offline: 'true',
+      TEST_DATABASE_URL: 'postgres://re0_test:re0_test@127.0.0.1:5432/test_run_0a1b2c3d', TEST_WS_PROXY: '127.0.0.1:5433/v2',
+    });
+  });
+
+  it('notices the old variables, even empty', () => {
+    expect(oldVariables({ PG_PORT: '', WS_PORT: '1' } as unknown as NodeJS.ProcessEnv)).toEqual(['PG_PORT', 'WS_PORT']);
+  });
+});
+
+describe('vector.control', () => {
+  it('needs the line only when there is no setting, and refuses any other one', () => {
+    expect(needsTrustedLine('')).toBe(true);
+    expect(needsTrustedLine('trusted = true\n')).toBe(false);
+    expect(needsTrustedLine("  TRUSTED='true' # ours\n")).toBe(false);
+    for (const text of ['trusted = false\n', 'trusted true\n', 'trusted = true\ntrusted = false\n']) expect(() => needsTrustedLine(text)).toThrow(/does not change/);
+  });
+});
+
+describe('scripts/test-integration.sh', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 're0-test-database-'));
+    mkdirSync(join(dir, 'bin'));
+    mkdirSync(join(dir, 'scripts'));
+    mkdirSync(join(dir, 'db/migrations'), { recursive: true });
+    for (const file of ['test-integration.sh', 'test-database.mts']) cpSync(join(ROOT, 'scripts', file), join(dir, 'scripts', file));
+    symlinkSync(join(ROOT, 'node_modules'), join(dir, 'node_modules'));
+    writeFileSync(join(dir, 'db/migrations/0000_one.sql'), 'select 1;');
+    writeFileSync(join(dir, 'db/migrations/0001_broken.sql'), 'select broken;');
+    /* Answers by what it is asked; `FAKE` (JSON, written below) says how. `owned` is read again each time, one answer after another. */
+    writeFileSync(
+      join(dir, 'bin/docker'),
+      `#!${process.execPath}
+const fs = require('node:fs');
+const dir = ${JSON.stringify(dir)};
+const fake = JSON.parse(fs.readFileSync(dir + '/fake.json', 'utf8'));
+const args = process.argv.slice(2);
+const note = (input) => fs.appendFileSync(dir + '/calls.jsonl', JSON.stringify({ args, input }) + '\\n');
+const end = (out, code = 0, err = '') => { process.stdout.write(out); process.stderr.write(err); process.exitCode = code; };
+if (args[0] === 'inspect') { note(''); end(fake.stopped === args.at(-1) ? 'false\\n' : 'true\\n'); }
+else if (args.includes('sh')) { note(''); end(fake.control ?? 'trusted = true\\n'); }
+else {
+  let input = '';
+  process.stdin.on('data', (chunk) => {
+    input += chunk;
+    if (input.includes('pg_try_advisory_lock')) { if (!process.locked) { process.locked = true; process.stdout.write(fake.busy ? 'f\\n' : 't\\n'); } }
+  });
+  process.stdin.on('end', () => {
+    note(input);
+    const user = args[args.indexOf('-U') + 1];
+    if (process.locked) return;
+    if (input === 'select 1') {
+      const made = fs.readFileSync(dir + '/calls.jsonl', 'utf8').includes('create role');
+      return end('1\\n', fake.noRole && !(made && fake.roleWorks) ? 2 : 0);
+    }
+    if (user === 'postgres') return end('');
+    if (input.includes('application_name')) return end('re0 tests: elsewhere\\n');
+    if (input.includes('pg_shdepend')) return end((fake.excess ?? []).map((line) => line + '\\n').join(''));
+    if (input.includes('select oid, datname')) {
+      const asked = fs.readFileSync(dir + '/calls.jsonl', 'utf8').split('select oid, datname').length - 1;
+      const created = /create database \\\\"(test_run_[0-9a-f]+)/.exec(fs.readFileSync(dir + '/calls.jsonl', 'utf8'))?.[1];
+      return end(asked === 1 ? (fake.before ?? '') : (fake.after ?? '').replace('RUN', created));
+    }
+    if (input.startsWith('select 1 from pg_database')) return end('1\\n');
+    if (input.includes('broken')) return end('', 3, 'column "broken" does not exist');
+    if (fake.dropFails && input.startsWith('drop database')) return end('', 1, 'no');
+    end('');
+  });
+}
+`,
+    );
+    chmodSync(join(dir, 'bin/docker'), 0o755);
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  function start(fake: Record<string, unknown> = {}, env: Record<string, string> = {}) {
+    writeFileSync(join(dir, 'fake.json'), JSON.stringify(fake));
+    writeFileSync(join(dir, 'calls.jsonl'), '');
+    const result = spawnSync('bash', [join(dir, 'scripts/test-integration.sh')], {
+      encoding: 'utf8',
+      env: { PATH: `${join(dir, 'bin')}:${process.env.PATH}`, TMPDIR: dir, NODE_ENV: 'test', ...(process.env.NODE_OPTIONS ? { NODE_OPTIONS: process.env.NODE_OPTIONS } : {}), ...env },
+    });
+    const calls = readFileSync(join(dir, 'calls.jsonl'), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as { args: string[]; input: string });
+    /* Whatever happens: no container is made or changed, `re0` is never connected to, and `postgres` and root do only their one step each. */
+    for (const call of calls) {
+      expect(['inspect', 'exec']).toContain(call.args[0]);
+      const at = call.args.indexOf('-d');
+      if (at >= 0) expect(call.args[at + 1]).not.toBe('re0');
+      if (call.args.includes('-U') && call.args[call.args.indexOf('-U') + 1] === 'postgres') {
+        expect(call.args.slice(-2)).toEqual(['-d', 'postgres']);
+        expect(call.input).toMatch(/^do \$\$ begin\n {2}create role re0_test login createdb nosuperuser nocreaterole noreplication nobypassrls/);
+      }
+    }
+    const dropped = calls.flatMap((call) => /^drop database "(.+)" with \(force\)$/.exec(call.input)?.[1] ?? []);
+    return { ...result, calls, dropped, run: /create database "(\w+)" template template0/.exec(calls.map((call) => call.input).join('\n'))?.[1] };
+  }
+
+  it('refuses the old variables before anything else', () => {
+    for (const name of ['PG_CONTAINER', 'PG_PORT', 'WS_PORT']) {
+      const result = start({}, { [name]: '' });
+      expect(result.status).toBe(2);
+      expect(result.stderr).toContain(`${name}: no longer used`);
+      expect(result.calls).toEqual([]);
+    }
+  });
+
+  it('asks for npm run db:up when a container is not running, and starts nothing', () => {
+    for (const stopped of ['re0-dev-pg', 're0-dev-wsproxy']) {
+      const result = start({ stopped });
+      expect(result.status).toBe(2);
+      expect(result.stderr).toContain(`${stopped} is not running. Start the local database with \`npm run db:up\``);
+      expect(result.calls.every((call) => call.args[0] === 'inspect')).toBe(true);
+    }
+  });
+
+  it('stops with 75 while another run is active, and changes nothing', () => {
+    const result = start({ busy: true });
+    expect(result.status).toBe(75);
+    expect(result.stderr).toContain('another test run is active (re0 tests: elsewhere)');
+    expect(result.run).toBeUndefined();
+    expect(result.calls.some((call) => call.args.includes('root') || /create|drop/.test(call.input))).toBe(false);
+  });
+
+  it('creates the role only when it cannot connect, and leaves one that still cannot alone', () => {
+    const creates = (calls: { input: string }[]) => calls.filter((call) => call.input.includes('create role')).length;
+    expect(creates(start({ busy: true }).calls)).toBe(0);
+    const made = start({ noRole: true, roleWorks: true, busy: true });
+    expect([made.status, creates(made.calls)]).toEqual([75, 1]);
+    const refused = start({ noRole: true });
+    expect([refused.status, creates(refused.calls)]).toEqual([2, 1]);
+    expect(refused.stderr).toContain('exists but cannot connect. It was not changed');
+  });
+
+  it('refuses a role with other rights, and a vector.control that says otherwise', () => {
+    const role = start({ excess: ['it belongs to the role postgres'] });
+    expect([role.status, role.run]).toEqual([2, undefined]);
+    expect(role.stderr).toContain('it belongs to the role postgres');
+    const control = start({ control: 'trusted = false\n' });
+    expect([control.status, control.run]).toEqual([2, undefined]);
+    for (const { calls } of [role, control]) expect(calls.some((call) => call.args.includes('root'))).toBe(false);
+  });
+
+  it('after a failed migration drops what is its own, names what is not, and fails', () => {
+    const before = '10\town_11111111\n';
+    const result = start({ before, after: `${before}20\tRUN\n21\town_22222222\n22\tdev_mine_0a1b2c3d\n23\tnotes\n` });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('migration 0001_broken.sql failed: column "broken" does not exist');
+    expect(result.run).toMatch(/^test_run_[0-9a-f]{8}$/);
+    expect(result.dropped).toEqual([result.run, 'own_22222222']);
+    expect(result.stderr).toContain('left alone, since nothing says this run made them: notes');
+    expect(existsSync(join(dir, 'node_modules'))).toBe(true);
+  });
+
+  it('says so when it cannot drop one', () => {
+    const result = start({ after: '20\tRUN\n', dropFails: true });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`could not drop ${result.run}: no`);
+  });
+});
+
+describe('scripts/smoke-real-model.sh', () => {
+  /* Read, never run. */
+  it('only prints and exits before anything else', () => {
+    const [shebang, message, exit] = readFileSync(join(ROOT, 'scripts/smoke-real-model.sh'), 'utf8').split('\n');
+    expect(shebang).toBe('#!/usr/bin/env bash');
+    expect(message).toMatch(/^echo "[^"$`\\]*disabled until it is reworked[^"$`\\]*" >&2$/);
+    expect(exit).toBe('exit 2');
+  });
+});

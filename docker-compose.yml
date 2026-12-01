@@ -9,10 +9,10 @@
 #   DATABASE_URL_UNPOOLED=postgres://postgres:pw@127.0.0.1:5432/re0
 #   DATABASE_WS_PROXY=127.0.0.1:5433/v2
 #
-# Postgres 18 matches production (Neon). The integration tests use their own
-# throwaway container on 5439/5440 (scripts/test-integration.sh) and never
-# touch this one. The project and volume names are fixed so every worktree
-# shares the same database.
+# Postgres 18 matches production (Neon). The integration tests
+# (scripts/test-integration.sh) run on this server too, in temporary
+# databases they drop, as a role with no rights in `re0`. The project and
+# volume names are fixed so every worktree shares the same server.
 name: re0-dev
 
 services:

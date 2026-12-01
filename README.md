@@ -114,7 +114,17 @@ npm run typecheck
 ./scripts/test-integration.sh
 ```
 
-The second runs the whole suite (unit and integration) against a disposable pgvector container; model calls go to a local fake endpoint, Blob is mocked, and Firecrawl, GitHub, websites and DNS are stubbed.
+The second runs the whole suite (unit and integration) on the local database server; start that first with `npm run db:up`. Model calls go to a local fake endpoint, Blob is mocked, and Firecrawl, GitHub, websites and DNS are stubbed.
+
+How `./scripts/test-integration.sh` uses the server (`scripts/test-database.mts`):
+
+- It makes, starts and removes no containers. Each run creates a temporary database, migrates it, runs the tests (arguments and exit status are vitest's) and drops it, along with any the tests left behind. It names any it cannot drop, or cannot tell are its own, and fails.
+- Everything runs as the role `re0_test`, which may create databases and has no rights in `re0`. The first run creates it. If the role has any other rights, the script stops and changes nothing.
+- The migrations install `vector`, so the first run also adds `trusted = true` to the extension's control file in `re0-dev-pg`. That lets `re0_test` install it in its own databases. The line is in the container, not the volume, so if the container is recreated, the next run adds it again.
+- One run at a time, from any checkout: the others stop with status 75. The lock is a Postgres advisory lock, which the server releases when the run ends, even after a crash. A crashed run's databases stay: later runs leave them alone, so drop them by hand. Names starting with `dev_` are for databases you make yourself as `re0_test`, and are never touched.
+- The tests get none of your environment apart from a few settings such as `PATH` and `NODE_OPTIONS`, and an empty `HOME`. `PG_CONTAINER`, `PG_PORT` and `WS_PORT` are no longer used, and the script stops if any is set.
+
+`./scripts/smoke-real-model.sh` (the tests on real models) is disabled until it is reworked to use this server.
 
 To walk the app through by hand without real models, run the same fake endpoint on a fixed port and point `LLM_BASE_URL` at it:
 
