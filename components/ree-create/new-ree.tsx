@@ -246,7 +246,7 @@ export function NewRee({ owner, initialDraft }: { owner: string; initialDraft: R
           </div>
         </form>
 
-        <aside className="rform-side">
+        <aside className="rform-side rnew-side">
           <Card>
             {/* Not a default cover: that is drawn from the Ree's id, and there is none yet. */}
             <div className="rform-cover rnew-blank">

@@ -244,7 +244,7 @@ export function NewReeSteps({ ree, step }: { ree: Ree; step: Step }) {
           </form>
         </div>
 
-        <aside className="rform-side" aria-label={s.overview}>
+        <aside className="rform-side rnew-side" aria-label={s.overview}>
           <Card>
             <div className="rform-cover">
               {coverSrc ? (

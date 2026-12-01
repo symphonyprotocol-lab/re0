@@ -26,6 +26,10 @@
 .rnew-sources li > svg { flex: none; width: 18px; height: 18px; color: var(--color-re-muted); }
 .rnew-sources li > div { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
 
+@media (max-width: 960px) {
+  /* The step comes first; 设置 has its summary there instead. */
+  .rform-side.rnew-side { order: 0; }
+}
 @media (max-width: 560px) {
   .rnew-steps li > * { flex-direction: column; justify-content: center; gap: 4px; padding: 8px 4px; font-size: 12.5px; text-align: center; }
 }
