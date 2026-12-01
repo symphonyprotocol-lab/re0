@@ -98,7 +98,12 @@ export async function githubConnectionFor(userId: string): Promise<{ login: stri
   return row ?? null;
 }
 
-/** The user's token, or null when not connected (or sealed under a key since rotated, which drops it). */
+/**
+ * The user's token, or null when not connected or when it cannot be opened
+ * (sealed under another key, or damaged). Production then drops the
+ * connection, whose key was rotated. Anywhere else the key may simply be
+ * another one, so the connection stays and opens again with the right key.
+ */
 export async function githubTokenFor(userId: string): Promise<string | null> {
   const [row] = await db()
     .select({ encryptedToken: schema.githubConnection.encryptedToken })
@@ -107,7 +112,7 @@ export async function githubTokenFor(userId: string): Promise<string | null> {
     .limit(1);
   if (!row) return null;
   const token = await openCredential(row.encryptedToken, 'github');
-  if (!token) await disconnectGithub(userId);
+  if (!token && process.env.NODE_ENV === 'production') await disconnectGithub(userId);
   return token;
 }
 
