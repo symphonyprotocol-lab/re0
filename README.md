@@ -43,9 +43,9 @@ Data in the local database that was encrypted with another `ADMIN_SECRET_KEY` ca
 - Saved model keys count as missing, so their calls fail. Firecrawl keys are skipped for a while.
 - Administrators' authenticator codes do not match. Do not use `/admin/login` then: too many tries lock the account for 15 minutes (nothing is reset).
 - Redeem codes cannot be shown or exported.
-- GitHub connections cannot be used. They stay as they are and work again with the right key, unless you disconnect or reconnect one yourself.
+- GitHub connections cannot be used. Each stays as it is unless you disconnect or reconnect it yourself.
 
-All of this is for `npm run dev`. A local production build (`npm run build` and `npm start`) behaves like production, where a GitHub connection that cannot be opened is dropped, and it does not load the guard. Never use it with the database you keep your data in.
+All of this is for `npm run dev`. A local production build (`npm run build` and `npm start`) behaves like production and does not load the guard. Never use it with the database you keep your data in.
 
 Data you save again is encrypted with this checkout's key. `AUTH_SECRET` is different too, so earlier sign-ins end.
 
