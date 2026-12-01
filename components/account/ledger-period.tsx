@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { RECENT_RANGES } from '@/lib/constants';
-import { periodDays, PERIODS, periodParams, recentRange, reportingDate, type PeriodFilter } from '@/lib/domain/statistics';
+import { periodDays, PERIODS, recentRange, reportingDate, type PeriodFilter } from '@/lib/domain/statistics';
 import { useI18n } from '@/i18n/client';
 import { fill } from '@/i18n/format';
 import { Button, Field, IconButton, Input, Note } from '@/components/ui/kit/parts';
@@ -28,14 +28,25 @@ export function LedgerPeriod({ filter, onChange }: { filter: PeriodFilter; onCha
         </div>
         <span className="ui-small">{p.timezone}</span>
       </div>
-      {/* A new period starts its fields again. */}
       {filter.period === 'custom' ? (
-        <CustomRange key={JSON.stringify(periodParams(filter))} filter={filter} onChange={onChange} />
+        <CustomRange filter={filter} onChange={onChange} />
       ) : (
-        filter.period !== 'all' && <OnePeriod key={JSON.stringify(periodParams(filter))} period={filter.period} date={filter.date} onChange={onChange} />
+        filter.period !== 'all' && <OnePeriod period={filter.period} date={filter.date} onChange={onChange} />
       )}
     </section>
   );
+}
+
+/**
+ * Runs `reset` when the filter itself changes -- by a button here, or by
+ * going back -- so typed days never outlive it. Not a `key`: the form stays,
+ * and so does the focus in it.
+ */
+function useResetWith(filter: string, reset: () => void) {
+  const [shown, setShown] = useState(filter);
+  if (shown === filter) return;
+  setShown(filter);
+  reset();
 }
 
 function OnePeriod({ period, date, onChange }: { period: 'day' | 'week' | 'month'; date: string; onChange: (filter: PeriodFilter) => void }) {
@@ -44,12 +55,21 @@ function OnePeriod({ period, date, onChange }: { period: 'day' | 'week' | 'month
   const words = t.account.ledger;
   const today = reportingDate();
   const [typed, setTyped] = useState(date);
+  useResetWith(`${period} ${date}`, () => setTyped(date));
+  const form = useRef<HTMLFormElement>(null);
+  const day = useRef<HTMLInputElement>(null);
+  /* The button just used may have nowhere further to go, or nothing left to apply: the day takes its focus before the browser drops it. */
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (active?.matches(':disabled') && form.current?.contains(active)) day.current?.focus();
+  });
   const days = periodDays({ period, date })!;
   const previous = stepPeriod(period, date, -1, today);
   const next = stepPeriod(period, date, 1, today);
   const target = typedDate(period, typed, today);
   return (
     <form
+      ref={form}
       className="acct-dates"
       onSubmit={(event) => {
         event.preventDefault();
@@ -57,7 +77,7 @@ function OnePeriod({ period, date, onChange }: { period: 'day' | 'week' | 'month
       }}
     >
       <IconButton icon="arrowLeft" flat label={words.previous} disabled={!previous} onClick={() => previous && onChange(previous)} />
-      <Input type="date" aria-label={p.pick[period]} max={today} required value={typed} onChange={(event) => setTyped(event.target.value)} />
+      <Input ref={day} type="date" aria-label={p.pick[period]} max={today} required value={typed} onChange={(event) => setTyped(event.target.value)} />
       <IconButton icon="arrow" flat label={words.next} disabled={!next} onClick={() => next && onChange(next)} />
       <Button type="submit" small disabled={!target || typed === date}>
         {words.apply}
@@ -78,6 +98,11 @@ function CustomRange({ filter, onChange }: { filter: PeriodFilter; onChange: (fi
   const [start, setStart] = useState(filter.start ?? '');
   const [end, setEnd] = useState(filter.end ?? '');
   const [invalid, setInvalid] = useState(false);
+  useResetWith(`${filter.start} ${filter.end}`, () => {
+    setStart(filter.start ?? '');
+    setEnd(filter.end ?? '');
+    setInvalid(false);
+  });
   return (
     <form
       className="acct-stack"
