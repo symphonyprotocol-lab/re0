@@ -50,6 +50,14 @@ export const zh = {
     copyFailed: '没能复制链接，请再试一次。',
     kind: '来源类型',
   },
+  settings: {
+    changes: '有 {n} 处没保存',
+    saved: '所有修改都已保存',
+    publishTitle: '发布状态',
+    publishHint: '发布用的是已保存的设置，和保存分开。',
+    saveFirst: '先保存，再发布。',
+    danger: '危险区',
+  },
   share: {
     unpublishedTitle: '发布后才能分享',
     unpublishedBody: '这个 Ree 还没有发布，分享页打不开。在设置里发布它，就能分享了。',
@@ -105,6 +113,14 @@ export const en: Shape<typeof zh> = {
     pager: 'List page {page} of {pages}',
     copyFailed: 'The link could not be copied. Please try again.',
     kind: 'Source type',
+  },
+  settings: {
+    changes: 'Unsaved changes: {n}',
+    saved: 'Everything is saved',
+    publishTitle: 'Publishing',
+    publishHint: 'Publishing uses the saved settings and is separate from saving them.',
+    saveFirst: 'Save before you publish.',
+    danger: 'Danger zone',
   },
   share: {
     unpublishedTitle: 'Publish it to share it',

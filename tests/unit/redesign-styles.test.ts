@@ -20,6 +20,7 @@ const NEW = [
   'components/home/wall.css',
   'components/knowledge/ree-knowledge.css',
   'components/my-rees/my-rees.css',
+  'components/ree-form/ree-form.css',
 ];
 
 /** Old names the frame talks about on purpose: the old page's column inside it, and the old small print it makes way for. */

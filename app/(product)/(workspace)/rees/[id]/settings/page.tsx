@@ -5,8 +5,9 @@ import { db } from '@/lib/infra/db';
 import { ownedRee, reeSourceCount } from '@/lib/services/rees';
 import { visitorAsksToday } from '@/lib/services/visitor-asks';
 import { serverMessages } from '@/i18n/server';
-import { ReeTopbar } from '@/components/rees/ree-topbar';
-import { ReeSettings } from '@/components/rees/ree-settings';
+import { ReeHeader } from '@/components/my-rees/ree-header';
+import { ReeSettings } from '@/components/ree-form/ree-settings';
+import { UI_ROOT } from '@/components/ui/kit/root';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await serverMessages();
@@ -19,6 +20,10 @@ export default async function ReeSettingsPage({ params }: { params: Promise<{ id
   if (!ree) notFound();
   const [sources, visitorAsks] = await Promise.all([reeSourceCount(ree.id), visitorAsksToday(ree.id)]);
   return (
-    <ReeSettings ree={JSON.parse(JSON.stringify(ree))} sources={sources} visitorAsksToday={visitorAsks} topbar={<ReeTopbar ree={ree} active="settings" />} />
+    <main className={`${UI_ROOT} ui-page`}>
+      <div className="ui-page-in">
+        <ReeSettings ree={JSON.parse(JSON.stringify(ree))} sources={sources} visitorAsksToday={visitorAsks} header={<ReeHeader ree={ree} active="settings" />} />
+      </div>
+    </main>
   );
 }

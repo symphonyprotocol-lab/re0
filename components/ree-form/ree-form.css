@@ -1,0 +1,77 @@
+/*
+ * A Ree's fields in 设置 (and 新建), and the settings page around them
+ * (components/ree-form), inside a `.ui` root. Values are the `--*-re-*`
+ * tokens (app/globals.css). Every class starts with `rform-`.
+ */
+
+.rform-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.rform-row > .ui-input { flex: 1 1 180px; width: auto; }
+.rform-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.rform-select.ui-select { display: flex; border: 2px solid var(--color-re-line); border-radius: 14px; box-shadow: none; }
+.rform-select.ui-select select { flex: 1; min-width: 0; }
+.rform-number.ui-input { max-width: 180px; }
+.rform-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rform-colors { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.rform-colors legend { margin-bottom: 6px; }
+.rform-colors label { position: relative; display: inline-flex; border-radius: 50%; cursor: pointer; }
+.rform-colors input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.rform-colors label:has(input:checked) { box-shadow: 0 0 0 2px var(--color-re-card), 0 0 0 4px var(--color-re-ink); }
+.rform-colors label:has(input:focus-visible) { outline: 3px solid var(--color-re-info); outline-offset: 5px; }
+
+.rform-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.rform-choice { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 12px 14px; border: 2px solid var(--color-re-line); border-radius: var(--radius-re-action); cursor: pointer; }
+.rform-choice input { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--color-re-coral-600); }
+.rform-choice > span { min-width: 0; }
+.rform-choice b { display: flex; align-items: center; gap: 6px; font-weight: 900; }
+.rform-choice svg { flex: none; width: 16px; height: 16px; }
+.rform-choice small { display: block; color: var(--color-re-muted); font-size: 12.5px; }
+.rform-choice:has(input:checked) { border-color: var(--color-re-coral-600); background: var(--color-re-coral-50); }
+.rform-choice:has(input:disabled) { opacity: 0.55; cursor: not-allowed; }
+
+.rform-cover { width: min(360px, 100%); overflow: hidden; border-radius: var(--radius-re-action); }
+.rform-cover > img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.rform-crop { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.rform-crop canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: var(--radius-re-icon); background: var(--color-re-bg); touch-action: none; }
+.rform-crop canvas.rform-movable { cursor: grab; }
+.rform-crop canvas.rform-movable:active { cursor: grabbing; }
+.rform-slider { display: flex; flex: 1 1 220px; align-items: center; gap: 10px; min-width: 0; min-height: 32px; font-size: 13px; font-weight: 800; }
+.rform-slider input { flex: 1; min-width: 0; accent-color: var(--color-re-coral-600); }
+.rform-avatar-crop { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 14px; border-radius: var(--radius-re-action); background: var(--color-re-bg); }
+.rform-avatar-crop canvas { width: 140px; height: 140px; border-radius: 50%; }
+.rform-avatar-crop > div { display: grid; flex: 1 1 220px; gap: 8px; min-width: 0; }
+
+.rform-product, .rform-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.rform-rows > * { justify-self: start; }
+.rform-rows ol { display: grid; gap: 10px; justify-self: stretch; }
+.rform-rows li { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.rform-rows li > div { display: grid; flex: 1; gap: 8px; min-width: 0; }
+
+/* ---- The settings page ------------------------------------------------ */
+
+.rform-page { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 16px; }
+.rform-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.ui-card.rform-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 18px; scroll-margin-top: 16px; }
+.rform-section > * { min-width: 0; }
+.rform-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.rform-between > div { flex: 1 1 240px; min-width: 0; }
+.rform-side { display: grid; gap: 12px; min-width: 0; }
+.rform-side .ui-card { display: grid; justify-items: start; gap: 8px; overflow-wrap: anywhere; }
+.rform-side .rform-cover { width: 100%; }
+/* Always in view at the bottom, as v45 has it: the form is long. */
+.rform-save { position: sticky; bottom: 0; z-index: 10; display: grid; gap: 8px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)); border-radius: var(--radius-re-stat) var(--radius-re-stat) 0 0; background: var(--color-re-card); box-shadow: var(--shadow-re-lg); }
+.rform-save > div { justify-content: flex-end; }
+.rform-save p { flex: 1; }
+
+@media (max-width: 960px) {
+  .rform-page { grid-template-columns: minmax(0, 1fr); }
+  .rform-side { order: -1; }
+  .rform-side .rform-cover { display: none; }
+}
+@media (max-width: 560px) {
+  .rform-two, .rform-choices { grid-template-columns: minmax(0, 1fr); }
+}
+@media (pointer: coarse) {
+  .rform-colors { gap: 14px; }
+  .rform-colors label { padding: 5px; }
+  .rform-slider { min-height: 44px; }
+}
