@@ -7,7 +7,6 @@ import type { Shape } from '@/i18n/format';
  * only there.
  */
 export const zh = {
-  rights: '© 2026 re0.',
   loading: '页面加载中…',
   login: {
     hello: '你好，新的知识伙伴',
@@ -43,13 +42,11 @@ export const zh = {
   checkout: {
     planName: 're0 Plan',
     packName: 're0 Pack',
-    paddleNote: '结账由 Paddle 托管，Paddle 作为经销商处理付款、税费与发票。re0 不接触你的银行卡信息。',
     balance: '去余额页',
   },
 };
 
 export const en: Shape<typeof zh> = {
-  rights: '© 2026 re0.',
   loading: 'Loading the page…',
   login: {
     hello: 'Hello, knowledge companion',
@@ -85,7 +82,6 @@ export const en: Shape<typeof zh> = {
   checkout: {
     planName: 're0 Plan',
     packName: 're0 Pack',
-    paddleNote: 'Checkout is hosted by Paddle, our merchant of record, which handles payment, tax, and invoices. re0 never sees your card details.',
     balance: 'Go to balance',
   },
 };
