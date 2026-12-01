@@ -2,6 +2,7 @@
 
 import { useOptimistic, useTransition } from 'react';
 import { useNavigationRouter as useRouter } from '@/components/shell/navigation-provider';
+import { useOneAtATime } from '@/components/content/one-at-a-time';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { buttonClass } from '@/components/ui/kit/parts';
@@ -35,6 +36,7 @@ export function FavoriteButton({ ree, favorite, returnTo, look = 'icon' }: {
   const router = useRouter();
   const [selected, setSelected] = useOptimistic(Boolean(favorite));
   const [pending, start] = useTransition();
+  const { run } = useOneAtATime();
   const loginHref = favoriteLoginHref(returnTo);
   const named = look === 'button';
   const className = named ? buttonClass('white', { small: true, className: 'fav-btn' }) : `ui-icon-btn is-flat fav-btn${look === 'cover' ? ' is-on-cover' : ''}`;
@@ -49,22 +51,24 @@ export function FavoriteButton({ ree, favorite, returnTo, look = 'icon' }: {
     );
   }
 
+  async function save(next: boolean) {
+    setSelected(next);
+    try {
+      const response = await fetch(`/api/rees/${ree.id}/favorite`, { method: next ? 'PUT' : 'DELETE' });
+      if (response.status === 401) return router.push(loginHref);
+      if (response.status === 404) return toast(f.unavailable);
+      if (!response.ok) return toast(f.failed);
+      toast(next ? f.added : f.removed);
+      router.refresh();
+    } catch {
+      toast(f.failed);
+    }
+  }
+
   function toggle() {
+    /* Still refreshing after the last one. */
     if (pending) return;
-    const next = !selected;
-    start(async () => {
-      setSelected(next);
-      try {
-        const response = await fetch(`/api/rees/${ree.id}/favorite`, { method: next ? 'PUT' : 'DELETE' });
-        if (response.status === 401) return router.push(loginHref);
-        if (response.status === 404) return toast(f.unavailable);
-        if (!response.ok) return toast(f.failed);
-        toast(next ? f.added : f.removed);
-        router.refresh();
-      } catch {
-        toast(f.failed);
-      }
-    });
+    void run(() => new Promise<void>((done) => start(() => save(!selected).finally(done))));
   }
 
   return (

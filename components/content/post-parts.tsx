@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import type { PostAuthor, PostQuote, PostView } from '@/lib/domain/post';
 import { channelHref, hashtagSegments } from '@/lib/domain/hashtags';
 import { Action, actionClass, Pending } from '@/components/content/bits';
+import { useOneAtATime } from '@/components/content/one-at-a-time';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { Badge, Note, ReeMarkAvatar } from '@/components/ui/kit/parts';
@@ -153,7 +154,7 @@ export function PostHelpful({ post, signedIn, loginHref = postLoginHref(post.id)
   const c = t.posts.card;
   const toast = useToast();
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useOneAtATime();
   const count = formatNumber(post.helpful, locale);
   const label = `${c.helpful} ${count}`;
   if (post.status !== 'published' || post.deleted) {
@@ -175,7 +176,6 @@ export function PostHelpful({ post, signedIn, loginHref = postLoginHref(post.id)
   async function toggle() {
     const before = { helpful: post.helpful, voted: post.voted };
     const on = !post.voted;
-    setBusy(true);
     onChange({ helpful: Math.max(0, post.helpful + (on ? 1 : -1)), voted: on });
     try {
       const response = await fetch(`/api/posts/${post.id}/helpful`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on }) });
@@ -187,12 +187,10 @@ export function PostHelpful({ post, signedIn, loginHref = postLoginHref(post.id)
     } catch {
       onChange(before);
       toast(t.common.errors.generic);
-    } finally {
-      setBusy(false);
     }
   }
   return (
-    <Action icon="thumbUp" pressed={post.voted} disabled={busy} onClick={() => void toggle()}>
+    <Action icon="thumbUp" pressed={post.voted} disabled={busy} onClick={() => void run(toggle)}>
       {label}
     </Action>
   );
@@ -208,7 +206,7 @@ export function PostSave({ post, signedIn, loginHref = postLoginHref(post.id), o
   const { t } = useI18n();
   const c = t.posts.card;
   const toast = useToast();
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useOneAtATime();
   if (post.visibility === 'private' || post.status !== 'published' || post.deleted) return null;
   if (!signedIn) {
     return (
@@ -218,19 +216,16 @@ export function PostSave({ post, signedIn, loginHref = postLoginHref(post.id), o
     );
   }
   async function toggle() {
-    setBusy(true);
     try {
       const response = await fetch(`/api/posts/${post.id}/save`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: !post.saved }) });
       if (!response.ok) throw new Error(String(response.status));
       onChange(!post.saved);
     } catch {
       toast(t.common.errors.generic);
-    } finally {
-      setBusy(false);
     }
   }
   /* The name stays 收藏 whether it is on or off: `aria-pressed` says which. */
-  return <Action icon="bookmark" pressed={post.saved} disabled={busy} title={post.saved ? c.unsave : c.save} label={c.save} onClick={() => void toggle()} />;
+  return <Action icon="bookmark" pressed={post.saved} disabled={busy} title={post.saved ? c.unsave : c.save} label={c.save} onClick={() => void run(toggle)} />;
 }
 
 /** Copies a link to a post, or to a place in it. */

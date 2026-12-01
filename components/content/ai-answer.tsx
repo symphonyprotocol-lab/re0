@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { AI_ANSWER_FEE, type AiAnswerView } from '@/lib/domain/post';
 import { AnswerText } from '@/components/content/answer-text';
 import { Action, ConfirmAction, Pending } from '@/components/content/bits';
+import { useOneAtATime } from '@/components/content/one-at-a-time';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon, type IconName } from '@/components/ui/icons';
 import { Badge, Button, Note } from '@/components/ui/kit/parts';
@@ -27,24 +28,20 @@ export function AiAnswerCard({ ai, onChange, onAskAi }: { ai: AiAnswerView; onCh
   const { t, locale } = useI18n();
   const a = t.posts.ai;
   const toast = useToast();
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useOneAtATime();
   const reportable = Boolean(ai.id) && !ai.mine && !ai.private && ai.review === 'passed';
   const review = !ai.private && ai.mine && (ai.review === 'pending' || ai.review === 'rejected') ? ai.review : null;
 
   async function report() {
-    setBusy(true);
     try {
       const response = await fetch(`/api/posts/ai-answers/${ai.id}/report`, { method: 'POST' });
       toast(response.ok ? t.posts.page.reported : t.common.errors.generic);
     } catch {
       toast(t.common.errors.generic);
-    } finally {
-      setBusy(false);
     }
   }
   async function vote(choice: 'helpful' | 'unhelpful') {
     const next = ai.vote === choice ? null : choice;
-    setBusy(true);
     try {
       const response = await fetch(`/api/posts/ai-answers/${ai.id}/vote`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ vote: next }) });
       if (!response.ok) throw new Error(String(response.status));
@@ -52,8 +49,6 @@ export function AiAnswerCard({ ai, onChange, onAskAi }: { ai: AiAnswerView; onCh
       onChange({ ...ai, vote: body.vote ?? null });
     } catch {
       toast(t.common.errors.generic);
-    } finally {
-      setBusy(false);
     }
   }
   return (
@@ -77,10 +72,10 @@ export function AiAnswerCard({ ai, onChange, onAskAi }: { ai: AiAnswerView; onCh
       <div className="ans-actions">
         {ai.mine && (
           <>
-            <Action icon="thumbUp" pressed={ai.vote === 'helpful'} disabled={busy} onClick={() => void vote('helpful')}>
+            <Action icon="thumbUp" pressed={ai.vote === 'helpful'} disabled={busy} onClick={() => void run(() => vote('helpful'))}>
               {a.helpful}
             </Action>
-            <Action icon="thumbDown" pressed={ai.vote === 'unhelpful'} disabled={busy} onClick={() => void vote('unhelpful')}>
+            <Action icon="thumbDown" pressed={ai.vote === 'unhelpful'} disabled={busy} onClick={() => void run(() => vote('unhelpful'))}>
               {a.unhelpful}
             </Action>
           </>
@@ -93,7 +88,7 @@ export function AiAnswerCard({ ai, onChange, onAskAi }: { ai: AiAnswerView; onCh
             {a.askMore}
           </Action>
         )}
-        {reportable && <ConfirmAction icon="info" label={t.posts.page.report} question={t.posts.page.reportConfirm} disabled={busy} onConfirm={() => void report()} />}
+        {reportable && <ConfirmAction icon="info" label={t.posts.page.report} question={t.posts.page.reportConfirm} disabled={busy} onConfirm={() => void run(report)} />}
         {ai.cost > 0 && <span className="ans-cost">{fill(a.cost, { n: formatNumber(ai.cost, locale) })}</span>}
       </div>
     </article>
@@ -120,11 +115,10 @@ export function AiRound({ ai, postId, followupId = null, note, onChange, onRefre
   const a = t.posts.ai;
   const toast = useToast();
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useOneAtATime();
   const fee = formatNumber(AI_ANSWER_FEE, locale);
 
   async function generate() {
-    setBusy(true);
     try {
       const response = await fetch(`/api/posts/${postId}/ai-answer`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ followupId }) });
       const body = (await response.json().catch(() => ({}))) as { error?: string; balance?: number; needed?: number };
@@ -139,8 +133,6 @@ export function AiRound({ ai, postId, followupId = null, note, onChange, onRefre
       throw new Error(String(response.status));
     } catch {
       toast(t.common.errors.generic);
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -153,7 +145,7 @@ export function AiRound({ ai, postId, followupId = null, note, onChange, onRefre
         {ai.retry && (
           <>
             {' '}
-            <Button small look="white" icon="sparkle" busy={busy} title={a.generateOnce} onClick={() => void generate()}>
+            <Button small look="white" icon="sparkle" busy={busy} title={a.generateOnce} onClick={() => void run(generate)}>
               {fill(a.generate, { fee })}
             </Button>
           </>
