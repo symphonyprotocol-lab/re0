@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AUDIO_MAX_SECONDS, KNOWLEDGE_URL_MAX, M4A_MAX_SECONDS, TEXT_SOURCE_LIMITS } from '@/lib/constants';
 import { holdFor, ADD_KNOWLEDGE_KINDS, audioFormat, audioProblem, validDocument, validText, type AddKnowledgeKind } from '@/lib/domain/knowledge';
 import { parseGithubRepo, parseWebUrl } from '@/lib/domain/sources';
+import { oneAtATime } from '@/lib/client/one-at-a-time';
 import { api, uploadToBlob } from '@/lib/client/upload';
 import { audioFileSeconds } from '@/lib/client/audio';
 import { useI18n } from '@/i18n/client';
@@ -73,6 +74,8 @@ export function AddKnowledgeModal({
   const [content, setContent] = useState('');
   const [error, setError] = useState<{ text: string; code?: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  /* Adding is charged: two presses in the same moment send one request. */
+  const [run] = useState(oneAtATime);
   /* The knowledge POST is on the wire: it cannot be taken back, so the dialog stays open until it answers. */
   const [registering, setRegistering] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
@@ -174,8 +177,7 @@ export function AddKnowledgeModal({
     setFile(problem ? null : picked);
   };
 
-  const submit = async () => {
-    if (busy) return;
+  const send = async () => {
     setError(null);
     let body: Record<string, unknown>;
     const controller = new AbortController();
@@ -254,7 +256,7 @@ export function AddKnowledgeModal({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          void submit();
+          void run(send);
         }}
       >
         {/* Fixed once something is being sent: what is on the wire would not match what is shown. */}
