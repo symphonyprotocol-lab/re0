@@ -2,8 +2,8 @@
 
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { useEffect, useRef, useState } from 'react';
-import { AUDIO_MAX_SECONDS, KNOWLEDGE_URL_MAX, M4A_MAX_SECONDS } from '@/lib/constants';
-import { holdFor, ADD_KNOWLEDGE_KINDS, audioFormat, audioProblem, validDocument, type AddKnowledgeKind } from '@/lib/domain/knowledge';
+import { AUDIO_MAX_SECONDS, KNOWLEDGE_URL_MAX, M4A_MAX_SECONDS, TEXT_SOURCE_LIMITS } from '@/lib/constants';
+import { holdFor, ADD_KNOWLEDGE_KINDS, audioFormat, audioProblem, validDocument, validText, type AddKnowledgeKind } from '@/lib/domain/knowledge';
 import { parseGithubRepo, parseWebUrl } from '@/lib/domain/sources';
 import { api, uploadToBlob } from '@/lib/client/upload';
 import { audioFileSeconds } from '@/lib/client/audio';
@@ -12,7 +12,8 @@ import { fill, formatBytes, formatNumber } from '@/i18n/format';
 import { Icon } from '@/components/ui/icons';
 import { Dialog } from '@/components/ui/kit/dialog';
 import { Segmented } from '@/components/ui/kit/choices';
-import { Button, Checkbox, Field, fieldNote, Input, Note } from '@/components/ui/kit/parts';
+import { Button, Checkbox, Field, fieldNote, Input, Note, Textarea } from '@/components/ui/kit/parts';
+import { pastedLengths } from '@/components/knowledge/pasted-text';
 import { GithubRepositoryPicker } from '@/components/knowledge/github-repository-picker';
 import { errorText, SOURCE_ICONS } from '@/components/knowledge/shared';
 
@@ -43,9 +44,9 @@ export function FixLink({ code }: { code: string | undefined }) {
 }
 
 /**
- * "给 Ree 一些知识。" -- the five source choices: documents and audio go
+ * "给 Ree 一些知识。" -- the six source choices: documents and audio go
  * straight to Blob and are then submitted, repositories, pages and websites
- * by URL. The estimate is the initial reservation; the real price is
+ * by URL, and pasted text as it is. The estimate is the initial reservation; the real price is
  * settled after processing. Opened inside a folder, the source lands there.
  */
 export function AddKnowledgeModal({
@@ -67,6 +68,8 @@ export function AddKnowledgeModal({
   const [file, setFile] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
   const [url, setUrl] = useState('');
+  const [title, setTitle] = useState('');
+  const [content, setContent] = useState('');
   const [error, setError] = useState<{ text: string; code?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   /* The knowledge POST is on the wire: it cannot be taken back, so the dialog stays open until it answers. */
@@ -127,6 +130,8 @@ export function AddKnowledgeModal({
     setFile(null);
     setConsent(false);
     setUrl('');
+    setTitle('');
+    setContent('');
     setError(null);
     setBusy(false);
     setRegistering(false);
@@ -199,7 +204,10 @@ export function AddKnowledgeModal({
       setBusy(true);
       body = { kind, url: url.trim() };
     } else {
-      return;
+      if (!validText(title, content)) return setError({ text: t.knowledge.errors.invalid_text });
+      submission.current = controller;
+      setBusy(true);
+      body = { kind, title, content };
     }
     if (signal.aborted) return;
     setRegistering(true);
@@ -218,6 +226,8 @@ export function AddKnowledgeModal({
   };
 
   const estimate = estimateFor(kind, { bytes: file?.size });
+  const lengths = pastedLengths(title, content);
+  const counter = (count: number, max: number) => fill(t.reeSetup.fields.counter, { count: formatNumber(count, locale), max: formatNumber(max, locale) });
 
   return (
     <Dialog
@@ -284,6 +294,18 @@ export function AddKnowledgeModal({
                   {m.consent}
                 </Checkbox>
               )}
+            </>
+          )}
+
+          {kind === 'text' && (
+            <>
+              {/* No `maxLength`: it would cut off what is pasted without a word. Too long, it is said here and nothing is sent. */}
+              <Field id="rkn-text-title" label={m.title_} error={lengths.titleOver ? counter(lengths.title, TEXT_SOURCE_LIMITS.title) : undefined} hint={counter(lengths.title, TEXT_SOURCE_LIMITS.title)}>
+                <Input id="rkn-text-title" autoComplete="off" required value={title} placeholder={m.titlePlaceholder} aria-invalid={lengths.titleOver} aria-describedby={fieldNote('rkn-text-title')} onChange={(event) => setTitle(event.target.value)} />
+              </Field>
+              <Field id="rkn-text-content" label={m.content} error={lengths.contentOver ? counter(lengths.content, TEXT_SOURCE_LIMITS.content) : undefined} hint={counter(lengths.content, TEXT_SOURCE_LIMITS.content)}>
+                <Textarea id="rkn-text-content" rows={8} required value={content} placeholder={m.contentPlaceholder} aria-invalid={lengths.contentOver} aria-describedby={fieldNote('rkn-text-content')} onChange={(event) => setContent(event.target.value)} />
+              </Field>
             </>
           )}
 
