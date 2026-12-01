@@ -6,7 +6,7 @@ import { currentUser } from '@/lib/http/session';
 import { invitePanel } from '@/lib/services/invites';
 import { activities } from '@/lib/services/task-rewards';
 import { serverMessages } from '@/i18n/server';
-import { Topbar } from '@/components/shell/topbar';
+import { AccountPage } from '@/components/account/parts';
 import { ActivitiesView } from '@/components/activities/activities-view';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -27,12 +27,11 @@ export default async function ActivitiesPage() {
   if (!data.state.visible) redirect('/rees');
   const panel = await invitePanel(user.id);
   return (
-    <>
-      <Topbar crumbs={[{ label: t.invites.activities.title }]} />
+    <AccountPage title={t.invites.activities.title} lede={t.invites.activities.lede} width="narrow">
       <ActivitiesView
         activities={data}
         invite={{ credits: panel.inviteCredits, link: inviteLink(appBaseUrl(), panel.code), copy: invitePanelCopy(panel), ownWithdrawable: panel.ownWithdrawable, ownCap: panel.ownCap }}
       />
-    </>
+    </AccountPage>
   );
 }

@@ -6,7 +6,8 @@ import { serverMessages } from '@/i18n/server';
 import { fill, formatDate, formatNumber } from '@/i18n/format';
 import { UserAvatar } from '@/components/ui/ree-avatar';
 import { InviteCopy } from '@/components/settings/invite-copy';
-import { I } from '@/components/settings/icon';
+import { Figures, Row, Section } from '@/components/account/parts';
+import { Field, Input, Note } from '@/components/ui/kit/parts';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 
 /**
@@ -25,25 +26,19 @@ export async function InviteTab({ panel, identityClosed }: { panel: InvitePanel;
   const copy = invitePanelCopy(panel);
   return (
     <>
-      <section className="card role-panel invite-panel">
-        <span className="role-eyebrow">{p.eyebrow}</span>
-        <h2>{p.title}</h2>
+      <Section title={t.account.invite.title}>
         <p>{panel.inviteCredits > 0 ? fill(p.lede, { n: n(panel.inviteCredits) }) : p.ledeOff}</p>
         {copy.withdrawableNote && (
           <p>
             {fill(p.withdrawableNote, { quota: n(panel.withdrawableQuota), cap: n(panel.ownCap) })}{' '}
-            <Link href="/settings?tab=balance" className="text-link">
+            <Link href="/settings?tab=balance#payouts" className="ui-link">
               {p.payoutLink}
             </Link>
           </p>
         )}
-        {copy.withdrawableNote && identityClosed && (
-          <p role="status" className="role-state-note">
-            {t.payouts.identity.closed.note}
-          </p>
-        )}
+        {copy.withdrawableNote && identityClosed && <Note>{t.payouts.identity.closed.note}</Note>}
         {copy.status && (
-          <p role="status" className="role-state-note">
+          <Note tone={copy.status === 'closed' ? 'warn' : 'info'} icon={copy.status === 'closed' ? 'pause' : 'gift'}>
             {copy.status === 'closed'
               ? p.closed
               : copy.status === 'gift_only'
@@ -51,64 +46,52 @@ export async function InviteTab({ panel, identityClosed }: { panel: InvitePanel;
                 : copy.status === 'site_quota_used'
                   ? p.quotaUsed
                   : fill(p.ownCapReached, { cap: n(panel.ownCap) })}
-          </p>
+          </Note>
         )}
-        {copy.progress && <p>{fill(p.ownProgress, { used: n(Math.min(panel.ownWithdrawable, panel.ownCap)), cap: n(panel.ownCap) })}</p>}
-        <div className="invite-fields">
-          <label>
-            {p.code}
-            <input readOnly value={panel.code} className="mono" aria-label={p.code} />
-          </label>
-          <label>
-            {p.link}
-            <input readOnly value={link} aria-label={p.link} />
-          </label>
+        <div className="acct-two">
+          <Field id="invite-code" label={p.code}>
+            <Input id="invite-code" readOnly value={panel.code} className="acct-mono" />
+          </Field>
+          <Field id="invite-link" label={p.link}>
+            <Input id="invite-link" readOnly value={link} />
+          </Field>
         </div>
-        <InviteCopy link={link} />
-      </section>
+        <div className="acct-acts">
+          <InviteCopy link={link} />
+        </div>
+        <Figures
+          items={[
+            { label: p.stats.invited, value: n(panel.total) },
+            { label: p.stats.withdrawable, value: n(panel.earnedWithdrawable) },
+            { label: p.stats.gift, value: n(panel.earnedGift) },
+          ]}
+        />
+        {copy.progress && <p className="ui-small">{fill(p.ownProgress, { used: n(Math.min(panel.ownWithdrawable, panel.ownCap)), cap: n(panel.ownCap) })}</p>}
+      </Section>
 
-      <section className="card role-panel">
-        <div className="invite-stats">
-          <div>
-            <small>{p.stats.invited}</small>
-            <strong className="mono">{n(panel.total)}</strong>
-          </div>
-          <div>
-            <small>{p.stats.withdrawable}</small>
-            <strong className="mono">{n(panel.earnedWithdrawable)}</strong>
-          </div>
-          <div>
-            <small>{p.stats.gift}</small>
-            <strong className="mono">{n(panel.earnedGift)}</strong>
-          </div>
-        </div>
-        <h2>{p.list}</h2>
+      <Section title={p.list}>
         {panel.invitees.length === 0 ? (
-          <p>{p.empty}</p>
+          <p className="acct-none">{p.empty}</p>
         ) : (
-          <div>
+          <>
             {panel.invitees.map((invitee, index) => (
-              <div key={index} className="role-requirement met invite-person">
-                <UserAvatar name={invitee.name} avatar={invitee.avatarBlob} className="size-8" />
-                <div>
-                  <strong>{invitee.name}</strong>
-                  <span>{fill(p.joined, { date: formatDate(invitee.createdAt, locale) })}</span>
-                </div>
-                <small className="mono">
+              <Row
+                key={index}
+                icon={<UserAvatar name={invitee.name} avatar={invitee.avatarBlob} className="size-full" />}
+                title={<strong>{invitee.name}</strong>}
+                note={<p>{fill(p.joined, { date: formatDate(invitee.createdAt, locale) })}</p>}
+              >
+                <span className={`acct-amount${invitee.rewardCredits > 0 ? ' is-in' : ''}`}>
                   {invitee.rewardCredits > 0
                     ? `+${n(invitee.rewardCredits)} · ${p.kinds[invitee.withdrawable ? 'withdrawable' : 'gift']}${invitee.giftReason ? ` (${p.giftReasons[invitee.giftReason]})` : ''}`
                     : p.noReward}
-                </small>
-              </div>
+                </span>
+              </Row>
             ))}
-            {panel.total > INVITEES_SHOWN && (
-              <p className="role-footnote">
-                <I name="info" /> {fill(p.more, { n: n(INVITEES_SHOWN) })}
-              </p>
-            )}
-          </div>
+            {panel.total > INVITEES_SHOWN && <p className="ui-small">{fill(p.more, { n: n(INVITEES_SHOWN) })}</p>}
+          </>
         )}
-      </section>
+      </Section>
     </>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useI18n } from '@/i18n/client';
 import { useToast } from '@/components/ui/toast';
-import { I } from '@/components/settings/icon';
+import { Button } from '@/components/ui/kit/parts';
 
 /** The invite tab's copy button: the link to the clipboard, or a toast saying to copy it by hand. */
 export function InviteCopy({ link }: { link: string }) {
@@ -16,9 +16,8 @@ export function InviteCopy({ link }: { link: string }) {
     );
   }
   return (
-    <button type="button" className="btn" onClick={copy}>
-      <I name="copy" />
+    <Button icon="copy" onClick={copy}>
       {p.copy}
-    </button>
+    </Button>
   );
 }

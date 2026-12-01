@@ -1,0 +1,46 @@
+import type { NoticeKind } from '@/db/schema';
+
+/** The notifications page's filter (v45). `all` has no list of its own: it also holds any kind added later. */
+export const NOTICE_GROUPS = ['all', 'posts', 'money', 'account'] as const;
+export type NoticeGroup = (typeof NOTICE_GROUPS)[number];
+
+/** Every kind is in exactly one group; a new kind does not compile until it is given one. */
+const GROUP_OF: Record<NoticeKind, Exclude<NoticeGroup, 'all'>> = {
+  post_answered: 'posts',
+  post_quoted: 'posts',
+  post_paid_requests: 'posts',
+  post_followup: 'posts',
+  followup_answered: 'posts',
+  post_ai_answer: 'posts',
+  chats_removal: 'posts',
+  credits_adjust: 'money',
+  payout: 'money',
+  visitor_ask_paused: 'money',
+  kyc: 'account',
+  role: 'account',
+  verification: 'account',
+  takedown: 'account',
+  restore: 'account',
+};
+
+/** `?type=`; anything else is all of them. */
+export function noticeGroup(value: unknown): NoticeGroup {
+  return (NOTICE_GROUPS as readonly unknown[]).includes(value) ? (value as NoticeGroup) : 'all';
+}
+
+export function kindsIn(group: Exclude<NoticeGroup, 'all'>): NoticeKind[] {
+  return (Object.keys(GROUP_OF) as NoticeKind[]).filter((kind) => GROUP_OF[kind] === group);
+}
+
+/** The group a stored kind is in; null for one this version does not know. */
+export function groupOf(kind: string): Exclude<NoticeGroup, 'all'> | null {
+  return Object.hasOwn(GROUP_OF, kind) ? GROUP_OF[kind as NoticeKind] : null;
+}
+
+/** The page's address: the first page of everything is plain `/notifications`. */
+export function noticesHref(group: NoticeGroup, page = 1): string {
+  const query = new URLSearchParams();
+  if (group !== 'all') query.set('type', group);
+  if (page > 1) query.set('page', String(page));
+  return query.size ? `/notifications?${query}` : '/notifications';
+}
