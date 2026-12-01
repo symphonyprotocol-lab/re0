@@ -51,6 +51,13 @@ export function NewReeSteps({ ree }: { ree: Ree }) {
   const [publishing, setPublishing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  /* Saving turns the button off, which takes the focus from it before the window opens: it goes back here when that closes. */
+  const publishButton = useRef<HTMLButtonElement>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current && !confirming && !leaving) publishButton.current?.focus();
+    asked.current = confirming;
+  }, [confirming, leaving]);
   const [error, setError] = useState<{ text: string; settings?: boolean } | null>(null);
   const [run] = useState(oneAtATime);
   const dirty = changedFields(form, base).length > 0 || coverEdit !== undefined;
@@ -235,6 +242,7 @@ export function NewReeSteps({ ree }: { ree: Ree }) {
                       {saving ? a.saving : a.finish}
                     </Button>
                     <Button
+                      ref={publishButton}
                       look="primary"
                       icon="globe"
                       disabled={locked || !form.isPublic}

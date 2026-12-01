@@ -65,7 +65,7 @@ export function KnowledgeStep({ reeId }: { reeId: string }) {
         <p className="ui-small">{a.knowledgeLede}</p>
       </div>
       <Note>{fill(a.costs, { days: TRASH_RETENTION_DAYS })}</Note>
-      <div className="rform-row">
+      <div className="rform-row rnew-tools">
         <Button look="dark" icon="plus" onClick={() => setAdding(true)}>
           {a.add}
         </Button>

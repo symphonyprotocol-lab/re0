@@ -33,3 +33,6 @@
 @media (max-width: 560px) {
   .rnew-steps li > * { flex-direction: column; justify-content: center; gap: 4px; padding: 8px 4px; font-size: 12.5px; text-align: center; }
 }
+@media (pointer: coarse) {
+  .rnew-head .ui-link, .rnew-sources .ui-link, .rnew-tools > .ui-link { min-height: 44px; }
+}
