@@ -9,8 +9,8 @@
  * Changing the legal text on purpose means changing that file too, in the
  * same commit, so the change shows there to be read.
  *
- * This knows nothing about the layout: it passes on the one before the
- * redesign as well.
+ * The text's tests know nothing about the layout: they pass on the one
+ * before the redesign as well.
  */
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
