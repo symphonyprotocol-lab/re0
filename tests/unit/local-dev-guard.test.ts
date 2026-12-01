@@ -74,6 +74,35 @@ describe('network', () => {
     `)).toEqual([...Array(9).fill('ENOOUTBOUND'), 'error']);
   });
 
+  it('reads ports and local socket paths exactly as Node does', async () => {
+    expect(await run(`
+      ${OUTCOME}
+      const net = require('net');
+      const sock = process.cwd() + '/s';
+      const server = net.createServer((s) => s.end()).listen(sock);
+      await new Promise((done) => server.on('listening', done));
+      const tcp = net.createServer((s) => s.end()).listen(0, '127.0.0.1');
+      await new Promise((done) => tcp.on('listening', done));
+      const hex = '0x' + tcp.address().port.toString(16);
+      return {
+        refused: [
+          await outcome(() => net.connect({ path: '', host: '192.0.2.1', port: 443 })),
+          await outcome(() => net.connect({ path: null, host: '192.0.2.1', port: 443 })),
+          ...(await Promise.all(['0x1bb', '443', ' 443 ', '4.43e2', '0b110111011'].map((port) => outcome(() => net.connect(port, '192.0.2.1'))))),
+          await outcome(() => new net.Socket().connect('0x1bb', '192.0.2.1')),
+          await outcome(() => new net.Socket().connect({ path: '', host: '192.0.2.1', port: '0x1bb' })),
+        ],
+        connected: [
+          await outcome(() => net.connect(sock)),
+          await outcome(() => net.connect({ path: sock })),
+          await outcome(() => new net.Socket().connect(sock)),
+          await outcome(() => net.connect(hex, '127.0.0.1')),
+          await outcome(() => net.connect(tcp.address().port)),
+        ],
+      };
+    `)).toEqual({ refused: Array(9).fill('ENOOUTBOUND'), connected: Array(5).fill('connected') });
+  });
+
   it('refuses names, name servers and datagrams', async () => {
     expect(await run(`
       const dns = require('dns'), dgram = require('dgram'), { promisify } = require('util');

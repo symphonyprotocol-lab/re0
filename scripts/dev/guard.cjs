@@ -113,13 +113,14 @@ if (!net.Socket.prototype[MARK]) {
 
   /* ---- Connections ---- */
 
-  /** Where a call to connect() goes: every form it takes, including the array net.connect passes on. */
-  const targetOf = (args) => {
-    const first = Array.isArray(args[0]) ? args[0][0] : args[0];
-    if (first && typeof first === 'object') return first.path != null ? null : { host: first.host || 'localhost', port: first.port, options: first };
-    if (typeof first === 'string' && !/^\d+$/.test(first)) return null; /* a local socket's path */
-    return { host: typeof args[1] === 'string' && args[1] ? args[1] : 'localhost', port: first };
-  };
+  /*
+   * Node's own reading of connect()'s arguments, so the two never differ: what
+   * is a port and what is a local socket's path. Without it, nothing starts.
+   */
+  const normalizeArgs = net._normalizeArgs;
+  const [NORMALIZED] = Object.getOwnPropertySymbols(normalizeArgs([]));
+  if (NORMALIZED === undefined) throw new Error('local development: this version of Node is not supported by the guard');
+  const normalize = (args) => (Array.isArray(args[0]) && args[0][NORMALIZED] ? args[0] : normalizeArgs(args));
 
   /** The caller's own lookup, then only addresses of this computer. Its errors are passed on as they are. */
   const localOnly = (own, target) =>
@@ -135,19 +136,21 @@ if (!net.Socket.prototype[MARK]) {
 
   const connect = net.Socket.prototype.connect;
   net.Socket.prototype.connect = function guardedConnect(...args) {
-    const target = targetOf(args);
-    if (target === null) return connect.apply(this, args);
+    const normalized = normalize(args);
+    /* One copy, read by the checks here and then by Node. */
+    const options = { ...normalized[0] };
+    normalized[0] = options;
+    /* As in Node: an empty path is not a path. */
+    if (options.path) return connect.call(this, normalized);
+    const target = { host: options.host || 'localhost', port: options.port };
     const name = clean(target.host);
     const isAllowed = Number(target.port) === 443 && allowed.has(name);
-    const own = target.options?.lookup;
+    const own = options.lookup;
     if (typeof own === 'function' && own !== lookup && own !== guardedLookup && net.isIP(name) === 0 && !isAllowed) {
-      const options = { ...target.options, lookup: localOnly(own, target) };
-      /* net.connect marks its array; only the options inside it are replaced. */
-      if (Array.isArray(args[0])) args[0][0] = options;
-      else args[0] = options;
-      return connect.apply(this, args);
+      options.lookup = localOnly(own, target);
+      return connect.call(this, normalized);
     }
-    if (isLocal(target.host) || isAllowed) return connect.apply(this, args);
+    if (isLocal(target.host) || isAllowed) return connect.call(this, normalized);
     log(`refused ${target.host}:${target.port}`);
     const error = Object.assign(refusal(`a connection to ${target.host}:${target.port}`), { syscall: 'connect' });
     this.connecting = true;

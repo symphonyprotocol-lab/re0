@@ -1,44 +1,116 @@
 /**
- * Reads what a local start needs to know about the database, through the
- * proxy the app uses, in a read-only transaction. Run as a program it prints
- * one line of JSON; environment.mjs starts it with the guard and the fixed
- * local address. It never changes anything.
+ * Reads what the local commands need to know about the database, through the
+ * proxy the app uses, in a read-only transaction that is rolled back. Run as
+ * a program (`database.mts state|sealed|unfinished`) it prints one line of
+ * JSON; environment.mjs starts it with the guard and the fixed address. It
+ * never changes anything, and never reads a value that is encrypted: it only
+ * counts them.
  */
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Client, neonConfig } from '@neondatabase/serverless';
-import { localMigrations, type AppliedMigration, type LocalMigration } from '../migration-journal.mjs';
+import { localMigrations, type LocalMigration } from '../migration-journal.mjs';
 
-export interface DatabaseState {
-  database: string;
-  owner: string;
-  /** This database on this running server; the same however it is reached. */
-  identity: string;
-  /** Migrations of this checkout that are not applied. */
+export interface AppliedRow {
+  hash: string;
+  /** Null when the row has none, which the migrator reads as 0. */
+  createdAt: number | null;
+}
+
+export interface MigrationPlan {
+  /** What drizzle's migrator would run, in order. */
+  run: LocalMigration[];
+  /** Of those, the ones whose text is already applied: they would run again. */
+  again: string[];
+  /** Not applied. */
   missing: string[];
-  /** Missing ones the migrator would skip, because a newer one is applied. */
+  /** Not applied, and the migrator would skip them: something newer is applied. */
   skipped: string[];
-  /** Applied migrations this checkout does not have. */
+  /** Applied at the same time with another text: edited since, or another migration. */
+  edited: string[];
+  /** The same text applied at another time. */
+  moved: string[];
+  /** Two of this checkout's migrations have the same text or time. */
+  repeated: string[];
+  /** Applied rows that match none of this checkout's migrations, repeated rows included. */
   unknown: number;
 }
 
 /**
- * A migration counts as applied by its text's hash or by its `when`: the
- * migrator itself compares only `when`, and never applies one again whose
- * text was edited later.
+ * The migrator runs every file whose `when` is later than the `created_at` of
+ * one row: `order by created_at desc limit 1`. It never looks at hashes, and
+ * Postgres puts null first, which it reads as 0 (drizzle-orm's
+ * `PgDialect.migrate`; a test compares this with the installed version).
  */
-export function compareMigrations(applied: readonly AppliedMigration[], local: readonly LocalMigration[]): Pick<DatabaseState, 'missing' | 'skipped' | 'unknown'> {
-  const matches = (a: AppliedMigration, l: LocalMigration) => a.hash === l.hash || a.createdAt === l.when;
-  const missing = local.filter((migration) => !applied.some((one) => matches(one, migration)));
-  const newest = Math.max(-Infinity, ...applied.map((one) => one.createdAt));
+export function newestApplied(applied: readonly AppliedRow[]): number | null {
+  if (applied.length === 0) return null;
+  return applied.some((row) => row.createdAt === null) ? 0 : Math.max(...applied.map((row) => row.createdAt!));
+}
+
+export function planMigrations(applied: readonly AppliedRow[], local: readonly LocalMigration[]): MigrationPlan {
+  const newest = newestApplied(applied);
+  const run = local.filter((migration) => newest === null || newest < migration.when);
+
+  /* Each row goes with at most one migration: the exact ones first. */
+  const rows = [...applied];
+  let open = [...local];
+  const pair = (same: (row: AppliedRow, migration: LocalMigration) => boolean): string[] => {
+    const found: string[] = [];
+    open = open.filter((migration) => {
+      const at = rows.findIndex((row) => same(row, migration));
+      if (at < 0) return true;
+      rows.splice(at, 1);
+      found.push(migration.tag);
+      return false;
+    });
+    return found;
+  };
+  pair((row, migration) => row.hash === migration.hash && row.createdAt === migration.when);
+  const moved = pair((row, migration) => row.hash === migration.hash);
+  const edited = pair((row, migration) => row.createdAt === migration.when);
+
+  const hashes = new Set(applied.map((row) => row.hash));
+  const running = new Set(run);
   return {
-    missing: missing.map((migration) => migration.tag),
-    skipped: missing.filter((migration) => migration.when <= newest).map((migration) => migration.tag),
-    unknown: applied.filter((one) => !local.some((migration) => matches(one, migration))).length,
+    run,
+    again: run.filter((migration) => hashes.has(migration.hash)).map((migration) => migration.tag),
+    missing: open.map((migration) => migration.tag),
+    skipped: open.filter((migration) => !running.has(migration)).map((migration) => migration.tag),
+    edited,
+    moved,
+    repeated: local.filter((one) => local.some((other) => other !== one && (other.hash === one.hash || other.when === one.when))).map((migration) => migration.tag),
+    unknown: rows.length,
   };
 }
 
-export async function readState(url: string, proxy: string, migrations: string): Promise<DatabaseState> {
+/** Which database answered, on which running server; the same however it is reached. */
+export interface Answered {
+  database: string;
+  owner: string;
+  identity: string;
+}
+
+export interface DatabaseState extends Answered {
+  applied: AppliedRow[];
+  plan: MigrationPlan;
+}
+
+/**
+ * Every column whose values are made with ADMIN_SECRET_KEY. A test compares
+ * this with the schema and with the code that uses the key.
+ */
+export const KEY_COLUMNS = [
+  ['model_config', 'api_key_cipher'],
+  ['firecrawl_key', 'api_key_cipher'],
+  ['administrator', 'totp_secret_cipher'],
+  ['github_connection', 'encrypted_token'],
+  ['redeem_code', 'code_sealed'],
+  ['redeem_redemption', 'ip_hash'],
+] as const;
+
+type Query = <Row>(text: string, values?: unknown[]) => Promise<Row[]>;
+
+async function reading<T>(url: string, proxy: string, read: (query: Query) => Promise<T>): Promise<T & Answered> {
   neonConfig.wsProxy = () => proxy;
   neonConfig.useSecureWebSocket = false;
   neonConfig.pipelineTLS = false;
@@ -49,40 +121,89 @@ export async function readState(url: string, proxy: string, migrations: string):
   const timeout = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => reject(Object.assign(new Error('timed out'), { code: 'timed out' })), 8_000);
   });
-  const read = async () => {
+  const work = async () => {
     await client.connect();
-    await client.query('begin transaction read only');
-    const { rows: [about] } = await client.query<{ database: string; owner: string; identity: string; journal: boolean }>(
+    await client.query('begin transaction isolation level repeatable read read only');
+    const query: Query = async <Row,>(text: string, values: unknown[] = []) => (await client.query(text, values)).rows as Row[];
+    const [answered] = await query<Answered>(
       `select current_database() as database, pg_get_userbyid(datdba) as owner,
-              oid::text || ' ' || extract(epoch from pg_postmaster_start_time())::text as identity,
-              to_regclass('drizzle.__drizzle_migrations') is not null as journal
+              oid::text || ' ' || extract(epoch from pg_postmaster_start_time())::text as identity
          from pg_database where datname = current_database()`,
     );
-    const applied = about!.journal
-      ? (await client.query<{ hash: string; created_at: string }>('select hash, created_at from drizzle.__drizzle_migrations')).rows
-      : [];
+    const result = await read(query);
     await client.query('rollback');
-    const { database, owner, identity } = about!;
-    return { database, owner, identity, ...compareMigrations(applied.map((row) => ({ hash: row.hash, createdAt: Number(row.created_at) })), localMigrations(migrations)) };
+    return { ...answered!, ...result };
   };
-  const reading = read();
+  const working = work();
   try {
-    return await Promise.race([reading, timeout]);
+    return await Promise.race([working, timeout]);
   } finally {
     clearTimeout(timer);
-    reading.catch(() => {});
+    working.catch(() => {});
     void client.end().catch(() => {});
   }
 }
 
+export function readState(url: string, proxy: string, migrations: string): Promise<DatabaseState> {
+  return reading(url, proxy, async (query) => {
+    const [journal] = await query<{ there: boolean }>("select to_regclass('drizzle.__drizzle_migrations') is not null as there");
+    const rows = journal!.there ? await query<{ hash: string; created_at: string | null }>('select hash, created_at from drizzle.__drizzle_migrations order by id') : [];
+    const applied = rows.map((row) => ({ hash: row.hash, createdAt: row.created_at === null ? null : Number(row.created_at) }));
+    return { applied, plan: planMigrations(applied, localMigrations(migrations)) };
+  });
+}
+
+/**
+ * How many values were made with a key: in the columns above, and in any
+ * other table (an archived one too) whose column name says it is sealed.
+ */
+export function countSealed(url: string, proxy: string): Promise<Answered & { sealed: number }> {
+  return reading(url, proxy, async (query) => {
+    const named = await query<{ schema: string; table: string; column: string }>(
+      `select n.nspname as schema, c.relname as "table", a.attname as "column"
+         from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace
+        where c.relkind in ('r', 'p') and a.attnum > 0 and not a.attisdropped
+          and n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg\\_%'
+          and (a.attname ~* '(cipher|encrypted|sealed)'
+               or (n.nspname = 'public' and (c.relname::text, a.attname::text) in (select * from unnest($1::text[], $2::text[]))))`,
+      [KEY_COLUMNS.map(([table]) => table), KEY_COLUMNS.map(([, column]) => column)],
+    );
+    for (const [table, column] of KEY_COLUMNS) {
+      if (!named.some((one) => one.schema === 'public' && one.table === table && one.column === column)) throw new Error('a column is missing');
+    }
+    const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
+    let sealed = 0;
+    for (const { schema, table, column } of named) {
+      const [row] = await query<{ count: string }>(`select count(*)::text as count from ${quote(schema)}.${quote(table)} where ${quote(column)} is not null and ${quote(column)}::text <> ''`);
+      sealed += Number(row!.count);
+    }
+    return { sealed };
+  });
+}
+
+/** How many sources opening a page could start again. */
+export function countUnfinished(url: string, proxy: string): Promise<Answered & { unfinished: number }> {
+  return reading(url, proxy, async (query) => {
+    const [row] = await query<{ count: string }>("select count(*)::text as count from public.knowledge where status in ('pending', 'processing')");
+    return { unfinished: Number(row!.count) };
+  });
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  let answer: DatabaseState | { error: string };
+  const url = process.env.DATABASE_URL!;
+  const proxy = process.env.DATABASE_WS_PROXY!;
+  const reads: Record<string, () => Promise<Answered>> = {
+    state: () => readState(url, proxy, join(process.cwd(), 'db', 'migrations')),
+    sealed: () => countSealed(url, proxy),
+    unfinished: () => countUnfinished(url, proxy),
+  };
+  let answer: Answered | { error: string };
   try {
-    answer = await readState(process.env.DATABASE_URL!, process.env.DATABASE_WS_PROXY!, join(process.cwd(), 'db', 'migrations'));
+    answer = await reads[process.argv[2] ?? '']!();
   } catch (error) {
     /* A code only: a driver's message can hold connection details. */
     const code = (error as { code?: unknown }).code;
-    answer = { error: typeof code === 'string' ? code : 'no connection' };
+    answer = { error: typeof code === 'string' ? code : 'no answer' };
   }
   process.stdout.write(JSON.stringify(answer), () => process.exit(0));
 }

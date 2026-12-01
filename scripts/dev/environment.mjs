@@ -1,6 +1,6 @@
 /*
  * What local commands run with: the fixed local database, the variables that
- * may come from the shell, the secrets of this checkout, and the guard.
+ * may come from the shell, and the guard.
  * Nothing here reads a `.env*` file.
  */
 import { spawn } from 'node:child_process';
@@ -14,6 +14,9 @@ export const SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(SCRIPTS, '../..');
 export const GUARD = path.join(SCRIPTS, 'guard.cjs');
 
+/* The account's own folder, whatever HOME says: every checkout must find the same files. */
+export const HOME = os.userInfo().homedir;
+
 /** What the npm commands always use. tests/fixtures/dev-launcher.mjs passes its own. */
 export const LOCAL = Object.freeze({
   database: 're0',
@@ -23,7 +26,11 @@ export const LOCAL = Object.freeze({
   user: 'postgres',
   port: 3000,
   loginPort: 3001,
-  backups: path.join(os.homedir(), '.re0-dev', 'backups'),
+  /* Shared by every checkout, as the database is. */
+  home: path.join(HOME, '.re0-dev'),
+  backups: path.join(HOME, '.re0-dev', 'backups'),
+  /* This checkout's own: the guard's log. */
+  checkout: path.join(ROOT, '.re0-dev'),
 });
 
 /** A problem with a clear message: printed without a stack. */
@@ -99,65 +106,25 @@ export function appEnv(target, secrets) {
   };
 }
 
-/* ---- This checkout's local files ---- */
-
 /** A folder only this user can use. */
 export function privateDir(dir) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const stat = fs.lstatSync(dir);
-  if (!stat.isDirectory() || stat.uid !== process.getuid()) throw new StopError(`Not started: ${dir} must be a folder that belongs to you.`);
+  if (!stat.isDirectory() || stat.uid !== process.getuid()) throw new StopError(`Stopped: ${dir} must be a folder that belongs to you.`);
   if (stat.mode & 0o077) fs.chmodSync(dir, 0o700);
   return dir;
 }
 
-const SECRETS = ['AUTH_SECRET', 'ADMIN_SECRET_KEY', 'E2E_LOGIN_SECRET'];
-
-/**
- * Made the first time, then kept: what is encrypted with ADMIN_SECRET_KEY
- * opens only with the same one. A file that cannot be used stops the start
- * instead of being replaced.
- */
-export function loadSecrets(dir) {
-  const file = path.join(privateDir(dir), 'secrets.json');
-  if (!fs.lstatSync(file, { throwIfNoEntry: false })) {
-    const made = Object.fromEntries(SECRETS.map((name) => [name, randomBytes(32).toString('hex')]));
-    /* Complete before it has its name; link() never replaces a file another start just made. */
-    const part = `${file}.${process.pid}.part`;
-    fs.writeFileSync(part, `${JSON.stringify(made, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
-    try {
-      fs.linkSync(part, file);
-    } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
-    } finally {
-      fs.unlinkSync(part);
-    }
-  }
-  const stat = fs.lstatSync(file);
-  if (!stat.isFile() || stat.uid !== process.getuid() || (stat.mode & 0o077) !== 0) {
-    throw new StopError(`Not started: ${file} must be a normal file that only you can read (chmod 600).`);
-  }
-  let saved;
-  try {
-    saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    /* Not the parser's own message: it quotes the file. */
-  }
-  if (!saved || SECRETS.some((name) => typeof saved[name] !== 'string' || !/^[0-9a-f]{64}$/.test(saved[name]))) {
-    throw new StopError(`Not started: ${file} is damaged. It was not changed, because data encrypted with its key would no longer open. Restore it, or move it away to make new secrets.`);
-  }
-  return Object.fromEntries(SECRETS.map((name) => [name, saved[name]]));
-}
-
 /* ---- Guarded helpers ---- */
 
-/** Runs a short program and collects what it prints. */
-export function collect(file, args, { env, input = 'ignore', cwd = ROOT, timeout = 60_000 } = {}) {
+/** Runs a short program and collects what it prints. Only `code: 0` is a success. */
+export function collect(file, args, { env, input = 'ignore', cwd = ROOT, timeout = 60_000, abort } = {}) {
   return new Promise((resolve) => {
-    const child = spawn(file, args, { cwd, env, stdio: [input, 'pipe', 'pipe'], timeout, killSignal: 'SIGKILL' });
+    const child = spawn(file, args, { cwd, env, stdio: [input, 'pipe', 'pipe'], timeout, killSignal: 'SIGKILL', detached: true, ...(abort ? { signal: abort } : {}) });
     let stdout = '';
     let stderr = '';
-    child.stdout.on('data', (data) => (stdout += data));
-    child.stderr.on('data', (data) => (stderr += data));
+    child.stdout?.on('data', (data) => (stdout += data));
+    child.stderr?.on('data', (data) => (stderr += data));
     child.on('error', (error) => resolve({ code: null, stdout, stderr: error.code ?? 'failed' }));
     child.on('close', (code) => resolve({ code, stdout, stderr }));
   });
@@ -174,27 +141,31 @@ export async function checkGuard(env) {
     const word = randomBytes(8).toString('hex');
     const result = await collect(process.execPath, [path.join(SCRIPTS, 'guard-check.cjs'), dir, word], { env });
     if (result.code !== 0 || result.stdout.trim() !== `guarded ${word}`) {
-      throw new StopError('Not started: the check that keeps this start local did not pass (scripts/dev/guard-check.cjs). Run `npm ci` and try again.');
+      throw new StopError('Stopped: the check that keeps this command local did not pass (scripts/dev/guard-check.cjs). Run `npm ci` and try again.');
     }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 
-/** The database as the app will reach it (read-only; scripts/dev/database.mts). */
-export async function readDatabase(target, env) {
-  const result = await collect(process.execPath, ['--import', 'tsx', path.join(SCRIPTS, 'database.mts')], { env: { ...env, ...databaseEnv(target) } });
-  let state;
+/**
+ * Asks the database through the proxy the app uses (read-only;
+ * scripts/dev/database.mts): `state`, `sealed` or `unfinished`. `stopped`
+ * starts the message when there is no answer.
+ */
+export async function queryDatabase(target, env, what, stopped) {
+  const result = await collect(process.execPath, ['--import', 'tsx', path.join(SCRIPTS, 'database.mts'), what], { env: { ...env, ...databaseEnv(target) } });
+  let answer;
   try {
-    state = JSON.parse(result.stdout);
+    answer = JSON.parse(result.stdout);
   } catch {
-    throw new StopError('Not started: the database check failed. Run `npm ci` and try again.');
+    throw new StopError(`${stopped}: the database check did not finish. Run \`npm ci\` and try again.`);
   }
-  if (state.error) {
-    throw new StopError(`Not started: the local database (re0-dev: Postgres on 127.0.0.1:5432 and its proxy on 127.0.0.1:5433) did not answer (${state.error}).\nStart it with:\n\n  npm run db:up`);
+  if (answer.error) {
+    throw new StopError(`${stopped}: the local database did not answer through its proxy on 127.0.0.1:5433 (${answer.error}).\nIf re0-dev is not running, start it with:\n\n  npm run db:up`);
   }
-  if (state.database !== target.database || (target.owner && state.owner !== target.owner)) {
-    throw new StopError('Not started: 127.0.0.1:5433 answered with a different database. Stop what uses that port and run `npm run db:up`.');
+  if (answer.database !== target.database || (target.owner && answer.owner !== target.owner)) {
+    throw new StopError(`${stopped}: the proxy on 127.0.0.1:5433 answered for a different database. Check what uses that port.`);
   }
-  return state;
+  return answer;
 }

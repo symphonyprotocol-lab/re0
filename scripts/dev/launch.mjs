@@ -1,14 +1,18 @@
 /*
  * `npm run dev`: checks, then Next and the test sign-in page, all limited to
  * this computer (guard.cjs). It never starts a container, runs a migration or
- * changes data, and it never reads a `.env*` file.
+ * changes data itself, and it never reads a `.env*` file.
  */
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { appEnv, checkGuard, guardedEnv, loadSecrets, privateDir, readDatabase, ROOT, SCRIPTS, StopError } from './environment.mjs';
+import { appEnv, checkGuard, guardedEnv, privateDir, ROOT, SCRIPTS, StopError } from './environment.mjs';
+import { loadSecrets, NEW_KEY } from './secrets.mjs';
+import { checkServer } from './server.mjs';
+import { TOOLS } from './tools.mjs';
+
+const UNFINISHED = '--allow-unfinished-sources';
+const STOPPED = 'Not started';
 
 const USAGE = `npm run dev [-- options]
 
@@ -16,176 +20,132 @@ Starts the site at http://localhost:3000 with the local database (re0-dev)
 and the test sign-in page at http://localhost:3001. Nothing outside this
 computer is contacted, except Google Fonts for the site's fonts.
 
+  ${NEW_KEY}           make a new key although there is none to open
+                            earlier encrypted data with (see the README)
+  ${UNFINISHED}
+                            start although sources are still being processed;
+                            make a backup first (see the README)
   -p, --port 3000           accepted, but the port cannot be changed
   -H, --hostname localhost  accepted, but the host cannot be changed
   --disable-source-maps     passed on to Next
   -h, --help                show this`;
 
-/** The options to pass on to Next. Anything that is not known to be safe is refused. */
+/** Anything that is not known to be safe is refused. */
 export function parseArgs(argv, port) {
-  const passed = [];
+  const options = { help: false, newKey: false, allowUnfinished: false, passed: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === '-h' || arg === '--help') return { help: true, passed: [] };
+    if (arg === '-h' || arg === '--help') return { ...options, help: true };
+    if (arg === NEW_KEY) {
+      options.newKey = true;
+      continue;
+    }
+    if (arg === UNFINISHED) {
+      options.allowUnfinished = true;
+      continue;
+    }
     if (arg === '--disable-source-maps') {
-      passed.push(arg);
+      options.passed.push(arg);
       continue;
     }
     const [, name, joined] = /^(-p|--port|-H|--hostname)(?:=(.*))?$/s.exec(arg) ?? [];
     if (name) {
       const value = joined ?? argv[(i += 1)];
       const fixed = name === '-p' || name === '--port' ? String(port) : 'localhost';
-      if (value !== fixed) throw new StopError(`Not started: ${name} can only be ${fixed}. The site is always at http://localhost:${port}.`, 2);
+      if (value !== fixed) throw new StopError(`${STOPPED}: ${name} can only be ${fixed}. The site is always at http://localhost:${port}.`, 2);
       continue;
     }
-    if (/^--turbo(pack)?$/.test(arg)) throw new StopError('Not started: Turbopack makes its own connections, which the network guard does not cover. Use `npm run dev` without it.', 2);
-    throw new StopError(`Not started: this option is not available. See \`npm run dev -- --help\`.`, 2);
+    if (/^--turbo(pack)?$/.test(arg)) throw new StopError(`${STOPPED}: Turbopack makes its own connections, which the network guard does not cover. Use \`npm run dev\` without it.`, 2);
+    throw new StopError(`${STOPPED}: this option is not available. See \`npm run dev -- --help\`.`, 2);
   }
-  return { help: false, passed };
+  return options;
 }
 
-/* ---- Ports ---- */
-
-const answers = (port, host) =>
-  new Promise((resolve) => {
-    const socket = net.connect({ port, host });
-    const done = (result) => {
-      socket.destroy();
-      resolve(result);
-    };
-    socket.setTimeout(1_000, () => done(true));
-    socket.on('connect', () => done(true));
-    socket.on('error', (error) => done(!['ECONNREFUSED', 'EADDRNOTAVAIL', 'EAFNOSUPPORT', 'ENETUNREACH', 'EHOSTUNREACH'].includes(error.code)));
-  });
-
-const taken = (port, host) =>
-  new Promise((resolve) => {
-    const server = net.createServer();
-    server.on('error', (error) => resolve(!['EADDRNOTAVAIL', 'EAFNOSUPPORT'].includes(error.code)));
-    server.listen({ port, host }, () => server.close(() => resolve(false)));
-  });
-
-/** Both: a server on all addresses lets another one take 127.0.0.1 on macOS. */
-export async function portBusy(port) {
-  for (const host of ['127.0.0.1', '::1']) {
-    if ((await answers(port, host)) || (await taken(port, host))) return true;
+function checkMigrations({ missing, skipped, again, edited, moved, unknown }) {
+  if (missing.length > 0 && (skipped.length > 0 || again.length > 0 || edited.length > 0 || unknown > 0)) {
+    throw new StopError(`${STOPPED}: the database does not have ${missing.join(', ')}, and its list of migrations does not fit this checkout. \`npm run db:migrate\` says what needs checking, without changing anything.`);
   }
-  return false;
-}
-
-/* ---- Running ---- */
-
-const STOP_MS = 5_000;
-const SIGNALS = { SIGINT: 0, SIGTERM: 143, SIGHUP: 129 };
-
-/** Signals a child's whole process group: Next starts processes of its own. */
-function signalGroup(child, signal) {
-  if (!child.pid) return false;
-  try {
-    process.kill(-child.pid, signal);
-    return true;
-  } catch (error) {
-    if (error.code === 'ESRCH') return false;
-    if (error.code === 'EPERM') return false; /* macOS: only processes that have ended are left. */
-    throw error;
+  if (missing.length > 0) {
+    throw new StopError(`${STOPPED}: the database does not have ${missing.length} of this checkout's migrations (next: ${missing[0]}). Back it up and apply them with:\n\n  npm run db:migrate`);
   }
+  if (unknown > 0) console.warn(`Note: the database has ${unknown} migration(s) that this checkout does not have.`);
+  if (edited.length + moved.length > 0) console.warn(`Note: applied with another text or time: ${[...edited, ...moved].join(', ')}.`);
 }
 
-/**
- * Runs all of them until one ends or a signal arrives, then stops every
- * process of each. Ctrl+C is the normal way to stop, so it exits with 0.
- */
-export function runTogether(commands) {
-  return new Promise((resolve) => {
-    const children = [];
-    let stopping = false;
-    const handlers = Object.entries(SIGNALS).map(([signal, code]) => [signal, () => stop(code)]);
-
-    const stop = async (code) => {
-      /* npm may send a signal the terminal sent already. */
-      if (stopping) return;
-      stopping = true;
-      for (const child of children) signalGroup(child, 'SIGTERM');
-      const end = Date.now() + STOP_MS;
-      while (Date.now() < end && children.some((child) => signalGroup(child, 0))) await new Promise((next) => setTimeout(next, 50));
-      for (const child of children) signalGroup(child, 'SIGKILL');
-      for (const [signal, handler] of handlers) process.off(signal, handler);
-      for (const child of children) if (child.connected) child.disconnect();
-      resolve(code);
-    };
-
-    for (const [signal, handler] of handlers) process.on(signal, handler);
-    for (const { name, args, env, cwd, ipc } of commands) {
-      const child = spawn(process.execPath, args, { cwd, env, detached: true, stdio: ['ignore', 'inherit', 'inherit', ...(ipc ? ['ipc'] : [])] });
-      children.push(child);
-      child.on('error', (error) => {
-        if (!stopping) console.error(`\n${name} could not start (${error.code}).`);
-        void stop(1);
-      });
-      child.on('exit', (code, signal) => {
-        /* Next also exits with 0 when its server fails, so ending by itself is always a failure. */
-        if (!stopping) console.error(`\n${name} stopped by itself (${signal ?? `exit code ${code}`}). Stopping everything.`);
-        void stop(code || 1);
-      });
-    }
-  });
-}
-
-export async function launch(target, argv) {
-  const root = ROOT;
-  const { help, passed } = parseArgs(argv, target.port);
+export async function launch(target, argv, tools = TOOLS) {
+  const { help, newKey, allowUnfinished, passed } = parseArgs(argv, target.port);
   if (help) {
     console.log(USAGE);
     return 0;
   }
-  if (process.platform === 'win32') throw new StopError('Not started: use macOS, Linux or WSL.');
+  if (process.platform === 'win32') throw new StopError(`${STOPPED}: use macOS, Linux or WSL.`);
 
   let next;
   try {
-    next = createRequire(path.join(root, 'package.json')).resolve('next/dist/bin/next');
+    next = createRequire(path.join(ROOT, 'package.json')).resolve('next/dist/bin/next');
   } catch {
-    throw new StopError('Not started: the dependencies are not installed. Run:\n\n  npm ci');
+    throw new StopError(`${STOPPED}: the dependencies are not installed. Run:\n\n  npm ci`);
   }
 
   for (const [port, what] of [[target.port, 'the site'], [target.loginPort, 'the sign-in page']]) {
-    if (await portBusy(port)) throw new StopError(`Not started: port ${port} (${what}) is in use, maybe by an earlier start. Stop that first. Nothing was stopped, and no other port is used.`);
+    if (await tools.portBusy(port)) throw new StopError(`${STOPPED}: port ${port} (${what}) is in use, maybe by an earlier start. Stop that first. Nothing was stopped, and no other port is used.`);
   }
 
-  const dir = privateDir(path.join(root, '.re0-dev'));
-  const log = path.join(dir, 'guard.log');
+  const log = path.join(privateDir(target.checkout), 'guard.log');
   fs.rmSync(log, { force: true });
   fs.writeFileSync(log, '', { mode: 0o600, flag: 'wx' });
-
+  const checks = guardedEnv({ log });
   await checkGuard(guardedEnv({ log, fonts: true }));
-  const state = await readDatabase(target, guardedEnv({ log }));
-  if (state.skipped.length > 0) {
-    throw new StopError(`Not started: the database does not have ${state.skipped.join(', ')}, and has a newer migration, so \`npm run db:migrate\` would skip them. Update this checkout; if that does not help, give the migration a later \`when\`.`);
-  }
-  if (state.missing.length > 0) {
-    throw new StopError(`Not started: the database does not have ${state.missing.length} of this checkout's migrations (next: ${state.missing[0]}). Back it up and apply them with:\n\n  npm run db:migrate`);
-  }
-  if (state.unknown > 0) console.warn(`Note: the database has ${state.unknown} newer or different migration(s) that this checkout does not have.`);
 
-  const secrets = loadSecrets(dir);
+  const state = await tools.query(target, checks, 'state', STOPPED);
+  await checkServer(target, state, tools, STOPPED);
+  checkMigrations(state.plan);
+  /** A count from the database and server that were just checked. */
+  const count = async (what) => {
+    const answer = await tools.query(target, checks, what, STOPPED);
+    if (answer.identity !== state.identity) throw Object.assign(new StopError(`${STOPPED}: another database answered through the proxy on 127.0.0.1:5433. Check what uses that port.`), { always: true });
+    if (!Number.isSafeInteger(answer[what]) || answer[what] < 0) throw new StopError(`${STOPPED}: the check did not answer with a number.`);
+    return answer[what];
+  };
+
+  let unfinished = null;
+  try {
+    unfinished = await count('unfinished');
+  } catch (error) {
+    if (error.always) throw error;
+  }
+  if (unfinished !== 0) {
+    const found = unfinished === null ? 'The check for unfinished sources did not finish' : 'The database has sources that are not finished';
+    const risk = 'Opening their knowledge list can start them again. Without AI they can fail, which deletes their saved progress and settles their credits.';
+    if (!allowUnfinished) {
+      throw new StopError(`${STOPPED}. ${found}. ${risk}\nNothing was changed. Make a backup of the database first. Then, to start anyway:\n\n  npm run dev -- ${UNFINISHED}`);
+    }
+    console.warn(`WARNING: ${found}. ${risk} If you have not made a backup of the database, press Ctrl+C now, before you open the site.`);
+  }
+
+  /* Last, so a start that stops for another reason has not made a key. */
+  const secrets = await loadSecrets(target, { newKey, countSealed: () => count('sealed') });
+  await checkServer(target, await tools.query(target, checks, 'state', STOPPED), tools, STOPPED);
+
   console.log(`
   Site:           http://localhost:${target.port}
   Test sign-in:   http://localhost:${target.loginPort}
   Database:       ${target.database} (re0-dev, on this computer)
-  Guard log:      ${path.relative(root, log)}
+  Guard log:      ${path.relative(ROOT, log)}
   Stop:           Ctrl+C
 `);
-  return runTogether([
+  return tools.runTogether([
     {
       name: 'Next',
       /* The same host as APP_BASE_URL: with 127.0.0.1, middleware rewrites would go to another origin. */
       args: [next, 'dev', '-H', 'localhost', '-p', String(target.port), ...passed],
-      cwd: root,
+      cwd: ROOT,
       env: guardedEnv({ log, fonts: true, ...appEnv(target, secrets) }),
     },
     {
       name: 'The sign-in page',
       args: [path.join(SCRIPTS, 'login.mjs')],
-      cwd: root,
+      cwd: ROOT,
       env: guardedEnv({ log, APP_BASE_URL: `http://localhost:${target.port}`, LOGIN_PORT: String(target.loginPort), E2E_LOGIN_SECRET: secrets.E2E_LOGIN_SECRET }),
       ipc: true,
     },
