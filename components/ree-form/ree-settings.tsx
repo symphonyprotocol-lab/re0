@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PublishButton } from '@/components/my-rees/publish-button';
 import { ReeSettingsPreview } from '@/components/my-rees/preview-button';
 import { ReeStateBadge } from '@/components/my-rees/state-badge';
@@ -18,7 +18,7 @@ import { Badge, Button, Card, Note } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
-import { dropSettingsDraft, keepSettingsDraft, keptSettingsDraft, reePreviewHref } from '@/lib/client/ree-preview';
+import { dropSettingsDraft, forgetReePreview, keepSettingsDraft, keptSettingsDraft, reePreviewHref } from '@/lib/client/ree-preview';
 import { useUnsavedChanges } from '@/lib/client/unsaved';
 import { api, uploadToBlob } from '@/lib/client/upload';
 import type { ReeCategory, ReeColor } from '@/lib/constants';
@@ -75,10 +75,9 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
   const more = t.myRees.settings;
   const router = useNavigationRouter();
   const toast = useToast();
-  const [kept] = useState(() => keptSettingsDraft<KeptSettings>(ree.id));
+  const [kept] = useState(() => keptSettingsDraft<KeptSettings>(ree));
   const [form, setForm] = useState<ReeFormState>(() => kept?.form ?? formOf(ree));
   const [coverEdit, setCoverEdit] = useState<CoverEdit>(kept?.coverEdit);
-  useEffect(() => dropSettingsDraft(ree.id), [ree.id]);
   /* What is saved, to tell edits apart: the server's copy, then each successful save's. */
   const [baseline, setBaseline] = useState<ReeFormState>(() => formOf(ree));
   const changes = changeCount(form, baseline) + (coverEdit === undefined ? 0 : 1);
@@ -97,10 +96,27 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
     if (pathname === ree.coverBlob) setCoverEdit(undefined);
   }, [coverEdit, ree.coverBlob]);
 
+  /*
+   * Back from 预览 the form has its edits again, so what was kept can go. The
+   * browser's forward opens the preview without pressing 预览: what is
+   * unsaved by then is kept as the form goes. Anywhere else, it is not.
+   */
+  const unsaved = useRef<KeptSettings | null>(null);
+  useEffect(() => {
+    unsaved.current = changes > 0 ? { form, coverEdit } : null;
+  });
+  const { id, ownerId } = ree;
+  useEffect(() => {
+    dropSettingsDraft({ id, ownerId });
+    return () => {
+      if (unsaved.current && window.location.pathname === `/rees/${id}/preview`) keepSettingsDraft<KeptSettings>({ id, ownerId }, unsaved.current);
+    };
+  }, [id, ownerId]);
+
   const update = (patch: Partial<ReeFormState>) => setForm((current) => ({ ...current, ...patch }));
 
   function preview() {
-    keepSettingsDraft<KeptSettings>(ree.id, { form, coverEdit });
+    keepSettingsDraft<KeptSettings>(ree, { form, coverEdit });
     router.push(
       reePreviewHref(
         ree,
@@ -154,6 +170,7 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
       const sent = { ...form, ...(visitorAskSettings ? { visitorAskSettings } : {}), ...(productSheet ? { productSheet } : {}) };
       setForm(sent);
       setBaseline(sent);
+      forgetReePreview(ree);
       toast(s.saved);
       router.refresh();
     } catch {
@@ -171,6 +188,8 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
       setConfirming(false);
       return setError(t.common.errors.generic);
     }
+    unsaved.current = null;
+    forgetReePreview(ree);
     toast(s.deleted);
     router.push('/rees');
     router.refresh();
@@ -178,7 +197,8 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
 
   return (
     <>
-      <ReeSettingsPreview.Provider value={preview}>{header}</ReeSettingsPreview.Provider>
+      {/* Not while saving: what it would keep is about to be saved. */}
+      <ReeSettingsPreview.Provider value={saving ? undefined : preview}>{header}</ReeSettingsPreview.Provider>
       <header>
         <h1 className="ui-h1">{s.title}</h1>
         <p className="ui-small">{s.lede}</p>
@@ -293,6 +313,7 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
                   setForm(baseline);
                   setCoverEdit(undefined);
                   setError('');
+                  forgetReePreview(ree);
                 }}
               >
                 {s.discard}
