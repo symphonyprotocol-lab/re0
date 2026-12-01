@@ -128,13 +128,6 @@
   justify-content: space-between;
   width: 100%;
 }
-.about-save[aria-pressed='true'] {
-  background: var(--color-re-coral-50);
-  color: var(--color-re-coral-600);
-}
-.about-save[aria-pressed='true'] svg {
-  fill: currentcolor;
-}
 .about-sources {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
