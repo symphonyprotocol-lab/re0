@@ -22,6 +22,20 @@ export function refusedBecause(t: Messages, error: string | undefined): VisitorA
   return error && Object.hasOwn(t.posts.visitorAsk.errors, error) ? (error as VisitorAskError) : 'generic';
 }
 
+export type VisitorAskSent = { outcome: 'sent' } | { outcome: 'refused'; error: VisitorAskError } | { outcome: 'failed' };
+
+/** Sends a question. `refused` is the server's answer; `failed` is not having one. */
+export async function sendVisitorAsk({ t, locale, slug, question, fingerprint, request }: { t: Messages; locale: Locale; slug: string; question: string; fingerprint: () => Promise<string>; request: typeof fetch }): Promise<VisitorAskSent> {
+  try {
+    const body = JSON.stringify(visitorAskBody(question, await fingerprint(), locale));
+    const response = await request(visitorAskUrl(slug), { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+    const reply = (await response.json().catch(() => ({}))) as { error?: string };
+    return response.ok ? { outcome: 'sent' } : { outcome: 'refused', error: refusedBecause(t, reply.error) };
+  } catch {
+    return { outcome: 'failed' };
+  }
+}
+
 /** Whether one of this browser's questions may still change, so the box looks again. */
 export function isWaiting(status: VisitorAskStatus | null): boolean {
   return status?.asked.some((entry) => entry.state === 'reviewing' || entry.state === 'answering') ?? false;

@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
-import { askDraftKey, keepAskDraft, readAskDraft } from '@/components/ask/drafts';
+import { askDraftKey } from '@/components/ask/drafts';
 import { useVisitorAsk } from '@/components/posts/use-visitor-ask';
+import { keepVisitorText, visitorText } from '@/components/share/visitor-draft';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { Badge, Button, buttonClass, Note, Textarea, type Tone } from '@/components/ui/kit/parts';
@@ -23,16 +24,14 @@ export function prefillVisitorAsk(slug: string, text: string): void {
  * 免登录提问 on the new share page, for a visitor of a Ree whose owner lets
  * visitors ask. Everything it does is use-visitor-ask.ts, and the rules are
  * the server's: a public post by 访客, reviewed first, answered by this Ree
- * alone, paid by the owner. The text is kept in this tab (drafts.ts).
+ * alone, paid by the owner. The box uses only public drafts
+ * (visitor-draft.ts).
  */
 export function VisitorAskBox({ slug, name, loginHref }: { slug: string; name: string; loginHref: string }) {
   const [text, setText] = useState('');
   const id = useId();
   const key = askDraftKey(slug);
-  useEffect(() => {
-    const kept = readAskDraft(key, null);
-    if (kept) setText(kept.text);
-  }, [key]);
+  useEffect(() => setText(visitorText(key)), [key]);
   useEffect(() => {
     const prefill = (event: Event) => {
       const detail = (event as CustomEvent<{ slug?: string; text?: string }>).detail;
@@ -40,7 +39,7 @@ export function VisitorAskBox({ slug, name, loginHref }: { slug: string; name: s
       if (detail?.slug !== slug || typeof detail.text !== 'string' || !field || field.disabled) return;
       const next = detail.text.slice(0, POST_QUESTION_MAX);
       setText(next);
-      keepAskDraft(key, null, { text: next, visibility: 'public' });
+      keepVisitorText(key, next);
       field.focus();
     };
     window.addEventListener(PREFILL_EVENT, prefill);
@@ -48,7 +47,7 @@ export function VisitorAskBox({ slug, name, loginHref }: { slug: string; name: s
   }, [slug, key, id]);
   const change = (value: string) => {
     setText(value);
-    keepAskDraft(key, null, { text: value, visibility: 'public' });
+    keepVisitorText(key, value);
   };
   const ask = useVisitorAsk({ slug, text, onSent: () => change('') });
   return (

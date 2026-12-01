@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isWaiting, refusedBecause, visitorAskBody, visitorAskUrl, visitorAskView, type VisitorAskError } from '@/components/posts/visitor-ask-flow';
+import { isWaiting, sendVisitorAsk, visitorAskUrl, visitorAskView, type VisitorAskError } from '@/components/posts/visitor-ask-flow';
 import { useI18n } from '@/i18n/client';
 import { browserFingerprint } from '@/lib/client/fingerprint';
 import { FINGERPRINT_HEADER, type VisitorAskStatus } from '@/lib/domain/visitor-ask';
@@ -64,23 +64,17 @@ export function useVisitorAsk({ slug, text, onSent }: { slug: string; text: stri
     }
     setSending(true);
     setError(null);
-    try {
-      const fingerprint = await browserFingerprint();
-      const response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(visitorAskBody(text, fingerprint, locale)) });
-      const body = (await response.json().catch(() => ({}))) as { id?: string; error?: string };
-      if (!response.ok) {
-        setError(refusedBecause(t, body.error));
-        await load();
-        return;
+    const sent = await sendVisitorAsk({ t, locale, slug, question: text, fingerprint: browserFingerprint, request: (...args) => fetch(...args) });
+    if (sent.outcome === 'failed') setError('generic');
+    else {
+      if (sent.outcome === 'refused') setError(sent.error);
+      else {
+        onSent();
+        pollUntil.current = Date.now() + POLL_FOR_MS;
       }
-      onSent();
-      pollUntil.current = Date.now() + POLL_FOR_MS;
       await load();
-    } catch {
-      setError('generic');
-    } finally {
-      setSending(false);
     }
+    setSending(false);
   };
 
   return { status, sending, send, clearError: () => setError(null), ...visitorAskView({ status, error, unloaded, sending }) };
