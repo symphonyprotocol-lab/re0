@@ -243,7 +243,7 @@ export const FollowupBox = forwardRef<FollowupBoxHandle, {
         aria-label={f.label}
         placeholder={aiOnly ? f.placeholderAi : isPrivate ? f.placeholderPrivate : f.placeholder}
         value={question}
-        rows={question ? 3 : 1}
+        rows={question ? 3 : 2}
         maxLength={POST_QUESTION_MAX + 50}
         readOnly={busy}
         aria-controls={picking ? `${id}-at` : undefined}
@@ -336,7 +336,6 @@ export const FollowupBox = forwardRef<FollowupBoxHandle, {
               input.current?.focus();
             }}
           >
-            <Icon name="at" className="" />
             {f.at}
           </button>
         )}

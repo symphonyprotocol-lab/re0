@@ -44,7 +44,7 @@ const base: PostView = {
   aiAnswer: answered, followupCount: 0, followups: [], followupCandidates: [], followupBlocked: null, followupAiOnly: false, deleted: false,
 };
 /* The follow-up box's way to pick a Ree. */
-const AT = `</svg>${zh.posts.followupComposer.at}</button>`;
+const AT = `>${zh.posts.followupComposer.at}</button>`;
 const now = Date.parse('2026-11-20T01:00:00Z');
 const page = (post: PostView) => renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t: zh, children: createElement(PostPageView, { initial: post, viewerId: 'me', now }) }));
 const card = (post: PostView) => renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t: zh, children: createElement(PostCard, { post, now, signedIn: true }) }));
