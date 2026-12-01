@@ -28,8 +28,8 @@ const NEW = [
   'components/site/pricing.css',
 ];
 
-/** Old names the frame talks about on purpose: the old page's column inside it, and the old small print it makes way for. */
-const SHARED = new Set(['app-main', 'xshell', 'xp-footer', 'site-frame', 'ui']);
+/** Old names the frame talks about on purpose: the old page's column inside it. */
+const SHARED = new Set(['app-main', 'xshell', 'site-frame', 'ui']);
 
 function stylesheets(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

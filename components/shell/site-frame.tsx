@@ -260,7 +260,7 @@ function VisitorMenu() {
   );
 }
 
-/** Every page's last line. The site's content pages still end with their own small print, which has these links and more (content-page.tsx), so this one steps aside there (site-frame.css). */
+/** Every page's last line. */
 function SiteFooter() {
   const { t } = useI18n();
   const nav = t.ui.nav;
