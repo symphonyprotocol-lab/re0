@@ -73,5 +73,5 @@
 @media (pointer: coarse) {
   .rform-colors { gap: 14px; }
   .rform-colors label { padding: 5px; }
-  .rform-slider { min-height: 44px; }
+  .rform-slider, .rform-side .ui-link, .rform-section > .ui-link { min-height: 44px; }
 }

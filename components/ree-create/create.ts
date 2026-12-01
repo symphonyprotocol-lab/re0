@@ -34,26 +34,6 @@ export function draftSaved(answer: Answer, draft: ReeDraft): boolean {
   return (Object.keys(draft) as (keyof ReeDraft)[]).every((key) => JSON.stringify(kept[key]) === JSON.stringify(draft[key]));
 }
 
-/**
- * One piece of work at a time, taken before anything is awaited, so a second
- * click finds it taken. `forGood`: after this result nothing may follow.
- */
-export function oneAtATime() {
-  let taken = false;
-  return async function run<T>(work: () => Promise<T>, forGood: (result: T) => boolean = () => false): Promise<T | 'busy'> {
-    if (taken) return 'busy';
-    taken = true;
-    try {
-      const result = await work();
-      taken = forGood(result);
-      return result;
-    } catch (error) {
-      taken = false;
-      throw error;
-    }
-  };
-}
-
 export interface CreateSteps {
   /** PUTs the whole draft. */
   save: (draft: ReeDraft) => Promise<Answer>;

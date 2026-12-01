@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AUDIO_MAX_SECONDS, KNOWLEDGE_URL_MAX, M4A_MAX_SECONDS, TEXT_SOURCE_LIMITS } from '@/lib/constants';
 import { holdFor, ADD_KNOWLEDGE_KINDS, audioFormat, audioProblem, validDocument, validText, type AddKnowledgeKind } from '@/lib/domain/knowledge';
 import { parseGithubRepo, parseWebUrl } from '@/lib/domain/sources';
+import { oneAtATime } from '@/lib/client/one-at-a-time';
 import { api, uploadToBlob } from '@/lib/client/upload';
 import { audioFileSeconds } from '@/lib/client/audio';
 import { useI18n } from '@/i18n/client';
@@ -86,13 +87,13 @@ export function AddKnowledgeModal({
   const [content, setContent] = useState('');
   const [error, setError] = useState<{ text: string; code?: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  /* Adding is charged: two presses in the same moment send one request. */
+  const [run] = useState(oneAtATime);
   /* The knowledge POST is on the wire: it cannot be taken back, so the dialog stays open until it answers. */
   const [registering, setRegistering] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   /* The last add may have worked. `recent`: what the Ree has now, newest first, once it has been read. */
   const [unsure, setUnsure] = useState<{ folder: string | null; recent: Recent[] | null; reading: boolean } | null>(null);
-  /* Taken before anything is awaited: a second press in the same moment finds it taken. */
-  const sending = useRef(false);
   /* The submission in flight: Cancel, Escape and reset abort it, so nothing is uploaded or registered after. */
   const submission = useRef<AbortController | null>(null);
   useEffect(() => () => submission.current?.abort(), []);
@@ -211,16 +212,6 @@ export function AddKnowledgeModal({
     setFile(problem ? null : picked);
   };
 
-  const submit = async () => {
-    if (sending.current) return;
-    sending.current = true;
-    try {
-      await send();
-    } finally {
-      sending.current = false;
-    }
-  };
-
   /* Into the folder it was first meant for. A file is uploaded again: two sources must not share one. */
   const send = async () => {
     const into = unsure ? unsure.folder : (folder?.id ?? null);
@@ -293,7 +284,7 @@ export function AddKnowledgeModal({
             {unsure ? t.common.actions.close : t.common.actions.cancel}
           </Button>
           {unsure ? (
-            <Button look="danger" busy={busy || unsure.reading} disabled={!unsure.recent} onClick={() => void submit()}>
+            <Button look="danger" busy={busy || unsure.reading} disabled={!unsure.recent} onClick={() => void run(send)}>
               {progress !== null ? fill(m.uploading, { percent: progress }) : u.again}
             </Button>
           ) : (
@@ -310,7 +301,7 @@ export function AddKnowledgeModal({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          if (!unsure) void submit();
+          if (!unsure) void run(send);
         }}
       >
         {/* Fixed once something is being sent: what is on the wire would not match what is shown. */}

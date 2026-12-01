@@ -4,9 +4,10 @@
  * is not known, even after a reload. These are the functions the page uses.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addOutcomeOf, attemptCreate, createRee, draftSaved, hiddenFieldFor, inOneTab, oneAtATime, outcomeOf, type Answer, type LockManagerLike } from '@/components/ree-create/create';
+import { addOutcomeOf, attemptCreate, createRee, draftSaved, hiddenFieldFor, inOneTab, outcomeOf, type Answer, type LockManagerLike } from '@/components/ree-create/create';
 import { clearMarker, forgetMarker, hasMarker, writeMarker } from '@/components/ree-create/marker';
 import { changedFields, MAIN_FIELDS, mainFormOf, mergeForSave, saveRee, stepOf, type SaveAnswer } from '@/components/ree-create/save';
+import { oneAtATime } from '@/lib/client/one-at-a-time';
 import { coerceDraft, newReeDraft } from '@/lib/domain/ree';
 import type { Ree } from '@/lib/services/rees';
 

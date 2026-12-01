@@ -44,6 +44,11 @@ export const zh = {
     loadFailed: '知识库没能加载',
     staleBody: '下面可能不是最新的内容。',
     previewFailed: '这份来源没能加载',
+    file: {
+      audioFailed: '录音现在放不了，文字稿不受影响。',
+      failed: '没能打开原文件',
+      failedBody: '其他内容不受影响，请稍后重试。',
+    },
     childFailed: { page: '没能打开这个页面', file: '没能打开这个文件' },
     childFailedBody: '其他内容不受影响，可以重试，或者换一个看。',
     pager: '目录第 {page} / {pages} 页',
@@ -122,6 +127,11 @@ export const en: Shape<typeof zh> = {
     loadFailed: 'Your knowledge could not be loaded',
     staleBody: 'What is shown below may be out of date.',
     previewFailed: 'This source could not be loaded',
+    file: {
+      audioFailed: 'The recording can’t be played right now. Its transcript is not affected.',
+      failed: 'The original file could not be opened',
+      failedBody: 'Everything else is still available. Please try again later.',
+    },
     childFailed: { page: 'This page could not be opened', file: 'This file could not be opened' },
     childFailedBody: 'The rest is still available. Try again, or pick another one.',
     pager: 'List page {page} of {pages}',

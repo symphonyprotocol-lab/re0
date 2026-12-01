@@ -72,7 +72,8 @@ a.ostat-figure:hover { transform: translateY(-1px); }
 @media (pointer: coarse) {
   .ostat-back, .ostat-answer summary { min-height: 44px; }
   .ostat-answer summary { padding-block: 12px; }
-  .ostat-table .ui-link { display: inline-block; padding-block: 8px; }
+  .ostat-chips .ui-chip { justify-content: center; min-width: 44px; }
+  .ostat-table .ui-link { display: inline-block; min-width: 44px; padding-block: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   a.ostat-figure:hover { transform: none; }

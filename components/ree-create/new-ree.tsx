@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { attemptCreate, draftSaved, hiddenFieldFor, oneAtATime, type Answer, type HiddenField, type LockManagerLike } from '@/components/ree-create/create';
+import { attemptCreate, draftSaved, hiddenFieldFor, type Answer, type HiddenField, type LockManagerLike } from '@/components/ree-create/create';
 import { CreateFrame } from '@/components/ree-create/frame';
 import { forgetMarker, hasMarker } from '@/components/ree-create/marker';
 import { CategoryField, DescriptionField, FeeField, NameField, PromptField, SamplesField, TagsField } from '@/components/ree-form/fields';
@@ -12,6 +12,7 @@ import { ConfirmDialog } from '@/components/ui/kit/dialog';
 import { Badge, Button, buttonClass, Card, Note } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
+import { oneAtATime } from '@/lib/client/one-at-a-time';
 import { useUnsavedChanges } from '@/lib/client/unsaved';
 import { api } from '@/lib/client/upload';
 import { newReeDraft, validateReeFields, type ReeDraft } from '@/lib/domain/ree';

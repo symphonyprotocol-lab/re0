@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { CreateFrame, type Step } from '@/components/ree-create/frame';
-import { outcomeOf, oneAtATime } from '@/components/ree-create/create';
+import { outcomeOf } from '@/components/ree-create/create';
 import { KnowledgeStep } from '@/components/ree-create/knowledge-step';
 import { changedFields, mainFormOf, saveRee, type MainForm, type SaveAnswer } from '@/components/ree-create/save';
 import { AvatarField } from '@/components/ree-form/avatar-field';
@@ -17,6 +17,7 @@ import { Badge, Button, buttonClass, Card, Note } from '@/components/ui/kit/part
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
+import { oneAtATime } from '@/lib/client/one-at-a-time';
 import { useUnsavedChanges } from '@/lib/client/unsaved';
 import { api, uploadToBlob } from '@/lib/client/upload';
 import type { Ree } from '@/lib/services/rees';

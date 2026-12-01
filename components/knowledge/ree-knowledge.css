@@ -171,7 +171,9 @@
   .rkn-filters .rkn-search { flex-basis: 100%; }
 }
 @media (pointer: coarse) {
-  .rkn-folder-button, .rkn-child, .rkn-name, .rkn-folder-new { min-height: 44px; }
+  .rkn-folder-button, .rkn-child, .rkn-name, .rkn-folder-new, .rkn-why .ui-link, .rkn-step .ui-link { min-height: 44px; }
+  /* Wider than its 20px column on both sides, which stays as it is. */
+  .rkn-row .rkn-pick { justify-content: center; width: 44px; margin-inline: -12px; }
 }
 
 /* ---- The last add may have worked (the add window) --------------------- */
