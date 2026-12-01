@@ -1,15 +1,16 @@
 /**
- * 价格 and the site's other pages in the shell (v6): the pricing table has
- * public posts' three rows with the numbers the code charges, the questions
- * include what posts cost, and every content page keeps the old site
- * footer's small print (Paddle as merchant of record, the legal pages).
+ * 价格 and the site's other pages: the pricing table has public posts'
+ * three rows with the numbers the code charges, the questions include what
+ * posts cost, what creators earn and payouts are the live rules, and every
+ * such page keeps the site's small print (Paddle as merchant of record, the
+ * legal pages, the console's sign-in).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n/client';
 import { messages } from '@/i18n';
-import { QUERY_BASE_FEE } from '@/lib/constants';
+import { EARNED_MATURITY_DAYS, QUERY_BASE_FEE, QUERY_FEE } from '@/lib/constants';
 import { POST_DAILY_LIMIT, POST_MAX_ANSWERS, POST_SUMMARY_FEE } from '@/lib/domain/post';
 import { defaultPrice } from '@/lib/domain/pricing';
 
@@ -44,9 +45,10 @@ vi.mock('@/lib/services/public-copy', async () => {
 vi.mock('@/lib/infra/db', () => ({ db: () => ({}) }));
 vi.mock('@/lib/services/billing', () => ({ hasActivePlan: async () => false }));
 
+const { VisitorShell } = await import('@/components/shell/visitor-shell');
 const { default: PricingPage } = await import('@/app/(product)/(site)/pricing/page');
 
-describe('价格 in the shell (v6)', () => {
+describe('价格', () => {
   it('lists public posts: publishing, each answer and the summary, at the prices the code charges', async () => {
     const t = messages('zh');
     const html = renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t, children: await PricingPage() }));
@@ -60,23 +62,40 @@ describe('价格 in the shell (v6)', () => {
     expect(html).toContain(`一个帖子最多 ${POST_MAX_ANSWERS * QUERY_BASE_FEE} credits`);
     expect(html).toContain(t.site.faq.q7.q);
     expect(html).not.toMatch(/\{post[A-Za-z]+\}/);
-    expect(html).toContain('xmain-grid is-wide');
+    expect(html).toMatch(/<main class="[^"]*\bui-page\b/);
+    expect(html.match(/<h1\b/g)).toHaveLength(1);
   });
 
-  it("keeps the cards' rows the same, the ribbon outside them, so the buttons line up (subgrid, content-page.css)", async () => {
+  it("keeps the cards' rows the same, the ribbon outside them, so the buttons line up (subgrid, pricing.css)", async () => {
     const t = messages('zh');
     const html = renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t, children: await PricingPage() }));
-    const cards = html.split('<article class="xp-tier').slice(1).map((card) => card.slice(0, card.indexOf('</article>')));
+    const cards = html.split('<article class="price-tier').slice(1).map((card) => card.slice(0, card.indexOf('</article>')));
     expect(cards).toHaveLength(3);
-    /* The price and its promotion are one row; the button and the locked reason another. */
-    for (const card of cards) expect(card).toMatch(/<div><p class="xp-price">[\s\S]*<\/div><p class="xp-credits">[\s\S]*<p class="xp-note">[^<]*<\/p><div class="xp-action">/);
-    expect(cards.filter((card) => card.includes('xp-ribbon'))).toHaveLength(1);
+    /* The name; the price and its promotion; the credits; the note; what is in it; the button and the locked reason. */
+    for (const card of cards) expect(card).toMatch(/<h2>[^<]*<\/h2><\/div><div><p class="price-amount">[\s\S]*<\/div><p class="price-grant">[\s\S]*<p class="pub-text">[^<]*<\/p><ul>[\s\S]*<\/ul><div class="price-action">/);
+    expect(cards.filter((card) => card.includes('price-ribbon'))).toHaveLength(1);
   });
 
-  it('keeps the old footer\'s small print: Paddle, the terms and the privacy policy', async () => {
+  it('states what creators earn and how payouts work with the numbers the code uses', async () => {
     const t = messages('zh');
     const html = renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t, children: await PricingPage() }));
+    expect(html).toContain(`每个回答的 ${QUERY_BASE_FEE} credits 基本费归 re0`);
+    expect(html).toContain(`每个回答 0–${QUERY_FEE.max.toLocaleString('en-US')} credits`);
+    expect(html).toContain(`满 ${EARNED_MATURITY_DAYS} 天后可以提现`);
+    /* Mocked above, so not a number written in the copy. */
+    expect(html).toContain('收入达到 500,000 credits（$50.00）可以申请');
+    /* Not live: nothing on the page offers it. */
+    expect(html).not.toMatch(/悬赏|视频|盲测|MCP/);
+  });
+
+  it('keeps the small print: Paddle and the console on the page, the terms and the privacy policy in the frame around it', async () => {
+    const t = messages('zh');
+    const page = await PricingPage();
+    const html = renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t, children: createElement(VisitorShell, null, page) }));
     expect(html).toContain(t.site.footer.paddle);
+    expect(html).toMatch(/href="(\/zh)?\/admin\/login"/);
+    /* The frame's footer steps aside for an old page's own small print; this page has none of that. */
+    expect(html).not.toContain('xp-footer');
     expect(html).toMatch(/href="(\/zh)?\/legal\/terms"/);
     expect(html).toMatch(/href="(\/zh)?\/legal\/privacy"/);
     expect(defaultPrice('plan').credits).toBeGreaterThan(0);

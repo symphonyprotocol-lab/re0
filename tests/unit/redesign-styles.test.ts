@@ -16,6 +16,7 @@ const NEW = [
   'components/ui/kit/kit.css',
   'components/shell/site-frame.css',
   'components/ask/ask-box.css',
+  'components/checkout/checkout.css',
   'components/home/home.css',
   'components/home/wall.css',
   'components/login/login.css',
@@ -23,6 +24,7 @@ const NEW = [
   'components/site/bare-top.css',
   'components/site/public-page.css',
   'components/site/legal-document.css',
+  'components/site/not-found-card.css',
   'components/site/pricing.css',
 ];
 
