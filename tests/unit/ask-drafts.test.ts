@@ -7,7 +7,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { askDraftKey, forgetAskDrafts, HOME_DRAFT, keepAskDraft, readAskDraft, typedOnHome, windowVisibility, type AskDraft, type AskOwner } from '@/components/ask/drafts';
+import { askDraftKey, forgetAskDrafts, hasPrivateDraft, HOME_DRAFT, keepAskDraft, readAskDraft, typedOnHome, windowVisibility, type AskDraft, type AskOwner } from '@/components/ask/drafts';
 import { homeSearchHref, homeSend, previewRequest } from '@/components/ask/flow';
 import { POST_QUESTION_MAX } from '@/lib/domain/post';
 import { isEnterKey } from '@/lib/client/ime';
@@ -25,6 +25,46 @@ beforeEach(() => {
   vi.stubGlobal('window', { sessionStorage });
 });
 afterEach(() => vi.unstubAllGlobals());
+
+describe('whether a draft is private', () => {
+  it('is told for anyone’s draft, with words or without, and changes nothing stored', () => {
+    for (const owner of [null, 'account-a', 'account-b']) {
+      for (const [kept, expected] of [[draft('x', 'private'), true], [draft('', 'private'), true], [draft('x', 'public'), false]] as const) {
+        store.clear();
+        keepAskDraft(REE, owner, kept);
+        const raw = store.get(REE);
+        expect(raw).toBeDefined();
+        expect(hasPrivateDraft(REE), `${owner} ${kept.visibility}`).toBe(expected);
+        expect(hasPrivateDraft(REE)).toBe(expected);
+        expect([...store]).toEqual([[REE, raw]]);
+      }
+    }
+  });
+
+  it('is no for no draft, one that cannot be read and an old one with no owner, which it leaves for reading to drop', () => {
+    expect(hasPrivateDraft(REE)).toBe(false);
+    expect(store.size).toBe(0);
+    for (const raw of ['{broken', 'null', '[]', '""', JSON.stringify({ visibility: 'private', owner: null }), JSON.stringify({ text: 'x', visibility: 'private' }), JSON.stringify({ text: 'x', visibility: 'private', owner: '' })]) {
+      store.set(REE, raw);
+      expect(hasPrivateDraft(REE), raw).toBe(false);
+      expect(store.get(REE), raw).toBe(raw);
+      expect(readAskDraft(REE, null), raw).toBeNull();
+      expect(store.has(REE), raw).toBe(false);
+    }
+  });
+
+  it('is no when storage is blocked, and about its own key only', () => {
+    keepAskDraft(HOME_DRAFT, null, draft('x', 'private'));
+    expect(hasPrivateDraft(REE)).toBe(false);
+    expect(hasPrivateDraft(HOME_DRAFT)).toBe(true);
+    vi.stubGlobal('window', {
+      get sessionStorage() {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    });
+    expect(hasPrivateDraft(HOME_DRAFT)).toBe(false);
+  });
+});
 
 describe('whose a draft is', () => {
   it('is put back for whoever typed it, as it was', () => {

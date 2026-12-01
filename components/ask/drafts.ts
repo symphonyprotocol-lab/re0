@@ -72,6 +72,16 @@ export function readAskDraft(key: string, viewer: AskOwner): AskDraft | null {
   }
 }
 
+/** Whether the draft under `key` is private, whoever's it is. It says nothing else about it, and changes nothing. */
+export function hasPrivateDraft(key: string): boolean {
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    return raw !== null && parse(raw)?.visibility === 'private';
+  } catch {
+    return false;
+  }
+}
+
 /** Nothing to keep. A Ree's box remembers 私密 with nothing typed, so that it outlives signing in; 首页's goes back to 公开 once it is empty. */
 function isEmpty(key: string, draft: AskDraft | null): boolean {
   return !draft || (!draft.text.trim() && (key === HOME_DRAFT || draft.visibility === 'public'));
