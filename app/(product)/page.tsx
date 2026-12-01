@@ -44,7 +44,7 @@ export default async function Page() {
 async function Below({ wall, viewerId }: { wall: WallItem[]; viewerId: string | undefined }) {
   const [{ t }, active, waiting, posts] = await Promise.all([
     serverMessages(),
-    explore(parseExploreQuery({}), { cursor: null, size: EXPLORE_BATCH_SIZES[0] }, { includeIntros: false }),
+    explore(parseExploreQuery({}), { cursor: null, size: EXPLORE_BATCH_SIZES[0] }),
     unansweredCount(),
     /* Nothing for the wall in this language: the newest posts, so the page always links some. */
     wall.length === 0 ? listFeed('latest', { viewerId, size: HOME_QAS }).then((feed) => feed.items) : [],

@@ -58,8 +58,11 @@ const invitations = { invites };
 const v5 = { posts };
 /* Site-wide traffic sits in its own spread too. */
 const siteTraffic = { traffic };
-/* The new design's frame, shared parts and homepage sit in their own spread too. */
-const redesign = { ui, home };
+/* The new design's texts sit in their own spread too: one page a line, in alphabetical order, so pages added at the same time merge easily. */
+const redesign = {
+  home,
+  ui,
+};
 const pages = { servicePricing, modelCalls, knowledgeCosts, pricingAdmin, common, login, dashboard, rees, reeSetup, knowledge, chat, settings, billing, site, legal, admin, firecrawl, rateLimits, discover, ...step5, ...step6, ...sharing, ...mcp, ...redeem, ...confirmations, ...invitations, ...v5, ...siteTraffic, ...redesign };
 
 type Pages = typeof pages;

@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
   const user = await currentUser();
   const allowed = await allowPreview({ ip: clientIp(request.headers), userId: user?.id ?? null });
   if (allowed !== 'ok') return fail(allowed, 429);
-  const result = await explore(parseExploreQuery({ q }), { cursor: null, size: EXPLORE_BATCH_SIZES[0] }, { includeIntros: false });
+  const result = await explore(parseExploreQuery({ q }), { cursor: null, size: EXPLORE_BATCH_SIZES[0] });
   const matches: HomeMatches = {
     total: result.total,
     items: result.items.slice(0, HOME_MATCHES).map((ree) => ({

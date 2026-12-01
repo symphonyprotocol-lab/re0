@@ -41,7 +41,7 @@ export async function PostsFeed({ view: { tab: asked, q }, user, t, locale }: { 
   const [feed, waiting, active, channels, own, rewards] = await Promise.all([
     channelsTab ? { items: [], next: null } : listFeed(tab, { viewerId: user?.id, q }),
     unansweredCount(),
-    explore(query, { cursor: null, size: EXPLORE_BATCH_SIZES[0] }, { includeIntros: false }),
+    explore(query, { cursor: null, size: EXPLORE_BATCH_SIZES[0] }),
     channelsTab ? listChannels({ q }) : null,
     user ? ownShareableRee(user.id) : null,
     user ? rewardSettings() : null,

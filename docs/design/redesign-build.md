@@ -41,7 +41,7 @@ import { UI_ROOT } from '@/components/ui/kit/root';
 - `.ui-page` 必须是页面最外层的元素（`.app-main` 的直接子元素）。框架看到它才会给整个宽度和新背景；没有它就当旧页面，放进 1008px 的白色列里。放在 `Suspense` 里没问题，外面不要再套 `div`。
 - `.ui-page-in` 是普通页面的内容列（最宽 1152px，含两侧边距）。
 - 新页面不用 `Topbar` 和 `FeedColumns`。最后一个用它们的页面换完后，删掉这两个组件、`shell.css` 和 `columns.css`。
-- 新页面也不要引入旧的 CSS 文件，包括间接引入：旧组件通常会带上自己的 CSS。
+- 新页面也不要引入旧的 CSS 文件，包括间接引入：旧组件通常会带上自己的 CSS。`DefaultCover` 是例外，新旧页面都能用。
 
 ### 样式变量
 
@@ -67,7 +67,21 @@ import { UI_ROOT } from '@/components/ui/kit/root';
 | 翻页和状态 | `Pagination`、`Loading`、`SkeletonCard`、`StateCard`（空状态和加载失败，`actions` 里一定要给下一步） |
 | Ree 和问答 | `ReeMarkAvatar`、`QuestionBubble`、`AnswerBubble`、`Citation`。长回答或者有标题、列表的，用文章排版 |
 
-Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：主人选过颜色就用选的，没选过就按 id 固定取一个，所以要把 `ree.color` 传给头像。默认封面（`components/rees/default-cover.tsx`，由视频下线的 PR 加入）现在用的是另一套颜色和取字规则，已定：封面也改用 `ree-mark.ts`，等 #289 和 #291 都合并后单独改。
+Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：主人选过颜色就用选的，没选过就按 id 固定取一个，所以要把 `ree.color` 传给头像。
+
+### Ree 封面
+
+有上传的封面就用图片，没有就用 `components/rees/default-cover.tsx` 的 `DefaultCover`，新旧页面都用它，不要另做一个：
+
+```tsx
+{cover ? <img src={cover} alt="" /> : <DefaultCover name={ree.name} color={ree.color} />}
+```
+
+- 服务端和客户端组件都能用，样式会自己引入。它是新旧页面共用的样式，不用写进测试的 `NEW`；新的 CSS 里也不要用 `default-cover` 这个类名。
+- 默认是 16:9，占满外层宽度，所以外层要有宽度；放在 flex 里时尤其要注意。别的形状用 `className` 设置，例如 Ree 页的 16:7。圆角放在外层，并加上 `overflow: hidden`。
+- 封面只是装饰时不传 `alt`，读屏软件会跳过它。旁边没有 Ree 的名字时，把名字传给 `alt`。
+- 封面现在用自己的颜色和取字规则，可能和头像不一样。已定要统一成 `ree-mark.ts`，但会单独改。**换页面时不要改 `default-cover.tsx`，也不要在页面里改它的颜色或文字。**
+- 视频介绍已经下线，新页面不要再放视频、海报或相关入口。旧视频和账目的收尾工作（`lib/services/video.ts`、`abandon-exports` 定时任务、四张视频表、已有文件和旧链接）不归换页面的会话管，不要改。
 
 ### 加载速度和布局跳动
 
@@ -155,10 +169,55 @@ Next 换页后不会卸载上一页的 CSS，所以两边都不能影响对方�
 - [ ] 浏览器实际下载的 JS、CSS 和字体，以及 FCP、LCP、CLS，都和改之前比较（两次用同样的方式构建）
 - [ ] `npm run typecheck`、`./scripts/test-integration.sh`、`npm run build` 都通过
 
-## 需要先商量的文件
+## 几个会话同时换页面时，谁能改什么
 
-- 会影响所有页面：`app/layout.tsx`、`app/(product)/layout.tsx`、`app/globals.css`、`components/shell/**`、`components/ui/**`（包括 `kit/`）、`components/ask/**`、`middleware.ts`
-- 只加自己的一行，其他不动：`i18n/index.ts`、`tests/unit/redesign-styles.test.ts` 的 `NEW`、`tests/fixtures/next-font.ts`
-- 视频下线由另一个 PR 处理：视频相关的代码、默认封面、Ree 卡片、CSP、依赖和定时任务
+### 1. 各组自己的文件：直接改
+
+| 组 | 页面 | 可以改的旧文件 |
+| --- | --- | --- |
+| 发现 | `app/(product)/(discover)/**`（Explore、Ree 页、帖子、频道）、`posts-feed` | `components/discover`、`components/posts` 里只有这组在用的文件 |
+| 我的 Ree | `app/(product)/(workspace)/rees/**`、`workspace/**` | `components/knowledge`、`components/rees`、`components/statistics/owner` 里只有这组在用的文件 |
+| 账户 | `(workspace)` 里的 `settings`、`notifications`、`me`、`saved`、`activities` | `components/settings`、`billing`、`payouts`、`activities`、`statistics` 里只有这组在用的文件 |
+| 公开页面 | `app/(product)/(site)/**`、`app/login`、`app/s/**`、`app/not-found.tsx` | `components/site`、`components/share` 里只有这组在用的文件 |
+
+- 新组件、新样式和新文案都放进自己的新文件：`components/<页面>/`、一个 CSS 文件、一个 `i18n/pages/<页面>.ts`。CSS 类名用自己的前缀。
+- 不要只看目录名判断归谁，改之前先搜一遍谁在引用。第 3 部分列出的文件虽然在这些目录里，但有几组在用。
+- 服务、接口和 `lib/**`：只能加自己页面要读的内容。已有的函数、规则、权限、价格和限额，改之前要先问。
+
+### 2. 只加自己的内容：不用问，其他内容不要动
+
+| 文件 | 加什么 |
+| --- | --- |
+| `i18n/index.ts` | 一行 `import`；在 `redesign` 里按字母顺序加一行 |
+| `tests/unit/redesign-styles.test.ts` | 在 `NEW` 里加一行自己的 CSS 文件 |
+| `tests/fixtures/next-font.ts` | 用到新字体时，加一行 |
+| 本指南的「进度」表 | 加自己页面的行；如果页面现在和别的写在一行，就从那一行拆出来 |
+
+合并时如果这些地方有冲突，两边加的都保留。不要调整已有内容的顺序或格式。
+
+### 3. 先问再改：一次只能有一个会话改
+
+先告诉分配任务的会话要改什么、为什么改，等它同意再动手。改动单独提交；如果其他会话需要，就尽快合并。
+
+- **影响所有页面：** `app/layout.tsx`、`app/(product)/layout.tsx`、`app/(product)/(workspace)/layout.tsx`、`app/globals.css`、`components/shell/**`、`components/ui/**`（包括 `kit/`）、`components/ask/**`、`lib/client/ime.ts`、`middleware.ts`、`i18n/paths.ts`、`lib/seo.ts`
+- **首页和气泡墙：** `app/(product)/page.tsx`、`components/home/**`、`lib/services/home.ts`、`lib/domain/home.ts`、`lib/home-metadata.ts`
+- **配置：** `package.json`、锁文件、`next.config.mjs`、`vercel.json`、`vitest.config.mts`、`db/**`、`lib/http/csp.ts`、定时任务和后台
+- **几组都在用的旧组件和样式：** 不要直接在里面换样式，也不要删，否则会影响还没换的页面。主要有：
+  - **帖子和回答：** `components/posts/` 的 `post-card`、`post-feed`、`posts.css`、`answer-parts`（组件和 CSS）、`ai-answer`、`markdown`、`hashtags`、`pending`、`post-images`、`composer`、`ree-ask`、`ree-picker`、`ree-posts`、`visitor-ask`
+  - **Ree：** `components/discover/` 的 `ree-card`、`ree-card-metrics`、`ree-cover-card.css`、`feed-ree`、`feed.css`、`explore.css`、`explore-pages`、`ree-detail`、`ree-detail-view`、`ree-comments`、`author-profile`、`public-list`、`public-visit`、`role-badge`；`components/rees/` 的 `default-cover`（组件和 CSS）、`ree-card-cover`、`ree-identity-cover`（组件和 CSS）、`ree-favorite-button`、`avatar-editor`、`proto-icon`、`owned-rees.css`、`ree-pages.css`
+  - **其他：** `share/share-button`、`site/site-nav`、`site/json-ld`、`site/product-price`、`site/site.css`、`knowledge/kind-icons`、`statistics/shared`（后台也在用）
+
+### 几组都要用的新组件
+
+| 新组件 | 谁来做 | 谁会用 |
+| --- | --- | --- |
+| Ree 卡片、帖子卡片、回答文章和出处面板 | 发现 | 我的 Ree（试问、访客预览）、账户（我的帖子、收藏）、公开页面（分享页） |
+| Ree 管理头（知识库、设置、统计、试问） | 我的 Ree | 我的 Ree 的各个页面 |
+
+- **先合并共用组件，再做要用它的页面。** 共用组件单独一个 PR，先合进 `rebuild`。需要它的页面等它合并，或者先做别的部分，不要自己另写一份。
+- 组件只接收数据，不自己查询，也不带某个页面特有的样式。
+- **访客预览**（`/rees/[id]/preview`）现在直接用 Ree 页的 `ree-detail-view`，归「我的 Ree」，等发现组换完 Ree 页后再换。
+- **收藏**的 Ree 和帖子卡片都用发现组做的，等这两个组件合并后再做。
+- 一个旧组件没人用了，由最后换掉它的会话删除。删之前先搜全仓库，后台也要看。
 
 数据只加不删：任何迁移都要先问用户，不删除、改写或清理已有的数据和文件。不部署 Preview。PR 合进 `rebuild`，由用户合并和发布；每次发布都会带上 `rebuild` 里的全部内容。
