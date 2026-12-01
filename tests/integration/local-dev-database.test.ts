@@ -1,6 +1,7 @@
 import './setup';
 import { resolve } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { neonConfig } from '@neondatabase/serverless';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createPool } from '@/lib/infra/db';
 import { countSealed, countUnfinished, KEY_COLUMNS, readState } from '../../scripts/dev/database.mjs';
 import { localMigrations } from '../../scripts/migration-journal.mjs';
@@ -9,6 +10,11 @@ import { TEST_DATABASE_URL } from './setup';
 /* What the local commands read, and their lock, through the same proxy. */
 const proxy = process.env.TEST_WS_PROXY!;
 const migrations = resolve('db/migrations');
+
+/* The reads set the driver's proxy for their whole process; the tests here share one. */
+afterEach(() => {
+  neonConfig.wsProxy = () => proxy;
+});
 
 describe.skipIf(!TEST_DATABASE_URL)('the local database checks', () => {
   /* The suite's database has its tables but no list of migrations. */
