@@ -21,34 +21,47 @@ export interface MarksState {
 
 type Post = Pick<PostView, 'id' | 'helpful' | 'voted' | 'saved'>;
 
+const sameVote = (a: PostVote, b: PostVote) => a.helpful === b.helpful && a.voted === b.voted;
+
 export function firstMarks({ id, helpful, voted, saved }: Post): MarksState {
   const marks = { helpful, voted, saved };
   return { id, server: marks, shown: marks };
 }
 
 /**
- * With the post as the page has it now. Each value that is new is taken;
- * one that is as the page had it before says nothing about what the reader
- * did since, which stays. The same state when nothing is new.
+ * With the post as the page has it now. The vote (its number and the
+ * reader's own, always together) and the save are each taken when new; as
+ * the page had them before, they say nothing about what the reader did
+ * since, which stays. The same state when nothing is new.
+ *
+ * Only the values are compared: ones that went back to what the page had
+ * before look like nothing new.
  */
 export function receiveMarks(state: MarksState, post: Post): MarksState {
   const next = firstMarks(post);
   if (post.id !== state.id) return next;
   const { server, shown } = state;
-  if (post.helpful === server.helpful && post.voted === server.voted && post.saved === server.saved) return state;
-  return {
-    ...next,
-    shown: {
-      helpful: post.helpful === server.helpful ? shown.helpful : post.helpful,
-      voted: post.voted === server.voted ? shown.voted : post.voted,
-      saved: post.saved === server.saved ? shown.saved : post.saved,
-    },
-  };
+  const vote = sameVote(post, server) ? shown : post;
+  const save = post.saved === server.saved ? shown : post;
+  if (vote === shown && save === shown) return state;
+  return { ...next, shown: { helpful: vote.helpful, voted: vote.voted, saved: save.saved } };
 }
 
 /** After the server took what the reader did to post `id`. Nothing, when another post is shown by now. */
 export function changeMarks(state: MarksState, id: string, change: Partial<PostMarks>): MarksState {
   return id === state.id ? { ...state, shown: { ...state.shown, ...change } } : state;
+}
+
+/**
+ * After the server took a vote on post `id`: `vote` is its answer, and
+ * `before` the vote the post had when it was pressed. A vote that came
+ * meanwhile and has the reader's own as the answer does is newer, and
+ * stays. One without it is from before the server had it. Nothing, when
+ * another post is shown by now.
+ */
+export function acceptVote(state: MarksState, id: string, before: PostVote, vote: PostVote): MarksState {
+  if (id === state.id && !sameVote(state.shown, before) && state.shown.voted === vote.voted) return state;
+  return changeMarks(state, id, { helpful: vote.helpful, voted: vote.voted });
 }
 
 /**

@@ -5,7 +5,7 @@ import { isShared, type PostView } from '@/lib/domain/post';
 import { withoutCitations } from '@/lib/domain/answer-blocks';
 import { Action, actionClass } from '@/components/content/bits';
 import { PostImageThumb } from '@/components/content/post-images';
-import { changeMarks, firstMarks, receiveMarks, type PostMarks } from '@/components/content/post-marks';
+import { acceptVote, changeMarks, firstMarks, receiveMarks } from '@/components/content/post-marks';
 import { ChannelChips, PostHelpful, PostMeta, PostSave, PostState, QuoteCard, useCopyPostLink } from '@/components/content/post-parts';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
@@ -42,7 +42,6 @@ export function PostCard({ post: latest, now, signedIn, loginHref, footer }: {
   const marks = receiveMarks(kept, latest);
   if (marks !== kept) setMarks(marks);
   const post = { ...latest, ...marks.shown };
-  const change = (next: Partial<PostMarks>) => setMarks((current) => changeMarks(current, latest.id, next));
   const copyLink = useCopyPostLink(post.id);
   const href = `/p/${post.id}`;
   const isPrivate = post.visibility === 'private';
@@ -59,6 +58,8 @@ export function PostCard({ post: latest, now, signedIn, loginHref, footer }: {
       <ChannelChips channels={post.channels} />
       <PostImageThumb images={post.images} />
       {post.quote && <QuoteCard quote={post.quote} now={now} />}
+      {/* A post that is not published says so first, whatever is under it. */}
+      {post.status !== 'published' && <PostState post={post} />}
       {top ? (
         <div className="pcard-a" style={{ '--c': `var(--color-re-${avatarColor(answerRee(top))})` } as CSSProperties}>
           <ReeMarkAvatar ree={answerRee(top)} size={30} />
@@ -83,7 +84,7 @@ export function PostCard({ post: latest, now, signedIn, loginHref, footer }: {
           </div>
         </div>
       ) : (
-        <PostState post={post} />
+        post.status === 'published' && <PostState post={post} />
       )}
       <div className="pcard-foot">
         {post.answered > 0 ? (
@@ -105,8 +106,9 @@ export function PostCard({ post: latest, now, signedIn, loginHref, footer }: {
         )}
         {isShared(post) && (
           <div className="pcard-acts">
-            <PostHelpful post={post} signedIn={signedIn} loginHref={loginHref} onChange={change} />
-            <PostSave post={post} signedIn={signedIn} loginHref={loginHref} onChange={(saved) => change({ saved })} />
+            {/* Another post has buttons of its own: the last one's request does not hold them. */}
+            <PostHelpful key={`vote-${post.id}`} post={post} signedIn={signedIn} loginHref={loginHref} onChange={(vote, before) => setMarks((current) => acceptVote(current, latest.id, before, vote))} />
+            <PostSave key={`save-${post.id}`} post={post} signedIn={signedIn} loginHref={loginHref} onChange={(saved) => setMarks((current) => changeMarks(current, latest.id, { saved }))} />
             <Action icon="link" title={c.share} label={c.share} onClick={() => void copyLink()} />
           </div>
         )}

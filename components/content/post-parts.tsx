@@ -142,7 +142,8 @@ export function QuoteCard({ quote, now }: { quote: PostQuote; now: number }) {
 /**
  * The post's 有帮助. The number is its own votes and its first-round
  * answers'. A press shows at once, here only; `onChange` is told once the
- * server has taken it, with its number. One that failed goes back to
+ * server has taken it, with its number, and the vote there was at the press
+ * (`acceptVote` in post-marks.ts takes both). One that failed goes back to
  * `post`, as it is by then. A visitor goes to sign in. Nothing on a post
  * others cannot see.
  */
@@ -150,7 +151,7 @@ export function PostHelpful({ post, signedIn, loginHref = postLoginHref(post.id)
   post: PostView;
   signedIn: boolean;
   loginHref?: string;
-  onChange: (vote: PostVote) => void;
+  onChange: (vote: PostVote, before: PostVote) => void;
 }) {
   const { t, locale } = useI18n();
   const c = t.posts.card;
@@ -171,11 +172,13 @@ export function PostHelpful({ post, signedIn, loginHref = postLoginHref(post.id)
     );
   }
   async function toggle() {
+    /* This post's, as it was at the press: what it is later does not reach here. */
+    const before = { helpful: post.helpful, voted: post.voted };
     setPending({ id: post.id, vote: turnedVote(post) });
     const done = await votePost(post);
     setPending(null);
     if (!done) return toast(t.common.errors.generic);
-    onChange(done.vote);
+    onChange(done.vote, before);
     /* A first 有帮助 paid its starter task: the header's reward dot is the layout's, which only a refresh draws again. */
     if (done.rewarded) router.refresh();
   }

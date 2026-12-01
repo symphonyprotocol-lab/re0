@@ -111,6 +111,36 @@ describe('a post card', () => {
     expect(card(post({ ...over, answered: 0, answers: [] }))).toContain(text);
   });
 
+  it('says first that a post is not published, once, and keeps its answer', () => {
+    for (const [over, text] of [
+      [{ status: 'hidden', hiddenBy: 'admin' }, '已被管理员下架'],
+      [{ status: 'hidden', hiddenBy: 'reports' }, '被多人举报'],
+      [{ status: 'rejected' }, '没有通过审核'],
+      [{ status: 'pending' }, '正在审核问题'],
+    ] as const) {
+      const below: [Partial<PostView>, string | null][] = [
+        [{}, 'Seven days.'],
+        [{ answered: 0, answers: [], aiAnswer: ai() }, 'Usually a week'],
+        [{ answered: 0, answers: [] }, null],
+      ];
+      for (const [under, shows] of below) {
+        const out = card(post({ ...over, ...under }));
+        expect(out.split(text), `${text} ${shows}`).toHaveLength(2);
+        if (shows) expect(out.indexOf(text)).toBeLessThan(out.indexOf(shows));
+        if (shows) expect(out).toContain(shows);
+        expect(out).not.toContain('还没有 Ree 能回答');
+      }
+    }
+  });
+
+  it('says nothing more of a published post than before', () => {
+    expect(card(post())).not.toMatch(/ui-note|content-pending|pcard-empty/);
+    expect(card(post({ answered: 0, answers: [], aiAnswer: ai() }))).not.toMatch(/ui-note|content-pending|pcard-empty/);
+    expect(card(post({ answered: 0, answers: [] })).match(/pcard-empty/g)).toHaveLength(1);
+    /* Still being answered, with one answer: only the answer, as before. */
+    expect(card(post({ answerState: 'answering' }))).not.toMatch(/content-pending/);
+  });
+
   it('has 有帮助, save and the link only where others can see the post', () => {
     for (const signedIn of [true, false]) {
       for (const text of ['有帮助', '收藏', '复制链接']) expect(card(post(), signedIn), text).toContain(text);
@@ -183,6 +213,40 @@ it('a small action ignores presses while it is being saved, and not after', () =
   expect(pressed).toHaveBeenCalledTimes(1);
   press();
   expect(pressed).toHaveBeenCalledTimes(2);
+});
+
+describe('ConfirmAction while it is being saved', () => {
+  type Button = ReactElement<{ onClick: () => void; children: ReactNode }>;
+
+  /** ConfirmAction, pressed as it is drawn; React draws it again for what that changed. `disabled` and the press are each drawing's. */
+  function pressing(steps: { disabled: boolean; press?: (drawn: Button) => Button }[], onConfirm: () => void): string {
+    let drawing = 0;
+    function Pressed() {
+      const step = steps[Math.min(drawing, steps.length - 1)]!;
+      const drawn = ConfirmAction({ icon: 'info', label: 'Report', question: 'Sure?', disabled: step.disabled, onConfirm }) as Button;
+      if (drawing < steps.length) {
+        drawing += 1;
+        step.press?.(drawn).props.onClick();
+      }
+      return drawn;
+    }
+    return html(createElement(Pressed));
+  }
+  const itself = (drawn: Button) => drawn;
+  const yes = (drawn: Button) => (drawn.props.children as Button[])[1]!;
+
+  it('does not ask', () => {
+    expect(pressing([{ disabled: false, press: itself }], none)).toContain('Sure?');
+    expect(pressing([{ disabled: true, press: itself }], none)).not.toContain('Sure?');
+  });
+
+  it('does not confirm', () => {
+    const confirmed = vi.fn();
+    expect(pressing([{ disabled: false, press: itself }, { disabled: true, press: yes }], confirmed)).toContain('Sure?');
+    expect(confirmed).not.toHaveBeenCalled();
+    expect(pressing([{ disabled: false, press: itself }, { disabled: false, press: yes }], confirmed)).not.toContain('Sure?');
+    expect(confirmed).toHaveBeenCalledTimes(1);
+  });
 });
 
 it('links only the tags a post is filed under', () => {

@@ -76,8 +76,8 @@ Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：�
 | 用途 | 组件 |
 | --- | --- |
 | Ree 卡片 | `ree-card.tsx`：`ReeCard`（外层用 `rcard-grid`，三列、两列、一列）、`ReeCover`（上传的封面或默认封面）。`lib/services/explore.ts` 的 `ReeCard` 可以直接传；数据少也行，没给的就不显示（必需的见 `ReeCardData`）。`state` 和 `actions` 必须传一个：传 `state` 时，卡片自带「提问」，只有能分享的 Ree 才有复制分享链接的按钮；传 `actions` 时，用它代替这两个按钮，不能是空的。`state` 的写法和 `ShareButton` 一样 |
-| 帖子卡片 | `post-card.tsx`：`PostCard`，直接传 `PostView`。各种状态、投票、收藏和私密帖子的规则都在里面；别人看不到的帖子没有有帮助、收藏和复制链接。`footer` 可以多加一行，例如主人的置顶和隐藏。内容和能不能看到都用最新传进来的 `post`，不用换 `key`。卡片只记投票和收藏（`post-marks.ts`）：服务端有新的值就用新的，其他的保留读者刚做的 |
-| 帖子的各部分 | `post-parts.tsx`：`PostMeta`、`HashtagText`、`ChannelChips`、`QuoteCard`、`PostHelpful`、`PostSave`、`PostState`、`NoAnswer`、`useCopyPostLink`。别人能不能看到，用 `lib/domain/post.ts` 的 `isShared`，服务端也能用；`PostHelpful` 和 `PostSave` 自己会判断，看不到时不显示。`PostHelpful` 先自己显示新的投票，服务端接受后才调用 `onChange`；失败时退回最新的 `post`；图片在 `post-images.tsx`（`PostImages`、`PostImageThumb`） |
+| 帖子卡片 | `post-card.tsx`：`PostCard`，直接传 `PostView`。各种状态、投票、收藏和私密帖子的规则都在里面；别人看不到的帖子没有有帮助、收藏和复制链接。`footer` 可以多加一行，例如主人的置顶和隐藏。内容和能不能看到都用最新传进来的 `post`，不用换 `key`。没发布的帖子，先显示状态，再显示回答。卡片只记投票和收藏（`post-marks.ts`）：投票的数字和读者有没有投总是一起换，收藏单独算；服务端的值变了就用新的，没变就保留读者刚做的。晚到的投票结果不会盖掉已经包含这次投票的新值（`acceptVote`）。**只比较值，服务端没有版本号，所以有这些限制：**在别处撤回后，服务端如果又变回原来的值，卡片看不出来，会继续显示旧的，下一次按可能没有效果；早先发出、晚到的数据如果和之前不同，会暂时盖掉刚投的票，下次加载才恢复（服务端一直有）；晚到的收藏结果可能盖掉更新的 |
+| 帖子的各部分 | `post-parts.tsx`：`PostMeta`、`HashtagText`、`ChannelChips`、`QuoteCard`、`PostHelpful`、`PostSave`、`PostState`、`NoAnswer`、`useCopyPostLink`。别人能不能看到，用 `lib/domain/post.ts` 的 `isShared`，服务端也能用；`PostHelpful` 和 `PostSave` 自己会判断，看不到时不显示。`PostHelpful` 先自己显示新的投票，服务端接受后才调用 `onChange(vote, before)`（`before` 是按下时的投票，一起交给 `acceptVote`）；失败时退回最新的 `post`；图片在 `post-images.tsx`（`PostImages`、`PostImageThumb`） |
 | 回答 | `answer.tsx`：`AnswerArticle`（`actions` 里没给的操作不显示）、`WaitingAnswer`（正在回答）、`answerRee`；`answer-text.tsx`：`AnswerText`、`AnswerSources`，只要正文和出处时用（例如试问） |
 | AI 通用回答 | `ai-answer.tsx`：`AiRound`（各种状态）、`AiAnswerCard`、`AiGuide` |
 | 出处面板 | `source-panel.tsx`：`SourcePanel`。只有能管理这个知识库的人才传 `canOpen` |
