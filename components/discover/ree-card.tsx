@@ -13,9 +13,9 @@ import { DefaultCover } from '@/components/rees/default-cover';
 import './ree-cover-card.css';
 
 /** A Ree's 16:9 card image: its uploaded cover, else the default one. */
-export function ReeCover({ ree }: { ree: Pick<Card, 'name' | 'color'> & { coverBlob?: string | null } }) {
+export function ReeCover({ ree }: { ree: Pick<Card, 'id' | 'name' | 'color'> & { coverBlob?: string | null } }) {
   if (ree.coverBlob) return <img src={`/media/${ree.coverBlob}`} alt="" loading="lazy" className="aspect-video w-full object-cover" />;
-  return <DefaultCover name={ree.name} color={ree.color} />;
+  return <DefaultCover id={ree.id} name={ree.name} color={ree.color} />;
 }
 
 /**

@@ -1,0 +1,9 @@
+/* The share window (components/content/share-button.tsx). */
+.sharebox { display: grid; gap: 16px; }
+.sharebox-link { display: flex; flex-wrap: wrap; gap: 8px; }
+.sharebox-link .ui-input { flex: 1 1 220px; width: auto; }
+.sharebox-qr { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 14px; border-radius: var(--radius-re-card); background: var(--color-re-bg); }
+.sharebox-qr > div { display: grid; flex: 1 1 180px; justify-items: start; gap: 6px; min-width: 0; }
+.sharebox-code { display: grid; flex: none; place-items: center; width: 132px; height: 132px; border-radius: var(--radius-re-action); background: var(--color-re-card); color: var(--color-re-faint); }
+.sharebox-code img { width: 120px; height: 120px; }
+.sharebox-code svg { width: 32px; height: 32px; }
