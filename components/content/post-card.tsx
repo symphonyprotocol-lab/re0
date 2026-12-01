@@ -1,11 +1,12 @@
 'use client';
 
 import { useState, type CSSProperties, type ReactNode } from 'react';
-import type { PostView } from '@/lib/domain/post';
+import { isShared, type PostView } from '@/lib/domain/post';
 import { withoutCitations } from '@/lib/domain/answer-blocks';
 import { Action, actionClass } from '@/components/content/bits';
 import { PostImageThumb } from '@/components/content/post-images';
-import { ChannelChips, isShared, PostHelpful, PostMeta, PostSave, PostState, QuoteCard, useCopyPostLink } from '@/components/content/post-parts';
+import { changeMarks, firstMarks, receiveMarks, type PostMarks } from '@/components/content/post-marks';
+import { ChannelChips, PostHelpful, PostMeta, PostSave, PostState, QuoteCard, useCopyPostLink } from '@/components/content/post-parts';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { Badge, Citation, ReeMarkAvatar } from '@/components/ui/kit/parts';
@@ -22,10 +23,10 @@ import './post.css';
  *
  * A private post (only ever in its author's own list) shows its rename. One
  * that others cannot see has no 有帮助, save or link. `footer`: one more
- * row, such as a Ree owner's 置顶 and 隐藏. A card keeps its own votes and
- * saves; to show a changed post, give it a new `key`.
+ * row, such as a Ree owner's 置顶 and 隐藏. It always shows `post` as it is
+ * now, with the reader's own votes and saves since (post-marks.ts).
  */
-export function PostCard({ post: initial, now, signedIn, loginHref, footer }: {
+export function PostCard({ post: latest, now, signedIn, loginHref, footer }: {
   post: PostView;
   /** When the page was rendered, so the server and the browser say the same "3 小时前". */
   now: number;
@@ -36,7 +37,12 @@ export function PostCard({ post: initial, now, signedIn, loginHref, footer }: {
 }) {
   const { t, locale } = useI18n();
   const c = t.posts.card;
-  const [post, setPost] = useState(initial);
+  /* Everything is as the page has it now, but for the reader's own votes and saves since. */
+  const [kept, setMarks] = useState(() => firstMarks(latest));
+  const marks = receiveMarks(kept, latest);
+  if (marks !== kept) setMarks(marks);
+  const post = { ...latest, ...marks.shown };
+  const change = (next: Partial<PostMarks>) => setMarks((current) => changeMarks(current, latest.id, next));
   const copyLink = useCopyPostLink(post.id);
   const href = `/p/${post.id}`;
   const isPrivate = post.visibility === 'private';
@@ -99,8 +105,8 @@ export function PostCard({ post: initial, now, signedIn, loginHref, footer }: {
         )}
         {isShared(post) && (
           <div className="pcard-acts">
-            <PostHelpful post={post} signedIn={signedIn} loginHref={loginHref} onChange={(change) => setPost((current) => ({ ...current, ...change }))} />
-            <PostSave post={post} signedIn={signedIn} loginHref={loginHref} onChange={(saved) => setPost((current) => ({ ...current, saved }))} />
+            <PostHelpful post={post} signedIn={signedIn} loginHref={loginHref} onChange={change} />
+            <PostSave post={post} signedIn={signedIn} loginHref={loginHref} onChange={(saved) => change({ saved })} />
             <Action icon="link" title={c.share} label={c.share} onClick={() => void copyLink()} />
           </div>
         )}

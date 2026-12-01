@@ -400,6 +400,11 @@ export interface PostView {
   deleted: boolean;
 }
 
+/** Others can see it. Only then is there anything for 有帮助, 收藏 and the link to do. */
+export function isShared(post: Pick<PostView, 'visibility' | 'status' | 'deleted'>): boolean {
+  return post.visibility === 'public' && post.status === 'published' && !post.deleted;
+}
+
 export interface PostPage {
   items: PostView[];
   next: string | null;

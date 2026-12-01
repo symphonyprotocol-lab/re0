@@ -39,15 +39,15 @@ describe('有帮助 on a post', () => {
     expect(turnedVote({ helpful: 7, voted: true })).toEqual({ helpful: 6, voted: false });
     expect(turnedVote({ helpful: 0, voted: true })).toEqual({ helpful: 0, voted: false });
     answers(200, { helpful: 12, voted: true, taskReward: 100 });
-    expect(await votePost(post)).toEqual({ ok: true, vote: { helpful: 12, voted: true }, rewarded: true });
+    expect(await votePost(post)).toEqual({ vote: { helpful: 12, voted: true }, rewarded: true });
     answers(200, { helpful: 11, voted: false });
-    expect(await votePost({ ...post, voted: true })).toEqual({ ok: true, vote: { helpful: 11, voted: false }, rewarded: false });
+    expect(await votePost({ ...post, voted: true })).toEqual({ vote: { helpful: 11, voted: false }, rewarded: false });
     expect(sent()).toEqual([['POST', '/api/posts/p1/helpful', { on: true }], ['POST', '/api/posts/p1/helpful', { on: false }]]);
   });
 
-  it.each([...FAILURES, ['an answer that is not JSON', () => fetched.mockImplementation(async () => new Response('<html>', { status: 200 }))]] as typeof FAILURES)('goes back on %s', async (_, fail) => {
+  it.each([...FAILURES, ['an answer that is not JSON', () => fetched.mockImplementation(async () => new Response('<html>', { status: 200 }))]] as typeof FAILURES)('has no vote to show on %s: the button goes back to the post’s own', async (_, fail) => {
     fail();
-    for (const before of [post, { ...post, voted: true }]) expect(await votePost(before)).toEqual({ ok: false, vote: { helpful: 7, voted: before.voted }, rewarded: false });
+    for (const before of [post, { ...post, voted: true }]) expect(await votePost(before)).toBeNull();
   });
 });
 

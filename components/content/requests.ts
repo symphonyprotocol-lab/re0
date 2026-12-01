@@ -36,12 +36,12 @@ export function turnedVote({ helpful, voted }: PostVote): PostVote {
   return { helpful: Math.max(0, helpful + (voted ? -1 : 1)), voted: !voted };
 }
 
-/** Turns the vote of `post`, as it was before the press. `vote` is what to show now: the server's, or that again if it failed. */
-export async function votePost(post: Pick<PostView, 'id' | 'helpful' | 'voted'>): Promise<{ ok: boolean; vote: PostVote; rewarded: boolean }> {
+/** Turns the vote of `post`, as it is at the press. The server's vote, or null if it failed. */
+export async function votePost(post: Pick<PostView, 'id' | 'voted'>): Promise<{ vote: PostVote; rewarded: boolean } | null> {
   const response = await send(`/api/posts/${post.id}/helpful`, 'POST', { on: !post.voted });
   const body = response?.ok ? await read<PostVote & { taskReward?: number }>(response) : null;
-  if (!body) return { ok: false, vote: { helpful: post.helpful, voted: post.voted }, rewarded: false };
-  return { ok: true, vote: { helpful: Number(body.helpful) || 0, voted: body.voted === true }, rewarded: Number(body.taskReward) > 0 };
+  if (!body) return null;
+  return { vote: { helpful: Number(body.helpful) || 0, voted: body.voted === true }, rewarded: Number(body.taskReward) > 0 };
 }
 
 /** Saves or unsaves it. `saved` is what it is now. */

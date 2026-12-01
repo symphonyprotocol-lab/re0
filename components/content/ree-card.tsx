@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ReactElement } from 'react';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import { PUBLIC_QA_ASK_ANCHOR } from '@/lib/domain/public-qa';
 import { RoleTag } from '@/components/content/bits';
@@ -85,8 +85,8 @@ export function ReeCard({ ree, returnTo, favorite, viewerId, pinned = false, now
   onOpen?: () => void;
 } & (
   | { state: ShareState; actions?: undefined }
-  /** In place of 提问 and the share link. */
-  | { actions: ReactNode; state?: undefined }
+  /** In place of 提问 and the share link: never nothing, so a card always has something to do. */
+  | { actions: ReactElement; state?: undefined }
 )) {
   const { t, locale } = useI18n();
   const c = t.discover.card;

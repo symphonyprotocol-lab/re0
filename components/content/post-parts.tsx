@@ -1,12 +1,13 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import type { PostAuthor, PostQuote, PostView } from '@/lib/domain/post';
+import { isShared, type PostAuthor, type PostQuote, type PostView } from '@/lib/domain/post';
 import { channelHref, hashtagSegments } from '@/lib/domain/hashtags';
 import { Action, actionClass, Pending } from '@/components/content/bits';
 import { useOneAtATime } from '@/components/content/one-at-a-time';
-import { savePost, turnedVote, votePost } from '@/components/content/requests';
+import { shownVote } from '@/components/content/post-marks';
+import { savePost, turnedVote, votePost, type PostVote } from '@/components/content/requests';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { Badge, Note, ReeMarkAvatar } from '@/components/ui/kit/parts';
@@ -138,27 +139,27 @@ export function QuoteCard({ quote, now }: { quote: PostQuote; now: number }) {
   );
 }
 
-/** Others can see it. Only then is there anything for 有帮助, 收藏 and the link to do. */
-export const isShared = (post: Pick<PostView, 'visibility' | 'status' | 'deleted'>): boolean => post.visibility === 'public' && post.status === 'published' && !post.deleted;
-
 /**
  * The post's 有帮助. The number is its own votes and its first-round
- * answers'. A press shows at once and then takes the server's number, or
- * goes back if it failed; a visitor goes to sign in. Nothing on a post
+ * answers'. A press shows at once, here only; `onChange` is told once the
+ * server has taken it, with its number. One that failed goes back to
+ * `post`, as it is by then. A visitor goes to sign in. Nothing on a post
  * others cannot see.
  */
 export function PostHelpful({ post, signedIn, loginHref = postLoginHref(post.id), onChange }: {
   post: PostView;
   signedIn: boolean;
   loginHref?: string;
-  onChange: (change: { helpful: number; voted: boolean }) => void;
+  onChange: (vote: PostVote) => void;
 }) {
   const { t, locale } = useI18n();
   const c = t.posts.card;
   const toast = useToast();
   const router = useRouter();
   const { busy, run } = useOneAtATime();
-  const count = formatNumber(post.helpful, locale);
+  const [pending, setPending] = useState<{ id: string; vote: PostVote } | null>(null);
+  const { helpful, voted } = shownVote(post, pending);
+  const count = formatNumber(helpful, locale);
   const label = `${c.helpful} ${count}`;
   if (!isShared(post)) return null;
   if (!signedIn) {
@@ -170,15 +171,16 @@ export function PostHelpful({ post, signedIn, loginHref = postLoginHref(post.id)
     );
   }
   async function toggle() {
-    onChange(turnedVote(post));
-    const { ok, vote, rewarded } = await votePost(post);
-    onChange(vote);
-    if (!ok) toast(t.common.errors.generic);
+    setPending({ id: post.id, vote: turnedVote(post) });
+    const done = await votePost(post);
+    setPending(null);
+    if (!done) return toast(t.common.errors.generic);
+    onChange(done.vote);
     /* A first 有帮助 paid its starter task: the header's reward dot is the layout's, which only a refresh draws again. */
-    if (rewarded) router.refresh();
+    if (done.rewarded) router.refresh();
   }
   return (
-    <Action icon="thumbUp" pressed={post.voted} disabled={busy} onClick={() => void run(toggle)}>
+    <Action icon="thumbUp" pressed={voted} disabled={busy} onClick={() => void run(toggle)}>
       {label}
     </Action>
   );

@@ -16,12 +16,32 @@ describe('answerBlocks', () => {
     expect(answerBlocks('2. b\n3. c')).toEqual([{ kind: 'list', ordered: true, start: 2, items: ['b', 'c'] }]);
   });
 
-  it('reads a table, its rows as wide as its head', () => {
+  it('reads a table, its head and every row as wide as the widest', () => {
     expect(answerBlocks('Rates:\n| Pass | Pay |\n| --- | ---: |\n| EP | 5,600 [1] |\n| S \\| W |\n| a | b | extra |\nAfter')).toEqual([
       { kind: 'paragraph', lines: ['Rates:'] },
-      { kind: 'table', head: ['Pass', 'Pay'], rows: [['EP', '5,600 [1]'], ['S | W', ''], ['a', 'b']] },
+      { kind: 'table', head: ['Pass', 'Pay', ''], rows: [['EP', '5,600 [1]', ''], ['S | W', '', ''], ['a', 'b', 'extra']] },
       { kind: 'paragraph', lines: ['After'] },
     ]);
+  });
+
+  it('keeps what a row has past the head, and still needs a rule as wide as the head', () => {
+    expect(answerBlocks('|a|\n|-|\n|x|kept|')).toEqual([{ kind: 'table', head: ['a', ''], rows: [['x', 'kept']] }]);
+    expect(answerBlocks('|a|\n|-|-|\n|x|kept|')).toEqual([{ kind: 'paragraph', lines: ['|a|', '|-|-|', '|x|kept|'] }]);
+  });
+
+  it('reads headings and items with a lot of space, or nothing, after their mark', () => {
+    const space = ' '.repeat(20_000);
+    expect(answerBlocks(`## ${space}Title`)).toEqual([{ kind: 'heading', level: 2, text: 'Title' }]);
+    expect(answerBlocks(`- ${space}item`)).toEqual([{ kind: 'list', ordered: false, start: 1, items: ['item'] }]);
+    expect(answerBlocks('# \n- \n3. \n4)  x  y ')).toEqual([{ kind: 'heading', level: 1, text: '' }, { kind: 'list', ordered: false, start: 1, items: ['', '', 'x  y '] }]);
+    expect(answerBlocks('#\n-\n1.')).toEqual([{ kind: 'paragraph', lines: ['#', '-', '1.'] }]);
+    /* A line separator is not the end of a line here, and is in no heading or item. */
+    for (const mark of ['# ', '- ', '1. ']) {
+      for (const separator of ['\u2028', '\u2029']) {
+        const line = `${mark}${space}x${separator}y`;
+        expect(answerBlocks(line)).toEqual([{ kind: 'paragraph', lines: [line] }]);
+      }
+    }
   });
 
   it('leaves text that only looks like a table or a heading as it is', () => {
@@ -55,6 +75,24 @@ describe('how much a table may draw', () => {
     expect(answerBlocks(long)).toEqual([{ kind: 'code', text: long }]);
     const narrow = table(1, TABLE_CELLS);
     expect(answerBlocks(narrow)).toEqual([{ kind: 'code', text: narrow }]);
+  });
+
+  it('counts every row as wide as the widest, before any of it is made', () => {
+    const wide = (cells: number) => `|${'x|'.repeat(cells)}`;
+    /* 50 rows and the head of 20, then one column more: exactly the most, then too many. */
+    const rows = (cells: number, count: number) => ['|a|', '|-|', ...Array(count - 1).fill('|b|'), wide(cells)].join('\n');
+    expect(cellsIn(rows(TABLE_COLUMNS, TABLE_CELLS / TABLE_COLUMNS - 1))).toBe(TABLE_CELLS);
+    for (const text of [rows(TABLE_COLUMNS, TABLE_CELLS / TABLE_COLUMNS), rows(TABLE_COLUMNS + 1, 1), `|a|\n|-|\n${wide(30_000)}`]) expect(answerBlocks(text)).toEqual([{ kind: 'code', text }]);
+    const split = vi.spyOn(String.prototype, 'split');
+    try {
+      answerBlocks(`|a|\n|-|\n${wide(30_000)}`);
+      /* Only into lines. */
+      expect(split.mock.calls).toEqual([['\n']]);
+    } finally {
+      split.mockRestore();
+    }
+    /* Each table is as wide as its own widest row. */
+    expect(answerBlocks('|a|\n|-|\n|b|c|\n\n|a|\n|-|\n|b|')).toEqual([{ kind: 'table', head: ['a', ''], rows: [['b', 'c']] }, { kind: 'table', head: ['a'], rows: [['b']] }]);
   });
 
   it('shares them between all of an answer’s tables', () => {
@@ -111,6 +149,16 @@ describe('inlineTokens', () => {
       { kind: 'text', text: 'a ' }, { kind: 'bold', text: 'b' }, { kind: 'text', text: ' ' }, { kind: 'italic', text: 'c' }, { kind: 'text', text: ' ' },
       { kind: 'code', text: 'd [1]' }, { kind: 'text', text: ' ' }, { kind: 'cite', index: 2 }, { kind: 'cite', index: 12 }, { kind: 'text', text: ' [123]' },
     ]);
+  });
+
+  it('leaves the text of a summary’s links as it was written', () => {
+    for (const link of ['[1](https://example.com/a)', '[12](x)', '[A](https://example.com/a)', '[B2](x)']) {
+      expect(inlineTokens(`see ${link}.`, true), link).toEqual([{ kind: 'text', text: `see ${link}.` }]);
+      expect(inlineTokens(`**${link}**`, true)).toEqual([{ kind: 'bold', text: link }]);
+    }
+    expect(inlineTokens('[1] [A] [A1] (x) [2]', true).filter((token) => token.kind !== 'text')).toEqual([{ kind: 'cite', index: 1 }, { kind: 'source', marker: 'A' }, { kind: 'source', marker: 'A1' }, { kind: 'cite', index: 2 }]);
+    /* An answer's own numbers are read as before. */
+    expect(inlineTokens('[1](x)')).toEqual([{ kind: 'cite', index: 1 }, { kind: 'text', text: '(x)' }]);
   });
 
   it('reads a summary’s markers only in a summary', () => {

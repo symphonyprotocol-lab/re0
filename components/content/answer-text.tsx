@@ -53,7 +53,18 @@ function block(entry: AnswerBlock, marks: Marks, key: string): ReactNode {
         <div key={key} className="ans-table" tabIndex={0}>
           <table>
             <thead>
-              <tr>{entry.head.map((cell, index) => <th key={index} scope="col">{inline(cell, marks, `${key}-h${index}`)}</th>)}</tr>
+              <tr>
+                {/* A column without a name has no heading to read out. */}
+                {entry.head.map((cell, index) =>
+                  cell ? (
+                    <th key={index} scope="col">
+                      {inline(cell, marks, `${key}-h${index}`)}
+                    </th>
+                  ) : (
+                    <td key={index} />
+                  ),
+                )}
+              </tr>
             </thead>
             <tbody>
               {entry.rows.map((row, at) => (

@@ -2,7 +2,7 @@
  * The new shared cards and answers (components/content): what each viewer
  * sees and may do. They draw the server's data and nothing else.
  */
-import { createElement, type ReactNode } from 'react';
+import { createElement, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n/client';
@@ -174,6 +174,17 @@ it('keeps a small action that is still being saved focusable: it is only marked 
   }
 });
 
+it('a small action ignores presses while it is being saved, and not after', () => {
+  const pressed = vi.fn();
+  const press = (disabled?: boolean) => (Action({ icon: 'thumbUp', disabled, onClick: pressed }) as ReactElement<{ onClick: () => void }>).props.onClick();
+  press(true);
+  expect(pressed).not.toHaveBeenCalled();
+  press(false);
+  expect(pressed).toHaveBeenCalledTimes(1);
+  press();
+  expect(pressed).toHaveBeenCalledTimes(2);
+});
+
 it('links only the tags a post is filed under', () => {
   const out = html(createElement(HashtagText, { text: 'On #leave and #pay', channels: ['leave'] }));
   expect(out).toContain('href="/zh/c/leave"');
@@ -194,8 +205,15 @@ describe('an answer', () => {
     const out = html(createElement(AnswerText, { text: 'Yes [A2] [1], **no [2]** [B].\n\n| [3] |\n| - |\n| [A] [4] |', marker, citations: [citation], onSource: none }));
     expect([...out.matchAll(/<i>(\w+)<\/i>/g)].map((match) => match[1])).toEqual(['A2', 'B', 'A']);
     expect(out).not.toMatch(/\[\d\]|ans-cite/);
+    /* Its links keep their text. */
+    expect(html(createElement(AnswerText, { text: 'See [1](https://example.com/a) and [A](https://example.com/b), not [1].', marker }))).toContain('See [1](https://example.com/a) and [A](https://example.com/b), not .');
     /* Only in a summary. */
     expect(html(createElement(AnswerText, { text: 'Yes [A2] [2].' }))).toContain('Yes [A2] <span>[2]</span>');
+  });
+
+  it('names only the columns a table’s head names', () => {
+    const out = html(createElement(AnswerText, { text: '|a|\n|-|\n|x|kept|' }));
+    expect(out).toContain('<thead><tr><th scope="col">a</th><td></td></tr></thead><tbody><tr><td>x</td><td>kept</td></tr></tbody>');
   });
 
   it('draws no more for a table than its limit', () => {
@@ -330,6 +348,26 @@ describe('a Ree card', () => {
     expect(own).toContain('<b>Mine</b>');
     expect(own).not.toContain('分享');
     expect(own).not.toContain('#ask');
+  });
+
+  it('takes either its state or actions that are there (checked by typecheck)', () => {
+    type Props = ComponentProps<typeof ReeCard>;
+    const base = { ree, returnTo: '/', now: NOW };
+    const actions = createElement('b');
+    const good: Props[] = [{ ...base, state: 'public' }, { ...base, actions }];
+    const bad: Props[] = [
+      // @ts-expect-error neither
+      { ...base },
+      // @ts-expect-error both
+      { ...base, state: 'public', actions },
+      // @ts-expect-error no actions
+      { ...base, actions: undefined },
+      // @ts-expect-error no actions
+      { ...base, actions: null },
+      // @ts-expect-error no actions, as `cond && <Actions />` can be
+      { ...base, actions: false },
+    ];
+    expect([good.length, bad.length]).toEqual([2, 5]);
   });
 
   it('cannot be saved by its owner; a visitor signs in and comes back to the list', () => {

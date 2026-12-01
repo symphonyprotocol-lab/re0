@@ -16,15 +16,15 @@ export const BUBBLE_PARAGRAPHS = 3;
 
 /**
  * The most a table is drawn with: its columns, and the cells (its head's
- * too, every row as wide as the head) of all the tables in one answer. A
- * table past either is shown as it was written.
+ * too, all of them as wide as its widest row) of all the tables in one
+ * answer. A table past either is shown as it was written.
  */
 export const TABLE_COLUMNS = 20;
 export const TABLE_CELLS = 1_000;
 
 const FENCE = /^\s*```/;
-const HEADING = /^(#{1,4})\s+(.*)$/;
-const ITEM = /^\s*(?:[-*]|(\d+)[.)])\s+(.*)$/;
+const HEADING = /^(#{1,4})\s+(\S.*|)$/;
+const ITEM = /^\s*(?:[-*]|(\d+)[.)])\s+(\S.*|)$/;
 const ROW = /^\s*\|.*\|\s*$/;
 const RULE = /^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/;
 
@@ -83,22 +83,21 @@ export function answerBlocks(text: string): AnswerBlock[] {
       continue;
     }
     if (isTable(at)) {
+      /* Its size, before any of it is made: as wide as its widest row. The rule under the head is not a row. */
+      let columns = cellCount(line);
       let end = at + 2;
-      while (ROW.test(lines[end] ?? '')) end += 1;
-      /* Its size, before any of it is made. The rule under the head is not a row. */
-      const columns = cellCount(line);
+      while (ROW.test(lines[end] ?? '')) columns = Math.max(columns, cellCount(lines[end++]!));
       const size = columns * (end - at - 1);
       if (columns > TABLE_COLUMNS || size > cellsLeft) {
         /* All of it at once: each of its rows may look like the start of a table too. */
         blocks.push({ kind: 'code', text: lines.slice(at, end).join('\n') });
       } else {
         cellsLeft -= size;
-        const head = cells(line);
-        const rows = lines.slice(at + 2, end).map((entry) => {
+        const filled = (entry: string) => {
           const row = cells(entry);
-          return head.map((_, index) => row[index] ?? '');
-        });
-        blocks.push({ kind: 'table', head, rows });
+          return [...row, ...Array<string>(columns - row.length).fill('')];
+        };
+        blocks.push({ kind: 'table', head: filled(line), rows: lines.slice(at + 2, end).map(filled) });
       }
       at = end;
       continue;
@@ -124,7 +123,8 @@ export type InlineToken =
   | { kind: 'source'; marker: string };
 
 const TOKENS = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*|\[\d{1,2}\])/g;
-const TOKENS_WITH_SOURCES = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*|\[\d{1,2}\]|\[[A-E]\d{0,2}\])/g;
+/* Not a link's text: `[1](https://…)` and `[A](https://…)` are left as they are, as `cleanSynthesis` leaves them. */
+const TOKENS_WITH_SOURCES = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*|\[\d{1,2}\](?!\()|\[[A-E]\d{0,2}\](?!\())/g;
 
 /** One line's text. Only a summary has `sources`: elsewhere `[A]` is text. */
 export function inlineTokens(text: string, sources = false): InlineToken[] {
