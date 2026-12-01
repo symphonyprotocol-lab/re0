@@ -17,7 +17,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [user, { t }, query] = await Promise.all([currentUser(), serverMessages(), searchParams]);
   const group = noticeGroup(query.type);
-  const [list, identity] = await Promise.all([listNoticesIn(user!.id, group, Number(query.page) || 1), kycOverview(user!.id)]);
+  const asked = Number(query.page);
+  const page = Number.isInteger(asked) && asked >= 1 ? asked : 1;
+  const [list, identity] = await Promise.all([listNoticesIn(user!.id, group, page), kycOverview(user!.id)]);
   return (
     <AccountPage title={t.common.nav.notifications} lede={t.account.notices.lede} width="list">
       <NoticesTab
