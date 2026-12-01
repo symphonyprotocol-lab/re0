@@ -133,7 +133,7 @@ describe('a quote', () => {
       expect(ready(failed)).toBe(true);
     }
     const shown = quoteFrom(200, view(), 'a');
-    expect(shown).toMatchObject({ state: 'shown', quote: { kind: 'answer', answer: { text: '七天。' } }, mention: { id: 'r', name: '解答者' } });
+    expect(shown).toMatchObject({ state: 'shown', quote: { kind: 'answer', answer: { reeId: 'r', text: '七天。' } }, mention: { id: 'r', name: '解答者' } });
     expect(quoteFrom(200, view(), null)).toMatchObject({ state: 'shown', quote: { kind: 'post', answer: null }, mention: null });
     expect(ready(shown)).toBe(true);
   });

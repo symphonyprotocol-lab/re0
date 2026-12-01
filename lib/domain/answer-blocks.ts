@@ -14,6 +14,14 @@ export type AnswerBlock =
 /** A bubble holds at most this many paragraphs. */
 export const BUBBLE_PARAGRAPHS = 3;
 
+/**
+ * The most a table is drawn with: its columns, and the cells (its head's
+ * too, every row as wide as the head) of all the tables in one answer. A
+ * table past either is shown as it was written.
+ */
+export const TABLE_COLUMNS = 20;
+export const TABLE_CELLS = 1_000;
+
 const FENCE = /^\s*```/;
 const HEADING = /^(#{1,4})\s+(.*)$/;
 const ITEM = /^\s*(?:[-*]|(\d+)[.)])\s+(.*)$/;
@@ -29,10 +37,19 @@ function cells(line: string): string[] {
     .map((cell) => cell.trim().replace(/\\\|/g, '|'));
 }
 
+/** How many cells `cells` would make, without making them. */
+function cellCount(line: string): number {
+  const row = line.trim();
+  let count = 1;
+  for (let at = 1; at < row.length - 1; at += 1) if (row[at] === '|' && row[at - 1] !== '\\') count += 1;
+  return count;
+}
+
 export function answerBlocks(text: string): AnswerBlock[] {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   const blocks: AnswerBlock[] = [];
-  const isTable = (at: number) => ROW.test(lines[at] ?? '') && RULE.test(lines[at + 1] ?? '') && cells(lines[at]!).length === cells(lines[at + 1]!).length;
+  const isTable = (at: number) => ROW.test(lines[at] ?? '') && RULE.test(lines[at + 1] ?? '') && cellCount(lines[at]!) === cellCount(lines[at + 1]!);
+  let cellsLeft = TABLE_CELLS;
   let at = 0;
   while (at < lines.length) {
     const line = lines[at]!;
@@ -66,14 +83,24 @@ export function answerBlocks(text: string): AnswerBlock[] {
       continue;
     }
     if (isTable(at)) {
-      const head = cells(line);
-      const rows: string[][] = [];
-      at += 2;
-      while (ROW.test(lines[at] ?? '')) {
-        const row = cells(lines[at++]!);
-        rows.push(head.map((_, index) => row[index] ?? ''));
+      let end = at + 2;
+      while (ROW.test(lines[end] ?? '')) end += 1;
+      /* Its size, before any of it is made. The rule under the head is not a row. */
+      const columns = cellCount(line);
+      const size = columns * (end - at - 1);
+      if (columns > TABLE_COLUMNS || size > cellsLeft) {
+        /* All of it at once: each of its rows may look like the start of a table too. */
+        blocks.push({ kind: 'code', text: lines.slice(at, end).join('\n') });
+      } else {
+        cellsLeft -= size;
+        const head = cells(line);
+        const rows = lines.slice(at + 2, end).map((entry) => {
+          const row = cells(entry);
+          return head.map((_, index) => row[index] ?? '');
+        });
+        blocks.push({ kind: 'table', head, rows });
       }
-      blocks.push({ kind: 'table', head, rows });
+      at = end;
       continue;
     }
     const paragraph = [line];

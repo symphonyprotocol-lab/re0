@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { answerBlocks, inlineTokens, isArticle, withoutCitations } from '@/lib/domain/answer-blocks';
+import { describe, expect, it, vi } from 'vitest';
+import { answerBlocks, inlineTokens, TABLE_CELLS, TABLE_COLUMNS, isArticle, withoutCitations } from '@/lib/domain/answer-blocks';
 
 describe('answerBlocks', () => {
   it('reads paragraphs, headings, lists and code, whatever the line endings', () => {
@@ -32,6 +32,67 @@ describe('answerBlocks', () => {
     expect(answerBlocks('```js\nlet a')).toEqual([{ kind: 'code', text: 'let a' }]);
     expect(answerBlocks('| a |')).toEqual([{ kind: 'paragraph', lines: ['| a |'] }]);
     expect(answerBlocks('  \n\n')).toEqual([]);
+  });
+});
+
+describe('how much a table may draw', () => {
+  /** A table whose rows are all filled up to its head. */
+  const table = (columns: number, rows: number) => [`|${'a|'.repeat(columns)}`, `|${'-|'.repeat(columns)}`, ...Array.from({ length: rows }, () => '||')].join('\n');
+  const cellsIn = (text: string) => answerBlocks(text).reduce((sum, block) => sum + (block.kind === 'table' ? [block.head, ...block.rows].reduce((count, row) => count + row.length, 0) : 0), 0);
+
+  it('draws one up to the widest, and shows a wider one as it was written', () => {
+    expect(cellsIn(table(TABLE_COLUMNS, 2))).toBe(TABLE_COLUMNS * 3);
+    const wide = table(TABLE_COLUMNS + 1, 2);
+    expect(answerBlocks(wide)).toEqual([{ kind: 'code', text: wide }]);
+    /* A bar inside a cell is not another column. */
+    expect(answerBlocks(`|${'a \\| b|'.repeat(TABLE_COLUMNS)}\n|${'-|'.repeat(TABLE_COLUMNS)}`)).toMatchObject([{ kind: 'table', head: Array(TABLE_COLUMNS).fill('a | b') }]);
+  });
+
+  it('counts its head and every row as wide as the head: exactly the most, then one more row', () => {
+    const rows = TABLE_CELLS / 4 - 1;
+    expect(cellsIn(table(4, rows))).toBe(TABLE_CELLS);
+    const long = table(4, rows + 1);
+    expect(answerBlocks(long)).toEqual([{ kind: 'code', text: long }]);
+    const narrow = table(1, TABLE_CELLS);
+    expect(answerBlocks(narrow)).toEqual([{ kind: 'code', text: narrow }]);
+  });
+
+  it('shares them between all of an answer’s tables', () => {
+    const half = table(5, TABLE_CELLS / 10 - 1);
+    expect(answerBlocks([half, half, table(1, 0), 'After'].join('\n\n'))).toMatchObject([{ kind: 'table' }, { kind: 'table' }, { kind: 'code', text: '|a|\n|-|' }, { kind: 'paragraph', lines: ['After'] }]);
+    /* One too large for what is left takes nothing from a smaller one after it. */
+    expect(answerBlocks([half, table(6, 99), table(2, 1)].join('\n\n')).map((block) => block.kind)).toEqual(['table', 'code', 'table']);
+    expect(cellsIn(Array(40).fill(table(20, 49)).join('\n\n'))).toBe(TABLE_CELLS);
+  });
+
+  it('loses nothing of one it does not draw, or of what is around it', () => {
+    const big = `| **a** [1] |${'`b`|'.repeat(TABLE_COLUMNS)}\n|${' :-: |'.repeat(TABLE_COLUMNS + 1)}\n  | x \\| y |  \n| too | many |`;
+    expect(answerBlocks(`Before\n${big}\nAfter`)).toEqual([{ kind: 'paragraph', lines: ['Before'] }, { kind: 'code', text: big }, { kind: 'paragraph', lines: ['After'] }]);
+  });
+
+  it('makes no more than the text is long, whatever the text', () => {
+    const size = (text: string) => answerBlocks(text).reduce((sum, block) => sum + (block.kind === 'table' ? block.head.length * (block.rows.length + 1) : block.kind === 'list' ? block.items.length : block.kind === 'paragraph' ? block.lines.length : 1), 0);
+    const fill = (piece: string) => piece.repeat(Math.ceil(20_000 / piece.length));
+    for (const piece of ['- \n', '-  a\n', '1. \n', '# \n', '```\n', '|a|\n|-|\n||\n\n', '|-|\n', '||\n', '|a|\n|-|\n', 'a\n\n', 'a\n', '\n', '| a\n', `${table(20, 49)}\n\n`, `${table(400, 1000)}\n\n`]) {
+      const text = fill(piece);
+      expect(size(text), JSON.stringify(piece.slice(0, 20))).toBeLessThanOrEqual(text.length / 2 + TABLE_CELLS);
+    }
+  });
+
+  it('reads each row once, not once for every row before it', () => {
+    /* Each of these lines could be a table's head, its rule or a row. */
+    const test = vi.spyOn(RegExp.prototype, 'test');
+    try {
+      const reads = (lines: number) => {
+        test.mockClear();
+        answerBlocks(Array(lines).fill('|-|').join('\n'));
+        return test.mock.calls.length;
+      };
+      const [few, many] = [reads(TABLE_CELLS * 2), reads(TABLE_CELLS * 8)];
+      expect(many / few).toBeLessThan(4.5);
+    } finally {
+      test.mockRestore();
+    }
   });
 });
 

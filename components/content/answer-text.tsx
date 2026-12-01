@@ -84,7 +84,8 @@ function block(entry: AnswerBlock, marks: Marks, key: string): ReactNode {
  *
  * `citations` turns each `[n]` that has a source into a button calling
  * `onSource`; one without a source stays plain text. An AI answer has no
- * sources: `plain` drops its numbers. `marker` draws a summary's `[A2]`.
+ * sources: `plain` drops its numbers. `marker` draws a summary's `[A2]`,
+ * and drops its bare numbers: they belong to the answers it was made from.
  */
 export function AnswerText({ text, citations = [], onSource, plain = false, marker, dashed = false, failed = false, children }: {
   text: string;
@@ -103,7 +104,7 @@ export function AnswerText({ text, citations = [], onSource, plain = false, mark
   const marks: Marks = {
     source: marker,
     cite: (index, key) => {
-      if (plain) return null;
+      if (plain || marker) return null;
       const entry = citations.find((found) => found.index === index);
       if (!entry || !onSource) return <span key={key}>[{index}]</span>;
       return (

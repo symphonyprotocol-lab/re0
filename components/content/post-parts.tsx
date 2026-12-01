@@ -6,6 +6,7 @@ import type { PostAuthor, PostQuote, PostView } from '@/lib/domain/post';
 import { channelHref, hashtagSegments } from '@/lib/domain/hashtags';
 import { Action, actionClass, Pending } from '@/components/content/bits';
 import { useOneAtATime } from '@/components/content/one-at-a-time';
+import { savePost, turnedVote, votePost } from '@/components/content/requests';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { Badge, Note, ReeMarkAvatar } from '@/components/ui/kit/parts';
@@ -126,8 +127,7 @@ export function QuoteCard({ quote, now }: { quote: PostQuote; now: number }) {
       <span className="pquote-q">{quote.question}</span>
       {answer && (
         <span className="pquote-a">
-          {/* The quote has no id for its Ree: its address is as lasting. */}
-          <ReeMarkAvatar ree={{ id: answer.reeSlug, name: answer.reeName, avatar: answer.reeAvatar, color: answer.reeColor }} size={26} />
+          <ReeMarkAvatar ree={{ id: answer.reeId, name: answer.reeName, avatar: answer.reeAvatar, color: answer.reeColor }} size={26} />
           <span>
             <b>{answer.reeName}</b>
             {answer.text}
@@ -138,11 +138,14 @@ export function QuoteCard({ quote, now }: { quote: PostQuote; now: number }) {
   );
 }
 
+/** Others can see it. Only then is there anything for 有帮助, 收藏 and the link to do. */
+export const isShared = (post: Pick<PostView, 'visibility' | 'status' | 'deleted'>): boolean => post.visibility === 'public' && post.status === 'published' && !post.deleted;
+
 /**
  * The post's 有帮助. The number is its own votes and its first-round
  * answers'. A press shows at once and then takes the server's number, or
- * goes back if it failed; a visitor goes to sign in. On a post nobody else
- * can see, it is only a number.
+ * goes back if it failed; a visitor goes to sign in. Nothing on a post
+ * others cannot see.
  */
 export function PostHelpful({ post, signedIn, loginHref = postLoginHref(post.id), onChange }: {
   post: PostView;
@@ -157,14 +160,7 @@ export function PostHelpful({ post, signedIn, loginHref = postLoginHref(post.id)
   const { busy, run } = useOneAtATime();
   const count = formatNumber(post.helpful, locale);
   const label = `${c.helpful} ${count}`;
-  if (post.status !== 'published' || post.deleted) {
-    return (
-      <span className="pcard-number">
-        <Icon name="thumbUp" className="" />
-        {label}
-      </span>
-    );
-  }
+  if (!isShared(post)) return null;
   if (!signedIn) {
     return (
       <Link rel="nofollow" href={loginHref} className={actionClass()} title={t.posts.page.signInToVote} aria-label={`${label} · ${t.posts.page.signInToVote}`}>
@@ -174,20 +170,12 @@ export function PostHelpful({ post, signedIn, loginHref = postLoginHref(post.id)
     );
   }
   async function toggle() {
-    const before = { helpful: post.helpful, voted: post.voted };
-    const on = !post.voted;
-    onChange({ helpful: Math.max(0, post.helpful + (on ? 1 : -1)), voted: on });
-    try {
-      const response = await fetch(`/api/posts/${post.id}/helpful`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on }) });
-      if (!response.ok) throw new Error(String(response.status));
-      const body = (await response.json()) as { helpful: number; voted: boolean; taskReward?: number };
-      onChange({ helpful: Number(body.helpful) || 0, voted: body.voted === true });
-      /* A first 有帮助 paid its starter task: the header's reward dot is the layout's, which only a refresh draws again. */
-      if (body.taskReward) router.refresh();
-    } catch {
-      onChange(before);
-      toast(t.common.errors.generic);
-    }
+    onChange(turnedVote(post));
+    const { ok, vote, rewarded } = await votePost(post);
+    onChange(vote);
+    if (!ok) toast(t.common.errors.generic);
+    /* A first 有帮助 paid its starter task: the header's reward dot is the layout's, which only a refresh draws again. */
+    if (rewarded) router.refresh();
   }
   return (
     <Action icon="thumbUp" pressed={post.voted} disabled={busy} onClick={() => void run(toggle)}>
@@ -196,7 +184,7 @@ export function PostHelpful({ post, signedIn, loginHref = postLoginHref(post.id)
   );
 }
 
-/** Saves or unsaves a post others can see; a visitor goes to sign in. Nothing on any other post: saving one could only fail. */
+/** Saves or unsaves a post; a visitor goes to sign in. Nothing on a post others cannot see: saving one could only fail. */
 export function PostSave({ post, signedIn, loginHref = postLoginHref(post.id), onChange }: {
   post: PostView;
   signedIn: boolean;
@@ -207,7 +195,7 @@ export function PostSave({ post, signedIn, loginHref = postLoginHref(post.id), o
   const c = t.posts.card;
   const toast = useToast();
   const { busy, run } = useOneAtATime();
-  if (post.visibility === 'private' || post.status !== 'published' || post.deleted) return null;
+  if (!isShared(post)) return null;
   if (!signedIn) {
     return (
       <Link rel="nofollow" href={loginHref} className={actionClass()} title={t.content.post.signInToSave} aria-label={t.content.post.signInToSave}>
@@ -216,13 +204,9 @@ export function PostSave({ post, signedIn, loginHref = postLoginHref(post.id), o
     );
   }
   async function toggle() {
-    try {
-      const response = await fetch(`/api/posts/${post.id}/save`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: !post.saved }) });
-      if (!response.ok) throw new Error(String(response.status));
-      onChange(!post.saved);
-    } catch {
-      toast(t.common.errors.generic);
-    }
+    const { ok, saved } = await savePost(post);
+    if (ok) onChange(saved);
+    else toast(t.common.errors.generic);
   }
   /* The name stays 收藏 whether it is on or off: `aria-pressed` says which. */
   return <Action icon="bookmark" pressed={post.saved} disabled={busy} title={post.saved ? c.unsave : c.save} label={c.save} onClick={() => void run(toggle)} />;

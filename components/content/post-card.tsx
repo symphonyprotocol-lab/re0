@@ -5,7 +5,7 @@ import type { PostView } from '@/lib/domain/post';
 import { withoutCitations } from '@/lib/domain/answer-blocks';
 import { Action, actionClass } from '@/components/content/bits';
 import { PostImageThumb } from '@/components/content/post-images';
-import { ChannelChips, PostHelpful, PostMeta, PostSave, PostState, QuoteCard, useCopyPostLink } from '@/components/content/post-parts';
+import { ChannelChips, isShared, PostHelpful, PostMeta, PostSave, PostState, QuoteCard, useCopyPostLink } from '@/components/content/post-parts';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { Badge, Citation, ReeMarkAvatar } from '@/components/ui/kit/parts';
@@ -20,8 +20,8 @@ import './post.css';
  * the top answer (else the AI's, else where the post stands). The question,
  * 查看全部 and the follow-ups all open the post.
  *
- * A private post (only ever in its author's own list) shows its rename, and
- * no 有帮助, save or link: nobody else could use them. `footer`: one more
+ * A private post (only ever in its author's own list) shows its rename. One
+ * that others cannot see has no 有帮助, save or link. `footer`: one more
  * row, such as a Ree owner's 置顶 and 隐藏. A card keeps its own votes and
  * saves; to show a changed post, give it a new `key`.
  */
@@ -40,7 +40,6 @@ export function PostCard({ post: initial, now, signedIn, loginHref, footer }: {
   const copyLink = useCopyPostLink(post.id);
   const href = `/p/${post.id}`;
   const isPrivate = post.visibility === 'private';
-  const shown = post.status === 'published' && !post.deleted;
   const top = post.answers[0];
   const ai = post.answerState === 'done' && (post.aiAnswer?.state === 'answered' || post.aiAnswer?.state === 'skipped_balance') ? post.aiAnswer : null;
   const title = (isPrivate && post.title) || post.question;
@@ -98,11 +97,11 @@ export function PostCard({ post: initial, now, signedIn, loginHref, footer }: {
             {fill(c.followups, { n: n(post.followupCount) })}
           </Link>
         )}
-        {!isPrivate && (
+        {isShared(post) && (
           <div className="pcard-acts">
             <PostHelpful post={post} signedIn={signedIn} loginHref={loginHref} onChange={(change) => setPost((current) => ({ ...current, ...change }))} />
             <PostSave post={post} signedIn={signedIn} loginHref={loginHref} onChange={(saved) => setPost((current) => ({ ...current, saved }))} />
-            {shown && <Action icon="link" title={c.share} label={c.share} onClick={() => void copyLink()} />}
+            <Action icon="link" title={c.share} label={c.share} onClick={() => void copyLink()} />
           </div>
         )}
       </div>

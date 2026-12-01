@@ -8,18 +8,20 @@ import { describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n/client';
 import { messages } from '@/i18n';
 import type { CitationSnapshot } from '@/lib/domain/answer';
+import { SHARE_STATES } from '@/components/content/share-state';
 import type { AiAnswerView, PostAnswerView, PostView } from '@/lib/domain/post';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/zh', useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {}, prefetch: () => {} }), useSearchParams: () => new URLSearchParams() }));
 
 const { AiAnswerCard, AiGuide, AiRound } = await import('@/components/content/ai-answer');
 const { AnswerArticle, WaitingAnswer } = await import('@/components/content/answer');
+const { Action, ConfirmAction } = await import('@/components/content/bits');
 const { AnswerSources, AnswerText } = await import('@/components/content/answer-text');
 const { FavoriteButton } = await import('@/components/content/favorite-button');
 const { PostCard } = await import('@/components/content/post-card');
 const { PostImages } = await import('@/components/content/post-images');
-const { HashtagText } = await import('@/components/content/post-parts');
-const { ReeCard } = await import('@/components/content/ree-card');
+const { HashtagText, PostHelpful, PostSave, QuoteCard } = await import('@/components/content/post-parts');
+const { ReeCard, ReeCover } = await import('@/components/content/ree-card');
 
 const NOW = Date.parse('2026-12-01T12:00:00Z');
 const none = () => {};
@@ -105,11 +107,21 @@ describe('a post card', () => {
     ['rejected', { status: 'rejected' }, '没有通过审核'],
     ['taken down', { status: 'hidden', hiddenBy: 'admin' }, '已被管理员下架'],
     ['reported', { status: 'hidden', hiddenBy: 'reports' }, '被多人举报'],
-  ] as const)('says a %s post is so, and offers no vote, save or link on it', (_, over, text) => {
-    const out = card(post({ ...over, answered: 0, answers: [] }));
-    expect(out).toContain(text);
-    expect(out).not.toContain('aria-pressed');
-    expect(out).not.toContain('复制链接');
+  ] as const)('says a %s post is so', (_, over, text) => {
+    expect(card(post({ ...over, answered: 0, answers: [] }))).toContain(text);
+  });
+
+  it('has 有帮助, save and the link only where others can see the post', () => {
+    for (const signedIn of [true, false]) {
+      for (const text of ['有帮助', '收藏', '复制链接']) expect(card(post(), signedIn), text).toContain(text);
+      for (const over of [{ status: 'pending' }, { status: 'rejected' }, { status: 'hidden', hiddenBy: 'admin' }, { status: 'hidden', hiddenBy: 'reports' }, { deleted: true }, { visibility: 'private' }] as const) {
+        const out = card(post(over), signedIn);
+        for (const text of ['有帮助', '收藏', '复制链接', 'pcard-acts', '/login']) expect(out, `${JSON.stringify(over)} ${text}`).not.toContain(text);
+        /* Wherever they are put, not only on a card. */
+        expect(html(createElement(PostHelpful, { post: post(over), signedIn, onChange: none }))).toBe('');
+        expect(html(createElement(PostSave, { post: post(over), signedIn, onChange: none }))).toBe('');
+      }
+    }
   });
 
   it('says what it is still waiting for', () => {
@@ -126,16 +138,40 @@ describe('a post card', () => {
   });
 
   it('opens a quoted answer where it is, and says nothing of one that is gone', () => {
-    const quote = { kind: 'answer', available: true, postId: 'p0', question: 'Old?', author: { kind: 'hidden', mine: false }, createdAt: '2026-11-30T00:00:00Z', answer: { id: 'a0', reeName: 'X', reeSlug: 'x', reeAvatar: null, reeColor: 'default', text: 'Yes' } } as const;
+    const quote = { kind: 'answer', available: true, postId: 'p0', question: 'Old?', author: { kind: 'hidden', mine: false }, createdAt: '2026-11-30T00:00:00Z', answer: { id: 'a0', reeId: 'rx', reeName: 'X', reeSlug: 'x', reeAvatar: null, reeColor: 'default', text: 'Yes' } } as const;
     expect(card(post({ quote }))).toContain('href="/zh/p/p0#a-a0"');
     const gone = card(post({ quote: { kind: 'post', available: false } }));
     expect(gone).toContain('被引用的内容已不可见');
     expect(gone).not.toContain('/p/p0');
   });
 
+  it('gives a Ree one colour: in a quote, its answer and its cover, whether or not its owner chose one', () => {
+    const colorOf = (out: string, name: string) => new RegExp(`--${name}:(var\\(--color-re-c\\d\\))`).exec(out)?.[1];
+    for (let n = 0; n < 12; n += 1) {
+      for (const color of ['default', 'sage']) {
+        const ree = { id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, slug: `slug-${n}`, name: 'X' };
+        const mark = { reeId: ree.id, reeName: ree.name, reeSlug: ree.slug, reeAvatar: null, reeColor: color };
+        const quote = { kind: 'answer', available: true, postId: 'p0', question: 'Old?', author: { kind: 'hidden', mine: false }, createdAt: '2026-11-30T00:00:00Z', answer: { id: 'a0', text: 'Yes', ...mark } } as const;
+        const cover = colorOf(html(createElement(ReeCover, { ree: { ...ree, color, coverBlob: null } })), 'cover');
+        expect(cover).toBeDefined();
+        expect(colorOf(html(createElement(QuoteCard, { quote, now: NOW })), 'c'), `${n} ${color}`).toBe(cover);
+        expect(colorOf(html(createElement(AnswerArticle, { answer: answer(mark), onSource: none })), 'c')).toBe(cover);
+      }
+    }
+  });
+
   it('is in English too', () => {
     expect(card(post(), true, 'en')).toContain('Answers: 1 · See all');
   });
+});
+
+it('keeps a small action that is still being saved focusable: it is only marked as disabled', () => {
+  for (const disabled of [true, false]) {
+    const out = html([createElement(Action, { key: 'a', icon: 'thumbUp', disabled, onClick: none }, 'Vote'), createElement(ConfirmAction, { key: 'b', icon: 'info', label: 'Report', question: 'Sure?', disabled, onConfirm: none })]);
+    expect(out.match(/<button/g)).toHaveLength(2);
+    expect(out.match(/ aria-disabled="true"/g) ?? []).toHaveLength(disabled ? 2 : 0);
+    expect(out).not.toMatch(/ disabled=/);
+  }
 });
 
 it('links only the tags a post is filed under', () => {
@@ -151,6 +187,23 @@ describe('an answer', () => {
     expect(out.match(/class="ans-cite"/g)).toHaveLength(1);
     expect(out).toContain('<strong>now <button');
     expect(out).toContain('<span>[2]</span>');
+  });
+
+  it('in a summary, draws its markers and none of the bare numbers', () => {
+    const marker = (name: string, key: string) => createElement('i', { key }, name);
+    const out = html(createElement(AnswerText, { text: 'Yes [A2] [1], **no [2]** [B].\n\n| [3] |\n| - |\n| [A] [4] |', marker, citations: [citation], onSource: none }));
+    expect([...out.matchAll(/<i>(\w+)<\/i>/g)].map((match) => match[1])).toEqual(['A2', 'B', 'A']);
+    expect(out).not.toMatch(/\[\d\]|ans-cite/);
+    /* Only in a summary. */
+    expect(html(createElement(AnswerText, { text: 'Yes [A2] [2].' }))).toContain('Yes [A2] <span>[2]</span>');
+  });
+
+  it('draws no more for a table than its limit', () => {
+    const table = (columns: number, rows: number) => [`|${'a|'.repeat(columns)}`, `|${'-|'.repeat(columns)}`, ...Array(rows).fill('||')].join('\n');
+    const elements = (text: string) => html(createElement(AnswerText, { text })).match(/<[a-z]/g)!.length;
+    expect(elements(table(20, 49))).toBeGreaterThan(1_000);
+    expect(elements(table(400, 1_000))).toBeLessThan(5);
+    expect(elements(Array(20).fill(table(20, 49)).join('\n\n'))).toBeLessThan(1_200);
   });
 
   it('never turns its text into markup', () => {
@@ -252,7 +305,7 @@ it('opens a post’s images from links that also work on their own', () => {
 describe('a Ree card', () => {
   const ree = { id: 'r1', slug: 'hr-basics', name: 'HR Basics', description: 'Leave and pay', avatarBlob: null, color: 'sage' };
   const full = { ...ree, coverBlob: 'ree-covers/a/b.png', ownerId: 'u1', ownerName: 'Tan', role: 'verified', category: 'professional', price: 30, queryFee: 10, sources: 18, answers: 1214, positiveRate: 84, asked7: 37, publicQa: 5, lastAnsweredAt: '2026-12-01T09:00:00Z', excerpt: 'Seven days' };
-  const show = (over: Partial<Parameters<typeof ReeCard>[0]> = {}) => html(createElement(ReeCard, { ree: full, returnTo: '/explore?sort=fee', now: NOW, ...over }));
+  const show = (over: Partial<Parameters<typeof ReeCard>[0]> = {}) => html(createElement(ReeCard, { ree: full, returnTo: '/explore?sort=fee', now: NOW, state: 'public', ...over } as Parameters<typeof ReeCard>[0]));
 
   it('shows everything it is given', () => {
     const out = show({ pinned: true, question: 'How long?' });
@@ -269,6 +322,14 @@ describe('a Ree card', () => {
   it('says it has no ratings, and when it was listed if that was lately', () => {
     expect(show({ ree: { ...full, positiveRate: null, lastAnsweredAt: null, createdAt: '2026-11-30T12:00:00Z' } })).toMatch(/暂无评价.*上架/);
     expect(show({ ree: { ...full, lastAnsweredAt: null, createdAt: '2026-01-01T00:00:00Z' } })).not.toContain('上架');
+  });
+
+  it('offers a share link only for a Ree that has a share page, and no link of its own beside other actions', () => {
+    for (const state of SHARE_STATES) expect(show({ state }).includes('分享'), state).toBe(state === 'public');
+    const own = show({ state: undefined, actions: createElement('b', null, 'Mine') });
+    expect(own).toContain('<b>Mine</b>');
+    expect(own).not.toContain('分享');
+    expect(own).not.toContain('#ask');
   });
 
   it('cannot be saved by its owner; a visitor signs in and comes back to the list', () => {

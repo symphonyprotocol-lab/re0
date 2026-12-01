@@ -325,7 +325,7 @@ export type PostQuote =
       question: string;
       author: PostAuthor;
       createdAt: string;
-      answer: { id: string; reeName: string; reeSlug: string; reeAvatar: string | null; reeColor: string; text: string } | null;
+      answer: { id: string; reeId: string; reeName: string; reeSlug: string; reeAvatar: string | null; reeColor: string; text: string } | null;
     };
 
 /** How much of a quoted post or answer a card shows. */

@@ -5,6 +5,7 @@ import { QUERY_BASE_FEE } from '@/lib/constants';
 import { PUBLIC_QA_ASK_ANCHOR } from '@/lib/domain/public-qa';
 import { RoleTag } from '@/components/content/bits';
 import { FavoriteButton } from '@/components/content/favorite-button';
+import { shareLink, type ShareState } from '@/components/content/share-state';
 import { DefaultCover } from '@/components/rees/default-cover';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
@@ -62,8 +63,12 @@ export function ReeCover({ ree }: { ree: Pick<ReeCardData, 'id' | 'name' | 'colo
  * A Ree in a grid: the cover and the name open its page; 提问 opens it at
  * its question box. `favorite`: undefined for a visitor; the viewer's own
  * Ree (`viewerId`) has no save button.
+ *
+ * It needs either `state` or `actions`. With `state`, the card has its own
+ * share link, only when the Ree has a share page: `"public"` in a list
+ * where every Ree is public and published, else `shareStateOf(ree)`.
  */
-export function ReeCard({ ree, returnTo, favorite, viewerId, pinned = false, now, question, heading: Heading = 'h3', onOpen, actions }: {
+export function ReeCard({ ree, returnTo, favorite, viewerId, pinned = false, now, question, heading: Heading = 'h3', onOpen, state, actions }: {
   ree: ReeCardData;
   /** The list it is in, where signing in to save it comes back to. */
   returnTo: string;
@@ -78,13 +83,19 @@ export function ReeCard({ ree, returnTo, favorite, viewerId, pinned = false, now
   heading?: 'h2' | 'h3';
   /** Before its page opens (the list remembers where it was). */
   onOpen?: () => void;
+} & (
+  | { state: ShareState; actions?: undefined }
   /** In place of 提问 and the share link. */
-  actions?: ReactNode;
-}) {
+  | { actions: ReactNode; state?: undefined }
+)) {
   const { t, locale } = useI18n();
   const c = t.discover.card;
   const toast = useToast();
   const n = (value: number) => formatNumber(value, locale);
+  const share = async (from: ShareState) => {
+    const link = shareLink(window.location.origin, ree.slug, from);
+    if (link) await navigator.clipboard.writeText(link).then(() => toast(c.shareCopied), () => toast(t.common.errors.generic));
+  };
   const href = `/r/${ree.slug}`;
   const category = ree.category && (t.common.categories[ree.category as keyof typeof t.common.categories] ?? ree.category);
   const ago = (value: Date | string) => formatRelative(value, now, locale, t.discover.public.qa.justNow);
@@ -162,14 +173,11 @@ export function ReeCard({ ree, returnTo, favorite, viewerId, pinned = false, now
             </span>
           )}
           <span className="rcard-acts">
-            {actions ?? (
+            {state === undefined ? (
+              actions
+            ) : (
               <>
-                <IconButton
-                  icon="share"
-                  flat
-                  label={c.share}
-                  onClick={() => void navigator.clipboard.writeText(`${window.location.origin}/s/${ree.slug}`).then(() => toast(c.shareCopied), () => toast(t.common.errors.generic))}
-                />
+                {shareLink('', ree.slug, state) && <IconButton icon="share" flat label={c.share} onClick={() => void share(state)} />}
                 <Link href={`${href}#${PUBLIC_QA_ASK_ANCHOR}`} className={buttonClass('secondary', { small: true })} aria-label={fill(c.askTitle, { name: ree.name })} onClick={onOpen}>
                   <Icon name="chat" className="" />
                   {c.ask}
