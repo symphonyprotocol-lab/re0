@@ -12,6 +12,7 @@ import { Icon, type IconName } from '@/components/ui/icons';
 import { Tabs } from '@/components/ui/kit/choices';
 import { Button, buttonClass, IconButton, Input, Loading, Note, StateCard, Switch } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
+import { SourceAudio, SourcePdf } from '@/components/knowledge/source-file';
 import { StatusBadge, failureLabel } from '@/components/knowledge/status-badge';
 import { KnowledgeDialogs, reprocessCost, type ActionItem, type Dialog } from '@/components/knowledge/knowledge-dialogs';
 import { activityLabel, clock, errorText, highlight } from '@/components/knowledge/shared';
@@ -259,9 +260,9 @@ export function KnowledgePreview({
   } else if (tab === 'original') {
     body =
       detail.kind === 'audio' ? (
-        <audio controls src={fileUrl} className="rkn-player" aria-label={k.audio.player} />
+        <SourceAudio key={fileUrl} src={fileUrl} aria-label={k.audio.player} />
       ) : (
-        <iframe src={fileUrl} title={detail.title} className="rkn-pdf" />
+        <SourcePdf src={fileUrl} title={detail.title} />
       );
   } else if (tab === 'chunks') {
     body = (
@@ -401,10 +402,9 @@ export function KnowledgePreview({
             </small>
           </div>
         </div>
-        <audio
+        <SourceAudio
+          key={fileUrl}
           ref={audioRef}
-          className="rkn-player"
-          controls
           preload="metadata"
           src={fileUrl}
           aria-label={k.audio.player}
