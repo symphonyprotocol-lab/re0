@@ -1,4 +1,4 @@
-/** The sign-in provider's mark: Google's four-colour G or GitHub's Octocat, drawn at the size settings.css gives `.profile-provider-icon svg`. */
+/** The sign-in provider's mark: Google's four-colour G or GitHub's Octocat, 20px unless its place sizes it. */
 export function ProviderMark({ provider }: { provider: 'google' | 'github' }) {
   if (provider === 'github')
     return (

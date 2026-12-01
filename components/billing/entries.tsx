@@ -1,7 +1,7 @@
 'use client';
 
 import { useNavigationRouter as useRouter } from '@/components/shell/navigation-provider';
-import { useOptimistic, useTransition, type CSSProperties } from 'react';
+import { useOptimistic, useTransition } from 'react';
 import { LIST_PAGE_SIZES } from '@/lib/constants';
 import type { Activity } from '@/lib/domain/billing';
 import { chargedFromNote } from '@/lib/domain/credits';
@@ -9,9 +9,10 @@ import type { ActivitySummary, EntryRow } from '@/lib/services/billing';
 import { periodParams, type PeriodFilter } from '@/lib/domain/statistics';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDateTime, formatNumber } from '@/i18n/format';
-import { Pager } from '@/components/ui/pager';
-import { PeriodControls } from '@/components/statistics/period-controls';
-import { FilterForm } from '@/components/statistics/filter-form';
+import { LedgerPeriod } from '@/components/account/ledger-period';
+import { Figures, Section } from '@/components/account/parts';
+import { Pagination } from '@/components/ui/kit/choices';
+import { Badge, Button, Input, Select } from '@/components/ui/kit/parts';
 
 /**
  * The ledger (prototype `ledger()`): 全部 / 消费 / 收入, paged on the server.
@@ -45,10 +46,10 @@ export function Entries({
   const [pending, startTransition] = useTransition();
   const [selection, select] = useOptimistic({ activity, filter });
   const activities = official ? (['all', 'spend'] as const) : (['all', 'spend', 'income'] as const);
-  const resultKey = JSON.stringify([activity, filter, page, size]);
 
-  const go = (next: { activity?: Activity; page?: number; size?: number; filter?: PeriodFilter }) => {
-    const nextFilter = { ...selection.filter, ...next.filter };
+  const go = (next: { activity?: Activity; page?: number; size?: number; filter?: PeriodFilter; q?: string }) => {
+    /* A period replaces the whole period: nothing of a custom range is left behind. */
+    const nextFilter = { ...(next.filter ?? selection.filter), q: next.q ?? selection.filter.q };
     const params = new URLSearchParams({ tab: 'billing', ...periodParams(nextFilter) });
     if (nextFilter.q) params.set('q', nextFilter.q);
     const a = next.activity ?? selection.activity;
@@ -86,90 +87,101 @@ export function Entries({
     return amount === null ? null : fill(b.charged, { n: formatNumber(amount, locale) });
   };
 
+  const pages = Math.max(1, Math.ceil(total / size));
+  const range = total ? fill(t.common.pager.range, { from: (page - 1) * size + 1, to: Math.min(page * size, total), total }) : t.common.pager.empty;
+
   return (
-    <section id="credit-activity" className={`card billing-ledger${pending ? ' is-pending' : ''}`}>
-      <div className="billing-loading-track" aria-hidden="true">
-        <span />
-      </div>
-      <div className="between ledger-head">
-        <h2 className="section-title">{b.activity.title}</h2>
-        <span className="tiny muted">{b.activity.hint}</span>
-      </div>
-      <div className="billing-period">
-        <PeriodControls filter={selection.filter} onChange={(next) => go({ filter: next })} />
-        <div key={resultKey} className="billing-activity-summary billing-result-enter" aria-busy={pending}>
-          {(['spend', 'income', 'purchases'] as const).filter((key) => !official || key !== 'income').map((key) => (
-            <div key={key}>
-              <span>{b.reporting[key]}</span>
-              <strong>
+    <Section id="credit-activity" title={b.activity.title} className={`acct-ledger${pending ? ' is-pending' : ''}`}>
+      <p className="ui-small">{b.activity.hint}</p>
+      <LedgerPeriod filter={selection.filter} onChange={(next) => go({ filter: next })} />
+      <div aria-busy={pending}>
+        <Figures
+          items={(['spend', 'income', 'purchases'] as const).filter((key) => !official || key !== 'income').map((key) => ({
+            label: b.reporting[key],
+            value: (
+              <>
                 {formatNumber(summary[key], locale)} <small>credits</small>
-              </strong>
-            </div>
-          ))}
-        </div>
-        <p className="tiny muted">{b.reporting.note}</p>
+              </>
+            ),
+          }))}
+        />
       </div>
-      <div className="billing-category-row">
-        <div role="tablist" aria-label={b.activity.label} className="billing-category-tabs" style={{ '--tab-count': activities.length, '--tab-index': activities.findIndex((value) => value === selection.activity) } as CSSProperties}>
-          <span className="billing-category-indicator" aria-hidden="true" />
+      <p className="ui-small">{b.reporting.note}</p>
+      <div className="acct-bar">
+        <div className="acct-chips" role="group" aria-label={b.activity.label}>
           {activities.map((value) => (
-            <button key={value} type="button" role="tab" aria-selected={selection.activity === value} aria-controls="billing-entries" className={selection.activity === value ? 'active' : ''} onClick={() => go({ activity: value })}>
+            <button key={value} type="button" className="ui-chip" aria-pressed={selection.activity === value} aria-controls="billing-entries" onClick={() => go({ activity: value })}>
               {b.activity.tabs[value]}
             </button>
           ))}
         </div>
+        <form
+          key={filter.q}
+          className="acct-search"
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            go({ q: String(new FormData(event.currentTarget).get('q') ?? '').trim() });
+          }}
+        >
+          <Input round type="search" name="q" defaultValue={filter.q} aria-label={b.reporting.search} placeholder={b.reporting.search} maxLength={200} />
+          <Button type="submit" icon="search">{t.account.ledger.search}</Button>
+          {filter.q && <Button onClick={() => go({ q: '' })}>{t.account.ledger.clear}</Button>}
+        </form>
       </div>
-      <FilterForm search={{ value: filter.q, label: b.reporting.search, placeholder: b.reporting.search }} selects={[]} size={size} />
-      <div id="billing-entries" key={`rows-${resultKey}`} className="billing-results billing-result-enter" aria-busy={pending}>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>{b.activity.item}</th>
-                <th>{b.activity.time}</th>
-                <th>{b.activity.sources}</th>
-                <th className="numeric">Credits</th>
+      <div id="billing-entries" aria-busy={pending}>
+        {items.length === 0 ? (
+          <p className="acct-none">{b.activity.empty}</p>
+        ) : (
+          /* On a phone each row becomes a block (account.css), which drops a table's own roles: they are written out. */
+          <table className="acct-table" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">{b.activity.item}</th>
+                <th role="columnheader" scope="col">{b.activity.time}</th>
+                <th role="columnheader" scope="col">{b.activity.sources}</th>
+                <th role="columnheader" scope="col" className="is-number">Credits</th>
               </tr>
             </thead>
-            <tbody>
-              {items.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="ledger-empty">
-                    {b.activity.empty}
+            <tbody role="rowgroup">
+              {items.map((entry) => (
+                <tr key={entry.id} role="row">
+                  <td role="cell">
+                    <strong>{b.reasons[entry.reason]}</strong>
+                    {charged(entry) && <small>{charged(entry)}</small>}
+                    {noteOf(entry) && <small>{noteOf(entry)}</small>}
+                  </td>
+                  <td role="cell">{formatDateTime(entry.createdAt, locale)}</td>
+                  <td role="cell">
+                    <span className="acct-sources">
+                      {entry.sources.map((source) => (
+                        <Badge key={source.source}>
+                          {b.sources[source.source as keyof typeof b.sources] ?? source.source} {formatNumber(source.amount, locale)}
+                        </Badge>
+                      ))}
+                    </span>
+                  </td>
+                  <td role="cell" className={`is-number acct-amount${entry.delta > 0 ? ' is-in' : ''}`}>
+                    {entry.delta > 0 ? '+' : ''}
+                    {formatNumber(entry.delta, locale)}
                   </td>
                 </tr>
-              ) : (
-                items.map((entry) => (
-                  <tr key={entry.id}>
-                    <td>
-                      {b.reasons[entry.reason]}
-                      {charged(entry) && <small className="ledger-charged">{charged(entry)}</small>}
-                      {noteOf(entry) && <small className="ledger-note">{noteOf(entry)}</small>}
-                    </td>
-                    <td>{formatDateTime(entry.createdAt, locale)}</td>
-                    <td>
-                      <span className="ledger-sources">
-                        {entry.sources.map((source) => (
-                          <span key={source.source} className="tag">
-                            {b.sources[source.source as keyof typeof b.sources] ?? source.source} {formatNumber(source.amount, locale)}
-                          </span>
-                        ))}
-                      </span>
-                    </td>
-                    <td className={`mono numeric ${entry.delta > 0 ? 'positive' : 'negative'}`}>
-                      {entry.delta > 0 ? '+' : ''}
-                      {formatNumber(entry.delta, locale)}
-                    </td>
-                  </tr>
-                ))
-              )}
+              ))}
             </tbody>
           </table>
-        </div>
-        <div className="ledger-pager">
-          <Pager page={page} size={size} total={total} sizes={LIST_PAGE_SIZES} onPage={(value) => go({ page: value })} onSize={(value) => go({ size: value })} />
+        )}
+        <div className="acct-pager">
+          <span>{range}</span>
+          <Pagination page={page} pages={pages} onPage={(value) => go({ page: value })} />
+          <Select label={t.common.pager.perPage} value={size} onChange={(event) => go({ size: Number(event.target.value) })}>
+            {LIST_PAGE_SIZES.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </Select>
         </div>
       </div>
-    </section>
+    </Section>
   );
 }

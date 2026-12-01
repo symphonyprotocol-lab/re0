@@ -1,8 +1,4 @@
-/**
- * /notifications (v5): the page's own header says 通知, so the card does not
- * repeat it, and its button uses the site's button classes -- the old
- * settings-only `btn secondary sm` is unstyled outside settings.
- */
+/** /notifications: one heading, 全部标为已读, the filter that stays in the address, and every kind's own words and links. */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -12,14 +8,41 @@ import { messages } from '@/i18n';
 vi.mock('next/navigation', () => ({ usePathname: () => '/notifications', useRouter: () => ({ refresh: () => {}, push: () => {} }), useSearchParams: () => new URLSearchParams() }));
 
 const { NoticesTab } = await import('@/components/settings/notices-tab');
+const { AccountPage } = await import('@/components/account/parts');
 const t = messages('zh');
 
+const render = (props: Parameters<typeof NoticesTab>[0], locale: 'zh' | 'en' = 'zh') =>
+  renderToStaticMarkup(
+    createElement(I18nProvider, { locale, t: messages(locale), children: createElement(AccountPage, { title: messages(locale).common.nav.notifications, children: createElement(NoticesTab, props) }) }),
+  );
+const notice = (id: string, kind: string, readAt: string | null = null, params = {}) => ({ id, kind, text: '', params, refId: null, readAt, createdAt: '2026-11-24T08:00:00.000Z' });
+
 describe('the notices card', () => {
-  it('has no heading of its own and a site-styled mark-all button', () => {
-    const html = renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t, children: createElement(NoticesTab, { items: [], total: 0, page: 1, size: 20, unread: 0 }) }));
-    expect(html).not.toMatch(/<h2[^>]*>/);
-    expect(html).toMatch(/<button[^>]*class="btn-secondary btn-sm"/);
-    expect(html).not.toContain('btn secondary sm');
+  it('says 通知 once, as the page’s heading, and has nothing to mark when everything is read', () => {
+    const html = render({ items: [], total: 0, page: 1, size: 20, unread: 0 });
+    expect(html.match(/<h1[^>]*>[^<]*<\/h1>/g)).toEqual(['<h1 class="ui-h1">通知</h1>']);
+    expect(html).toMatch(new RegExp(`<button[^>]*disabled=""[^>]*>(?:<svg.*?</svg>)?${t.notices.markAll}</button>`));
+    expect(html).toContain(t.notices.empty);
+    expect(html).toContain('href="/zh/explore"');
+  });
+
+  it('marks the unread ones in words too, and can mark them all', () => {
+    const html = render({ items: [notice('a', 'chats_removal'), notice('b', 'chats_removal', '2026-11-25T00:00:00.000Z')], total: 2, page: 1, size: 20, unread: 1 });
+    expect(html.match(/<li class="is-new">/g)).toHaveLength(1);
+    expect(html.match(new RegExp(`>${t.notices.unread} <`, 'g'))).toHaveLength(1);
+    expect(html).not.toMatch(new RegExp(`<button[^>]*disabled=""[^>]*>(?:<svg.*?</svg>)?${t.notices.markAll}</button>`));
+  });
+
+  it('keeps the filter on every page of it, and an empty one leads back to all of them', () => {
+    const html = render({ items: [notice('a', 'payout')], total: 45, page: 2, size: 20, unread: 0, group: 'money' });
+    expect(html).toMatch(/<a aria-current="page"[^>]*href="\/notifications\?type=money"/);
+    expect(html).toMatch(/<a rel="prev"[^>]*href="\/notifications\?type=money"/);
+    expect(html).toMatch(/<a rel="next"[^>]*href="\/notifications\?type=money&amp;page=3"/);
+    expect(html).toContain('第 21–40 项，共 45 项');
+    const none = render({ items: [], total: 0, page: 1, size: 20, unread: 0, group: 'posts' });
+    expect(none).toContain(t.account.notices.emptyGroup);
+    expect(none).not.toContain(t.notices.empty);
+    expect(none).toMatch(new RegExp(`href="/notifications">${t.account.notices.showAll}`));
   });
 
   it('tells an owner visitors could not ask, with links to top up and to the Ree\'s visitor-ask settings', () => {

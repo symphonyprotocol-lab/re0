@@ -3,10 +3,10 @@ import { reportingDate } from '@/lib/domain/statistics';
 import { currentUser } from '@/lib/http/session';
 import { kycOverview } from '@/lib/services/kyc';
 import { serverMessages } from '@/i18n/server';
-import { Topbar } from '@/components/shell/topbar';
+import { BackLink, PageHead } from '@/components/account/parts';
 import { IdentityForm } from '@/components/payouts/identity-form';
 import { OfficialNotice } from '@/components/settings/role-tab';
-import '@/components/settings/settings.css';
+import { UI_ROOT } from '@/components/ui/kit/root';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await serverMessages();
@@ -25,16 +25,14 @@ export default async function IdentityPage() {
   const f = t.payouts.identity;
   const { open, state, official, record } = await kycOverview(user.id);
   return (
-    <>
-      <Topbar
-        crumbs={[
-          { label: t.settings.tabs.balance, href: '/settings?tab=balance' },
-          { label: f.crumb },
-        ]}
-      />
-      <main className="settings-page kyc-page">
+    <main className={`${UI_ROOT} ui-page`}>
+      <div className="ui-page-in acct-page">
+        <BackLink href="/settings?tab=balance" label={t.settings.tabs.balance} />
         {official ? (
-          <OfficialNotice t={t} />
+          <>
+            <PageHead title={f.title} />
+            <OfficialNotice t={t} />
+          </>
         ) : (
           <IdentityForm
             open={open}
@@ -59,7 +57,7 @@ export default async function IdentityPage() {
             }
           />
         )}
-      </main>
-    </>
+      </div>
+    </main>
   );
 }

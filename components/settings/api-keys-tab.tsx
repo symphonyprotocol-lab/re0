@@ -5,10 +5,11 @@ import { useState } from 'react';
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDate, formatDateTime, formatNumber } from '@/i18n/format';
-import { Spinner } from '@/components/ui/icons';
-import { ConfirmModal, Modal } from '@/components/ui/modal';
+import { Row, Section } from '@/components/account/parts';
+import { Tabs } from '@/components/ui/kit/choices';
+import { ConfirmDialog, Dialog } from '@/components/ui/kit/dialog';
+import { Badge, Button, Checkbox, Field, IconButton, Input, Note } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
-import { I } from '@/components/settings/icon';
 
 export interface ApiKeyView {
   id: string;
@@ -37,6 +38,13 @@ function statusOf(key: ApiKeyView, now: number): 'active' | 'expired' | 'revoked
   if (key.revokedAt) return 'revoked';
   if (key.expiresAt && new Date(key.expiresAt).getTime() <= now) return 'expired';
   return 'active';
+}
+
+type Client = 'claude' | 'codex' | 'json';
+
+/** Codex's entry in `~/.codex/config.toml`. It reads the key from the environment, so no key is ever in it. */
+export function codexConfig(url: string) {
+  return `[mcp_servers.re0]\nurl = ${JSON.stringify(url)}\nbearer_token_env_var = "RE0_API_KEY"`;
 }
 
 /** The `claude mcp add` line and a JSON config for other clients, with the key or a placeholder. */
@@ -68,6 +76,7 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
   const [secret, setSecret] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<ApiKeyView | null>(null);
   const [now] = useState(() => Date.now());
+  const [client, setClient] = useState<Client>('claude');
 
   const reload = async () => {
     const result = await api<{ items: ApiKeyView[] }>('/api/account/api-keys');
@@ -96,188 +105,173 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
     await navigator.clipboard.writeText(value).then(() => toast(a.created.copied), () => toast(t.common.errors.generic));
   };
 
-  const snippets = connectSnippets(mcpUrl, PLACEHOLDER);
+  const snippets: Record<Client, string> = { ...connectSnippets(mcpUrl, PLACEHOLDER), codex: codexConfig(mcpUrl) };
   const fresh = secret ? connectSnippets(mcpUrl, secret) : null;
+
+  const code = (value: string) => (
+    <div className="acct-code">
+      <code>{value}</code>
+      <IconButton icon="copy" label={a.connect.copy} onClick={() => copy(value)} />
+    </div>
+  );
 
   return (
     <>
-      <section className="card settings-card">
-        <div className="between">
-          <div>
-            <h2>{a.title}</h2>
-            <p className="muted small domains-lede">{a.lede}</p>
-          </div>
-          <button
-            type="button"
-            className="btn secondary sm"
+      <Section title={a.connect.title}>
+        <p>{a.connect.body}</p>
+        <div className="ui-field">
+          <span className="ui-field-label">{a.connect.url}</span>
+          {code(mcpUrl)}
+        </div>
+        <Tabs
+          id="mcp-client"
+          label={t.account.api.clients}
+          items={[
+            { key: 'claude', label: a.connect.claude },
+            { key: 'codex', label: t.account.api.codex },
+            { key: 'json', label: t.account.api.other },
+          ]}
+          value={client}
+          onChange={setClient}
+        />
+        <div id="mcp-client-panel" role="tabpanel" aria-labelledby={`mcp-client-${client}`} className="acct-stack">
+          {client !== 'claude' && <p className="ui-small">{client === 'codex' ? t.account.api.codexNote : a.connect.json}</p>}
+          {code(snippets[client])}
+        </div>
+        <p className="ui-small acct-break">{a.connect.tools}</p>
+      </Section>
+
+      <Section
+        title={a.title}
+        aside={
+          <Button
+            look="primary"
+            small
+            icon="plus"
             onClick={() => {
               setError('');
               setCreating(true);
             }}
           >
-            <I name="plus" />
             {a.create}
-          </button>
-        </div>
-        <div className="info-strip mt16">
-          <I name="wallet" />
-          <span>{a.spendNote}</span>
-        </div>
-        <div className="mt24">
-          {keys.length === 0 && <p className="small muted">{a.empty}</p>}
-          {keys.map((key) => {
-            const status = statusOf(key, now);
-            return (
-              <div key={key.id} className="domain-row api-key-row">
-                <div className="min-w-0">
-                  <h3>
-                    {key.name} <span className="api-key-tail">re0_sk_…{key.tail}</span>{' '}
-                    <span className={`tag ${key.canWrite ? 'orange' : ''} api-key-access`}>{key.canWrite ? a.access.write : a.access.read}</span>
-                  </h3>
-                  <small>
+          </Button>
+        }
+      >
+        <p>{a.lede}</p>
+        <Note icon="wallet">{a.spendNote}</Note>
+        {keys.length === 0 && <p className="acct-none">{a.empty}</p>}
+        {keys.map((key) => {
+          const status = statusOf(key, now);
+          return (
+            <Row
+              key={key.id}
+              title={
+                <strong>
+                  {key.name} <code>re0_sk_…{key.tail}</code> <Badge tone={key.canWrite ? 'warn' : undefined}>{key.canWrite ? a.access.write : a.access.read}</Badge>
+                </strong>
+              }
+              note={
+                <>
+                  <p>
                     {a.columns.created} {formatDateTime(key.createdAt, locale)} · {a.columns.lastUsed} {key.lastUsedAt ? formatDateTime(key.lastUsedAt, locale) : a.never} ·{' '}
                     {key.expiresAt ? fill(a.expires, { date: formatDate(key.expiresAt, locale) }) : a.noExpiry}
-                  </small>
-                  <small className="api-key-usage">{fill(a.usage, { questions: formatNumber(key.questions, locale), spent: formatNumber(key.spent, locale) })}</small>
-                </div>
-                <div className="s-flex flex-none">
-                  <span className={`tag ${status === 'active' ? 'green' : status === 'revoked' ? 'red' : 'orange'}`}>{a.status[status]}</span>
-                  {status !== 'revoked' && (
-                    <button type="button" className="btn secondary sm" onClick={() => setRevoking(key)}>
-                      {a.revoke}
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+                  </p>
+                  <p>{fill(a.usage, { questions: formatNumber(key.questions, locale), spent: formatNumber(key.spent, locale) })}</p>
+                </>
+              }
+            >
+              <Badge tone={status === 'active' ? 'ok' : status === 'revoked' ? 'err' : 'warn'}>{a.status[status]}</Badge>
+              {status !== 'revoked' && (
+                <Button small look="danger" aria-label={`${a.revoke} ${key.name}`} onClick={() => setRevoking(key)}>
+                  {a.revoke}
+                </Button>
+              )}
+            </Row>
+          );
+        })}
+      </Section>
 
-      <section className="card settings-card">
-        <h2>{a.connect.title}</h2>
-        <p className="muted">{a.connect.body}</p>
-        <div className="field mt16">
-          <span className="field-label">{a.connect.url}</span>
-          <div className="code-block api-key-snippet">
-            <code>{mcpUrl}</code>
-            <button type="button" className="icon-btn" aria-label={a.connect.copy} title={a.connect.copy} onClick={() => copy(mcpUrl)}>
-              <I name="copy" />
-            </button>
-          </div>
-        </div>
-        <div className="field">
-          <span className="field-label">{a.connect.claude}</span>
-          <div className="code-block api-key-snippet">
-            <code>{snippets.claude}</code>
-            <button type="button" className="icon-btn" aria-label={a.connect.copy} title={a.connect.copy} onClick={() => copy(snippets.claude)}>
-              <I name="copy" />
-            </button>
-          </div>
-        </div>
-        <div className="field">
-          <span className="field-label">{a.connect.json}</span>
-          <div className="code-block api-key-snippet">
-            <code>{snippets.json}</code>
-            <button type="button" className="icon-btn" aria-label={a.connect.copy} title={a.connect.copy} onClick={() => copy(snippets.json)}>
-              <I name="copy" />
-            </button>
-          </div>
-        </div>
-        <p className="small muted">{a.connect.tools}</p>
-      </section>
-
-      <Modal
+      <Dialog
         open={creating}
         onClose={() => setCreating(false)}
         title={a.form.title}
         subtitle={a.form.subtitle}
+        icon="key"
+        small
         footer={
           <>
-            <button type="button" className="btn secondary" onClick={() => setCreating(false)}>
+            <Button look="white" onClick={() => setCreating(false)}>
               {t.common.actions.cancel}
-            </button>
-            <button type="submit" form="api-key-form" className="btn" disabled={busy}>
-              {busy && <Spinner />}
+            </Button>
+            <Button type="submit" form="api-key-form" look="primary" busy={busy}>
               {a.form.submit}
-            </button>
+            </Button>
           </>
         }
       >
         <form
           id="api-key-form"
+          className="acct-stack"
           onSubmit={(event) => {
             event.preventDefault();
             void create();
           }}
         >
-          <div className="field">
-            <label htmlFor="api-key-name">{a.form.name}</label>
-            <input id="api-key-name" value={name} placeholder={a.form.namePlaceholder} maxLength={60} required autoFocus onChange={(event) => setName(event.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="api-key-expiry">{a.form.expiry}</label>
-            <select id="api-key-expiry" value={expiry} onChange={(event) => setExpiry(event.target.value as typeof expiry)}>
+          <Field id="api-key-name" label={a.form.name}>
+            <Input id="api-key-name" value={name} placeholder={a.form.namePlaceholder} maxLength={60} required data-autofocus="" autoComplete="off" onChange={(event) => setName(event.target.value)} />
+          </Field>
+          <Field id="api-key-expiry" label={a.form.expiry}>
+            <select id="api-key-expiry" className="ui-input" value={expiry} onChange={(event) => setExpiry(event.target.value as typeof expiry)}>
               {EXPIRIES.map(([value]) => (
                 <option key={value} value={value}>
                   {a.form.expiryOptions[value]}
                 </option>
               ))}
             </select>
-          </div>
-          <label className="check-row api-key-write">
-            <span>
-              <strong>{a.form.write}</strong>
-              <small>{a.form.writeHint}</small>
-            </span>
-            <input type="checkbox" checked={canWrite} onChange={(event) => setCanWrite(event.target.checked)} />
-          </label>
-          {error && (
-            <p role="alert" className="form-error">
-              {error}
-            </p>
-          )}
+          </Field>
+          <Checkbox checked={canWrite} onChange={(event) => setCanWrite(event.target.checked)} note={a.form.writeHint}>
+            {a.form.write}
+          </Checkbox>
+          {error && <Note tone="err" role="alert">{error}</Note>}
         </form>
-      </Modal>
+      </Dialog>
 
-      <Modal
+      <Dialog
         open={Boolean(secret)}
         onClose={() => setSecret(null)}
         dismissible={false}
         title={a.created.title}
         subtitle={a.created.body}
+        icon="key"
         footer={
-          <button type="button" className="btn" onClick={() => setSecret(null)}>
+          <Button look="primary" onClick={() => setSecret(null)}>
             {a.created.done}
-          </button>
+          </Button>
         }
       >
         {secret && fresh && (
-          <div>
-            <div className="code-block api-key-snippet">
+          <div className="acct-stack">
+            <div className="acct-code">
               <code>{secret}</code>
             </div>
-            <button type="button" className="btn secondary full mt16" onClick={() => copy(secret)}>
-              <I name="copy" />
+            <Button icon="copy" data-autofocus="" onClick={() => copy(secret)}>
               {a.created.copy}
-            </button>
-            <p className="field-label mt16">{a.connect.claude}</p>
-            <div className="code-block api-key-snippet api-key-gap">
-              <code>{fresh.claude}</code>
-              <button type="button" className="icon-btn" aria-label={a.connect.copy} title={a.connect.copy} onClick={() => copy(fresh.claude)}>
-                <I name="copy" />
-              </button>
+            </Button>
+            <div className="ui-field">
+              <span className="ui-field-label">{a.connect.claude}</span>
+              {code(fresh.claude)}
             </div>
           </div>
         )}
-      </Modal>
+      </Dialog>
 
-      <ConfirmModal
+      <ConfirmDialog
         open={Boolean(revoking)}
         title={a.revokeTitle}
         body={revoking ? fill(a.revokeBody, { name: revoking.name }) : ''}
         confirmLabel={a.revoke}
         danger
+        icon="key"
         onClose={() => setRevoking(null)}
         onConfirm={async () => {
           const key = revoking!;
