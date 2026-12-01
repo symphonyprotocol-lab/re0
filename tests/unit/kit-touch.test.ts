@@ -17,4 +17,9 @@ describe('the kit under a finger', () => {
     expect(size + 2 * px(area, /inset: -(\d+)px/)).toBeGreaterThanOrEqual(44);
     expect(flat + 2 * px(touch, /\.ui-icon-btn\.is-flat::before \{ inset: -(\d+)px/)).toBeGreaterThanOrEqual(44);
   });
+
+  it('writes fields and selects at 16px whatever the width, and leaves a wide desktop as it was', () => {
+    expect(touch).toMatch(/\n {2}\.ui-input, \.ui-select select \{ font-size: 16px; \}/);
+    expect(css).toMatch(/\n\.ui-input \{[^}]*font-size: 14\.5px;/);
+  });
 });
