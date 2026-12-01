@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PREVIEW_CHILDREN_PAGE_SIZE, TRASH_RETENTION_DAYS } from '@/lib/constants';
 import { locatorLabel, type Locator } from '@/lib/domain/answer';
 import type { KnowledgeActivity, KnowledgeChild, KnowledgeKind } from '@/lib/domain/knowledge';
@@ -9,10 +9,12 @@ import { latestRequest } from '@/lib/client/latest';
 import { useI18n } from '@/i18n/client';
 import { fill, formatBytes, formatDateTime, formatNumber } from '@/i18n/format';
 import { Icon, type IconName } from '@/components/ui/icons';
+import { Tabs } from '@/components/ui/kit/choices';
+import { Button, buttonClass, IconButton, Input, Loading, Note, StateCard, Switch } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
 import { StatusBadge, failureLabel } from '@/components/knowledge/status-badge';
 import { KnowledgeDialogs, reprocessCost, type ActionItem, type Dialog } from '@/components/knowledge/knowledge-dialogs';
-import { activityLabel, clock, highlight, Switch } from '@/components/knowledge/shared';
+import { activityLabel, clock, errorText, highlight } from '@/components/knowledge/shared';
 
 export interface KnowledgeDetail {
   id: string;
@@ -43,13 +45,13 @@ type Tab = 'content' | 'chunks' | 'activity' | 'original';
 /** Markdown-ish text as headings and paragraphs, with matches marked (prototype `plain`, `.kp-document`). */
 function Document({ title, text, find }: { title?: string; text: string; find: string }) {
   return (
-    <article className="kp-document">
+    <article className="rkn-doc">
       {title && <h2>{title}</h2>}
       {text.split('\n').map((line, index) => {
         if (line.startsWith('### ')) return <h4 key={index}>{highlight(line.slice(4), find)}</h4>;
         if (line.startsWith('## ')) return <h3 key={index}>{highlight(line.slice(3), find)}</h3>;
         if (line.startsWith('# ')) return <h2 key={index}>{highlight(line.slice(2), find)}</h2>;
-        if (!line.trim()) return <div key={index} className="kp-paragraph-gap" />;
+        if (!line.trim()) return <div key={index} className="rkn-gap" />;
         return <p key={index}>{highlight(line, find)}</p>;
       })}
     </article>
@@ -59,10 +61,10 @@ function Document({ title, text, find }: { title?: string; text: string; find: s
 /** A repository file with line numbers (prototype `.kp-code`). */
 function Code({ text, find }: { text: string; find: string }) {
   return (
-    <div className="kp-code">
+    <div className="rkn-code">
       {text.split('\n').map((line, index) => (
         <div key={index}>
-          <span className="mono">{index + 1}</span>
+          <span>{index + 1}</span>
           <code>{highlight(line, find)}</code>
         </div>
       ))}
@@ -87,8 +89,6 @@ export function KnowledgePreview({
 }: {
   reeId: string;
   knowledgeId: string;
-  /** Where it is shown; the prototype's CSS lays out both the same way (`.kp-page-card` / `.kp-modal`). */
-  layout: 'page' | 'modal';
   /** Seconds to start the audio at (a citation's `?t=`). */
   initialTime?: number | null;
   initialChild?: number;
@@ -98,9 +98,13 @@ export function KnowledgePreview({
 }) {
   const { t, locale } = useI18n();
   const k = t.knowledge;
+  const more = t.myRees.knowledge;
+  const tabsId = useId();
   const toast = useToast();
   const [detail, setDetail] = useState<KnowledgeDetail | null>(null);
   const [missing, setMissing] = useState(false);
+  /* Its last read failed: with nothing to show there is a retry; what is already shown stays. */
+  const [failed, setFailed] = useState(false);
   const [tab, setTab] = useState<Tab>('content');
   const [find, setFind] = useState('');
   const [hit, setHit] = useState(0);
@@ -109,6 +113,8 @@ export function KnowledgePreview({
   const [childPage, setChildPage] = useState(1);
   const [child, setChild] = useState(initialChild ?? 0);
   const [childText, setChildText] = useState<string | null>(null);
+  const [childFailed, setChildFailed] = useState(false);
+  const [childTry, setChildTry] = useState(0);
   const [activeTime, setActiveTime] = useState<number | null>(initialTime ?? null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -123,6 +129,7 @@ export function KnowledgePreview({
     const current = detailRequest();
     const result = await api<{ knowledge: KnowledgeDetail }>(`/api/rees/${reeId}/knowledge/${knowledgeId}`);
     if (!current()) return;
+    setFailed(!result.ok && result.status !== 404);
     if (result.ok) setDetail(result.data.knowledge);
     else if (result.status === 404) setMissing(true);
   }, [reeId, knowledgeId, detailRequest]);
@@ -130,6 +137,7 @@ export function KnowledgePreview({
   useEffect(() => {
     setDetail(null);
     setMissing(false);
+    setFailed(false);
     setTab('content');
     setFind('');
     setChildQ('');
@@ -153,18 +161,23 @@ export function KnowledgePreview({
     if (!detail || !perChild || detail.status !== 'ready' || detail.children.length === 0) return;
     const index = Math.min(child, detail.children.length - 1);
     setChildText(null);
+    setChildFailed(false);
     let live = true;
-    void api<{ content: string }>(`/api/rees/${reeId}/knowledge/${knowledgeId}?child=${index}`).then((result) => live && result.ok && setChildText(result.data.content));
+    void api<{ content: string }>(`/api/rees/${reeId}/knowledge/${knowledgeId}?child=${index}`).then((result) => {
+      if (!live) return;
+      if (result.ok) setChildText(result.data.content);
+      else setChildFailed(true);
+    });
     return () => {
       live = false;
     };
-  }, [detail, perChild, child, reeId, knowledgeId]);
+  }, [detail, perChild, child, childTry, reeId, knowledgeId]);
 
   /* Count the marks after each render of the content, and keep the current one in view. */
   useEffect(() => {
     const marks = contentRef.current?.querySelectorAll('mark[data-match]') ?? [];
     setMatches(find ? marks.length : 0);
-    marks.forEach((mark, index) => mark.classList.toggle('current', index === hit));
+    marks.forEach((mark, index) => mark.classList.toggle('is-current', index === hit));
   });
 
   /* A citation's timestamp: once the transcript is there, seek and show the segment. */
@@ -183,12 +196,11 @@ export function KnowledgePreview({
 
   const toggle = async () => {
     if (!detail) return;
-    const result = await api<{ knowledge: KnowledgeDetail }>(`/api/rees/${reeId}/knowledge/${detail.id}`, { method: 'PATCH', json: { enabled: !detail.enabled } });
-    if (result.ok) {
-      setDetail(result.data.knowledge);
-      toast(fill(k.done.scope, { n: 1 }));
-      onChanged?.();
-    }
+    const result = await api<{ knowledge: KnowledgeDetail; error?: string }>(`/api/rees/${reeId}/knowledge/${detail.id}`, { method: 'PATCH', json: { enabled: !detail.enabled } });
+    if (!result.ok) return toast(errorText(t, result.data.error));
+    setDetail(result.data.knowledge);
+    toast(fill(k.done.scope, { n: 1 }));
+    onChanged?.();
   };
 
   const filteredChildren = useMemo(() => {
@@ -202,90 +214,80 @@ export function KnowledgePreview({
   const isPdf = detail?.kind === 'document' && /\.pdf$/i.test(detail.fileName ?? '');
   const tabs: Tab[] = ['content', 'chunks', 'activity', ...(isPdf || detail?.kind === 'audio' ? (['original'] as const) : [])];
 
-  if (missing) {
+  if (missing) return <StateCard icon="file" title={k.page.missingTitle} body={k.page.missingBody} />;
+  if (!detail && failed) {
     return (
-      <div className="kp-status-state">
-        <Icon name="file" />
-        <h3>{k.page.missingTitle}</h3>
-        <p>{k.page.missingBody}</p>
-      </div>
+      <StateCard
+        error
+        icon="info"
+        title={more.previewFailed}
+        body={t.common.errors.generic}
+        actions={
+          <Button icon="refresh" onClick={() => void load()}>
+            {t.common.actions.retry}
+          </Button>
+        }
+      />
     );
   }
-  if (!detail) {
-    return (
-      <div className="kp-status-state">
-        <i className="spinner" />
-      </div>
-    );
-  }
+  if (!detail) return <Loading>{t.common.actions.loading}</Loading>;
 
   let body: ReactNode;
   if (busy && tab !== 'activity') {
-    body = (
-      <div className="kp-status-state">
-        <i className="spinner" />
-        <h3>{k.busyTitle}</h3>
-        <p>{k.busyBody}</p>
-        <div className="kp-processing-steps">
-          <span>
-            <Icon name="check" />
-            {k.busySteps.added}
-          </span>
-          <span className="active">
-            <i className="spinner" />
-            {k.busySteps.working}
-          </span>
-          <span>{k.busySteps.waiting}</span>
-        </div>
-      </div>
-    );
+    body = <StateCard icon="refresh" title={k.busyTitle} body={k.busyBody} actions={<Loading>{k.busySteps.working}</Loading>} />;
   } else if (detail.status === 'failed' && tab !== 'activity') {
     body = (
-      <div className="kp-status-state failed">
-        <Icon name="info" />
-        <h3>{k.failedTitle}</h3>
-        <p>{failureLabel(t, detail.error)}</p>
-        {!detail.deletedAt && (
-          <button type="button" className="btn secondary sm" onClick={() => item && setDialog({ type: 'confirm', action: 'reprocess', items: [item] })}>
-            <Icon name="refresh" />
-            {fill(k.retry, { credits: n(reprocessCost(item!)) })}
-          </button>
-        )}
-        <small>{k.failedBody}</small>
-      </div>
+      <StateCard
+        icon="info"
+        title={k.failedTitle}
+        body={
+          <>
+            {failureLabel(t, detail.error)}
+            <br />
+            {k.failedBody}
+          </>
+        }
+        actions={
+          !detail.deletedAt && (
+            <Button icon="refresh" onClick={() => item && setDialog({ type: 'confirm', action: 'reprocess', items: [item] })}>
+              {fill(k.retry, { credits: n(reprocessCost(item!)) })}
+            </Button>
+          )
+        }
+      />
     );
   } else if (tab === 'original') {
     body =
       detail.kind === 'audio' ? (
-        <audio controls src={fileUrl} className="kp-audio-player" aria-label={k.audio.player} />
+        <audio controls src={fileUrl} className="rkn-player" aria-label={k.audio.player} />
       ) : (
-        <iframe src={fileUrl} title={detail.title} className="kp-pdf-frame" />
+        <iframe src={fileUrl} title={detail.title} className="rkn-pdf" />
       );
   } else if (tab === 'chunks') {
     body = (
-      <div className="kp-chunks">
-        <div className="kp-content-intro">
+      <div className="rkn-passages">
+        <div className="rkn-intro">
           <h3>{k.chunksTitle}</h3>
           <p>{k.chunksBody}</p>
         </div>
         {detail.chunks.map((chunk) => (
           <article key={chunk.id}>
             <div>
-              <span className="mono">{fill(k.chunk, { n: String(chunk.ordinal + 1).padStart(3, '0') })}</span>
+              <span>{fill(k.chunk, { n: String(chunk.ordinal + 1).padStart(3, '0') })}</span>
               <span>{[locatorLabel(chunk.locator, locale), `${n(chunk.content.length)} ${t.common.units.chars}`].filter(Boolean).join(' · ')}</span>
             </div>
             <p>{highlight(chunk.content, find)}</p>
           </article>
         ))}
-        {detail.chunkTotal > detail.chunks.length && <p className="demo-label">{fill(k.chunksMore, { shown: n(detail.chunks.length), total: n(detail.chunkTotal) })}</p>}
+        {detail.chunkTotal > detail.chunks.length && <p className="ui-small">{fill(k.chunksMore, { shown: n(detail.chunks.length), total: n(detail.chunkTotal) })}</p>}
       </div>
     );
   } else if (tab === 'activity') {
     body = (
-      <div className="kp-activity">
+      <div className="rkn-activity">
         <h3>{k.activityTitle}</h3>
         {[...detail.activity].reverse().map((entry, index) => (
-          <div key={`${entry.at}-${index}`} className={entry.code === 'failed' ? 'failed' : ''}>
+          <div key={`${entry.at}-${index}`} className={entry.code === 'failed' ? 'is-err' : undefined}>
             <Icon name={entry.code === 'failed' ? 'close' : 'check'} />
             <span>
               <strong>{activityLabel(t, locale, entry)}</strong>
@@ -300,15 +302,17 @@ export function KnowledgePreview({
     const page = Math.min(childPage, pages);
     const selected = detail.children[Math.min(child, detail.children.length - 1)];
     body = (
-      <div className="kp-collection">
+      <div className="rkn-children">
         <aside>
-          <div className="kp-child-count">
+          <div className="rkn-child-count">
             <Icon name={detail.kind === 'site' ? 'globe' : 'github'} />
             <strong>{fill(detail.kind === 'site' ? k.children.pages : k.children.files, { n: n(detail.children.length) })}</strong>
           </div>
-          <div className="kp-child-search">
+          <div className="rkn-search">
             <Icon name="search" />
-            <input
+            <Input
+              type="search"
+              round
               aria-label={k.children.findLabel}
               value={childQ}
               placeholder={k.children.find}
@@ -318,12 +322,12 @@ export function KnowledgePreview({
               }}
             />
           </div>
-          <div className="kp-child-list">
+          <div className="rkn-child-list">
             {filteredChildren.slice((page - 1) * PREVIEW_CHILDREN_PAGE_SIZE, page * PREVIEW_CHILDREN_PAGE_SIZE).map((entry) => (
               <button
                 key={entry.index}
                 type="button"
-                className={`kp-child ${entry.index === child ? 'active' : ''}`}
+                className="rkn-child"
                 title={entry.path ?? entry.url ?? entry.label}
                 aria-pressed={entry.index === child}
                 onClick={() => {
@@ -336,25 +340,21 @@ export function KnowledgePreview({
                 <span>{highlight(entry.path ?? entry.label, childQ)}</span>
               </button>
             ))}
-            {filteredChildren.length === 0 && <p className="kp-child-empty">{k.children.empty}</p>}
+            {filteredChildren.length === 0 && <p className="ui-small">{k.children.empty}</p>}
           </div>
           {filteredChildren.length > PREVIEW_CHILDREN_PAGE_SIZE && (
-            <div className="ks-side-pager">
-              <button type="button" className="icon-btn flip" disabled={page <= 1} onClick={() => setChildPage(page - 1)} aria-label={k.children.previous}>
-                <Icon name="chevronRight" />
-              </button>
+            <div className="rkn-child-pages" role="group" aria-label={fill(more.pager, { page: n(page), pages: n(pages) })}>
+              <IconButton flat icon="arrowLeft" label={k.children.previous} disabled={page <= 1} onClick={() => setChildPage(page - 1)} />
               <span>
-                {page} / {pages}
+                {n(page)} / {n(pages)}
               </span>
-              <button type="button" className="icon-btn" disabled={page >= pages} onClick={() => setChildPage(page + 1)} aria-label={k.children.next}>
-                <Icon name="chevronRight" />
-              </button>
+              <IconButton flat icon="arrow" label={k.children.next} disabled={page >= pages} onClick={() => setChildPage(page + 1)} />
             </div>
           )}
         </aside>
-        <div className="kp-child-content">
+        <div className="rkn-child-text">
           {selected && (
-            <div className="kp-child-location">
+            <div className="rkn-address">
               <Icon name={detail.kind === 'site' ? 'globe' : 'code'} />
               {selected.url ? (
                 <a href={selected.url} target="_blank" rel="noreferrer noopener">
@@ -365,10 +365,20 @@ export function KnowledgePreview({
               )}
             </div>
           )}
-          {childText === null ? (
-            <div className="kp-status-state">
-              <i className="spinner" />
-            </div>
+          {childFailed ? (
+            <StateCard
+              error
+              icon="info"
+              title={detail.kind === 'site' ? more.childFailed.page : more.childFailed.file}
+              body={more.childFailedBody}
+              actions={
+                <Button icon="refresh" onClick={() => setChildTry((value) => value + 1)}>
+                  {t.common.actions.retry}
+                </Button>
+              }
+            />
+          ) : childText === null ? (
+            <Loading>{t.common.actions.loading}</Loading>
           ) : detail.kind === 'github' ? (
             <Code text={childText} find={find} />
           ) : (
@@ -381,8 +391,8 @@ export function KnowledgePreview({
     const content = detail.content ?? '';
     const current = activeTime === null ? null : segmentAt(detail.children, activeTime);
     body = (
-      <div className="kp-audio">
-        <div className="kp-audio-heading">
+      <div className="rkn-audio">
+        <div className="rkn-audio-title">
           <Icon name="audio" />
           <div>
             <strong>{detail.title}</strong>
@@ -393,8 +403,7 @@ export function KnowledgePreview({
         </div>
         <audio
           ref={audioRef}
-          id="kp-audio-player"
-          className="kp-audio-player"
+          className="rkn-player"
           controls
           preload="metadata"
           src={fileUrl}
@@ -406,12 +415,12 @@ export function KnowledgePreview({
             pendingSeek.current = null;
           }}
         />
-        <div className="kp-transcript">
+        <div className="rkn-transcript">
           {detail.children.map((segment) => (
-            <div key={segment.offset} data-time={segment.time} className={current === segment.time ? 'active' : ''}>
+            <div key={segment.offset} data-time={segment.time} className={current === segment.time ? 'is-current' : undefined}>
               <button
                 type="button"
-                className="mono"
+                className="ui-link"
                 aria-label={fill(k.audio.seek, { time: clock(segment.time ?? 0) })}
                 onClick={() => {
                   const audio = audioRef.current;
@@ -431,138 +440,130 @@ export function KnowledgePreview({
     );
   } else {
     body = (
-      <div className="kp-document-wrap">
+      <div className="rkn-text">
         {isPdf && (
-          <div className="kp-page-label">
+          <div className="ui-small">
             <Icon name="file" />
             {k.extracted}
           </div>
         )}
-        {detail.content ? <Document text={detail.content} find={find} /> : <p className="demo-label">{k.contentEmpty}</p>}
+        {detail.content ? <Document text={detail.content} find={find} /> : <p className="ui-small">{k.contentEmpty}</p>}
       </div>
     );
   }
 
   const actionButton = (icon: IconName, label: string, onClick: () => void, disabled = false) => (
-    <button type="button" className="btn secondary sm" disabled={disabled} onClick={onClick}>
-      <Icon name={icon} />
+    <Button small icon={icon} disabled={disabled} onClick={onClick}>
       {label}
-    </button>
+    </Button>
   );
+  const facts: [string, ReactNode][] = [
+    [k.details.folder, detail.folderName ?? k.folders.unfiled],
+    [k.details.type, t.common.kinds[detail.kind]],
+    ...(detail.fileName ? [[k.details.fileName, detail.fileName] as [string, ReactNode]] : []),
+    ...(detail.fileSize !== null ? [[k.details.fileSize, formatBytes(detail.fileSize)] as [string, ReactNode]] : []),
+    [
+      k.details.source,
+      detail.source ? (
+        <a href={detail.source} target="_blank" rel="noreferrer noopener">
+          {detail.source}
+        </a>
+      ) : (
+        k.details.sourceUpload
+      ),
+    ],
+    [k.details.saved, `${n(detail.chars)} ${t.common.units.chars}`],
+    [k.details.chunks, n(detail.chunkTotal)],
+    [k.details.created, formatDateTime(detail.createdAt, locale)],
+    [k.details.updated, formatDateTime(detail.updatedAt, locale)],
+  ];
+
+  async function copyLink(id: string) {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/rees/${reeId}/knowledge/${id}`);
+      toast(k.done.linkCopied);
+    } catch {
+      toast(more.copyFailed);
+    }
+  }
 
   return (
-    <div className="kp-root" data-knowledge-preview={detail.id}>
-      <div className="kp-toolbar">
-        <div className="kp-tabs">
-          {tabs.map((value) => (
-            <button key={value} type="button" className={`kp-tab ${tab === value ? 'active' : ''}`} aria-pressed={tab === value} onClick={() => setTab(value)}>
-              {k.previewTabs[value]}
-            </button>
-          ))}
-        </div>
-        <div className="kp-find">
-          <Icon name="search" />
-          <input
-            aria-label={k.findLabel}
-            value={find}
-            placeholder={k.find}
-            onChange={(event) => {
-              setFind(event.target.value);
-              setHit(0);
-            }}
-          />
-          <span id="kp-match-count">{find ? fill(k.matches, { count: matches }) : ''}</span>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={k.nextMatch}
-            title={k.nextMatch}
-            onClick={() => {
-              if (!matches) return;
-              const next = (hit + 1) % matches;
-              setHit(next);
-              contentRef.current?.querySelectorAll('mark[data-match]')[next]?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-            }}
-          >
-            <Icon name="chevronDown" />
-          </button>
-        </div>
-      </div>
-      <div className="kp-workspace">
-        <div ref={contentRef} className="kp-content" id="kp-content">
-          {body}
-        </div>
-        <aside className="kp-details">
-          <div className="between">
-            <h3>{k.details.title}</h3>
+    <div className="rkn-preview">
+      <div className="rkn-preview-in">
+        <section className="rkn-content">
+          <div className="rkn-preview-tabs">
+            <Tabs id={tabsId} label={k.preview} items={tabs.map((key) => ({ key, label: k.previewTabs[key] }))} value={tab} onChange={setTab} />
+          </div>
+          <div className="rkn-find">
+            <div className="rkn-search">
+              <Icon name="search" className="" />
+              <Input
+                round
+                type="search"
+                aria-label={k.findLabel}
+                value={find}
+                placeholder={k.find}
+                onChange={(event) => {
+                  setFind(event.target.value);
+                  setHit(0);
+                }}
+              />
+            </div>
+            <span className="ui-small" role="status">
+              {find ? fill(k.matches, { count: matches }) : ''}
+            </span>
+            <IconButton
+              flat
+              icon="chevronDown"
+              label={k.nextMatch}
+              disabled={!matches}
+              onClick={() => {
+                const next = (hit + 1) % matches;
+                setHit(next);
+                contentRef.current?.querySelectorAll('mark[data-match]')[next]?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+              }}
+            />
+          </div>
+          <div ref={contentRef} id={`${tabsId}-panel`} role="tabpanel" aria-labelledby={`${tabsId}-${tab}`} className="rkn-panel">
+            {body}
+          </div>
+        </section>
+        <aside className="rkn-details" aria-label={k.details.title}>
+          <div className="rkn-details-head">
+            <h2 className="ui-h3">{k.details.title}</h2>
             <StatusBadge status={detail.status} />
           </div>
           {detail.deletedAt ? (
-            <div className="kp-trash-notice">
-              <Icon name="trash" />
+            <Note tone="warn" icon="trash">
               {fill(k.details.inTrash, { days: Math.max(0, TRASH_RETENTION_DAYS - Math.floor((Date.now() - new Date(detail.deletedAt).getTime()) / 86_400_000)) })}
-            </div>
+            </Note>
           ) : (
-            <div className="kp-scope">
-              <div>
-                <strong>{k.details.scope}</strong>
-                <p>{detail.enabled ? k.details.scopeOn : k.details.scopeOff}</p>
-              </div>
-              <Switch checked={detail.enabled} label={k.details.scopeToggle} onChange={toggle} />
+            <div>
+              <Switch aria-label={k.details.scopeToggle} checked={detail.enabled} onChange={() => void toggle()}>
+                {k.details.scope}
+              </Switch>
+              <p className="ui-small">{detail.enabled ? k.details.scopeOn : k.details.scopeOff}</p>
             </div>
           )}
           <dl>
-            <dt>{k.details.folder}</dt>
-            <dd>{detail.folderName ?? k.folders.unfiled}</dd>
-            <dt>{k.details.type}</dt>
-            <dd>{t.common.kinds[detail.kind]}</dd>
-            {detail.fileName && (
-              <>
-                <dt>{k.details.fileName}</dt>
-                <dd title={detail.fileName}>{detail.fileName}</dd>
-              </>
-            )}
-            {detail.fileSize !== null && (
-              <>
-                <dt>{k.details.fileSize}</dt>
-                <dd>{formatBytes(detail.fileSize)}</dd>
-              </>
-            )}
-            <dt>{k.details.source}</dt>
-            <dd>
-              {detail.source ? (
-                <a href={detail.source} target="_blank" rel="noreferrer noopener">
-                  {detail.source}
-                </a>
-              ) : (
-                k.details.sourceUpload
-              )}
-            </dd>
-            <dt>{k.details.saved}</dt>
-            <dd>
-              {n(detail.chars)} {t.common.units.chars}
-            </dd>
-            <dt>{k.details.chunks}</dt>
-            <dd>{n(detail.chunkTotal)}</dd>
-            <dt>{k.details.created}</dt>
-            <dd>{formatDateTime(detail.createdAt, locale)}</dd>
-            <dt>{k.details.updated}</dt>
-            <dd>{formatDateTime(detail.updatedAt, locale)}</dd>
+            {facts.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
           </dl>
-          <div className="kp-detail-actions">
-            {actionButton('copy', k.details.copyLink, async () => {
-              await navigator.clipboard.writeText(`${window.location.origin}/rees/${reeId}/knowledge/${detail.id}`);
-              toast(k.done.linkCopied);
-            })}
+          <div className="rkn-actions">
+            {actionButton('copy', k.details.copyLink, () => void copyLink(detail.id))}
             {(detail.kind === 'document' || detail.kind === 'audio') && (
-              <a className="btn secondary sm" href={`${fileUrl}?download=1`}>
-                <Icon name="download" />
+              <a className={buttonClass('secondary', { small: true })} href={`${fileUrl}?download=1`}>
+                <Icon name="download" className="" />
                 {k.details.downloadOriginal}
               </a>
             )}
             {detail.status === 'ready' && (
-              <a className="btn secondary sm" href={`/api/rees/${reeId}/knowledge/${detail.id}/text`}>
-                <Icon name="text" />
+              <a className={buttonClass('secondary', { small: true })} href={`/api/rees/${reeId}/knowledge/${detail.id}/text`}>
+                <Icon name="text" className="" />
                 {k.details.downloadText}
               </a>
             )}
@@ -573,9 +574,11 @@ export function KnowledgePreview({
                 {actionButton('folder', k.menu.move, () => setDialog({ type: 'move', items: [item!] }))}
                 {actionButton('settings', k.menu.rename, () => setDialog({ type: 'rename', item: item! }))}
                 {actionButton('refresh', k.refresh, () => setDialog({ type: 'confirm', action: 'reprocess', items: [item!] }), busy)}
+                {actionButton('trash', k.menu.trash, () => setDialog({ type: 'confirm', action: 'trash', items: [item!] }), busy)}
               </>
             )}
           </div>
+          <p className="ui-small">{k.ownerOnly}</p>
         </aside>
       </div>
       <KnowledgeDialogs

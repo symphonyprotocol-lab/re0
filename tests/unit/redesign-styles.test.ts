@@ -18,6 +18,7 @@ const NEW = [
   'components/ask/ask-box.css',
   'components/home/home.css',
   'components/home/wall.css',
+  'components/knowledge/ree-knowledge.css',
   'components/my-rees/my-rees.css',
 ];
 

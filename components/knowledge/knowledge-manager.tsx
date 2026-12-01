@@ -1,26 +1,29 @@
 'use client';
 
-import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useNavigationRouter as useRouter } from '@/components/shell/navigation-provider';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { KNOWLEDGE_BATCH_MAX, KNOWLEDGE_FOLDER_NAME_MAX, LIST_PAGE_SIZES } from '@/lib/constants';
-import { KNOWLEDGE_KIND_LIST } from '@/lib/domain/knowledge';
-import type { KnowledgeListItem, KnowledgeTab } from '@/lib/services/knowledge';
-import { api } from '@/lib/client/upload';
-import { latestRequest } from '@/lib/client/latest';
+import { AddKnowledgeModal } from '@/components/knowledge/add-knowledge';
+import { KnowledgeDialogs, isBusy, reprocessCost, type ActionItem, type BulkAction, type Dialog } from '@/components/knowledge/knowledge-dialogs';
+import { KnowledgePreview } from '@/components/knowledge/knowledge-preview';
+import { LIBRARY_SORTS, LIBRARY_TABS, libraryParams, libraryQuery, type LibraryQuery } from '@/components/knowledge/library-query';
+import { clock, errorText, highlight, SOURCE_ICONS } from '@/components/knowledge/shared';
+import { failureLabel, StatusBadge } from '@/components/knowledge/status-badge';
+import { useNavigationRouter } from '@/components/shell/navigation-provider';
+import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
+import { Icon, type IconName } from '@/components/ui/icons';
+import { Pagination } from '@/components/ui/kit/choices';
+import { ConfirmDialog, Dialog as Window } from '@/components/ui/kit/dialog';
+import { Menu } from '@/components/ui/kit/menu';
+import { Button, buttonClass, Field, fieldNote, Input, Loading, Select, SkeletonCard, StateCard, Switch } from '@/components/ui/kit/parts';
+import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDateTime, formatNumber } from '@/i18n/format';
-import { Icon } from '@/components/ui/icons';
-import { RowMenu, type MenuItem } from '@/components/ui/row-menu';
-import { ConfirmModal, Modal } from '@/components/knowledge/modal';
-import { useToast } from '@/components/ui/toast';
-import { AddKnowledgeModal } from '@/components/knowledge/add-knowledge';
-import { KnowledgePreview } from '@/components/knowledge/knowledge-preview';
-import { KnowledgeDialogs, isBusy, reprocessCost, type ActionItem, type BulkAction, type Dialog } from '@/components/knowledge/knowledge-dialogs';
-import { StatusBadge, failureLabel } from '@/components/knowledge/status-badge';
-import { clock, errorText, highlight, SOURCE_ICONS, Switch } from '@/components/knowledge/shared';
-import '@/components/knowledge/knowledge.css';
+import { latestRequest } from '@/lib/client/latest';
+import { api } from '@/lib/client/upload';
+import { KNOWLEDGE_BATCH_MAX, KNOWLEDGE_FOLDER_NAME_MAX, LIST_PAGE_SIZES } from '@/lib/constants';
+import { KNOWLEDGE_KIND_LIST, type KnowledgeKind } from '@/lib/domain/knowledge';
+import type { KnowledgeListItem, KnowledgeTab } from '@/lib/services/knowledge';
+import './ree-knowledge.css';
 
 type Item = Omit<KnowledgeListItem, 'updatedAt' | 'deletedAt'> & { updatedAt: string; deletedAt: string | null };
 
@@ -35,76 +38,47 @@ interface ListResponse {
   folderCounts: { all: number; unfiled: number };
 }
 
-const TABS: KnowledgeTab[] = ['all', 'ready', 'processing', 'failed', 'paused'];
-const SORTS = ['new', 'old', 'title'] as const;
-const SORT_ALIASES: Record<string, (typeof SORTS)[number]> = { recent: 'new', oldest: 'old', name: 'title' };
-
-/** The library's URL state (prototype knowledge.js `syncURL`): defaults are left out. */
-export function libraryQuery(search: URLSearchParams) {
-  const sort = SORT_ALIASES[search.get('sort') ?? ''] ?? search.get('sort') ?? 'new';
-  return {
-    q: search.get('q') ?? '',
-    status: (TABS as string[]).includes(search.get('status') ?? '') ? (search.get('status') as KnowledgeTab) : 'all',
-    kind: (KNOWLEDGE_KIND_LIST as readonly string[]).includes(search.get('kind') ?? '') ? search.get('kind')! : 'all',
-    sort: (SORTS as readonly string[]).includes(sort) ? sort : 'new',
-    size: (LIST_PAGE_SIZES as readonly number[]).includes(Number(search.get('size'))) ? Number(search.get('size')) : 20,
-    page: Math.max(1, Number(search.get('page')) || 1),
-    folder: search.get('folder') || 'all',
-    trash: search.get('view') === 'trash',
-    preview: search.get('preview'),
-  };
-}
-type Query = ReturnType<typeof libraryQuery>;
-
-export function libraryParams(query: Omit<Query, 'preview'> & { preview?: string | null }): URLSearchParams {
-  const params = new URLSearchParams();
-  if (query.q) params.set('q', query.q);
-  if (query.kind !== 'all') params.set('kind', query.kind);
-  if (query.folder !== 'all') params.set('folder', query.folder);
-  if (query.status !== 'all' && !query.trash) params.set('status', query.status);
-  if (query.sort !== 'new') params.set('sort', query.sort);
-  if (query.size !== 20) params.set('size', String(query.size));
-  if (query.page > 1) params.set('page', String(query.page));
-  if (query.trash) params.set('view', 'trash');
-  if (query.preview) params.set('preview', query.preview);
-  return params;
-}
+/** What the owner handed over, and what is fetched from an address. */
+const UPLOADED: readonly KnowledgeKind[] = ['document', 'audio', 'text'];
+const iconButton = 'ui-icon-btn is-flat';
 
 function actionItem(item: Item): ActionItem {
   return { id: item.id, title: item.title, kind: item.kind, status: item.status, enabled: item.enabled, folderId: item.folderId, fileSize: item.fileSize, chars: item.chars, deletedAt: item.deletedAt };
 }
 
 /**
- * `/rees/[id]/knowledge` (prototype knowledge.js): folders, status tabs and
- * the trash, search / type / sort, the "参与回答" switch, cross-page
- * selection with "选择全部 N 个筛选结果" and batch actions. Every filter is
- * in the URL and done by the server; rows still processing are polled.
+ * `/rees/[id]/knowledge`: folders, status and the trash, search, kind and
+ * sort, 参与回答, a selection that spans pages, and batch actions. Every
+ * filter is in the address and done by the server; while a source on the
+ * page is processing, the list is read again every 3 seconds.
  */
 export function KnowledgeManager({ reeId }: { reeId: string }) {
   const { t, locale } = useI18n();
   const k = t.knowledge;
-  const router = useRouter();
+  const more = t.myRees.knowledge;
+  const router = useNavigationRouter();
   const pathname = usePathname();
   const search = useSearchParams();
   const toast = useToast();
   const query = libraryQuery(search);
   const [data, setData] = useState<ListResponse | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [q, setQ] = useState(query.q);
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState<Map<string, ActionItem>>(new Map());
   const [selectingAll, setSelectingAll] = useState(false);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [folderForm, setFolderForm] = useState<{ id: string | null; name: string } | null>(null);
-  const [folderMenu, setFolderMenu] = useState<{ id: string; name: string } | null>(null);
   const [folderDelete, setFolderDelete] = useState<{ id: string; name: string } | null>(null);
   const [folderError, setFolderError] = useState('');
+  const [folderBusy, setFolderBusy] = useState(false);
   const [neighbors, setNeighbors] = useState<string[]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
   const searchKey = search.toString();
 
   const go = useCallback(
-    (changes: Partial<Query>, options: { keepSelection?: boolean } = {}) => {
+    (changes: Partial<LibraryQuery>, options: { keepSelection?: boolean } = {}) => {
       const next = { ...libraryQuery(new URLSearchParams(searchKey)), ...changes };
       const value = libraryParams(next).toString();
       if (!options.keepSelection) setSelected(new Map());
@@ -113,7 +87,7 @@ export function KnowledgeManager({ reeId }: { reeId: string }) {
     [pathname, router, searchKey],
   );
 
-  /* The list's poll, a filter change and a refresh after an action can overlap: only the newest answer lands (review C11). */
+  /* The poll, a filter change and a refresh after an action can overlap: only the newest answer lands. */
   const [listRequest] = useState(latestRequest);
   const load = useCallback(async () => {
     const current = listRequest();
@@ -121,13 +95,14 @@ export function KnowledgeManager({ reeId }: { reeId: string }) {
     params.delete('preview');
     const result = await api<ListResponse>(`/api/rees/${reeId}/knowledge?${params.toString()}`);
     if (!current()) return;
+    setFailed(!result.ok);
     if (result.ok) {
       setData(result.data);
       setLoadedKey(searchKey);
     }
   }, [reeId, searchKey, listRequest]);
 
-  /* An out-of-range page: the server answered the last one, the address follows it (prototype `syncURL`). */
+  /* An out-of-range page: the server answered the last one, the address follows it. */
   useEffect(() => {
     if (!data || loadedKey !== searchKey) return;
     const current = libraryQuery(new URLSearchParams(searchKey));
@@ -141,14 +116,14 @@ export function KnowledgeManager({ reeId }: { reeId: string }) {
   }, [load]);
   useEffect(() => setQ(query.q), [query.q]);
 
-  /* Search as you type, debounced (prototype: 160 ms). */
+  /* Search as you type, once it pauses. */
   useEffect(() => {
     if (q === query.q) return;
     const timer = setTimeout(() => go({ q: q.trim(), page: 1 }), 300);
     return () => clearTimeout(timer);
   }, [q, query.q, go]);
 
-  /* ⌘K / Ctrl+K focuses the search. */
+  /* ⌘K / Ctrl+K goes to the search. */
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -167,13 +142,13 @@ export function KnowledgeManager({ reeId }: { reeId: string }) {
     const timer = setInterval(() => void load(), 3000);
     return () => clearInterval(timer);
   }, [busy, load]);
-  /* Processing settled: the sidebar balance changed with it. */
+  /* Processing finished: the balance and the header's count changed with it. */
   useEffect(() => {
     if (wasBusy && !busy) router.refresh();
     setWasBusy(busy);
   }, [busy, wasBusy, router]);
 
-  /* Previous / next in the preview walk the whole filtered list, not just this page. */
+  /* Previous and next in the preview walk the whole filtered list, not just this page. */
   useEffect(() => {
     if (!query.preview) return;
     const params = new URLSearchParams(searchKey);
@@ -194,68 +169,78 @@ export function KnowledgeManager({ reeId }: { reeId: string }) {
     await load();
   };
 
-  const sourceMenu = (item: Item): MenuItem[] => {
-    const source = actionItem(item);
-    const preview: MenuItem = { label: k.menu.preview, icon: 'external', onSelect: () => go({ preview: item.id }, { keepSelection: true }) };
-    if (query.trash) return [preview, { label: k.menu.restore, icon: 'refresh', onSelect: () => setDialog({ type: 'confirm', action: 'restore', items: [source] }) }];
-    return [
-      preview,
-      { label: k.menu.move, icon: 'folder', onSelect: () => setDialog({ type: 'move', items: [source] }) },
-      { label: k.menu.rename, icon: 'settings', onSelect: () => setDialog({ type: 'rename', item: source }) },
-      { label: item.enabled ? k.menu.pause : k.menu.enable, icon: item.enabled ? 'pause' : 'play', onSelect: () => void toggle(item) },
-      { label: fill(k.menu.reprocess, { credits: n(reprocessCost(source)) }), icon: 'refresh', disabled: isBusy(source), onSelect: () => setDialog({ type: 'confirm', action: 'reprocess', items: [source] }) },
-      { label: k.menu.trash, icon: 'trash', danger: true, disabled: isBusy(source), onSelect: () => setDialog({ type: 'confirm', action: 'trash', items: [source] }) },
-    ];
-  };
-
+  const n = (value: number) => formatNumber(value, locale);
   const page = data?.items ?? [];
-  const pageSelected = page.length > 0 && page.every((item) => selected.has(item.id));
-  const somePageSelected = page.some((item) => selected.has(item.id));
+  const onPage = page.filter((item) => selected.has(item.id)).length;
+  const pageSelected = page.length > 0 && onPage === page.length;
   const selectedItems = useMemo(() => [...selected.values()], [selected]);
-  const selectPage = (checked: boolean) => {
-    const next = new Map(selected);
-    for (const item of page) checked ? next.set(item.id, actionItem(item)) : next.delete(item.id);
-    setSelected(next);
-  };
-  const selectAllMatching = async () => {
+  const select = (items: Item[], checked: boolean) =>
+    setSelected((current) => {
+      const next = new Map(current);
+      for (const item of items) {
+        if (checked) next.set(item.id, actionItem(item));
+        else next.delete(item.id);
+      }
+      return next;
+    });
+
+  async function selectAllMatching() {
     setSelectingAll(true);
     const params = new URLSearchParams(searchKey);
     params.delete('preview');
     params.set('ids', 'items');
-    /* One request: the matching sources arrive with what the dialogs list and price; the server checks each again on the action. */
+    /* One request, with what the dialogs list and price; the server checks each again on the action. */
     const result = await api<{ items: ActionItem[] }>(`/api/rees/${reeId}/knowledge?${params.toString()}`);
     setSelectingAll(false);
-    if (!result.ok) return;
-    const next = new Map(selected);
-    for (const item of result.data.items) next.set(item.id, item);
-    setSelected(next);
-  };
+    if (!result.ok) return toast(t.common.errors.generic);
+    setSelected((current) => {
+      const next = new Map(current);
+      for (const item of result.data.items) next.set(item.id, item);
+      return next;
+    });
+  }
 
-  const bulk = (action: BulkAction | 'move') => {
-    setDialog(action === 'move' ? { type: 'move', items: selectedItems } : { type: 'confirm', action, items: selectedItems });
-  };
-
-  const saveFolder = async () => {
-    if (!folderForm) return;
+  async function saveFolder() {
+    if (!folderForm || folderBusy) return;
     setFolderError('');
-    const result = folderForm.id
-      ? await api<{ folder?: { id: string }; error?: string }>(`/api/rees/${reeId}/folders/${folderForm.id}`, { method: 'PATCH', json: { name: folderForm.name } })
-      : await api<{ folder?: { id: string }; error?: string }>(`/api/rees/${reeId}/folders`, { method: 'POST', json: { name: folderForm.name } });
-    if (!result.ok) return setFolderError(errorText(t, result.data.error));
+    setFolderBusy(true);
     const created = !folderForm.id;
+    const result = await api<{ folder?: { id: string }; error?: string }>(created ? `/api/rees/${reeId}/folders` : `/api/rees/${reeId}/folders/${folderForm.id}`, {
+      method: created ? 'POST' : 'PATCH',
+      json: { name: folderForm.name },
+    });
+    setFolderBusy(false);
+    if (!result.ok) return setFolderError(errorText(t, result.data.error));
     setFolderForm(null);
     toast(k.folders.saved);
     if (created && result.data.folder) go({ folder: result.data.folder.id, page: 1, trash: false, status: 'all', q: '', kind: 'all' });
     else await load();
+  }
+
+  async function deleteFolder() {
+    if (!folderDelete || folderBusy) return;
+    setFolderBusy(true);
+    const result = await api(`/api/rees/${reeId}/folders/${folderDelete.id}`, { method: 'DELETE' });
+    setFolderBusy(false);
+    setFolderDelete(null);
+    if (!result.ok) return toast(t.common.errors.generic);
+    toast(k.folders.deleted);
+    if (currentFolder === folderDelete.id) go({ folder: 'unfiled', page: 1 });
+    else await load();
+  }
+
+  const openFolder = (folder: { id: string | null; name: string }) => {
+    setFolderError('');
+    setFolderForm(folder);
   };
 
-  const n = (value: number) => formatNumber(value, locale);
   const filtered = Boolean(query.q) || query.kind !== 'all' || query.status !== 'all';
-  const folderName = (id: string) => (id === 'all' ? k.folders.all : id === 'unfiled' ? k.folders.unfiled : (data?.folders.find((folder) => folder.id === id)?.name ?? k.folders.all));
   const currentFolder = data?.folder ?? query.folder;
-  const folderCount = currentFolder === 'all' ? data?.folderCounts.all : currentFolder === 'unfiled' ? data?.folderCounts.unfiled : data?.folders.find((folder) => folder.id === currentFolder)?.count;
+  const folderName = (id: string) => (id === 'all' ? k.folders.all : id === 'unfiled' ? k.folders.unfiled : (data?.folders.find((folder) => folder.id === id)?.name ?? k.folders.all));
+  const narrowed = filtered || currentFolder !== 'all';
   const position = query.preview ? neighbors.indexOf(query.preview) : -1;
   const previewItem = data?.items.find((item) => item.id === query.preview);
+  const pages = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
 
   const scale = (item: Item) =>
     item.kind === 'site'
@@ -266,154 +251,197 @@ export function KnowledgeManager({ reeId }: { reeId: string }) {
           ? clock(item.duration)
           : fill(k.scale.chars, { n: n(item.chars) });
 
-  const pages = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
-  const emptyIcon = query.trash ? 'trash' : filtered || currentFolder !== 'all' ? 'search' : 'file';
-
-  const folderRow = (id: string, label: string, count: number | undefined, editable: boolean) => (
-    <div key={id} className={`km-folder-row ${currentFolder === id ? 'active' : ''}`}>
-      <button type="button" className="km-folder-link" aria-pressed={currentFolder === id} title={label} onClick={() => go({ folder: id, page: 1 })}>
-        <Icon name={id === 'all' ? 'layers' : 'folder'} />
-        <span>{label}</span>
-        <small>{count ?? '–'}</small>
-      </button>
-      {editable && (
-        <button type="button" className="icon-btn" aria-label={fill(k.folders.manage, { name: label })} title={fill(k.folders.manage, { name: label })} onClick={() => setFolderMenu({ id, name: label })}>
-          <Icon name="dots" />
-        </button>
-      )}
-    </div>
-  );
-
-  const bulkButton = (icon: 'folder' | 'refresh' | 'pause' | 'play' | 'trash', label: string, action: BulkAction | 'move') => (
-    <button type="button" className="btn secondary sm" onClick={() => bulk(action)}>
-      <Icon name={icon} />
-      {label}
+  const menuItem = (icon: IconName, label: string, onClick: () => void, disabled = false) => (
+    <button type="button" role="menuitem" className="ui-menu-item" disabled={disabled} onClick={onClick}>
+      <Icon name={icon} className="" />
+      <span>{label}</span>
     </button>
   );
 
-  return (
-    <main className="knowledge-ui">
-      <div className="km-page">
-        <div className="km-page-head">
-          <div>
-            <p className="eyebrow">{k.eyebrow}</p>
-            <h1>
-              {k.title} <span className="mono">{data ? n(data.folderCounts.all) : ''}</span>
-            </h1>
-            <p>{k.lede}</p>
-          </div>
-          <div className="flex">
-            <button type="button" className="btn" onClick={() => setAdding(true)}>
-              <Icon name="plus" />
-              {k.add}
-            </button>
-          </div>
+  const row = (item: Item) => {
+    const source = actionItem(item);
+    return (
+      <li key={item.id} className={`rkn-row${selected.has(item.id) ? ' is-selected' : ''}${item.enabled ? '' : ' is-paused'}${item.status === 'failed' ? ' is-failed' : ''}`}>
+        <label className="ui-check rkn-pick">
+          <input type="checkbox" aria-label={fill(k.selection.select, { title: item.title })} checked={selected.has(item.id)} onChange={(event) => select([item], event.target.checked)} />
+        </label>
+        <span className="rkn-kind">
+          <Icon name={SOURCE_ICONS[item.kind]} className="" />
+        </span>
+        <div className="rkn-source">
+          <button type="button" className="rkn-name" onClick={() => go({ preview: item.id }, { keepSelection: true })}>
+            {highlight(item.title, query.q)}
+          </button>
+          <p className="rkn-sub">
+            <span>{t.common.kinds[item.kind]}</span>
+            <span className="rkn-address">{item.source ?? item.fileName ?? k.uploaded}</span>
+            {item.folderId && (
+              <span className="rkn-folder">
+                <Icon name="folder" className="" />
+                {folderName(item.folderId)}
+              </span>
+            )}
+          </p>
+          {item.status === 'failed' && (
+            <p className="rkn-why">
+              {failureLabel(t, item.error)}
+              {!query.trash && (
+                <button type="button" className="ui-link" onClick={() => setDialog({ type: 'confirm', action: 'reprocess', items: [source] })}>
+                  {fill(k.retry, { credits: n(reprocessCost(source)) })}
+                </button>
+              )}
+            </p>
+          )}
         </div>
-        <div className="km-library-layout">
-          <aside className="km-folders" aria-label={k.folders.label}>
-            <div className="km-folders-head">
-              <strong>{k.folders.title}</strong>
-              <button type="button" className="icon-btn" aria-label={k.folders.create} title={k.folders.create} onClick={() => setFolderForm({ id: null, name: '' })}>
-                <Icon name="plus" />
+        <span className="rkn-state">
+          <StatusBadge status={item.status} />
+        </span>
+        <span className="rkn-use">
+          {!query.trash && (
+            <Switch aria-label={fill(k.toggleLabel, { title: item.title })} checked={item.enabled} onChange={() => void toggle(item)}>
+              {item.enabled ? (item.status === 'ready' ? k.enabledLabel.on : k.enabledLabel.waiting) : k.enabledLabel.off}
+            </Switch>
+          )}
+        </span>
+        <span className="rkn-size">
+          {scale(item)} · {fill(k.scale.chunks, { n: n(item.chunks) })}
+          <small>{formatDateTime(item.updatedAt, locale)}</small>
+        </span>
+        <Menu label={fill(k.more, { title: item.title })} trigger={<Icon name="dots" className="" />} triggerClassName={iconButton} className="rkn-menu">
+          {menuItem('external', k.menu.preview, () => go({ preview: item.id }, { keepSelection: true }))}
+          {query.trash ? (
+            menuItem('refresh', k.menu.restore, () => setDialog({ type: 'confirm', action: 'restore', items: [source] }))
+          ) : (
+            <>
+              {menuItem('folder', k.menu.move, () => setDialog({ type: 'move', items: [source] }))}
+              {menuItem('settings', k.menu.rename, () => setDialog({ type: 'rename', item: source }))}
+              {menuItem(item.enabled ? 'pause' : 'play', item.enabled ? k.menu.pause : k.menu.enable, () => void toggle(item))}
+              {menuItem('refresh', fill(k.menu.reprocess, { credits: n(reprocessCost(source)) }), () => setDialog({ type: 'confirm', action: 'reprocess', items: [source] }), isBusy(source))}
+              {menuItem('trash', k.menu.trash, () => setDialog({ type: 'confirm', action: 'trash', items: [source] }), isBusy(source))}
+            </>
+          )}
+        </Menu>
+      </li>
+    );
+  };
+
+  const folderRow = (id: string, label: string, count: number | undefined, editable: boolean) => (
+    <li key={id}>
+      <button type="button" className="rkn-folder-button" aria-pressed={currentFolder === id} onClick={() => go({ folder: id, page: 1 })}>
+        <Icon name={id === 'all' ? 'layers' : 'folder'} className="" />
+        <span>{label}</span>
+        <small>{count === undefined ? '–' : n(count)}</small>
+      </button>
+      {editable && (
+        <Menu label={fill(k.folders.manage, { name: label })} trigger={<Icon name="dots" className="" />} triggerClassName={iconButton} className="rkn-folder-menu">
+          {menuItem('settings', k.folders.rename, () => openFolder({ id, name: label }))}
+          {menuItem('trash', k.folders.delete, () => setFolderDelete({ id, name: label }))}
+        </Menu>
+      )}
+    </li>
+  );
+
+  const bulkButton = (icon: IconName, label: string, action: BulkAction | 'move') => (
+    <Button small look="white" icon={icon} onClick={() => setDialog(action === 'move' ? { type: 'move', items: selectedItems } : { type: 'confirm', action, items: selectedItems })}>
+      {label}
+    </Button>
+  );
+
+  const groups = [
+    { key: 'uploaded', title: more.uploaded, items: page.filter((item) => UPLOADED.includes(item.kind)) },
+    { key: 'fetched', title: more.fetched, items: page.filter((item) => !UPLOADED.includes(item.kind)) },
+  ].filter((group) => group.items.length);
+
+  return (
+    <>
+      <header className="rkn-title">
+        <div>
+          <h1 className="ui-h1">{t.myRees.tabs.knowledge}</h1>
+          <p>{k.lede}</p>
+        </div>
+        <Button look="primary" icon="plus" onClick={() => setAdding(true)}>
+          {k.add}
+        </Button>
+      </header>
+
+      <div className="rkn-layout">
+        <nav className="rkn-folders" aria-label={k.folders.nav}>
+          <p className="ui-micro">{k.folders.title}</p>
+          <ul>
+            {folderRow('all', k.folders.all, data?.folderCounts.all, false)}
+            {folderRow('unfiled', k.folders.unfiled, data?.folderCounts.unfiled, false)}
+            {data?.folders.map((folder) => folderRow(folder.id, folder.name, folder.count, true))}
+          </ul>
+          <button type="button" className="ui-link rkn-folder-new" onClick={() => openFolder({ id: null, name: '' })}>
+            <Icon name="plus" className="" />
+            {k.folders.create}
+          </button>
+          <p className="ui-small rkn-folder-hint">{data && !data.folders.length ? k.folders.empty : k.folders.hint}</p>
+        </nav>
+
+        <div className="rkn-main">
+          <div className="rkn-chips" role="group" aria-label={k.columns.status}>
+            {LIBRARY_TABS.map((tab) => (
+              <button key={tab} type="button" className="ui-chip" aria-pressed={!query.trash && query.status === tab} onClick={() => go({ status: tab, trash: false, page: 1 })}>
+                {k.tabs[tab]} {data ? n(data.counts[tab]) : '–'}
               </button>
-            </div>
-            <nav aria-label={k.folders.nav}>
-              {folderRow('all', k.folders.all, data?.folderCounts.all, false)}
-              {folderRow('unfiled', k.folders.unfiled, data?.folderCounts.unfiled, false)}
-              <div className="km-folder-divider" />
-              {data ? (
-                data.folders.map((folder) => folderRow(folder.id, folder.name, folder.count, true))
-              ) : (
-                <p className="km-folders-loading" role="status">
-                  <i className="spinner" aria-hidden="true" />
-                  {t.common.actions.loading}
-                </p>
-              )}
-            </nav>
-            {data && data.folders.length === 0 && <p className="km-folders-empty">{k.folders.empty}</p>}
-            <button type="button" className="km-folder-new" onClick={() => setFolderForm({ id: null, name: '' })}>
-              <Icon name="plus" />
-              {k.folders.create}
+            ))}
+            <button type="button" className="ui-chip" aria-pressed={query.trash} onClick={() => go({ trash: !query.trash, status: 'all', page: 1 })}>
+              <Icon name="trash" className="" />
+              {k.trash} {data ? n(data.counts.trash) : '–'}
             </button>
-            <p className="km-folders-hint">{k.folders.hint}</p>
-          </aside>
+          </div>
 
-          <div className="km-library-content">
-            <div className="km-folder-context">
-              <Icon name={currentFolder === 'all' ? 'layers' : 'folder'} />
-              <strong>{folderName(currentFolder)}</strong>
-              <span>{folderCount !== undefined && fill(k.folders.sources, { n: n(folderCount) })}</span>
+          <form
+            className="rkn-filters"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              go({ q: q.trim(), page: 1 });
+            }}
+          >
+            <div className="rkn-search">
+              <Icon name="search" className="" />
+              <Input round ref={searchRef} name="q" type="search" aria-label={k.searchLabel} aria-keyshortcuts="Meta+K Control+K" value={q} placeholder={k.search} autoComplete="off" onChange={(event) => setQ(event.target.value)} />
             </div>
-
-            <div className="km-state-tabs">
-              {TABS.map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  className={`km-state-tab ${!query.trash && query.status === tab ? 'active' : ''}`}
-                  aria-pressed={!query.trash && query.status === tab}
-                  onClick={() => go({ status: tab, trash: false, page: 1 })}
-                >
-                  {k.tabs[tab]}
-                  <span>{data ? n(data.counts[tab]) : '–'}</span>
-                </button>
+            <Select aria-label={k.kindLabel} value={query.kind} onChange={(event) => go({ kind: event.target.value, page: 1 })}>
+              <option value="all">{k.kindAll}</option>
+              {KNOWLEDGE_KIND_LIST.map((kind) => (
+                <option key={kind} value={kind}>
+                  {t.common.kinds[kind]}
+                </option>
               ))}
-              <div className="grow" />
-              <button type="button" className={`km-state-tab ${query.trash ? 'active' : ''}`} aria-pressed={query.trash} onClick={() => go({ trash: !query.trash, status: 'all', page: 1 })}>
-                <Icon name="trash" />
-                {k.trash}
-                <span>{data ? n(data.counts.trash) : '–'}</span>
-              </button>
-            </div>
+            </Select>
+            <Select aria-label={k.sortLabel} value={query.sort} onChange={(event) => go({ sort: event.target.value, page: 1 })}>
+              {LIBRARY_SORTS.map((sort) => (
+                <option key={sort} value={sort}>
+                  {k.sorts[sort]}
+                </option>
+              ))}
+            </Select>
+          </form>
 
-            <form
-              className="km-filters"
-              onSubmit={(event) => {
-                event.preventDefault();
-                go({ q: q.trim(), page: 1 });
-              }}
-            >
-              <div className="km-search">
-                <Icon name="search" />
-                <input ref={searchRef} name="q" type="search" aria-label={k.searchLabel} value={q} placeholder={k.search} autoComplete="off" onChange={(event) => setQ(event.target.value)} />
-                <kbd>⌘ K</kbd>
-              </div>
-              <select name="kind" aria-label={k.kindLabel} value={query.kind} onChange={(event) => go({ kind: event.target.value, page: 1 })}>
-                <option value="all">{k.kindAll}</option>
-                {KNOWLEDGE_KIND_LIST.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {t.common.kinds[kind]}
-                  </option>
-                ))}
-              </select>
-              <select name="sort" aria-label={k.sortLabel} value={query.sort} onChange={(event) => go({ sort: event.target.value, page: 1 })}>
-                {SORTS.map((sort) => (
-                  <option key={sort} value={sort}>
-                    {k.sorts[sort]}
-                  </option>
-                ))}
-              </select>
-              {filtered && (
-                <button type="button" className="btn ghost sm" onClick={() => go({ q: '', kind: 'all', status: 'all', page: 1 })}>
-                  {k.clearFilters}
-                </button>
-              )}
-            </form>
-
-            <section className="card km-results">
-              <div className={`km-selection ${selected.size ? 'has-selection' : ''}`}>
-                <div className="flex">
-                  <Icon name={selected.size ? 'check' : 'info'} />
-                  <span>{selected.size ? fill(k.selection.count, { n: n(selected.size) }) : k.selection.hint}</span>
-                  {selected.size > 0 && (
-                    <button type="button" className="text-link" onClick={() => setSelected(new Map())}>
-                      {k.selection.clear}
-                    </button>
-                  )}
-                </div>
-                <div className="flex">
-                  {selected.size > 0 &&
-                    (query.trash ? (
+          {data && page.length > 0 && (
+            <div className={`rkn-selection${selected.size ? ' is-on' : ''}`}>
+              <label className="ui-check">
+                <input
+                  type="checkbox"
+                  checked={pageSelected}
+                  ref={(input) => {
+                    if (input) input.indeterminate = onPage > 0 && !pageSelected;
+                  }}
+                  onChange={(event) => select(page, event.target.checked)}
+                />
+                <span>{k.selection.selectPage}</span>
+              </label>
+              <span role="status">{selected.size ? fill(k.selection.count, { n: n(selected.size) }) : k.selection.hint}</span>
+              {selected.size > 0 && (
+                <>
+                  <button type="button" className="ui-link" onClick={() => setSelected(new Map())}>
+                    {k.selection.clear}
+                  </button>
+                  <span className="rkn-bulk">
+                    {query.trash ? (
                       bulkButton('refresh', k.selection.restore, 'restore')
                     ) : (
                       <>
@@ -423,170 +451,85 @@ export function KnowledgeManager({ reeId }: { reeId: string }) {
                         {bulkButton('play', k.selection.enable, 'resume')}
                         {bulkButton('trash', k.selection.trash, 'trash')}
                       </>
-                    ))}
-                </div>
-              </div>
-              {data && pageSelected && selected.size < Math.min(data.total, KNOWLEDGE_BATCH_MAX) && (
-                <div className="km-select-all">
-                  {k.selection.page}{' '}
-                  <button type="button" className="text-link" onClick={selectAllMatching} disabled={selectingAll}>
-                    {selectingAll && <i className="spinner" />}
-                    {/* One batch takes at most KNOWLEDGE_BATCH_MAX sources; past that the offer says so. */}
-                    {data.total > KNOWLEDGE_BATCH_MAX ? fill(k.selection.allCapped, { n: n(KNOWLEDGE_BATCH_MAX), total: n(data.total) }) : fill(k.selection.all, { n: n(data.total) })}
-                  </button>
-                </div>
-              )}
-              <div className="km-scroll">
-                <table className="km-table">
-                  <thead>
-                    <tr>
-                      <th className="km-check">
-                        <input
-                          type="checkbox"
-                          aria-label={k.selection.selectPage}
-                          checked={pageSelected}
-                          disabled={page.length === 0}
-                          ref={(input) => {
-                            if (input) input.indeterminate = somePageSelected && !pageSelected;
-                          }}
-                          onChange={(event) => selectPage(event.target.checked)}
-                        />
-                      </th>
-                      <th>{k.columns.name}</th>
-                      <th>{k.columns.status}</th>
-                      <th className="km-enabled-col">{k.columns.enabled}</th>
-                      <th className="km-meta-col">{k.columns.size}</th>
-                      <th className="km-date-col">{k.columns.updated}</th>
-                      <th>{k.columns.actions}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {page.map((item) => (
-                      <tr key={item.id} className={selected.has(item.id) ? 'selected' : ''}>
-                        <td className="km-check">
-                          <input
-                            type="checkbox"
-                            aria-label={fill(k.selection.select, { title: item.title })}
-                            checked={selected.has(item.id)}
-                            onChange={(event) => {
-                              const next = new Map(selected);
-                              event.target.checked ? next.set(item.id, actionItem(item)) : next.delete(item.id);
-                              setSelected(next);
-                            }}
-                          />
-                        </td>
-                        <td>
-                          <div className="km-source-name">
-                            <span className="file-icon">
-                              <Icon name={SOURCE_ICONS[item.kind]} />
-                            </span>
-                            <span>
-                              <button type="button" className="km-title" title={item.title} onClick={() => go({ preview: item.id }, { keepSelection: true })}>
-                                {highlight(item.title, query.q)}
-                              </button>
-                              <small>
-                                {t.common.kinds[item.kind]} · {item.source ?? item.fileName ?? k.uploaded}
-                              </small>
-                              <span className="km-source-folder">
-                                <Icon name="folder" />
-                                {item.folderId ? folderName(item.folderId) : k.folders.unfiled}
-                              </span>
-                            </span>
-                          </div>
-                        </td>
-                        <td>
-                          <StatusBadge status={item.status} />
-                          {item.status === 'failed' && (
-                            <small className="km-failure" title={failureLabel(t, item.error)}>
-                              {failureLabel(t, item.error)}
-                            </small>
-                          )}
-                        </td>
-                        <td className="km-enabled-col">
-                          {query.trash ? (
-                            <span className="muted">—</span>
-                          ) : (
-                            <>
-                              <Switch checked={item.enabled} label={fill(k.toggleLabel, { title: item.title })} onChange={() => toggle(item)} />
-                              <small className="km-scope-label">{item.enabled ? (item.status === 'ready' ? k.enabledLabel.on : k.enabledLabel.waiting) : k.enabledLabel.off}</small>
-                            </>
-                          )}
-                        </td>
-                        <td className="km-meta-col">
-                          <span>{scale(item)}</span>
-                          <small>{fill(k.scale.chunks, { n: n(item.chunks) })}</small>
-                        </td>
-                        <td className="km-date-col">{formatDateTime(item.updatedAt, locale)}</td>
-                        <td>
-                          <div className="km-row-actions">
-                            <RowMenu label={fill(k.more, { title: item.title })} items={sourceMenu(item)} />
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                    {page.length === 0 && (
-                      <tr>
-                        <td colSpan={7}>
-                          <div className="km-empty">
-                            {!data ? <i className="spinner" /> : <Icon name={emptyIcon} />}
-                            {data && (
-                              <>
-                                <h3>{query.trash ? k.trashEmpty : filtered || currentFolder !== 'all' ? k.emptyTitle : k.firstTitle}</h3>
-                                <p>{filtered || query.trash || currentFolder !== 'all' ? k.emptyBody : k.firstBody}</p>
-                                {filtered ? (
-                                  <button type="button" className="btn secondary sm" onClick={() => go({ q: '', kind: 'all', status: 'all', page: 1 })}>
-                                    {k.clearFiltersLong}
-                                  </button>
-                                ) : (
-                                  !query.trash && (
-                                    <button type="button" className="btn secondary sm" onClick={() => setAdding(true)}>
-                                      <Icon name="plus" />
-                                      {k.add}
-                                    </button>
-                                  )
-                                )}
-                              </>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
                     )}
-                  </tbody>
-                </table>
-              </div>
-              <div className="km-pagination">
-                <span>{data && data.total ? fill(t.common.pager.range, { from: n((data.page - 1) * data.size + 1), to: n(Math.min(data.page * data.size, data.total)), total: n(data.total) }) : t.common.pager.empty}</span>
-                <div className="flex">
-                  <label>
-                    {t.common.pager.perPage}{' '}
-                    <select aria-label={k.rowsLabel} value={query.size} onChange={(event) => go({ size: Number(event.target.value), page: 1 })}>
-                      {LIST_PAGE_SIZES.map((size) => (
-                        <option key={size} value={size}>
-                          {size}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button type="button" className="icon-btn flip" aria-label={t.common.pager.previous} title={t.common.pager.previous} disabled={!data || data.page <= 1} onClick={() => go({ page: (data?.page ?? 1) - 1 }, { keepSelection: true })}>
-                    <Icon name="chevronRight" />
-                  </button>
-                  <span className="mono">
-                    {data?.page ?? query.page} / {pages}
                   </span>
-                  <button type="button" className="icon-btn" aria-label={t.common.pager.next} title={t.common.pager.next} disabled={!data || data.page >= pages} onClick={() => go({ page: (data?.page ?? 1) + 1 }, { keepSelection: true })}>
-                    <Icon name="chevronRight" />
-                  </button>
-                </div>
-              </div>
-            </section>
-            <div className="km-page-note">
-              <span>
-                <Icon name="shield" />
-                {k.note}
-              </span>
-              <span>{k.noteChildren}</span>
+                </>
+              )}
             </div>
-          </div>
+          )}
+          {data && pageSelected && selected.size < Math.min(data.total, KNOWLEDGE_BATCH_MAX) && (
+            <p className="ui-small">
+              {k.selection.page}{' '}
+              <button type="button" className="ui-link" onClick={() => void selectAllMatching()} disabled={selectingAll}>
+                {/* One batch takes at most KNOWLEDGE_BATCH_MAX sources; past that the offer says so. */}
+                {data.total > KNOWLEDGE_BATCH_MAX ? fill(k.selection.allCapped, { n: n(KNOWLEDGE_BATCH_MAX), total: n(data.total) }) : fill(k.selection.all, { n: n(data.total) })}
+              </button>
+            </p>
+          )}
+
+          {failed && (
+            <StateCard
+              error
+              icon="info"
+              title={more.loadFailed}
+              body={data ? more.staleBody : t.common.errors.generic}
+              actions={
+                <Button icon="refresh" onClick={() => void load()}>
+                  {t.common.actions.retry}
+                </Button>
+              }
+            />
+          )}
+          {!data && !failed && (
+            <div className="rkn-loading" aria-busy="true">
+              <Loading>{t.common.actions.loading}</Loading>
+              <SkeletonCard />
+              <SkeletonCard />
+            </div>
+          )}
+          {groups.map((group) => (
+            <section key={group.key} className="rkn-group" aria-labelledby={`rkn-${group.key}`}>
+              <h2 id={`rkn-${group.key}`} className="ui-h3">
+                {group.title}
+              </h2>
+              <ul>{group.items.map(row)}</ul>
+            </section>
+          ))}
+          {data && page.length === 0 && !failed && (
+            <StateCard
+              icon={query.trash ? 'trash' : narrowed ? 'search' : 'upload'}
+              title={query.trash ? k.trashEmpty : narrowed ? k.emptyTitle : k.firstTitle}
+              body={query.trash ? undefined : narrowed ? k.emptyBody : k.firstBody}
+              actions={
+                query.trash ? (
+                  <Button onClick={() => go({ trash: false, page: 1 })}>{k.folders.all}</Button>
+                ) : filtered ? (
+                  <Button onClick={() => go({ q: '', kind: 'all', status: 'all', page: 1 })}>{k.clearFiltersLong}</Button>
+                ) : (
+                  <Button look="dark" icon="plus" onClick={() => setAdding(true)}>
+                    {k.add}
+                  </Button>
+                )
+              }
+            />
+          )}
+
+          {data && data.total > 0 && (
+            <div className="rkn-foot">
+              <span className="ui-small">{fill(t.common.pager.range, { from: n((data.page - 1) * data.size + 1), to: n(Math.min(data.page * data.size, data.total)), total: n(data.total) })}</span>
+              <Pagination page={data.page} pages={pages} onPage={(to) => go({ page: to }, { keepSelection: true })} />
+              <Select label={t.common.pager.perPage} aria-label={k.rowsLabel} value={query.size} onChange={(event) => go({ size: Number(event.target.value), page: 1 })}>
+                {LIST_PAGE_SIZES.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+          <p className="ui-small">
+            {k.note} {k.noteChildren}
+          </p>
         </div>
       </div>
 
@@ -615,123 +558,81 @@ export function KnowledgeManager({ reeId }: { reeId: string }) {
         }}
       />
 
-      <Modal
+      <Window
         open={Boolean(query.preview)}
         onClose={() => go({ preview: null }, { keepSelection: true })}
-        wide
-        className="kp-modal"
+        icon={previewItem ? SOURCE_ICONS[previewItem.kind] : 'file'}
         title={previewItem?.title ?? k.preview}
         subtitle={previewItem ? `${t.common.kinds[previewItem.kind]} · ${k.ownerOnly}` : k.ownerOnly}
         footer={
-          <div className="kp-nav">
-            <span>{position >= 0 && fill(k.page.position, { n: n(position + 1), total: n(neighbors.length) })}</span>
-            <div className="flex">
-              <button type="button" className="btn secondary sm" data-value="-1" disabled={position <= 0} onClick={() => go({ preview: neighbors[position - 1] }, { keepSelection: true })}>
-                <Icon name="chevronRight" />
-                {k.page.previous}
-              </button>
-              <button type="button" className="btn secondary sm" disabled={position < 0 || position >= neighbors.length - 1} onClick={() => go({ preview: neighbors[position + 1] }, { keepSelection: true })}>
-                {k.page.next}
-                <Icon name="chevronRight" />
-              </button>
-              <Link href={`/rees/${reeId}/knowledge/${query.preview}?${libraryParams({ ...query, preview: null }).toString()}`} className="btn secondary sm">
-                {k.openPage}
-              </Link>
-            </div>
-          </div>
+          <>
+            <span className="ui-small rkn-position">{position >= 0 && fill(k.page.position, { n: n(position + 1), total: n(neighbors.length) })}</span>
+            <Button small look="white" icon="arrowLeft" disabled={position <= 0} onClick={() => go({ preview: neighbors[position - 1] }, { keepSelection: true })}>
+              {k.page.previous}
+            </Button>
+            <Button small look="white" icon="arrow" disabled={position < 0 || position >= neighbors.length - 1} onClick={() => go({ preview: neighbors[position + 1] }, { keepSelection: true })}>
+              {k.page.next}
+            </Button>
+            <Link href={`/rees/${reeId}/knowledge/${query.preview}?${libraryParams({ ...query, preview: null }).toString()}`} className={buttonClass('secondary', { small: true })}>
+              {k.openPage}
+            </Link>
+          </>
         }
       >
-        {query.preview && <KnowledgePreview key={query.preview} reeId={reeId} knowledgeId={query.preview} layout="modal" onChanged={() => void refreshAll()} />}
-      </Modal>
+        {query.preview && <KnowledgePreview key={query.preview} reeId={reeId} knowledgeId={query.preview} onChanged={() => void refreshAll()} />}
+      </Window>
 
-      <Modal
+      <Window
         open={Boolean(folderForm)}
-        onClose={() => setFolderForm(null)}
+        onClose={() => !folderBusy && setFolderForm(null)}
+        small
+        icon="folder"
         title={folderForm?.id ? k.folders.rename : k.folders.create}
         footer={
           <>
-            <button type="button" className="btn secondary" onClick={() => setFolderForm(null)}>
+            <Button look="white" disabled={folderBusy} onClick={() => setFolderForm(null)}>
               {t.common.actions.cancel}
-            </button>
-            <button type="submit" form="knowledge-folder-form" className="btn">
+            </Button>
+            <Button type="submit" form="rkn-folder-form" look="primary" busy={folderBusy}>
               {k.folders.save}
-            </button>
+            </Button>
           </>
         }
       >
         <form
-          id="knowledge-folder-form"
+          id="rkn-folder-form"
           onSubmit={(event) => {
             event.preventDefault();
             void saveFolder();
           }}
         >
-          <div className="field">
-            <label htmlFor="km-folder-name">{k.folders.nameLabel}</label>
-            <input
-              id="km-folder-name"
+          <Field id="rkn-folder-name" label={k.folders.nameLabel} error={folderError || undefined}>
+            <Input
+              id="rkn-folder-name"
               value={folderForm?.name ?? ''}
               maxLength={KNOWLEDGE_FOLDER_NAME_MAX}
               placeholder={k.folders.namePlaceholder}
               required
               autoFocus
+              aria-invalid={Boolean(folderError)}
+              aria-describedby={folderError ? fieldNote('rkn-folder-name') : undefined}
               onChange={(event) => setFolderForm((current) => (current ? { ...current, name: event.target.value } : current))}
             />
-          </div>
-          {folderError && (
-            <p role="alert" className="form-error">
-              {folderError}
-            </p>
-          )}
+          </Field>
         </form>
-      </Modal>
+      </Window>
 
-      <Modal open={Boolean(folderMenu)} onClose={() => setFolderMenu(null)} title={folderMenu?.name ?? ''} subtitle={k.folders.menuSubtitle} className="ks-menu-modal">
-        <div className="ks-action-menu">
-          <button
-            type="button"
-            className="ks-menu-item"
-            onClick={() => {
-              setFolderError('');
-              setFolderForm({ id: folderMenu!.id, name: folderMenu!.name });
-              setFolderMenu(null);
-            }}
-          >
-            <Icon name="settings" />
-            {k.folders.rename}
-          </button>
-          <button
-            type="button"
-            className="ks-menu-item danger-text"
-            onClick={() => {
-              setFolderDelete(folderMenu);
-              setFolderMenu(null);
-            }}
-          >
-            <Icon name="trash" />
-            {k.folders.delete}
-          </button>
-        </div>
-      </Modal>
-
-      <ConfirmModal
+      <ConfirmDialog
         open={Boolean(folderDelete)}
-        title={fill(k.folders.deleteTitle, { name: folderDelete?.name ?? '' })}
-        body={k.folders.deleteBody}
-        confirmLabel={k.folders.delete}
+        icon="trash"
         danger
-        onClose={() => setFolderDelete(null)}
-        onConfirm={async () => {
-          const folder = folderDelete!;
-          setFolderDelete(null);
-          const result = await api(`/api/rees/${reeId}/folders/${folder.id}`, { method: 'DELETE' });
-          if (!result.ok) return toast(t.common.errors.generic);
-          toast(k.folders.deleted);
-          if (currentFolder === folder.id) go({ folder: 'unfiled', page: 1 });
-          else await load();
-        }}
+        title={fill(k.folders.deleteTitle, { name: folderDelete?.name ?? '' })}
+        body={<p>{k.folders.deleteBody}</p>}
+        confirmLabel={k.folders.delete}
+        busy={folderBusy}
+        onClose={() => !folderBusy && setFolderDelete(null)}
+        onConfirm={() => void deleteFolder()}
       />
-    </main>
+    </>
   );
 }
-

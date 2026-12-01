@@ -10,7 +10,9 @@ import { audioFileSeconds } from '@/lib/client/audio';
 import { useI18n } from '@/i18n/client';
 import { fill, formatBytes, formatNumber } from '@/i18n/format';
 import { Icon } from '@/components/ui/icons';
-import { Modal } from '@/components/knowledge/modal';
+import { Dialog } from '@/components/ui/kit/dialog';
+import { Segmented } from '@/components/ui/kit/choices';
+import { Button, Checkbox, Field, fieldNote, Input, Note } from '@/components/ui/kit/parts';
 import { GithubRepositoryPicker } from '@/components/knowledge/github-repository-picker';
 import { errorText, SOURCE_ICONS } from '@/components/knowledge/shared';
 
@@ -25,14 +27,14 @@ export function FixLink({ code }: { code: string | undefined }) {
   const { t } = useI18n();
   if (code === 'insufficient_credits') {
     return (
-      <Link href="/settings?tab=balance" className="font-semibold underline">
+      <Link href="/settings?tab=balance">
         {t.chat.insufficient.topUp}
       </Link>
     );
   }
   if (code === 'github_not_connected' || code === 'domain_unverified') {
     return (
-      <Link href="/settings?tab=connections" className="font-semibold underline">
+      <Link href="/settings?tab=connections">
         {code === 'github_not_connected' ? t.knowledge.addModal.connect : t.knowledge.addModal.verify}
       </Link>
     );
@@ -77,9 +79,9 @@ export function AddKnowledgeModal({
   /* Bumped by every pick, reset and kind change: an audio length read late is dropped. */
   const picking = useRef(0);
   /* The error sits below the cost note; bring it into view in the scrolling dialog. */
-  const errorRef = useRef<HTMLParagraphElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (error) errorRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (error) errorRef.current?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [error]);
   /* `stale`: connected, but GitHub no longer honours the token (an add came back `github_not_connected`). */
   const [githubStatus, setGithubStatus] = useState<'checking' | 'connected' | 'stale' | 'disconnected' | 'unavailable'>('checking');
@@ -218,60 +220,57 @@ export function AddKnowledgeModal({
   const estimate = estimateFor(kind, { bytes: file?.size });
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onClose={close}
-      className="add-knowledge-modal"
+      icon="plus"
       title={m.title}
       subtitle={folder ? fill(m.folder, { folder: folder.name }) : m.subtitle}
       footer={
         <>
-          <button type="button" className="btn secondary" onClick={close} disabled={registering}>
+          <Button look="white" onClick={close} disabled={registering}>
             {t.common.actions.cancel}
-          </button>
-          <button type="submit" form="knowledge-form" className="btn" disabled={busy}>
-            {busy && <i className="spinner" />}
+          </Button>
+          <Button type="submit" form="rkn-add-form" look="primary" busy={busy}>
             {progress !== null ? fill(m.uploading, { percent: progress }) : m.submit}
-          </button>
+          </Button>
         </>
       }
     >
-      <div className="type-grid" role="radiogroup">
-        {ADD_KNOWLEDGE_KINDS.map((value) => (
-          <button key={value} type="button" role="radio" aria-checked={kind === value} className={`type-choice ${kind === value ? 'active' : ''}`} onClick={() => choose(value)}>
-            <Icon name={SOURCE_ICONS[value]} />
-            {t.common.kinds[value]}
-          </button>
-        ))}
-      </div>
       <form
-        id="knowledge-form"
+        id="rkn-add-form"
+        className="rkn-add"
+        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
         }}
       >
-        <div className="add-knowledge-source">
+        {/* Fixed once something is being sent: what is on the wire would not match what is shown. */}
+        <fieldset disabled={busy}>
+          <legend className="ui-sr">{t.myRees.knowledge.kind}</legend>
+          <Segmented label={t.myRees.knowledge.kind} items={ADD_KNOWLEDGE_KINDS.map((key) => ({ key, label: t.common.kinds[key], icon: SOURCE_ICONS[key] }))} value={kind} onChange={choose} disabled={busy} />
           {fileKind && (
             <>
               <label
-                className={`dropzone ${dragging ? 'dragover' : ''}`}
+                className={`rkn-drop${dragging ? ' is-over' : ''}`}
                 onDragOver={(event) => {
                   event.preventDefault();
-                  setDragging(true);
+                  if (!busy) setDragging(true);
                 }}
                 onDragLeave={() => setDragging(false)}
                 onDrop={(event) => {
                   event.preventDefault();
                   setDragging(false);
-                  void pick(event.dataTransfer.files?.[0]);
+                  if (!busy) void pick(event.dataTransfer.files?.[0]);
                 }}
               >
-                <Icon name={kind === 'audio' ? 'audio' : 'upload'} />
-                <strong>{file ? file.name : m.drop}</strong>
+                <Icon name={kind === 'audio' ? 'audio' : 'upload'} className="" />
+                <b>{file ? file.name : m.drop}</b>
                 <small>{file ? formatBytes(file.size) : m.limits[kind]}</small>
                 <input
                   type="file"
+                  className="ui-sr"
                   accept={kind === 'audio' ? '.mp3,.m4a,.wav' : '.pdf,.docx,.md,.txt'}
                   onChange={(event) => {
                     void pick(event.target.files?.[0]);
@@ -279,71 +278,53 @@ export function AddKnowledgeModal({
                   }}
                 />
               </label>
+              {progress !== null && <progress className="rkn-progress" max={100} value={progress} aria-label={fill(m.uploading, { percent: progress })} />}
               {kind === 'audio' && (
-                <label className="check-row" style={{ fontSize: 10 }}>
-                  <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
+                <Checkbox checked={consent} onChange={(event) => setConsent(event.target.checked)}>
                   {m.consent}
-                </label>
+                </Checkbox>
               )}
             </>
           )}
 
           {githubConnected && <GithubRepositoryPicker url={url} accessUrl={githubAccessUrl} onSelect={setUrl} />}
           {urlKind && (
-            <div className="field">
-              <label htmlFor="source-url">{m.urlLabel[kind]}</label>
-              <input id="source-url" type="url" inputMode="url" maxLength={KNOWLEDGE_URL_MAX} value={url} placeholder={m.urlPlaceholder[kind]} onChange={(event) => setUrl(event.target.value)} />
-            </div>
+            <Field id="rkn-url" label={m.urlLabel[kind]} hint={m.urlHint[kind]}>
+              <Input id="rkn-url" type="url" inputMode="url" maxLength={KNOWLEDGE_URL_MAX} value={url} placeholder={m.urlPlaceholder[kind]} aria-describedby={fieldNote('rkn-url')} onChange={(event) => setUrl(event.target.value)} />
+            </Field>
           )}
-          {urlKind && kind !== 'site' && <p className="form-hint">{m.urlHint[kind]}</p>}
           {kind === 'github' && (githubStatus === 'disconnected' || githubStatus === 'stale' || githubStatus === 'unavailable') && (
-            <div className="info-strip">
-              <Icon name="github" />
-              <div>
-                <div role="status">{githubStatus === 'unavailable' ? m.githubUnavailable : githubStatus === 'stale' ? m.githubStale : m.githubPrivate}</div>
-                {githubStatus === 'disconnected' && <FixLink code="github_not_connected" />}
-                {githubStatus === 'stale' && (
-                  <Link href="/settings?tab=connections" className="font-semibold underline">
-                    {t.settings.connections.githubReconnect}
-                  </Link>
-                )}
-                {githubStatus === 'unavailable' && (
-                  <button type="button" className="text-link" onClick={() => setGithubStatus('checking')}>
-                    {t.common.actions.retry}
-                  </button>
-                )}
-              </div>
-            </div>
+            <Note icon="github">
+              <span role="status">{githubStatus === 'unavailable' ? m.githubUnavailable : githubStatus === 'stale' ? m.githubStale : m.githubPrivate}</span>{' '}
+              {githubStatus === 'disconnected' && <FixLink code="github_not_connected" />}
+              {githubStatus === 'stale' && <Link href="/settings?tab=connections">{t.settings.connections.githubReconnect}</Link>}
+              {githubStatus === 'unavailable' && (
+                <button type="button" className="ui-link" onClick={() => setGithubStatus('checking')}>
+                  {t.common.actions.retry}
+                </button>
+              )}
+            </Note>
           )}
           {kind === 'site' && (
-            <div className="info-strip">
-              <Icon name="shield" />
-              <span>
-                {m.urlHint.site}
-                <br />
-                {domains === null ? '' : domains.length ? fill(m.verifiedDomains, { domains: domains.join(', ') }) : m.noVerifiedDomains}{' '}
-                <Link href="/settings?tab=connections" className="text-link">
-                  {m.verify}
-                  <Icon name="arrow" />
-                </Link>
-              </span>
-            </div>
+            <Note icon="shield">
+              {domains === null ? '' : domains.length ? fill(m.verifiedDomains, { domains: domains.join(', ') }) : m.noVerifiedDomains} <Link href="/settings?tab=connections">{m.verify}</Link>
+            </Note>
           )}
-        </div>
+        </fieldset>
 
-        <div className="estimate">
+        <div className="rkn-estimate">
           <span>{m.estimate}</span>
           <strong>{fill(m.estimateValue, { credits: formatNumber(estimate, locale) })}</strong>
         </div>
-        <p className="form-hint mt16" style={{ fontSize: 11 }}>
-          {m.note}
-        </p>
+        <p className="ui-small">{m.note}</p>
         {error && (
-          <p ref={errorRef} role="alert" className="form-error">
-            {error.text} <FixLink code={error.code} />
-          </p>
+          <div ref={errorRef}>
+            <Note tone="err" role="alert">
+              {error.text} <FixLink code={error.code} />
+            </Note>
+          </div>
         )}
       </form>
-    </Modal>
+    </Dialog>
   );
 }

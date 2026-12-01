@@ -5,6 +5,7 @@ import { api } from '@/lib/client/upload';
 import type { GithubRepositoryPage } from '@/lib/infra/connectors/github';
 import { parseGithubRepo, repositoryUrl } from '@/lib/domain/sources';
 import { useI18n } from '@/i18n/client';
+import { Field } from '@/components/ui/kit/parts';
 import { WorkspaceLink } from '@/components/shell/workspace-link';
 
 export function GithubRepositoryPicker({ url, accessUrl, onSelect }: { url: string; accessUrl: string; onSelect: (url: string) => void }) {
@@ -55,9 +56,9 @@ export function GithubRepositoryPicker({ url, accessUrl, onSelect }: { url: stri
   const selected = ref ? `${ref.owner}/${ref.name}` : '';
 
   return (
-    <div className="field">
-      <label htmlFor="github-repository">{m.githubRepositories}</label>
+    <Field id="github-repository" label={m.githubRepositories}>
       <select
+        className="ui-input"
         id="github-repository"
         value={list?.repositories.includes(selected) ? selected : ''}
         disabled={!list?.repositories.length}
@@ -73,18 +74,18 @@ export function GithubRepositoryPicker({ url, accessUrl, onSelect }: { url: stri
           </optgroup>
         ))}
       </select>
-      <div className="flex flex-wrap gap-3">
-        <a className="text-link" href={accessUrl} target="_blank" rel="noreferrer">{t.settings.connections.githubManage}</a>
-        <button type="button" className="text-link" disabled={loading} onClick={() => loadPage(1)}>{m.githubRefreshRepositories}</button>
+      <div className="rkn-form-row">
+        <a className="ui-link" href={accessUrl} target="_blank" rel="noreferrer">{t.settings.connections.githubManage}</a>
+        <button type="button" className="ui-link" disabled={loading} onClick={() => loadPage(1)}>{m.githubRefreshRepositories}</button>
         {list?.nextPage && (
-          <button type="button" className="text-link" disabled={loading} onClick={() => loadPage(list.nextPage!)}>{m.githubMoreRepositories}</button>
+          <button type="button" className="ui-link" disabled={loading} onClick={() => loadPage(list.nextPage!)}>{m.githubMoreRepositories}</button>
         )}
       </div>
-      <div className="form-hint" role="status">
+      <div className="ui-small" role="status">
         {loading ? m.githubLoadingRepositories : error === 'github_not_connected' ? (
-          <WorkspaceLink className="text-link" href="/settings?tab=connections">{t.settings.connections.githubReconnect}</WorkspaceLink>
+          <WorkspaceLink className="ui-link" href="/settings?tab=connections">{t.settings.connections.githubReconnect}</WorkspaceLink>
         ) : error ? m.githubRepositoriesUnavailable : list?.repositories.length ? m.githubMissingRepository : m.githubNoRepositories}
       </div>
-    </div>
+    </Field>
   );
 }
