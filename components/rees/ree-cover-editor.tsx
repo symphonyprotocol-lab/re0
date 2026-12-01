@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { REE_COVER_MAX_BYTES, REE_IMAGE_EXTENSIONS } from '@/lib/constants';
-import type { IntroProps } from '@/lib/domain/video';
 import { useI18n } from '@/i18n/client';
 import { PIcon } from '@/components/rees/proto-icon';
 import { ReeCoverCrop } from '@/components/rees/ree-cover-crop';
@@ -10,13 +9,13 @@ import { ReeIdentityCover } from '@/components/rees/ree-identity-cover';
 
 const ACCEPT = Object.keys(REE_IMAGE_EXTENSIONS).join(',');
 
-export function ReeCoverEditor({ value, disabled, onChange, avatar, color, video, palette, children }: {
+export function ReeCoverEditor({ value, disabled, onChange, name, avatar, color, palette, children }: {
   value: File | string | null;
   disabled: boolean;
   onChange: (file: File | null) => void;
+  name: string;
   avatar: string | null;
   color: string;
-  video: IntroProps | null;
   palette: ReactNode;
   children: ReactNode;
 }) {
@@ -54,7 +53,7 @@ export function ReeCoverEditor({ value, disabled, onChange, avatar, color, video
 
   return (
     <div className="ree-identity-media">
-      <ReeIdentityCover src={src} avatar={avatar} color={color} video={video} alt={c.label} placeholder={c.empty}>
+      <ReeIdentityCover src={src} name={name} avatar={avatar} color={color} alt={src ? c.label : c.defaultLabel}>
         {palette}
       </ReeIdentityCover>
       <div className="ree-identity-controls">

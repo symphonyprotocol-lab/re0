@@ -8,7 +8,6 @@ import { useEffect, useRef, useState, useTransition, type MouseEvent, type React
 import { REE_PAGE_SIZES } from '@/lib/constants';
 import { pageNumbers, type ListResult } from '@/lib/domain/list';
 import { REE_BATCH_MAX, visibilityPlan, type VisibilityPlan, type VisibilityRow } from '@/lib/domain/ree';
-import type { IntroProps } from '@/lib/domain/video';
 import type { ReeListItem, ReeSelectionItem, ReeSort, ReeVisibility } from '@/lib/services/rees';
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
@@ -21,7 +20,7 @@ import { Icon } from '@/components/ui/icons';
 import { ReeCardMetrics } from '@/components/discover/ree-card-metrics';
 import './ree-pages.css';
 import './owned-rees.css';
-import '@/components/discover/ree-video-card.css';
+import '@/components/discover/ree-cover-card.css';
 
 interface Query {
   q: string;
@@ -45,12 +44,12 @@ const SORT_PARAMS: Record<ReeSort, { sort?: string; order?: string }> = {
 type SortKey = 'name' | 'sources' | 'answers';
 type Selected = Map<string, { name: string; isPublic: boolean; moderated: boolean }>;
 
-function OwnedCover({ ree, video }: { ree: ReeListItem; video?: IntroProps }) {
+function OwnedCover({ ree }: { ree: ReeListItem }) {
   const { t } = useI18n();
   const r = t.rees;
   const state = stateOf(ree);
   return (
-    <ReeCardCover ree={ree} href={`/rees/${ree.id}/settings`} label={fill(r.openLabel, { name: ree.name })} video={video}>
+    <ReeCardCover ree={ree} href={`/rees/${ree.id}/settings`} label={fill(r.openLabel, { name: ree.name })}>
       {(state === 'private' || state === 'moderated') && (
         <span className="creator-cover-status">
           <PIcon name={STATE_ICONS[state]} />
@@ -105,12 +104,10 @@ export function ReeList({
   result,
   totals,
   query,
-  coverVideos,
 }: {
   result: ListResult<ReeListItem>;
   totals: { rees: number; public: number; private: number; sources: number; answers: number };
   query: Query;
-  coverVideos: Record<string, IntroProps | undefined>;
 }) {
   const { t, locale } = useI18n();
   const r = t.rees;
@@ -528,8 +525,8 @@ export function ReeList({
         ) : !list ? (
           <div className="dot-grid" style={fade}>
             {result.items.map((ree) => (
-              <article key={ree.id} className="dot-card owned-card creator-dot-card ree-video-card" aria-label={ree.name}>
-                <OwnedCover ree={ree} video={coverVideos[ree.id]} />
+              <article key={ree.id} className="dot-card owned-card creator-dot-card ree-cover-card" aria-label={ree.name}>
+                <OwnedCover ree={ree} />
                 <div className="ree-card-info">
                   <p className="description">{ree.description}</p>
                   <div className="card-actions">
@@ -607,10 +604,6 @@ export function ReeList({
                       <ReePublication ree={ree} showStatus={false} />
                       <Link href={`/rees/${ree.id}/knowledge`} className="btn secondary sm" aria-label={fill(r.rowLabels.knowledge, { name: ree.name })}>
                         {r.manageKnowledge}
-                      </Link>
-                      <Link href={`/rees/${ree.id}/video`} className="text-link" aria-label={fill(r.video.label, { name: ree.name })}>
-                        <PIcon name="film" />
-                        {r.videoLink}
                       </Link>
                       <Link
                         href={`/rees/${ree.id}/settings`}

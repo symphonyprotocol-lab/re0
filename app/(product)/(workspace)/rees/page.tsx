@@ -5,7 +5,6 @@ import { param } from '@/lib/domain/list';
 import { currentUser } from '@/lib/http/session';
 import { listRees, reeTotals, REE_VISIBILITIES, type ReeSort, type ReeVisibility } from '@/lib/services/rees';
 import { listFavoriteRees } from '@/lib/services/ree-favorites';
-import { introsFor } from '@/lib/services/video';
 import { serverMessages } from '@/i18n/server';
 import { Topbar } from '@/components/shell/topbar';
 import { ReeList } from '@/components/rees/ree-list';
@@ -60,9 +59,6 @@ export default async function ReesPage({ searchParams }: { searchParams: Promise
     return <>{topbar}<FavoriteReeList result={result} /></>;
   }
   const [result, totals] = await Promise.all([listRees(user.id, query), reeTotals(user.id)]);
-  const coverVideos = await introsFor(query.view === 'cards'
-    ? result.items.filter(ree => !ree.coverBlob).map(ree => ree.id)
-    : []);
   return (
     <>
       {topbar}
@@ -70,7 +66,6 @@ export default async function ReesPage({ searchParams }: { searchParams: Promise
         result={JSON.parse(JSON.stringify(result))}
         totals={totals}
         query={query}
-        coverVideos={Object.fromEntries(coverVideos)}
       />
     </>
   );

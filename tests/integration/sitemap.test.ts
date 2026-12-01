@@ -77,7 +77,7 @@ suite('sitemap', () => {
     await ree(await person());
     const pages = (await sitemap({ id: 'pages' })).map((entry) => entry.url);
     for (const category of REE_CATEGORIES) {
-      const { total } = await explore({ q: '', category, sort: 'active' }, { cursor: null, size: 1 }, { includeIntros: false });
+      const { total } = await explore({ q: '', category, sort: 'active' }, { cursor: null, size: 1 });
       for (const locale of ['zh', 'en']) expect(pages.includes(`https://re0.test/${locale}/explore?category=${category}`)).toBe(total > 0);
     }
     expect(pages).toContain('https://re0.test/en/explore?category=technology');

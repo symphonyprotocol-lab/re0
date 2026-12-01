@@ -11,15 +11,15 @@
  */
 import { embed } from 'ai';
 import { and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
-import type { ModelKind } from '@/lib/constants';
-import { changesWhatAnswers, keyTail, mayCarryKey, parseModelConfig, perMillionUsd, readsImages, switchesImmediately, type GenerationAudience, type ModelConfigInput, type ModelGenerationPrice } from '@/lib/domain/models';
+import { MODEL_KINDS, type ModelKind, type StoredModelKind } from '@/lib/constants';
+import { changesWhatAnswers, isModelKind, keyTail, mayCarryKey, parseModelConfig, perMillionUsd, readsImages, switchesImmediately, type GenerationAudience, type ModelConfigInput, type ModelGenerationPrice } from '@/lib/domain/models';
 import type { ProviderRate } from '@/lib/domain/provider-cost';
 import { gatewayGenerationPricing, gatewayModelVision } from '@/lib/infra/ai/gateway-generation-pricing';
 import { configuredProviderRate, providerPrices, saveModelGenerationPrice, saveModelProcessingPrice, type ProviderPrices } from '@/lib/services/provider-pricing';
 import { modelPricingTarget, servicePricingOf, type ServicePricingInput } from '@/lib/domain/service-pricing';
-import { consoleEndpoint, embeddingModel, endpointHasCredentials, environmentEndpoint, forgetModelCache } from '@/lib/infra/ai/models';
+import { consoleEndpoint, embeddingModel, environmentEndpoint, forgetModelCache } from '@/lib/infra/ai/models';
 import { probeEndpoint, type ProbeResult } from '@/lib/infra/ai/probe';
-import { chainAudience, hasFailover, HEALTH_PROBE_EVERY_MS, sameEmbeddingSpace, type ChainAudience, type SwitchingClass } from '@/lib/domain/model-failover';
+import { chainAudience, HEALTH_PROBE_EVERY_MS, sameEmbeddingSpace, type ChainAudience, type SwitchingClass } from '@/lib/domain/model-failover';
 import { clearHealth, reportSuccess } from '@/lib/infra/ai/model-health';
 import { chainsOf, inAnyChain, lockKind, readAllChains, readChain, writeChain, type ChainItem } from '@/lib/services/model-chain';
 import { sealCredential } from '@/lib/infra/crypto/credentials';
@@ -27,7 +27,9 @@ import { db, schema, type Executor } from '@/lib/infra/db';
 import { audit, AdminInputError } from '@/lib/services/admin';
 import { runningReembedJob, startReembed } from '@/lib/services/reembed';
 
-export type ModelConfigRow = typeof schema.modelConfig.$inferSelect;
+type StoredRow = typeof schema.modelConfig.$inferSelect;
+/** An entry of a kind the console offers. */
+export type ModelConfigRow = StoredRow & { kind: ModelKind };
 
 /** What the page receives: never the cipher. */
 export type ModelConfigView = Omit<ModelConfigRow, 'apiKeyCipher' | 'deletedAt'> & {
@@ -87,18 +89,30 @@ async function view(row: ModelConfigRow, prices?: ProviderPrices): Promise<Model
   return { ...rest, hasKey: Boolean(apiKeyCipher), generationPricing, costPricing, readsImages: (await imageReading(row)) ?? null };
 }
 
-function shown(row: ModelConfigRow) {
+const isOffered = (row: StoredRow): row is ModelConfigRow => isModelKind(row.kind);
+
+/** A kept entry of a kind no longer offered can be read and deleted, never changed, tested or used. */
+function offered(row: StoredRow | undefined): ModelConfigRow {
+  if (!row) throw new AdminInputError('not_found');
+  if (!isOffered(row)) throw new AdminInputError('kind');
+  return row;
+}
+
+/** Such a kept entry, as the page lists it. */
+export interface RetiredModelView { id: string; name: string; model: string; transport: StoredRow['transport']; apiKeyTail: string | null; hasKey: boolean; enabled: boolean }
+
+function shown(row: StoredRow) {
   return { name: row.name, kind: row.kind, transport: row.transport, baseUrl: row.baseUrl, model: row.model, apiKeyTail: row.apiKeyTail, timeoutMs: row.timeoutMs, enabled: row.enabled, enabledPlan: row.enabledPlan, supportsImages: row.supportsImages };
 }
 
 /** An entry not deleted (`deleteModelConfig`): a deleted one answers like one that never existed. */
-async function live(executor: Executor, id: string): Promise<ModelConfigRow | undefined> {
+async function live(executor: Executor, id: string): Promise<StoredRow | undefined> {
   const [row] = await executor.select().from(schema.modelConfig).where(and(eq(schema.modelConfig.id, id), isNull(schema.modelConfig.deletedAt))).limit(1);
   return row;
 }
 
-/** One list as the page shows it: `generation:free`, `generation:plan`, `embedding`, `transcription`, `speech`. */
-export type ChainKey = 'generation:free' | 'generation:plan' | 'embedding' | 'transcription' | 'speech';
+/** One list as the page shows it: `generation:free`, `generation:plan`, `embedding`, `transcription`. */
+export type ChainKey = 'generation:free' | 'generation:plan' | 'embedding' | 'transcription';
 export interface ChainEntryView { configId: string; position: number; active: boolean }
 export interface ModelHealthView {
   state: 'ok' | 'cooling';
@@ -111,14 +125,16 @@ export interface ModelHealthView {
 }
 export interface ModelHealthEventView { id: string; configId: string; name: string | null; event: 'cooling' | 'recovered' | 'manual_clear'; reason: SwitchingClass | null; coolingUntil: Date | null; createdAt: Date }
 
-export function chainKey(kind: ModelKind, audience: ChainAudience): ChainKey {
-  return kind === 'generation' ? `generation:${audience === 'plan' ? 'plan' : 'free'}` : kind as ChainKey;
+export function chainKey<K extends StoredModelKind>(kind: K, audience: ChainAudience): ChainKey | Exclude<K, ModelKind> {
+  return kind === 'generation' ? `generation:${audience === 'plan' ? 'plan' : 'free'}` : kind as ChainKey | Exclude<K, ModelKind>;
 }
 
 const EVENTS_SHOWN = 20;
 
 export async function listModelConfigs(now = new Date()): Promise<{
   configs: ModelConfigView[];
+  /** Kept entries of a kind no longer offered (voiceover): shown, not used. */
+  retired: RetiredModelView[];
   fallbacks: Record<ModelKind, { model: string; transport: string }>;
   chains: Record<ChainKey, ChainEntryView[]>;
   health: Record<string, ModelHealthView>;
@@ -144,8 +160,8 @@ export async function listModelConfigs(now = new Date()): Promise<{
       .orderBy(desc(schema.modelHealthEvent.createdAt))
       .limit(EVENTS_SHOWN),
   ]);
-  const chains: Record<ChainKey, ChainEntryView[]> = { 'generation:free': [], 'generation:plan': [], embedding: [], transcription: [], speech: [] };
-  for (const row of chainRows) chains[chainKey(row.kind, row.audience)].push({ configId: row.modelConfigId, position: row.position, active: row.active });
+  const chains: Record<ChainKey, ChainEntryView[]> = { 'generation:free': [], 'generation:plan': [], embedding: [], transcription: [] };
+  for (const row of chainRows) if (isModelKind(row.kind)) chains[chainKey(row.kind, row.audience)].push({ configId: row.modelConfigId, position: row.position, active: row.active });
   const health = Object.fromEntries(healthRows.map((row) => [row.modelConfigId, {
     state: row.state, reason: row.reason ?? null, coolingUntil: row.coolingUntil, consecutiveFailures: row.consecutiveFailures,
     lastFailureAt: row.lastFailureAt, lastSuccessAt: row.lastSuccessAt, lastErrorCode: row.lastErrorCode,
@@ -157,8 +173,9 @@ export async function listModelConfigs(now = new Date()): Promise<{
     return { model: endpoint.model, transport: endpoint.transport };
   };
   return {
-    configs: await Promise.all(rows.map((row) => view(row, prices))),
-    fallbacks: { generation: fallback('generation'), embedding: fallback('embedding'), transcription: fallback('transcription'), speech: fallback('speech') },
+    configs: await Promise.all(rows.filter(isOffered).map((row) => view(row, prices))),
+    retired: rows.filter((row) => !isOffered(row)).map((row) => ({ id: row.id, name: row.name, model: row.model, transport: row.transport, apiKeyTail: row.apiKeyTail, hasKey: Boolean(row.apiKeyCipher), enabled: row.enabled })),
+    fallbacks: { generation: fallback('generation'), embedding: fallback('embedding'), transcription: fallback('transcription') },
     chains,
     health,
     today,
@@ -187,7 +204,7 @@ export async function createModelConfig(administratorId: string, raw: Record<str
   const input = parsed(raw);
   const key = input.apiKey
     ? { cipher: await sealCredential(input.apiKey, 'provider'), tail: keyTail(input.apiKey) }
-    : input.kind === 'speech' && input.transport !== 'gateway' ? null : await carriedKey(input);
+    : await carriedKey(input);
   const database = db();
   const created = await database.transaction(async (tx) => {
     const [row] = await tx
@@ -212,13 +229,12 @@ export async function createModelConfig(administratorId: string, raw: Record<str
     await saveModelProcessingPrice(tx, administratorId, input);
     return row!;
   });
-  return view(created);
+  return view(offered(created));
 }
 
 export async function updateModelConfig(administratorId: string, id: string, raw: Record<string, unknown>): Promise<ModelConfigView> {
   const database = db();
-  const current = await live(database, id);
-  if (!current) throw new AdminInputError('not_found');
+  const current = offered(await live(database, id));
   const input = parsed({ ...raw, kind: current.kind });
   const inUse = current.enabled || current.enabledPlan || (await inAnyChain(database, id));
   if (inUse && changesWhatAnswers(current, input)) throw new AdminInputError('locked');
@@ -263,7 +279,7 @@ export async function updateModelConfig(administratorId: string, id: string, raw
     return row!;
   });
   forgetModelCache();
-  return view(updated);
+  return view(offered(updated));
 }
 
 /**
@@ -273,9 +289,7 @@ export async function updateModelConfig(administratorId: string, id: string, raw
  */
 export async function activateModelConfig(administratorId: string, id: string, audience: GenerationAudience = 'free'): Promise<{ activated: boolean; reembed: boolean; jobId: string | null }> {
   const database = db();
-  const target = await live(database, id);
-  if (!target) throw new AdminInputError('not_found');
-  if (target.kind === 'speech' && !endpointHasCredentials(await consoleEndpoint(target))) throw new AdminInputError('voice_key_required');
+  const target = offered(await live(database, id));
   if ((audience !== 'free' && audience !== 'plan') || (audience === 'plan' && target.kind !== 'generation')) throw new AdminInputError('audience');
   if (target.kind === 'generation') await assertReadsImages(target);
   if (target.kind === 'embedding' && target.enabled) return { activated: true, reembed: false, jobId: null };
@@ -290,8 +304,8 @@ export async function activateModelConfig(administratorId: string, id: string, a
 
 /**
  * The entry becomes its list's primary: generation and transcription keep
- * the other entries as backups after it; embedding (a new space) and speech
- * (one voice) start a list of their own.
+ * the other entries as backups after it; embedding (a new space) starts a
+ * list of its own.
  */
 async function enable(administratorId: string, target: ModelConfigRow, audience: GenerationAudience): Promise<{ activated: boolean; reembed: boolean }> {
   const list = chainAudience(target.kind, audience);
@@ -307,7 +321,7 @@ async function enable(administratorId: string, target: ModelConfigRow, audience:
       .where(and(eq(schema.modelConfig.kind, target.kind), eq(schema.modelConfig[enabledField], true)))
       .for('update');
     const current = await readChain(tx, target.kind, list);
-    const others: ChainItem[] = hasFailover(target.kind) && target.kind !== 'embedding'
+    const others: ChainItem[] = target.kind !== 'embedding'
       ? current.filter((row) => row.modelConfigId !== target.id).map((row) => ({ configId: row.modelConfigId, active: row.active }))
       : [];
     /* An embedding entry enabled without a job (nothing indexed yet) still starts a space of its own: no stored profile vector of the last model is read as its. */
@@ -398,7 +412,7 @@ export async function saveChain(administratorId: string, kind: ModelKind, audien
   const resumed = items.filter((item) => item.active && !expected.some((seen) => seen.configId === item.configId && seen.active)).map((item) => item.configId);
   if (kind === 'generation' && resumed.length > 0) {
     const rows = await db().select().from(schema.modelConfig).where(inArray(schema.modelConfig.id, resumed));
-    for (const row of rows) await assertReadsImages(row);
+    for (const row of rows) await assertReadsImages(offered(row));
   }
   return changeChain(administratorId, kind, list, expected, () => items);
 }
@@ -412,7 +426,7 @@ export async function removeFromChain(administratorId: string, kind: ModelKind, 
 }
 
 /** What keeps an entry from being deleted: a list it is in, or the running re-embed job making its vectors. */
-export type ModelUse = ChainKey | 'reembed';
+export type ModelUse = ChainKey | Exclude<StoredModelKind, ModelKind> | 'reembed';
 
 /** `in_use`, naming each list the entry has to be removed from first. */
 export class ModelInUseError extends AdminInputError {
@@ -423,7 +437,7 @@ export class ModelInUseError extends AdminInputError {
 
 /**
  * Deletes an entry that nothing uses: in no list (generation's Free or Plan
- * list, embedding's, transcription's, speech's single entry), not enabled
+ * list, embedding's, transcription's, a kept voiceover entry's), not enabled
  * for either audience, and not the candidate of a running re-embed job. The
  * environment's model is no entry, so nothing stored depends on it. Model
  * calls, re-embed jobs, the cost backfill and audit rows still name the
@@ -470,9 +484,8 @@ const SPACE_CHECK_TEXT = 're0 embedding space check: 知识库检索 / knowledge
  */
 export async function addToChain(administratorId: string, kind: ModelKind, audience: unknown, id: string): Promise<ChainEntryView[]> {
   const list = listFor(kind, audience);
-  if (!hasFailover(kind)) throw new AdminInputError('speech_single');
   const target = await live(db(), id);
-  if (!target || target.kind !== kind) throw new AdminInputError('not_found');
+  if (!target || !isOffered(target) || target.kind !== kind) throw new AdminInputError('not_found');
   if (kind === 'generation') await assertReadsImages(target);
   const current = await readChain(db(), kind, list);
   if (current.some((row) => row.modelConfigId === id)) throw new AdminInputError('stale');
@@ -487,7 +500,7 @@ export async function addToChain(administratorId: string, kind: ModelKind, audie
     const [primary] = await db().select().from(schema.modelConfig).where(eq(schema.modelConfig.id, current[0]!.modelConfigId)).limit(1);
     const signal = AbortSignal.timeout(Math.max(endpoint.timeoutMs, 30_000));
     const [mine, theirs] = await Promise.all([
-      embed({ model: embeddingModel(await consoleEndpoint(primary!)), value: SPACE_CHECK_TEXT, maxRetries: 0, abortSignal: signal }),
+      embed({ model: embeddingModel(await consoleEndpoint(offered(primary))), value: SPACE_CHECK_TEXT, maxRetries: 0, abortSignal: signal }),
       embed({ model: embeddingModel(endpoint), value: SPACE_CHECK_TEXT, maxRetries: 0, abortSignal: signal }),
     ]).catch(() => { throw new AdminInputError('probe_failed'); });
     if (!sameEmbeddingSpace({ model: primary!.model, vector: mine.embedding }, { model: target.model, vector: theirs.embedding })) throw new AdminInputError('embedding_space_mismatch');
@@ -520,8 +533,7 @@ export async function clearModelCooldown(administratorId: string, id: string): P
 
 export async function probeModelConfig(administratorId: string, id: string): Promise<ProbeResult> {
   const database = db();
-  const row = await live(database, id);
-  if (!row) throw new AdminInputError('not_found');
+  const row = offered(await live(database, id));
   const result = await probeEndpoint(await consoleEndpoint(row));
   await database
     .update(schema.modelConfig)
@@ -545,11 +557,13 @@ export async function probeCoolingModels(now = new Date()): Promise<{ probed: nu
     .from(schema.modelHealth)
     .innerJoin(schema.modelConfig, eq(schema.modelConfig.id, schema.modelHealth.modelConfigId))
     .where(sql`${schema.modelHealth.state} = 'cooling'
+      and ${inArray(schema.modelConfig.kind, [...MODEL_KINDS])}
       and ${schema.modelHealth.reason} in ('quota', 'auth', 'model_missing')
       and (${schema.modelHealth.lastProbeAt} is null or ${schema.modelHealth.lastProbeAt} <= ${new Date(now.getTime() - HEALTH_PROBE_EVERY_MS)})
       and exists (select 1 from ${schema.modelChain} c where c.model_config_id = ${schema.modelConfig.id} and c.active)`);
   /* Side by side: one slow entry must not hold the others past the cron's time. */
-  const outcomes = await Promise.allSettled(due.map(async ({ config }) => {
+  const outcomes = await Promise.allSettled(due.map(async ({ config: row }) => {
+    const config = offered(row);
     const result = await probeEndpoint(await consoleEndpoint(config));
     await database.update(schema.modelHealth).set({ lastProbeAt: now }).where(eq(schema.modelHealth.modelConfigId, config.id));
     await database.update(schema.modelConfig).set({ lastProbeAt: now, lastProbeOk: result.ok }).where(eq(schema.modelConfig.id, config.id));

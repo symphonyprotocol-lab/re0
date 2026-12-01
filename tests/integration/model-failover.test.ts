@@ -252,7 +252,6 @@ describeWithDb('model failover', () => {
     const broken = await generation('broken', 'gen-broken');
     chat.failing.set('gen-broken', { status: 401, body: '{"error":"bad key"}' });
     await expect(models.addToChain(administratorId, 'generation', 'free', broken.id)).rejects.toMatchObject({ code: 'probe_failed' });
-    await expect(models.addToChain(administratorId, 'speech', 'free', broken.id)).rejects.toMatchObject({ code: 'speech_single' });
     const actions = (await db().select({ action: schema.adminAudit.action }).from(schema.adminAudit).where(eq(schema.adminAudit.administratorId, administratorId))).map((row) => row.action);
     expect(actions).toEqual(expect.arrayContaining(['model.chain.update', 'model.activate', 'model.cooldown.clear']));
     await models.saveChain(administratorId, 'generation', 'free', items([primary, true], [backup, true]), items([backup, false], [primary, true]));

@@ -8,7 +8,6 @@ import { HOME_EXAMPLE_REES } from '@/lib/constants';
 import { currentUser } from '@/lib/http/session';
 import { activeRees } from '@/lib/services/explore';
 import { favoriteReeIds } from '@/lib/services/ree-favorites';
-import { PlayIntroButton } from '@/components/video/video-cover';
 import { serverMessages } from '@/i18n/server';
 import { Icon, type IconName } from '@/components/ui/icons';
 import { ReeAvatar } from '@/components/ui/ree-avatar';
@@ -209,11 +208,7 @@ export default async function AboutPage() {
                 <article key={ree.id} className="xp-ree">
                   <div className="xp-ree-top">
                     <ReeAvatar avatar={ree.avatarBlob} color={ree.color} size="sm" />
-                    {/* A Ree with an introduction plays it here (15s). */}
-                    <div className="flex items-center gap-1">
-                      {ree.video && <PlayIntroButton video={ree.video} name={ree.name} href={`/r/${ree.slug}`} linkLabel={t.video.dialog.details} label="15s" className="btn-ghost btn-sm" />}
-                      {ree.ownerId !== user?.id && <ReeFavoriteButton ree={ree} favorite={favoriteIds?.includes(ree.id)} returnTo="/about#home-ree-examples" />}
-                    </div>
+                    {ree.ownerId !== user?.id && <ReeFavoriteButton ree={ree} favorite={favoriteIds?.includes(ree.id)} returnTo="/about#home-ree-examples" />}
                   </div>
                   <h3>
                     {ree.name}

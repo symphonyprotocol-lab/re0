@@ -3,7 +3,6 @@ import { notFound } from 'next/navigation';
 import { listReeComments } from '@/lib/services/ree-comments';
 import { reeAnsweredPosts } from '@/lib/services/posts';
 import { favoriteReeIds } from '@/lib/services/ree-favorites';
-import { introsFor } from '@/lib/services/video';
 import { authorOthers, relatedFor, type PublicRee } from '@/lib/services/public-rees';
 import { ReeDetailView } from '@/components/discover/ree-detail-view';
 
@@ -23,10 +22,9 @@ export async function ReeDetail({ ree, query = {}, viewerId, preview = false, dr
   examples?: ReactNode;
 }) {
   const authorPage = Number(one(query.ap)) || 1;
-  const [related, author, intros, comments, posts] = await Promise.all([
+  const [related, author, comments, posts] = await Promise.all([
     preview ? null : relatedFor(ree, 1),
     preview ? null : authorOthers(ree, authorPage),
-    introsFor([ree.id]),
     preview ? null : listReeComments(ree.id, undefined, viewerId),
     preview ? null : reeAnsweredPosts(ree.id, { viewerId }),
   ]);
@@ -34,7 +32,6 @@ export async function ReeDetail({ ree, query = {}, viewerId, preview = false, dr
   const favoriteIds = viewerId && related && author
     ? await favoriteReeIds(viewerId, [ree.id, ...related.items.map(item => item.id), ...author.items.map(item => item.id)])
     : undefined;
-  const video = intros.get(ree.id) ?? null;
   return (
     <ReeDetailView
       key={draftId}
@@ -45,7 +42,6 @@ export async function ReeDetail({ ree, query = {}, viewerId, preview = false, dr
       draftId={draftId}
       related={related}
       author={author}
-      video={video}
       comments={comments}
       posts={posts}
       examples={preview ? null : examples}

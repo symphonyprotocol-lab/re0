@@ -11,7 +11,7 @@ import { ShareButton } from '@/components/share/share-button';
 
 /**
  * A Ree's pages share one top bar: the way back to My Rees and the Ree's tabs
- * (settings, knowledge, video, statistics, chat). `crumbs` go after the Ree's
+ * (settings, knowledge, statistics, chat: 试问, a private post per question). `crumbs` go after the Ree's
  * own, which then becomes a link (a source's page: 工作台 › 我的 Ree › Ree ›
  * 知识管理 › source, prototype app.js). The knowledge tab carries the number
  * of live sources (prototype knowledge.js `workTabs`). `actions` (a source's
@@ -25,7 +25,7 @@ export async function ReeTopbar({
   crumbs = [],
 }: {
   ree: { id: string; name: string; slug?: string; isPublic?: boolean; isPublished?: boolean; moderatedAt?: Date | null };
-  active: 'settings' | 'knowledge' | 'video' | 'statistics' | 'chat';
+  active: 'settings' | 'knowledge' | 'statistics' | 'chat';
   actions?: ReactNode;
   crumbs?: Crumb[];
 }) {
@@ -43,8 +43,6 @@ export async function ReeTopbar({
       tabs={[
         { label: tab.settings, href: `/rees/${ree.id}/settings`, active: active === 'settings', icon: 'settings' },
         { label: `${tab.knowledge} ${formatNumber(sources, locale)}`, href: `/rees/${ree.id}/knowledge`, active: active === 'knowledge', icon: 'file' },
-        /* Step 7: the prototype's order is settings, knowledge, video, statistics, chat (试问 since 2026-11-20, a private post per question). */
-        { label: t.video.tab, href: `/rees/${ree.id}/video`, active: active === 'video', icon: 'film' },
         { label: t.statistics.tab, href: `/rees/${ree.id}/statistics`, active: active === 'statistics', icon: 'dashboard' },
         { label: tab.chat, href: `/rees/${ree.id}/chat`, active: active === 'chat', icon: 'chat' },
       ]}

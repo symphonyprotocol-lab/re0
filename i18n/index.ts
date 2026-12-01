@@ -30,7 +30,6 @@ import * as consoleUsers from './pages/console-users';
 import * as consoleRees from './pages/console-rees';
 import * as payouts from './pages/payouts';
 import * as consolePayouts from './pages/console-payouts';
-import * as video from './pages/video';
 import * as share from './pages/share';
 import * as apiKeys from './pages/api-keys';
 import * as redeemAdmin from './pages/redeem-admin';
@@ -43,8 +42,6 @@ import type { Locale } from './locale';
 /* Step 5's pages sit in their own spread, so other steps' additions to the first object merge cleanly. */
 const step5 = { roles, statistics, notices, console, consoleUsers, consoleRees };
 const step6 = { payouts, consolePayouts };
-/* Step 7's page sits in its own spread too. */
-const step7 = { video };
 /* Sharing a Ree sits in its own spread too. */
 const sharing = { share };
 /* The MCP server's API keys sit in their own spread too. */
@@ -59,7 +56,7 @@ const invitations = { invites };
 const v5 = { posts };
 /* Site-wide traffic sits in its own spread too. */
 const siteTraffic = { traffic };
-const pages = { servicePricing, modelCalls, knowledgeCosts, pricingAdmin, common, login, dashboard, rees, reeSetup, knowledge, chat, settings, billing, site, legal, admin, firecrawl, rateLimits, discover, ...step5, ...step6, ...step7, ...sharing, ...mcp, ...redeem, ...confirmations, ...invitations, ...v5, ...siteTraffic };
+const pages = { servicePricing, modelCalls, knowledgeCosts, pricingAdmin, common, login, dashboard, rees, reeSetup, knowledge, chat, settings, billing, site, legal, admin, firecrawl, rateLimits, discover, ...step5, ...step6, ...sharing, ...mcp, ...redeem, ...confirmations, ...invitations, ...v5, ...siteTraffic };
 
 type Pages = typeof pages;
 export type Messages = { [K in keyof Pages]: Pages[K]['en'] };

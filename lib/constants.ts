@@ -420,8 +420,12 @@ export const EXPLORE_BATCH_SIZES = [24, 48, 96] as const;
 /* ------------------------------------------------------------ models, 2.5 */
 
 export const OPENAI_SPEECH_BASE = 'https://api.openai.com/v1';
-export const MODEL_KINDS = ['generation', 'embedding', 'transcription', 'speech'] as const;
+/** The kinds the console offers. */
+export const MODEL_KINDS = ['generation', 'embedding', 'transcription'] as const;
 export type ModelKind = (typeof MODEL_KINDS)[number];
+/** The kinds a stored entry or list may have: also `speech`, whose kept entries nothing uses since videos were retired. */
+export const STORED_MODEL_KINDS = [...MODEL_KINDS, 'speech'] as const;
+export type StoredModelKind = (typeof STORED_MODEL_KINDS)[number];
 
 /** Width of every stored vector column. */
 export const EMBEDDING_DIMENSIONS = 1536;
@@ -449,7 +453,6 @@ export const DEFAULT_MODELS: Record<ModelKind, string> = {
   generation: 'openai/gpt-5-mini',
   embedding: 'openai/text-embedding-3-small',
   transcription: 'openai/whisper-1',
-  speech: 'openai/tts-1',
 };
 
 /* ------------------------------------------------------------- admin, 2.5 */
@@ -748,47 +751,15 @@ export const PAYOUT_PAYERS_PAGE_SIZE = 20;
 /** Upcoming maturity dates listed on the payout review page. */
 export const PAYOUT_MATURITY_DATES = 6;
 
-/* ------------------------------------------------------- video, 2.6 (step 7) */
+/* --------------------------------------- videos, retired */
 
-/** A Ree's introduction: fixed 15 seconds at 24 fps, 720p (2.6 "规格与缓存"). Users cannot change the length. */
+/** What the script code kept until the second step paces a narration to: 15 seconds at 24 fps. */
 export const VIDEO_FPS = 24;
-export const VIDEO_SECONDS = 15;
-export const VIDEO_FRAMES = VIDEO_FPS * VIDEO_SECONDS;
-/** The short side of either aspect: 1280×720 landscape, 720×1280 portrait. */
-export const VIDEO_SHORT_SIDE = 720;
-export const VIDEO_LONG_SIDE = 1280;
-/**
- * Limits of the script's poster text (the name, positioning, titles and
- * closing line cards and link previews show), counted in characters.
- */
+export const VIDEO_FRAMES = VIDEO_FPS * 15;
+/** Limits of the text saved with a script, counted in characters. */
 export const VIDEO_LIMITS = { name: 20, position: 24, sources: 4, source: 20, question: 30, answer: 50, cta: 16 } as const;
-/**
- * The narrated video types: each tells a different 15-second story from the
- * Ree's knowledge (a product demo, a manual's quick start, a course
- * introduction, an article summary) with an AI voiceover.
- */
-export const VIDEO_TEMPLATES = ['product-demo', 'user-manual', 'course-intro', 'article-summary'] as const;
-export type VideoTemplate = (typeof VIDEO_TEMPLATES)[number];
-/** What an export row may name: the current types and the retired four-shot templates, kept for past exports. */
-export const VIDEO_EXPORT_TEMPLATES = [...VIDEO_TEMPLATES, 'editorial', 'blueprint', 'spotlight'] as const;
-export const VIDEO_ASPECTS = ['16:9', '9:16'] as const;
-export type VideoAspect = (typeof VIDEO_ASPECTS)[number];
-export const VIDEO_DEFAULT_ACCENT = '#127ee3';
-/** Default script price, covering observed development model costs with room for rewrites. */
-export const DEFAULT_VIDEO_SCRIPT_CREDITS = 5;
-/** An MP4 export: each Ree's first is free, then this much; a cache hit is free and does not use up the free one. */
-export const DEFAULT_VIDEO_EXPORT_CREDITS = 50;
-/** An exported 15-second 720p MP4 is a few MB; the upload token allows up to this. */
-export const VIDEO_EXPORT_MAX_BYTES = 60 * 1024 * 1024;
-/** A started export older than this (the tab was closed) is released by `/api/cron/abandon-exports`. */
+/** An export or script left open this long is released by `/api/cron/abandon-exports`. */
 export const VIDEO_EXPORT_ABANDON_MINUTES = 30;
-/** Videos per page on `/videos` (the My Rees sizes). */
-export const VIDEO_PAGE_SIZES = [12, 24, 48] as const;
-/**
- * Bumped whenever the composition in `video/` draws differently, so an
- * export cached under the old drawing is not handed out for the new one.
- */
-export const VIDEO_COMPOSITION_VERSION = 1;
 
 /* ------------------------------------------------------------------ MCP */
 
