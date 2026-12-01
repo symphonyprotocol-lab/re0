@@ -27,29 +27,42 @@ npm run db:migrate  # backs the local database up, then applies missing migratio
 npm run dev         # http://localhost:3000, and test sign-in at http://localhost:3001
 ```
 
-`npm run dev` (`scripts/dev`) stays on this computer, whatever the shell and `.env*` files say. Ctrl+C stops everything it started.
+`npm run dev` (`scripts/dev`) stays on this computer, whatever the shell and `.env*` files say. Ctrl+C stops everything it started. If it is killed instead (SIGKILL), Next keeps running; the next start finds port 3000 in use and stops without touching it, so end that process yourself.
 
-- **Database:** always `re0` in the local container (`docker-compose.yml`: `re0-dev-pg` on `127.0.0.1:5432`, data in the `re0-dev-pg` volume), through `re0-dev-wsproxy` on `127.0.0.1:5433`, because the app's driver speaks Postgres over a WebSocket. If it does not answer, or migrations are missing, the start stops and names the command to run. It never starts a container or migrates by itself.
+- **Database:** always `re0` in the local container (`docker-compose.yml`: `re0-dev-pg` on `127.0.0.1:5432`, data in the `re0-dev-pg` volume), through `re0-dev-wsproxy` on `127.0.0.1:5433`, because the app's driver speaks Postgres over a WebSocket. Each start checks that Docker and both containers are on this computer, that each publishes only its own local port, and that the proxy answers for the database in that container. It only reads, and ignores Docker settings in the shell. The last check is just before Next starts: something that takes over a port between it and Next's first connection would not be noticed. If a check fails, or migrations are missing, the start stops and says what to do. It never starts a container or migrates by itself.
 - **Settings:** the app gets a fixed set of variables, and only terminal settings (such as `PATH` and `LANG`) from the shell. `.env*` files are never read, also when they change while Next runs, and never changed; nothing has to be moved away. This is done by hiding the files from every Node process, not by reading them, so their contents do not matter.
 - **Network:** every Node process loads `scripts/dev/guard.cjs`, which refuses connections that leave this computer, except to `fonts.googleapis.com` and `fonts.gstatic.com` on port 443 for Next's font downloads. Local development doesn't use other tools' saved sign-ins. Model endpoints point at a closed local port as a second layer, so AI features, uploads, Google / GitHub sign-in and payments show their errors. `CRON_SECRET` is not set either, so the cron routes stay shut and `npm run cron:local` does not work with it. Each start first checks that the guard works with the installed Node and Next, and stops if it does not. Refused connections are listed in `.re0-dev/guard.log` (Next's check for a new version, `registry.npmjs.org`, is normal). Browsers and programs other than Node are not covered.
 - **Address:** only this computer can open the site. The host and port are fixed, and a port that is in use stops the start. `npm run dev -- --help` lists the options; Turbopack is refused because the guard does not cover it.
-- **Data:** this is the real local database, not a copy. Opening pages can do the app's normal housekeeping, such as resuming interrupted source processing. AI actions fail without a model; those failures may be recorded, and affected models briefly skipped.
-- **Test sign-in:** type any name at `http://localhost:3001`. A new name makes a new, empty test account in the local database.
+- **Data:** this is the real local database, not a copy. Opening pages can do the app's normal housekeeping. AI actions fail without a model; those failures may be recorded, and affected models briefly skipped.
+- **Unfinished sources:** opening a Ree's knowledge list can start a source again that is waiting or was interrupted. Without AI it can fail, which deletes its saved progress and settles its credits. So the start stops when any source is `pending` or `processing`, or when that cannot be checked. Make a backup first; then `npm run dev -- --allow-unfinished-sources` starts anyway. **This is checked only at start-up.** A source you add later, or one another program changes, can still fail and lose its saved progress.
+- **Test sign-in:** type any name at `http://localhost:3001`. A new name makes a new, empty test account in the local database. Other programs and users on this computer can use this page too while it runs. It signs in to test accounts only, never to real ones.
 
-The first start makes `AUTH_SECRET`, `ADMIN_SECRET_KEY` and `E2E_LOGIN_SECRET` for this checkout in `.re0-dev/secrets.json`, which git ignores and only you can read. Keep that file: a damaged one stops the start and is never replaced. Another checkout makes its own, so copy the file (with mode 600) to use the same ones.
+### The local key
 
-Data in the local database that was encrypted with another `ADMIN_SECRET_KEY` cannot be opened, and opens again with the right key:
+`AUTH_SECRET`, `ADMIN_SECRET_KEY` and `E2E_LOGIN_SECRET` for local development are in `~/.re0-dev/secrets.json`, which only you can read. Every checkout uses this one file, as every checkout uses the same database. It is made at the first start if the database has no data made with a key yet. **Keep a copy somewhere safe: it is not in the database backups**, and what is encrypted with it opens only with it. The file is never replaced. A damaged one stops the start: restore it, and keep the damaged file.
+
+If the file is missing and the database has data made with a key, or that cannot be checked, the start stops. (It only counts those values, and never reads or changes them.) Put the right file back. If you cannot, `npm run dev -- --new-local-key` makes a new one; it is refused when there is a file. The option itself changes no data, but the earlier values will not open with the new key, and **saving a replacement loses the earlier value for good**:
 
 - Saved model keys count as missing, so their calls fail. Firecrawl keys are skipped for a while.
 - Administrators' authenticator codes do not match. Do not use `/admin/login` then: too many tries lock the account for 15 minutes (nothing is reset).
 - Redeem codes cannot be shown or exported.
 - GitHub connections cannot be used. Each stays as it is unless you disconnect or reconnect it yourself.
 
+With a new `AUTH_SECRET`, earlier sign-ins end. A checkout that has its own `.re0-dev/secrets.json` from before, when there is no shared file, also stops the start, which explains how to choose. That file is never used, copied or changed.
+
 All of this is for `npm run dev`. A local production build (`npm run build` and `npm start`) behaves like production and does not load the guard. Never use it with the database you keep your data in.
 
-Data you save again is encrypted with this checkout's key. `AUTH_SECRET` is different too, so earlier sign-ins end.
+### Local migrations
 
-`npm run db:migrate` uses the same fixed database. If migrations are missing, it first makes a backup in `~/.re0-dev/backups` that only you can read, checks that it holds every table and can be read back in full, and only then migrates. Without a good backup it does not migrate. Stop `npm run dev` first. Backups are not removed automatically. `pg_restore --list <file>` shows what is in one. `npm run db:studio` is off, because Drizzle Studio's page comes from the internet and would read the database; use `npm run db:psql`. `drizzle.config.ts` does not load `.env.local`, so run drizzle-kit through these commands.
+`npm run db:migrate` uses the same fixed database and makes the same checks of Docker and the server. Stop `npm run dev` first: it stops if port 3000 or 3001 is in use, before the backup and again before migrating. Only one can run at a time (an advisory lock, held from the first check of the database to the last). Other programs can still write to the database in between.
+
+1. It works out exactly what drizzle would run. It stops before the backup if a migration that is already applied would run again, if one would be skipped, or if the list of applied migrations does not fit this checkout. There is no option to go on anyway. Only a migration that has never run on any database may get a later `when`.
+2. It makes a backup in `~/.re0-dev/backups` that only you can read, after checking for enough free disk space (which cannot guarantee it). It checks that the backup has every table and reads all of it back, but **does not restore it anywhere**. Without a good backup it does not migrate. It never replaces or removes another backup, and lists unfinished ones (`.part`) that earlier runs left. `pg_restore --list <file>` shows what is in one.
+3. It checks everything again, runs drizzle-kit, and then checks that the list of applied migrations is exactly what it should be. If not, or if it was interrupted, it says that the result is unknown and where the backup is. Check the database before you use it.
+
+Ctrl+C during the backup ends its own `pg_dump` and removes only its own unfinished file. If it cannot tell that nothing still writes to the file, it leaves it and says where it is.
+
+`npm run db:studio` is off, because Drizzle Studio's page comes from the internet and would read the database; use `npm run db:psql`. **Do not run drizzle-kit directly, such as `npx drizzle-kit migrate`:** `drizzle.config.ts` reads no `.env*` file, but drizzle-kit itself can read a plain `.env`, and it makes none of these checks.
 
 Environment for deployments, and for the scripts that load `.env.local` (not for `npm run dev`):
 
@@ -96,7 +109,7 @@ npm run db:psql       # psql into the local database
 npm run db:down       # stop the containers; the volume keeps the data
 ```
 
-To start the local database over: `docker compose down -v`, then `npm run db:up` and `npm run db:migrate`. `npm run db:reset-dev -- --confirm=<endpoint id>` does the same for a non-production Neon branch, should one be used again (guarded, see the script).
+`npm run db:reset-dev -- --confirm=<endpoint id>` starts over a non-production Neon branch, should one be used again (guarded, see the script).
 
 Preview deployments are retired: `vercel.json` builds without touching a database except in production (`db:deploy`). `db:prepare-preview` still exists for a Preview build that sets `ALLOW_PREVIEW_DATABASE_RESET=1` on purpose, and refuses otherwise.
 
