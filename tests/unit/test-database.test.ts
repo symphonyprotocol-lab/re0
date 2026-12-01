@@ -106,7 +106,7 @@ else {
       const created = /create database \\\\"(test_run_[0-9a-f]+)/.exec(fs.readFileSync(dir + '/calls.jsonl', 'utf8'))?.[1];
       return end(asked === 1 ? (fake.before ?? '') : (fake.after ?? '').replace('RUN', created));
     }
-    if (input.startsWith('select 1 from pg_database')) return end('1\\n');
+    if (input.startsWith('select 1 from pg_database')) return fake.checkFails && input.includes(fake.checkFails) ? end('', 1, 'gone') : end('1\\n');
     if (input.includes('broken')) return end('', 3, 'column "broken" does not exist');
     if (fake.dropFails && input.startsWith('drop database')) return end('', 1, 'no');
     end('');
@@ -194,6 +194,19 @@ else {
     expect(result.dropped).toEqual([result.run, 'own_22222222']);
     expect(result.stderr).toContain('left alone, since nothing says this run made them: notes');
     expect(existsSync(join(dir, 'node_modules'))).toBe(true);
+  });
+
+  it('goes on to the others when one cannot be checked or dropped, and lets go of the lock', () => {
+    const after = '20\tRUN\n21\town_22222222\n22\tm0101_0a1b2c3d\n';
+    const unchecked = start({ after, checkFails: 'own_22222222' });
+    expect(unchecked.status).toBe(1);
+    expect(unchecked.stderr).toContain('could not drop own_22222222: gone');
+    expect(unchecked.dropped).toEqual([unchecked.run, 'm0101_0a1b2c3d']);
+    const undropped = start({ after, dropFails: true });
+    expect(undropped.status).toBe(1);
+    expect(undropped.dropped).toEqual([undropped.run, 'own_22222222', 'm0101_0a1b2c3d']);
+    /* Noted when its connection ended, which comes last. */
+    for (const { calls } of [unchecked, undropped]) expect(calls.at(-1)!.input).toContain('pg_try_advisory_lock(7230, 1)');
   });
 
   it('says so when it cannot drop one', () => {

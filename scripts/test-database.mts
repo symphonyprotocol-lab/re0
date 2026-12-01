@@ -218,6 +218,8 @@ interface Lock {
   /** Open for as long as the lock is held; vitest is given it too. */
   connection: Writable;
   lost: () => boolean;
+  /** Called once if the connection ends before `release`. */
+  onLost: (call: () => void) => void;
   release: () => Promise<void>;
 }
 
@@ -226,7 +228,12 @@ async function takeLock(): Promise<Lock> {
   const child = spawn('docker', ['exec', '-e', `PGAPPNAME=${who}`, ...psql(ROLE, 'postgres')], { detached: true, stdio: ['pipe', 'pipe', 'ignore'] });
   const ended = new Promise<void>((resolve) => child.on('close', () => resolve()));
   let over = false;
-  child.on('exit', () => (over = true));
+  let releasing = false;
+  let whenLost: () => void = () => undefined;
+  child.on('exit', () => {
+    over = true;
+    if (!releasing) whenLost();
+  });
   child.on('error', () => (over = true));
   child.stdin.on('error', () => undefined);
   const answer = await new Promise<string>((resolve, reject) => {
@@ -240,10 +247,23 @@ async function takeLock(): Promise<Lock> {
     child.stdin.write(`select pg_try_advisory_lock(${LOCK.join(', ')});\n`);
   });
   const release = async () => {
+    releasing = true;
     child.stdin.end();
+    const timer = setTimeout(() => child.kill('SIGKILL'), STOP_GRACE_MS);
     await ended;
+    clearTimeout(timer);
   };
-  if (answer === 't') return { connection: child.stdin, lost: () => over, release };
+  if (answer === 't') {
+    return {
+      connection: child.stdin,
+      lost: () => over,
+      onLost: (call) => {
+        whenLost = call;
+        if (over) call();
+      },
+      release,
+    };
+  }
   await release();
   const [holder] = await asRole(`select a.application_name from pg_locks l join pg_stat_activity a using (pid)
     where l.locktype = 'advisory' and l.granted and l.classid = ${LOCK[0]} and l.objid = ${LOCK[1]} and l.objsubid = 2 limit 1`);
@@ -304,12 +324,14 @@ async function cleanUp(lock: Lock, before: readonly OwnedDatabase[], run: string
       clean = false;
     }
     for (const entry of drop) {
-      const still = await asRole(`select 1 from pg_database where oid = ${Number(entry.oid)} and datname = '${entry.name}' and datdba = current_user::regrole`);
-      if (still.length === 0) continue;
-      await asRole(`drop database "${entry.name}" with (force)`).catch((error: Error) => {
+      /* Each on its own: one that fails does not keep the others. */
+      try {
+        const still = await asRole(`select 1 from pg_database where oid = ${Number(entry.oid)} and datname = '${entry.name}' and datdba = current_user::regrole`);
+        if (still.length > 0) await asRole(`drop database "${entry.name}" with (force)`);
+      } catch (error) {
         clean = false;
-        say(`could not drop ${entry.name}: ${error.message}`);
-      });
+        say(`could not drop ${entry.name}: ${error instanceof Error ? error.message : 'unknown'}`);
+      }
     }
     if (unknown.length > 0) {
       clean = false;
@@ -329,25 +351,35 @@ async function main(args: string[]): Promise<number> {
 
   let stopped: Stop | null = null;
   let vitest: ChildProcess | null = null;
+  const stopTests = (signal: NodeJS.Signals) => {
+    if (!vitest) return;
+    const child = vitest;
+    signalGroup(child, signal);
+    setTimeout(() => signalGroup(child, 'SIGKILL'), STOP_GRACE_MS).unref();
+  };
   for (const signal of Object.keys(SIGNALS) as Stop[]) {
     process.on(signal, () => {
       if (stopped) return say('already stopping: cleaning up first.');
       stopped = signal;
-      if (!vitest) return;
-      const child = vitest;
-      signalGroup(child, signal);
-      setTimeout(() => signalGroup(child, 'SIGKILL'), STOP_GRACE_MS).unref();
+      stopTests(signal);
     });
   }
   /* A closed terminal must not stop the clean-up. */
   for (const stream of [process.stdout, process.stderr]) stream.on('error', () => undefined);
+  let lost = false;
   const stopping = () => {
+    if (lost) throw new Refusal('the connection holding the lock was lost, so the run stopped', 1);
     if (stopped) throw new Refusal(`stopped by ${stopped}`, SIGNALS[stopped]);
   };
 
   await assertRunning();
   await createRoleIfMissing();
   const lock = await takeLock();
+  /* Without the lock another run may start, and take what this one makes for its own. */
+  lock.onLost(() => {
+    lost = true;
+    stopTests('SIGTERM');
+  });
   try {
     await assertLimited();
     await trustVectorIfUnset();
@@ -383,8 +415,13 @@ async function main(args: string[]): Promise<number> {
       status = error instanceof Refusal ? error.status : 1;
     }
     if (stopped) status = SIGNALS[stopped as Stop];
-    const clean = await cleanUp(lock, before, run);
-    rmSync(home, { recursive: true, force: true });
+    let clean = await cleanUp(lock, before, run);
+    try {
+      rmSync(home, { recursive: true, force: true });
+    } catch {
+      clean = false;
+      say(`could not remove the tests' empty home, ${home}`);
+    }
     return clean ? status : status || 1;
   } finally {
     await lock.release();
