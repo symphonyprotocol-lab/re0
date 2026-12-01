@@ -10,6 +10,7 @@
 | 首页 `/` | 新 |
 | 发帖窗口 `?compose=…`（任何页面都能打开） | 新，用共用提问框 |
 | 帖子流 `/?tab=…`、帖子搜索 `/?q=…`、频道列表 `/?tab=channels` | 旧样式，等 Explore 的「帖子」标签 |
+| `/settings`（全部标签）、`/settings/identity`、`/notifications`、`/activities` | 新 |
 | 其他用户页面，包括 `/login` 和 `/s/[slug]` | 旧样式；前者在新框架里，后两个有自己的框架 |
 | 管理后台 | 这次不改 |
 

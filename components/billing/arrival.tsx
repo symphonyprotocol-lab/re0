@@ -4,8 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
-import { Spinner } from '@/components/ui/icons';
-import { I } from '@/components/settings/icon';
+import { Note } from '@/components/ui/kit/parts';
 
 const POLL_MS = 2_000;
 const GIVE_UP_MS = 90_000;
@@ -61,9 +60,13 @@ export function ArrivalNotice({ transactionId }: { transactionId: string }) {
   }, [transactionId, router]);
 
   return (
-    <div role="status" className={`billing-arrival ${state.phase === 'done' ? 'done' : ''}`}>
-      {state.phase === 'pending' ? <Spinner /> : <I name={state.phase === 'done' ? 'check' : 'clock'} />}
-      <span>{state.phase === 'done' ? fill(a.done, { n: formatNumber(state.credits, locale) }) : state.phase === 'slow' ? a.slow : a.pending}</span>
-    </div>
+    <Note
+      role="status"
+      tone={state.phase === 'done' ? 'ok' : state.phase === 'slow' ? 'warn' : 'info'}
+      icon={state.phase === 'done' ? 'check' : 'clock'}
+      avatar={state.phase === 'pending' ? <i className="ui-spinner" aria-hidden="true" /> : undefined}
+    >
+      {state.phase === 'done' ? fill(a.done, { n: formatNumber(state.credits, locale) }) : state.phase === 'slow' ? a.slow : a.pending}
+    </Note>
   );
 }

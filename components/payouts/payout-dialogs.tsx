@@ -7,11 +7,9 @@ import { formatCreditsUsd as usd } from '@/lib/domain/payouts';
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDate, formatNumber } from '@/i18n/format';
-import { Spinner } from '@/components/ui/icons';
-import { Modal } from '@/components/ui/modal';
+import { Dialog } from '@/components/ui/kit/dialog';
+import { Button, Field, fieldNote, Input, Note } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
-import { I } from '@/components/settings/icon';
-
 
 /** "绑定 / 更换" the PayPal e-mail (prototype `paypalModal`); a change starts the seven-day hold. */
 export function PaypalButton({ email, disabled }: { email: string | null; disabled: boolean }) {
@@ -41,48 +39,42 @@ export function PaypalButton({ email, disabled }: { email: string | null; disabl
 
   return (
     <>
-      <button type="button" className="btn secondary sm" disabled={disabled} onClick={() => (setValue(email ?? ''), setError(''), setOpen(true))}>
+      <Button small disabled={disabled} onClick={() => (setValue(email ?? ''), setError(''), setOpen(true))}>
         {email ? t.payouts.card.change : t.payouts.card.connect}
-      </button>
-      <Modal
+      </Button>
+      <Dialog
         open={open}
         onClose={() => setOpen(false)}
         title={p.title}
         subtitle={p.lede}
+        icon="wallet"
+        small
         footer={
           <>
-            <button type="button" className="btn secondary" onClick={() => setOpen(false)}>
+            <Button look="white" onClick={() => setOpen(false)}>
               {p.cancel}
-            </button>
-            <button type="submit" form="paypal-form" className="btn" disabled={busy}>
-              {busy && <Spinner />}
+            </Button>
+            <Button type="submit" form="paypal-form" look="primary" busy={busy}>
               {p.save}
-            </button>
+            </Button>
           </>
         }
       >
         <form
           id="paypal-form"
+          className="acct-stack"
           onSubmit={(event) => {
             event.preventDefault();
             void save();
           }}
         >
-          <div className="field">
-            <label htmlFor="paypal-email">{p.email}</label>
-            <input id="paypal-email" name="email" type="email" required maxLength={PAYPAL_EMAIL_MAX} autoComplete="email" value={value} onChange={(event) => setValue(event.target.value)} />
-          </div>
-          <div className="info-strip">
-            <I name="shield" />
-            <span>{p.note}</span>
-          </div>
-          {error && (
-            <p role="alert" className="form-error mt16">
-              {error}
-            </p>
-          )}
+          <Field id="paypal-email" label={p.email}>
+            <Input id="paypal-email" name="email" type="email" required maxLength={PAYPAL_EMAIL_MAX} autoComplete="email" value={value} onChange={(event) => setValue(event.target.value)} />
+          </Field>
+          <Note icon="shield">{p.note}</Note>
+          {error && <Note tone="err" role="alert">{error}</Note>}
         </form>
-      </Modal>
+      </Dialog>
     </>
   );
 }
@@ -117,36 +109,46 @@ export function RequestPayoutButton({ withdrawable, minimum, email, enabled }: {
 
   return (
     <>
-      <button type="button" className="btn" disabled={!enabled} onClick={() => (setCredits(String(withdrawable)), setError(''), setOpen(true))}>
+      <Button look="primary" icon="wallet" disabled={!enabled} onClick={() => (setCredits(String(withdrawable)), setError(''), setOpen(true))}>
         {t.payouts.card.request}
-      </button>
-      <Modal
+      </Button>
+      <Dialog
         open={open}
         onClose={() => setOpen(false)}
         title={r.title}
         subtitle={r.lede}
+        icon="wallet"
+        small
         footer={
           <>
-            <button type="button" className="btn secondary" onClick={() => setOpen(false)}>
+            <Button look="white" onClick={() => setOpen(false)}>
               {r.cancel}
-            </button>
-            <button type="submit" form="payout-form" className="btn" disabled={busy}>
-              {busy && <Spinner />}
+            </Button>
+            <Button type="submit" form="payout-form" look="primary" busy={busy}>
               {r.submit}
-            </button>
+            </Button>
           </>
         }
       >
         <form
           id="payout-form"
+          className="acct-stack"
           onSubmit={(event) => {
             event.preventDefault();
             void submit();
           }}
         >
-          <div className="field">
-            <label htmlFor="payout-credits">{r.credits}</label>
-            <input
+          <Field
+            id="payout-credits"
+            label={r.credits}
+            hint={
+              <>
+                {fill(r.creditsHint, { min: n(minimum), usd: usd(minimum), max: n(withdrawable) })}
+                {Number.isInteger(amount) && amount > 0 && ` · ${fill(r.equals, { usd: usd(amount) })}`}
+              </>
+            }
+          >
+            <Input
               id="payout-credits"
               name="credits"
               type="number"
@@ -156,28 +158,18 @@ export function RequestPayoutButton({ withdrawable, minimum, email, enabled }: {
               max={withdrawable}
               step={1}
               value={credits}
+              aria-describedby={fieldNote('payout-credits')}
               onChange={(event) => setCredits(event.target.value)}
             />
-            <small>
-              {fill(r.creditsHint, { min: n(minimum), usd: usd(minimum), max: n(withdrawable) })}
-              {Number.isInteger(amount) && amount > 0 && ` · ${fill(r.equals, { usd: usd(amount) })}`}
-            </small>
-          </div>
-          <div className="estimate">
-            <span>{r.email}</span>
-            <strong title={email ?? ''}>{email}</strong>
-          </div>
-          <div className="info-strip mt16">
-            <I name="info" />
-            <span>{r.note}</span>
-          </div>
-          {error && (
-            <p role="alert" className="form-error mt16">
-              {error}
-            </p>
-          )}
+          </Field>
+          <dl className="acct-sums">
+            <dt>{r.email}</dt>
+            <dd title={email ?? ''}>{email}</dd>
+          </dl>
+          <Note>{r.note}</Note>
+          {error && <Note tone="err" role="alert">{error}</Note>}
         </form>
-      </Modal>
+      </Dialog>
     </>
   );
 }
