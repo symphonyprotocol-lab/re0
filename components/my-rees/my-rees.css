@@ -17,6 +17,9 @@
 .myr-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .myr-head-tabs { padding-bottom: 10px; border-bottom: 1px solid var(--color-re-line); }
 
+/* Above a page that still has its old look, on that page's white. */
+.ui.myr-head-alone { padding-top: 18px; background: none; }
+
 /* ---- The title and the figures ---------------------------------------- */
 
 .myr-title { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }

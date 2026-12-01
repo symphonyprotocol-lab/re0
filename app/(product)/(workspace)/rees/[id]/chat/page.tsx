@@ -6,7 +6,8 @@ import { readiness } from '@/lib/services/knowledge';
 import { listReeTries } from '@/lib/services/ree-try';
 import { ownedRee } from '@/lib/services/rees';
 import { serverMessages } from '@/i18n/server';
-import { ReeTopbar } from '@/components/rees/ree-topbar';
+import { ReeHeader } from '@/components/my-rees/ree-header';
+import { UI_ROOT } from '@/components/ui/kit/root';
 import { ReeTry } from '@/components/rees/ree-try';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -26,7 +27,10 @@ export default async function ReeTryPage({ params }: { params: Promise<{ id: str
   const [counts, items] = await Promise.all([readiness(ree.id), listReeTries(user.id, ree.id)]);
   return (
     <>
-      <ReeTopbar ree={ree} active="chat" />
+      {/* The body below still has its old look, so only the header is a new-design root. */}
+      <div className={`${UI_ROOT} myr-head-alone`}>
+        <ReeHeader ree={ree} active="chat" />
+      </div>
       <ReeTry ree={{ id: ree.id, name: ree.name, avatarBlob: ree.avatarBlob, color: ree.color, sampleQuestions: ree.sampleQuestions }} readiness={counts} initial={items ?? []} />
     </>
   );
