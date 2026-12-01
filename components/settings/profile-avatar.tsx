@@ -5,7 +5,7 @@ import { AVATAR_SIZE, AVATAR_SOURCE_MAX_BYTES } from '@/lib/constants';
 import { uploadToBlob } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
 import { Spinner } from '@/components/ui/icons';
-import { imageUrl } from '@/components/ui/ree-avatar';
+import { avatarInitials, imageUrl } from '@/components/ui/ree-avatar';
 import { avatarCrop } from '@/components/rees/avatar-editor';
 import { I } from '@/components/settings/icon';
 
@@ -15,13 +15,6 @@ const MAX_PIXELS = 24_000_000;
 /** Square pixels an arrow key moves the image; Shift moves further. */
 const NUDGE = 8;
 const NUDGE_FAR = 32;
-
-/** "YZ" for "Yu Zhao", the first two characters of a single word (prototype `avatarInitials`). */
-export function avatarInitials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const letters = parts.length > 1 ? parts[0]![0]! + Array.from(parts.at(-1)!)[0] : Array.from(parts[0] || 'R').slice(0, 2).join('');
-  return letters.toUpperCase();
-}
 
 /**
  * The profile photo (prototype profile.js `editor` / `showCrop`): the large
