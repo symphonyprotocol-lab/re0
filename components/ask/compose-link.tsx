@@ -34,7 +34,12 @@ export function takeAskOpener(): HTMLElement | null {
  * while (the window never opened) lets it go.
  */
 export function openingAsk(event: MouseEvent<HTMLElement>): void {
-  opener = event.currentTarget;
+  openingAskFrom(event.currentTarget);
+}
+
+/** The same, for a press on something else: focus goes back to `element` when the window closes. */
+export function openingAskFrom(element: HTMLElement): void {
+  opener = element;
   if (!window.matchMedia('(pointer: coarse)').matches) return;
   const field = document.createElement('input');
   field.className = 'ask-keyboard';

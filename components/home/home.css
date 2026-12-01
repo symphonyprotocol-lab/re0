@@ -139,6 +139,19 @@
   font-weight: 600;
   opacity: 1;
 }
+/* With a private draft: what 发送 does. */
+.front-private {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 18px 0;
+}
+.front-private > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
 .front-box-bar {
   display: flex;
   align-items: center;

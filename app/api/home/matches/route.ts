@@ -14,7 +14,7 @@ import { allowPreview } from '@/lib/services/home';
  * what is being typed -- how many Explore's search finds, and the first
  * three. The same search, open to visitors and free, under the search limit
  * and a smaller one of its own first (`allowPreview`): 429
- * `preview_limited` past that one, when 发送 still searches, and 429
+ * `preview_limited` past that one, when searching still works, and 429
  * `rate_limited` past the search limit. The question is in the body and the
  * reply is not stored: it may turn into a private one, and an address is
  * kept in logs and histories.

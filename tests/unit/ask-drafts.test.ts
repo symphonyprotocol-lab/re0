@@ -7,8 +7,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { askDraftKey, forgetAskDrafts, HOME_DRAFT, keepAskDraft, readAskDraft, typedOnHome, windowVisibility } from '@/components/ask/drafts';
+import { askDraftKey, forgetAskDrafts, HOME_DRAFT, keepAskDraft, readAskDraft, typedOnHome, windowVisibility, type AskDraft, type AskOwner } from '@/components/ask/drafts';
+import { homeSearchHref, homeSend, previewRequest } from '@/components/ask/flow';
 import { POST_QUESTION_MAX } from '@/lib/domain/post';
+import { isEnterKey } from '@/lib/client/ime';
 
 const store = new Map<string, string>();
 const REE = askDraftKey('tides');
@@ -149,5 +151,112 @@ describe('a private draft', () => {
     expect(opens('private')).toBe('private');
     expect(opens('public')).toBe('public');
     expect(windowVisibility('private', null)).toBe('private');
+  });
+});
+
+describe('首页’s Enter and 发送', () => {
+  const me = 'account-a';
+  const enter = { key: 'Enter', keyCode: 13, metaKey: false, ctrlKey: false, shiftKey: false, nativeEvent: {} };
+
+  /** 首页's box on `/zh?from=mail`, as home-ask.tsx runs it: one draft, put back from this tab. */
+  function box(owner: AskOwner = me) {
+    let now: AskDraft = readAskDraft(HOME_DRAFT, owner) ?? draft('');
+    const save = (next: AskDraft) => {
+      now = next;
+      keepAskDraft(HOME_DRAFT, owner, next);
+    };
+    const send = () => homeSend({ draft: now, owner, pathname: '/zh', params: 'from=mail' });
+    return {
+      type: (text: string) => save(typedOnHome(now.visibility, text)),
+      choose: (visibility: 'public' | 'private') => save({ text: now.text, visibility }),
+      send,
+      key: (event: typeof enter) => (isEnterKey(event) ? send() : 'not a press'),
+      /** 在 Explore 看全部, for what the preview looked up. */
+      seeAll: (text: string) => homeSearchHref({ ...now, text }),
+    };
+  }
+  const privateWindow = { to: 'window', href: '/zh?from=mail&compose=private' };
+
+  it('search for a public draft, and do nothing with an empty one', () => {
+    const home = box();
+    expect(home.send()).toBeNull();
+    home.type('  \n');
+    expect(home.key(enter)).toBeNull();
+    home.type(' 番茄 & tomatoes ');
+    expect(home.send()).toEqual({ to: 'search', href: '/explore?q=%E7%95%AA%E8%8C%84+%26+tomatoes' });
+    expect(home.key(enter)).toEqual(home.send());
+    expect(home.seeAll('tomatoes')).toBe('/explore?q=tomatoes');
+  });
+
+  it('open the private window for a private draft, with the text only in this tab', () => {
+    box().type('a thought');
+    box().choose('private');
+    /* The window closed, or the page was opened again. */
+    const home = box();
+    expect(home.key(enter)).toEqual(privateWindow);
+    expect(home.send()).toEqual(privateWindow);
+    expect(home.seeAll('a thought')).toBeNull();
+    expect(home.seeAll('a')).toBeNull();
+    /* The window has the same question, as private. The preview's address has none of it. */
+    const kept = readAskDraft(HOME_DRAFT, me);
+    expect(kept).toEqual(draft('a thought', 'private'));
+    expect(windowVisibility('private', kept)).toBe('private');
+    expect(previewRequest('a thought').url).toBe('/api/home/matches');
+  });
+
+  it('still do after it is edited, and after the page is opened again', () => {
+    keepAskDraft(HOME_DRAFT, me, draft('a thought', 'private'));
+    const home = box();
+    home.type('a longer thought');
+    expect(home.send()).toEqual(privateWindow);
+    expect(box().key(enter)).toEqual(privateWindow);
+    expect(readAskDraft(HOME_DRAFT, me)).toEqual(draft('a longer thought', 'private'));
+  });
+
+  it('search again once it is public: 公开问, or public in the window', () => {
+    keepAskDraft(HOME_DRAFT, me, draft('a thought', 'private'));
+    const home = box();
+    home.choose('public');
+    expect(home.send()).toEqual({ to: 'search', href: '/explore?q=a+thought' });
+    expect(home.seeAll('a thought')).toBe('/explore?q=a+thought');
+
+    keepAskDraft(HOME_DRAFT, me, draft('a thought', 'private'));
+    /* What the window keeps when it is switched; the box reads it as the window closes. */
+    keepAskDraft(HOME_DRAFT, me, draft('a thought', 'public'));
+    expect(box().key(enter)).toEqual({ to: 'search', href: '/explore?q=a+thought' });
+  });
+
+  it('search again after the box is emptied', () => {
+    keepAskDraft(HOME_DRAFT, me, draft('a thought', 'private'));
+    const home = box();
+    home.type('');
+    expect(home.send()).toBeNull();
+    home.type('tides');
+    expect(home.send()).toEqual({ to: 'search', href: '/explore?q=tides' });
+  });
+
+  it('know nothing of another account’s', () => {
+    keepAskDraft(HOME_DRAFT, me, draft('a thought', 'private'));
+    const other = box('account-b');
+    expect(other.send()).toBeNull();
+    other.type('tides');
+    expect(other.send()).toEqual({ to: 'search', href: '/explore?q=tides' });
+  });
+
+  it('leave an input method’s Enter, and Shift+Enter, to the box', () => {
+    keepAskDraft(HOME_DRAFT, me, draft('a thought', 'private'));
+    const home = box();
+    for (const event of [{ ...enter, nativeEvent: { isComposing: true } }, { ...enter, keyCode: 229 }, { ...enter, shiftKey: true }]) expect(home.key(event)).toBe('not a press');
+    expect(home.key(enter)).toEqual(privateWindow);
+  });
+
+  it('take a visitor with a private draft to sign in, and it is there after', () => {
+    keepAskDraft(HOME_DRAFT, null, draft('a thought', 'private'));
+    const visitor = box(null);
+    expect(visitor.key(enter)).toEqual({ to: 'login', href: '/login?returnTo=%2F' });
+    expect(visitor.seeAll('a thought')).toBeNull();
+    expect(readAskDraft(HOME_DRAFT, null)).toEqual(draft('a thought', 'private'));
+    expect(box().send()).toEqual(privateWindow);
+    expect(readAskDraft(HOME_DRAFT, me)).toEqual(draft('a thought', 'private'));
   });
 });

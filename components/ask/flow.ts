@@ -1,7 +1,9 @@
 import type { Messages } from '@/i18n';
 import type { Locale } from '@/i18n/locale';
+import { explorePath } from '@/lib/domain/explore';
 import { POST_QUESTION_MAX, type PostQuote, type PostView, type PrivateReeOption } from '@/lib/domain/post';
-import { askRefusalText, privatePostBody, publicPostBody, withPrices, type AskRefusal, type AskVisibility, type Mention } from '@/components/ask/rules';
+import type { AskDraft, AskOwner } from '@/components/ask/drafts';
+import { askRefusalText, composeHref, privatePostBody, publicPostBody, withPrices, type AskRefusal, type AskVisibility, type Mention } from '@/components/ask/rules';
 
 /*
  * The ask box's steps as plain functions: what a send is, when it may
@@ -84,6 +86,30 @@ export function suggestRequest(question: string): AskRequest {
 export function previewRequest(question: string): AskRequest {
   return post('/api/home/matches', { q: question.slice(0, POST_QUESTION_MAX) });
 }
+
+/* ---- 首页's 发送 ---- */
+
+/** The search for a draft: the only address on 首页 that carries what was typed. A private draft has none (null). */
+export function homeSearchHref({ text, visibility }: AskDraft): string | null {
+  const q = text.trim();
+  return q && visibility === 'public' ? explorePath({ q, category: null, sort: 'active' }) : null;
+}
+
+/**
+ * What Enter, 发送 and any other submit of 首页's box do; null when there
+ * is nothing in it. A public draft is searched for. A private one opens the
+ * private window on this page, or sign-in for a visitor: the draft waits in
+ * this tab, so neither address has it, and nothing is sent.
+ */
+export function homeSend({ draft, owner, pathname, params }: { draft: AskDraft; owner: AskOwner; pathname: string; params: string }): { to: 'search' | 'window' | 'login'; href: string } | null {
+  if (!draft.text.trim()) return null;
+  const search = homeSearchHref(draft);
+  if (search) return { to: 'search', href: search };
+  return owner === null ? { to: 'login', href: HOME_LOGIN } : { to: 'window', href: composeHref(pathname, params, { compose: 'private' }) };
+}
+
+/** Signing in from 首页, and back to it. */
+export const HOME_LOGIN = '/login?returnTo=%2F';
 
 /* ---- What a refusal changes ---- */
 

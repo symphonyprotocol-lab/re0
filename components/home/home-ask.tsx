@@ -1,14 +1,13 @@
 'use client';
 
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { Suspense, useEffect, useRef, useState, useTransition, type FormEvent, type KeyboardEvent } from 'react';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import type { HomeMatches } from '@/lib/domain/home';
 import { POST_MAX_ANSWERS, POST_QUESTION_MAX } from '@/lib/domain/post';
-import { explorePath } from '@/lib/domain/explore';
-import { openingAsk, preloadsAskBox } from '@/components/ask/compose-link';
-import { HOME_DRAFT, keepAskDraft, readAskDraft, typedOnHome, type AskOwner } from '@/components/ask/drafts';
-import { previewRequest, shouldLookUp } from '@/components/ask/flow';
+import { openingAsk, openingAskFrom, preloadsAskBox } from '@/components/ask/compose-link';
+import { HOME_DRAFT, keepAskDraft, readAskDraft, typedOnHome, type AskDraft, type AskOwner } from '@/components/ask/drafts';
+import { HOME_LOGIN, homeSearchHref, homeSend, previewRequest, shouldLookUp } from '@/components/ask/flow';
 import { composeHref, type AskVisibility } from '@/components/ask/rules';
 import { useNavigationRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
@@ -23,6 +22,7 @@ const FIND_DELAY_MS = 800;
 /** One letter finds nothing useful. */
 const FIND_MIN = 2;
 const PLACEHOLDER_MS = 3_500;
+const NO_DRAFT: AskDraft = { text: '', visibility: 'public' };
 
 type Found = { for: string } & ({ state: 'found'; matches: HomeMatches } | { state: 'paused' | 'limited' | 'failed' });
 
@@ -40,11 +40,12 @@ interface HomeAskProps {
  * window, with the question already in it) or, to a visitor, to sign in.
  *
  * Enter and 发送 search: they open `/explore?q=…`, as v45 has it, an address
- * that can be shared and gone back to. That is the only way the text gets
- * into an address. The preview sends it in a body, and 公开问, 私下问 and
- * 登录后提问 keep it in this tab (`HOME_DRAFT`), so a question on its way to
- * being a private one never is. After signing in it is back in the box, not
- * sent.
+ * that can be shared and gone back to. With a private draft they open the
+ * private window instead and send nothing (`homeSend`). A search is the only
+ * way the text gets into an address, and only a public draft has one
+ * (`homeSearchHref`). The preview sends it in a body, and 公开问, 私下问 and
+ * 登录后提问 keep it in this tab (`HOME_DRAFT`). After signing in it is back
+ * in the box, not sent.
  */
 export function HomeAsk(props: HomeAskProps) {
   /* Reading the address's parameters suspends where it is not known yet. */
@@ -66,9 +67,11 @@ function Box({ samples, owner, paused, params }: HomeAskProps & { params: string
   const router = useNavigationRouter();
   const pathname = usePathname();
   const box = useRef<HTMLTextAreaElement>(null);
-  const [question, setQuestion] = useState('');
-  /* What the draft was saved as: editing a private one here keeps it private. */
-  const saved = useRef<AskVisibility>('public');
+  /* What was typed and what it was saved as, together: what a press does and what the box says it does both come from here. Editing a private draft keeps it private. */
+  const [draft, setDraft] = useState<AskDraft>(NO_DRAFT);
+  const { text: question, visibility } = draft;
+  /* The private window is on its way: another press does not open it again. */
+  const [opening, startOpening] = useTransition();
   /* An input method is still composing a word. */
   const [composing, setComposing] = useState(false);
   const [found, setFound] = useState<Found | null>(null);
@@ -82,17 +85,14 @@ function Box({ samples, owner, paused, params }: HomeAskProps & { params: string
   const windowOpen = new URLSearchParams(params).has('compose');
   useEffect(() => {
     if (windowOpen) return;
-    const draft = readAskDraft(HOME_DRAFT, owner);
-    setQuestion(draft?.text ?? '');
-    saved.current = draft?.visibility ?? 'public';
+    setDraft(readAskDraft(HOME_DRAFT, owner) ?? NO_DRAFT);
   }, [windowOpen, owner]);
 
-  const write = (value: string) => {
-    setQuestion(value);
-    const draft = typedOnHome(saved.current, value);
-    saved.current = draft.visibility;
-    keepAskDraft(HOME_DRAFT, owner, draft);
+  const save = (next: AskDraft) => {
+    setDraft(next);
+    keepAskDraft(HOME_DRAFT, owner, next);
   };
+  const write = (value: string) => save(typedOnHome(visibility, value));
 
   /* What each text found, so going back to one does not ask again. */
   const [seen] = useState(() => new Map<string, Found>());
@@ -128,10 +128,21 @@ function Box({ samples, owner, paused, params }: HomeAskProps & { params: string
     return () => clearInterval(timer);
   }, [still]);
 
-  const search = explorePath({ q: text, category: null, sort: 'active' });
+  const send = homeSend({ draft, owner, pathname, params });
+  /* What the box says about a private draft, and 发送's name then; null for a public one. */
+  const priv = send && send.to !== 'search' ? h.private[send.to] : null;
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
-    if (text) router.push(search);
+    if (!send || opening) return;
+    if (send.to === 'search') return router.push(send.href);
+    save(draft);
+    if (send.to === 'login') return router.push(send.href);
+    /* Whatever was pressed, closing the window goes back to the box. */
+    if (box.current) {
+      box.current.focus({ preventScroll: true });
+      openingAskFrom(box.current);
+    }
+    startOpening(() => router.push(send.href, { scroll: false }));
   };
   const onKeyDown = (event: KeyboardEvent) => {
     /* Shift+Enter is a new line. */
@@ -143,24 +154,24 @@ function Box({ samples, owner, paused, params }: HomeAskProps & { params: string
   /* Fewer letters than a search needs, or an answer for other text: still finding, with the last matches left in place until there are new ones. */
   const finding = Array.from(text).length >= FIND_MIN && found?.for !== text;
   const matches = text && found?.state === 'found' ? found.matches : null;
-  const status = !text ? h.idle : finding ? h.finding : found?.for !== text ? h.idle : found.state !== 'found' ? h[found.state] : found.matches.total > 0 ? fill(h.found, { n: n(found.matches.total) }) : h.none;
-  const act = (visibility: AskVisibility, icon: 'globe' | 'lock') => (
+  const seeAll = matches && homeSearchHref({ text: found!.for, visibility });
+  const status = !text ? h.idle : finding ? h.finding : found?.for !== text ? h.idle : found.state === 'paused' && priv ? h.pausedPrivate : found.state !== 'found' ? h[found.state] : found.matches.total > 0 ? fill(h.found, { n: n(found.matches.total) }) : h.none;
+  const act = (as: AskVisibility, icon: 'globe' | 'lock') => (
     <Link
-      href={composeHref(pathname, params, { compose: visibility })}
+      href={composeHref(pathname, params, { compose: as })}
       scroll={false}
-      className={`front-act${visibility === 'public' ? ' is-first' : ''}`}
+      className={`front-act${as === 'public' ? ' is-first' : ''}`}
       onClick={(event) => {
-        saved.current = visibility;
-        keepAskDraft(HOME_DRAFT, owner, { text: question, visibility });
+        save({ text: question, visibility: as });
         openingAsk(event);
       }}
       {...preloadsAskBox}
     >
       <b>
         <Icon name={icon} className="" />
-        {h.acts[visibility][0]}
+        {h.acts[as][0]}
       </b>
-      <small>{fill(h.acts[visibility][1]!, { max: POST_MAX_ANSWERS, fee: QUERY_BASE_FEE })}</small>
+      <small>{fill(h.acts[as][1]!, { max: POST_MAX_ANSWERS, fee: QUERY_BASE_FEE })}</small>
     </Link>
   );
 
@@ -174,12 +185,16 @@ function Box({ samples, owner, paused, params }: HomeAskProps & { params: string
             id="front-question"
             rows={2}
             aria-label={h.label}
+            aria-describedby={priv ? 'front-private' : undefined}
             placeholder={examples[placeholder % examples.length]}
             value={question}
             maxLength={POST_QUESTION_MAX + 50}
-            enterKeyHint="search"
+            enterKeyHint={priv ? 'go' : 'search'}
             autoComplete="off"
-            onFocus={() => setFocused(true)}
+            onFocus={() => {
+              setFocused(true);
+              if (send?.to === 'window') preloadsAskBox.onFocus();
+            }}
             onBlur={() => setFocused(false)}
             onChange={(event) => write(event.target.value)}
             onKeyDown={onKeyDown}
@@ -187,12 +202,18 @@ function Box({ samples, owner, paused, params }: HomeAskProps & { params: string
             onCompositionEnd={() => setComposing(false)}
           />
         </div>
+        {priv && (
+          <p id="front-private" className="front-private ui-small">
+            <Icon name="lock" className="" />
+            {priv[0]}
+          </p>
+        )}
         <div className="front-box-bar">
           <span className={matches && !finding && matches.total > 0 ? 'front-found' : 'ui-small'} role="status">
             {finding ? <i className="ui-spinner" aria-hidden="true" /> : matches && matches.total > 0 && <Icon name="search" className="" />}
             {status}
           </span>
-          <Button look="primary" type="submit" icon="send" disabled={!text}>
+          <Button look="primary" type="submit" icon="send" disabled={!text} busy={opening} aria-label={priv?.[1]} {...(send?.to === 'window' ? preloadsAskBox : {})}>
             {h.send}
           </Button>
         </div>
@@ -203,10 +224,12 @@ function Box({ samples, owner, paused, params }: HomeAskProps & { params: string
               <>
                 <div className="front-drop-head">
                   <span className="ui-micro">{h.canAnswer}</span>
-                  <Link href={explorePath({ q: found!.for, category: null, sort: 'active' })} prefetch={false} className="ui-link">
-                    {fill(h.seeAll, { n: n(matches.total) })}
-                    <Icon name="arrow" className="" />
-                  </Link>
+                  {seeAll && (
+                    <Link href={seeAll} prefetch={false} className="ui-link">
+                      {fill(h.seeAll, { n: n(matches.total) })}
+                      <Icon name="arrow" className="" />
+                    </Link>
+                  )}
                 </div>
                 <ul className="front-matches" aria-busy={finding}>
                   {matches.items.map((ree) => (
@@ -241,7 +264,7 @@ function Box({ samples, owner, paused, params }: HomeAskProps & { params: string
                 </>
               ) : (
                 <>
-                  <Link rel="nofollow" href="/login?returnTo=%2F" className="front-act is-first">
+                  <Link rel="nofollow" href={HOME_LOGIN} className="front-act is-first">
                     <b>
                       <Icon name="user" className="" />
                       {h.acts.login[0]}
