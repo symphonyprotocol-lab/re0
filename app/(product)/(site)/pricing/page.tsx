@@ -15,6 +15,7 @@ import { Icon, type IconName } from '@/components/ui/icons';
 import { Badge, buttonClass } from '@/components/ui/kit/parts';
 import { Estimator } from '@/components/site/estimator';
 import { Faq } from '@/components/site/faq';
+import { joined } from '@/components/site/joined';
 import { JsonLd } from '@/components/site/json-ld';
 import { Price, Promotion } from '@/components/site/price';
 import { PublicPage } from '@/components/site/public-page';
@@ -181,7 +182,7 @@ export default async function PricingPage() {
         <div className="pub-head">
           <p className="pub-eyebrow">NO SMALL PRINT, JUST CLARITY</p>
           <h2>
-            {p.faqTitle1} {p.faqTitle2}
+            {joined(locale, p.faqTitle1, p.faqTitle2)}
           </h2>
         </div>
         <Faq items={FAQ.map((key) => ({ id: `faq-${key}`, q: t.site.faq[key].q, a: fill(t.site.faq[key].a, faqValues) }))} />

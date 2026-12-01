@@ -5,7 +5,7 @@ import type { EarnedOffer, Totals } from '@/components/checkout/order';
 import { Promotion } from '@/components/site/price';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
-import { Badge, Button, buttonClass, Checkbox, Field, Input, Note } from '@/components/ui/kit/parts';
+import { Badge, Button, buttonClass, Checkbox, Field, Input, Note, Select } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber, formatUsd } from '@/i18n/format';
 import { PACK } from '@/lib/constants';
@@ -72,15 +72,13 @@ export function CheckoutSummary(props: CheckoutSummaryProps) {
       <p className="pub-text">{fill(kind === 'plan' ? c.planBody : c.packBody, { credits: n(price.credits) })}</p>
       <Promotion price={price} kind={kind} locale={locale} labels={t.site.prices} />
       {kind === 'pack' && (
-        <Field id="pack-quantity" label={c.quantity}>
-          <select id="pack-quantity" className="ui-input" value={quantity} disabled={working} onChange={(event) => props.onQuantity(Number(event.target.value))}>
-            {Array.from({ length: PACK.maxQuantity }, (_, index) => index + 1).map((value) => (
-              <option key={value} value={value}>
-                {fill(c.packs, { n: value })}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <Select id="pack-quantity" className="justify-self-start" label={c.quantity} value={quantity} disabled={working} onChange={(event) => props.onQuantity(Number(event.target.value))}>
+          {Array.from({ length: PACK.maxQuantity }, (_, index) => index + 1).map((value) => (
+            <option key={value} value={value}>
+              {fill(c.packs, { n: value })}
+            </option>
+          ))}
+        </Select>
       )}
       <dl className="buy-lines">
         <Line label={c.subtotal}>{money(totals.subtotal)}</Line>

@@ -157,7 +157,7 @@
   height: 16px;
   color: var(--color-re-coral-600);
 }
-.about-price {
+.pub-section.about-price {
   grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
   align-items: center;
   gap: 20px;
@@ -184,7 +184,7 @@
 
 @media (max-width: 880px) {
   .about-demo,
-  .about-price {
+  .pub-section.about-price {
     grid-template-columns: minmax(0, 1fr);
   }
   .about-demo-sources {

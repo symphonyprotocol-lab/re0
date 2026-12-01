@@ -89,6 +89,7 @@
 .pub-section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: 14px;
   min-width: 0;
   padding: 16px 18px;

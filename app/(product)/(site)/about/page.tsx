@@ -14,6 +14,7 @@ import { Badge, buttonClass, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { AnswerDemo, DemoButton } from '@/components/site/answer-demo';
 import { Faq } from '@/components/site/faq';
 import { Price, Promotion } from '@/components/site/price';
+import { joined } from '@/components/site/joined';
 import { PublicPage } from '@/components/site/public-page';
 import { SaveRee } from '@/components/site/save-ree';
 import { publicPage, SITE_NAME } from '@/lib/seo';
@@ -69,7 +70,7 @@ export default async function AboutPage() {
           <span>{h.headlineEm}</span>
         </h1>
         <p className="pub-lede">
-          {h.lede1} {h.lede2}
+          {joined(locale, h.lede1, h.lede2)}
         </p>
         <div className="pub-actions">
           <Link rel={createRel} href={createHref} className={buttonClass('primary')}>
@@ -87,7 +88,7 @@ export default async function AboutPage() {
         <div className="pub-head">
           <p className="pub-eyebrow">A COMPANION FOR EVERY CURIOSITY</p>
           <h2>
-            {h.examplesTitle} {h.examplesEm}
+            {joined(locale, h.examplesTitle, h.examplesEm)}
           </h2>
           <Link href="/explore" className="ui-link">
             {h.more}
@@ -147,11 +148,11 @@ export default async function AboutPage() {
         <div className="pub-head">
           <p className="pub-eyebrow">A SMALL IDEA. A COMPLETE EXPERIENCE.</p>
           <h2>
-            {h.featureTitle1} {h.featureTitle2}
+            {joined(locale, h.featureTitle1, h.featureTitle2)}
           </h2>
         </div>
         <p className="pub-text">
-          {h.featureLede1} {h.featureLede2}
+          {joined(locale, h.featureLede1, h.featureLede2)}
         </p>
         <div className="pub-tiles">
           {FEATURES.map(([icon, key]) => (
@@ -168,7 +169,7 @@ export default async function AboutPage() {
         <div className="pub-head">
           <p className="pub-eyebrow">LESS SETUP. MORE ANSWERS.</p>
           <h2>
-            {h.workflowTitle} {h.workflowEm}
+            {joined(locale, h.workflowTitle, h.workflowEm)}
           </h2>
           <Link rel={createRel} href={createHref} className="ui-link">
             {h.start}
@@ -192,10 +193,10 @@ export default async function AboutPage() {
         <div>
           <p className="pub-eyebrow">SIMPLE CREDITS. CLEAR VALUE.</p>
           <h2>
-            {h.priceTitle1} {h.priceTitle2}
+            {joined(locale, h.priceTitle1, h.priceTitle2)}
           </h2>
           <p className="pub-text">
-            {h.priceBody1} {h.priceBody2}
+            {joined(locale, h.priceBody1, h.priceBody2)}
           </p>
           <Link href="/pricing" className={buttonClass('secondary')}>
             {h.priceCta}
@@ -227,7 +228,7 @@ export default async function AboutPage() {
         <div className="pub-head">
           <p className="pub-eyebrow">{t.site.faq.eyebrow}</p>
           <h2>
-            {h.faqTitle1} {h.faqTitle2}
+            {joined(locale, h.faqTitle1, h.faqTitle2)}
           </h2>
         </div>
         <Faq items={FAQ.map((key) => ({ q: t.site.faq[key].q, a: fill(t.site.faq[key].a, values) }))} />
@@ -236,7 +237,7 @@ export default async function AboutPage() {
       <section className="pub-hero is-last">
         <p className="pub-eyebrow">YOUR KNOWLEDGE. A NEW POSSIBILITY.</p>
         <h2>
-          {h.finalTitle} {h.finalEm}
+          {joined(locale, h.finalTitle, h.finalEm)}
         </h2>
         {welcome.credits > 0 && <p className="pub-text">{fill(h.finalNote, gift)}</p>}
         <Link rel={createRel} href={createHref} className={buttonClass('dark')}>
