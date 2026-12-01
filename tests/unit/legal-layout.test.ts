@@ -1,18 +1,25 @@
 /**
- * The legal pages' layout may change; what they say may not. Each page is
- * rendered whole, in both languages, and its text is compared with the
- * words in i18n/pages/legal.ts (with the live numbers filled in): every
- * heading and paragraph, in order, under its own anchor, and nothing else.
- * The test knows nothing about the layout: it passed, unchanged, on the
- * layout before the redesign as well.
+ * The legal pages' layout may change; what they say may not, unless someone
+ * means it to. tests/fixtures/legal-text.json is a copy of the whole text,
+ * apart from i18n/pages/legal.ts: both documents in both languages, with
+ * the live numbers' placeholders, the dates, the footnote and the
+ * invitation rule. The source must equal it, and each page must say it and
+ * nothing else, character for character, every section under its anchor.
+ *
+ * Changing the legal text on purpose means changing that file too, in the
+ * same commit, so the change shows there to be read.
+ *
+ * This knows nothing about the layout: it passes on the one before the
+ * redesign as well.
  */
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Locale, Messages } from '@/i18n';
+import type { Locale } from '@/i18n';
 import { messages } from '@/i18n';
 import { I18nProvider } from '@/i18n/client';
 import { fill } from '@/i18n/format';
+import saved from '../fixtures/legal-text.json';
 
 const state = vi.hoisted(() => ({ locale: 'zh' as 'zh' | 'en' }));
 /* A value for every placeholder: its own name, so a swapped or missing one shows. */
@@ -57,8 +64,8 @@ const DOCS = {
 
 const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#x27;': "'" };
 const decode = (html: string) => html.replace(/&(?:amp|lt|gt|quot|#x27);/g, (entity) => ENTITIES[entity]!);
-const squash = (value: string) => value.replace(/\s+/g, '');
-const text = (html: string) => squash(decode(html.replace(/<[^>]*>/g, '')));
+/** Every piece of text in some HTML, exactly as written. */
+const pieces = (html: string) => [...html.matchAll(/>([^<]+)</g)].map((match) => decode(match[1]!));
 
 async function render(doc: keyof typeof DOCS, locale: Locale): Promise<string> {
   state.locale = locale;
@@ -66,63 +73,77 @@ async function render(doc: keyof typeof DOCS, locale: Locale): Promise<string> {
   return renderToStaticMarkup(createElement(I18nProvider, { locale, t: messages(locale), children: page }));
 }
 
-const legalOf = (t: Messages, doc: keyof typeof DOCS) => t.legal[doc] as unknown as Doc;
+/** What a page says: its name, each section's pieces under its anchor, the links to them, and everything else in the document, in any order. */
+function said(html: string) {
+  const article = html.match(/<article\b[^>]*>[\s\S]*?<\/article>/)![0];
+  const section = /<section\b[^>]*\bid="([^"]+)"[^>]*>[\s\S]*?<\/section>/g;
+  return {
+    name: [...html.matchAll(/<h1\b[^>]*>[\s\S]*?<\/h1>/g)].map((match) => pieces(match[0])),
+    sections: [...article.matchAll(section)].map((match) => [match[1], ...pieces(match[0])]),
+    contents: decode(/<nav\b[^>]*aria-label="([^"]+)"/.exec(article)![1]!),
+    links: [...article.matchAll(/<a\b[^>]*href="#([^"]+)"[^>]*>[\s\S]*?<\/a>/g)].map((match) => [match[1], ...pieces(match[0])]),
+    rest: pieces(article.replace(/<h1\b[\s\S]*?<\/h1>/, '').replace(section, '')).sort(),
+  };
+}
+
+/** What it should say, from the saved copy alone. */
+function shouldSay(doc: keyof typeof DOCS, locale: Locale): ReturnType<typeof said> {
+  const { sections, eyebrow } = DOCS[doc];
+  const all = saved[locale];
+  const legal = all[doc] as unknown as Doc;
+  const words = sections.map(([id, key]) => {
+    const { title, body } = legal[key] as Section;
+    return { id, title, body: doc === 'terms' ? fill(body, VALUES) : body };
+  });
+  const contents = words.map(({ id, title }, index) => [id, `${index + 1}. ${title}`]);
+  return {
+    name: [[legal.title]],
+    sections: words.map(({ id, title, body }, index) => [id, String(index + 1).padStart(2, '0'), title, ...body.split('\n\n')]),
+    contents: all.contents,
+    links: contents,
+    rest: [eyebrow, legal.lede, all.updated, all.contents, ...contents.map(([, text]) => text!), all.footnote, all[doc === 'terms' ? 'privacy' : 'terms'].title].sort(),
+  };
+}
 
 afterEach(() => {
   state.locale = 'zh';
 });
 
+for (const locale of ['zh', 'en'] as const) {
+  it(`has the saved legal text in ${locale}, nothing changed, added or missing`, () => {
+    expect(messages(locale).legal).toEqual(saved[locale]);
+  });
+}
+
 for (const doc of ['terms', 'privacy'] as const) {
   for (const locale of ['zh', 'en'] as const) {
     describe(`/legal/${doc} in ${locale}`, () => {
-      const t = messages(locale);
-      const legal = legalOf(t, doc);
-      const { sections, eyebrow, other, path } = DOCS[doc];
-      const words = (key: string): Section => {
-        const section = legal[key] as Section;
-        return doc === 'terms' ? { title: section.title, body: fill(section.body, VALUES) } : section;
-      };
+      const legal = saved[locale][doc] as unknown as Doc;
+      const { sections, other, path } = DOCS[doc];
 
       it('lists every section of the text, once', () => {
         const all = Object.entries(legal).filter(([, value]) => typeof value === 'object').map(([key]) => key);
         expect(sections.map(([, key]) => key).sort()).toEqual(all.sort());
       });
 
-      it('says each section word for word, in order, under its anchor', async () => {
+      it('says the saved text and nothing else, every section in order under its anchor', async () => {
         const html = await render(doc, locale);
-        const found = [...html.matchAll(/<section\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)];
-        expect(found.map((match) => match[1])).toEqual(sections.map(([id]) => id));
-        for (const [index, [id, key]] of sections.entries()) {
-          const inner = found[index]![2]!;
-          const { title, body } = words(key);
-          const heading = inner.match(/<h2\b[^>]*>([\s\S]*?)<\/h2>/)![1]!;
-          expect(text(heading), id).toBe(squash(`${String(index + 1).padStart(2, '0')}${title}`));
-          /* Paragraph by paragraph, every character: spaces and line breaks inside one count too. */
-          const paragraphs = [...inner.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)].map((match) => decode(match[1]!));
-          expect(paragraphs, id).toEqual(body.split('\n\n'));
-          expect(text(inner), id).toBe(text(heading) + squash(body));
-        }
+        expect(said(html)).toEqual(shouldSay(doc, locale));
+        expect(html).toMatch(new RegExp(`href="(/${locale})?${other}"`));
       });
 
-      it('says nothing else but its name, its date, its contents, the footnote and the other page’s link', async () => {
+      it('would show a change to any one piece of the page, down to its last character', async () => {
         const html = await render(doc, locale);
-        const article = html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/)![1]!;
-        const contents = article.match(/<nav\b[^>]*aria-label="([^"]+)"[^>]*>([\s\S]*?)<\/nav>/)!;
-        expect(decode(contents[1]!)).toBe(t.legal.contents);
-        const links = [...html.matchAll(/<a\b[^>]*href="#([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((match) => [match[1], text(match[2]!)]);
-        expect(links).toEqual(sections.map(([id, key], index) => [id, squash(`${index + 1}.${words(key).title}`)]));
-        expect(article).toMatch(new RegExp(`href="(/${locale})?${other}"`));
-
-        /* What is left of the page's document once everything it should say is taken out. */
-        const heading = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)!;
-        expect(heading.map(text)).toEqual([squash(legal.title)]);
-        let rest = text(article.replace(/<h1\b[\s\S]*?<\/h1>/, '').replace(/<section\b[\s\S]*?<\/section>/g, ''));
-        const otherDoc = doc === 'terms' ? 'privacy' : 'terms';
-        for (const part of [eyebrow, legal.lede, t.legal.updated, ...sections.map(([, key], index) => `${index + 1}.${words(key).title}`), t.legal.contents, legalOf(t, otherDoc).title, t.legal.footnote]) {
-          expect(rest, part).toContain(squash(part));
-          rest = rest.replace(squash(part), '');
+        const expected = JSON.stringify(shouldSay(doc, locale));
+        const start = html.indexOf('<article');
+        const end = html.indexOf('</article>');
+        const found = [...html.slice(start, end).matchAll(/>([^<]+)</g)];
+        expect(found.length).toBeGreaterThan(sections.length * 4);
+        for (const match of found) {
+          const last = start + match.index + match[0].length - 2;
+          /* An added space, and another character in place of the last one. */
+          for (const changed of [`${html.slice(0, last + 1)} ${html.slice(last + 1)}`, `${html.slice(0, last)}#${html.slice(last + 1)}`]) expect(JSON.stringify(said(changed)) === expected, match[1]).toBe(false);
         }
-        expect(rest).toBe('');
       });
 
       it('keeps its title, description, canonical address and languages', async () => {
