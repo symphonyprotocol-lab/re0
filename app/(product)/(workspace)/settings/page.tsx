@@ -6,7 +6,7 @@ import { githubRepositoryAccess } from '@/lib/infra/identity/github';
 import { githubConnectionFor, listDomains } from '@/lib/services/connections';
 import { verificationOverview } from '@/lib/services/roles';
 import { serverMessages } from '@/i18n/server';
-import { Topbar } from '@/components/shell/topbar';
+import { AccountNav, AccountPage } from '@/components/account/parts';
 import { AccountForm } from '@/components/settings/account-form';
 import { BillingTab } from '@/components/billing/billing-tab';
 import { BalanceTab } from '@/components/billing/balance-tab';
@@ -18,7 +18,6 @@ import { listApiKeys } from '@/lib/services/api-keys';
 import { kycOverview } from '@/lib/services/kyc';
 import { invitePanel } from '@/lib/services/invites';
 import { InviteTab } from '@/components/settings/invite-tab';
-import '@/components/settings/settings.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await serverMessages();
@@ -49,61 +48,62 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   if (query.tab === 'notices') redirect(query.page ? `/notifications?page=${encodeURIComponent(query.page)}` : '/notifications');
   const tab = (TABS as readonly string[]).includes(query.tab ?? '') ? (query.tab as (typeof TABS)[number]) : 'account';
   const s = t.settings;
+  const nav = t.account.nav;
   return (
-    <>
-      <Topbar
-        crumbs={[{ label: s.title }]}
-        tabsLabel={s.tabs.label}
-        tabs={[
-          { label: s.tabs.account, href: '/settings?tab=account', active: tab === 'account', icon: 'user' },
-          { label: t.roles.tab, href: '/settings?tab=role', active: tab === 'role', icon: 'shield' },
-          { label: s.tabs.connections, href: '/settings?tab=connections', active: tab === 'connections', icon: 'link' },
-          { label: s.tabs.balance, href: '/settings?tab=balance', active: tab === 'balance', icon: 'wallet' },
-          { label: s.tabs.billing, href: '/settings?tab=billing', active: tab === 'billing', icon: 'file' },
-          { label: t.invites.panel.tab, href: '/settings?tab=invite', active: tab === 'invite', icon: 'users' },
-          { label: t.apiKeys.tab, href: '/settings?tab=api', active: tab === 'api', icon: 'key' },
-        ]}
-      />
-      <main className="settings-page">
-        <div className="settings-layout">
-          <div className="settings-content">
-            {tab === 'account' ? (
-              <AccountForm
-                account={{
-                  name: user.name,
-                  title: user.title,
-                  description: user.description,
-                  website: user.website,
-                  socialContacts: user.socialContacts,
-                  avatarBlob: user.avatarBlob,
-                  email: user.email,
-                  provider: user.provider,
-                  providerHandle: user.providerHandle,
-                  lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
-                }}
-              />
-            ) : tab === 'connections' ? (
-              <Connections
-                github={await githubConnectionFor(user.id)}
-                githubAccess={githubRepositoryAccess()}
-                domains={(await listDomains(user.id)).map((domain) => ({ ...domain, checkedAt: domain.checkedAt?.toISOString() ?? null }))}
-                outcome={(OUTCOMES as readonly string[]).includes(query.github ?? '') ? (query.github as (typeof OUTCOMES)[number]) : null}
-              />
-            ) : tab === 'role' ? (
-              <RoleTab overview={await verificationOverview(user.id)} />
-            ) : tab === 'api' ? (
-              <ApiKeysTab keys={(await listApiKeys(user.id)).map(serializeKey)} mcpUrl={`${appBaseUrl()}/api/mcp`} />
-            ) : tab === 'invite' ? (
-              <InviteTab panel={await invitePanel(user.id)} identityClosed={submissionClosed(await kycOverview(user.id))} />
-            ) : tab === 'balance' ? (
-              <BalanceTab userId={user.id} query={query} />
-            ) : (
-              <BillingTab userId={user.id} query={query} />
-            )}
-          </div>
+    <AccountPage title={t.account.title} lede={t.account.lede}>
+      <div className="acct-layout">
+        <AccountNav
+          label={s.tabs.label}
+          items={[
+            { label: s.tabs.account, href: '/settings?tab=account', current: tab === 'account', icon: 'user' },
+            { label: t.roles.tab, href: '/settings?tab=role', current: tab === 'role', icon: 'shield' },
+            { label: s.tabs.connections, href: '/settings?tab=connections', current: tab === 'connections', icon: 'link' },
+            { label: s.tabs.balance, href: '/settings?tab=balance', current: tab === 'balance', icon: 'layers' },
+            { label: nav.ledger, href: '/settings?tab=billing', current: tab === 'billing', icon: 'list' },
+            /* Both are parts of the balance tab, where /redeem, the notices and old links go. */
+            { label: nav.redeem, href: '/settings?tab=balance#redeem', current: false, icon: 'gift' },
+            { label: t.invites.panel.tab, href: '/settings?tab=invite', current: tab === 'invite', icon: 'users' },
+            { label: nav.payouts, href: '/settings?tab=balance#payouts', current: false, icon: 'wallet' },
+            { label: nav.api, href: '/settings?tab=api', current: tab === 'api', icon: 'key' },
+          ]}
+        />
+        <div className="acct-main">
+          {tab === 'account' ? (
+            <AccountForm
+              account={{
+                name: user.name,
+                title: user.title,
+                description: user.description,
+                website: user.website,
+                socialContacts: user.socialContacts,
+                avatarBlob: user.avatarBlob,
+                email: user.email,
+                provider: user.provider,
+                providerHandle: user.providerHandle,
+                lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
+              }}
+            />
+          ) : tab === 'connections' ? (
+            <Connections
+              github={await githubConnectionFor(user.id)}
+              githubAccess={githubRepositoryAccess()}
+              domains={(await listDomains(user.id)).map((domain) => ({ ...domain, checkedAt: domain.checkedAt?.toISOString() ?? null }))}
+              outcome={(OUTCOMES as readonly string[]).includes(query.github ?? '') ? (query.github as (typeof OUTCOMES)[number]) : null}
+            />
+          ) : tab === 'role' ? (
+            <RoleTab overview={await verificationOverview(user.id)} />
+          ) : tab === 'api' ? (
+            <ApiKeysTab keys={(await listApiKeys(user.id)).map(serializeKey)} mcpUrl={`${appBaseUrl()}/api/mcp`} />
+          ) : tab === 'invite' ? (
+            <InviteTab panel={await invitePanel(user.id)} identityClosed={submissionClosed(await kycOverview(user.id))} />
+          ) : tab === 'balance' ? (
+            <BalanceTab userId={user.id} query={query} />
+          ) : (
+            <BillingTab userId={user.id} query={query} />
+          )}
         </div>
-      </main>
-    </>
+      </div>
+    </AccountPage>
   );
 }
 

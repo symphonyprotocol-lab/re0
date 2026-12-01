@@ -10,8 +10,9 @@ import { UI_ROOT } from '@/components/ui/kit/root';
 /**
  * A dialog: an icon, a title, the body (which scrolls), and its buttons in
  * `footer`. It is a `.ui` root of its own, so an old page may open one too.
- * Its content is there only while it is open. A button with `autoFocus`
- * takes the focus; otherwise the browser picks the first control.
+ * Its content is there only while it is open. What is marked
+ * `data-autofocus` takes the focus (React's `autoFocus` does not work in
+ * here); otherwise the browser picks the first control, the close button.
  */
 export function Dialog({ open, onClose, title, subtitle, icon, small = false, dismissible = true, footer, children }: {
   open: boolean;
@@ -74,7 +75,7 @@ export function ConfirmDialog({ open, onClose, onConfirm, title, body, confirmLa
       small
       footer={
         <>
-          <Button look="white" autoFocus onClick={onClose}>
+          <Button look="white" data-autofocus="" onClick={onClose}>
             {t.common.actions.cancel}
           </Button>
           <Button look={danger ? 'danger' : 'primary'} busy={busy} onClick={onConfirm}>

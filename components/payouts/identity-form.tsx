@@ -9,9 +9,10 @@ import { api } from '@/lib/client/upload';
 import { uploadKycImage } from '@/lib/client/kyc-upload';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDateTime } from '@/i18n/format';
-import { Spinner } from '@/components/ui/icons';
+import { PageHead, Section } from '@/components/account/parts';
+import { Icon } from '@/components/ui/icons';
+import { Badge, Button, buttonClass, Checkbox, Field, Input, Note } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
-import { I } from '@/components/settings/icon';
 
 export interface IdentityRecord {
   legalName: string | null;
@@ -119,48 +120,40 @@ export function IdentityForm({ open, state, record, today }: { open: boolean; st
 
   return (
     <>
-      <div className="kyc-page-intro">
-        <div>
-          <h1>{locked ? f.submittedTitle : f.submitTitle}</h1>
-          <p>{locked ? f.submittedIntro : f.submitIntro}</p>
-        </div>
-        {state !== 'none' && <KycStateTag state={state} label={p.kyc.status[state]} />}
-      </div>
-      <div className="kyc-page-layout">
+      <PageHead
+        title={locked ? f.submittedTitle : f.submitTitle}
+        lede={locked ? f.submittedIntro : f.submitIntro}
+        aside={state !== 'none' && <KycStateTag state={state} label={p.kyc.status[state]} />}
+      />
+      <div className="acct-identity">
         <form
           id="manual-kyc-form"
-          className="kyc-page-form"
+          className="acct-main"
           onSubmit={(event) => {
             event.preventDefault();
             void submit(event.currentTarget);
           }}
         >
-          <fieldset className="kyc-page-fields" disabled={locked || busy}>
-            <Section index="01" title={f.section1.title} body={f.section1.body}>
-              <div className="two-col">
-                <div className="field">
-                  <label htmlFor="kyc-name">{f.legalName}</label>
-                  <input id="kyc-name" name="legalName" required maxLength={KYC_LIMITS.legalName} autoComplete="off" placeholder={f.legalNamePlaceholder} defaultValue={record?.legalName ?? ''} />
-                </div>
-                <div className="field">
-                  <label htmlFor="kyc-country">{f.country}</label>
-                  <input id="kyc-country" name="country" required maxLength={KYC_LIMITS.country} placeholder={f.countryPlaceholder} defaultValue={record?.country ?? ''} />
-                </div>
-              </div>
-              <div className="two-col">
-                <div className="field">
-                  <label htmlFor="kyc-kind">{f.documentKind}</label>
-                  <select id="kyc-kind" name="documentKind" defaultValue={record?.documentKind ?? 'passport'}>
+          <fieldset className="acct-main" disabled={locked || busy}>
+            <Part index="01" title={f.section1.title} body={f.section1.body}>
+              <div className="acct-two">
+                <Field id="kyc-name" label={f.legalName}>
+                  <Input id="kyc-name" name="legalName" required maxLength={KYC_LIMITS.legalName} autoComplete="off" placeholder={f.legalNamePlaceholder} defaultValue={record?.legalName ?? ''} />
+                </Field>
+                <Field id="kyc-country" label={f.country}>
+                  <Input id="kyc-country" name="country" required maxLength={KYC_LIMITS.country} placeholder={f.countryPlaceholder} defaultValue={record?.country ?? ''} />
+                </Field>
+                <Field id="kyc-kind" label={f.documentKind}>
+                  <select id="kyc-kind" name="documentKind" className="ui-input" defaultValue={record?.documentKind ?? 'passport'}>
                     {KYC_DOCUMENT_KINDS.map((kind) => (
                       <option key={kind} value={kind}>
                         {p.kyc.kinds[kind]}
                       </option>
                     ))}
                   </select>
-                </div>
-                <div className="field">
-                  <label htmlFor="kyc-last4">{f.last4}</label>
-                  <input
+                </Field>
+                <Field id="kyc-last4" label={f.last4}>
+                  <Input
                     id="kyc-last4"
                     name="documentLast4"
                     required
@@ -172,16 +165,15 @@ export function IdentityForm({ open, state, record, today }: { open: boolean; st
                     autoComplete="off"
                     defaultValue={record?.documentLast4 ?? ''}
                   />
-                </div>
+                </Field>
+                <Field id="kyc-expires" label={f.expires}>
+                  <Input id="kyc-expires" name="documentExpires" type="date" required min={locked ? undefined : today} defaultValue={record?.documentExpires ?? ''} />
+                </Field>
               </div>
-              <div className="field">
-                <label htmlFor="kyc-expires">{f.expires}</label>
-                <input id="kyc-expires" name="documentExpires" type="date" required min={locked ? undefined : today} defaultValue={record?.documentExpires ?? ''} />
-              </div>
-            </Section>
+            </Part>
 
-            <Section index="02" title={f.section2.title} body={f.section2.body}>
-              <div className="two-col">
+            <Part index="02" title={f.section2.title} body={f.section2.body}>
+              <div className="acct-two">
                 {(['document', 'selfie'] as const).map((slot) => {
                   const upload = uploads[slot];
                   const submitted = locked && (slot === 'document' ? record?.hasDocument : record?.hasSelfie);
@@ -189,10 +181,9 @@ export function IdentityForm({ open, state, record, today }: { open: boolean; st
                   const status = deleted ? f.deleted : submitted ? f.submitted : upload ? (upload.progress !== null ? fill(f.uploading, { n: upload.progress }) : f.uploaded) : f.choose;
                   const detail = deleted ? f.deletedHint : upload ? upload.name : submitted ? '' : slot === 'document' ? f.documentHint : f.selfieHint;
                   return (
-                    <div key={slot} className="field">
-                      <label htmlFor={`kyc-${slot}`}>{slot === 'document' ? f.document : f.selfie}</label>
-                      <label className={`kyc-upload ${upload?.pathname || submitted ? 'is-done' : ''}`} htmlFor={`kyc-${slot}`}>
-                        {upload && upload.progress !== null ? <Spinner /> : <I name={upload?.pathname || submitted ? 'check' : slot === 'document' ? 'file' : 'users'} />}
+                    <Field key={slot} id={`kyc-${slot}`} label={slot === 'document' ? f.document : f.selfie}>
+                      <label className={`acct-upload${upload?.pathname || submitted ? ' is-done' : ''}`} htmlFor={`kyc-${slot}`}>
+                        {upload && upload.progress !== null ? <i className="ui-spinner" aria-hidden="true" /> : <Icon name={upload?.pathname || submitted ? 'check' : slot === 'document' ? 'file' : 'users'} className="" />}
                         <strong>{status}</strong>
                         <span>{detail}</span>
                         <input
@@ -206,65 +197,52 @@ export function IdentityForm({ open, state, record, today }: { open: boolean; st
                           }}
                         />
                       </label>
-                    </div>
+                    </Field>
                   );
                 })}
               </div>
-              <p className="form-hint">{f.imageHint}</p>
-            </Section>
+              <p className="ui-small">{f.imageHint}</p>
+            </Part>
 
-            <Section index="03" title={f.section3.title} body={f.section3.body}>
-              <div className="field">
-                <label htmlFor="kyc-tax">{f.taxForm}</label>
-                <select id="kyc-tax" name="taxForm" defaultValue={record?.taxForm ?? 'W-8BEN'}>
+            <Part index="03" title={f.section3.title} body={f.section3.body}>
+              <Field id="kyc-tax" label={f.taxForm}>
+                <select id="kyc-tax" name="taxForm" className="ui-input" defaultValue={record?.taxForm ?? 'W-8BEN'}>
                   {TAX_FORMS.map((form) => (
                     <option key={form} value={form}>
                       {p.kyc.taxForms[form]}
                     </option>
                   ))}
                 </select>
-              </div>
-              <label className="check-row small">
-                <input type="checkbox" name="declared" required defaultChecked={locked && record?.declared} />
+              </Field>
+              <Checkbox name="declared" required defaultChecked={locked && record?.declared}>
                 {f.declared}
-              </label>
-              <label className="check-row small mt16">
-                <input type="checkbox" name="consent" required defaultChecked={locked} />
+              </Checkbox>
+              <Checkbox name="consent" required defaultChecked={locked}>
                 {f.consent}
-              </label>
-            </Section>
+              </Checkbox>
+            </Part>
           </fieldset>
-          {error && (
-            <p role="alert" className="form-error">
-              {error}
-            </p>
-          )}
+          {error && <Note tone="err" role="alert">{error}</Note>}
           {!locked && (
-            <div className="kyc-page-actions">
-              <Link href="/settings?tab=balance" className="btn secondary">
+            <div className="acct-acts is-right">
+              <Link href="/settings?tab=balance" className={buttonClass('white')}>
                 {f.cancel}
               </Link>
-              <button type="submit" className="btn" disabled={busy || uploading}>
-                {busy && <Spinner />}
+              <Button type="submit" look="primary" busy={busy} disabled={uploading}>
                 {f.submit}
-                {!busy && <I name="arrow" />}
-              </button>
+              </Button>
             </div>
           )}
         </form>
-        <aside className="kyc-page-guide">
-          <section className="card kyc-guide-card">
-            <span className="kyc-guide-icon">
-              <I name="shield" />
-            </span>
-            <h2>{locked ? p.kyc.status[state] : f.guideTitle}</h2>
-            <ol>
+        <aside className="acct-main">
+          <Section title={locked ? p.kyc.status[state] : f.guideTitle}>
+            <ol className="acct-steps">
               {f.guide.map((step) => (
                 <li key={step}>{step}</li>
               ))}
             </ol>
             {locked && record && (
-              <p className="form-hint">
+              <p className="ui-small">
                 {f.lockedNote}
                 <br />
                 {fill(f.submittedAt, { time: formatDateTime(record.createdAt, locale) })}
@@ -277,16 +255,15 @@ export function IdentityForm({ open, state, record, today }: { open: boolean; st
               </p>
             )}
             {feedback && (
-              <div className="kyc-feedback" role="status">
+              <div className="acct-quote">
                 <strong>{f.feedback}</strong>
-                <p>{feedback}</p>
+                <p className="acct-pre">{feedback}</p>
               </div>
             )}
-          </section>
-          <section className="kyc-guide-note">
-            <h3>{f.protectTitle}</h3>
-            <p>{f.protectBody}</p>
-          </section>
+          </Section>
+          <Section title={f.protectTitle}>
+            <p className="ui-small">{f.protectBody}</p>
+          </Section>
         </aside>
       </div>
     </>
@@ -313,34 +290,16 @@ function IdentityClosed({ state, record, interrupted }: { state: KycState; recor
     : [];
   return (
     <>
-      <div className="kyc-page-intro">
-        <div>
-          <h1>{c.title}</h1>
-          <p>{body}</p>
-        </div>
-        {state !== 'none' && <KycStateTag state={state} label={p.kyc.status[state]} />}
-      </div>
-      {interrupted && (
-        <p role="alert" className="kyc-feedback kyc-closed-alert">
-          {c.interrupted}
-        </p>
-      )}
+      <PageHead title={c.title} lede={body} aside={state !== 'none' && <KycStateTag state={state} label={p.kyc.status[state]} />} />
+      {interrupted && <Note tone="err" role="alert">{c.interrupted}</Note>}
       {record && (
-        <section className="card kyc-form-section">
-          <div className="kyc-section-title">
-            <span>
-              <I name="shield" />
-            </span>
-            <div>
-              <h2>{c.statusTitle}</h2>
-              <p>
-                {p.kyc.status[state]}
-                {submitted && ` · ${fill(f.submittedAt, { time: formatDateTime(record.createdAt, locale) })}`}
-                {state !== 'pending' && state !== 'reset' && record.decidedAt && ` · ${fill(f.reviewedAt, { time: formatDateTime(record.decidedAt, locale) })}`}
-              </p>
-            </div>
-          </div>
-          <dl className="kyc-closed-facts">
+        <Section title={c.statusTitle}>
+          <p className="ui-small">
+            {p.kyc.status[state]}
+            {submitted && ` · ${fill(f.submittedAt, { time: formatDateTime(record.createdAt, locale) })}`}
+            {state !== 'pending' && state !== 'reset' && record.decidedAt && ` · ${fill(f.reviewedAt, { time: formatDateTime(record.decidedAt, locale) })}`}
+          </p>
+          <dl className="acct-facts">
             {facts.map(([label, value]) => (
               <div key={label}>
                 <dt>{label}</dt>
@@ -349,15 +308,15 @@ function IdentityClosed({ state, record, interrupted }: { state: KycState; recor
             ))}
           </dl>
           {record.reason && (state === 'rejected' || state === 'reset') && (
-            <div className="kyc-feedback mt16" role="status">
+            <div className="acct-quote">
               <strong>{f.feedback}</strong>
-              <p>{record.reason}</p>
+              <p className="acct-pre">{record.reason}</p>
             </div>
           )}
-        </section>
+        </Section>
       )}
-      <div className="kyc-page-actions">
-        <Link href="/settings?tab=balance" className="btn secondary">
+      <div className="acct-acts">
+        <Link href="/settings?tab=balance" className={buttonClass('white')}>
           {c.back}
         </Link>
       </div>
@@ -365,22 +324,21 @@ function IdentityClosed({ state, record, interrupted }: { state: KycState; recor
   );
 }
 
-export function KycStateTag({ state, label }: { state: KycState; label: string }) {
-  const tone = state === 'verified' ? 'green' : state === 'rejected' ? 'red' : state === 'none' ? '' : 'orange';
-  return <span className={`tag ${tone}`}>{label}</span>;
+function KycStateTag({ state, label }: { state: KycState; label: string }) {
+  return <Badge tone={state === 'verified' ? 'ok' : state === 'rejected' ? 'err' : state === 'none' ? undefined : 'warn'}>{label}</Badge>;
 }
 
-function Section({ index, title, body, children }: { index: string; title: string; body: string; children: ReactNode }) {
+function Part({ index, title, body, children }: { index: string; title: string; body: string; children: ReactNode }) {
   return (
-    <section className="card kyc-form-section">
-      <div className="kyc-section-title">
-        <span>{index}</span>
-        <div>
-          <h2>{title}</h2>
-          <p>{body}</p>
-        </div>
-      </div>
+    <Section
+      title={
+        <>
+          <span className="acct-index">{index}</span> {title}
+        </>
+      }
+    >
+      <p className="ui-small">{body}</p>
       {children}
-    </section>
+    </Section>
   );
 }
