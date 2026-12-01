@@ -74,3 +74,6 @@ a.ostat-figure:hover { transform: translateY(-1px); }
   .ostat-answer summary { padding-block: 12px; }
   .ostat-table .ui-link { display: inline-block; padding-block: 8px; }
 }
+@media (prefers-reduced-motion: reduce) {
+  a.ostat-figure:hover { transform: none; }
+}
