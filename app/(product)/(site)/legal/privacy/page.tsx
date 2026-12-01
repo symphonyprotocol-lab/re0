@@ -15,16 +15,5 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PrivacyPage() {
   const { t } = await serverMessages();
   const d = t.legal.privacy;
-  return (
-    <LegalDocument
-      eyebrow="RE0 / PRIVACY"
-      title={d.title}
-      lede={d.lede}
-      updated={t.legal.updated}
-      contentsLabel={t.legal.contents}
-      sections={KEYS.map((key, index) => ({ id: IDS[index]!, ...d[key] }))}
-      footnote={t.legal.footnote}
-      other={{ href: '/legal/terms', label: t.legal.terms.title }}
-    />
-  );
+  return <LegalDocument t={t} kind="privacy" eyebrow="RE0 / PRIVACY" sections={KEYS.map((key, index) => ({ id: IDS[index]!, ...d[key] }))} />;
 }

@@ -1,0 +1,128 @@
+/* The legal pages (legal-document.tsx), inside a `.ui` root. */
+
+/* The contents are beside the card on a wide window, between its head and its text on a narrow one. */
+.law {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  column-gap: 20px;
+}
+.law-head,
+.law-text {
+  grid-column: 2;
+  padding: 22px 24px;
+  background: var(--color-re-card);
+}
+.law-head {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-radius: var(--radius-re-card) var(--radius-re-card) 0 0;
+}
+.law-head h1 {
+  font-size: 30px;
+  font-weight: 900;
+}
+.law-lede {
+  font-size: 14.5px;
+}
+.law-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: start;
+  gap: 22px;
+  border-radius: 0 0 var(--radius-re-card) var(--radius-re-card);
+  box-shadow: 0 18px 24px rgb(32 34 58 / 0.05);
+}
+.law-contents {
+  grid-row: 1 / 3;
+  grid-column: 1;
+  align-self: start;
+  padding-block: 6px;
+}
+/* Its own scroll when it is taller than the window. */
+@media (min-width: 881px) {
+  .law-contents {
+    position: sticky;
+    top: 16px;
+    box-sizing: border-box;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+.law-contents ol {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+}
+.law-contents a {
+  display: block;
+  padding-block: 3px;
+  color: var(--color-re-coral-600);
+  font-size: 13px;
+  font-weight: 700;
+}
+.law-contents a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.law-contents a:focus-visible {
+  outline-offset: -3px;
+}
+.law-text section {
+  scroll-margin-top: 16px;
+}
+.law-text h2 {
+  font-size: 17px;
+  font-weight: 900;
+}
+.law-text h2 span {
+  margin-right: 8px;
+  color: var(--color-re-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.law-text section p {
+  margin-top: 10px;
+  font-size: 14.5px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.law-note {
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--color-re-bg);
+  color: var(--color-re-muted);
+  font-size: 12.5px;
+}
+
+@media (max-width: 880px) {
+  .law {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+  .law-head,
+  .law-contents,
+  .law-text {
+    grid-row: auto;
+    grid-column: 1;
+    padding: 16px;
+  }
+  .law-head h1 {
+    font-size: 24px;
+  }
+  .law-contents {
+    justify-self: stretch;
+    padding-block: 6px;
+    background: var(--color-re-card);
+  }
+}
+@media (pointer: coarse) {
+  .law-contents a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

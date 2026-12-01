@@ -19,16 +19,5 @@ export default async function TermsPage() {
   /* Every number the terms state comes from the console's current settings. */
   const values = await publicCopyValues(t, locale);
   const d = t.legal.terms;
-  return (
-    <LegalDocument
-      eyebrow="RE0 / TERMS"
-      title={d.title}
-      lede={d.lede}
-      updated={t.legal.updated}
-      contentsLabel={t.legal.contents}
-      sections={KEYS.map((key, index) => ({ id: IDS[index]!, ...d[key], body: fill(d[key].body, values) }))}
-      footnote={t.legal.footnote}
-      other={{ href: '/legal/privacy', label: t.legal.privacy.title }}
-    />
-  );
+  return <LegalDocument t={t} kind="terms" eyebrow="RE0 / TERMS" sections={KEYS.map((key, index) => ({ id: IDS[index]!, ...d[key], body: fill(d[key].body, values) }))} />;
 }

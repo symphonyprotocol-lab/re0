@@ -1,0 +1,271 @@
+/* The site's own pages (public-page.tsx): 价格, 关于, checkout, the legal pages, not found. Inside a `.ui` root. */
+
+/* Soft colours at the top, starting behind the header. */
+.site-frame:has(.pub-page) .site-top {
+  background: none;
+}
+.pub-page {
+  position: relative;
+  isolation: isolate;
+}
+.pub-page::before {
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--site-top)) 0 auto;
+  height: 420px;
+  background:
+    radial-gradient(30% 70% at 10% 0%, var(--color-re-blob-1), transparent 70%),
+    radial-gradient(28% 70% at 90% 0%, var(--color-re-blob-3), transparent 70%),
+    radial-gradient(30% 60% at 55% 0%, var(--color-re-blob-2), transparent 70%);
+  opacity: 0.8;
+  pointer-events: none;
+  content: '';
+}
+.pub-column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+  width: min(1000px, 100%);
+  margin-inline: auto;
+}
+
+/* ---- Headings --------------------------------------------------------- */
+
+.pub-hero {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 18px 0 6px;
+  text-align: center;
+}
+.pub-hero h1 {
+  font-size: 42px;
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: -1px;
+}
+.pub-hero h1 > span,
+.pub-hero h2 > span {
+  display: block;
+}
+.pub-hero > p {
+  max-width: 60ch;
+}
+.pub-hero .pub-lede {
+  color: var(--color-re-muted);
+  font-size: 16px;
+}
+.pub-hero.is-last {
+  padding: 24px 0;
+}
+.pub-hero.is-last h2 {
+  font-size: 26px;
+  font-weight: 900;
+}
+.pub-eyebrow {
+  color: var(--color-re-coral-600);
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+.pub-pill {
+  padding: 4px 12px;
+  border-radius: var(--radius-re-pill);
+  background: var(--color-re-card);
+  box-shadow: var(--shadow-re-sm);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.pub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* ---- Sections --------------------------------------------------------- */
+
+.pub-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+  padding: 16px 18px;
+  border-radius: var(--radius-re-card);
+  background: var(--color-re-card);
+  box-shadow: var(--shadow-re-md);
+}
+.pub-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.pub-head h2,
+.pub-section > h2 {
+  font-size: 17px;
+  font-weight: 900;
+}
+.pub-head .pub-eyebrow {
+  flex-basis: 100%;
+}
+.pub-head > .ui-link {
+  margin-left: auto;
+  font-size: 13px;
+}
+.pub-text {
+  color: var(--color-re-muted);
+  font-size: 13.5px;
+}
+.pub-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.pub-points {
+  display: grid;
+  gap: 8px;
+}
+.pub-points li {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.pub-points svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 4px;
+  color: var(--color-re-coral-500);
+}
+.pub-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.pub-tiles > * {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--color-re-bg);
+}
+.pub-tiles h3 {
+  font-size: 15px;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+.pub-tiles p {
+  max-width: 100%;
+  color: var(--color-re-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.pub-tiles > * > svg {
+  width: 20px;
+  height: 20px;
+  color: var(--color-re-coral-500);
+}
+.pub-step {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--color-re-ok-bg);
+  color: var(--color-re-ok-text);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+/* ---- Questions -------------------------------------------------------- */
+
+.pub-faq {
+  display: grid;
+  gap: 6px;
+}
+.pub-faq details {
+  border-radius: 16px;
+  background: var(--color-re-bg);
+  scroll-margin-top: 16px;
+}
+.pub-faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 16px;
+  font-size: 14.5px;
+  font-weight: 900;
+  list-style: none;
+  cursor: pointer;
+}
+.pub-faq summary::-webkit-details-marker {
+  display: none;
+}
+.pub-faq summary svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--color-re-muted);
+  transition: transform 0.15s;
+}
+.pub-faq details[open] summary svg {
+  transform: rotate(180deg);
+}
+.pub-faq p {
+  padding: 0 14px 12px;
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+/* ---- Small print ------------------------------------------------------ */
+
+.pub-print {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  padding-top: 8px;
+  color: var(--color-re-muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+.pub-print a:hover {
+  color: var(--color-re-ink);
+}
+
+@media (max-width: 880px) {
+  .pub-tiles,
+  .pub-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 680px) {
+  .pub-hero h1 {
+    font-size: 30px;
+  }
+}
+@media (pointer: coarse) {
+  .pub-print {
+    align-items: center;
+  }
+  .pub-print a,
+  .pub-head > .ui-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pub-faq summary svg {
+    transition: none;
+  }
+}
