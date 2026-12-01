@@ -94,7 +94,10 @@ else {
   let input = '';
   process.stdin.on('data', (chunk) => {
     input += chunk;
-    if (input.includes('pg_try_advisory_lock')) { if (!process.locked) { process.locked = true; process.stdout.write(fake.busy ? 'f\\n' : 't\\n'); } }
+    if (input.includes('pg_try_advisory_lock') && !process.locked) { process.locked = true; process.stdout.write(fake.busy ? 'f\\n' : 't\\n'); }
+    /* Whether the lock is still held, each time it is asked. */
+    const asked = input.split('pg_backend_pid()').length - 1;
+    for (; (process.answered ??= 0) < asked; process.answered += 1) process.stdout.write(fake.lockLost ? '0\\n' : '1\\n');
   });
   process.stdin.on('end', () => {
     note(input);
@@ -206,7 +209,7 @@ else {
     const after = '20\tRUN\n21\town_22222222\n22\tm0101_0a1b2c3d\n';
     const unchecked = start({ after, checkFails: 'own_22222222' });
     expect(unchecked.status).toBe(1);
-    expect(unchecked.stderr).toContain('could not drop own_22222222: gone');
+    expect(unchecked.stderr).toContain('did not drop own_22222222: gone');
     expect(unchecked.dropped).toEqual([unchecked.run, 'm0101_0a1b2c3d']);
     const undropped = start({ after, dropFails: true });
     expect(undropped.status).toBe(1);
@@ -215,10 +218,17 @@ else {
     for (const { calls } of [unchecked, undropped]) expect(calls.at(-1)!.input).toContain('pg_try_advisory_lock(7230, 1)');
   });
 
+  it('drops only its own database once the lock is lost', () => {
+    const result = start({ after: '20\tRUN\n21\town_22222222\n', lockLost: true });
+    expect(result.status).toBe(1);
+    expect(result.dropped).toEqual([result.run]);
+    expect(result.stderr).toContain("did not drop own_22222222: the lock was lost, so it may be another run's");
+  });
+
   it('says so when it cannot drop one', () => {
     const result = start({ after: '20\tRUN\n', dropFails: true });
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain(`could not drop ${result.run}: no`);
+    expect(result.stderr).toContain(`did not drop ${result.run}: no`);
   });
 });
 

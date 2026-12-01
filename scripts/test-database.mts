@@ -39,6 +39,7 @@ const CONFIG = 'scripts/test-database.vitest.mts';
 export const LOCK = [7230, 1] as const;
 const BUSY = 75;
 const STOP_GRACE_MS = 10_000;
+const LOCK_CHECK_MS = 3_000;
 const PROTECTED = ['re0', 'postgres', 'template0', 'template1'];
 
 /** A reason to stop that needs no stack. */
@@ -225,8 +226,9 @@ async function assertLimited(): Promise<void> {
 interface Lock {
   /** Open for as long as the lock is held; vitest is given it too. */
   connection: Writable;
-  lost: () => boolean;
-  /** Called once if the connection ends before `release`. */
+  /** Asks the server, over that connection. False too when there is no answer in time. */
+  held: () => Promise<boolean>;
+  /** Called once if the lock goes before `release`. */
   onLost: (call: () => void) => void;
   release: () => Promise<void>;
 }
@@ -237,37 +239,70 @@ async function takeLock(): Promise<Lock> {
   const ended = new Promise<void>((resolve) => child.on('close', () => resolve()));
   let over = false;
   let releasing = false;
-  let whenLost: () => void = () => undefined;
-  child.on('exit', () => {
+  let whenLost: (() => void) | null = null;
+  let toldLost = false;
+  const lose = () => {
+    if (releasing || toldLost || !whenLost) return;
+    toldLost = true;
+    whenLost();
+  };
+  child.on('close', () => {
     over = true;
-    if (!releasing) whenLost();
+    lose();
   });
-  child.on('error', () => (over = true));
   child.stdin.on('error', () => undefined);
-  const answer = await new Promise<string>((resolve, reject) => {
-    let text = '';
-    child.stdout.on('data', (chunk) => {
-      text += chunk;
-      if (text.includes('\n')) resolve(text.trim());
-    });
-    child.on('error', reject);
-    child.on('close', () => reject(new Error('the connection holding the lock ended before it answered')));
-    child.stdin.write(`select pg_try_advisory_lock(${LOCK.join(', ')});\n`);
+
+  /* One answer, a line, to each question, in order. */
+  const questions: ((line: string | null) => void)[] = [];
+  let text = '';
+  child.stdout.on('data', (chunk) => {
+    const lines = (text += chunk).split('\n');
+    text = lines.pop()!;
+    for (const line of lines) questions.shift()?.(line);
   });
+  child.on('close', () => {
+    for (const answer of questions.splice(0)) answer(null);
+  });
+  const ask = (sql: string) =>
+    new Promise<string | null>((resolve) => {
+      if (over) return resolve(null);
+      questions.push(resolve);
+      child.stdin.write(`${sql};\n`);
+    });
+
+  const failed = new Promise<never>((_, reject) => child.on('error', reject));
+  /* One after the answer is for nobody: `close` deals with the rest. */
+  failed.catch(() => undefined);
+  const answer = await Promise.race([ask(`select pg_try_advisory_lock(${LOCK.join(', ')})`), failed]);
+  if (answer === null) throw new Error('the connection for the lock ended before it answered');
+
+  /*
+   * psql does not notice a connection the server has ended until it uses it,
+   * so it is asked. Not answered yet is not lost: the server may be busy.
+   */
+  const holds = `select count(*) from pg_locks where pid = pg_backend_pid() and granted and locktype = 'advisory' and classid = ${LOCK[0]} and objid = ${LOCK[1]}`;
+  let checking = false;
+  const timer = setInterval(async () => {
+    if (checking) return;
+    checking = true;
+    if ((await ask(holds)) !== '1') lose();
+    checking = false;
+  }, LOCK_CHECK_MS);
   const release = async () => {
     releasing = true;
+    clearInterval(timer);
     child.stdin.end();
-    const timer = setTimeout(() => child.kill('SIGKILL'), STOP_GRACE_MS);
+    const killer = setTimeout(() => child.kill('SIGKILL'), STOP_GRACE_MS);
     await ended;
-    clearTimeout(timer);
+    clearTimeout(killer);
   };
   if (answer === 't') {
     return {
       connection: child.stdin,
-      lost: () => over,
+      held: () => Promise.race([ask(holds).then((count) => count === '1'), new Promise<boolean>((resolve) => setTimeout(() => resolve(false), STOP_GRACE_MS).unref())]),
       onLost: (call) => {
         whenLost = call;
-        if (over) call();
+        if (over) lose();
       },
       release,
     };
@@ -323,22 +358,17 @@ function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
 async function cleanUp(lock: Lock, before: readonly OwnedDatabase[], run: string): Promise<boolean> {
   let clean = true;
   try {
-    let { drop, unknown } = leftBehind(before, await owned(), run);
-    if (lock.lost()) {
-      /* Another run may have started since: only this run's own name is certain to be ours. */
-      say('the connection holding the lock was lost, so only this run\'s own database is dropped. Others it made may be left.');
-      drop = drop.filter((entry) => entry.name === run);
-      unknown = [];
-      clean = false;
-    }
+    const { drop, unknown } = leftBehind(before, await owned(), run);
     for (const entry of drop) {
       /* Each on its own: one that fails does not keep the others. */
       try {
+        /* Without the lock another run may have started: only this run's own name is certain to be ours. */
+        if (entry.name !== run && !(await lock.held())) throw new Error('the lock was lost, so it may be another run\'s');
         const still = await asRole(`select 1 from pg_database where oid = ${Number(entry.oid)} and datname = '${entry.name}' and datdba = current_user::regrole`);
         if (still.length > 0) await asRole(`drop database "${entry.name}" with (force)`);
       } catch (error) {
         clean = false;
-        say(`could not drop ${entry.name}: ${error instanceof Error ? error.message : 'unknown'}`);
+        say(`did not drop ${entry.name}: ${error instanceof Error ? error.message : 'unknown'}`);
       }
     }
     if (unknown.length > 0) {
@@ -376,7 +406,7 @@ async function main(args: string[]): Promise<number> {
   for (const stream of [process.stdout, process.stderr]) stream.on('error', () => undefined);
   let lost = false;
   const stopping = () => {
-    if (lost) throw new Refusal('the connection holding the lock was lost, so the run stopped', 1);
+    if (lost) throw new Refusal('nothing more is started.', 1);
     if (stopped) throw new Refusal(`stopped by ${stopped}`, SIGNALS[stopped]);
   };
 
@@ -386,6 +416,7 @@ async function main(args: string[]): Promise<number> {
   /* Without the lock another run may start, and take what this one makes for its own. */
   lock.onLost(() => {
     lost = true;
+    say('the lock was lost (did the server restart?), so the run stops.');
     stopTests('SIGTERM');
   });
   try {
@@ -423,6 +454,7 @@ async function main(args: string[]): Promise<number> {
       status = error instanceof Refusal ? error.status : 1;
     }
     if (stopped) status = SIGNALS[stopped as Stop];
+    else if (lost) status = 1;
     let clean = await cleanUp(lock, before, run);
     try {
       rmSync(home, { recursive: true, force: true });
