@@ -1,13 +1,11 @@
 import { defineConfig } from 'drizzle-kit';
-import { loadEnvConfig } from '@next/env';
 
-/**
- * drizzle-kit runs outside Next, so nothing has read `.env.local` yet. Using
- * Next's own loader keeps the CLI and the app on identical env resolution --
- * the alternative, a second dotenv setup, drifts the moment the two disagree
- * about precedence.
+/*
+ * Reads no `.env.local`: the command that runs drizzle-kit gives it the
+ * database. `npm run db:migrate` (scripts/dev) always gives the local one;
+ * scripts/reset-dev-database.mts passes on the variables it has loaded and
+ * checked. `db:generate` needs none.
  */
-loadEnvConfig(process.cwd());
 
 /*
  * The local Docker database (docker-compose.yml) is a plain Postgres behind
