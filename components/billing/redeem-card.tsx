@@ -85,7 +85,7 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
   };
 
   return (
-    <Section id="redeem" title={r.title}>
+    <Section id="redeem" headingId="redeem-title" title={r.title}>
       <p>{r.hint}</p>
       <form
         className="acct-inline"

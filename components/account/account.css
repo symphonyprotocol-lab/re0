@@ -63,7 +63,7 @@
 .acct-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 0; border-top: 1px solid var(--color-re-line); }
 .acct-row:first-child,
 .acct-card > :not(.acct-row) + .acct-row { border-top: 0; }
-.acct-card > .acct-row { margin-block: -6px; }
+.acct-card > :is(.acct-row, .acct-rows) { margin-block: -6px; }
 .acct-row-icon {
   display: grid;
   flex: none;
@@ -286,6 +286,7 @@
   .acct-inline .ui-btn,
   .acct-contact > .ui-btn,
   .acct-dates .ui-btn,
+  .acct-crop-zoom input,
   .acct-page .ui-link { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {

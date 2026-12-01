@@ -52,13 +52,13 @@ export function PageHead({ title, lede, aside }: { title: ReactNode; lede?: Reac
   );
 }
 
-/** One white card with its heading. */
-export function Section({ id, title, aside, className = '', children }: { id?: string; title?: ReactNode; aside?: ReactNode; className?: string; children: ReactNode }) {
+/** One white card with its heading. `headingId` is the heading's own id, and names the card as a region after it. */
+export function Section({ id, headingId, title, aside, className = '', children }: { id?: string; headingId?: string; title?: ReactNode; aside?: ReactNode; className?: string; children: ReactNode }) {
   return (
-    <section id={id} className={`ui-card acct-card ${className}`.trim()}>
+    <section id={id} aria-labelledby={headingId} className={`ui-card acct-card ${className}`.trim()}>
       {title && (
         <div className="acct-card-head">
-          <h2>{title}</h2>
+          <h2 id={headingId}>{title}</h2>
           {aside}
         </div>
       )}
@@ -67,17 +67,27 @@ export function Section({ id, title, aside, className = '', children }: { id?: s
   );
 }
 
-/** A line of a list: what it is on the left, its state and its buttons on the right. */
-export function Row({ icon, title, note, done = false, children }: { icon?: ReactNode; title: ReactNode; note?: ReactNode; done?: boolean; children?: ReactNode }) {
+/** A line of a list: what it is on the left, its state and its buttons on the right. `item`: it is one of a `Rows`. */
+export function Row({ icon, title, note, done = false, item = false, children }: { icon?: ReactNode; title: ReactNode; note?: ReactNode; done?: boolean; item?: boolean; children?: ReactNode }) {
+  const Line = item ? 'li' : 'div';
   return (
-    <div className="acct-row">
+    <Line className="acct-row">
       {icon && <span className={`acct-row-icon${done ? ' is-done' : ''}`}>{icon}</span>}
       <div className="acct-row-text">
         {title}
         {note}
       </div>
       {children && <div className="acct-row-acts">{children}</div>}
-    </div>
+    </Line>
+  );
+}
+
+/** Lines that are a list, each a `<Row item>`. Its role is written out: Safari drops a list's when it has no markers. */
+export function Rows({ children }: { children: ReactNode }) {
+  return (
+    <ol className="acct-rows" role="list">
+      {children}
+    </ol>
   );
 }
 

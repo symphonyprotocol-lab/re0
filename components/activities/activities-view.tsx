@@ -10,7 +10,7 @@ import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDate, formatNumber } from '@/i18n/format';
 import { useToast } from '@/components/ui/toast';
-import { Row, Section } from '@/components/account/parts';
+import { Row, Rows, Section } from '@/components/account/parts';
 import { Icon, type IconName } from '@/components/ui/icons';
 import { Badge, Button, buttonClass, Input, Note } from '@/components/ui/kit/parts';
 import { InviteCopy } from '@/components/settings/invite-copy';
@@ -44,37 +44,42 @@ export function ActivitiesView({ activities, invite }: { activities: Activities;
     <>
       {!activities.state.claimable && <Note tone="ok">{a.nothing}</Note>}
 
-      <Section title={a.checkIn.title}>
-        <CheckInRow status={activities.checkIn} othersAvailable={tasks.some((item) => !item.done)} />
+      <Section headingId="activities-check-in" title={a.checkIn.title}>
+        <Rows>
+          <CheckInRow status={activities.checkIn} othersAvailable={tasks.some((item) => !item.done)} />
+        </Rows>
       </Section>
 
-      <Section title={a.tasks.title} aside={!noTasks && <span className="ui-small">{fill(a.tasks.progress, { done: n(done), total: n(tasks.length) })}</span>}>
+      <Section headingId="activities-tasks" title={a.tasks.title} aside={!noTasks && <span className="ui-small">{fill(a.tasks.progress, { done: n(done), total: n(tasks.length) })}</span>}>
         <p className="ui-small">{noTasks ? a.tasks.none : done === tasks.length ? a.tasks.allDone : t.account.activities.tasksLede}</p>
-        {tasks.map((item) => {
-          const copy = a.tasks.items[item.key];
-          return (
-            <Row
-              key={item.key}
-              done={item.done}
-              icon={
-                <span role="img" aria-label={item.done ? a.done : a.pending}>
-                  <Icon name={item.done ? 'check' : TASK_ICON[item.key]} className="" />
-                </span>
-              }
-              title={<strong>{copy.title}</strong>}
-              note={<p>{copy.body}</p>}
-            >
-              {item.credits !== null && <span className="acct-amount is-in">{fill(a.reward, { n: n(item.credits) })}</span>}
-              {item.key !== 'signup' && !item.done ? (
-                <Link href={TASK_HREF[item.key]} className={buttonClass('secondary', { small: true })}>
-                  {a.go}
-                </Link>
-              ) : (
-                <Badge tone="ok" icon="check">{a.done}</Badge>
-              )}
-            </Row>
-          );
-        })}
+        <Rows>
+          {tasks.map((item) => {
+            const copy = a.tasks.items[item.key];
+            return (
+              <Row
+                item
+                key={item.key}
+                done={item.done}
+                icon={
+                  <span role="img" aria-label={item.done ? a.done : a.pending}>
+                    <Icon name={item.done ? 'check' : TASK_ICON[item.key]} className="" />
+                  </span>
+                }
+                title={<strong>{copy.title}</strong>}
+                note={<p>{copy.body}</p>}
+              >
+                {item.credits !== null && <span className="acct-amount is-in">{fill(a.reward, { n: n(item.credits) })}</span>}
+                {item.key !== 'signup' && !item.done ? (
+                  <Link href={TASK_HREF[item.key]} className={buttonClass('secondary', { small: true })}>
+                    {a.go}
+                  </Link>
+                ) : (
+                  <Badge tone="ok" icon="check">{a.done}</Badge>
+                )}
+              </Row>
+            );
+          })}
+        </Rows>
       </Section>
 
       <InviteBlock invite={invite} />
@@ -124,6 +129,7 @@ function CheckInRow({ status: initial, othersAvailable }: { status: CheckInStatu
   const open = state === 'available' || state === 'done_today';
   return (
     <Row
+      item
       done={state !== 'available' && state !== 'off' && state !== 'expired'}
       icon={
         <span role="img" aria-label={state === 'available' ? a.pending : a.done}>
@@ -164,7 +170,7 @@ function InviteBlock({ invite }: { invite: InviteSummary }) {
             ? fill(p.ownCapReached, { cap: n(invite.ownCap) })
             : null;
   return (
-    <Section title={a.title}>
+    <Section headingId="activities-invite" title={a.title}>
       <p>{invite.credits > 0 ? fill(withdrawableNow ? a.body : a.bodyGift, { n: n(invite.credits) }) : p.ledeOff}</p>
       {status && (
         <Note tone={copy.status === 'closed' ? 'warn' : 'info'} icon={copy.status === 'closed' ? 'pause' : 'gift'}>

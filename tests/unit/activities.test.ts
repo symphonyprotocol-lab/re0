@@ -154,4 +154,19 @@ describe('the Activities page', () => {
     expect(closed).toContain('See your invitations');
     expect(closed).not.toContain('login?invite=');
   });
+
+  it('names its three regions after their headings, and lists the check-in and each task', () => {
+    const html = render({
+      tasks: [
+        { key: 'signup', done: true, credits: 10_000 },
+        { key: 'first_ree', done: false, credits: 2_500 },
+        { key: 'first_post', done: true, credits: 1_000 },
+      ],
+      checkIn: checkIn('available'),
+      state: { visible: true, claimable: true, dot: true },
+    });
+    const regions = [...html.matchAll(/<section aria-labelledby="([^"]+)"/g)].map((match) => html.match(new RegExp(`<h2 id="${match[1]}">([^<]*)</h2>`))?.[1]);
+    expect(regions).toEqual(['每日打卡', '新手任务', '邀请朋友']);
+    expect([...html.matchAll(/<ol[^>]*role="list"[^>]*>(.*?)<\/ol>/g)].map((match) => match[1]!.match(/<li /g)!.length)).toEqual([1, 3]);
+  });
 });
