@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDate, formatNumber } from '@/i18n/format';
-import { Spinner } from '@/components/ui/icons';
+import { Section } from '@/components/account/parts';
+import { Button, Input, Note } from '@/components/ui/kit/parts';
 
 interface Redeemed {
   kind: 'plan' | 'pack';
@@ -84,22 +85,19 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
   };
 
   return (
-    <section className="card redeem-card mt24" id="redeem" aria-labelledby="redeem-title">
-      <div>
-        <h3 id="redeem-title">{r.title}</h3>
-        <p>{r.hint}</p>
-      </div>
+    <Section id="redeem" title={r.title}>
+      <p>{r.hint}</p>
       <form
+        className="acct-inline"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
         }}
       >
-        <label className="sr-only" htmlFor="redeem-code">
-          {r.label}
-        </label>
-        <input
+        <Input
           id="redeem-code"
+          className="acct-mono"
+          aria-label={r.label}
           value={code}
           onChange={(event) => setCode(shape(event.target.value))}
           placeholder={r.placeholder}
@@ -108,16 +106,15 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
           spellCheck={false}
           maxLength={60}
         />
-        <button type="submit" className="btn" disabled={busy || !code.trim()}>
-          {busy && <Spinner />}
+        <Button type="submit" look="dark" busy={busy} disabled={!code.trim()}>
           {busy ? r.submitting : r.submit}
-        </button>
+        </Button>
       </form>
       {message && (
-        <p className={`redeem-message ${message.ok ? 'ok' : 'error'}`} role={message.ok ? 'status' : 'alert'}>
+        <Note tone={message.ok ? 'ok' : 'err'} role={message.ok ? 'status' : 'alert'}>
           {message.text}
-        </p>
+        </Note>
       )}
-    </section>
+    </Section>
   );
 }

@@ -1,6 +1,5 @@
 'use client';
 
-import './notices.css';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -10,9 +9,10 @@ import type { Messages } from '@/i18n';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDateTime, formatNumber } from '@/i18n/format';
 import type { Locale } from '@/i18n/locale';
-import { Spinner, type IconName } from '@/components/ui/icons';
-import { LinkPager } from '@/components/statistics/shared';
-import { I } from '@/components/settings/icon';
+import { groupOf, NOTICE_GROUPS, noticesHref, type NoticeGroup } from '@/lib/domain/notice-groups';
+import { Icon, type IconName } from '@/components/ui/icons';
+import { Pagination } from '@/components/ui/kit/choices';
+import { Button, buttonClass, StateCard } from '@/components/ui/kit/parts';
 
 export interface NoticeItem {
   id: string;
@@ -158,14 +158,15 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClose
 
 /**
  * `/notifications` (8.2 "通知"; a settings tab until v5): newest first, 20 a page. Opening the
- * tab marks everything read and refreshes the page so the sidebar dot
+ * page marks everything read, whichever group is shown, and refreshes it so the bell's count
  * clears; the dots of this visit stay on the rows that were new.
  * `identityClosed`: the reader would have to submit identity details but
  * submissions are closed, so those notices do not ask them to.
  */
-export function NoticesTab({ items, total, page, size, unread, identityClosed = false }: { items: NoticeItem[]; total: number; page: number; size: number; unread: number; identityClosed?: boolean }) {
+export function NoticesTab({ items, total, page, size, unread, group = 'all', identityClosed = false }: { items: NoticeItem[]; total: number; page: number; size: number; unread: number; group?: NoticeGroup; identityClosed?: boolean }) {
   const { t, locale } = useI18n();
   const nt = t.notices;
+  const words = t.account.notices;
   const router = useRouter();
   const [fresh, setFresh] = useState(() => new Set(items.filter((item) => !item.readAt).map((item) => item.id)));
   const [busy, setBusy] = useState(false);
@@ -196,63 +197,68 @@ export function NoticesTab({ items, total, page, size, unread, identityClosed = 
     });
   }, [items]);
 
+  const pages = Math.max(1, Math.ceil(total / size));
   return (
-    <section className="card settings-card notices-card">
-      <div className="between notices-head">
-        {/* The page's own header already says 通知 (FeedColumns); only the lede here. */}
-        <p className="muted small notices-lede min-w-0">{nt.lede}</p>
-        <button
-          type="button"
-          className="btn-secondary btn-sm"
-          disabled={busy || (unread === 0 && fresh.size === 0)}
+    <>
+      <div className="acct-notice-bar">
+        <nav className="acct-chips" aria-label={words.filter}>
+          {NOTICE_GROUPS.map((key) => (
+            <Link key={key} href={noticesHref(key)} className="ui-chip" aria-current={key === group ? 'page' : undefined} scroll={false}>
+              {words.groups[key]}
+            </Link>
+          ))}
+        </nav>
+        <Button
+          look="white"
+          small
+          icon="check"
+          busy={busy}
+          disabled={unread === 0 && fresh.size === 0}
           onClick={() => {
             setFresh(new Set());
             void markAll();
           }}
         >
-          {busy ? <Spinner /> : <I name="check" />}
           {nt.markAll}
-        </button>
+        </Button>
       </div>
       {items.length === 0 ? (
-        <div className="empty notices-empty">
-          <I name="info" />
-          <h3>{nt.empty}</h3>
-          <p>{nt.emptyBody}</p>
-        </div>
+        group === 'all' ? (
+          <StateCard icon="bell" title={nt.empty} body={nt.emptyBody} actions={<Link href="/explore" className={buttonClass('secondary')}>{words.explore}</Link>} />
+        ) : (
+          <StateCard icon="bell" title={words.emptyGroup} body={words.emptyGroupBody} actions={<Link href={noticesHref('all')} className={buttonClass('secondary')}>{words.showAll}</Link>} />
+        )
       ) : (
-        <ul className="notice-list">
+        <ul className="acct-notices">
           {items.map((item) => {
             const notice = describe(t, locale, item, identityClosed);
             const isNew = fresh.has(item.id);
             return (
-              <li key={item.id} className={`notice-row ${isNew ? 'is-new' : ''}`}>
-                <span className="connection-icon">
-                  <I name={notice.icon} />
-                  {isNew && (
-                    <span className="notice-dot">
-                      <span className="sr-only">{nt.unread}</span>
-                    </span>
-                  )}
+              <li key={item.id} className={isNew ? 'is-new' : undefined}>
+                <span className={`acct-row-icon${groupOf(item.kind) === 'money' ? ' is-done' : ''}`}>
+                  <Icon name={notice.icon} className="" />
                 </span>
-                <div className="s-grow">
-                  <h3>{notice.line}</h3>
-                  {notice.reason && <p className="role-pre">{notice.reason}</p>}
-                  <small>
+                <div className="acct-row-text">
+                  <p className="acct-notice-line">
+                    {isNew && <span className="ui-sr">{nt.unread} </span>}
+                    {notice.line}
+                  </p>
+                  {notice.reason && <p className="acct-quote acct-pre">{notice.reason}</p>}
+                  <div className="acct-notice-meta">
                     <time dateTime={item.createdAt}>{formatDateTime(item.createdAt, locale)}</time>
                     {notice.href && notice.action && (
-                      <Link href={notice.href} className="text-link">
+                      <Link href={notice.href} className="ui-link">
                         {notice.action}
-                        <I name="arrow" />
+                        <Icon name="arrow" className="" />
                       </Link>
                     )}
                     {notice.more && (
-                      <Link href={notice.more.href} className="text-link">
+                      <Link href={notice.more.href} className="ui-link">
                         {notice.more.action}
-                        <I name="arrow" />
+                        <Icon name="arrow" className="" />
                       </Link>
                     )}
-                  </small>
+                  </div>
                 </div>
               </li>
             );
@@ -260,10 +266,11 @@ export function NoticesTab({ items, total, page, size, unread, identityClosed = 
         </ul>
       )}
       {total > size && (
-        <div className="notices-pager">
-          <LinkPager t={t} locale={locale} page={page} size={size} total={total} href={(next) => `/notifications?page=${next}`} />
+        <div className="acct-pager">
+          <span>{fill(t.common.pager.range, { from: formatNumber((page - 1) * size + 1, locale), to: formatNumber(Math.min(page * size, total), locale), total: formatNumber(total, locale) })}</span>
+          <Pagination page={page} pages={pages} hrefs={{ previous: page > 1 ? noticesHref(group, page - 1) : null, next: page < pages ? noticesHref(group, page + 1) : null }} />
         </div>
       )}
-    </section>
+    </>
   );
 }

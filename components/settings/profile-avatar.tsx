@@ -4,10 +4,10 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { AVATAR_SIZE, AVATAR_SOURCE_MAX_BYTES } from '@/lib/constants';
 import { uploadToBlob } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
-import { Spinner } from '@/components/ui/icons';
+import { Icon } from '@/components/ui/icons';
+import { Button, Note } from '@/components/ui/kit/parts';
 import { avatarInitials, imageUrl } from '@/components/ui/ree-avatar';
 import { avatarCrop } from '@/components/rees/avatar-editor';
-import { I } from '@/components/settings/icon';
 
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 /** Larger images are refused before cropping (prototype profile.js: 24 megapixels). */
@@ -121,97 +121,79 @@ export function ProfileAvatar({
   };
 
   return (
-    <div className="profile-avatar-field">
-      <span className="field-label">{s.avatar}</span>
-      <div className="profile-avatar-row">
-        <button type="button" className="profile-avatar-edit" onClick={edit} aria-label={s.avatarEdit}>
-          <span className="avatar profile-avatar-large">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {src ? <img src={src} alt={s.avatarAlt} referrerPolicy="no-referrer" /> : avatarInitials(name)}
-          </span>
-          <span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-              <path d="M4 6h4l2-3h4l2 3h4v15H4z" />
-              <circle cx="12" cy="13" r="4" />
-            </svg>
-          </span>
-        </button>
-        <div className="s-grow">
-          <div className="profile-avatar-actions">
-            <button type="button" className="btn secondary sm" onClick={() => fileRef.current?.click()}>
-              <I name="upload" />
-              {src ? s.avatarChange : s.avatarUpload}
-            </button>
-            {src && (
-              <button type="button" className="btn ghost sm" onClick={() => onChange(null)}>
-                {s.avatarDefault}
-              </button>
-            )}
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              hidden
-              onChange={(event) => {
-                pick(event.target.files?.[0]);
-                event.target.value = '';
-              }}
-            />
-          </div>
-          <p>{s.avatarHint}</p>
-          {error && (
-            <p className="profile-avatar-error" role="alert">
-              {error}
-            </p>
-          )}
-        </div>
+    <div className="acct-photo">
+      <span className="ui-field-label">{s.avatar}</span>
+      <button type="button" className="acct-photo-edit" onClick={edit} aria-label={s.avatarEdit}>
+        <span className="acct-photo-face">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {src ? <img src={src} alt={s.avatarAlt} referrerPolicy="no-referrer" /> : avatarInitials(name)}
+        </span>
+        <span className="acct-photo-badge">
+          <Icon name="image" className="" />
+        </span>
+      </button>
+      <div className="acct-acts">
+        <Button small icon="upload" onClick={() => fileRef.current?.click()}>
+          {src ? s.avatarChange : s.avatarUpload}
+        </Button>
+        {src && (
+          <Button small onClick={() => onChange(null)}>
+            {s.avatarDefault}
+          </Button>
+        )}
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          hidden
+          onChange={(event) => {
+            pick(event.target.files?.[0]);
+            event.target.value = '';
+          }}
+        />
       </div>
+      <p className="ui-small">{s.avatarHint}</p>
+      {error && <Note tone="err" role="alert">{error}</Note>}
       {image && (
-        <div className="profile-crop-panel" role="group" aria-labelledby="profile-crop-title">
-          <div className="profile-crop-head">
-            <h3 id="profile-crop-title">{s.crop.title}</h3>
-            <p>{s.crop.body}</p>
+        <div className="acct-crop" role="group" aria-labelledby="profile-crop-title">
+          <h3 id="profile-crop-title">{s.crop.title}</h3>
+          <p className="ui-small">{s.crop.body}</p>
+          <canvas
+            ref={canvasRef}
+            width={AVATAR_SIZE}
+            height={AVATAR_SIZE}
+            role="img"
+            tabIndex={0}
+            aria-label={s.crop.preview}
+            onKeyDown={nudge}
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture(event.pointerId);
+              drag.current = { pointer: event.pointerId, clientX: event.clientX, clientY: event.clientY, x: crop.x, y: crop.y };
+            }}
+            onPointerMove={(event) => {
+              const start = drag.current;
+              if (!start || start.pointer !== event.pointerId) return;
+              const ratio = AVATAR_SIZE / event.currentTarget.getBoundingClientRect().width;
+              place(crop.zoom, start.x + (event.clientX - start.clientX) * ratio, start.y + (event.clientY - start.clientY) * ratio);
+            }}
+            onPointerUp={() => (drag.current = null)}
+            onPointerCancel={() => (drag.current = null)}
+          />
+          <div className="acct-crop-zoom">
+            <label htmlFor="profile-avatar-zoom">{s.crop.zoom}</label>
+            <input id="profile-avatar-zoom" type="range" min={1} max={3} step={0.01} value={crop.zoom} onChange={(event) => place(Number(event.target.value), crop.x, crop.y)} />
+            <output htmlFor="profile-avatar-zoom">{Math.round(crop.zoom * 100)}%</output>
           </div>
-          <div className="profile-crop-editor">
-            <canvas
-              ref={canvasRef}
-              width={AVATAR_SIZE}
-              height={AVATAR_SIZE}
-              role="img"
-              tabIndex={0}
-              aria-label={s.crop.preview}
-              onKeyDown={nudge}
-              onPointerDown={(event) => {
-                event.currentTarget.setPointerCapture(event.pointerId);
-                drag.current = { pointer: event.pointerId, clientX: event.clientX, clientY: event.clientY, x: crop.x, y: crop.y };
-              }}
-              onPointerMove={(event) => {
-                const start = drag.current;
-                if (!start || start.pointer !== event.pointerId) return;
-                const ratio = AVATAR_SIZE / event.currentTarget.getBoundingClientRect().width;
-                place(crop.zoom, start.x + (event.clientX - start.clientX) * ratio, start.y + (event.clientY - start.clientY) * ratio);
-              }}
-              onPointerUp={() => (drag.current = null)}
-              onPointerCancel={() => (drag.current = null)}
-            />
-            <div className="profile-crop-zoom">
-              <label htmlFor="profile-avatar-zoom">{s.crop.zoom}</label>
-              <input id="profile-avatar-zoom" type="range" min={1} max={3} step={0.01} value={crop.zoom} onChange={(event) => place(Number(event.target.value), crop.x, crop.y)} />
-              <output htmlFor="profile-avatar-zoom">{Math.round(crop.zoom * 100)}%</output>
-            </div>
-            <button type="button" className="text-link" onClick={() => setCrop({ zoom: 1, x: 0, y: 0 })}>
-              <I name="refresh" />
+          <div className="acct-acts">
+            <Button small icon="refresh" onClick={() => setCrop({ zoom: 1, x: 0, y: 0 })}>
               {s.crop.reset}
-            </button>
-          </div>
-          <div className="profile-crop-actions">
-            <button type="button" className="btn ghost sm" onClick={() => setImage(null)}>
+            </Button>
+            <Button small onClick={() => setImage(null)}>
               {t.common.actions.cancel}
-            </button>
-            <button type="button" className="btn sm" onClick={use} disabled={busy}>
-              {busy ? <Spinner /> : <I name="check" />}
+            </Button>
+            <Button small look="dark" icon="check" onClick={use} busy={busy}>
               {s.crop.use}
-            </button>
+            </Button>
           </div>
         </div>
       )}

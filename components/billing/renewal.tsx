@@ -4,9 +4,9 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useI18n } from '@/i18n/client';
 import { fill } from '@/i18n/format';
-import { Modal } from '@/components/ui/modal';
+import { Dialog } from '@/components/ui/kit/dialog';
+import { Button } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
-import { Spinner } from '@/components/ui/icons';
 
 /**
  * "管理订阅" / "恢复续费" (prototype `manage-plan`): turning renewal off asks
@@ -46,35 +46,33 @@ export function RenewalControl({ cancelAtPeriodEnd, periodEndLabel }: { cancelAt
 
   if (cancelAtPeriodEnd) {
     return (
-      <button type="button" className="btn secondary" disabled={busy} onClick={() => change('resume')}>
-        {busy && <Spinner />}
+      <Button busy={busy} onClick={() => change('resume')}>
         {b.plan.resume}
-      </button>
+      </Button>
     );
   }
   return (
     <>
-      <button type="button" className="btn secondary" onClick={() => setConfirming(true)}>
-        {b.plan.manage}
-      </button>
-      <Modal
+      <Button onClick={() => setConfirming(true)}>{b.plan.manage}</Button>
+      <Dialog
         open={confirming}
         onClose={() => setConfirming(false)}
         title={b.manage.title}
+        icon="layers"
+        small
         footer={
           <>
-            <button type="button" className="btn secondary" onClick={() => setConfirming(false)}>
+            <Button look="white" autoFocus onClick={() => setConfirming(false)}>
               {b.manage.keep}
-            </button>
-            <button type="button" className="btn danger" disabled={busy} onClick={() => change('cancel')}>
-              {busy && <Spinner />}
+            </Button>
+            <Button look="danger" busy={busy} onClick={() => change('cancel')}>
               {b.manage.confirm}
-            </button>
+            </Button>
           </>
         }
       >
-        <p className="small muted">{fill(b.manage.body, { date: periodEndLabel })}</p>
-      </Modal>
+        <p>{fill(b.manage.body, { date: periodEndLabel })}</p>
+      </Dialog>
     </>
   );
 }

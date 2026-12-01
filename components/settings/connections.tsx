@@ -6,10 +6,12 @@ import { dnsRecordName, wellKnownUrl } from '@/lib/domain/sources';
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDateTime } from '@/i18n/format';
-import { Spinner } from '@/components/ui/icons';
-import { ConfirmModal, Modal } from '@/components/ui/modal';
+import { Row, Section } from '@/components/account/parts';
+import { Icon } from '@/components/ui/icons';
+import { Tabs } from '@/components/ui/kit/choices';
+import { ConfirmDialog, Dialog } from '@/components/ui/kit/dialog';
+import { Badge, Button, Field, fieldNote, Input, Note } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
-import { I } from '@/components/settings/icon';
 
 export interface DomainRow {
   id: string;
@@ -110,111 +112,104 @@ export function Connections({
 
   return (
     <>
-      <section className="card settings-card">
-        <h2>{c.accounts}</h2>
-        <p className="muted">{c.accountsBody}</p>
-        <div className="settings-row">
-          <div className="s-flex min-w-0">
-            <span className="connection-icon">
-              <I name="github" />
-            </span>
-            <div className="min-w-0">
-              <h3>
-                GitHub {github && <span className="tag green">{c.connected}</span>}
-              </h3>
-              <p>{github ? fill(c.githubConnected, { login: github.login }) : c.githubIdle}</p>
-            </div>
-          </div>
+      <Section title={c.accounts}>
+        <p className="ui-small">{c.accountsBody}</p>
+        <Row
+          icon={<Icon name="github" className="" />}
+          title={
+            <strong>
+              GitHub {github && <Badge tone="ok">{c.connected}</Badge>}
+            </strong>
+          }
+          note={<p>{github ? fill(c.githubConnected, { login: github.login }) : c.githubIdle}</p>}
+        >
           {github ? (
-            <button type="button" className="btn secondary" onClick={() => setDisconnecting(true)}>
+            <Button small onClick={() => setDisconnecting(true)}>
               {c.disconnect}
-            </button>
+            </Button>
           ) : (
             <form method="post" action="/api/auth/github/connect">
               <input type="hidden" name="returnTo" value="/settings?tab=connections" />
-              <button type="submit" className="btn secondary">
+              <Button type="submit" look="primary" small>
                 {c.connect}
-              </button>
+              </Button>
             </form>
           )}
-        </div>
-        <div className="info-strip mt24">
-          <I name="shield" />
-          <div>
-            <p>{c.githubNote}</p>
-            <p>{githubAccess.app ? c.githubAppAccess : c.githubOauthAccess}</p>
-            <a className="text-link" href={githubAccess.url} target="_blank" rel="noreferrer">{c.githubManage}</a>
+        </Row>
+        <div className="acct-info">
+          <p>{c.githubNote}</p>
+          <p>{githubAccess.app ? c.githubAppAccess : c.githubOauthAccess}</p>
+          <div className="acct-acts">
+            <a className="ui-link" href={githubAccess.url} target="_blank" rel="noreferrer">
+              {c.githubManage}
+              <Icon name="external" className="" />
+            </a>
             {github && (
               <form method="post" action="/api/auth/github/connect">
                 <input type="hidden" name="returnTo" value="/settings?tab=connections" />
-                <button type="submit" className="text-link">{c.githubReconnect}</button>
+                <button type="submit" className="ui-link">{c.githubReconnect}</button>
               </form>
             )}
           </div>
         </div>
-      </section>
+      </Section>
 
-      <section className="card settings-card">
-        <div className="between">
-          <div>
-            <h2>{c.domains}</h2>
-            <p className="muted small domains-lede">{c.domainsBody}</p>
-          </div>
-          <button
-            type="button"
-            className="btn secondary sm"
+      <Section
+        title={c.domains}
+        aside={
+          <Button
+            small
+            icon="plus"
             onClick={() => {
               setError('');
               setAdding(true);
             }}
           >
-            <I name="plus" />
             {c.addDomain}
-          </button>
-        </div>
-        <div className="mt24">
-          {domains.length === 0 && <p className="small muted">{c.noDomains}</p>}
-          {domains.map((domain) => (
-            <div key={domain.id} className="domain-row">
-              <div className="min-w-0">
-                <h3>{domain.domain}</h3>
-                <small>
-                  {domain.method ? c.method[domain.method] : `${c.method.dns_txt} / ${c.method.well_known}`} · {c.shared}
-                  {domain.checkedAt && domain.status !== 'verified' && ` · ${fill(c.lastChecked, { time: formatDateTime(domain.checkedAt, locale) })}`}
-                </small>
-              </div>
-              <div className="s-flex flex-none">
-                <span className={`tag ${domain.status === 'verified' ? 'green' : domain.status === 'failed' ? 'red' : 'orange'}`}>
-                  <I name={domain.status === 'verified' ? 'check' : 'clock'} />
-                  {c.status[domain.status]}
-                </span>
-                {domain.status !== 'verified' && (
-                  <button
-                    type="button"
-                    className="btn secondary sm"
-                    onClick={() => {
-                      setError('');
-                      setWizard({ domain, method: domain.method ?? 'dns_txt' });
-                    }}
-                  >
-                    {c.continue}
-                  </button>
-                )}
-                <button type="button" className="icon-btn" aria-label={c.remove} title={c.remove} onClick={() => setRemoving(domain)}>
-                  <I name="trash" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+          </Button>
+        }
+      >
+        <p className="ui-small">{c.domainsBody}</p>
+        {domains.length === 0 && <p className="acct-none">{c.noDomains}</p>}
+        {domains.map((domain) => (
+          <Row
+            key={domain.id}
+            title={<strong className="acct-mono">{domain.domain}</strong>}
+            note={
+              <p>
+                {domain.method ? c.method[domain.method] : `${c.method.dns_txt} / ${c.method.well_known}`} · {c.shared}
+                {domain.checkedAt && domain.status !== 'verified' && ` · ${fill(c.lastChecked, { time: formatDateTime(domain.checkedAt, locale) })}`}
+              </p>
+            }
+          >
+            <Badge tone={domain.status === 'verified' ? 'ok' : domain.status === 'failed' ? 'err' : 'warn'} icon={domain.status === 'verified' ? 'check' : 'clock'}>
+              {c.status[domain.status]}
+            </Badge>
+            {domain.status !== 'verified' && (
+              <Button
+                small
+                onClick={() => {
+                  setError('');
+                  setWizard({ domain, method: domain.method ?? 'dns_txt' });
+                }}
+              >
+                {c.continue}
+              </Button>
+            )}
+            <Button small look="danger" icon="trash" aria-label={`${c.remove} ${domain.domain}`} onClick={() => setRemoving(domain)}>
+              {c.removeConfirm}
+            </Button>
+          </Row>
+        ))}
+      </Section>
 
-      <ConfirmModal
+      <ConfirmDialog
         open={disconnecting}
         title={c.disconnectTitle}
         body={c.disconnectBody}
         confirmLabel={c.disconnect}
         danger
+        icon="link"
         onClose={() => setDisconnecting(false)}
         onConfirm={async () => {
           setDisconnecting(false);
@@ -224,12 +219,18 @@ export function Connections({
         }}
       />
 
-      <ConfirmModal
+      <ConfirmDialog
         open={Boolean(removing)}
         title={c.removeTitle}
-        body={c.removeBody}
+        body={
+          <>
+            <p className="acct-mono">{removing?.domain}</p>
+            <p>{c.removeBody}</p>
+          </>
+        }
         confirmLabel={c.removeConfirm}
         danger
+        icon="trash"
         onClose={() => setRemoving(null)}
         onConfirm={async () => {
           const domain = removing!;
@@ -239,20 +240,21 @@ export function Connections({
         }}
       />
 
-      <Modal
+      <Dialog
         open={adding}
         onClose={() => setAdding(false)}
         title={c.wizardAddTitle}
         subtitle={c.wizardSubtitle}
+        icon="globe"
+        small
         footer={
           <>
-            <button type="button" className="btn secondary" onClick={() => setAdding(false)}>
+            <Button look="white" onClick={() => setAdding(false)}>
               {t.common.actions.cancel}
-            </button>
-            <button type="submit" form="domain-form" className="btn" disabled={busy}>
-              {busy && <Spinner />}
+            </Button>
+            <Button type="submit" form="domain-form" look="primary" busy={busy}>
               {c.next}
-            </button>
+            </Button>
           </>
         }
       >
@@ -263,84 +265,64 @@ export function Connections({
             void add();
           }}
         >
-          <div className="field">
-            <label htmlFor="domain-name">{c.domainLabel}</label>
-            <input id="domain-name" value={name} placeholder="docs.example.com" maxLength={253} required autoFocus onChange={(event) => setName(event.target.value)} />
-            <small>{c.domainHint}</small>
-          </div>
-          {error && (
-            <p role="alert" className="form-error">
-              {error}
-            </p>
-          )}
+          <Field id="domain-name" label={c.domainLabel} hint={c.domainHint} error={error}>
+            <Input id="domain-name" className="acct-mono" value={name} placeholder="docs.example.com" maxLength={253} required autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} aria-invalid={Boolean(error) || undefined} aria-describedby={fieldNote('domain-name')} onChange={(event) => setName(event.target.value)} />
+          </Field>
         </form>
-      </Modal>
+      </Dialog>
 
-      <Modal
+      <Dialog
         open={Boolean(wizard)}
         onClose={() => setWizard(null)}
         title={c.wizardVerifyTitle}
         subtitle={c.wizardSubtitle}
+        icon="shield"
         footer={
           <>
-            <button type="button" className="btn secondary" onClick={() => setWizard(null)}>
+            <Button look="white" onClick={() => setWizard(null)}>
               {t.common.actions.cancel}
-            </button>
-            <button type="button" className="btn" onClick={verify} disabled={busy}>
-              {busy && <Spinner />}
+            </Button>
+            <Button look="primary" onClick={verify} busy={busy}>
               {c.verify}
-            </button>
+            </Button>
           </>
         }
       >
         {wizard && (
-          <div>
-            <p className="mono small mb16 break-all">{wizard.domain.domain}</p>
-            <div className="radio-tabs" role="tablist">
-              {(['dns_txt', 'well_known'] as const).map((method) => (
-                <button
-                  key={method}
-                  type="button"
-                  role="tab"
-                  aria-selected={wizard.method === method}
-                  className={wizard.method === method ? 'active' : ''}
-                  onClick={() => setWizard({ ...wizard, method })}
-                >
-                  {c.method[method]}
-                </button>
-              ))}
+          <div className="acct-stack">
+            <p className="acct-mono">{wizard.domain.domain}</p>
+            <Tabs
+              id="domain-method"
+              label={c.wizardVerifyTitle}
+              items={(['dns_txt', 'well_known'] as const).map((method) => ({ key: method, label: c.method[method] }))}
+              value={wizard.method}
+              onChange={(method) => setWizard({ ...wizard, method })}
+            />
+            <div id="domain-method-panel" role="tabpanel" aria-labelledby={`domain-method-${wizard.method}`} className="acct-stack">
+              <p className="ui-small">{wizard.method === 'dns_txt' ? c.dnsHint : c.fileHint}</p>
+              <dl className="acct-facts acct-code-facts">
+                {wizard.method === 'dns_txt' ? (
+                  <>
+                    {row(c.host, dnsRecordName(wizard.domain.domain))}
+                    {row(c.type, 'TXT')}
+                    {row(c.value, wizard.domain.challenge)}
+                  </>
+                ) : (
+                  <>
+                    {row(c.filePath, wellKnownUrl(wizard.domain.domain))}
+                    {row(c.fileContent, wizard.domain.challenge)}
+                  </>
+                )}
+              </dl>
             </div>
-            <p className="form-hint mb16">{wizard.method === 'dns_txt' ? c.dnsHint : c.fileHint}</p>
-            <dl className="code-block domain-record">
-              {wizard.method === 'dns_txt' ? (
-                <>
-                  {row(c.host, dnsRecordName(wizard.domain.domain))}
-                  {row(c.type, 'TXT')}
-                  {row(c.value, wizard.domain.challenge)}
-                </>
-              ) : (
-                <>
-                  {row(c.filePath, wellKnownUrl(wizard.domain.domain))}
-                  {row(c.fileContent, wizard.domain.challenge)}
-                </>
-              )}
-            </dl>
-            <button type="button" className="btn secondary full mt16" onClick={() => copy(wizard.domain.challenge)}>
-              <I name="copy" />
+            <Button icon="copy" onClick={() => copy(wizard.domain.challenge)}>
               {c.copy}
-            </button>
-            <div className="info-strip mt16">
-              <I name="info" />
-              <span>{c.either}</span>
-            </div>
-            {error && (
-              <p role="alert" className="form-error mt16">
-                {error}
-              </p>
-            )}
+            </Button>
+            <Note>{c.either}</Note>
+            {error && <Note tone="err" role="alert">{error}</Note>}
           </div>
         )}
-      </Modal>
+      </Dialog>
     </>
   );
 }
