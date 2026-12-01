@@ -1,0 +1,4 @@
+/* Saving a Ree (components/content/favorite-button.tsx). */
+.fav-btn[aria-pressed='true'] { background: var(--color-re-coral-50); color: var(--color-re-coral-600); }
+.fav-btn[aria-pressed='true'] svg { fill: currentcolor; }
+.fav-btn.is-on-cover { background: var(--color-re-card); box-shadow: var(--shadow-re-sm); }
