@@ -266,7 +266,7 @@ export function Connections({
           }}
         >
           <Field id="domain-name" label={c.domainLabel} hint={c.domainHint} error={error}>
-            <Input id="domain-name" className="acct-mono" value={name} placeholder="docs.example.com" maxLength={253} required autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} aria-invalid={Boolean(error) || undefined} aria-describedby={fieldNote('domain-name')} onChange={(event) => setName(event.target.value)} />
+            <Input id="domain-name" className="acct-mono" value={name} placeholder="docs.example.com" maxLength={253} required data-autofocus="" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-invalid={Boolean(error) || undefined} aria-describedby={fieldNote('domain-name')} onChange={(event) => setName(event.target.value)} />
           </Field>
         </form>
       </Dialog>

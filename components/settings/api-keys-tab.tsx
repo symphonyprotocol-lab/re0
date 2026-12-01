@@ -218,7 +218,7 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
           }}
         >
           <Field id="api-key-name" label={a.form.name}>
-            <Input id="api-key-name" value={name} placeholder={a.form.namePlaceholder} maxLength={60} required autoFocus autoComplete="off" onChange={(event) => setName(event.target.value)} />
+            <Input id="api-key-name" value={name} placeholder={a.form.namePlaceholder} maxLength={60} required data-autofocus="" autoComplete="off" onChange={(event) => setName(event.target.value)} />
           </Field>
           <Field id="api-key-expiry" label={a.form.expiry}>
             <select id="api-key-expiry" className="ui-input" value={expiry} onChange={(event) => setExpiry(event.target.value as typeof expiry)}>
@@ -254,7 +254,7 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
             <div className="acct-code">
               <code>{secret}</code>
             </div>
-            <Button icon="copy" onClick={() => copy(secret)}>
+            <Button icon="copy" data-autofocus="" onClick={() => copy(secret)}>
               {a.created.copy}
             </Button>
             <div className="ui-field">

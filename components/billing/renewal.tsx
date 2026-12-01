@@ -62,7 +62,7 @@ export function RenewalControl({ cancelAtPeriodEnd, periodEndLabel }: { cancelAt
         small
         footer={
           <>
-            <Button look="white" autoFocus onClick={() => setConfirming(false)}>
+            <Button look="white" data-autofocus="" onClick={() => setConfirming(false)}>
               {b.manage.keep}
             </Button>
             <Button look="danger" busy={busy} onClick={() => change('cancel')}>

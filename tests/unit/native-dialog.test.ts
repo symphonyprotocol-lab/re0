@@ -5,11 +5,20 @@
  * then a request the page may cancel only once until the user does
  * something else.
  */
-import { describe, expect, it } from 'vitest';
-import { dialogEvents } from '@/components/ui/use-native-dialog';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { dialogEvents, showDialog } from '@/components/ui/use-native-dialog';
+
+/** Something marked `data-autofocus`, in this dialog unless `inside` says otherwise. */
+interface Marked { name: string; disabled?: boolean; unseen?: boolean; hidden?: boolean; inside?: unknown }
+
+beforeAll(() => void vi.stubGlobal('getComputedStyle', (element: { hidden?: boolean }) => ({ visibility: element.hidden ? 'hidden' : 'visible' })));
+afterAll(() => void vi.unstubAllGlobals());
 
 class Browser {
   open = false;
+  marked: Marked[] = [];
+  /** What has the focus: the browser's own choice until something else takes it. */
+  focus = '';
   isConnected = true;
   shown = 0;
   /** What the page wants, as React's state. */
@@ -30,6 +39,17 @@ class Browser {
     if (this.open || !this.isConnected) throw new Error('InvalidStateError');
     this.open = true;
     this.shown += 1;
+    this.focus = 'first control';
+  }
+  querySelectorAll(selector: string) {
+    if (selector !== '[data-autofocus]') throw new Error(selector);
+    return this.marked.map((item) => ({
+      hidden: item.hidden,
+      closest: () => item.inside ?? this,
+      matches: () => item.disabled ?? false,
+      getClientRects: () => (item.unseen ? [] : [{}]),
+      focus: () => (this.focus = item.name),
+    }));
   }
   /** The `close` event comes after the dialog has closed. */
   close(target: unknown = this) {
@@ -147,5 +167,36 @@ describe('an ordinary dialog', () => {
     page.click({});
     expect([page.open, page.closed]).toEqual([true, 0]);
     expect(page.escape()).toBe(false);
+  });
+});
+
+describe('the first focus', () => {
+  const shown = (marked: Marked[]) => {
+    const page = new Browser(true);
+    page.open = false;
+    page.marked = marked;
+    showDialog(page as never);
+    return page.focus;
+  };
+
+  it('is the browser’s choice when nothing is marked, or nothing marked can take it', () => {
+    expect(shown([])).toBe('first control');
+    expect(shown([{ name: 'disabled', disabled: true }, { name: 'not drawn', unseen: true }, { name: 'hidden', hidden: true }, { name: 'another dialog', inside: {} }])).toBe('first control');
+  });
+
+  it('is the first marked one that can take it', () => {
+    expect(shown([{ name: 'another dialog', inside: {} }, { name: 'disabled', disabled: true }, { name: '取消' }, { name: 'later' }])).toBe('取消');
+  });
+
+  it('is given again when a dialog shown once is opened again, and not by anything else that happens in it', () => {
+    const page = new Browser(false);
+    page.marked = [{ name: 'copy' }];
+    page.close();
+    expect(page.focus).toBe('copy');
+    page.focus = 'done';
+    page.escape();
+    page.click();
+    page.request();
+    expect(page.focus).toBe('done');
   });
 });
