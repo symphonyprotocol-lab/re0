@@ -147,7 +147,15 @@ describe('a whole run with another address', () => {
     expect({ code, connections }).toEqual({ code: 1, connections: 0 });
   });
 
-  it('and with a config that leaves the setup file out', { timeout: 30_000 }, async () => {
+  it('and with a config that has no setup files', { timeout: 30_000 }, async () => {
+    writeFileSync(join(dir, 'vitest.config.mjs'), `export default { root: ${JSON.stringify(ROOT)}, resolve: { alias: { '@': ${JSON.stringify(ROOT)} } }, test: { include: ['tests/**/*.test.ts'] } };`);
+    const { code, output } = await vitest(['--config', join(dir, 'vitest.config.mjs')]);
+    expect(output).toContain('are not those of a test database');
+    expect(output).not.toMatch(/made-up|secret/);
+    expect({ code, connections }).toEqual({ code: 1, connections: 0 });
+  });
+
+  it('and with one that has another, which would let the file connect', { timeout: 30_000 }, async () => {
     /* One that points the driver at the listener, as local-postgres.ts would: without the check, the file would connect. */
     writeFileSync(join(dir, 'point.mjs'), `import { neonConfig } from ${JSON.stringify(join(ROOT, 'node_modules/@neondatabase/serverless/index.mjs'))};
 Object.assign(neonConfig, { wsProxy: () => '127.0.0.1:${port}/v2', useSecureWebSocket: false, pipelineTLS: false, pipelineConnect: false });`);

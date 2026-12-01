@@ -75,7 +75,7 @@ export function testEnvironment(env: NodeJS.ProcessEnv, home: string, database: 
   };
 }
 
-/** The caller's arguments, as they are. Their own `--config` is used instead of ours: vitest takes one. */
+/** The caller's arguments, as they are. Their own `--config` is used instead of ours: vitest takes one. It should extend ours (see the README). */
 export function vitestArguments(args: readonly string[]): string[] {
   const theirs = args.some((arg) => /^(-c|--config)(=|$)/.test(arg));
   return ['run', ...(theirs ? [] : ['--config', CONFIG]), ...args];
