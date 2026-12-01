@@ -267,9 +267,17 @@ describeWithDb('a refund of the asker’s purchase voids the owner’s unmatured
 describeWithDb('paying off a refund debt restores the owner’s voided earnings in step', () => {
   const PRICES = { planPriceId: 'x', packPriceId: 'y' };
 
+  /**
+   * In no particular order: two can have the same time, to the millisecond,
+   * and their ids are random. Compare their amounts with `deltas`; the
+   * balance after each step says which came first.
+   */
   async function entriesOf(userId: string, reason: 'earned_void' | 'earned_restore') {
     return db().select().from(schema.creditEntry).where(and(eq(schema.creditEntry.userId, userId), eq(schema.creditEntry.reason, reason)));
   }
+
+  /** The entries' amounts, smallest first, however they were read. */
+  const deltas = (entries: readonly { delta: number }[]) => entries.map((entry) => entry.delta).sort((a, b) => a - b);
 
   /** One answered question paid from a Pack whose rest is held, then that Pack refunded or charged back in full: 100,000 owed, FEE voided. */
   async function voidedByDebt(action = 'refund') {
@@ -296,7 +304,7 @@ describeWithDb('paying off a refund debt restores the owner’s voided earnings 
     [after] = await earnedGrants(ownerId);
     expect(after!.remaining).toBe(FEE);
     const restores = await entriesOf(ownerId, 'earned_restore');
-    expect(restores.map((entry) => entry.delta)).toEqual([2_000, 3_000]);
+    expect(deltas(restores)).toEqual([2_000, 3_000]);
     expect(restores.every((entry) => entry.refId === pack.purchaseId)).toBe(true);
     /* Settling again, or credits arriving with no debt left, gives nothing more. */
     expect(await db().transaction((tx) => restoreVoidedEarned(tx, pack.purchaseId))).toBe(0);
@@ -317,7 +325,7 @@ describeWithDb('paying off a refund debt restores the owner’s voided earnings 
     await db().transaction((tx) => placeHold(tx, { userId: askerId, kind: 'knowledge', amount: 100_000 - 2 * (QUERY_BASE_FEE + FEE), refId: crypto.randomUUID() }));
     await billing.applyPaddleEvent(refundEvent(pack.transactionId), PRICES);
     await boughtPack(askerId, 100_000);
-    expect((await entriesOf(ownerId, 'earned_restore')).map((entry) => entry.delta)).toEqual([FEE]);
+    expect(deltas(await entriesOf(ownerId, 'earned_restore'))).toEqual([FEE]);
     expect((await earnedGrants(ownerId)).map((grant) => grant.remaining)).toEqual([FEE, FEE]);
   });
 
@@ -333,7 +341,7 @@ describeWithDb('paying off a refund debt restores the owner’s voided earnings 
     await boughtPack(askerId, 50_000);
     const [after] = await earnedGrants(ownerId);
     expect(after).toMatchObject({ id: grant.id, remaining: FEE, withdrawableAt: grant.withdrawableAt });
-    expect((await entriesOf(ownerId, 'earned_restore')).map((entry) => entry.delta)).toEqual([1_000, 4_000]);
+    expect(deltas(await entriesOf(ownerId, 'earned_restore'))).toEqual([1_000, 4_000]);
     const [debt] = await db().select().from(schema.creditDebt).where(eq(schema.creditDebt.userId, askerId));
     expect(debt!.remaining).toBe(0);
   });
