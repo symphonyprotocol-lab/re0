@@ -21,23 +21,37 @@ This is the rebuild (`rebuild` branch). The plan is [`rebuild-proposal.md`](rebu
 ## Running it
 
 ```bash
-npm install
-npm run db:up     # local Postgres 18 + pgvector in Docker, and its WebSocket proxy
-npm run db:migrate
-npm run dev
+npm ci
+npm run db:up       # local Postgres 18 + pgvector in Docker, and its WebSocket proxy
+npm run db:migrate  # backs the local database up, then applies missing migrations
+npm run dev         # http://localhost:3000, and test sign-in at http://localhost:3001
 ```
 
-Local development runs against a Postgres container (`docker-compose.yml`: `re0-dev-pg` on `127.0.0.1:5432`, data in the `re0-dev-pg` volume) behind `tests/fixtures/wsproxy.mjs` (`re0-dev-wsproxy` on `127.0.0.1:5433`), because the app's driver speaks Postgres over a WebSocket. Point `.env.local` at it:
+`npm run dev` (`scripts/dev`) stays on this computer, whatever the shell and `.env*` files say. Ctrl+C stops everything it started.
 
-```bash
-DATABASE_URL="postgres://postgres:pw@127.0.0.1:5432/re0"
-DATABASE_URL_UNPOOLED="postgres://postgres:pw@127.0.0.1:5432/re0"
-DATABASE_WS_PROXY="127.0.0.1:5433/v2"
-```
+- **Database:** always `re0` in the local container (`docker-compose.yml`: `re0-dev-pg` on `127.0.0.1:5432`, data in the `re0-dev-pg` volume), through `re0-dev-wsproxy` on `127.0.0.1:5433`, because the app's driver speaks Postgres over a WebSocket. If it does not answer, or migrations are missing, the start stops and names the command to run. It never starts a container or migrates by itself.
+- **Settings:** the app gets a fixed set of variables, and only terminal settings (such as `PATH` and `LANG`) from the shell. `.env*` files are never read, also when they change while Next runs, and never changed; nothing has to be moved away. This is done by hiding the files from every Node process, not by reading them, so their contents do not matter.
+- **Network:** every Node process loads `scripts/dev/guard.cjs`, which refuses connections that leave this computer, except to `fonts.googleapis.com` and `fonts.gstatic.com` on port 443 for Next's font downloads. Local development doesn't use other tools' saved sign-ins. Model endpoints point at a closed local port as a second layer, so AI features, uploads, Google / GitHub sign-in and payments show their errors. `CRON_SECRET` is not set either, so the cron routes stay shut and `npm run cron:local` does not work with it. Each start first checks that the guard works with the installed Node and Next, and stops if it does not. Refused connections are listed in `.re0-dev/guard.log` (Next's check for a new version, `registry.npmjs.org`, is normal). Browsers and programs other than Node are not covered.
+- **Address:** only this computer can open the site. The host and port are fixed, and a port that is in use stops the start. `npm run dev -- --help` lists the options; Turbopack is refused because the guard does not cover it.
+- **Data:** this is the real local database, not a copy. Opening pages can do the app's normal housekeeping, such as resuming interrupted source processing. AI actions fail without a model; those failures may be recorded, and affected models briefly skipped.
+- **Test sign-in:** type any name at `http://localhost:3001`. A new name makes a new, empty test account in the local database.
 
-`vercel env pull` writes Vercel's Development values instead; put these three lines back afterwards. There is no Neon branch for local development any more; Neon serves production (and preview builds) only.
+The first start makes `AUTH_SECRET`, `ADMIN_SECRET_KEY` and `E2E_LOGIN_SECRET` for this checkout in `.re0-dev/secrets.json`, which git ignores and only you can read. Keep that file: a damaged one stops the start and is never replaced. Another checkout makes its own, so copy the file (with mode 600) to use the same ones.
 
-Environment (`.env.local`, or `vercel env pull`):
+Data in the local database that was encrypted with another `ADMIN_SECRET_KEY` cannot be opened, and opens again with the right key:
+
+- Saved model keys count as missing, so their calls fail. Firecrawl keys are skipped for a while.
+- Administrators' authenticator codes do not match. Do not use `/admin/login` then: too many tries lock the account for 15 minutes (nothing is reset).
+- Redeem codes cannot be shown or exported.
+- GitHub connections cannot be used. They stay as they are and work again with the right key, unless you disconnect or reconnect one yourself.
+
+All of this is for `npm run dev`. A local production build (`npm run build` and `npm start`) behaves like production, where a GitHub connection that cannot be opened is dropped, and it does not load the guard. Never use it with the database you keep your data in.
+
+Data you save again is encrypted with this checkout's key. `AUTH_SECRET` is different too, so earlier sign-ins end.
+
+`npm run db:migrate` uses the same fixed database. If migrations are missing, it first makes a backup in `~/.re0-dev/backups` that only you can read, checks that it holds every table and can be read back in full, and only then migrates. Without a good backup it does not migrate. Stop `npm run dev` first. Backups are not removed automatically. `pg_restore --list <file>` shows what is in one. `npm run db:studio` is off, because Drizzle Studio's page comes from the internet and would read the database; use `npm run db:psql`. `drizzle.config.ts` does not load `.env.local`, so run drizzle-kit through these commands.
+
+Environment for deployments, and for the scripts that load `.env.local` (not for `npm run dev`):
 
 | Variable | Purpose |
 | --- | --- |
@@ -63,7 +77,7 @@ Environment (`.env.local`, or `vercel env pull`):
 | `PADDLE_PLAN_PRICE_ID`, `PADDLE_PACK_PRICE_ID` | the catalogue prices: Plan USD 10 monthly (quantity 1), Pack USD 10 (quantity 1–10) |
 | `PADDLE_CHECKOUT_BASE_URL` | optional: the origin a transaction's checkout link points at, when it is not `APP_BASE_URL` (Paddle will not take `localhost`) |
 | `E2E_LOGIN_SECRET` | `next dev` only: enables `POST /api/auth/e2e` for test sign-in; ignored in builds |
-| `DATABASE_WS_PROXY` | not in production builds: the WebSocket proxy in front of a local Postgres (`127.0.0.1:5433/v2` with `npm run db:up`); `next dev` and `drizzle-kit` both honour it |
+| `DATABASE_WS_PROXY` | not in production builds: the WebSocket proxy in front of a local Postgres (`127.0.0.1:5433/v2` with `npm run db:up`); `npm run dev` and `npm run db:migrate` always set it |
 
 The first visitor of `/admin/login` on an empty database registers the owner (password + TOTP); after that the page only signs in.
 
@@ -77,7 +91,7 @@ HTTP 401/402/403 cools a key for five minutes; HTTP 429 honors `Retry-After` (on
 
 ```bash
 npm run db:generate   # after editing db/schema.ts
-npm run db:migrate    # apply to DATABASE_URL_UNPOOLED (through DATABASE_WS_PROXY locally)
+npm run db:migrate    # back up the local database, then apply to it (never to another one)
 npm run db:psql       # psql into the local database
 npm run db:down       # stop the containers; the volume keeps the data
 ```
