@@ -45,6 +45,18 @@ describe('deployment environment', () => {
     for (const RE0_ENV of ['', 'test', 'production', 'other']) expect(selfHosted({ RE0_ENV })).toBe(true);
   });
 
+  it('keeps crawlers out wherever RE0_NOINDEX is set to anything but 0, and changes nothing otherwise', () => {
+    for (const env of EVERY) {
+      for (const RE0_NOINDEX of [undefined, '', '0']) {
+        expect([env, RE0_NOINDEX, mayBeCrawled({ ...env, RE0_NOINDEX })]).toEqual([env, RE0_NOINDEX, mayBeCrawled(env)]);
+      }
+      for (const RE0_NOINDEX of ['1', 'true', 'yes', ' 1', '01']) {
+        expect([env, RE0_NOINDEX, mayBeCrawled({ ...env, RE0_NOINDEX })]).toEqual([env, RE0_NOINDEX, false]);
+        if (env.RE0_ENV !== undefined) expect(consoleEnvironment({ ...env, RE0_NOINDEX }, env.NODE_ENV)).not.toBe('production');
+      }
+    }
+  });
+
   it('never labels anything production that crawlers are kept out of, where RE0_ENV is set', () => {
     for (const env of EVERY.filter((each) => each.RE0_ENV !== undefined)) {
       if (!mayBeCrawled(env)) expect([env, consoleEnvironment(env, env.NODE_ENV)]).not.toEqual([env, 'production']);
@@ -67,6 +79,17 @@ describe('robots.txt', () => {
         expect([env, result]).toEqual([env, { rules: { userAgent: '*', disallow: '/' } }]);
       }
     }
+  });
+
+  it('disallows everything on production with RE0_NOINDEX=1, and only then', () => {
+    vi.stubEnv('RE0_ENV', 'production');
+    vi.stubEnv('VERCEL_ENV', undefined);
+    for (const value of [undefined, '', '0']) {
+      vi.stubEnv('RE0_NOINDEX', value);
+      expect([value, robots().rules]).toMatchObject([value, { allow: '/' }]);
+    }
+    vi.stubEnv('RE0_NOINDEX', '1');
+    expect(robots()).toEqual({ rules: { userAgent: '*', disallow: '/' } });
   });
 });
 

@@ -19,8 +19,13 @@ export function selfHosted(env: Env = process.env): boolean {
   return env.RE0_ENV !== undefined;
 }
 
-/** Whether crawlers may visit. */
+/**
+ * Whether crawlers may visit. `RE0_NOINDEX` keeps them out of a production
+ * server that isn't the real site; any value but empty or `0` counts, so a
+ * typo can't let them in.
+ */
 export function mayBeCrawled(env: Env = process.env): boolean {
+  if (env.RE0_NOINDEX && env.RE0_NOINDEX !== '0') return false;
   if (env.VERCEL_ENV && env.VERCEL_ENV !== 'production') return false;
   return env.RE0_ENV === undefined || env.RE0_ENV === 'production';
 }

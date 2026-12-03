@@ -22,7 +22,7 @@ The database holds every table the migrations make (`re0_owner` owns them), and 
 6. **Create Caddy's certificate volume** once: `docker volume create re0-production-caddy-data`.
 7. **Start:** `deploy/compose.sh production SETTINGS up -d`. The app checks the key again before it starts (below), then Caddy and the scheduler start once the app is healthy.
 
-Settings (the settings file, not secrets): `RE0_APP_IMAGE`, `RE0_MIGRATE_IMAGE`, `RE0_PRODUCTION_SECRETS_DIR`, `RE0_PRODUCTION_ENCRYPTION_KEY_FILE`, `RE0_PRODUCTION_HOST`, `RE0_PRODUCTION_DB_NETWORK`, `RE0_PRODUCTION_STORAGE_NETWORK`, `PADDLE_ENVIRONMENT`, and optionally `RE0_S3_BUCKET` (default `re0-files`), `RE0_S3_REGION` (default `us-east-1`), `RE0_S3_ENDPOINT` (default `http://storage:9000`) and the app's own non-secret settings listed under `app` in `deploy/compose.yaml`.
+Settings (the settings file, not secrets): `RE0_APP_IMAGE`, `RE0_MIGRATE_IMAGE`, `RE0_PRODUCTION_SECRETS_DIR`, `RE0_PRODUCTION_ENCRYPTION_KEY_FILE`, `RE0_PRODUCTION_HOST`, `RE0_PRODUCTION_DB_NETWORK`, `RE0_PRODUCTION_STORAGE_NETWORK`, `PADDLE_ENVIRONMENT`, and optionally `RE0_NOINDEX` (see below), `RE0_S3_BUCKET` (default `re0-files`), `RE0_S3_REGION` (default `us-east-1`), `RE0_S3_ENDPOINT` (default `http://storage:9000`) and the app's own non-secret settings listed under `app` in `deploy/compose.yaml`.
 
 Secrets, one file each:
 
@@ -151,6 +151,7 @@ deploy/compose.sh test /path/to/test.env up -d
 | Sign-in, `noindex` | always | no |
 | HSTS | removed, because for `localhost` it would affect every other site on this computer | sent by the app |
 | Paddle | always the sandbox | `PADDLE_ENVIRONMENT`: exactly `production` or `sandbox` |
+| Search engines | kept out (`noindex` header, `robots.txt`) | allowed; `RE0_NOINDEX=1` keeps them out, for a host that isn't the real site |
 | Database and files | its own, empty, in this project | the existing ones, on `RE0_PRODUCTION_DB_NETWORK` and `RE0_PRODUCTION_STORAGE_NETWORK` |
 | `storage-setup` secrets | `RE0_TEST_STORAGE_SETUP_SECRETS_DIR` | none: the existing store's bucket and accounts are already made |
 
@@ -270,3 +271,12 @@ The only values are `production` and `test`, exactly as written. Compose sets on
 | anything else, even empty | kept out | the same as `test` |
 
 If `VERCEL_ENV` is also set, neither one wins: if either says it isn't production, crawlers are kept out. An empty `VERCEL_ENV` counts as unset, as before. The test site also keeps its sign-in and `noindex` header.
+
+### `RE0_NOINDEX`
+
+For a production server that isn't the real site, such as a test host that uses `production.Caddyfile`, set `RE0_NOINDEX=1` in the settings file. Then:
+
+- Caddy sends `X-Robots-Tag: noindex, nofollow, noarchive` on every response, as the test site does;
+- `robots.txt` disallows everything, and the console calls itself preview.
+
+It is off by default: Compose passes `0` when it is unset or empty. Never set it for the real site. Any other value but `0` counts as on, so a typo keeps crawlers out rather than letting them in. Changing it means restarting Caddy and the app (`up -d`).

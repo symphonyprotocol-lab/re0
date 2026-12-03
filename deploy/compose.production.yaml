@@ -19,10 +19,13 @@ services:
       - 0.0.0.0:443:443/udp
     environment:
       RE0_PRODUCTION_HOST: ${RE0_PRODUCTION_HOST:?set it to the site's host name (docs/self-hosting.md)}
+      # 1 keeps search engines out (docs/self-hosting.md); off by default.
+      RE0_NOINDEX: ${RE0_NOINDEX:-0}
 
   app:
     environment:
       RE0_ENV: production
+      RE0_NOINDEX: ${RE0_NOINDEX:-0}
       APP_BASE_URL: https://${RE0_PRODUCTION_HOST}
       PADDLE_ENVIRONMENT: ${PADDLE_ENVIRONMENT:?set it to production or sandbox}
     volumes:

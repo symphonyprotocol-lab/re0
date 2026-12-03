@@ -143,6 +143,12 @@ describe('Compose files', () => {
     const { environment } = services(merged('test')).app as { environment: YamlMap };
     expect(environment).toMatchObject({ DB_DRIVER: 'pg', STORAGE_DRIVER: 's3', RE0_ENV: 'test', PADDLE_ENVIRONMENT: 'sandbox' });
     expect((services(merged('production')).app as { environment: YamlMap }).environment).toMatchObject({ DB_DRIVER: 'pg', RE0_ENV: 'production', PADDLE_ENVIRONMENT: expect.stringMatching(/^\$\{PADDLE_ENVIRONMENT:\?/) });
+    /* Off unless production's settings turn it on; the test site is always noindex. */
+    for (const service of ['app', 'caddy']) {
+      expect((services(merged('production'))[service] as { environment: YamlMap }).environment.RE0_NOINDEX).toBe('${RE0_NOINDEX:-0}');
+      expect((services(merged('test'))[service] as { environment?: YamlMap }).environment?.RE0_NOINDEX).toBeUndefined();
+    }
+    expect(code('deploy/production.env.example')).toMatch(/^RE0_NOINDEX=0$/m);
   });
 
   it('pin every image by digest, or take it from a setting with no default', () => {
@@ -491,7 +497,7 @@ describe('Caddyfiles', () => {
     const site = caddy('deploy/caddy/production.Caddyfile');
     expect(words(site)).toEqual(['', 'import common.caddy', 'https://{$RE0_PRODUCTION_HOST}', 'http://']);
     expect(words(inside(site, ''))).toEqual(['import global.caddy']);
-    expect(words(inside(site, 'https://{$RE0_PRODUCTION_HOST}'))).toEqual(['import re0']);
+    expect(words(inside(site, 'https://{$RE0_PRODUCTION_HOST}'))).toEqual(['@noindex expression `"{$RE0_NOINDEX:0}" != "0"`', 'header @noindex X-Robots-Tag "noindex, nofollow, noarchive"', 'import re0']);
     expect(words(inside(site, 'http://'))).toEqual(['abort']);
   });
 

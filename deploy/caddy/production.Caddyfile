@@ -7,6 +7,10 @@
 import common.caddy
 
 https://{$RE0_PRODUCTION_HOST} {
+	# RE0_NOINDEX (production.env): a host that isn't the real site, such as
+	# a test server, is kept out of search engines. Off when it is 0 or unset.
+	@noindex expression `"{$RE0_NOINDEX:0}" != "0"`
+	header @noindex X-Robots-Tag "noindex, nofollow, noarchive"
 	import re0
 }
 
