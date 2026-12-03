@@ -1,8 +1,10 @@
 /**
  * The report at the end of deploy/database/app-grants.sql, on a database that
- * has TOAST tables (any table with a text column) and sequences. The test
- * account may not create roles, so the report is run for current_user instead
- * of re0_app; the grants themselves are not run here.
+ * has TOAST tables (any table with a text column) and sequences. The grants
+ * themselves are not run here, and re0_app need not exist: the report is run
+ * for an account that has the same rights. Locally that is current_user, which
+ * may not create roles; where current_user is a superuser (CI), which has
+ * every privilege whatever is revoked, it is a role made for the test.
  */
 import { afterAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -15,13 +17,26 @@ const { db } = await import('@/lib/infra/db');
 const { sql } = await import('drizzle-orm');
 
 const script = readFileSync(join(process.cwd(), 'deploy', 'database', 'app-grants.sql'), 'utf8');
-/** The final `select`, for current_user. */
-const report = script.slice(script.lastIndexOf('\nselect\n')).replaceAll("'re0_app'", 'current_user');
-/** Each privilege check, with its guard. */
-const checks = report.match(/case when[\s\S]*?else false end/g) ?? [];
+const select = script.slice(script.lastIndexOf('\nselect\n'));
+/** The final `select`, for another account: `current_user` or a quoted role name. */
+const reportFor = (account: string) => select.replaceAll("'re0_app'", account);
+/** Each privilege check, with its guard, for current_user. */
+const checks = reportFor('current_user').match(/case when[\s\S]*?else false end/g) ?? [];
 
 const created: string[] = [];
 const clients: pg.Client[] = [];
+const roles: string[] = [];
+
+/** An account with re0_app's rights on what the database holds now, and how to name it in SQL. */
+async function accountLikeTheApp(client: pg.Client): Promise<{ sql: string; name: string }> {
+  const { rows } = await client.query('select rolsuper from pg_roles where rolname = current_user');
+  if (!rows[0].rolsuper) return { sql: 'current_user', name: 'current_user' };
+  const role = uniqueName('grants_app').replace(/[^a-z0-9_]/gi, '_').toLowerCase();
+  await client.query(`create role ${role} nologin`);
+  roles.push(role);
+  await client.query(`grant select, insert, update, delete on all tables in schema public to ${role}; grant usage, select on all sequences in schema public to ${role}`);
+  return { sql: `'${role}'`, name: role };
+}
 
 async function databaseWithToast(): Promise<pg.Client> {
   const name = uniqueName('grants').replace(/[^a-z0-9_]/gi, '_').toLowerCase();
@@ -45,6 +60,7 @@ async function databaseWithToast(): Promise<pg.Client> {
 afterAll(async () => {
   for (const client of clients) await client.end().catch(() => undefined);
   for (const name of created) await db().execute(sql.raw(`drop database if exists ${name} with (force)`));
+  for (const role of roles) await db().execute(sql.raw(`drop role if exists ${role}`));
 });
 
 describeWithDb('app-grants.sql report', () => {
@@ -53,11 +69,12 @@ describeWithDb('app-grants.sql report', () => {
     const { rows: toast } = await client.query(`select count(*)::int as n from pg_class where relkind = 't'`);
     expect(toast[0].n).toBeGreaterThan(0);
 
-    const { rows } = await client.query(report);
+    const account = await accountLikeTheApp(client);
+    const { rows } = await client.query(reportFor(account.sql));
     expect(rows).toEqual([{ public_tables: '2', public_tables_without_rights: '0', sequences_without_rights: '0' }]);
 
-    await client.query('revoke usage, select on sequence counter from current_user');
-    const { rows: after } = await client.query(report);
+    await client.query(`revoke usage, select on sequence counter from ${account.name}`);
+    const { rows: after } = await client.query(reportFor(account.sql));
     expect(after[0].sequences_without_rights).toBe('1');
   });
 
