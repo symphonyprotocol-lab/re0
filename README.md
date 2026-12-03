@@ -48,6 +48,7 @@ Environment (`.env.local`, or `vercel env pull`):
 | `ADMIN_SECRET_KEY` (or the older `CREDENTIAL_ENCRYPTION_KEY`) | encrypts model API keys and TOTP secrets, ≥ 32 chars |
 | `GOOGLE_OAUTH_CLIENT_ID/SECRET`, `GITHUB_OAUTH_CLIENT_ID/SECRET` | sign-in |
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob (private store) |
+| `STORAGE_DRIVER`, `STORAGE_READ_ONLY`, `S3_*` | optional: read files from an S3-compatible store instead, or refuse every change to files ([docs/storage.md](docs/storage.md)) |
 | `AI_GATEWAY_API_KEY` | AI Gateway (on Vercel the OIDC token works without it) |
 | `GENERATION_MODEL`, `EMBEDDING_MODEL`, `TRANSCRIPTION_MODEL` | fallback models when the console has none (`provider/model` for the gateway) |
 | `GENERATION_BASE_URL` / `_API_KEY` (and `EMBEDDING_*`, `TRANSCRIPTION_*`), or `LLM_BASE_URL` / `LLM_API_KEY` for all kinds | point a kind at an OpenAI-compatible endpoint instead of the gateway |

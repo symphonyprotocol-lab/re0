@@ -1,0 +1,98 @@
+# A test deployment, on top of compose.yaml. Its project, volumes and settings
+# have names of their own, so it cannot reach production's. It listens only on
+# this machine, asks for a sign-in, makes its own certificate and is never
+# indexed. Use only made-up data.
+name: re0-test
+
+services:
+  caddy:
+    command: ['caddy', 'run', '--config', '/etc/caddy/test.Caddyfile', '--adapter', 'caddyfile']
+    ports:
+      - 127.0.0.1:${RE0_TEST_PORT:-8443}:${RE0_TEST_PORT:-8443}/tcp
+    environment:
+      RE0_TEST_HOST: ${RE0_TEST_HOST:-re0-test.localhost}
+      RE0_TEST_PORT: ${RE0_TEST_PORT:-8443}
+    volumes:
+      - type: bind
+        source: ${RE0_TEST_SECRETS_DIR:?set it to the test secrets directory (docs/self-hosting.md)}/caddy
+        target: /run/secrets/re0
+        read_only: true
+        bind:
+          create_host_path: false
+
+  app:
+    environment:
+      RE0_ENV: test
+      APP_BASE_URL: https://${RE0_TEST_HOST:-re0-test.localhost}:${RE0_TEST_PORT:-8443}
+      PADDLE_ENVIRONMENT: sandbox
+    volumes:
+      - type: bind
+        source: ${RE0_TEST_SECRETS_DIR:?set it to the test secrets directory (docs/self-hosting.md)}/app
+        target: /run/secrets/re0
+        read_only: true
+        bind:
+          create_host_path: false
+      # Supplied by whoever runs this, never made here.
+      - type: bind
+        source: ${RE0_TEST_ENCRYPTION_KEY_FILE:?set it to a made-up encryption key's file (docs/self-hosting.md)}
+        target: /run/secrets/re0-encryption/CREDENTIAL_ENCRYPTION_KEY
+        read_only: true
+        bind:
+          create_host_path: false
+    mem_limit: 2g
+    cpus: 2
+
+  postgres:
+    # max_connections leaves room for the app's pool, migrations, a backup
+    # and a person. shm_size is at least maintenance_work_mem, which parallel
+    # index builds share.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=1GB
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - max_connections=60
+    volumes:
+      - type: bind
+        source: ${RE0_TEST_SECRETS_DIR:?set it to the test secrets directory (docs/self-hosting.md)}/postgres
+        target: /run/secrets/re0
+        read_only: true
+        bind:
+          create_host_path: false
+    shm_size: 512m
+    mem_limit: 2g
+    cpus: 2
+
+  storage:
+    volumes:
+      - type: bind
+        source: ${RE0_TEST_SECRETS_DIR:?set it to the test secrets directory (docs/self-hosting.md)}/storage
+        target: /run/secrets/re0
+        read_only: true
+        bind:
+          create_host_path: false
+    mem_limit: 1g
+    cpus: 1
+
+  migrate:
+    volumes:
+      - type: bind
+        source: ${RE0_TEST_SECRETS_DIR:?set it to the test secrets directory (docs/self-hosting.md)}/migrate
+        target: /run/secrets/re0
+        read_only: true
+        bind:
+          create_host_path: false
+
+volumes:
+  caddy-data:
+    name: re0-test-caddy-data
+  caddy-config:
+    name: re0-test-caddy-config
+  postgres-data:
+    name: re0-test-postgres-data
+  storage-data:
+    name: re0-test-storage-data

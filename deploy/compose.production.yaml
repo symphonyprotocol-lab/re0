@@ -1,0 +1,98 @@
+# Production, on top of compose.yaml. Its project, volumes and settings have
+# names of their own, so nothing meant for test can reach them. Starting
+# points for 8 cores and 22 GiB without swap, not a promise of capacity.
+name: re0-production
+
+services:
+  caddy:
+    command: ['caddy', 'run', '--config', '/etc/caddy/production.Caddyfile', '--adapter', 'caddyfile']
+    ports:
+      # IPv4 only: over IPv6, Docker can give every visitor its own address.
+      - 0.0.0.0:80:80/tcp
+      - 0.0.0.0:443:443/tcp
+      - 0.0.0.0:443:443/udp
+    environment:
+      RE0_PRODUCTION_HOST: ${RE0_PRODUCTION_HOST:?set it to the site's host name (docs/self-hosting.md)}
+
+  app:
+    environment:
+      RE0_ENV: production
+      APP_BASE_URL: https://${RE0_PRODUCTION_HOST}
+      PADDLE_ENVIRONMENT: ${PADDLE_ENVIRONMENT:?set it to production or sandbox}
+    volumes:
+      - type: bind
+        source: ${RE0_PRODUCTION_SECRETS_DIR:?set it to the production secrets directory (docs/self-hosting.md)}/app
+        target: /run/secrets/re0
+        read_only: true
+        bind:
+          create_host_path: false
+      # Supplied by whoever runs this, never made here.
+      - type: bind
+        source: ${RE0_PRODUCTION_ENCRYPTION_KEY_FILE:?set it to the file with the key the existing data was encrypted with, checked before the app starts (docs/self-hosting.md)}
+        target: /run/secrets/re0-encryption/CREDENTIAL_ENCRYPTION_KEY
+        read_only: true
+        bind:
+          create_host_path: false
+    mem_limit: 4g
+    cpus: 4
+
+  postgres:
+    # max_connections leaves room for the app's pool, migrations, a backup
+    # and a person. shm_size is at least maintenance_work_mem, which parallel
+    # index builds share.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=5GB
+      - -c
+      - effective_cache_size=7GB
+      - -c
+      - maintenance_work_mem=512MB
+      - -c
+      - max_connections=60
+    volumes:
+      - type: bind
+        source: ${RE0_PRODUCTION_SECRETS_DIR:?set it to the production secrets directory (docs/self-hosting.md)}/postgres
+        target: /run/secrets/re0
+        read_only: true
+        bind:
+          create_host_path: false
+    shm_size: 4g
+    mem_limit: 10g
+    cpus: 6
+
+  storage:
+    volumes:
+      - type: bind
+        source: ${RE0_PRODUCTION_SECRETS_DIR:?set it to the production secrets directory (docs/self-hosting.md)}/storage
+        target: /run/secrets/re0
+        read_only: true
+        bind:
+          create_host_path: false
+    mem_limit: 2g
+    cpus: 2
+
+  migrate:
+    volumes:
+      - type: bind
+        source: ${RE0_PRODUCTION_SECRETS_DIR:?set it to the production secrets directory (docs/self-hosting.md)}/migrate
+        target: /run/secrets/re0
+        read_only: true
+        bind:
+          create_host_path: false
+
+volumes:
+  # The external ones are made once, by hand (docs/self-hosting.md): Compose
+  # never creates or removes them, not even with `down -v`. Docker's own
+  # commands still can. Caddy's holds the certificates.
+  caddy-data:
+    name: re0-production-caddy-data
+    external: true
+  caddy-config:
+    name: re0-production-caddy-config
+  postgres-data:
+    name: re0-production-postgres-data
+    external: true
+  storage-data:
+    name: re0-production-storage-data
+    external: true

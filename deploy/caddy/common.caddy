@@ -1,0 +1,61 @@
+# What both sites do with a request they accept. The app sends its own
+# security headers; nothing here adds to them or changes them.
+(re0) {
+	log
+
+	# The container's own health check asks the app. Both are harmless to
+	# anyone (they say nothing and cost next to nothing), just not needed.
+	@health path /api/livez /api/livez/* /api/readyz /api/readyz/*
+	respond @health 404
+
+	# Files still go straight from the browser to storage, so requests are
+	# small. This changes when uploads go through the app.
+	request_body {
+		max_size 5MB
+	}
+
+	# Responses are not compressed or buffered here. Caddy passes on a stream
+	# (no length, or text/event-stream) as it arrives. flush_interval stays
+	# unset: -1 would also keep a request running after its visitor has left.
+	reverse_proxy app:3000 {
+		# The app limits sign-ins and anonymous use by address, and compares
+		# a request's origin with its host. Caddy itself replaces
+		# X-Forwarded-For, -Host and -Proto, since it trusts no proxy
+		# (global.caddy). This replaces the one other name the app reads,
+		# and drops the rest.
+		header_up X-Real-IP {remote_host}
+		header_up -Forwarded
+		header_up -X-Forwarded-Port
+		header_up -X-Forwarded-Server
+		header_up -X-Forwarded-Prefix
+		header_up -X-Forwarded-Scheme
+		header_up -X-Forwarded-Ssl
+		header_up -X-Original-*
+		header_up -X-Client-IP
+		header_up -X-Cluster-Client-IP
+		header_up -True-Client-IP
+		header_up -CF-Connecting-IP
+		header_up -X-Vercel-*
+
+		transport http {
+			dial_timeout 5s
+			# The longest wait for a first byte, for requests of up to 900
+			# seconds. It must end before read_timeout, which is also the
+			# longest wait between two bytes. On a reused connection that one
+			# counts from when the connection was last used, so it is longer by
+			# more than `keepalive`. Were it to end first there, a request that
+			# is safe to repeat would be sent to the app a second time.
+			response_header_timeout 15m30s
+			read_timeout 17m
+			write_timeout 17m
+			# Shorter than the app's KEEP_ALIVE_TIMEOUT (Dockerfile).
+			keepalive 60s
+		}
+	}
+}
+
+# Caddy's own health check, from inside its container only.
+http://127.0.0.1:2020 {
+	bind 127.0.0.1
+	respond 200
+}

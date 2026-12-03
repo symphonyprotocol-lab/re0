@@ -1,0 +1,16 @@
+# Production. Asks for a real certificate for RE0_PRODUCTION_HOST, so that
+# name must point here, and sends http:// on to https://.
+{
+	import global.caddy
+}
+
+import common.caddy
+
+https://{$RE0_PRODUCTION_HOST} {
+	import re0
+}
+
+# Any other name over plain HTTP. Over HTTPS there is no certificate for one.
+http:// {
+	abort
+}

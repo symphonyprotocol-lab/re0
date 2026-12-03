@@ -1,0 +1,53 @@
+# Nothing goes into the build unless it is listed here, and then not if it
+# looks like one of the files below. That cannot recognise every secret or
+# export, so build from a clean copy of one commit (docs/self-hosting.md).
+*
+!app
+!components
+!db
+!i18n
+!lib
+!public
+!scripts
+!deploy
+deploy/*
+!deploy/docker
+!drizzle.config.ts
+!middleware.ts
+!next.config.mjs
+!package.json
+!package-lock.json
+!postcss.config.mjs
+!tsconfig.json
+
+# Never, wherever they are.
+**/.env*
+**/*.env
+**/*.csv
+**/*.tsv
+**/*.ndjson
+**/*.jsonl
+**/*.parquet
+**/*.xls
+**/*.xlsx
+**/*.zip
+**/*.7z
+**/*.log
+**/.git
+**/.claude
+**/.next
+**/.vercel
+**/.DS_Store
+**/*.db
+**/*.sqlite*
+**/*.dump
+**/*.bak
+**/*.backup
+**/*.tar*
+**/*.gz
+**/*.md
+**/*.pem
+**/*.key
+**/node_modules
+# Clears a database, and is only for development.
+scripts/reset-dev-database.mts

@@ -1,0 +1,235 @@
+# re0 on its own server: the parts test and production share. Not used on its
+# own -- start it through deploy/compose.sh, which adds compose.test.yaml or
+# compose.production.yaml (docs/self-hosting.md). There is no scheduler and no
+# backup here yet.
+#
+# The images below are pinned by digest, except the two built from this
+# repository, which come from the settings and have no default.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
+x-hardening: &hardening
+  platform: linux/amd64
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging: *logging
+
+services:
+  caddy:
+    <<: *hardening
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    cap_add:
+      - NET_BIND_SERVICE
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    networks:
+      - edge
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+      - type: bind
+        source: ./caddy
+        target: /etc/caddy
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:2020/']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    # `stop` and `down` stop it first. It lets open requests finish
+    # (grace_period in global.caddy), then the app stops. When Docker or the
+    # server shuts down, neither the order nor the time is kept.
+    stop_grace_period: 17m
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 256
+
+  app:
+    <<: *hardening
+    image: ${RE0_APP_IMAGE:?set it to the app image to run (docs/self-hosting.md)}
+    pull_policy: missing
+    restart: unless-stopped
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+      - /app/.next/cache:size=256m,uid=10001,gid=10001,mode=0700
+    networks:
+      - edge
+      - data
+      - storage
+    environment:
+      DB_DRIVER: pg
+      # Not secret. One with no value here comes from the settings file, and
+      # is left unset when it isn't there.
+      GENERATION_BASE_URL:
+      GENERATION_MODEL:
+      GENERATION_SUPPORTS_IMAGES:
+      EMBEDDING_BASE_URL:
+      EMBEDDING_MODEL:
+      EMBEDDING_PROVIDER_BASE_URL:
+      TRANSCRIPTION_BASE_URL:
+      TRANSCRIPTION_MODEL:
+      LLM_BASE_URL:
+      PROVIDER_COST_RATES:
+      FIRECRAWL_BASE_URL:
+      GOOGLE_OAUTH_CLIENT_ID:
+      GITHUB_OAUTH_CLIENT_ID:
+      GITHUB_APP_CLIENT_ID:
+      GITHUB_APP_SLUG:
+      PADDLE_CLIENT_TOKEN:
+      PADDLE_PLAN_PRICE_ID:
+      PADDLE_PACK_PRICE_ID:
+      PADDLE_CHECKOUT_BASE_URL:
+      GOOGLE_SITE_VERIFICATION:
+      BING_SITE_VERIFICATION:
+      CLAIM_DNS_RESOLVERS:
+    # Nothing restarts it for failing its health check (the image's, on
+    # /api/readyz): restarting the app would not bring a database back.
+    # Longer than one request of 900 seconds. Nothing limits how long work in
+    # the background runs, so it can still be cut off.
+    stop_grace_period: 17m
+    pids_limit: 512
+
+  postgres:
+    <<: *hardening
+    # Provisional: the versions of Postgres and pgvector must be checked
+    # against production's before any of its data is restored here.
+    image: pgvector/pgvector:0.8.7-pg18-trixie@sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa
+    restart: unless-stopped
+    # What its entrypoint needs to own its files and then stop being root.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    networks:
+      - data
+    environment:
+      POSTGRES_DB: re0
+      POSTGRES_PASSWORD_FILE: /run/secrets/re0/SUPERUSER_PASSWORD
+      # A password for every network connection, this container's included;
+      # its own socket needs none, for the health check. The locale is the
+      # image's: provisional, like the version.
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    volumes:
+      # From 18 on the image keeps its data in a versioned directory below
+      # this one.
+      - postgres-data:/var/lib/postgresql
+      # Runs once, on an empty volume.
+      - type: bind
+        source: ./postgres
+        target: /docker-entrypoint-initdb.d
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      # Over TCP, which the server used for first-time setup does not open,
+      # and then the mark that setup makes last (postgres/10-accounts.sh). The
+      # image never runs a failed setup again, so without exactly that mark
+      # the database must not look ready.
+      test: ['CMD-SHELL', 'pg_isready -q -h 127.0.0.1 -U postgres -d re0 && test "$$(psql -XqAt -U postgres -d re0 -c "select shobj_description(oid, ''pg_database'') from pg_database where datname = current_database()")" = "re0 accounts ready, version 1"']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    stop_grace_period: 5m
+    pids_limit: 512
+
+  # S3 storage: RustFS, one server with one volume. The app cannot use it
+  # yet, so nothing waits for it. start.sh holds its settings. The digest is
+  # its linux/amd64 image, not the index of all platforms. The version is
+  # provisional and must be reviewed before use: nothing starts it unless it
+  # is named, and compose.sh refuses to name it in production.
+  storage:
+    <<: *hardening
+    profiles:
+      - storage
+    image: rustfs/rustfs:1.0.7@sha256:d56a18b722567850f35bb11f9767d145809e5a98548d4fd3b20fd77318db8774
+    restart: unless-stopped
+    init: true
+    user: 10001:10001
+    entrypoint: ['/bin/sh', '/storage/start.sh']
+    command: ['/etc/rustfs/entrypoint.sh', 'rustfs']
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    networks:
+      - storage
+    volumes:
+      - storage-data:/data
+      - type: bind
+        source: ./storage
+        target: /storage
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://127.0.0.1:9000/health/ready']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    stop_grace_period: 2m
+    pids_limit: 512
+
+  # Only ever by hand, with its command: deploy/compose.sh <which> run --rm migrate <command>
+  migrate:
+    <<: *hardening
+    image: ${RE0_MIGRATE_IMAGE:?set it to the migrate image built with the app image (docs/self-hosting.md)}
+    profiles:
+      - migrate
+    pull_policy: missing
+    restart: 'no'
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    networks:
+      - data
+    environment:
+      DB_DRIVER: pg
+      HOME: /tmp
+      SEARCH_INDEX_BUDGET_MINUTES:
+      SEARCH_INDEX_MEMORY:
+    # An index build is not cut short.
+    stop_grace_period: 30m
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 256
+
+networks:
+  # Caddy and the app. The only one that reaches the internet.
+  edge: {}
+  data:
+    internal: true
+  storage:
+    internal: true
+
+# Their names are in compose.test.yaml and compose.production.yaml.
+volumes:
+  caddy-data: {}
+  caddy-config: {}
+  postgres-data: {}
+  storage-data: {}
