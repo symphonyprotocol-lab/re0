@@ -14,6 +14,11 @@ https://{$RE0_PRODUCTION_HOST} {
 	import re0
 }
 
+# RE0_WWW_REDIRECT (production.env): 1 also serves www.RE0_PRODUCTION_HOST,
+# only to send it on to RE0_PRODUCTION_HOST. Exactly 0 or 1: any other value
+# names a file that isn't there, and Caddy doesn't start.
+import www-{$RE0_WWW_REDIRECT:0}.caddy
+
 # Any other name over plain HTTP. Over HTTPS there is no certificate for one.
 http:// {
 	abort

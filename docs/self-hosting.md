@@ -22,7 +22,7 @@ The database holds every table the migrations make (`re0_owner` owns them), and 
 6. **Create Caddy's certificate volume** once: `docker volume create re0-production-caddy-data`.
 7. **Start:** `deploy/compose.sh production SETTINGS up -d`. The app checks the key again before it starts (below), then Caddy and the scheduler start once the app is healthy.
 
-Settings (the settings file, not secrets): `RE0_APP_IMAGE`, `RE0_MIGRATE_IMAGE`, `RE0_PRODUCTION_SECRETS_DIR`, `RE0_PRODUCTION_ENCRYPTION_KEY_FILE`, `RE0_PRODUCTION_HOST`, `RE0_PRODUCTION_DB_NETWORK`, `RE0_PRODUCTION_STORAGE_NETWORK`, `PADDLE_ENVIRONMENT`, and optionally `RE0_NOINDEX` (see below), `RE0_S3_BUCKET` (default `re0-files`), `RE0_S3_REGION` (default `us-east-1`), `RE0_S3_ENDPOINT` (default `http://storage:9000`) and the app's own non-secret settings listed under `app` in `deploy/compose.yaml`.
+Settings (the settings file, not secrets): `RE0_APP_IMAGE`, `RE0_MIGRATE_IMAGE`, `RE0_PRODUCTION_SECRETS_DIR`, `RE0_PRODUCTION_ENCRYPTION_KEY_FILE`, `RE0_PRODUCTION_HOST`, `RE0_PRODUCTION_DB_NETWORK`, `RE0_PRODUCTION_STORAGE_NETWORK`, `PADDLE_ENVIRONMENT`, and optionally `RE0_NOINDEX` and `RE0_WWW_REDIRECT` (see below), `RE0_S3_BUCKET` (default `re0-files`), `RE0_S3_REGION` (default `us-east-1`), `RE0_S3_ENDPOINT` (default `http://storage:9000`) and the app's own non-secret settings listed under `app` in `deploy/compose.yaml`.
 
 Secrets, one file each:
 
@@ -152,6 +152,7 @@ deploy/compose.sh test /path/to/test.env up -d
 | HSTS | removed, because for `localhost` it would affect every other site on this computer | sent by the app |
 | Paddle | always the sandbox | `PADDLE_ENVIRONMENT`: exactly `production` or `sandbox` |
 | Search engines | kept out (`noindex` header, `robots.txt`) | allowed; `RE0_NOINDEX=1` keeps them out, for a host that isn't the real site |
+| `www.` name | none | none; `RE0_WWW_REDIRECT=1` sends it on to the host with a 308 |
 | Database and files | its own, empty, in this project | the existing ones, on `RE0_PRODUCTION_DB_NETWORK` and `RE0_PRODUCTION_STORAGE_NETWORK` |
 | `storage-setup` secrets | `RE0_TEST_STORAGE_SETUP_SECRETS_DIR` | none: the existing store's bucket and accounts are already made |
 
@@ -280,3 +281,12 @@ For a production server that isn't the real site, such as a test host that uses 
 - `robots.txt` disallows everything, and the console calls itself preview.
 
 It is off by default: Compose passes `0` when it is unset or empty. Never set it for the real site. Any other value but `0` counts as on, so a typo keeps crawlers out rather than letting them in. Changing it means restarting Caddy and the app (`up -d`).
+
+### `RE0_WWW_REDIRECT`
+
+For the real site, when `www.` and the host name must both work (as on Vercel, where `www.` is sent on to the bare name), set `RE0_WWW_REDIRECT=1` in the settings file. Then Caddy:
+
+- asks for a certificate for `www.RE0_PRODUCTION_HOST` too, as soon as it starts, so that name must point here first;
+- answers every request to it with a 308 to the same path and query on `https://RE0_PRODUCTION_HOST`.
+
+It is off by default (Compose passes `0` when it is unset or empty), and a test host doesn't need it. The value must be exactly `0` or `1`: `production.Caddyfile` imports `www-0.caddy` or `www-1.caddy` by it, so with any other value Caddy doesn't start. Changing it means restarting Caddy (`up -d`).
