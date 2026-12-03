@@ -1,5 +1,7 @@
 import { defineConfig } from 'drizzle-kit';
 import { loadEnvConfig } from '@next/env';
+import { databaseDriver, directPgConnection } from './lib/infra/db-driver';
+import { keepDrizzleKitOn } from './scripts/drizzle-kit-driver';
 
 /**
  * drizzle-kit runs outside Next, so nothing has read `.env.local` yet. Using
@@ -10,6 +12,15 @@ import { loadEnvConfig } from '@next/env';
 loadEnvConfig(process.cwd());
 
 /*
+ * Left to itself drizzle-kit would take `pg` because it is installed. It has
+ * read `.env` before this file runs, and the loader above keeps what is
+ * already set. So `.env` wins over `.env.local` here, unlike in the app
+ * (docs/database-drivers.md).
+ */
+const driver = databaseDriver();
+keepDrizzleKitOn(driver);
+
+/*
  * The local Docker database (docker-compose.yml) is a plain Postgres behind
  * tests/fixtures/wsproxy.mjs, and drizzle-kit migrates through the Neon
  * WebSocket driver, so it needs the same proxy hook lib/infra/db.ts sets.
@@ -17,10 +28,10 @@ loadEnvConfig(process.cwd());
  * build -- a separate module instance from the CommonJS one a static import
  * here would configure -- so this configures it the same way. The callback
  * runs as soon as the module loads, before drizzle-kit opens a connection.
- * Never on Vercel or in production.
+ * Never on Vercel or in production, nor with DB_DRIVER=pg.
  */
 const wsProxy =
-  process.env.NODE_ENV !== 'production' && !process.env.VERCEL ? process.env.DATABASE_WS_PROXY : undefined;
+  driver === 'neon' && process.env.NODE_ENV !== 'production' && !process.env.VERCEL ? process.env.DATABASE_WS_PROXY : undefined;
 if (wsProxy) {
   void import('@neondatabase/serverless').then(({ neonConfig }) => {
     neonConfig.wsProxy = () => wsProxy;
@@ -30,14 +41,21 @@ if (wsProxy) {
   });
 }
 
+// Migrations run through the unpooled endpoint, see architecture.md 19.1
+const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL ?? '';
+
+/*
+ * For `pg`, the checked parts rather than the string: given only a string,
+ * drizzle-kit lets its parameters and PGSSLMODE decide on certificate checks.
+ * `generate` connects to nothing and needs no address.
+ */
+const credentials = driver === 'pg' && url ? directPgConnection(url) : { url };
+
 export default defineConfig({
   schema: './db/schema.ts',
   out: './db/migrations',
   dialect: 'postgresql',
-  dbCredentials: {
-    // Migrations run through the unpooled endpoint, see architecture.md 19.1
-    url: process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL ?? '',
-  },
+  dbCredentials: credentials,
   strict: true,
   verbose: true,
 });

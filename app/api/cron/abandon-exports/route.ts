@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { fail, json } from '@/lib/http/respond';
+import { storageRefusal } from '@/lib/http/storage';
 import { timingSafeEqual } from '@/lib/infra/crypto/tokens';
 import { abandonExports } from '@/lib/services/video';
 
@@ -15,5 +16,7 @@ export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
   const presented = request.headers.get('authorization') ?? '';
   if (!secret || !timingSafeEqual(presented, `Bearer ${secret}`)) return fail('unauthorized', 401);
+  const refused = storageRefusal();
+  if (refused) return refused;
   return json(await abandonExports());
 }

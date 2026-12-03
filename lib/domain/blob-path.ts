@@ -15,8 +15,9 @@ export function isSafeBlobPathname(pathname: string): boolean {
 }
 
 
+/** The error does not repeat the pathname: it names its owner, and errors are logged. */
 export function assertBlobPathname(pathname: string): string {
-  if (!isSafeBlobPathname(pathname)) throw new Error(`unsafe blob pathname: ${JSON.stringify(pathname.slice(0, 200))}`);
+  if (!isSafeBlobPathname(pathname)) throw new Error('unsafe blob pathname');
   return pathname;
 }
 

@@ -2,9 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { put } from '@vercel/blob/client';
 import { exportBrowserRefused, exportCost, hasVideoAudio, introSize, renderKey, scriptDownload, type IntroProps } from '@/lib/domain/video';
 import { api } from '@/lib/client/upload';
+import { putFile } from '@/lib/client/put-file';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDate } from '@/i18n/format';
 import { PIcon } from '@/components/rees/proto-icon';
@@ -22,7 +22,7 @@ export interface LastExport {
 
 type Start =
   | { cached: true; url: string; aspect: string }
-  | { cached: false; exportId: string; cost: number; props: IntroProps; upload: { pathname: string; token: string } };
+  | { cached: false; exportId: string; cost: number; props: IntroProps; upload: { pathname: string; token: string; uploadUrl?: string } };
 
 type Job =
   | { phase: 'render' | 'upload'; percent: number }
@@ -178,14 +178,7 @@ export function ExportPanel({
       });
       const blob = await getBlob();
       setJob({ phase: 'upload', percent: 0 });
-      await put(start.upload.pathname, blob, {
-        access: 'private',
-        token: start.upload.token,
-        contentType: 'video/mp4',
-        multipart: blob.size > 8 * 1024 * 1024,
-        abortSignal: controller.signal,
-        onUploadProgress: (event) => setJob({ phase: 'upload', percent: Math.round(event.percentage) }),
-      });
+      await putFile(start.upload, blob, { contentType: 'video/mp4', signal: controller.signal, onProgress: (percent) => setJob({ phase: 'upload', percent }) });
       setJob({ phase: 'finish' });
       const done = await api<{ url?: string; cost?: number; error?: string }>(`/api/rees/${ree.id}/video/exports/${start.exportId}/complete`, { method: 'POST' });
       if (!done.ok || !done.data.url) throw new Error(done.data.error ?? 'complete');

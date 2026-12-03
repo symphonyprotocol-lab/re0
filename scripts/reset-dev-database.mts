@@ -42,9 +42,33 @@ import nextEnv from '@next/env';
 import { neon } from '@neondatabase/serverless';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
+import { databaseDriver } from '../lib/infra/db-driver.js';
 import { journalProblems, localMigrations } from './migration-journal.mjs';
 
 nextEnv.loadEnvConfig(process.cwd());
+
+/*
+ * Only Neon's driver, which clears the database below: with any other, the
+ * migration could be refused after that and leave the database empty. The
+ * setting is not printed, in case it is a connection string. Once checked it
+ * is set, so the migration is handed the same one: drizzle.config.ts does not
+ * let an env file replace what it was given.
+ *
+ * Not covered: drizzle-kit's own check that it can only use this driver
+ * (scripts/drizzle-kit-driver.ts) runs with the migration, after the clear.
+ * Should it fail, say after a drizzle-kit upgrade, the migration stops and
+ * the database stays empty until it is run again.
+ */
+function onlyNeon(): 'neon' {
+  try {
+    const driver = databaseDriver();
+    if (driver === 'neon') return driver;
+  } catch {
+    /* Not a driver at all: refused the same way. */
+  }
+  return refuse('DB_DRIVER must be unset or "neon"; this script works only with Neon');
+}
+process.env.DB_DRIVER = onlyNeon();
 
 /** Endpoints that serve production. Never reset, whatever else is true. */
 const PRODUCTION_ENDPOINTS = new Set(

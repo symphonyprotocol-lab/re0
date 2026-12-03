@@ -20,6 +20,7 @@ import { asc, eq } from 'drizzle-orm';
 import { REMOVED_WORKSPACE_PURGE_BATCH } from '@/lib/constants';
 import { deleteBlobs, listByPrefix } from '@/lib/infra/blob-access';
 import { db, schema } from '@/lib/infra/db';
+import { assertStorageWritable } from '@/lib/infra/storage-settings';
 
 /** Walks of one prefix per run, each checked by a fresh listing. */
 const PASSES = 3;
@@ -35,6 +36,7 @@ export interface RemovedWorkspacePurge {
 }
 
 export async function purgeRemovedWorkspaceBlobs({ budget = REMOVED_WORKSPACE_PURGE_BATCH, deadline = Date.now() + 240_000 }: { budget?: number; deadline?: number } = {}): Promise<RemovedWorkspacePurge> {
+  assertStorageWritable();
   const table = schema.removedWorkspace;
   const rows = await db().select({ id: table.workspaceId }).from(table).orderBy(asc(table.removedAt), asc(table.workspaceId));
   let deleted = 0;

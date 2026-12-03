@@ -37,6 +37,13 @@ const DAY = 24 * 60 * 60 * 1000;
 const start = new Date('2026-11-01T00:00:00Z');
 const end = new Date('2026-12-01T00:00:00Z');
 const during = new Date('2026-11-10T00:00:00Z');
+/*
+ * When the checkouts `ours()` leaves behind were made: before every other
+ * date here. Tests fix their own "now", so a row made at the real time would
+ * count as still open once the real date reached theirs, and `startCheckout`
+ * would cancel it in Paddle.
+ */
+const CHECKOUT_MADE = new Date('2026-09-30T00:00:00Z');
 
 async function newUser(): Promise<string> {
   const subject = uniqueName('buyer');
@@ -133,14 +140,14 @@ async function ours(event: { event_type: string; data: unknown }) {
   if (event.event_type.startsWith('transaction.') && data.origin === 'web') {
     await db()
       .insert(schema.paddleCheckout)
-      .values({ paddleTransactionId: data.id, userId, kind, quantity: data.items?.[0]?.quantity ?? 1, unitCredits: credits })
+      .values({ paddleTransactionId: data.id, userId, kind, quantity: data.items?.[0]?.quantity ?? 1, unitCredits: credits, createdAt: CHECKOUT_MADE })
       .onConflictDoNothing();
   }
   if (event.event_type.startsWith('subscription.') && !data.transaction_id) {
     const [held] = await db().select({ id: schema.subscription.id }).from(schema.subscription).where(eq(schema.subscription.paddleSubscriptionId, data.id)).limit(1);
     if (held) return;
     data.transaction_id = id('txn');
-    await db().insert(schema.paddleCheckout).values({ paddleTransactionId: data.transaction_id, userId, kind: 'plan', quantity: 1, unitCredits: 50_000 });
+    await db().insert(schema.paddleCheckout).values({ paddleTransactionId: data.transaction_id, userId, kind: 'plan', quantity: 1, unitCredits: 50_000, createdAt: CHECKOUT_MADE });
   }
 }
 
