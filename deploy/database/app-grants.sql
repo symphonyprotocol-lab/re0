@@ -36,11 +36,19 @@ $grants$;
 alter default privileges for role re0_owner in schema public grant select, insert, update, delete on tables to re0_app;
 alter default privileges for role re0_owner in schema public grant usage, select on sequences to re0_app;
 
--- What re0_app may do, for whoever ran this to read.
+-- What re0_app may do, for whoever ran this to read. Postgres may test the
+-- conditions of a WHERE in any order, and has_sequence_privilege fails on
+-- anything that isn't a sequence (a TOAST table, say), so each privilege
+-- check sits in a CASE that only reaches it for the right kind of relation,
+-- and system schemas are left out.
 select
   (select count(*) from pg_tables t where t.schemaname = 'public') as public_tables,
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname = 'public' and c.relkind in ('r', 'p')
-      and not (has_table_privilege('re0_app', c.oid, 'select') and has_table_privilege('re0_app', c.oid, 'insert')
-               and has_table_privilege('re0_app', c.oid, 'update') and has_table_privilege('re0_app', c.oid, 'delete'))) as public_tables_without_rights,
-  (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'S' and not has_sequence_privilege('re0_app', c.oid, 'usage')) as sequences_without_rights;
+    where n.nspname = 'public' and n.nspname not in ('pg_toast', 'pg_catalog', 'information_schema')
+      and case when c.relkind in ('r', 'p')
+               then not (has_table_privilege('re0_app', c.oid, 'select') and has_table_privilege('re0_app', c.oid, 'insert')
+                         and has_table_privilege('re0_app', c.oid, 'update') and has_table_privilege('re0_app', c.oid, 'delete'))
+               else false end) as public_tables_without_rights,
+  (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and n.nspname not in ('pg_toast', 'pg_catalog', 'information_schema')
+      and case when c.relkind = 'S' then not has_sequence_privilege('re0_app', c.oid, 'usage') else false end) as sequences_without_rights;
