@@ -8,9 +8,15 @@
 	@health path /api/livez /api/livez/* /api/readyz /api/readyz/*
 	respond @health 404
 
-	# Files still go straight from the browser to storage, so requests are
-	# small. This changes when uploads go through the app.
-	request_body {
+	# Requests are small, except uploads to S3 storage, which go through the
+	# app (app/api/storage/upload): up to the largest file a ticket allows
+	# (100 MB of audio), which the app checks for each ticket.
+	@upload path /api/storage/upload
+	request_body @upload {
+		max_size 110MB
+	}
+	@small not path /api/storage/upload
+	request_body @small {
 		max_size 5MB
 	}
 

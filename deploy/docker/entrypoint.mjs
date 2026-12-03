@@ -1,7 +1,9 @@
 /**
  * Starts a re0 container (docs/self-hosting.md):
  *
- *   entrypoint.mjs app                     the site
+ *   entrypoint.mjs app                     the site, once the encryption key is checked
+ *   entrypoint.mjs check-key               only that check (key-check.mjs)
+ *   entrypoint.mjs cron                    the scheduled jobs (cron.mjs)
  *   entrypoint.mjs migrate <command ...>   one command a person chose; there is no default
  *
  * Secrets are files, one per name, in a directory mounted for this container
@@ -15,11 +17,10 @@
  * the newer name wins. Only the older names are taken here. The newer ones
  * are refused whatever they hold, so there is never a second key to choose.
  *
- * A key that is present and long enough can still be the wrong one. That
- * cannot be checked here, and starting the app is not a way to find out
- * (docs/self-hosting.md).
- *
- * RE0_TRIAL=private is for a private trial only, never production (trial.mjs).
+ * A key that is present and long enough can still be the wrong one, so the
+ * app starts only when the key opens what the database already holds, or
+ * when it holds nothing sealed yet (key-check.mjs). Starting the app is never
+ * the way to find out.
  */
 import { spawn } from 'node:child_process';
 import { readdirSync } from 'node:fs';
@@ -27,7 +28,8 @@ import { constants } from 'node:os';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkDatabase, checkPaddle, ENCRYPTION_KEY, passOn, readSecret, Refused, refuse, withoutVercelSignIn } from './settings.mjs';
-import { checkTrialDatabase, checkTrialFiles, checkTrialKeys, checkTrialSettings, isTrial, TRIAL_SECRETS } from './trial.mjs';
+import { startCron } from './cron.mjs';
+import { runKeyCheck } from './key-check.mjs';
 
 const SECRETS = {
   app: {
@@ -38,6 +40,8 @@ const SECRETS = {
       'GENERATION_API_KEY',
       'EMBEDDING_API_KEY',
       'TRANSCRIPTION_API_KEY',
+      'SPEECH_API_KEY',
+      'OPENAI_API_KEY',
       'LLM_API_KEY',
       'EMBEDDING_PROVIDER_API_KEY',
       'FIRECRAWL_API_KEY',
@@ -47,16 +51,23 @@ const SECRETS = {
       'GITHUB_APP_CLIENT_SECRET',
       'PADDLE_API_KEY',
       'PADDLE_WEBHOOK_SECRET',
+      'S3_ACCESS_KEY_ID',
+      'S3_SECRET_ACCESS_KEY',
     ],
   },
   migrate: { required: ['DATABASE_URL_UNPOOLED'], optional: [] },
+  cron: { required: ['CRON_SECRET'], optional: [] },
 };
+/** check-key reads the app's secrets, and needs only these of them. */
+SECRETS['check-key'] = SECRETS.app;
+/** Roles that take the encryption key. */
+const WITH_KEY = ['app', 'check-key'];
 /** Never set here: a name that would win over a key, local development's, and Vercel's own. */
 const REFUSED = ['ADMIN_SECRET_KEY', 'AUTH_SECRET', 'E2E_LOGIN_SECRET', 'DATABASE_WS_PROXY', 'BLOB_READ_WRITE_TOKEN'];
 
-function readSecrets(role, trial) {
+function readSecrets(role) {
   const directory = process.env.RE0_SECRETS_PATH || '/run/secrets/re0';
-  const { required, optional } = trial ? TRIAL_SECRETS : SECRETS[role];
+  const { required, optional } = SECRETS[role];
   let found;
   try {
     found = readdirSync(directory);
@@ -70,7 +81,7 @@ function readSecrets(role, trial) {
   const missing = required.filter((name) => !found.includes(name));
   if (missing.length) refuse(`missing secret: ${missing.join(', ')}`);
   const secrets = new Map(found.map((name) => [name, readSecret(directory, name, process.env.RE0_ENV)]));
-  if (role === 'app') secrets.set(ENCRYPTION_KEY, readEncryptionKey());
+  if (WITH_KEY.includes(role)) secrets.set(ENCRYPTION_KEY, readEncryptionKey());
   return secrets;
 }
 
@@ -92,11 +103,12 @@ function checkSettings(role) {
   const { env } = process;
   for (const name of REFUSED) if (env[name] !== undefined) refuse(`${name} must not be set`);
   if (Object.keys(env).some((name) => /^VERCEL(_|$)/.test(name))) refuse('variables that start with VERCEL must not be set');
-  for (const { required, optional } of [...Object.values(SECRETS), TRIAL_SECRETS, { required: [ENCRYPTION_KEY], optional: [] }]) {
+  for (const { required, optional } of [...Object.values(SECRETS), { required: [ENCRYPTION_KEY], optional: [] }]) {
     for (const name of [...required, ...optional]) {
       if (env[name] !== undefined) refuse(`${name} must be a secret file, not an environment variable`);
     }
   }
+  if (role === 'cron') return;
   if (env.DB_DRIVER !== 'pg') refuse('DB_DRIVER must be "pg"');
   if (role !== 'app') return;
 
@@ -127,26 +139,16 @@ function run([command, ...args]) {
 }
 
 const [role, ...command] = process.argv.slice(2);
+const home = dirname(dirname(fileURLToPath(import.meta.url)));
 try {
-  if (!Object.hasOwn(SECRETS, role ?? '')) refuse('say what to start: app or migrate');
-  if (role === 'app' && command.length) refuse('app takes no command');
+  if (!Object.hasOwn(SECRETS, role ?? '')) refuse('say what to start: app, check-key, cron or migrate');
+  if (role !== 'migrate' && command.length) refuse(`${role} takes no command`);
   if (role === 'migrate' && !command.length) {
     refuse('no migration command was given, and there is no default: migrations never run by themselves (docs/self-hosting.md)');
   }
-  /* A trial's own checks come first: they refuse, among others, the settings that choose where secrets are read from. */
-  const trial = isTrial(process.env);
-  const home = dirname(dirname(fileURLToPath(import.meta.url)));
-  if (trial) {
-    checkTrialSettings(role, process.env);
-    checkTrialFiles(home, process.env);
-  }
-  checkSettings(role);
-  const secrets = readSecrets(role, trial);
+  checkSettings(role === 'check-key' ? 'app' : role);
+  const secrets = readSecrets(role);
   for (const name of ['DATABASE_URL', 'DATABASE_URL_UNPOOLED']) if (secrets.has(name)) checkDatabase(name, secrets.get(name).value);
-  if (trial) {
-    checkTrialDatabase(secrets.get('DATABASE_URL').value);
-    checkTrialKeys(secrets);
-  }
   for (const [name, secret] of secrets) passOn(name, secret, process.env);
   if (role === 'app') withoutVercelSignIn(home, process.env);
 } catch (error) {
@@ -154,6 +156,24 @@ try {
   process.exit(78);
 }
 
-/* The server runs in this process, so it gets the signals itself and can finish its work. */
-if (role === 'app') await import(new URL('../server.js', import.meta.url).href);
-else run(command);
+if (WITH_KEY.includes(role)) {
+  const code = await runKeyCheck(process.env, home);
+  if (role === 'check-key') process.exit(code);
+  /* Wrong, or not checked: the app would treat what it cannot open as missing, and remove GitHub connections. */
+  if (code !== 0 && code !== 2) {
+    console.error('re0 did not start: the encryption key does not open the stored data, or could not be checked (docs/self-hosting.md)');
+    process.exit(78);
+  }
+}
+
+if (role === 'cron') {
+  await startCron(process.env, new URL('./vercel.json', import.meta.url)).catch((error) => {
+    console.error(`re0 cron stopped: ${error instanceof Error ? error.message : 'unexpected error'}`);
+    process.exit(1);
+  });
+} else if (role === 'app') {
+  /* The server runs in this process, so it gets the signals itself and can finish its work. */
+  await import(new URL('../server.js', import.meta.url).href);
+} else {
+  run(command);
+}

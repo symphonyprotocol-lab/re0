@@ -110,9 +110,9 @@ describe('/media from S3', () => {
     await unavailable(await getMedia(`post-images/${file}?size=thumb`));
   });
 
-  it('never serves videos, identity files, knowledge files or anything else', async () => {
+  it('never serves identity files, knowledge files or anything else', async () => {
     Object.assign(access, { user: { id: user }, administrator: { id: user }, owner: true, cover: true });
-    for (const path of [`videos/${reeId}/${file}.mp4`, `video-narration/${reeId}/${file}.wav`, `kyc/${user}/${file}.png`, `knowledge/${user}/${file}/a.png`, `workspace/${file}/a.png`, 'avatars/x/y.png', `avatars/${user}/${file}.mp4`]) {
+    for (const path of [`kyc/${user}/${file}.png`, `knowledge/${user}/${file}/a.png`, `workspace/${file}/a.png`, 'avatars/x/y.png', `avatars/${user}/${file}.mp4`]) {
       store.objects.set(path, { body: Buffer.from('private'), type: 'image/png' });
       expect((await getMedia(path)).status, path).toBe(404);
     }
@@ -218,11 +218,15 @@ describe('a knowledge file from S3', () => {
 });
 
 describe('identity files', () => {
-  it('have no link with S3: refused for an administrator, with no audit row and no request', async () => {
+  it('with S3, are audited 60-second links to the app, never to the store', async () => {
+    vi.stubEnv('SESSION_SIGNING_SECRET', 'made-up-session-secret-0123456789abcdef');
     expect((await getIdentity()).status).toBe(401);
     access.administrator = { id: user };
-    await unavailable(await getIdentity(), 'storage_unsupported');
-    expect(access.audits).toBe(0);
+    const before = Date.now();
+    const body = (await (await getIdentity()).json()) as { files: { document: { url: string; expiresAt: string } } };
+    expect(body.files.document.url.startsWith('/api/storage/file?ticket=')).toBe(true);
+    expect(Date.parse(body.files.document.expiresAt) - before).toBeLessThanOrEqual(61_000);
+    expect(access.audits).toBe(1);
     expect(store.seen).toEqual([]);
   });
 
@@ -241,5 +245,45 @@ describe('identity files', () => {
     expect(body.files.document.url).toBe('https://signed.example.test/');
     expect(Date.parse(body.files.document.expiresAt) - before).toBeLessThanOrEqual(61_000);
     expect(access.audits).toBe(1);
+  });
+});
+
+const upload = await import('@/app/api/storage/upload/route');
+const read = await import('@/app/api/storage/file/route');
+const { uploadTicket } = await import('@/lib/infra/blob');
+const { signedReadUrl } = await import('@/lib/infra/blob-access');
+
+describe('/api/storage/upload and /api/storage/file with S3', () => {
+  const pathname = `avatars/${user}/${file}.png`;
+  const put = (url: string, body: string, type: string) =>
+    upload.PUT(new NextRequest(`http://localhost${url}`, { method: 'PUT', body, headers: { 'content-type': type, 'content-length': String(Buffer.byteLength(body)) } }));
+
+  beforeEach(() => {
+    vi.stubEnv('SESSION_SIGNING_SECRET', 'made-up-session-secret-0123456789abcdef');
+    vi.stubEnv('STORAGE_READ_ONLY', 'false');
+  });
+
+  it('takes one file of the ticket\'s type and size, once, and refuses anything else', async () => {
+    const { uploadUrl } = await uploadTicket(pathname, { contentTypes: ['image/png'], maxBytes: 5 });
+    expect((await put(`${uploadUrl}x`, 'abc', 'image/png')).status).toBe(403);
+    expect((await put('/api/storage/upload', 'abc', 'image/png')).status).toBe(403);
+    expect((await put(uploadUrl!, 'abc', 'text/html')).status).toBe(415);
+    expect((await put(uploadUrl!, 'abcdef', 'image/png')).status).toBe(413);
+    expect(store.objects.size).toBe(0);
+    const done = await put(uploadUrl!, 'abc', 'image/png');
+    expect([done.status, await done.json()]).toEqual([200, { pathname }]);
+    expect(store.objects.get(pathname)).toEqual({ body: Buffer.from('abc'), type: 'image/png' });
+    expect((await put(uploadUrl!, 'xyz', 'image/png')).status).toBe(409);
+    expect(store.objects.get(pathname)!.body.toString()).toBe('abc');
+  });
+
+  it('serves a signed link until it expires, images only', async () => {
+    store.objects.set(pathname, { body: Buffer.from('png'), type: 'image/png' });
+    const { url } = await signedReadUrl(pathname, 60);
+    const answer = await read.GET(new NextRequest(`http://localhost${url}`));
+    expect([answer.status, answer.headers.get('cache-control'), await answer.text()]).toEqual([200, 'private, no-store', 'png']);
+    expect((await read.GET(new NextRequest(`http://localhost${url}x`))).status).toBe(404);
+    store.objects.set(pathname, { body: Buffer.from('<b>'), type: 'text/html' });
+    expect((await read.GET(new NextRequest(`http://localhost${url}`))).status).toBe(404);
   });
 });

@@ -48,8 +48,8 @@ Environment (`.env.local`, or `vercel env pull`):
 | `ADMIN_SECRET_KEY` (or the older `CREDENTIAL_ENCRYPTION_KEY`) | encrypts model API keys and TOTP secrets, ≥ 32 chars |
 | `GOOGLE_OAUTH_CLIENT_ID/SECRET`, `GITHUB_OAUTH_CLIENT_ID/SECRET` | sign-in |
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob (private store) |
-| `STORAGE_DRIVER`, `STORAGE_READ_ONLY`, `S3_*` | optional: read files from an S3-compatible store instead, or refuse every change to files ([docs/storage.md](docs/storage.md)) |
-| `AI_GATEWAY_API_KEY` | AI Gateway (on Vercel the OIDC token works without it) |
+| `STORAGE_DRIVER`, `STORAGE_READ_ONLY`, `S3_*` | optional: keep files in an S3-compatible store instead, or refuse every change to files ([docs/storage.md](docs/storage.md)) |
+| `AI_GATEWAY_API_KEY` | AI Gateway (on Vercel the OIDC token works without it; required anywhere else) |
 | `GENERATION_MODEL`, `EMBEDDING_MODEL`, `TRANSCRIPTION_MODEL` | fallback models when the console has none (`provider/model` for the gateway) |
 | `GENERATION_BASE_URL` / `_API_KEY` (and `EMBEDDING_*`, `TRANSCRIPTION_*`), or `LLM_BASE_URL` / `LLM_API_KEY` for all kinds | point a kind at an OpenAI-compatible endpoint instead of the gateway |
 | `FIRECRAWL_API_KEY` | optional single-key fallback when `/admin/firecrawl` has no saved keys; PDFs that need Firecrawl normally use the console's encrypted key pool |
@@ -88,6 +88,10 @@ npm run db:down       # stop the containers; the volume keeps the data
 To start the local database over: `docker compose down -v`, then `npm run db:up` and `npm run db:migrate`. `npm run db:reset-dev -- --confirm=<endpoint id>` does the same for a non-production Neon branch, should one be used again (guarded, see the script).
 
 Preview deployments are retired: `vercel.json` builds without touching a database except in production (`db:deploy`). `db:prepare-preview` still exists for a Preview build that sets `ALLOW_PREVIEW_DATABASE_RESET=1` on purpose, and refuses otherwise.
+
+## Own server
+
+`DB_DRIVER=pg` reaches a plain Postgres ([docs/database-drivers.md](docs/database-drivers.md)), and `STORAGE_DRIVER=s3` an S3-compatible store ([docs/storage.md](docs/storage.md)). The `Dockerfile` and `deploy/` run the site, its scheduled jobs and Caddy with Docker Compose: [docs/self-hosting.md](docs/self-hosting.md).
 
 ## Site traffic
 

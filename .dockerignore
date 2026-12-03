@@ -9,6 +9,7 @@
 !lib
 !public
 !scripts
+!video
 !deploy
 deploy/*
 !deploy/docker
@@ -19,6 +20,7 @@ deploy/*
 !package-lock.json
 !postcss.config.mjs
 !tsconfig.json
+!vercel.json
 
 # Never, wherever they are.
 **/.env*

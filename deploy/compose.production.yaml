@@ -1,6 +1,12 @@
 # Production, on top of compose.yaml. Its project, volumes and settings have
 # names of their own, so nothing meant for test can reach them. Starting
 # points for 8 cores and 22 GiB without swap, not a promise of capacity.
+#
+# The database and the file store are not here: they already exist, in a
+# Compose project of their own, and hold the site's data. This joins their
+# two networks by name (RE0_PRODUCTION_DB_NETWORK, RE0_PRODUCTION_STORAGE_NETWORK),
+# where they answer as `postgres` and `storage`. Nothing here can make,
+# change, empty or remove them or their volumes.
 name: re0-production
 
 services:
@@ -36,41 +42,14 @@ services:
     mem_limit: 4g
     cpus: 4
 
-  postgres:
-    # max_connections leaves room for the app's pool, migrations, a backup
-    # and a person. shm_size is at least maintenance_work_mem, which parallel
-    # index builds share.
-    command:
-      - postgres
-      - -c
-      - shared_buffers=5GB
-      - -c
-      - effective_cache_size=7GB
-      - -c
-      - maintenance_work_mem=512MB
-      - -c
-      - max_connections=60
+  cron:
     volumes:
       - type: bind
-        source: ${RE0_PRODUCTION_SECRETS_DIR:?set it to the production secrets directory (docs/self-hosting.md)}/postgres
+        source: ${RE0_PRODUCTION_SECRETS_DIR:?set it to the production secrets directory (docs/self-hosting.md)}/cron
         target: /run/secrets/re0
         read_only: true
         bind:
           create_host_path: false
-    shm_size: 4g
-    mem_limit: 10g
-    cpus: 6
-
-  storage:
-    volumes:
-      - type: bind
-        source: ${RE0_PRODUCTION_SECRETS_DIR:?set it to the production secrets directory (docs/self-hosting.md)}/storage
-        target: /run/secrets/re0
-        read_only: true
-        bind:
-          create_host_path: false
-    mem_limit: 2g
-    cpus: 2
 
   migrate:
     volumes:
@@ -81,18 +60,21 @@ services:
         bind:
           create_host_path: false
 
+networks:
+  # Made by the data project, never here: `external` means Compose only joins
+  # them, and fails if they are not there.
+  data:
+    name: ${RE0_PRODUCTION_DB_NETWORK:?set it to the network the existing Postgres is on (docs/self-hosting.md)}
+    external: true
+  storage:
+    name: ${RE0_PRODUCTION_STORAGE_NETWORK:?set it to the network the existing S3 store is on (docs/self-hosting.md)}
+    external: true
+
 volumes:
-  # The external ones are made once, by hand (docs/self-hosting.md): Compose
-  # never creates or removes them, not even with `down -v`. Docker's own
-  # commands still can. Caddy's holds the certificates.
+  # Made once, by hand (docs/self-hosting.md): Compose never creates or
+  # removes it, not even with `down -v`. It holds Caddy's certificates.
   caddy-data:
     name: re0-production-caddy-data
     external: true
   caddy-config:
     name: re0-production-caddy-config
-  postgres-data:
-    name: re0-production-postgres-data
-    external: true
-  storage-data:
-    name: re0-production-storage-data
-    external: true

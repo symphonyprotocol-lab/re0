@@ -72,10 +72,7 @@ export function storageReadOnly(env: Env = process.env): boolean {
 export function assertStorageWritable(env: Env = process.env): void {
   const driver = storageDriver(env);
   if (storageReadOnly(env)) throw new StorageReadOnlyError();
-  if (driver === 's3') {
-    s3Settings(env);
-    throw new StorageUnsupportedError('uploads, writes, deletes or clean-up');
-  }
+  if (driver === 's3') s3Settings(env);
 }
 
 /** Vercel Blob's token, and the only thing that names it. */

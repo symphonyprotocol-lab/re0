@@ -6,8 +6,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 /*
  * The real entrypoint in a copy of the image's layout, with a server.js that
- * only says what it was given. Every secret value holds MARK, so any output
- * that repeats one is caught.
+ * only says what it was given, and a `pg` that answers from fake-db.json
+ * (for the key check). Every secret value holds MARK, so any output that
+ * repeats one is caught.
  */
 const MARK = 'zq9fake';
 const KEY = `${MARK}-encryption-key-0123456789abcdef`;
@@ -19,6 +20,38 @@ let root: string;
 let secrets: string;
 let encryption: string;
 
+/* Each table's one sealed value, or `down` for a database that cannot be reached. */
+const FAKE_PG = `
+const fs = require('fs');
+const path = require('path');
+const db = () => JSON.parse(fs.readFileSync(path.join(__dirname, '../../fake-db.json'), 'utf8'));
+class Client {
+  async connect() { if (db().down) throw new Error('down'); }
+  async query(sql) {
+    const present = /to_regclass\\('public\\.(\\w+)'\\)/.exec(sql);
+    if (present) return { rows: [{ present: Object.hasOwn(db(), present[1]) }] };
+    const table = /from public\\.(\\w+)/.exec(sql)[1];
+    return { rows: db()[table] ? [{ sealed: db()[table] }] : [] };
+  }
+  async end() {}
+}
+module.exports = { Client };
+`;
+
+function database(tables: Record<string, string> | { down: true }) {
+  writeFileSync(join(root, 'fake-db.json'), JSON.stringify(tables));
+}
+
+/** Sealed as lib/infra/crypto/credentials.ts seals. */
+async function sealed(key: string, salt: string, plaintext: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const material = await crypto.subtle.importKey('raw', encoder.encode(key), 'HKDF', false, ['deriveKey']);
+  const aes = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: encoder.encode(salt), info: encoder.encode('aes-gcm') }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aes, encoder.encode(plaintext)));
+  return `${Buffer.from(iv).toString('base64url')}.${Buffer.from(body).toString('base64url')}`;
+}
+
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 're0-entrypoint-'));
   secrets = join(root, 'secrets');
@@ -26,8 +59,11 @@ beforeEach(() => {
   mkdirSync(secrets);
   encryption = join(root, 'encryption');
   mkdirSync(encryption);
-  for (const file of ['entrypoint.mjs', 'settings.mjs', 'trial.mjs']) copyFileSync(join('deploy/docker', file), join(root, 'deploy', file));
+  for (const file of ['entrypoint.mjs', 'settings.mjs', 'key-check.mjs', 'cron.mjs']) copyFileSync(join('deploy/docker', file), join(root, 'deploy', file));
   writeFileSync(join(root, 'server.js'), 'require("fs").writeFileSync(__dirname + "/started.json", JSON.stringify(process.env)); console.log("server started");');
+  mkdirSync(join(root, 'node_modules/pg'), { recursive: true });
+  writeFileSync(join(root, 'node_modules/pg/index.js'), FAKE_PG);
+  database({});
   write({ DATABASE_URL: DATABASE, SESSION_SIGNING_SECRET: SESSION });
   writeKey(KEY);
 });
@@ -67,7 +103,7 @@ describe('container entrypoint: app', () => {
 
   it('gives the server each secret exactly, and prints none', () => {
     write({ CRON_SECRET: `${MARK} with $HOME, 'quotes' and é` });
-    expect(start(['app'])).toEqual({ status: 0, output: 'server started\n' });
+    expect(start(['app'])).toEqual({ status: 0, output: 'key: no ciphertext\nserver started\n' });
     expect(given()).toMatchObject({
       DATABASE_URL: DATABASE,
       CREDENTIAL_ENCRYPTION_KEY: KEY,
@@ -91,7 +127,7 @@ describe('container entrypoint: app', () => {
   ])('passes on a key with %s byte for byte', (_, value) => {
     writeKey(value);
     write({ SESSION_SIGNING_SECRET: value });
-    expect(start(['app'])).toEqual({ status: 0, output: 'server started\n' });
+    expect(start(['app'])).toEqual({ status: 0, output: 'key: no ciphertext\nserver started\n' });
     for (const name of ['CREDENTIAL_ENCRYPTION_KEY', 'SESSION_SIGNING_SECRET']) {
       expect(Buffer.from(given()[name]!, 'utf8').equals(Buffer.from(value, 'utf8'))).toBe(true);
     }
@@ -223,119 +259,55 @@ describe('container entrypoint: app', () => {
   });
 });
 
-describe('container entrypoint: private trial', () => {
-  const TRIAL: Record<string, string> = {
-    PATH: process.env.PATH!, NODE_ENV: 'production', HOSTNAME: '0.0.0.0', PORT: '3000', KEEP_ALIVE_TIMEOUT: '75000', NEXT_TELEMETRY_DISABLED: '1',
-    RE0_ENV: 'test', RE0_TRIAL: 'private', DB_DRIVER: 'pg', PADDLE_ENVIRONMENT: 'sandbox', APP_BASE_URL: 'https://localhost:8444',
-    STORAGE_DRIVER: 's3', STORAGE_READ_ONLY: 'true', S3_ENDPOINT: 'http://storage:9000', S3_ALLOW_HTTP: 'true', S3_REGION: 'us-east-1', S3_BUCKET: 're0-trial-files', S3_FORCE_PATH_STYLE: 'true',
-  };
-  const TRIAL_DATABASE = `postgres://re0_app:${MARK}@postgres:5432/re0_trial?sslmode=disable`;
-  const OTHER_KEY = `${TEST_KEY}-other`;
+describe('container entrypoint: encryption key check', () => {
+  const PROVIDER = 're0/provider-credential/v1';
+  const GITHUB = 're0/github-connection/v1';
 
-  /* A trial takes no path from its environment, so the copy's own paths are changed instead. */
-  function inCopy(file: string, changes: [string, string][]) {
-    const path = join(root, 'deploy', file);
-    let text = readFileSync(path, 'utf8');
-    for (const [from, to] of changes) {
-      expect(text.split(from)).toHaveLength(2);
-      text = text.replace(from, () => to);
-    }
-    writeFileSync(path, text);
-  }
+  it('starts the app when the key opens what is stored, and says only that', async () => {
+    database({ model_config: await sealed(KEY, PROVIDER, `${MARK}-model-key`), github_connection: await sealed(KEY, GITHUB, `${MARK}-token`) });
+    expect(start(['app'])).toEqual({ status: 0, output: 'key: correct\nserver started\n' });
+  });
+
+  it('refuses to start the app with another key, and prints neither key nor value', async () => {
+    database({ model_config: await sealed(`${MARK}-another-key-0123456789abcdef`, PROVIDER, `${MARK}-model-key`) });
+    const result = start(['app']);
+    expectRefusal(result, 'key: wrong');
+    expect(result.output).toContain('encryption key does not open the stored data');
+  });
+
+  it('refuses when only one kind of value does not open', async () => {
+    database({ model_config: await sealed(KEY, PROVIDER, 'a'), github_connection: await sealed(`${MARK}-another-key-0123456789abcdef`, GITHUB, 'b') });
+    expectRefusal(start(['app']), 'key: wrong');
+  });
+
+  it('refuses when the database cannot be read', () => {
+    database({ down: true });
+    expectRefusal(start(['app']), 'could not read the database');
+  });
+
+  it('check-key: one line and an exit code for each answer, and never starts the app', async () => {
+    database({});
+    expect(start(['check-key'])).toEqual({ status: 2, output: 'key: no ciphertext\n' });
+    database({ redeem_code: await sealed(KEY, 're0/redeem-code/v1', `${MARK}-code`) });
+    expect(start(['check-key'])).toEqual({ status: 0, output: 'key: correct\n' });
+    writeKey(`${MARK}-another-key-0123456789abcdef`);
+    expect(start(['check-key'])).toEqual({ status: 1, output: 'key: wrong\n' });
+    database({ down: true });
+    expect(start(['check-key'])).toEqual({ status: 3, output: 're0: the key check could not read the database\n' });
+    expect(readdirSync(root)).not.toContain('started.json');
+  });
+});
+
+describe('container entrypoint: cron', () => {
   beforeEach(() => {
-    inCopy('entrypoint.mjs', [["'/run/secrets/re0'", JSON.stringify(secrets)], ["'/run/secrets/re0-encryption'", JSON.stringify(encryption)]]);
-    inCopy('trial.mjs', [["'/proc/self/mountinfo'", JSON.stringify(join(root, 'mountinfo'))]]);
-    writeFileSync(join(root, 'mountinfo'), `1 0 0:1 / / rw - overlay overlay rw\n2 1 0:2 / ${realpathSync(root)}/.next/cache rw - tmpfs tmpfs rw\n`);
-    write({ DATABASE_URL: TRIAL_DATABASE, SESSION_SIGNING_SECRET: OTHER_KEY, S3_ACCESS_KEY_ID: MARK, S3_SECRET_ACCESS_KEY: MARK });
-    writeKey(TEST_KEY);
-  });
-  const given = () => JSON.parse(readFileSync(join(root, 'started.json'), 'utf8')) as Record<string, string>;
-
-  /*
-   * Nothing but the trial's settings. The network guard, where there is one,
-   * is loaded by name. What it and macOS add to the environment is taken out
-   * again before the entrypoint starts; the guard stays on.
-   */
-  function startTrial(change: Record<string, string | undefined> = {}, args = ['app']) {
-    const guard = /--require (\S+)/.exec(process.env.NODE_OPTIONS ?? '')?.[1];
-    const options = ['--import', 'data:text/javascript,for (const name of ["__CF_USER_TEXT_ENCODING", "XDG_DATA_HOME", "XDG_CONFIG_HOME"]) delete process.env[name]', ...(guard ? ['--require', guard] : [])];
-    const env = Object.fromEntries(Object.entries({ ...TRIAL, ...change }).filter(([, value]) => value !== undefined));
-    const result = spawnSync(process.execPath, [...options, join(root, 'deploy/entrypoint.mjs'), ...args], { env: env as unknown as NodeJS.ProcessEnv, encoding: 'utf8', timeout: 10_000 });
-    return { status: result.status, output: result.stdout + result.stderr };
-  }
-
-  it('starts with exactly its own settings and secrets, and no CRON_SECRET', () => {
-    expect(startTrial()).toEqual({ status: 0, output: 'server started\n' });
-    expect(given()).toMatchObject({ ...TRIAL, DATABASE_URL: TRIAL_DATABASE, S3_ACCESS_KEY_ID: MARK, S3_SECRET_ACCESS_KEY: MARK, CREDENTIAL_ENCRYPTION_KEY: TEST_KEY, SESSION_SIGNING_SECRET: OTHER_KEY });
-    expect(Object.keys(given()).filter((name) => /CRON|GITHUB|GOOGLE|AI_|LLM|FIRECRAWL|GENERATION/.test(name))).toEqual([]);
-    for (const name of ['CRON_SECRET', 'AI_GATEWAY_API_KEY', 'GITHUB_READ_TOKEN', 'PADDLE_API_KEY']) {
-      write({ [name]: MARK });
-      expectRefusal(startTrial(), `${name} is not a secret the app container takes`);
-      rmSync(join(secrets, name));
-    }
-    for (const name of ['S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY']) {
-      expectRefusal(startTrial({ [name]: MARK }), 'a setting that a trial does not take is set');
-      write({ [name]: `${MARK}\n` });
-      expectRefusal(startTrial(), `secret ${name} has a line break`);
-      rmSync(join(secrets, name));
-      expectRefusal(startTrial(), `missing secret: ${name}`);
-      write({ [name]: MARK });
-    }
+    rmSync(secrets, { recursive: true });
+    mkdirSync(secrets);
   });
 
-  it.each(['STORAGE_DRIVER', 'STORAGE_READ_ONLY', 'S3_ENDPOINT', 'S3_ALLOW_HTTP', 'S3_REGION', 'S3_BUCKET', 'S3_FORCE_PATH_STYLE', 'PADDLE_ENVIRONMENT'])('stops before the server when %s is missing or different', (name) => {
-    for (const value of [undefined, '', 'false', 'production']) expectRefusal(startTrial({ [name]: value }), `${name} is not what a trial needs`);
-  });
-
-  it('takes only made-up keys, and two different ones', () => {
-    writeKey(KEY);
-    expectRefusal(startTrial(), 'secret CREDENTIAL_ENCRYPTION_KEY must start with "fake-test-only-"');
-    expectRefusal(startTrial({ RE0_TRIAL_CHECKED_KEYS: 'both' }), 'a setting that a trial does not take is set');
-    writeKey(OTHER_KEY);
-    expectRefusal(startTrial(), 'two different keys');
-    writeKey(TEST_KEY);
-    write({ SESSION_SIGNING_SECRET: SESSION });
-    expectRefusal(startTrial(), 'secret SESSION_SIGNING_SECRET must start with "fake-test-only-"');
-  });
-
-  it.each(['RE0_SECRETS_PATH', 'RE0_ENCRYPTION_KEY_PATH', 'PGOPTIONS', 'PGREPLICATION', 'PGSSLNEGOTIATION', 'PGAPPNAME', 'PGPORT', 'NODE_PG_FORCE_NATIVE', 'AWS_PROFILE', 'AWS_LAMBDA_FUNCTION_NAME', '_X_AMZN_TRACE_ID', 'BLOB_READ_WRITE_TOKEN', 'STORAGE_DRIVERS', 'NODE_TLS_REJECT_UNAUTHORIZED', 'NEXT_MANUAL_SIG_HANDLE', 'VERCEL', 'HTTPS_PROXY', 'CRON_SECRET', 'GENERATION_BASE_URL'])('refuses %s, even empty', (name) => {
-    expectRefusal(startTrial({ [name]: '' }), 'a setting that a trial does not take is set');
-  });
-
-  it('refuses AWS files in the container\'s home or the app, and starts with a home that does not exist', () => {
-    const home = join(root, 'home');
-    mkdirSync(home);
-    expect(startTrial({ HOME: home }).status).toBe(0);
-    expect(given()).toMatchObject({ HOME: '/nonexistent' });
-    for (const at of [home, root]) {
-      mkdirSync(join(at, '.aws'));
-      expectRefusal(startTrial({ HOME: home }), 'where AWS files could be');
-      rmSync(join(at, '.aws'), { recursive: true });
-    }
-  });
-
-  it('refuses anything mounted over the app, and an .env file', () => {
-    writeFileSync(join(root, '.env.production'), '');
-    expectRefusal(startTrial(), 'there is a .env file in the app');
-    rmSync(join(root, '.env.production'));
-    writeFileSync(join(root, 'mountinfo'), `1 0 0:1 / ${realpathSync(root)}/server.js rw - ext4 x rw\n`);
-    expectRefusal(startTrial(), 'something is mounted over the app');
-    rmSync(join(root, 'mountinfo'));
-    expectRefusal(startTrial(), 'the mounts cannot be checked');
-  });
-
-  it('never works in production or a migration, and changes nothing for production', () => {
-    expectRefusal(startTrial({ RE0_ENV: 'production' }), 'production never takes it');
-    expectRefusal(start(['app'], { RE0_TRIAL: 'private' }), 'production never takes it');
-    expectRefusal(startTrial({}, ['migrate', process.execPath]), 'a trial runs no migration');
-    for (const name of ['S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY']) rmSync(join(secrets, name));
-    write({ DATABASE_URL: DATABASE, SESSION_SIGNING_SECRET: SESSION });
-    expectRefusal(start(['app']), "secret CREDENTIAL_ENCRYPTION_KEY is a test deployment's");
-    writeKey(KEY);
-    /* CRON_SECRET has never been required. */
-    expect(start(['app']).status).toBe(0);
-    write({ S3_ACCESS_KEY_ID: MARK });
-    expectRefusal(start(['app']), 'something that is not a supported name');
+  it('needs CRON_SECRET and nothing else, and no database settings', () => {
+    expectRefusal(start(['cron'], { DB_DRIVER: undefined }), 'missing secret: CRON_SECRET');
+    write({ DATABASE_URL: DATABASE });
+    expectRefusal(start(['cron']), 'not a secret the cron container takes');
   });
 });
 

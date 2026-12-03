@@ -14,6 +14,8 @@ const read = (path: string) => readFileSync(path, 'utf8');
 const code = (path: string) => read(path).replace(/^\s*#.*$/gm, '');
 const parse = (name: string) => parseComposeYaml(read(join('deploy', name)));
 const WHICH = ['test', 'production'] as const;
+/** Compose with the storage setup's files too: test only, production has no store of its own. */
+const withSetup = (which: string) => (which === 'test' ? merged(which, 'compose.storage.yaml', 'compose.storage.test.yaml') : merged(which));
 const merged = (which: string, ...more: string[]) => [`compose.${which}.yaml`, ...more].reduce((all, name) => mergeCompose(all, parse(name)), parse('compose.yaml'));
 const services = (file: YamlMap) => file.services as Record<string, YamlMap>;
 const DIGEST = /@sha256:[0-9a-f]{64}$/;
@@ -44,13 +46,13 @@ describe('the YAML reader these tests use', () => {
 describe('Compose files', () => {
   it('can all be read', () => {
     const names = readdirSync('deploy').filter((name) => name.endsWith('.yaml'));
-    expect(names.sort()).toEqual(['compose.production.yaml', 'compose.storage.production.yaml', 'compose.storage.test.yaml', 'compose.storage.yaml', 'compose.test.yaml', 'compose.yaml']);
+    expect(names.sort()).toEqual(['compose.production.yaml', 'compose.storage.test.yaml', 'compose.storage.yaml', 'compose.test.yaml', 'compose.yaml']);
     for (const name of names) expect(Object.keys(services(parse(name))).length).toBeGreaterThan(0);
   });
 
   it.each(WHICH)('%s: each service is hardened, on the right networks, with the right user, limits and stop time', (which) => {
     const all = services(merged(which));
-    expect(Object.keys(all).sort()).toEqual(['app', 'caddy', 'migrate', 'postgres', 'storage']);
+    expect(Object.keys(all).sort()).toEqual(which === 'test' ? ['app', 'caddy', 'cron', 'migrate', 'postgres', 'storage'] : ['app', 'caddy', 'cron', 'migrate']);
     for (const [name, service] of Object.entries(all)) {
       expect([name, service.platform, service.cap_drop, service.security_opt]).toEqual([name, 'linux/amd64', ['ALL'], ['no-new-privileges:true']]);
       expect([name, service.privileged, service.network_mode, service.pid, service.devices]).toEqual([name, undefined, undefined, undefined, undefined]);
@@ -63,11 +65,25 @@ describe('Compose files', () => {
     expect(table).toEqual({
       caddy: { ...none, networks: ['edge'], cap_add: ['NET_BIND_SERVICE'], stop_grace_period: '17m' },
       app: { ...none, networks: ['edge', 'data', 'storage'], stop_grace_period: '17m' },
-      postgres: { ...none, networks: ['data'], read_only: undefined, cap_add: ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETGID', 'SETUID'], stop_grace_period: '5m' },
-      storage: { ...none, networks: ['storage'], user: '10001:10001', stop_grace_period: '2m', profiles: ['storage'] },
+      cron: { ...none, networks: ['edge'], stop_grace_period: '10s' },
+      ...(which === 'test'
+        ? {
+            postgres: { ...none, networks: ['data'], read_only: undefined, cap_add: ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETGID', 'SETUID'], stop_grace_period: '5m' },
+            storage: { ...none, networks: ['storage'], user: '10001:10001', stop_grace_period: '2m' },
+          }
+        : {}),
       migrate: { ...none, networks: ['data'], restart: 'no', stop_grace_period: '30m', profiles: ['migrate'] },
     });
-    expect(merged(which).networks).toEqual({ edge: {}, data: { internal: 'true' }, storage: { internal: 'true' } });
+    /* Production joins the existing database's and store's networks, and makes neither. */
+    expect(merged(which).networks).toEqual(
+      which === 'test'
+        ? { edge: {}, data: { internal: 'true' }, storage: { internal: 'true' } }
+        : {
+            edge: {},
+            data: { name: expect.stringMatching(/^\$\{RE0_PRODUCTION_DB_NETWORK:\?/), external: 'true' },
+            storage: { name: expect.stringMatching(/^\$\{RE0_PRODUCTION_STORAGE_NETWORK:\?/), external: 'true' },
+          },
+    );
   });
 
   it.each(WHICH)('%s: only Caddy publishes ports', (which) => {
@@ -98,19 +114,26 @@ describe('Compose files', () => {
     expect(mounts).toEqual({
       caddy: ['caddy-data:/data', 'caddy-config:/config', './caddy:/etc/caddy', ...(which === 'test' ? [secrets('caddy')] : [])],
       app: [secrets('app'), `\${RE0_${upper}_ENCRYPTION_KEY_FILE}:/run/secrets/re0-encryption/CREDENTIAL_ENCRYPTION_KEY`],
-      postgres: ['postgres-data:/var/lib/postgresql', './postgres:/docker-entrypoint-initdb.d', secrets('postgres')],
-      storage: ['storage-data:/data', './storage:/storage', secrets('storage')],
+      cron: [secrets('cron')],
+      ...(which === 'test'
+        ? {
+            postgres: ['postgres-data:/var/lib/postgresql', './postgres:/docker-entrypoint-initdb.d', secrets('postgres')],
+            storage: ['storage-data:/data', './storage:/storage', secrets('storage')],
+          }
+        : {}),
       migrate: [secrets('migrate')],
     });
     const volume = (name: string, external: boolean) => [name, { name: `re0-${which}-${name}`, ...(external ? { external: 'true' } : {}) }];
-    const kept = which === 'production';
-    expect(file.volumes).toEqual(Object.fromEntries([volume('caddy-data', kept), volume('caddy-config', false), volume('postgres-data', kept), volume('storage-data', kept)]));
+    /* Production has no volume of data: the database and store are not its own. */
+    expect(file.volumes).toEqual(
+      Object.fromEntries(which === 'test' ? [volume('caddy-data', false), volume('caddy-config', false), volume('postgres-data', false), volume('storage-data', false)] : [volume('caddy-data', true), volume('caddy-config', false)]),
+    );
   });
 
   it('require every setting that names a file, a host or an image, and give secrets no other way in', () => {
     for (const which of WHICH) {
-      const text = JSON.stringify(merged(which, 'compose.storage.yaml', `compose.storage.${which}.yaml`));
-      for (const [, name] of text.matchAll(/\$\{(RE0_[A-Z_]*(?:DIR|FILE|IMAGE))[^}]*\}/g)) expect(text).not.toMatch(new RegExp(`\\$\\{${name}(?!:\\?)`));
+      const text = JSON.stringify(withSetup(which));
+      for (const [, name] of text.matchAll(/\$\{(RE0_[A-Z_]*(?:DIR|FILE|IMAGE|NETWORK))[^}]*\}/g)) expect(text).not.toMatch(new RegExp(`\\$\\{${name}(?!:\\?)`));
       for (const [service, { environment }] of Object.entries(services(merged(which)))) {
         /* The browser gets PADDLE_CLIENT_TOKEN anyway. */
         const names = Object.keys((environment ?? {}) as YamlMap).filter((name) => name !== 'PADDLE_CLIENT_TOKEN');
@@ -118,14 +141,15 @@ describe('Compose files', () => {
       }
     }
     const { environment } = services(merged('test')).app as { environment: YamlMap };
-    expect(environment).toMatchObject({ DB_DRIVER: 'pg', RE0_ENV: 'test', PADDLE_ENVIRONMENT: 'sandbox' });
+    expect(environment).toMatchObject({ DB_DRIVER: 'pg', STORAGE_DRIVER: 's3', RE0_ENV: 'test', PADDLE_ENVIRONMENT: 'sandbox' });
     expect((services(merged('production')).app as { environment: YamlMap }).environment).toMatchObject({ DB_DRIVER: 'pg', RE0_ENV: 'production', PADDLE_ENVIRONMENT: expect.stringMatching(/^\$\{PADDLE_ENVIRONMENT:\?/) });
   });
 
   it('pin every image by digest, or take it from a setting with no default', () => {
     for (const which of WHICH) {
-      for (const [name, { image }] of Object.entries(services(merged(which, 'compose.storage.yaml', `compose.storage.${which}.yaml`)))) {
-        if (name === 'app' || name === 'migrate') expect(image).toMatch(new RegExp(`^\\$\\{RE0_${name.toUpperCase()}_IMAGE:\\?[^}]+\\}$`));
+      for (const [name, { image }] of Object.entries(services(withSetup(which)))) {
+        if (name === 'cron') expect(image).toBe(services(merged(which)).app!.image);
+        else if (name === 'app' || name === 'migrate') expect(image).toMatch(new RegExp(`^\\$\\{RE0_${name.toUpperCase()}_IMAGE:\\?[^}]+\\}$`));
         else expect([name, image]).toEqual([name, expect.stringMatching(DIGEST)]);
       }
     }
@@ -137,32 +161,35 @@ describe('Compose files', () => {
     for (const which of WHICH) {
       const all = services(merged(which));
       expect([all.migrate!.command, all.migrate!.entrypoint]).toEqual([undefined, undefined]);
-      for (const name of ['caddy', 'app', 'postgres']) {
+      for (const name of ['caddy', 'app', 'cron', ...(which === 'test' ? ['postgres', 'storage'] : [])]) {
         expect(all[name]!.profiles).toBeUndefined();
         expect(Object.keys((all[name]!.depends_on ?? {}) as YamlMap)).not.toContain('migrate');
-        expect(Object.keys((all[name]!.depends_on ?? {}) as YamlMap)).not.toContain('storage');
       }
-      expect(all.app!.depends_on).toEqual({ postgres: { condition: 'service_healthy' } });
+      expect(all.app!.depends_on).toEqual(which === 'test' ? { postgres: { condition: 'service_healthy' }, storage: { condition: 'service_healthy' } } : undefined);
       expect(all.caddy!.depends_on).toEqual({ app: { condition: 'service_healthy' } });
+      expect(all.cron!.depends_on).toEqual({ app: { condition: 'service_healthy' } });
+      expect(all.cron!.command).toEqual(['cron']);
       expect(JSON.stringify(all)).not.toMatch(/db:(deploy|cutover|migrate)|drizzle/);
     }
   });
 
   it('share no project, volume or setting that names a file between test and production', () => {
     const names = (which: string) => {
-      const file = merged(which, 'compose.storage.yaml', `compose.storage.${which}.yaml`);
-      const settings = [...JSON.stringify(file).matchAll(/\$\{(RE0_[A-Z_]+|PADDLE_[A-Z_]+)/g)].map((match) => match[1]!).filter((name) => !/^RE0_(APP|MIGRATE)_IMAGE$/.test(name));
+      const file = withSetup(which);
+      /* The images and the store's address are compose.yaml's, the same names for both. */
+      const settings = [...JSON.stringify(file).matchAll(/\$\{(RE0_[A-Z0-9_]+|PADDLE_[A-Z_]+)/g)].map((match) => match[1]!).filter((name) => !/^RE0_((APP|MIGRATE)_IMAGE|S3_[A-Z]+)$/.test(name));
       return new Set([String(file.name), ...Object.values(file.volumes as Record<string, YamlMap>).map(({ name }) => String(name)), ...settings]);
     };
     const test = names('test');
     const production = names('production');
     expect([...production].filter((name) => test.has(name))).toEqual([]);
-    for (const set of [test, production]) expect([...set].filter((name) => name.endsWith('STORAGE_SETUP_SECRETS_DIR'))).toHaveLength(1);
+    expect([...test].filter((name) => name.endsWith('STORAGE_SETUP_SECRETS_DIR'))).toHaveLength(1);
+    expect([...production].filter((name) => name.endsWith('STORAGE_SETUP_SECRETS_DIR'))).toHaveLength(0);
   });
 
   it('keep the storage setup to its own files and network', () => {
-    for (const which of WHICH) {
-      const setup = services(merged(which, 'compose.storage.yaml', `compose.storage.${which}.yaml`))['storage-setup']!;
+    for (const which of ['test']) {
+      const setup = services(withSetup(which))['storage-setup']!;
       expect(setup).toMatchObject({ user: '10001:10001', networks: ['storage'], read_only: 'true', cap_drop: ['ALL'], security_opt: ['no-new-privileges:true'], restart: 'no', profiles: ['storage'], depends_on: { storage: { condition: 'service_healthy' } } });
       expect((setup.volumes as YamlMap[]).map((volume) => volume.target)).toEqual(['/storage', '/run/secrets/re0']);
       expect(setup.ports).toBeUndefined();
@@ -175,7 +202,7 @@ describe('Postgres', () => {
   const MARK = 're0 accounts ready, version 1';
 
   it('is healthy only with exactly the mark that setup makes last', () => {
-    const { healthcheck } = services(merged('production')).postgres as { healthcheck: YamlMap };
+    const { healthcheck } = services(merged('test')).postgres as { healthcheck: YamlMap };
     const [kind, test] = healthcheck.test as string[];
     expect(kind).toBe('CMD-SHELL');
     /* `$$` is Compose's way to write `$`. */
@@ -346,7 +373,7 @@ describe('.dockerignore', () => {
   it('lets in exactly these, and nothing back in after the exclusions', () => {
     expect(RULES[0]).toBe('*');
     const allowed = RULES.filter((rule) => rule.startsWith('!'));
-    expect(allowed).toEqual(['!app', '!components', '!db', '!i18n', '!lib', '!public', '!scripts', '!deploy', '!deploy/docker', '!drizzle.config.ts', '!middleware.ts', '!next.config.mjs', '!package.json', '!package-lock.json', '!postcss.config.mjs', '!tsconfig.json']);
+    expect(allowed).toEqual(['!app', '!components', '!db', '!i18n', '!lib', '!public', '!scripts', '!video', '!deploy', '!deploy/docker', '!drizzle.config.ts', '!middleware.ts', '!next.config.mjs', '!package.json', '!package-lock.json', '!postcss.config.mjs', '!tsconfig.json', '!vercel.json']);
     const last = RULES.lastIndexOf(allowed.at(-1)!);
     for (const rule of RULES.slice(last + 1)) expect(rule).not.toMatch(/^!/);
   });
@@ -356,7 +383,7 @@ describe('.dockerignore', () => {
     for (const directory of ['', 'app/', 'lib/infra/', 'db/migrations/', 'scripts/', 'deploy/docker/']) {
       for (const name of names) expect([directory + name, sent(directory + name)]).toEqual([directory + name, false]);
     }
-    for (const path of ['README.md', 'AGENTS.md', 'docs/self-hosting.md', 'tests/unit/a.test.ts', 'deploy/compose.yaml', 'deploy/storage/setup.sh', 'vercel.json', 'pnpm-lock.yaml', 'scripts/reset-dev-database.mts', 'secrets/key']) {
+    for (const path of ['README.md', 'AGENTS.md', 'docs/self-hosting.md', 'tests/unit/a.test.ts', 'deploy/compose.yaml', 'deploy/storage/setup.sh', 'pnpm-lock.yaml', 'scripts/reset-dev-database.mts', 'secrets/key']) {
       expect([path, sent(path)]).toEqual([path, false]);
     }
   });
@@ -430,8 +457,10 @@ describe('Caddyfiles', () => {
 
   it('close the health paths, limit bodies, and say where a visitor really is', () => {
     const site = inside(common, '(re0)');
-    expect(words(site)).toEqual(['log', '@health path /api/livez /api/livez/* /api/readyz /api/readyz/*', 'respond @health 404', 'request_body', 'reverse_proxy app:3000']);
-    expect(words(inside(site, 'request_body'))).toEqual(['max_size 5MB']);
+    expect(words(site)).toEqual(['log', '@health path /api/livez /api/livez/* /api/readyz /api/readyz/*', 'respond @health 404', '@upload path /api/storage/upload', 'request_body @upload', '@small not path /api/storage/upload', 'request_body @small', 'reverse_proxy app:3000']);
+    /* Uploads to S3 go through the app, which checks each ticket's own limit. */
+    expect(words(inside(site, 'request_body @upload'))).toEqual(['max_size 110MB']);
+    expect(words(inside(site, 'request_body @small'))).toEqual(['max_size 5MB']);
     const proxy = words(inside(site, 'reverse_proxy app:3000'));
     expect(proxy[0]).toBe('header_up X-Real-IP {remote_host}');
     /* Nothing sets the three Caddy replaces by itself, and nothing puts one back. */
@@ -534,12 +563,14 @@ exit 0
     }
   });
 
-  it('takes local images in test, and only whole digests, once each, in production', () => {
+  it('takes local images in test, and a tag or a whole digest, once each, in production', () => {
     const [app, migrate] = IMAGES.trim().split('\n') as [string, string];
     writeFileSync(settings, 'RE0_APP_IMAGE=re0-app:test\nRE0_MIGRATE_IMAGE=re0-migrate:test\n');
     expect(run('test', settings, 'up').status).toBe(0);
+    writeFileSync(settings, `RE0_APP_IMAGE=re0-app:47e28800\n${migrate}\n`);
+    expect(run('production', settings, 'up').status).toBe(0);
     const bad = [
-      'RE0_APP_IMAGE=re0-app:test',
+      'RE0_APP_IMAGE=re0-app',
       'RE0_APP_IMAGE=',
       '',
       app.slice(0, -1),
@@ -565,13 +596,13 @@ exit 0
       expect([line, result.status, result.stdout]).toEqual([line, 1, '']);
       expectRefusal(result, /RE0_APP_IMAGE/);
     }
-    writeFileSync(settings, `${app}\nRE0_MIGRATE_IMAGE=re0-migrate:test\n`);
+    writeFileSync(settings, `${app}\nRE0_MIGRATE_IMAGE=re0-migrate:<commit>\n`);
     expectRefusal(run('production', settings, 'config'), /RE0_MIGRATE_IMAGE/);
   });
 
-  it('never starts storage in production, and adds its setup in test only when asked', () => {
-    for (const args of [['storage-setup'], ['up', '-d', 'storage'], ['start', 'storage'], ['run', '--rm', 'storage-setup'], ['pull', 'caddy', 'storage']]) {
-      expectRefusal(run('production', settings, ...args), /storage version must be reviewed/);
+  it('never names a database or store of production\'s own, and adds the storage setup in test only when asked', () => {
+    for (const args of [['storage-setup'], ['up', '-d', 'storage'], ['start', 'storage'], ['run', '--rm', 'storage-setup'], ['pull', 'caddy', 'storage'], ['up', '-d', 'postgres']]) {
+      expectRefusal(run('production', settings, ...args), /uses the database and store that already exist/);
     }
     expect(run('test', settings, 'storage-setup').stdout).toMatch(/-f \S+\/compose\.storage\.yaml -f \S+\/compose\.storage\.test\.yaml run --rm storage-setup\n/);
     expect(run('test', settings, 'up').stdout).not.toContain('storage');

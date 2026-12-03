@@ -1,7 +1,9 @@
 # re0 on its own server: the parts test and production share. Not used on its
 # own -- start it through deploy/compose.sh, which adds compose.test.yaml or
-# compose.production.yaml (docs/self-hosting.md). There is no scheduler and no
-# backup here yet.
+# compose.production.yaml (docs/self-hosting.md). Each of those says where the
+# database and the file store are: production uses ones that already exist,
+# and never makes, changes or removes them; test makes empty ones of its own.
+# There is no backup here yet.
 #
 # The images below are pinned by digest, except the two built from this
 # repository, which come from the settings and have no default.
@@ -64,9 +66,6 @@ services:
     pull_policy: missing
     restart: unless-stopped
     init: true
-    depends_on:
-      postgres:
-        condition: service_healthy
     read_only: true
     tmpfs:
       - /tmp:size=512m,mode=1777
@@ -77,6 +76,14 @@ services:
       - storage
     environment:
       DB_DRIVER: pg
+      # Files: an S3-compatible store on the storage network. Its account's
+      # keys are secrets (S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY).
+      STORAGE_DRIVER: s3
+      S3_ENDPOINT: ${RE0_S3_ENDPOINT:-http://storage:9000}
+      S3_ALLOW_HTTP: 'true'
+      S3_REGION: ${RE0_S3_REGION:-us-east-1}
+      S3_BUCKET: ${RE0_S3_BUCKET:-re0-files}
+      S3_FORCE_PATH_STYLE: 'true'
       # Not secret. One with no value here comes from the settings file, and
       # is left unset when it isn't there.
       GENERATION_BASE_URL:
@@ -87,6 +94,7 @@ services:
       EMBEDDING_PROVIDER_BASE_URL:
       TRANSCRIPTION_BASE_URL:
       TRANSCRIPTION_MODEL:
+      SPEECH_MODEL:
       LLM_BASE_URL:
       PROVIDER_COST_RATES:
       FIRECRAWL_BASE_URL:
@@ -101,6 +109,7 @@ services:
       GOOGLE_SITE_VERIFICATION:
       BING_SITE_VERIFICATION:
       CLAIM_DNS_RESOLVERS:
+      CSP_REPORT_ONLY:
     # Nothing restarts it for failing its health check (the image's, on
     # /api/readyz): restarting the app would not bring a database back.
     # Longer than one request of 900 seconds. Nothing limits how long work in
@@ -108,88 +117,33 @@ services:
     stop_grace_period: 17m
     pids_limit: 512
 
-  postgres:
+  # The scheduled jobs in vercel.json, on their schedules in UTC: the app
+  # image's own `cron`, which calls the app directly with CRON_SECRET, as
+  # Vercel did. The same value must be the app's CRON_SECRET too.
+  cron:
     <<: *hardening
-    # Provisional: the versions of Postgres and pgvector must be checked
-    # against production's before any of its data is restored here.
-    image: pgvector/pgvector:0.8.7-pg18-trixie@sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa
-    restart: unless-stopped
-    # What its entrypoint needs to own its files and then stop being root.
-    cap_add:
-      - CHOWN
-      - DAC_OVERRIDE
-      - FOWNER
-      - SETGID
-      - SETUID
-    networks:
-      - data
-    environment:
-      POSTGRES_DB: re0
-      POSTGRES_PASSWORD_FILE: /run/secrets/re0/SUPERUSER_PASSWORD
-      # A password for every network connection, this container's included;
-      # its own socket needs none, for the health check. The locale is the
-      # image's: provisional, like the version.
-      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
-    volumes:
-      # From 18 on the image keeps its data in a versioned directory below
-      # this one.
-      - postgres-data:/var/lib/postgresql
-      # Runs once, on an empty volume.
-      - type: bind
-        source: ./postgres
-        target: /docker-entrypoint-initdb.d
-        read_only: true
-        bind:
-          create_host_path: false
-    healthcheck:
-      # Over TCP, which the server used for first-time setup does not open,
-      # and then the mark that setup makes last (postgres/10-accounts.sh). The
-      # image never runs a failed setup again, so without exactly that mark
-      # the database must not look ready.
-      test: ['CMD-SHELL', 'pg_isready -q -h 127.0.0.1 -U postgres -d re0 && test "$$(psql -XqAt -U postgres -d re0 -c "select shobj_description(oid, ''pg_database'') from pg_database where datname = current_database()")" = "re0 accounts ready, version 1"']
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 60s
-    stop_grace_period: 5m
-    pids_limit: 512
-
-  # S3 storage: RustFS, one server with one volume. The app cannot use it
-  # yet, so nothing waits for it. start.sh holds its settings. The digest is
-  # its linux/amd64 image, not the index of all platforms. The version is
-  # provisional and must be reviewed before use: nothing starts it unless it
-  # is named, and compose.sh refuses to name it in production.
-  storage:
-    <<: *hardening
-    profiles:
-      - storage
-    image: rustfs/rustfs:1.0.7@sha256:d56a18b722567850f35bb11f9767d145809e5a98548d4fd3b20fd77318db8774
+    image: ${RE0_APP_IMAGE:?set it to the app image to run (docs/self-hosting.md)}
+    pull_policy: missing
     restart: unless-stopped
     init: true
-    user: 10001:10001
-    entrypoint: ['/bin/sh', '/storage/start.sh']
-    command: ['/etc/rustfs/entrypoint.sh', 'rustfs']
+    command: ['cron']
+    depends_on:
+      app:
+        condition: service_healthy
     read_only: true
     tmpfs:
-      - /tmp:size=64m,mode=1777
+      - /tmp:size=16m,mode=1777
     networks:
-      - storage
-    volumes:
-      - storage-data:/data
-      - type: bind
-        source: ./storage
-        target: /storage
-        read_only: true
-        bind:
-          create_host_path: false
+      - edge
+    environment:
+      RE0_CRON_TARGET: http://app:3000
+    # The image's health check asks the site, which this is not.
     healthcheck:
-      test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://127.0.0.1:9000/health/ready']
-      interval: 15s
-      timeout: 5s
-      retries: 3
-      start_period: 60s
-    stop_grace_period: 2m
-    pids_limit: 512
+      disable: true
+    stop_grace_period: 10s
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 64
 
   # Only ever by hand, with its command: deploy/compose.sh <which> run --rm migrate <command>
   migrate:
@@ -200,9 +154,6 @@ services:
     pull_policy: missing
     restart: 'no'
     init: true
-    depends_on:
-      postgres:
-        condition: service_healthy
     read_only: true
     tmpfs:
       - /tmp:size=256m,mode=1777
@@ -220,16 +171,12 @@ services:
     pids_limit: 256
 
 networks:
-  # Caddy and the app. The only one that reaches the internet.
+  # Caddy, the app and the scheduler. The only one that reaches the internet.
   edge: {}
-  data:
-    internal: true
-  storage:
-    internal: true
+  # `data` (Postgres) and `storage` (the S3 store) are in compose.test.yaml
+  # and compose.production.yaml.
 
 # Their names are in compose.test.yaml and compose.production.yaml.
 volumes:
   caddy-data: {}
   caddy-config: {}
-  postgres-data: {}
-  storage-data: {}

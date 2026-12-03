@@ -1,7 +1,8 @@
 /**
- * Reading files from an S3-compatible store (STORAGE_DRIVER=s3). Only
- * blob.ts and blob-access.ts use it, for pathnames they have checked. It can
- * read, describe and list, and nothing else: no write, delete or signed link.
+ * Files in an S3-compatible store (STORAGE_DRIVER=s3). Only blob.ts and
+ * blob-access.ts use it, for pathnames they have checked. It reads,
+ * describes, lists, writes and deletes; it never makes a link to the store,
+ * whose network stays private (browsers go through the app, lib/infra/blob.ts).
  *
  * - A file is missing only when the store says `NoSuchKey`. A missing
  *   bucket, a refusal, a timeout or an answer that does not add up is a
@@ -90,11 +91,13 @@ async function connect(): Promise<Connection> {
 
 /* ------------------------------------------------------------------ errors */
 
-type Operation = 'read' | 'describe' | 'list';
+type Operation = 'read' | 'describe' | 'list' | 'write' | 'delete';
 
 /** Codes worth naming in a log. Any other is left out: an error's text comes from the other end. */
 const KNOWN_CODES = new Set([
   'AccessDenied',
+  'EntityTooLarge',
+  'NoSuchUpload',
   'InvalidAccessKeyId',
   'SignatureDoesNotMatch',
   'RequestTimeTooSkewed',
@@ -349,5 +352,126 @@ export async function s3List(prefix: string, options: { cursor?: string; limit?:
     return { blobs, cursor: result.IsTruncated ? result.NextContinuationToken! : null };
   } catch (error) {
     throw failure('list', error);
+  }
+}
+
+/* ------------------------------------------------------------------ writes */
+
+/** Parts of a large upload. Each is held in memory once, so this is also what one upload costs. */
+export const S3_PART_BYTES = 8 * 1024 * 1024;
+
+/** More bytes than the upload was allowed; nothing is kept. */
+export class StorageTooLargeError extends StorageError {
+  override name = 'StorageTooLargeError';
+  constructor() {
+    super('storage write refused (larger than allowed)');
+  }
+}
+
+/** Fills `size` bytes from the reader, or fewer at its end. */
+async function nextPart(reader: ReadableStreamDefaultReader<Uint8Array>, carry: { rest: Uint8Array | null }, size: number): Promise<Uint8Array> {
+  const part = new Uint8Array(size);
+  let filled = 0;
+  while (filled < size) {
+    let chunk = carry.rest;
+    carry.rest = null;
+    if (!chunk) {
+      const next = await reader.read();
+      if (next.done) break;
+      chunk = next.value;
+    }
+    const take = Math.min(chunk.byteLength, size - filled);
+    part.set(chunk.subarray(0, take), filled);
+    filled += take;
+    if (take < chunk.byteLength) carry.rest = chunk.subarray(take);
+  }
+  return part.subarray(0, filled);
+}
+
+/** Whether the reader has anything left; what it read is kept for `nextPart`. */
+async function hasMore(reader: ReadableStreamDefaultReader<Uint8Array>, carry: { rest: Uint8Array | null }): Promise<boolean> {
+  while (!carry.rest?.byteLength) {
+    const next = await reader.read();
+    if (next.done) return false;
+    carry.rest = next.value;
+  }
+  return true;
+}
+
+/**
+ * Stores `body` at `pathname`, replacing what is there: up to one part in one
+ * request, more as a multipart upload that is given up if anything fails.
+ * More than `maxBytes` is refused and nothing is kept. Resolves to the size.
+ */
+export async function s3Write(
+  pathname: string,
+  body: Uint8Array | ReadableStream<Uint8Array>,
+  options: { contentType: string; maxBytes?: number; signal?: AbortSignal },
+): Promise<number> {
+  const { contentType, maxBytes = Number.MAX_SAFE_INTEGER, signal } = options;
+  const stream = body instanceof Uint8Array ? new Blob([body as Uint8Array<ArrayBuffer>]).stream() : body;
+  const reader = stream.getReader();
+  const carry = { rest: null as Uint8Array | null };
+  const put = (operation: Operation, run: (call: Call) => Promise<unknown>) => call(operation, signal, run).then(({ release }) => release());
+  let uploadId: string | undefined;
+  try {
+    let part = await nextPart(reader, carry, S3_PART_BYTES);
+    let total = part.byteLength;
+    if (total > maxBytes) throw new StorageTooLargeError();
+    if (!(await hasMore(reader, carry))) {
+      await put('write', ({ connection: { sdk, client, bucket }, signal: inner }) =>
+        client.send(new sdk.PutObjectCommand({ Bucket: bucket, Key: pathname, Body: part, ContentLength: part.byteLength, ContentType: contentType }), { abortSignal: inner }),
+      );
+      return total;
+    }
+    const created = await call('write', signal, ({ connection: { sdk, client, bucket }, signal: inner }) =>
+      client.send(new sdk.CreateMultipartUploadCommand({ Bucket: bucket, Key: pathname, ContentType: contentType }), { abortSignal: inner }),
+    );
+    created.release();
+    uploadId = created.result.UploadId;
+    if (!uploadId) throw unusable('write', 'no upload id');
+    const parts: { ETag: string; PartNumber: number }[] = [];
+    for (let number = 1; part.byteLength; number += 1) {
+      const current = part;
+      const { result, release } = await call('write', signal, ({ connection: { sdk, client, bucket }, signal: inner }) =>
+        client.send(new sdk.UploadPartCommand({ Bucket: bucket, Key: pathname, UploadId: uploadId, PartNumber: number, Body: current, ContentLength: current.byteLength }), { abortSignal: inner }),
+      );
+      release();
+      if (!result.ETag) throw unusable('write', 'a part has no ETag');
+      parts.push({ ETag: result.ETag, PartNumber: number });
+      part = await nextPart(reader, carry, S3_PART_BYTES);
+      total += part.byteLength;
+      if (total > maxBytes) throw new StorageTooLargeError();
+    }
+    await put('write', ({ connection: { sdk, client, bucket }, signal: inner }) =>
+      client.send(new sdk.CompleteMultipartUploadCommand({ Bucket: bucket, Key: pathname, UploadId: uploadId, MultipartUpload: { Parts: parts } }), { abortSignal: inner }),
+    );
+    uploadId = undefined;
+    return total;
+  } catch (error) {
+    if (uploadId) {
+      const abandoned = uploadId;
+      await call('delete', undefined, ({ connection: { sdk, client, bucket }, signal: inner }) =>
+        client.send(new sdk.AbortMultipartUploadCommand({ Bucket: bucket, Key: pathname, UploadId: abandoned }), { abortSignal: inner }),
+      ).then(({ release }) => release(), () => undefined);
+    }
+    throw failure('write', error);
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+}
+
+/** Removes each file; one that is already gone is not an error. */
+export async function s3Delete(pathnames: readonly string[]): Promise<void> {
+  for (const pathname of pathnames) {
+    try {
+      const { release } = await call('delete', undefined, ({ connection: { sdk, client, bucket }, signal }) =>
+        client.send(new sdk.DeleteObjectCommand({ Bucket: bucket, Key: pathname }), { abortSignal: signal }),
+      );
+      release();
+    } catch (error) {
+      if (isMissingKey(error)) continue;
+      throw failure('delete', error);
+    }
   }
 }

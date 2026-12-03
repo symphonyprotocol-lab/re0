@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { StorageError, StorageReadOnlyError, StorageUnsupportedError } from '@/lib/infra/storage-settings';
+import { StorageError, StorageReadOnlyError } from '@/lib/infra/storage-settings';
 
 /*
  * Everything that changes files, or rows together with files, stops before
@@ -39,7 +39,6 @@ const S3 = { STORAGE_DRIVER: 's3', S3_ENDPOINT: 'https://files.example.test', S3
 const modes: [string, Record<string, string>, string][] = [
   ['Vercel, read-only', { STORAGE_READ_ONLY: 'true' }, 'storage_read_only'],
   ['S3, read-only', { ...S3, STORAGE_READ_ONLY: 'true' }, 'storage_read_only'],
-  ['S3', S3, 'storage_unsupported'],
   ['a wrong read-only setting', { STORAGE_READ_ONLY: '1' }, 'storage_unavailable'],
   ['an empty driver', { STORAGE_DRIVER: '' }, 'storage_unavailable'],
 ];
@@ -83,9 +82,10 @@ describe('jobs', () => {
     expect(used.list.length).toBeGreaterThan(0);
   });
 
-  it('say which refusal it was', async () => {
+  it('say which refusal it was, and let S3 through when it may be changed', async () => {
     set(S3);
-    await expect(purgeTrash()).rejects.toBeInstanceOf(StorageUnsupportedError);
+    await purgeTrash().catch(() => undefined);
+    expect(used.list).toEqual(['database']);
     vi.stubEnv('STORAGE_READ_ONLY', 'true');
     await expect(purgeTrash()).rejects.toBeInstanceOf(StorageReadOnlyError);
   });

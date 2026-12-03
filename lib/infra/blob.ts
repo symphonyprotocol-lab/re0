@@ -2,16 +2,17 @@
  * The private file store: Vercel Blob, or an S3-compatible one with
  * STORAGE_DRIVER=s3 (storage-settings.ts, docs/storage.md).
  *
- * With Vercel Blob, browsers upload straight to it with a token
- * scoped to one pathname, type and size (`uploadTicket`), which keeps files
- * off the 4.5 MB function body limit; the server reads them back with the
- * read-write token. With S3 only the reads work so far: whatever changes
- * files is refused first (`assertStorageWritable`).
+ * Browsers upload with a ticket scoped to one pathname, type and size
+ * (`uploadTicket`). With Vercel Blob the bytes go straight to it, which keeps
+ * files off the 4.5 MB function body limit. With S3 they go to the app
+ * (`uploadUrl`, app/api/storage/upload), which writes them to the store: the
+ * store itself is never reachable from outside.
  */
 import { BlobNotFoundError, del, get, head, put } from '@vercel/blob';
 import { generateClientTokenFromReadWriteToken } from '@vercel/blob/client';
 import { assertBlobPathname } from '@/lib/domain/blob-path';
-import { byteRange, s3Describe, s3Read } from '@/lib/infra/s3';
+import { seal, unseal } from '@/lib/infra/crypto/sealed';
+import { byteRange, s3Delete, s3Describe, s3Read, s3Write } from '@/lib/infra/s3';
 import { assertStorageWritable, storageDriver, vercelBlobToken as token } from '@/lib/infra/storage-settings';
 
 /* Every pathname this module and `blob-access.ts` touch passes `assertBlobPathname`. */
@@ -20,6 +21,16 @@ export { assertBlobPathname };
 export interface UploadTicket {
   pathname: string;
   token: string;
+  /** STORAGE_DRIVER=s3: where the browser PUTs the file instead (lib/client/put-file.ts). */
+  uploadUrl?: string;
+}
+
+/** What an S3 upload ticket holds, sealed: pathname, types, size limit, expiry. */
+export interface StorageUploadGrant {
+  pathname: string;
+  contentTypes: string[];
+  maxBytes: number;
+  expiresAt: number;
 }
 
 export async function uploadTicket(
@@ -28,12 +39,18 @@ export async function uploadTicket(
 ): Promise<UploadTicket> {
   assertStorageWritable();
   assertBlobPathname(pathname);
+  const validUntil = Date.now() + (options.ttlSeconds ?? 15 * 60) * 1000;
+  if (storageDriver() === 's3') {
+    const grant: StorageUploadGrant = { pathname, contentTypes: options.contentTypes, maxBytes: options.maxBytes, expiresAt: validUntil };
+    const token = await seal('storage-upload', grant);
+    return { pathname, token, uploadUrl: `/api/storage/upload?ticket=${encodeURIComponent(token)}` };
+  }
   const clientToken = await generateClientTokenFromReadWriteToken({
     token: token(),
     pathname,
     allowedContentTypes: options.contentTypes,
     maximumSizeInBytes: options.maxBytes,
-    validUntil: Date.now() + (options.ttlSeconds ?? 15 * 60) * 1000,
+    validUntil,
     addRandomSuffix: false,
     allowOverwrite: false,
   });
@@ -51,9 +68,35 @@ export async function readBlob(pathname: string): Promise<Uint8Array | null> {
   return new Uint8Array(await new Response(result.stream).arrayBuffer());
 }
 
+/** An S3 upload ticket's grant, or null when it is not one, was altered or has expired. */
+export async function openUploadTicket(token: string | null, now = Date.now()): Promise<StorageUploadGrant | null> {
+  const grant = await unseal<StorageUploadGrant>('storage-upload', token);
+  if (!grant || typeof grant.pathname !== 'string' || !Array.isArray(grant.contentTypes) || !Number.isSafeInteger(grant.maxBytes)) return null;
+  if (typeof grant.expiresAt !== 'number' || grant.expiresAt < now) return null;
+  assertBlobPathname(grant.pathname);
+  return grant;
+}
+
+/**
+ * The bytes of an S3 upload, from the app's upload route: never over a file
+ * that is already there (as Vercel's tickets, `allowOverwrite: false`), and
+ * never more than the ticket allows. Resolves to false when the file exists.
+ */
+export async function writeUpload(grant: StorageUploadGrant, body: ReadableStream<Uint8Array>, contentType: string, signal?: AbortSignal): Promise<boolean> {
+  assertStorageWritable();
+  assertBlobPathname(grant.pathname);
+  if (await s3Describe(grant.pathname, signal)) return false;
+  await s3Write(grant.pathname, body, { contentType, maxBytes: grant.maxBytes, signal });
+  return true;
+}
+
 export async function writeNarration(pathname: string, wav: Buffer): Promise<void> {
   assertStorageWritable();
   assertBlobPathname(pathname);
+  if (storageDriver() === 's3') {
+    await s3Write(pathname, new Uint8Array(wav.buffer, wav.byteOffset, wav.byteLength), { contentType: 'audio/wav' });
+    return;
+  }
   await put(pathname, wav, { access: 'private', contentType: 'audio/wav', addRandomSuffix: false, token: token() });
 }
 
@@ -123,5 +166,6 @@ export async function blobSize(pathname: string): Promise<number | null> {
 export async function deleteBlob(pathname: string): Promise<void> {
   assertStorageWritable();
   assertBlobPathname(pathname);
+  if (storageDriver() === 's3') return s3Delete([pathname]);
   await del(pathname, { token: token() });
 }

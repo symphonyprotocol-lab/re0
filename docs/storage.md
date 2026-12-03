@@ -5,7 +5,7 @@
 | `STORAGE_DRIVER` | Store |
 | --- | --- |
 | unset, or `vercel` | Vercel Blob, private store, with `BLOB_READ_WRITE_TOKEN` |
-| `s3` | an S3-compatible store, with the settings below. **Reads only so far** |
+| `s3` | an S3-compatible store, with the settings below |
 
 Anything else, an empty value too, is an error when storage is first used. Nothing ever falls back from one store to the other.
 
@@ -43,20 +43,16 @@ The host check is only about how the name is written, not what it resolves to. T
 
 - Reads, sizes, types and listings, through the same functions as with Vercel Blob. Pathnames are used exactly as stored.
 - Access checks, caching and download names, which the routes decide.
-- Ranges on knowledge files: 206, or 416 with `Content-Range: bytes */<size>`. A header that isn't one valid range is ignored.
-
-### What doesn't
-
-These are refused whether or not storage is read-only, with the error `storage_unsupported`:
-
-- uploads, writes, deletes and the jobs listed above;
-- **links to identity files.** No audit row is written, and there is never a link straight to the bucket.
+- Ranges on knowledge files and videos: 206, or 416 with `Content-Range: bytes */<size>`. A header that isn't one valid range is ignored.
+- Writes and deletes from the server. A file of up to 8 MiB goes in one request; a larger one goes in 8 MiB parts, so each upload holds at most one part in memory, and the upload is given up if anything fails. Deleting a file that is already gone isn't an error.
+- **Uploads from browsers go through the app.** An upload ticket (`/api/upload-token`, `/api/billing/kyc/upload`, a video export) carries `uploadUrl`: `/api/storage/upload?ticket=…`, sealed with the session secret for one pathname, its types and size, for the ticket's time. The browser sends the file there with one `PUT` (`lib/client/put-file.ts`). The app refuses another type (415), more bytes than allowed (413, and nothing is kept), and a file that is already there (409), as Vercel's tickets do.
+- **Links to identity files** go to the app too: `/api/storage/file?ticket=…`, for 60 seconds, images only, with the same audit row as before. There is never a link straight to the bucket.
 
 ### Errors
 
 A file is missing (404) only when the store answers `NoSuchKey`. S3 can answer `AccessDenied` for a missing file when the account may not list the bucket, and that is an error here, not a missing file. A missing bucket, a 404 without a code, a timeout, or an answer whose length or range doesn't add up is also an error. Nothing that fails is taken for a missing file.
 
-`/media`, the knowledge file route and the identity file route answer errors with a 503 (`storage_unavailable`), which isn't cached. Without `BLOB_READ_WRITE_TOKEN`, Vercel Blob mode does the same. Errors give at most a status and a known code, never a key, link or pathname.
+`/media`, the knowledge file route, the identity file route and `/api/storage/*` answer errors with a 503 (`storage_unavailable`), which isn't cached. Without `BLOB_READ_WRITE_TOKEN`, Vercel Blob mode does the same. Errors give at most a status and a known code, never a key, link or pathname.
 
 ### Limits
 
@@ -67,7 +63,7 @@ A file is missing (404) only when the store answers `NoSuchKey`. S3 can answer `
 | Nothing reads the stream | 120 seconds |
 | Connections | at most 100 to the store for each loaded copy of the module |
 
-A read also ends when the client disconnects.
+A read or an upload also ends when the client disconnects. Each request of an upload (a part, or the whole of a small file) has the 20-second limit.
 
 ## Tests
 

@@ -6,9 +6,9 @@
 #   deploy/compose.sh production <settings file> <compose command ...>
 #   deploy/compose.sh test <settings file> storage-setup
 #
-# storage-setup is the one-off in compose.storage.yaml. Nothing here starts
-# storage by itself, and production cannot start it at all until its version
-# has been reviewed.
+# storage-setup is the one-off in compose.storage.yaml, for the test
+# deployment's own store. Production has none of its own: it uses the
+# database and store that already exist (compose.production.yaml).
 #
 # These checks happen before Docker runs, and only here. Calling Docker
 # directly skips them.
@@ -51,16 +51,16 @@ if grep -Eq "$(line '(COMPOSE|DOCKER)_[A-Za-z_]*')" "$settings"; then
 fi
 
 if [ "$which" = production ]; then
-  # A tag can be moved to another image; a digest cannot. One plain line each,
-  # so that what is checked here is what Compose reads.
+  # One plain line each, so that what is checked here is what Compose reads:
+  # a local tag (the images are built on this machine) or a whole digest.
   for name in RE0_APP_IMAGE RE0_MIGRATE_IMAGE; do
     [ "$(grep -Ec "$(line "$name")" "$settings")" -eq 1 ] || refuse "set $name exactly once in the settings file"
-    grep -Eq "^$name=[A-Za-z0-9][A-Za-z0-9._/:-]*@sha256:[0-9a-f]{64}\$" "$settings" ||
-      refuse "$name must be a name that ends in @sha256: and 64 hex characters, with no quotes or spaces"
+    grep -Eq "^$name=[A-Za-z0-9][A-Za-z0-9._/:-]*(:[A-Za-z0-9._-]+|@sha256:[0-9a-f]{64})\$" "$settings" ||
+      refuse "$name must be name:tag or name@sha256: and 64 hex characters, with no quotes or spaces"
   done
   for argument in "$@"; do
     case "$argument" in
-      storage | storage-setup) refuse 'the storage version must be reviewed before production uses it (docs/self-hosting.md)' ;;
+      postgres | storage | storage-setup) refuse 'production uses the database and store that already exist; it has none of its own (docs/self-hosting.md)' ;;
     esac
   done
 fi
@@ -74,7 +74,7 @@ compose() {
     ${DOCKER_CONFIG:+DOCKER_CONFIG="$DOCKER_CONFIG"} \
     docker compose --project-name "re0-$which" --env-file "$settings" \
     -f "$here/compose.yaml" -f "$here/compose.$which.yaml" \
-    ${storage:+-f "$here/compose.storage.yaml" -f "$here/compose.storage.$which.yaml"} "$@"
+    ${storage:+-f "$here/compose.storage.yaml" -f "$here/compose.storage.test.yaml"} "$@"
 }
 
 storage=

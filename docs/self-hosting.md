@@ -1,14 +1,43 @@
 # Running re0 on your own server
 
-The files in `deploy/` and the `Dockerfile` run re0 with Docker Compose on one amd64 machine: Caddy, the app, Postgres 18 with pgvector, and RustFS for S3 storage. **Nothing has been run in Docker yet.**
+The files in `deploy/` and the `Dockerfile` run re0 with Docker Compose on one amd64 machine: Caddy, the app and a small scheduler, with Postgres 18 (pgvector) and an S3-compatible store (RustFS) for files.
 
-## What isn't ready yet
+- **Production** uses a Postgres and an S3 store that **already exist and already hold the data**, in a Compose project of their own. It joins their networks and never makes, changes, empties or removes them or their volumes.
+- **Test** has an empty Postgres and store of its own, for made-up data only.
 
-- **It can't start yet.** The app and the migration command need `DB_DRIVER=pg`, which is a separate change. Until it's merged, `/api/readyz` stays at 503, so Caddy doesn't start. That change must also set a connection timeout, because only the driver can end a connection that never opens. The migration command for a plain Postgres is settled after that. **Don't use this setup before then.**
-- **Versions:** the Postgres and pgvector versions, and the database's locale, are provisional. Check them against production's before restoring any of its data.
-- **Storage:** the app still uses only Vercel Blob, and its own storage settings aren't decided. The RustFS version is provisional and **must be reviewed before use**, so it doesn't start by default, and `deploy/compose.sh` refuses to start it in production. `/api/readyz` doesn't check it. Uploads and stored files don't work in this setup.
-- **Real data:** use only an empty database or made-up data. Real data, and copies of it, need a separate decision first (see "The encryption key"). **They also need backups on another machine, and a tested restore.**
-- **Not included:** scheduled jobs and backups. Nothing here stops long work in the background, so keep scheduled jobs and paid AI providers off until something does.
+## What isn't included
+
+- **Backups.** Back up the database and the files on another machine, and test a restore, before going live.
+- **Vercel's traffic numbers.** `/api/cron/crawler-traffic` reads Vercel's own logs, which no longer exist off Vercel, so it finds nothing.
+
+## Production on existing data, step by step
+
+The database holds every table the migrations make (`re0_owner` owns them), and the bucket holds the files. In this order:
+
+1. **Build both images** on the server (see "Images"), tagged with the commit.
+2. **Write the secrets** (see "Settings and secrets"): the `app`, `cron` and `migrate` directories, and the encryption key's own file.
+3. **Give the site's account its rights**, once, and again whenever you like (it only grants): run `deploy/database/app-grants.sql` as the superuser in the site's database, in the existing Postgres container. It prints how many tables and sequences `re0_app` still lacks rights on; both must be 0.
+4. **Check the encryption key**, without starting the site: `deploy/compose.sh production SETTINGS run --rm --no-deps app check-key`. It prints one line: `key: correct`, `key: wrong` or `key: no ciphertext`. Don't go on unless it says `correct`.
+5. **Check the migrations:** `deploy/compose.sh production SETTINGS run --rm migrate npm run db:deploy`. On data that is already up to date, it applies nothing.
+6. **Create Caddy's certificate volume** once: `docker volume create re0-production-caddy-data`.
+7. **Start:** `deploy/compose.sh production SETTINGS up -d`. The app checks the key again before it starts (below), then Caddy and the scheduler start once the app is healthy.
+
+Settings (the settings file, not secrets): `RE0_APP_IMAGE`, `RE0_MIGRATE_IMAGE`, `RE0_PRODUCTION_SECRETS_DIR`, `RE0_PRODUCTION_ENCRYPTION_KEY_FILE`, `RE0_PRODUCTION_HOST`, `RE0_PRODUCTION_DB_NETWORK`, `RE0_PRODUCTION_STORAGE_NETWORK`, `PADDLE_ENVIRONMENT`, and optionally `RE0_S3_BUCKET` (default `re0-files`), `RE0_S3_REGION` (default `us-east-1`), `RE0_S3_ENDPOINT` (default `http://storage:9000`) and the app's own non-secret settings listed under `app` in `deploy/compose.yaml`.
+
+Secrets, one file each:
+
+| Directory | Required | Optional |
+| --- | --- | --- |
+| `app` | `DATABASE_URL` (as `re0_app`), `SESSION_SIGNING_SECRET`, `CRON_SECRET`, `AI_GATEWAY_API_KEY`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `GOOGLE_OAUTH_CLIENT_SECRET`, `GITHUB_OAUTH_CLIENT_SECRET`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_READ_TOKEN`, `FIRECRAWL_API_KEY`, `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, and the other model keys in `deploy/docker/entrypoint.mjs` |
+| `cron` | `CRON_SECRET` (the same value as the app's) | |
+| `migrate` | `DATABASE_URL_UNPOOLED` (as `re0_owner`) | |
+| the key's own file | `CREDENTIAL_ENCRYPTION_KEY`: the key the existing data was sealed with | |
+
+The entrypoint requires only `DATABASE_URL` and `SESSION_SIGNING_SECRET` in `app`; the others in the first column are what production needs to work fully: without `CRON_SECRET` no scheduled job runs, without `AI_GATEWAY_API_KEY` no AI call works (there is no Vercel sign-in off Vercel), and without the S3 keys no file can be read.
+
+## Scheduled jobs
+
+The `cron` service runs the app image's `cron` command. It reads the jobs from `vercel.json` (copied into the image, so that file stays the one list) and calls each `/api/cron/*` path on its schedule, in UTC, as Vercel did: `GET` with `Authorization: Bearer $CRON_SECRET`, straight to the app, not through Caddy. A job whose last call hasn't answered yet is skipped for that minute. Minutes when the scheduler isn't running aren't made up for. Its log has one line per call: the path, the status and how long it took.
 
 ## Images
 
@@ -25,17 +54,18 @@ git archive --format=tar FULL_COMMIT_ID | tar -x -C /path/to/new-folder
 In that folder, build both images, on an amd64 machine or with `--platform linux/amd64`:
 
 ```bash
-docker build --platform linux/amd64 --target app -t re0-app:test .
+docker build --platform linux/amd64 --target app -t re0-app:COMMIT .
 ```
 
 ```bash
-docker build --platform linux/amd64 --target migrate -t re0-migrate:test .
+docker build --platform linux/amd64 --target migrate -t re0-migrate:COMMIT .
 ```
 
 - A build takes no secrets or build arguments. It needs the npm registry and Google Fonts, but no database.
 - `RE0_STANDALONE=1`, set only in the `Dockerfile`, makes `next.config.mjs` produce the standalone server. Response headers from `next.config.mjs` are fixed at build time, so changing `CSP_REPORT_ONLY` for them needs a new build. Pages read it when they're requested, but Compose doesn't pass it on.
 - `APP_BASE_URL` and `RE0_ENV` are read when the app runs, so test and production can use the same image.
-- Each build contains keys that Next generates for itself, so keep the images in a private registry. Production takes them only by digest.
+- Each build contains keys that Next generates for itself, so keep the images private. Production takes a tag (a new one for each build) or a digest.
+- The app image also runs `cron` and `check-key`, and carries a copy of `vercel.json` for the jobs.
 
 The app runs as user 10001 on a read-only file system. Only `/tmp` and Next's cache folder can be written, and both are lost on restart. Refreshed pages are kept in memory. No page uses `next/image`, so the image's `/_next/image` is a 404.
 
@@ -47,10 +77,11 @@ Secrets are files: **one value per file, with the file named after the variable*
 
 | Directory | Owner | Files |
 | --- | --- | --- |
-| `app` | 10001 | Required: `DATABASE_URL`, `SESSION_SIGNING_SECRET`. The optional ones are listed in `deploy/docker/entrypoint.mjs` |
+| `app` | 10001 | Required: `DATABASE_URL`, `SESSION_SIGNING_SECRET`. The optional ones are listed in `deploy/docker/entrypoint.mjs`, among them `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` (the store's `APP` account) |
+| `cron` | 10001 | `CRON_SECRET` |
 | `migrate` | 10001 | `DATABASE_URL_UNPOOLED` |
-| `postgres` | 999 | `SUPERUSER_PASSWORD`, `OWNER_PASSWORD`, `APP_PASSWORD` |
-| `storage` | 10001 | `ROOT_ACCESS_KEY`, `ROOT_SECRET_KEY` |
+| `postgres` (test only) | 999 | `SUPERUSER_PASSWORD`, `OWNER_PASSWORD`, `APP_PASSWORD` |
+| `storage` (test only) | 10001 | `ROOT_ACCESS_KEY`, `ROOT_SECRET_KEY` |
 | `caddy` (test only) | 0 | `SIGN_IN`: one `name bcrypt-hash` per line, from `caddy hash-password` |
 | `storage-setup` (its own setting, only for that step) | 10001 | The two `storage` files, and `ACCESS_KEY` and `SECRET_KEY` files that start with `APP_`, `COPY_` and `BACKUP_` |
 
@@ -73,10 +104,10 @@ There's no TLS on that connection because it stays on a private Docker network. 
 
 ### The encryption key
 
-`CREDENTIAL_ENCRYPTION_KEY` must be the key the existing data was encrypted with. **Check it before the app starts with that data, without using the app.**
+`CREDENTIAL_ENCRYPTION_KEY` must be the key the existing data was encrypted with. With another key the app treats what it can't open as missing, and **removes GitHub connections it can't open**.
 
-- **Never start the app to test a key.** This also rules out rehearsals, health checks and migrations that start it. The entrypoint can tell that a key is present and long enough, but not that it's the right one.
-- **Starting with real data, or a copy of it, needs a separate decision** after that check. Until then, use only an empty database or made-up data.
+- **The app checks it before it starts** (`deploy/docker/key-check.mjs`): it opens one stored value of each kind that has one (model and Firecrawl keys, redeem codes, administrators' TOTP secrets, GitHub tokens), with the key the app would use. The server starts only if every one opens, or if there is nothing sealed yet. Otherwise the container stops with `key: wrong`, or because the database couldn't be read.
+- **The same check on its own:** `deploy/compose.sh production SETTINGS run --rm --no-deps app check-key`. It prints only `key: correct` (exit 0), `key: wrong` (1) or `key: no ciphertext` (2); 3 means it couldn't read the database. It never prints a key or a value, and never starts the site.
 - **You supply the file.** Set `RE0_PRODUCTION_ENCRYPTION_KEY_FILE` or `RE0_TEST_ENCRYPTION_KEY_FILE` to it. Compose refuses to start without the setting, Docker is told not to create a missing file, and the entrypoint refuses a missing file or a key under 32 characters. Nothing here generates or replaces a key, or falls back to another one.
 - **It's passed on byte for byte,** including spaces and newlines. The entrypoint sets the variable itself, because a shell would drop newlines at the end, then checks that the value matches the file. It refuses a file it can't pass on exactly (a NUL, or bytes that aren't UTF-8), and one that contains only spaces or line breaks. A line break that an editor adds at the end would become part of the key.
 - **There is only one name.** The app also knows this key as `ADMIN_SECRET_KEY`, and that name wins. The entrypoint refuses `ADMIN_SECRET_KEY` even when it's empty or holds the same value, so two keys can never be set.
@@ -94,8 +125,8 @@ The container doesn't start if a required secret is missing, a file has an unexp
 Always use `deploy/compose.sh`. It picks the right files and project name, ignores conflicting settings in your shell, and uses only this machine's own Docker server (`unix:///var/run/docker.sock`), which it names before each command. **It checks these before Docker runs, and calling Docker directly skips them all:**
 - The command must come first. Options before it, such as `-p`, `-f`, `--env-file` or `--profile`, are refused.
 - `DOCKER_HOST`, `DOCKER_CONTEXT` and Docker's TLS settings are refused, not just ignored. The settings file can't set anything that starts with `COMPOSE_` or `DOCKER_`.
-- In production, `RE0_APP_IMAGE` and `RE0_MIGRATE_IMAGE` must each be set once, and end in `@sha256:` and 64 hex characters. Compose can't check that itself. Test can use local tags.
-- In production, commands that name storage are refused until its version has been reviewed.
+- In production, `RE0_APP_IMAGE` and `RE0_MIGRATE_IMAGE` must each be set once, as `name:tag` or `name@sha256:` and 64 hex characters. Compose can't check that itself.
+- In production, commands that name `postgres`, `storage` or `storage-setup` are refused: production has none of its own.
 
 ```bash
 deploy/compose.sh test /path/to/test.env config --quiet
@@ -120,25 +151,18 @@ deploy/compose.sh test /path/to/test.env up -d
 | Sign-in, `noindex` | always | no |
 | HSTS | removed, because for `localhost` it would affect every other site on this computer | sent by the app |
 | Paddle | always the sandbox | `PADDLE_ENVIRONMENT`: exactly `production` or `sandbox` |
-| `storage-setup` secrets | `RE0_TEST_STORAGE_SETUP_SECRETS_DIR` | `RE0_PRODUCTION_STORAGE_SETUP_SECRETS_DIR` (not used yet) |
+| Database and files | its own, empty, in this project | the existing ones, on `RE0_PRODUCTION_DB_NETWORK` and `RE0_PRODUCTION_STORAGE_NETWORK` |
+| `storage-setup` secrets | `RE0_TEST_STORAGE_SETUP_SECRETS_DIR` | none: the existing store's bucket and accounts are already made |
 
-**Create production's volumes for the database, stored files and Caddy's certificates by hand, once.** Compose can't create or delete them, not even with `down -v`:
-
-```bash
-docker volume create re0-production-postgres-data
-```
-
-```bash
-docker volume create re0-production-storage-data
-```
+**Create production's volume for Caddy's certificates by hand, once.** Compose can't create or delete it, not even with `down -v`:
 
 ```bash
 docker volume create re0-production-caddy-data
 ```
 
-**That protects them only from Compose.** `docker volume rm` still deletes them when no container uses them, and so does `docker volume prune -a`. **Never run either on this server.** This isn't a backup. The test volumes are ordinary ones, so `down -v` deletes them, including Caddy's certificates.
+**Never run `docker volume rm` or `docker volume prune` on this server**: they would also delete the existing database's and store's volumes when nothing is using them. The test volumes are ordinary ones, so `down -v` deletes them, including Caddy's certificates.
 
-Test and production share no database volume, secrets directory or network. Don't point test's settings at production's files. The entrypoint refuses keys without the test prefix, but it can't recognise every other secret. The test site's sign-in uses the `Authorization` header, so API keys, including those for MCP, can't be used through it.
+Test and production share no database, secrets directory or network. Don't point test's settings at production's files. The entrypoint refuses keys without the test prefix, but it can't recognise every other secret. The test site's sign-in uses the `Authorization` header, so API keys, including those for MCP, can't be used through it.
 
 ### Migrations
 
@@ -171,7 +195,9 @@ Real data needs its own approval first (see "The encryption key"). Then:
 
 ### Storage
 
-**This version hasn't been approved for use, and needs a review first.** The files are pinned to RustFS 1.0.7 (Apache-2.0) for now, by its linux/amd64 digest. It's one server with one volume, running as user 10001. **You can't expand the volume in place:** to grow, copy the files to a new one. Docker gives a new, empty volume the image's owner for `/data`. A restored or copied volume must belong to 10001:10001.
+The app keeps files in the store with `STORAGE_DRIVER=s3` (`docs/storage.md`): it reads, writes and deletes there with the `APP` account. Browsers upload through the app (`/api/storage/upload`, with a ticket for one file), and administrators' links to identity images go through the app too (`/api/storage/file`), so the store itself is never reachable from outside.
+
+The test deployment's store: the files are pinned to RustFS 1.0.7 (Apache-2.0) for now, by its linux/amd64 digest. It's one server with one volume, running as user 10001. **You can't expand the volume in place:** to grow, copy the files to a new one. Docker gives a new, empty volume the image's owner for `/data`. A restored or copied volume must belong to 10001:10001.
 
 `deploy/storage/start.sh` checks the credentials before RustFS starts, because RustFS itself only warns about missing or default ones. It refuses:
 - a missing, empty or linked file
@@ -187,7 +213,7 @@ RustFS then starts with only the settings in that file, and nothing else from th
 
 **Object names:** RustFS 1.0.7 refuses a name with an empty, `.` or `..` part, or with most control characters. It also refuses a name over 1,024 bytes, or one with a part over 255 bytes (slightly less for a folder), and reserves names that end in `__XLDIR__`. Check existing names before moving any files, and don't rename files just to make them fit.
 
-Once its version has been reviewed, `deploy/compose.sh test /path/to/test.env storage-setup` starts storage if needed. It creates a private bucket, `re0-files`, and three accounts that can use only that bucket. Their policies also stop them from creating temporary logins, so no session can outlast its account:
+`deploy/compose.sh test /path/to/test.env storage-setup` starts the test store if needed. It creates a private bucket, `re0-files`, and three accounts that can use only that bucket. Their policies also stop them from creating temporary logins, so no session can outlast its account:
 
 | Account | Can |
 | --- | --- |
@@ -206,7 +232,7 @@ Once its version has been reviewed, `deploy/compose.sh test /path/to/test.env st
 - **Ports:** only Caddy publishes any. **Docker's published ports can bypass ufw**, so check which ports are open from another machine. The app, Postgres and RustFS publish none. The database and storage networks have no route out. The app can reach the internet through the network it shares with Caddy.
 - **Hosts:** only the configured host is served. If a CDN or another proxy goes in front of Caddy, list it as a trusted proxy first. Otherwise every visitor seems to come from the proxy's address, and shares its rate limits.
 - **Visitor address:** Caddy replaces `X-Real-IP`, `X-Forwarded-For`, `X-Forwarded-Host` and `X-Forwarded-Proto` with values from the real connection, and drops similar headers. Don't add an IPv6 DNS record until you've checked what address IPv6 visitors get.
-- **Requests and streams:** request bodies can be up to 5 MB. That limit changes when uploads go through the app. Streams aren't buffered. Caddy waits up to 15 minutes 30 seconds for the first byte, so a request can take up to 900 seconds. Between two bytes it waits up to 17 minutes. On a reused connection, idle time can count towards those 17 minutes, so that limit must be longer than the first by more than the 60 seconds Caddy keeps an idle connection. If it were shorter, a request that's safe to repeat could reach the app twice.
+- **Requests and streams:** request bodies can be up to 5 MB, except uploads to `/api/storage/upload` (110 MB), whose real limit is each ticket's. Streams aren't buffered. Caddy waits up to 15 minutes 30 seconds for the first byte, so a request can take up to 900 seconds. Between two bytes it waits up to 17 minutes. On a reused connection, idle time can count towards those 17 minutes, so that limit must be longer than the first by more than the 60 seconds Caddy keeps an idle connection. If it were shorter, a request that's safe to repeat could reach the app twice.
 - **Logs:** they contain no headers or query strings. Share links and file names are removed, and an address is cut at its first percent-encoded character. So addresses with Chinese names, for example, are cut short. Visitors' IP addresses stay in them. Each container keeps at most 50 MB of logs.
 - **Security headers:** they still come from the app. The test site adds `X-Robots-Tag` and removes HSTS.
 

@@ -4,10 +4,10 @@ import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { blobSize, deleteBlob, readBlob, streamBlob, streamBlobRange, uploadTicket, writeNarration } from '@/lib/infra/blob';
-import { blobInfo, deleteBlobs, listByPrefix, signedReadUrl } from '@/lib/infra/blob-access';
-import { byteRange, S3_ANSWER_TIMEOUT_MS, S3_STALL_TIMEOUT_MS, S3_UNREAD_TIMEOUT_MS, StorageCancelledError } from '@/lib/infra/s3';
-import { StorageConfigError, StorageError, StorageReadOnlyError, StorageUnsupportedError } from '@/lib/infra/storage-settings';
+import { blobSize, deleteBlob, openUploadTicket, readBlob, streamBlob, streamBlobRange, uploadTicket, writeNarration, writeUpload } from '@/lib/infra/blob';
+import { blobInfo, deleteBlobs, listByPrefix, openReadTicket, signedReadUrl } from '@/lib/infra/blob-access';
+import { byteRange, S3_ANSWER_TIMEOUT_MS, S3_PART_BYTES, S3_STALL_TIMEOUT_MS, S3_UNREAD_TIMEOUT_MS, s3Write, StorageCancelledError, StorageTooLargeError } from '@/lib/infra/s3';
+import { StorageConfigError, StorageError, StorageReadOnlyError } from '@/lib/infra/storage-settings';
 import { FakeS3 } from '../fixtures/fake-s3';
 
 /* Any use of Vercel's SDK in S3 mode would be a fallback. */
@@ -401,13 +401,52 @@ describe('changes', () => {
     ['deleteBlobs of nothing', () => deleteBlobs([])],
   ];
 
-  it('are refused before the store, read-only or not', async () => {
-    for (const [name, change] of changes) expect(await refusal(change()), name).toBeInstanceOf(StorageUnsupportedError);
+  it('are refused before the store when read-only', async () => {
     vi.stubEnv('STORAGE_READ_ONLY', 'true');
     for (const [name, change] of changes) expect(await refusal(change()), name).toBeInstanceOf(StorageReadOnlyError);
     expect(store.seen).toEqual([]);
   });
 
+  it('write, replace and delete files, and never call Vercel', async () => {
+    await writeNarration('video-narration/a.wav', Buffer.from('RIFF'));
+    expect(store.objects.get('video-narration/a.wav')).toEqual({ body: Buffer.from('RIFF'), type: 'audio/wav' });
+    await writeNarration('video-narration/a.wav', Buffer.from('RIFF2'));
+    expect(store.objects.get('video-narration/a.wav')!.body.toString()).toBe('RIFF2');
+    store.objects.set('b/c', { body: Buffer.from('x') });
+    await deleteBlob('video-narration/a.wav');
+    await deleteBlobs(['b/c', 'b/already-gone']);
+    expect([...store.objects.keys()]).toEqual([]);
+    expect(store.seen.every(({ authorization }) => authorization.includes(`Credential=${ID}/`))).toBe(true);
+    expect(vercel.calls).toEqual([]);
+  });
+
+  it('send a large file in parts, and give up the upload when it is too large', async () => {
+    const big = Buffer.alloc(S3_PART_BYTES * 2 + 5, 7);
+    expect(await s3Write('a/big', new Blob([big]).stream(), { contentType: 'audio/mpeg' })).toBe(big.length);
+    expect(store.objects.get('a/big')!.body.equals(big)).toBe(true);
+    expect(store.objects.get('a/big')!.type).toBe('audio/mpeg');
+    expect(store.seen.filter(({ method, url }) => method === 'PUT' && url.includes('partNumber=')).length).toBe(3);
+    await expect(s3Write('a/too-big', new Blob([big]).stream(), { contentType: 'audio/mpeg', maxBytes: S3_PART_BYTES + 1 })).rejects.toBeInstanceOf(StorageTooLargeError);
+    await expect(s3Write('a/too-big-small', new Uint8Array(10), { contentType: 'audio/mpeg', maxBytes: 9 })).rejects.toBeInstanceOf(StorageTooLargeError);
+    expect(store.objects.has('a/too-big')).toBe(false);
+    expect(store.objects.has('a/too-big-small')).toBe(false);
+    expect(store.uploads.size).toBe(0);
+  });
+
+  it('give browsers a ticket to the app, which writes once, the allowed type only, and never over a file', async () => {
+    vi.stubEnv('SESSION_SIGNING_SECRET', 'made-up-session-secret-0123456789abcdef');
+    const ticket = await uploadTicket('avatars/u/a.png', { contentTypes: ['image/png'], maxBytes: 4 });
+    expect(ticket.uploadUrl).toBe(`/api/storage/upload?ticket=${encodeURIComponent(ticket.token)}`);
+    expect(store.seen).toEqual([]);
+    const grant = (await openUploadTicket(ticket.token))!;
+    expect(grant).toMatchObject({ pathname: 'avatars/u/a.png', contentTypes: ['image/png'], maxBytes: 4 });
+    expect(await openUploadTicket(`${ticket.token}x`)).toBeNull();
+    expect(await openUploadTicket(ticket.token, Date.now() + 16 * 60_000)).toBeNull();
+    expect(await writeUpload(grant, new Blob(['abc']).stream(), 'image/png')).toBe(true);
+    expect(store.objects.get('avatars/u/a.png')).toEqual({ body: Buffer.from('abc'), type: 'image/png' });
+    expect(await writeUpload(grant, new Blob(['def']).stream(), 'image/png')).toBe(false);
+    expect(store.objects.get('avatars/u/a.png')!.body.toString()).toBe('abc');
+  });
   it('are refused with Vercel Blob too when read-only, while reads are not', async () => {
     vi.stubEnv('STORAGE_DRIVER', undefined);
     vi.stubEnv('STORAGE_READ_ONLY', 'true');
@@ -418,9 +457,15 @@ describe('changes', () => {
     expect(store.seen).toEqual([]);
   });
 
-  it('include signed links: there is none to the bucket', async () => {
-    store.objects.set('kyc/u/a.png', { body: Buffer.from('x'), type: 'image/png' });
-    expect(await refusal(signedReadUrl('kyc/u/a.png', 60))).toBeInstanceOf(StorageUnsupportedError);
+  it('include signed links, which go to the app and never to the bucket', async () => {
+    vi.stubEnv('SESSION_SIGNING_SECRET', 'made-up-session-secret-0123456789abcdef');
+    const { url, expiresAt } = await signedReadUrl('kyc/u/a.png', 60);
+    expect(url.startsWith('/api/storage/file?ticket=')).toBe(true);
+    expect(expiresAt.getTime()).toBeGreaterThan(Date.now());
+    const token = decodeURIComponent(url.slice(url.indexOf('=') + 1));
+    expect(await openReadTicket(token)).toBe('kyc/u/a.png');
+    expect(await openReadTicket(token, Date.now() + 61_000)).toBeNull();
+    expect(await openReadTicket(null)).toBeNull();
     expect(store.seen).toEqual([]);
   });
 

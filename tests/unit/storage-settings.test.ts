@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertStorageWritable, s3Settings, StorageConfigError, storageDriver, storageReadOnly, StorageReadOnlyError, StorageUnsupportedError } from '@/lib/infra/storage-settings';
+import { assertStorageWritable, s3Settings, StorageConfigError, storageDriver, storageReadOnly, StorageReadOnlyError } from '@/lib/infra/storage-settings';
 
 const s3 = {
   STORAGE_DRIVER: 's3',
@@ -43,9 +43,10 @@ describe('STORAGE_READ_ONLY', () => {
     expect(() => assertStorageWritable({ STORAGE_DRIVER: '' })).toThrow(StorageConfigError);
   });
 
-  it('is not what keeps S3 from being changed: that is refused without it too', () => {
-    expect(() => assertStorageWritable(s3)).toThrow(StorageUnsupportedError);
-    expect(() => assertStorageWritable({ ...s3, STORAGE_READ_ONLY: 'false' })).toThrow(StorageUnsupportedError);
+  it('is the only thing that keeps S3 from being changed', () => {
+    expect(() => assertStorageWritable(s3)).not.toThrow();
+    expect(() => assertStorageWritable({ ...s3, STORAGE_READ_ONLY: 'false' })).not.toThrow();
+    expect(() => assertStorageWritable({ ...s3, STORAGE_READ_ONLY: 'true' })).toThrow(StorageReadOnlyError);
   });
 });
 

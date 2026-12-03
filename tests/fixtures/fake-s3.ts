@@ -17,6 +17,8 @@ export interface Seen {
 
 export class FakeS3 {
   readonly objects = new Map<string, { body: Buffer; type?: string }>();
+  /** Multipart uploads not yet completed or aborted. */
+  readonly uploads = new Map<string, { key: string; type?: string; parts: Map<number, Buffer> }>();
   readonly seen: Seen[] = [];
   /** Connections the store saw close before its answer was complete. */
   cutShort = 0;
@@ -37,6 +39,7 @@ export class FakeS3 {
 
   reset(): void {
     this.objects.clear();
+    this.uploads.clear();
     this.seen.length = 0;
     this.cutShort = 0;
     this.override = null;
@@ -59,6 +62,10 @@ export class FakeS3 {
     const [, bucket, ...rest] = path.split('/');
     if (bucket !== 'test-bucket') return FakeS3.error(response, 404, request.method === 'HEAD' ? null : 'NoSuchBucket');
     const key = rest.map(decodeURIComponent).join('/');
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      void this.#change(request, response, key, new URLSearchParams(query));
+      return;
+    }
     if (!key) return this.#list(new URLSearchParams(query), response);
     const object = this.objects.get(key);
     if (!object) return FakeS3.error(response, 404, request.method === 'HEAD' ? null : 'NoSuchKey');
@@ -76,6 +83,52 @@ export class FakeS3 {
       ...(range ? { 'content-range': `bytes ${start}-${end}/${size}` } : {}),
     });
     response.end(request.method === 'HEAD' ? undefined : body);
+  }
+
+  /** Writes, deletes and multipart uploads, as S3 answers them. */
+  async #change(request: IncomingMessage, response: ServerResponse, key: string, query: URLSearchParams): Promise<void> {
+    const chunks: Buffer[] = [];
+    for await (const chunk of request) chunks.push(chunk as Buffer);
+    const body = Buffer.concat(chunks);
+    const xml = (status: number, text: string) => {
+      response.writeHead(status, { 'content-type': 'application/xml', 'content-length': Buffer.byteLength(text) });
+      response.end(text);
+    };
+    const type = request.headers['content-type'];
+    const uploadId = query.get('uploadId');
+    if (request.method === 'POST' && query.has('uploads')) {
+      const id = `upload-${this.uploads.size + 1}`;
+      this.uploads.set(id, { key, type, parts: new Map() });
+      return xml(200, `<?xml version="1.0" encoding="UTF-8"?><InitiateMultipartUploadResult><Bucket>test-bucket</Bucket><Key>${key}</Key><UploadId>${id}</UploadId></InitiateMultipartUploadResult>`);
+    }
+    if (uploadId) {
+      const upload = this.uploads.get(uploadId);
+      if (!upload) return FakeS3.error(response, 404, 'NoSuchUpload');
+      if (request.method === 'PUT') {
+        upload.parts.set(Number(query.get('partNumber')), body);
+        response.writeHead(200, { etag: `"part-${query.get('partNumber')}"`, 'content-length': 0 });
+        return void response.end();
+      }
+      this.uploads.delete(uploadId);
+      if (request.method === 'DELETE') {
+        response.writeHead(204);
+        return void response.end();
+      }
+      const parts = [...upload.parts.entries()].sort(([a], [b]) => a - b).map(([, part]) => part);
+      this.objects.set(key, { body: Buffer.concat(parts), type: upload.type });
+      return xml(200, `<?xml version="1.0" encoding="UTF-8"?><CompleteMultipartUploadResult><Bucket>test-bucket</Bucket><Key>${key}</Key><ETag>"done"</ETag></CompleteMultipartUploadResult>`);
+    }
+    if (request.method === 'PUT') {
+      this.objects.set(key, { body, type });
+      response.writeHead(200, { etag: '"object"', 'content-length': 0 });
+      return void response.end();
+    }
+    if (request.method === 'DELETE') {
+      this.objects.delete(key);
+      response.writeHead(204);
+      return void response.end();
+    }
+    FakeS3.error(response, 405, null);
   }
 
   #list(query: URLSearchParams, response: ServerResponse): void {

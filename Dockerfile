@@ -25,7 +25,8 @@ COPY . .
 RUN RE0_STANDALONE=1 npm run build \
   && cp -R .next/static .next/standalone/.next/static \
   && if [ -d public ]; then cp -R public .next/standalone/public; fi \
-  && mkdir -p .next/standalone/.next/cache
+  && mkdir -p .next/standalone/.next/cache \
+  && node -e "require.resolve('pg', { paths: ['.next/standalone'] })"
 
 # Migrations and the commands that run them. No default command: the one for
 # a plain Postgres is settled with DB_DRIVER=pg (docs/self-hosting.md).
@@ -41,9 +42,13 @@ ENTRYPOINT ["node", "/app/deploy/entrypoint.mjs", "migrate"]
 
 # The site, and the default target. Its files belong to root and it runs as
 # re0, so it can write only where a tmpfs is mounted (/tmp, .next/cache).
+# The same image runs the scheduled jobs (`cron`) and the key check
+# (`check-key`), which reads pg from the server's own node_modules; the jobs
+# come from vercel.json, the one list of them.
 FROM base AS app
 COPY --from=build /app/.next/standalone ./
 COPY deploy/docker ./deploy
+COPY vercel.json ./deploy/vercel.json
 # HOSTNAME, or Docker's own (the container id) would be the address to listen
 # on. KEEP_ALIVE_TIMEOUT is longer than Caddy keeps an unused connection
 # (deploy/caddy/common.caddy): the app must not be the one to close it, just
