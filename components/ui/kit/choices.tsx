@@ -82,31 +82,60 @@ export function LinkTabs({ label, items, toTop = false }: { label: string; toTop
   );
 }
 
-/** Previous, "3 / 12", next. With `hrefs` they are links (a public list); otherwise buttons calling `onPage`. */
-export function Pagination({ page, pages, onPage, hrefs }: { page: number; pages: number; onPage?: (page: number) => void; hrefs?: { previous: string | null; next: string | null } }) {
+/**
+ * Previous, "3 / 12", next. With `hrefs` they are links (a public list); otherwise buttons calling `onPage`.
+ * `look="text"`: words beside the arrows, spread across the list's width, and a step that cannot be taken stays, greyed.
+ */
+export function Pagination({ page, pages, onPage, hrefs, look = 'icons', label }: { page: number; pages: number; onPage?: (page: number) => void; hrefs?: { previous: string | null; next: string | null }; look?: 'icons' | 'text'; label?: string }) {
   const { t, locale } = useI18n();
-  if (pages <= 1) return null;
+  const text = look === 'text';
+  if (pages <= 1 && !text) return null;
   const steps = [
-    { key: 'previous', icon: 'arrowLeft', label: t.common.pager.previous, to: page - 1, off: page <= 1, href: hrefs?.previous, rel: 'prev' },
-    { key: 'next', icon: 'arrow', label: t.common.pager.next, to: page + 1, off: page >= pages, href: hrefs?.next, rel: 'next' },
+    { key: 'previous', icon: 'arrowLeft', label: text ? t.ui.previous : t.common.pager.previous, to: page - 1, off: page <= 1, href: hrefs?.previous, rel: 'prev' },
+    { key: 'next', icon: 'arrow', label: text ? t.ui.next : t.common.pager.next, to: page + 1, off: page >= pages, href: hrefs?.next, rel: 'next' },
   ] as const;
-  const [previous, next] = steps.map((step) =>
-    hrefs ? (
-      step.href && (
-        <Link key={step.key} href={step.href} rel={step.rel} className="ui-icon-btn" aria-label={step.label} title={step.label}>
+  const [previous, next] = steps.map((step) => {
+    const inside = text ? (
+      step.key === 'previous' ? (
+        <>
           <Icon name={step.icon} className="" />
-        </Link>
+          {step.label}
+        </>
+      ) : (
+        <>
+          {step.label}
+          <Icon name={step.icon} className="" />
+        </>
       )
     ) : (
-      <button key={step.key} type="button" className="ui-icon-btn" aria-label={step.label} title={step.label} disabled={step.off} onClick={() => onPage?.(step.to)}>
-        <Icon name={step.icon} className="" />
+      <Icon name={step.icon} className="" />
+    );
+    const className = text ? 'ui-page-step' : 'ui-icon-btn';
+    const named = text ? {} : { 'aria-label': step.label, title: step.label };
+    if (hrefs) {
+      if (step.href) {
+        return (
+          <Link key={step.key} href={step.href} rel={step.rel} className={className} {...named}>
+            {inside}
+          </Link>
+        );
+      }
+      return text ? (
+        <span key={step.key} className={className} aria-disabled="true">
+          {inside}
+        </span>
+      ) : null;
+    }
+    return (
+      <button key={step.key} type="button" className={className} {...named} disabled={step.off} onClick={() => onPage?.(step.to)}>
+        {inside}
       </button>
-    ),
-  );
+    );
+  });
   return (
-    <nav className="ui-pages" aria-label={t.ui.pages}>
+    <nav className={`ui-pages${text ? ' is-text' : ''}`} aria-label={label ?? t.ui.pages}>
       {previous}
-      <span>{fill(t.ui.pageOf, { page: formatNumber(page, locale), pages: formatNumber(pages, locale) })}</span>
+      <span>{fill(t.ui.pageOf, { page: formatNumber(page, locale), pages: formatNumber(Math.max(1, pages), locale) })}</span>
       {next}
     </nav>
   );

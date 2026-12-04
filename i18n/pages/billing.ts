@@ -6,6 +6,8 @@ export const zh = {
     label: '可用余额',
     spendNote: '按 Plan → 赠送 → Pack 顺序消耗。收入（Earned）不会被自动消耗。',
     includesWelcome: '含赠送 {n}',
+    /** Beside the total (v47): what a credit is worth. */
+    rate: '1 credit = $0.0001',
     buckets: '余额构成',
     plan: {
       label: 'Plan 当期',
@@ -23,13 +25,17 @@ export const zh = {
       label: '收入',
       note: '查询收入与邀请奖励 · 不参与日常消耗 · 可提现、转换或抵扣购买',
       withdrawable: '可提现（已成熟）',
+      /** The Earned bucket's mark (v47). */
+      tag: '可提现',
+      /** After the maturing amount: when the first of it can be withdrawn (v47 「1,230 · 12 月 24 日可用」). */
+      maturesOn: '{date} 可用',
       maturing: '成熟期中',
       nextMaturing: '{n} 将于 {date} 可用',
       laterMaturing: '之后还有 {k} 笔',
       locked: '不可提现（免费点数支付）',
       invite: '其中邀请奖励',
       checkoutHeld: '付款占用中（未完成的结账，未付款的通常 1 小时内释放）',
-      convert: '转换为可用点数',
+      convert: '换成 Pack credits',
     },
   },
   debt: {
@@ -188,7 +194,7 @@ export const zh = {
   },
   redeem: {
     title: '兑换码',
-    hint: '输入兑换码领取 Plan 或 Pack，大小写和短横线都可以忽略。',
+    hint: '兑换码可以换 Pack（1–10 个）或 Plan（1–12 个月，按月到账）。一般 90 天内有效，每批每人只能用一次。猜错太多次会暂时锁住。',
     label: '兑换码',
     placeholder: 'XXXX-XXXX-XXXX',
     submit: '兑换',
@@ -225,6 +231,7 @@ export const en: Shape<typeof zh> = {
     label: 'Available balance',
     spendNote: 'Spent Plan first, then Gift, then Pack. Earned credits are never spent automatically.',
     includesWelcome: 'incl. {n} bonus',
+    rate: '1 credit = $0.0001',
     buckets: 'Balance breakdown',
     plan: {
       label: 'Plan this cycle',
@@ -242,13 +249,15 @@ export const en: Shape<typeof zh> = {
       label: 'Earned',
       note: 'Query income and invite rewards · not spent automatically · withdraw, convert, or use toward a purchase',
       withdrawable: 'Withdrawable (matured)',
+      tag: 'Withdrawable',
+      maturesOn: 'from {date}',
       maturing: 'Maturing',
       nextMaturing: '{n} available on {date}',
       laterMaturing: '{k} more after that',
       locked: 'Not withdrawable (paid with free credits)',
       invite: 'From invitations',
       checkoutHeld: 'Held by an unfinished checkout (usually released within an hour if unpaid)',
-      convert: 'Convert to credits',
+      convert: 'Convert to Pack credits',
     },
   },
   debt: {
@@ -406,7 +415,7 @@ export const en: Shape<typeof zh> = {
   },
   redeem: {
     title: 'Redeem a code',
-    hint: 'Enter a code to claim a Plan or Packs. Case and dashes do not matter.',
+    hint: 'Codes give Packs (1–10) or a Plan (1–12 months, credited monthly). They usually last 90 days, once per person per batch. Too many wrong tries lock it for a while.',
     label: 'Code',
     placeholder: 'XXXX-XXXX-XXXX',
     submit: 'Redeem',

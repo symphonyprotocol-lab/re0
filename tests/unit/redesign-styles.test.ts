@@ -14,11 +14,16 @@ const root = join(__dirname, '../..');
 /** The new design's stylesheets. A page that takes the new look adds its own here. */
 const NEW = [
   'components/ui/kit/kit.css',
+  'components/ui/kit/showcase.css',
+  'components/ui/kit/discover.css',
   'components/shell/site-frame.css',
   'components/ask/ask-box.css',
   'components/home/home.css',
   'components/home/wall.css',
+  'components/bounties/bounties.css',
   'components/account/account.css',
+  'components/billing/billing.css',
+  'components/settings/settings-tabs.css',
   'components/explore/explore.css',
   'components/content/answer.css',
   'components/content/bits.css',
@@ -36,6 +41,9 @@ const NEW = [
   'components/admin/cn-users.css',
   'components/admin/cn-govern.css',
   'components/admin/cn-platform.css',
+  'components/content/top-bar.css',
+  'components/post-page/post-page.css',
+  'components/ree-page/ree-page.css',
 ];
 
 /** Old names the frame talks about on purpose: the old page's column inside it, and the old small print it makes way for. */

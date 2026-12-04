@@ -12,6 +12,8 @@ export const zh = {
   emptyBody: '你的帖子有 Ree 回答、管理员处理与你账号相关的事项后，会在这里告诉你。',
   reason: '原因：{text}',
   note: '说明：{text}',
+  /** Before an administrator's words on a notice (v47 通知). */
+  noteLabel: '说明',
   buckets: { pack: 'Pack', plan: 'Plan' },
   lines: {
     takedown: '你的 Ree「{ree}」已被管理员下架，暂停公开展示。',
@@ -59,6 +61,7 @@ export const en: Shape<typeof zh> = {
   emptyBody: 'When Rees answer your posts or an administrator acts on your account, you will find it here.',
   reason: 'Reason: {text}',
   note: 'Note: {text}',
+  noteLabel: 'Note',
   buckets: { pack: 'Pack', plan: 'Plan' },
   lines: {
     takedown: 'Your Ree “{ree}” was taken down by an administrator and is no longer public.',

@@ -326,6 +326,32 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
       ? { text: fill(c.privateCost, { total: n(total) }), title: fill(c.privateCostTitle, { fee: QUERY_BASE_FEE }) }
       : allowance && { text: fill(c.costShort, { fee: allowance.baseFee, total: allowance.maxCost }), title: fill(c.cost, { max: allowance.maxAnswers, fee: allowance.baseFee, total: allowance.maxCost }) };
 
+  /* The Ree it asks: under 补充说明 as 「会请 X 回答」 (design v47); a visitor's box, which has no 补充说明, keeps it over the question. */
+  const mentionChip = mention && !isPrivate && (
+
+        <div className="ask-rees">
+          <span className="ask-ree" title={fill(c.mention, { name: mention.name })}>
+            <ReeMarkAvatar ree={{ id: mention.id, name: mention.name, avatar: ree?.option.reeAvatar, color: ree?.option.reeColor }} size={20} />
+            <span>{visitor ? mention.name : fill(c.mention, { name: mention.name })}</span>
+            {/* A visitor's box stays its Ree's. */}
+            {!visitor && (
+              <button
+                type="button"
+                aria-label={fill(c.removeMention, { name: mention.name })}
+                title={fill(c.removeMention, { name: mention.name })}
+                disabled={busy}
+                onClick={() => {
+                  setMention(null);
+                  questionBox.current?.focus();
+                }}
+              >
+                <Icon name="close" className="" />
+              </button>
+            )}
+          </span>
+        </div>
+  );
+
   return (
     <div className="ask-box" aria-busy={busy || undefined}>
       <Segmented
@@ -351,29 +377,7 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
           }}
         />
       )}
-      {mention && !isPrivate && (
-        <div className="ask-rees">
-          <span className="ask-ree" title={fill(c.mention, { name: mention.name })}>
-            <ReeMarkAvatar ree={{ id: mention.id, name: mention.name, avatar: ree?.option.reeAvatar, color: ree?.option.reeColor }} size={20} />
-            <span>{mention.name}</span>
-            {/* A visitor's box stays its Ree's. */}
-            {!visitor && (
-              <button
-                type="button"
-                aria-label={fill(c.removeMention, { name: mention.name })}
-                title={fill(c.removeMention, { name: mention.name })}
-                disabled={busy}
-                onClick={() => {
-                  setMention(null);
-                  questionBox.current?.focus();
-                }}
-              >
-                <Icon name="close" className="" />
-              </button>
-            )}
-          </span>
-        </div>
-      )}
+      {visitor && mentionChip}
 
       <textarea
         ref={questionBox}
@@ -412,6 +416,8 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
               {c.addDetail}
             </button>
           )}
+
+          {mentionChip}
 
           {isPrivate && (
             <>
@@ -482,7 +488,7 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
                 {cost.text}
               </span>
             )}
-            <Button look="primary" className="ask-send" icon={isPrivate ? (aiOnly ? 'sparkle' : 'lock') : 'send'} busy={busy} disabled={!canSend({ ...ready, imagesReady: images.ready })} onClick={() => void send()}>
+            <Button look="primary" className="ask-send" icon="send" busy={busy} disabled={!canSend({ ...ready, imagesReady: images.ready })} onClick={() => void send()}>
               {busy ? (isPrivate ? c.privateSending : c.publishing) : aiOnly ? fill(t.posts.ai.askAi, { fee: n(QUERY_BASE_FEE) }) : isPrivate ? c.privateSend : c.publish}
             </Button>
           </div>
@@ -600,7 +606,7 @@ function AddImage({ images, disabled }: { images: PostImagesState; disabled: boo
   return (
     <>
       <button type="button" className="ui-chip" disabled={disabled || count >= POST_IMAGE_MAX} title={fill(c.addImageTitle, { max: POST_IMAGE_MAX, mb: POST_IMAGE_MAX_BYTES / 1024 / 1024 })} onClick={() => input.current?.click()}>
-        <Icon name="image" className="" />
+        <Icon name="camera" className="" />
         {c.addImage}
         {count > 0 && ` ${count}/${POST_IMAGE_MAX}`}
       </button>

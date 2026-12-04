@@ -6,13 +6,14 @@ import { DISPLAY_NAME_MAX } from '@/lib/constants';
 import { PROFILE_LIMITS, profileChanges, type ProfileDetails } from '@/lib/domain/account';
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
-import { fill, formatDateTime } from '@/i18n/format';
+import { fill, formatDateTime, formatRelative } from '@/i18n/format';
 import type { Locale } from '@/i18n/locale';
 import { changeLanguage } from '@/components/account/language-change';
-import { Row, Section } from '@/components/account/parts';
+import { Section } from '@/components/account/parts';
 import { useOneAtATime } from '@/components/content/one-at-a-time';
 import { Segmented } from '@/components/ui/kit/choices';
-import { Button, Field, fieldNote, Input, Note, Textarea } from '@/components/ui/kit/parts';
+import { Button, Field, IconButton, Input, Note, Textarea } from '@/components/ui/kit/parts';
+import { Icon } from '@/components/ui/icons';
 import { useToast } from '@/components/ui/toast';
 import { ProfileAvatar } from '@/components/settings/profile-avatar';
 import { ProviderMark } from '@/components/settings/provider-mark';
@@ -26,8 +27,8 @@ interface Account extends ProfileDetails {
   lastLoginAt: string | null;
 }
 
-/** Editable profile, read-only sign-in details, and interface language. */
-export function AccountForm({ account }: { account: Account }) {
+/** Editable profile, read-only sign-in details, interface language, and how to delete the account (v47 个人资料). */
+export function AccountForm({ account, now }: { account: Account; now: number }) {
   const { t, locale } = useI18n();
   const s = t.settings;
   const router = useRouter();
@@ -92,11 +93,13 @@ export function AccountForm({ account }: { account: Account }) {
       }),
     );
 
+  const count = (value: string) => Array.from(value).length;
   return (
     <>
       <Section title={s.profile}>
         <form
           id="profile-form"
+          className="acct-profile-form"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
@@ -107,70 +110,66 @@ export function AccountForm({ account }: { account: Account }) {
             <ProfileAvatar name={name.trim() || account.name} value={avatar} onChange={setAvatar} onCropping={setCropping} />
             <div className="acct-fields">
               <div className="acct-two">
-                <Field id="profile-name" label={s.name}>
+                <Field id="profile-name" label={s.name} note={`${count(name)} / ${DISPLAY_NAME_MAX}`}>
                   <Input id="profile-name" name="name" maxLength={DISPLAY_NAME_MAX} required value={name} onChange={(event) => setName(event.target.value)} />
                 </Field>
-                <Field id="profile-title" label={s.details.title}>
+                <Field id="profile-title" label={s.details.title} note={s.details.optional}>
                   <Input id="profile-title" name="title" maxLength={PROFILE_LIMITS.title} value={title} placeholder={s.details.titlePlaceholder} onChange={(event) => setTitle(event.target.value)} />
                 </Field>
               </div>
-              <Field id="profile-description" label={s.details.description} hint={`${Array.from(description).length} / ${PROFILE_LIMITS.description}`}>
-                <Textarea id="profile-description" name="description" rows={4} maxLength={PROFILE_LIMITS.description} value={description} placeholder={s.details.descriptionPlaceholder} onChange={(event) => setDescription(event.target.value)} aria-describedby={fieldNote('profile-description')} />
+              <Field id="profile-description" label={s.details.description} note={`${count(description)} / ${PROFILE_LIMITS.description}`}>
+                <Textarea id="profile-description" name="description" rows={2} maxLength={PROFILE_LIMITS.description} value={description} placeholder={s.details.descriptionPlaceholder} onChange={(event) => setDescription(event.target.value)} />
               </Field>
               <Field id="profile-website" label={s.details.website}>
-                <Input id="profile-website" name="website" type="url" autoCapitalize="none" maxLength={PROFILE_LIMITS.website} value={website} placeholder="https://example.com" onChange={(event) => setWebsite(event.target.value)} />
+                <Input id="profile-website" name="website" type="url" className="is-mono" autoCapitalize="none" maxLength={PROFILE_LIMITS.website} value={website} placeholder="https://example.com" onChange={(event) => setWebsite(event.target.value)} />
               </Field>
-              <section className="acct-group" aria-labelledby="profile-socials-heading">
-                <div className="acct-group-head">
-                  <h3 id="profile-socials-heading">{s.details.socials}</h3>
-                  <Button small icon="plus" disabled={contacts.length >= PROFILE_LIMITS.socialContacts} onClick={() => {
-                    setContacts([...contacts, { id: nextContactId, platform: '', value: '' }]);
-                    setNextContactId(nextContactId + 1);
-                  }}>{s.details.addContact}</Button>
-                </div>
-                <p className="ui-small">{s.details.socialsHint}</p>
+              <div className="ui-field" role="group" aria-labelledby="profile-socials-heading">
+                <span id="profile-socials-heading" className="ui-field-label">
+                  {s.details.socials}
+                  <small>{fill(s.details.socialsMax, { n: PROFILE_LIMITS.socialContacts })}</small>
+                </span>
                 {contacts.map((contact, index) => (
                   <div key={contact.id} className="acct-contact">
-                    <Field id={`profile-platform-${contact.id}`} label={s.details.platform}>
-                      <Input id={`profile-platform-${contact.id}`} maxLength={PROFILE_LIMITS.platform} value={contact.platform} placeholder={s.details.platformPlaceholder} onChange={(event) => setContacts(contacts.map((item) => item.id === contact.id ? { ...item, platform: event.target.value } : item))} />
-                    </Field>
-                    <Field id={`profile-contact-${contact.id}`} label={s.details.contact}>
-                      <Input id={`profile-contact-${contact.id}`} maxLength={PROFILE_LIMITS.contact} value={contact.value} placeholder={s.details.contactPlaceholder} onChange={(event) => setContacts(contacts.map((item) => item.id === contact.id ? { ...item, value: event.target.value } : item))} />
-                    </Field>
-                    <Button small icon="trash" aria-label={fill(s.details.removeContact, { index: index + 1 })} onClick={() => setContacts(contacts.filter((item) => item.id !== contact.id))}>{s.details.remove}</Button>
+                    <Input aria-label={s.details.platform} maxLength={PROFILE_LIMITS.platform} value={contact.platform} placeholder={s.details.platformPlaceholder} onChange={(event) => setContacts(contacts.map((item) => item.id === contact.id ? { ...item, platform: event.target.value } : item))} />
+                    <Input aria-label={s.details.contact} className="is-mono" maxLength={PROFILE_LIMITS.contact} value={contact.value} placeholder={s.details.contactPlaceholder} onChange={(event) => setContacts(contacts.map((item) => item.id === contact.id ? { ...item, value: event.target.value } : item))} />
+                    <IconButton icon="trash" flat label={fill(s.details.removeContact, { index: index + 1 })} onClick={() => setContacts(contacts.filter((item) => item.id !== contact.id))} />
                   </div>
                 ))}
-                {contacts.length >= PROFILE_LIMITS.socialContacts && <p className="ui-small">{s.details.socialsLimit}</p>}
-              </section>
-              {error && <Note tone="err" role="alert">{error}</Note>}
-              <div className="acct-acts">
-                <Button type="submit" look="primary" busy={saving} icon="check">
-                  {s.save}
-                </Button>
+                {contacts.length >= PROFILE_LIMITS.socialContacts ? (
+                  <p className="ui-small">{s.details.socialsLimit}</p>
+                ) : (
+                  <button
+                    type="button"
+                    className="ui-link acct-add"
+                    onClick={() => {
+                      setContacts([...contacts, { id: nextContactId, platform: '', value: '' }]);
+                      setNextContactId(nextContactId + 1);
+                    }}
+                  >
+                    <Icon name="plus" className="" />
+                    {s.details.addContact}
+                  </button>
+                )}
               </div>
             </div>
           </fieldset>
+          {error && <Note tone="err" role="alert">{error}</Note>}
+          <div className="acct-acts">
+            <Button type="submit" look="primary" small busy={saving} disabled={saving} icon="check">
+              {s.save}
+            </Button>
+          </div>
         </form>
       </Section>
       <Section headingId="profile-login-heading" title={s.login.title}>
-        <Row
-          icon={<ProviderMark provider={account.provider} />}
-          title={<strong>{fill(s.login.signIn, { provider: providerName })}</strong>}
-          note={
-            <p>
-              {account.email}
-              {handle && ` · ${handle}`}
-            </p>
-          }
-        />
-        <dl className="acct-facts">
+        <dl className="acct-kv">
           <div>
             <dt>{s.login.provider}</dt>
-            <dd>{providerName}</dd>
-          </div>
-          <div>
-            <dt>{s.login.handle}</dt>
-            <dd>{handle ?? account.name}</dd>
+            <dd>
+              <ProviderMark provider={account.provider} />
+              {providerName}
+              {handle && <span className="acct-kv-aside">{handle}</span>}
+            </dd>
           </div>
           <div>
             <dt>{s.login.email}</dt>
@@ -179,14 +178,17 @@ export function AccountForm({ account }: { account: Account }) {
           {account.lastLoginAt && (
             <div>
               <dt>{s.login.lastLogin}</dt>
-              <dd>{formatDateTime(account.lastLoginAt, locale)}</dd>
+              <dd>
+                <time dateTime={new Date(account.lastLoginAt).toISOString()} title={formatDateTime(account.lastLoginAt, locale)}>
+                  {formatRelative(account.lastLoginAt, now, locale, t.discover.public.qa.justNow)}
+                </time>
+              </dd>
             </div>
           )}
         </dl>
-        <p className="ui-small">{s.login.note}</p>
+        <p className="acct-fine">{s.login.note}</p>
       </Section>
       <Section title={s.languageTitle}>
-        <p className="ui-small">{s.languageBody}</p>
         <Segmented
           label={s.languageTitle}
           items={[
@@ -196,6 +198,9 @@ export function AccountForm({ account }: { account: Account }) {
           value={locale}
           onChange={(next) => next !== locale && void switchLanguage(next)}
         />
+      </Section>
+      <Section title={s.deleteTitle}>
+        <p className="acct-fine">{s.deleteBody}</p>
       </Section>
     </>
   );

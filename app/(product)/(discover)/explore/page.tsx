@@ -6,6 +6,7 @@ import { postsHref, postsView } from '@/lib/domain/posts-view';
 import { clientIp } from '@/lib/http/client-ip';
 import { currentUser } from '@/lib/http/session';
 import { allowSearch, explore } from '@/lib/services/explore';
+import { homeCounts } from '@/lib/services/home';
 import { favoriteReeIds, listFavoriteRees } from '@/lib/services/ree-favorites';
 import { publicPage, siteJsonLd, UNLISTED_ROBOTS } from '@/lib/seo';
 import { serverMessages } from '@/i18n/server';
@@ -14,7 +15,6 @@ import type { Messages } from '@/i18n';
 import { fill } from '@/i18n/format';
 import { EXPLORE_PAGE_SIZE, explorePageCount, explorePagePath, parseExplorePage } from '@/components/discover/explore-pages';
 import { PostsExplore } from '@/components/explore/posts-explore';
-import { EarnPromo, ReeStrip } from '@/components/explore/promos';
 import { ReesExplore } from '@/components/explore/rees-explore';
 import { JsonLd } from '@/components/site/json-ld';
 import { ExploreJsonLd } from '@/components/site/structured-data';
@@ -81,11 +81,13 @@ export default async function ExplorePage({ searchParams }: Props) {
   const [user, { t, locale }] = await Promise.all([currentUser(), serverMessages()]);
   const posts = postsView(params);
   if (posts) {
+    const counts = await homeCounts();
     return (
-      <main className={`${UI_ROOT} ui-page`}>
+      <main className={`${UI_ROOT} ui-page xpl-page`}>
+        <div className="xpl-bg" aria-hidden="true" />
         <JsonLd data={siteJsonLd(t.site.seo.description)} />
         <div className="ui-page-in">
-          <PostsExplore view={posts} user={user} t={t} locale={locale} />
+          <PostsExplore view={posts} user={user} total={counts?.total ?? null} t={t} locale={locale} />
         </div>
       </main>
     );
@@ -99,13 +101,15 @@ export default async function ExplorePage({ searchParams }: Props) {
   const result = await explore(listed, { cursor: null, size: EXPLORE_PAGE_SIZE }, { offset: (page - 1) * EXPLORE_PAGE_SIZE });
   /* Past the last page there is nothing to show: a real 404 (no loading boundary wraps this page). */
   if (page > 1 && (result.mode !== 'browse' || page > explorePageCount(result.total))) notFound();
-  const [favoriteIds, saved] = await Promise.all([
+  const [favoriteIds, saved, counts] = await Promise.all([
     user ? favoriteReeIds(user.id, result.items.map((ree) => ree.id)) : undefined,
     user ? listFavoriteRees(user.id, 1).then((list) => list.items.slice(0, SAVED)) : [],
+    homeCounts(),
   ]);
   const words = describe(t, listed, page);
   return (
-    <main className={`${UI_ROOT} ui-page`}>
+    <main className={`${UI_ROOT} ui-page xpl-page`}>
+      <div className="xpl-bg" aria-hidden="true" />
       <ExploreJsonLd query={query} page={page} locale={locale} rees={result.items} name={words.title} description={words.body} />
       <div className="ui-page-in">
         <ReesExplore
@@ -115,14 +119,9 @@ export default async function ExplorePage({ searchParams }: Props) {
           limited={limited}
           favoriteIds={favoriteIds}
           viewerId={user?.id}
-          now={Date.now()}
-          intro={{ title: words.heading, body: words.body }}
-          saved={<ReeStrip label={t.explore.saved} rees={saved} all={{ href: '/saved', label: t.discover.explore.railSavedAll }} />}
-          footer={
-            <div className="xpl-promos">
-              <EarnPromo t={t} signedIn={Boolean(user)} />
-            </div>
-          }
+          total={counts?.total ?? null}
+          saved={saved}
+          heading={words.heading}
         />
       </div>
     </main>

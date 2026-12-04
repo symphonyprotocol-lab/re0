@@ -10,9 +10,14 @@ import { periodParams, type PeriodFilter } from '@/lib/domain/statistics';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDateTime, formatNumber } from '@/i18n/format';
 import { LedgerPeriod } from '@/components/account/ledger-period';
-import { Figures, Section } from '@/components/account/parts';
+import { Section } from '@/components/account/parts';
+import { Icon } from '@/components/ui/icons';
 import { Pagination } from '@/components/ui/kit/choices';
-import { Badge, Button, Input, Select } from '@/components/ui/kit/parts';
+import { Badge, Button, Select } from '@/components/ui/kit/parts';
+import './billing.css';
+
+/** A row's day as the design writes it (2026-11-30), on the site's clock; the full time stays in its tooltip. */
+const dayOf = (value: Date | string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuching', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
 
 /**
  * The ledger (prototype `ledger()`): 全部 / 消费 / 收入, paged on the server.
@@ -92,21 +97,21 @@ export function Entries({
 
   return (
     <Section id="credit-activity" title={b.activity.title} className={`acct-ledger${pending ? ' is-pending' : ''}`}>
-      <p className="ui-small">{b.activity.hint}</p>
+      <p className="bill-fine">{b.activity.hint}</p>
       <LedgerPeriod filter={selection.filter} onChange={(next) => go({ filter: next })} />
       <div aria-busy={pending}>
-        <Figures
-          items={(['spend', 'income', 'purchases'] as const).filter((key) => !official || key !== 'income').map((key) => ({
-            label: b.reporting[key],
-            value: (
-              <>
-                {formatNumber(summary[key], locale)} <small>credits</small>
-              </>
-            ),
-          }))}
-        />
+        <ul className="bill-figures">
+          {(['spend', 'income', 'purchases'] as const)
+            .filter((key) => !official || key !== 'income')
+            .map((key) => (
+              <li key={key}>
+                <b className="ui-num">{formatNumber(summary[key], locale)}</b>
+                <span>{b.reporting[key]}</span>
+              </li>
+            ))}
+        </ul>
       </div>
-      <p className="ui-small">{b.reporting.note}</p>
+      <p className="bill-fine">{b.reporting.note}</p>
       <div className="acct-bar">
         <div className="acct-chips" role="group" aria-label={b.activity.label}>
           {activities.map((value) => (
@@ -124,8 +129,10 @@ export function Entries({
             go({ q: String(new FormData(event.currentTarget).get('q') ?? '').trim() });
           }}
         >
-          <Input round type="search" name="q" defaultValue={filter.q} aria-label={b.reporting.search} placeholder={b.reporting.search} maxLength={200} />
-          <Button type="submit" icon="search">{t.account.ledger.search}</Button>
+          <label className="bill-search">
+            <Icon name="search" className="" />
+            <input type="search" name="q" defaultValue={filter.q} aria-label={b.reporting.search} placeholder={b.reporting.search} maxLength={200} enterKeyHint="search" />
+          </label>
           {filter.q && <Button onClick={() => go({ q: '' })}>{t.account.ledger.clear}</Button>}
         </form>
       </div>
@@ -138,9 +145,9 @@ export function Entries({
             <thead role="rowgroup">
               <tr role="row">
                 <th role="columnheader" scope="col">{b.activity.item}</th>
-                <th role="columnheader" scope="col">{b.activity.time}</th>
                 <th role="columnheader" scope="col">{b.activity.sources}</th>
                 <th role="columnheader" scope="col" className="is-number">Credits</th>
+                <th role="columnheader" scope="col">{b.activity.time}</th>
               </tr>
             </thead>
             <tbody role="rowgroup">
@@ -151,7 +158,6 @@ export function Entries({
                     {charged(entry) && <small>{charged(entry)}</small>}
                     {noteOf(entry) && <small>{noteOf(entry)}</small>}
                   </td>
-                  <td role="cell">{formatDateTime(entry.createdAt, locale)}</td>
                   <td role="cell">
                     <span className="acct-sources">
                       {entry.sources.map((source) => (
@@ -164,6 +170,11 @@ export function Entries({
                   <td role="cell" className={`is-number acct-amount${entry.delta > 0 ? ' is-in' : ''}`}>
                     {entry.delta > 0 ? '+' : ''}
                     {formatNumber(entry.delta, locale)}
+                  </td>
+                  <td role="cell">
+                    <time dateTime={new Date(entry.createdAt).toISOString()} title={formatDateTime(entry.createdAt, locale)}>
+                      {dayOf(entry.createdAt)}
+                    </time>
                   </td>
                 </tr>
               ))}

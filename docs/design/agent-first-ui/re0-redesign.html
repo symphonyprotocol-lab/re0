@@ -47,7 +47,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 90; background: #16181d; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,.25); max-width: calc(100% - 32px); }
 
 /* ---------- shared home skeleton ---------- */
-.h { position: relative; min-height: calc(100vh - var(--rc-h, 84px)); overflow: hidden; display: flex; flex-direction: column; isolation: isolate; }
+.h { position: relative; min-height: calc(100vh - var(--rc-h, 84px)); overflow: hidden; overflow: clip; display: flex; flex-direction: column; isolation: isolate; }
 .wall { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .veil { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 .h-top { position: relative; z-index: 3; display: flex; align-items: center; gap: 10px; padding-block: 12px; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); }
@@ -135,6 +135,9 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .dA .veil { background: radial-gradient(ellipse 54% 64% at 50% 50%, rgba(247,248,252,.98) 0%, rgba(247,248,252,.93) 52%, rgba(247,248,252,.55) 80%, rgba(247,248,252,.15) 100%); }
 .dA .wall-in { opacity: .6; }
 .dA .h-top { background: rgba(247,248,252,.88); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+/* 第 47 版：首页顶栏滚动时吸顶（.h 用 overflow: clip，不再挡住 sticky） */
+.h > .h-top { position: sticky; top: var(--rc-h, 84px); z-index: 20; transition: box-shadow .25s ease; }
+.h > .h-top.is-stuck { box-shadow: 0 10px 24px rgba(32,34,58,.08); }
 .dA .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 900; font-size: 22px; letter-spacing: -.5px; }
 .dA .brand .bub { width: 30px; height: 26px; border-radius: 12px 12px 12px 4px; background: var(--cor); color: #fff; display: grid; place-items: center; font-size: 14px; font-weight: 900; transition: transform .2s; }
 .dA .brand:hover .bub { transform: rotate(-8deg) scale(1.08); }
@@ -195,6 +198,28 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .dA .opt span { color: var(--mut); }
 .dA .opt:hover { transform: translateY(-2px); }
 .dA .chip { background: var(--card); border-radius: 999px; font-weight: 700; box-shadow: 0 3px 10px rgba(32,34,58,.07); }
+/* 首页：两种赚钱方式（第 46 版） */
+.dA .earn { display: grid; gap: 10px; margin-top: 6px; }
+.dA .earn-h { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 800; color: var(--mut); }
+.dA .earn-h svg.i { width: 15px; height: 15px; color: var(--cor); }
+.dA .earn-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.dA .ec { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; background: var(--card); border-radius: 20px; box-shadow: 0 8px 24px rgba(32,34,58,.08); border: 2px solid transparent; color: var(--ink); text-align: left; transition: transform .18s, border-color .18s; }
+.dA .ec:hover { transform: translateY(-2px); border-color: #ffc2b4; }
+.dA .ec:focus-visible { outline: 3px solid var(--cor-6); outline-offset: 2px; }
+.dA .ec-ic { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 14px 14px 14px 5px; background: var(--cor-s); color: var(--cor-6); }
+.dA .ec-ic.fee { background: #e7f8f1; color: #0b7a57; }
+.dA .ec-ic svg.i { width: 19px; height: 19px; }
+.dA .ec-b { display: grid; gap: 5px; min-width: 0; }
+.dA .ec-t { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dA .ec-t b { font-size: 15px; font-weight: 800; }
+.dA .ec-tag { font-size: 11.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--cor-s); color: var(--cor-d); }
+.dA .ec-ic.fee + .ec-b .ec-tag { background: #e7f8f1; color: #0b6b4c; }
+.dA .ec small { font-size: 12.5px; line-height: 1.5; color: var(--mut); }
+.dA .ec-x { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; line-height: 1.45; color: var(--ink); }
+.dA .ec-x svg.i { width: 13px; height: 13px; flex: none; margin-top: 2px; color: var(--mut); }
+.dA .ec-go { display: inline-flex; gap: 4px; align-items: center; font-size: 12.5px; font-weight: 800; color: var(--cor-6); }
+.dA .ec-go svg.i { width: 13px; height: 13px; }
+@media (max-width: 760px) { .dA .earn-g { grid-template-columns: 1fr; } .dA .ec { padding: 12px 14px; } }
 .dA .chip.do svg.i { color: var(--cor); }
 .dA .h-foot { background: rgba(255,255,255,.85); border-radius: 999px; color: var(--mut); font-weight: 700; }
 .dA .av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font-weight: 900; font-size: 11.5px; flex: none; }
@@ -2538,7 +2563,12 @@ const T = {
     loginAsk: ['登录后提问', '登录后选公开或私下问，回答都带出处'], browse: ['先看看这些 Ree', '打开 Ree 页，看它答过的问题'],
     chips: ['新加坡试用期最长多久？', 'Figma 里 Hug 和 Fill 怎么选？', 'Why is my crumb gummy?', '逛逛全部 Ree'],
     pause: '暂停背景动画', resume: '继续背景动画', privacy: '隐私', terms: '条款',
-    tSend: '原型：回车和点这个按钮一样', tPub: '原型：会发成公开帖子，最相关的 Ree 来回答', tPriv: '原型：会打开私密提问，只问你选的 Ree'
+    tSend: '原型：回车和点这个按钮一样', tPub: '原型：会发成公开帖子，最相关的 Ree 来回答', tPriv: '原型：会打开私密提问，只问你选的 Ree',
+    earn: {
+      h: '在 re0 上赚钱的两种方式',
+      bt: ['悬赏', '4 个进行中', '管理员出题，你建一个 Ree 来答；盲测全部答对，拿可提现的奖励。', '白垩纪海洋爬行动物', '20,000 可提现 credits / 人 · 剩 3 个名额 · 12 月 31 日截止', '看全部悬赏'],
+      fee: ['回答问题，赚查询费', '你定价', '把你的知识建成 Ree，设一个查询费（0–10,000 credits）。别人每问一次，查询费全部归你。', '', '别人用充值 credits 付的查询费，30 天后可以提现到 PayPal（最低 $50，先完成身份验证）。', ['看作者能赚多少', '建一个 Ree 开始赚']]
+    }
   },
   en: {
     rees: 'Rees', mine: 'My Rees', pricing: 'Pricing', about: 'About', login: 'Log in', signup: 'Sign up free', tasks: '3 waiting for you', bounty: 'Bounties', notif: '3 notifications', me: 'My account',
@@ -2551,7 +2581,12 @@ const T = {
     loginAsk: ['Log in to ask', 'Then ask in public or privately'], browse: ['Browse these Rees', 'See what they have answered'],
     chips: ['How long is probation in Singapore?', 'Hug or fill in Figma auto layout?', 'Why does my sourdough taste so sour?', 'Browse all Rees'],
     pause: 'Pause background', resume: 'Resume background', privacy: 'Privacy', terms: 'Terms',
-    tSend: 'Prototype: Enter does the same as this button', tPub: 'Prototype: posts in public; the best-matched Rees answer', tPriv: 'Prototype: opens a private question to the Rees you pick'
+    tSend: 'Prototype: Enter does the same as this button', tPub: 'Prototype: posts in public; the best-matched Rees answer', tPriv: 'Prototype: opens a private question to the Rees you pick',
+    earn: {
+      h: 'Two ways to earn on re0',
+      bt: ['Bounties', '4 live', 'An admin sets the topic and questions; you build a Ree to answer. Pass every blind-test question to win credits you can withdraw.', 'Cretaceous marine reptiles', '20,000 withdrawable credits each · 3 places left · ends 31 Dec', 'See all bounties'],
+      fee: ['Answer questions, earn fees', 'Your price', 'Turn your knowledge into a Ree and set a creator fee (0–10,000 credits). Each time someone asks it, the whole fee is yours.', '', 'Fees paid with purchased credits can go to PayPal after 30 days (from $50, after identity verification).', ['See what creators earn', 'Build a Ree to start earning']]
+    }
   }
 };
 const LANGS = [['zh', '中文', '中'], ['en', 'English', 'EN']];
@@ -2609,10 +2644,15 @@ function home(d, st, preview = false, lang = ui.lang) {
       ${drop}</div>`;
   const card = '';
   const chips = typed ? '' : `<div class="chips"><button class="chip" data-go="home" data-state="${signedIn ? 'ask' : 'out-ask'}">${I('msg')} ${L.chips[0]}</button><button class="chip" data-go="home" data-state="${signedIn ? 'ask' : 'out-ask'}">${I('msg')} ${L.chips[1]}</button><a class="chip" href="#">${L.chips[2]}</a><a class="chip" href="#">${L.chips[3]} ${I('arrow')}</a></div>`;
+  const E = L.earn;
+  const earn = typed || d !== 'a' ? '' : `<section class="earn" aria-labelledby="earn-h"><h2 id="earn-h" class="earn-h">${I('coins')} ${E.h}</h2><div class="earn-g">
+      <a class="ec" href="#bounty-${signedIn ? 'list' : 'list-out'}"><span class="ec-ic">${I('trophy')}</span><span class="ec-b"><span class="ec-t"><b>${E.bt[0]}</b><span class="ec-tag">${E.bt[1]}</span></span><small>${E.bt[2]}</small><span class="ec-x">${I('spark')}<span><b>${E.bt[3]}</b> · ${E.bt[4]}</span></span><span class="ec-go">${E.bt[5]} ${I('arrow')}</span></span></a>
+      <a class="ec" href="${signedIn ? '#mine-new' : '#site-pricing'}"><span class="ec-ic fee">${I('coins')}</span><span class="ec-b"><span class="ec-t"><b>${E.fee[0]}</b><span class="ec-tag">${E.fee[1]}</span></span><small>${E.fee[2]}</small><span class="ec-x">${I('wallet')}<span>${E.fee[4]}</span></span><span class="ec-go">${E.fee[5][signedIn ? 1 : 0]} ${I('arrow')}</span></span></a>
+    </div></section>`;
   const wall = d === 'a' ? wallA(en ? 'en' : 'zh') : d === 'b' ? wallB() : wallC();
   const foot = preview ? '' : `<div class="h-foot"><button data-act="pause">${I(ui.paused ? 'play' : 'stop')} ${ui.paused ? L.resume : L.pause}</button><span>${L.privacy}</span><span>${L.terms}</span></div>`;
   return `<section class="h ${D.cls} ${en ? 'en' : ''} ${d === 'b' && ui.bLight ? 'light' : ''} ${ui.paused ? 'paused' : ''}" lang="${en ? 'en' : 'zh-CN'}"><div class="wall" aria-hidden="true">${wall}</div><div class="veil"></div>${top}
-    <div class="h-mid"><div class="h-in">${stats}<p class="lede">${lede}</p>${box}${card}${chips}</div></div>${foot}</section>${st.startsWith('c-') && !preview ? abxDlg(st, lang) : ''}`;
+    <div class="h-mid"><div class="h-in">${stats}<p class="lede">${lede}</p>${box}${card}${chips}${earn}</div></div>${foot}</section>${st.startsWith('c-') && !preview ? abxDlg(st, lang) : ''}`;
 }
 function switchLang(l) {
   if (l === ui.lang) return;
@@ -5497,6 +5537,7 @@ function indexPage() {
     ['后台：来源策略页（新，待法务确认）', '线上没有这一页，规则只写在抓取脚本的说明里（SSO 要署名、只在 03:00–07:00 SGT 抓、间隔 8 秒、遇到 WAF 就停；MAS 拒绝）。原型画成域名规则表 + 自动停止记录，恢复抓取要管理员确认。'],
     ['后台：创建第一位管理员', '首次安装时，在 /admin/login 创建第一位管理员。之后只有所有者能在「管理员」里添加管理员，并生成或重新生成一次性激活链接（7 天、只能用一次、不发邮件）。'],
     ['后台：悬赏放在哪', '悬赏后台（第 17–25 版）原样保留，放进左栏「治理」组，和其他页共用一套导航；悬赏的待办在概览「值得你看一下」里也列一条。'],
+    ['首页：两种赚钱方式（第 46 版，新）', '线上首页没有。悬赏卡显示进行中的悬赏数和一个推荐悬赏（奖励、剩余名额、截止日；推荐哪个待定，可以是管理员置顶的），点开悬赏列表；查询费卡讲作者定价、查询费全归作者、提现条件，未登录去价格页的「作者能赚多少」，登录后去新建 Ree。文字照价格页和悬赏页的规则，没有新规则；数字是示例，上线时用真实数据，没有进行中的悬赏时只写「看全部悬赏」。'],
     ['后台：用户 API key 的两列', '用户详情的 API key 表有「客户端」和「MCP 调用」两列。'],
     ['后台：手机版', '手机只做精简版：左栏变成顶部「菜单」下拉（分组照旧），表格每行一张卡片，筛选条换行。'],
     ['法律：来源策略页', '线上没有来源策略表，也没有这一页。原型按 agent-first.md §7.1 画了一页（禁止 / 需要署名 / 未核实，mas.gov.sg、sso.agc.gov.sg 两个例子），标「待法务确认」；上线前要有正式文字。'],
@@ -5600,7 +5641,7 @@ function indexPage() {
     <div class="hero-thumb"><div class="thumb big" role="link" tabindex="0" data-go="home" data-state="in" aria-label="打开首页"><div class="scale" aria-hidden="true" inert>${home('a', 'in', true, 'zh')}</div></div>
       <div class="dir-b"><h3>首页 · 定稿 <span class="new">11-29 改</span></h3>
         <p>白底加几团柔和的彩色光斑，背景是一列列往上冒的「提问气泡 + 带出处的回答气泡」。一个输入框，只用来问：输入后先列出能回答的 Ree，再选公开问或私下问。</p>
-        <div class="changed"><b>相比上一轮</b><span>· 2026-11-29：去掉「让 re0 做」。不再判断意图，指令卡、「仍然新建」、意图不明的两个选项都去掉，状态从 8 个减到 4 个（未登录、未登录 · 提问、已登录、提问）；占位和示例里不再有「帮我做一个 Ree」。<br>· 按钮和链接的珊瑚色加深一档（#d63c1f），白字对比度从 3.1:1 提到 4.6:1；鲜珊瑚 #ff5a3c 只留给标志、图标和大号数字。<br>· 背景气泡墙降到 60% 不透明度、加大中间的白色遮罩，输入框更突出。<br>· 顶栏加了半透明底，滚动的气泡不会压住导航。<br>· 新增中 / 英切换（顶栏右侧）。英文气泡墙是另外写的一套英文问答，不是翻译。</span></div>
+        <div class="changed"><b>相比上一轮</b><span>· 第 47 版（12-04）：顶栏滚动时吸顶，和 Explore 一样半透明加模糊，滚动后加一层浅阴影；手机上同样吸顶。<br>· 第 46 版（12-04）：输入框和示例问题下面加「在 re0 上赚钱的两种方式」：悬赏（进行中的个数、一个推荐悬赏的奖励、名额和截止日）和回答问题赚查询费（作者定价、查询费全归作者、提现条件）。只在没输入问题时显示；手机上两张卡上下排。<br>· 2026-11-29：去掉「让 re0 做」。不再判断意图，指令卡、「仍然新建」、意图不明的两个选项都去掉，状态从 8 个减到 4 个（未登录、未登录 · 提问、已登录、提问）；占位和示例里不再有「帮我做一个 Ree」。<br>· 按钮和链接的珊瑚色加深一档（#d63c1f），白字对比度从 3.1:1 提到 4.6:1；鲜珊瑚 #ff5a3c 只留给标志、图标和大号数字。<br>· 背景气泡墙降到 60% 不透明度、加大中间的白色遮罩，输入框更突出。<br>· 顶栏加了半透明底，滚动的气泡不会压住导航。<br>· 新增中 / 英切换（顶栏右侧）。英文气泡墙是另外写的一套英文问答，不是翻译。</span></div>
         <a class="open" data-go="home" data-state="ask" href="#home-ask">看提问状态 ${I('arrow')}</a></div></div>
     <div class="hero-thumb" style="margin-top:16px"><div class="thumb big" role="link" tabindex="0" data-go="explore" data-state="browse" aria-label="打开 Explore"><div class="scale" aria-hidden="true" inert>${explore('browse', 'zh')}</div></div>
       <div class="dir-b"><h3>Explore · 第 2 页 <span class="new">11-29 改</span></h3>
@@ -6339,6 +6380,8 @@ window.addEventListener('scroll', () => {
   if (el) { const y = window.scrollY; if (y > 160) el.classList.add('stuck'); else if (y < 60) el.classList.remove('stuck'); }
   const mb = document.getElementById('mrBar');
   if (mb) { const top = document.getElementById('rc').offsetHeight, t = mb.getBoundingClientRect().top; mb.classList.toggle('stuck', t <= top + 1 && window.scrollY > 0); }
+  const ht = document.querySelector('#app > .h > .h-top');
+  if (ht) ht.classList.toggle('is-stuck', window.scrollY > 4);
   syncReeBar();
 }, { passive: true });
 /* The Ree page's compact bar shows once the cover and the name row have scrolled under the top; it hides again a little before the name comes back. */

@@ -17,7 +17,7 @@ export const zh = {
     go: '去完成',
     tasks: {
       title: '新手任务',
-      lede: '完成下面几步，熟悉 RE0，同时领取赠送 credits。',
+      lede: '完成下面几步，熟悉 re0，同时领取赠送 credits。',
       progress: '已完成 {done} / {total}',
       allDone: '新手任务都已完成，奖励已经到账。',
       none: '目前没有新手任务奖励。',
@@ -56,7 +56,7 @@ export const zh = {
   panel: {
     tab: '邀请',
     eyebrow: 'INVITE',
-    title: '邀请朋友加入 RE0',
+    title: '邀请朋友加入 re0',
     lede: '朋友通过你的邀请链接注册新账号后，计入你的邀请，你获得 {n} credits 邀请奖励。',
     ledeOff: '朋友通过你的邀请链接注册新账号后，计入你的邀请。',
     withdrawableNote: '全站前 {quota} 位受邀注册、且每位邀请人最多 {cap} 位的奖励为收入 credits，无需等待期，计入余额页的收入（Earned），不会被自动消耗：满足提现条件（最低金额、身份验证、PayPal 等）后可提现，也可以用于抵扣 Plan / Pack 或转换为可用点数。',
@@ -165,7 +165,7 @@ export const en: Shape<typeof zh> = {
     go: 'Start',
     tasks: {
       title: 'Starter tasks',
-      lede: 'A few steps to get to know RE0, each with gift credits.',
+      lede: 'A few steps to get to know re0, each with gift credits.',
       progress: '{done} of {total} done',
       allDone: 'All starter tasks are done and their rewards have arrived.',
       none: 'There are no starter task rewards right now.',
@@ -204,7 +204,7 @@ export const en: Shape<typeof zh> = {
   panel: {
     tab: 'Invite',
     eyebrow: 'INVITE',
-    title: 'Invite friends to RE0',
+    title: 'Invite friends to re0',
     lede: 'When a friend creates a new account through your link, the invitation is yours and you earn {n} credits.',
     ledeOff: 'When a friend creates a new account through your link, the invitation is yours.',
     withdrawableNote: 'For the first {quota} invited sign-ups site-wide, and at most {cap} per inviter, the reward is earned credits: no waiting period, shown under Earned on the Balance page and never spent automatically: withdrawable once you meet the payout conditions (minimum amount, identity check, PayPal and the rest), or usable toward a Plan or Pack, or convertible into credits.',

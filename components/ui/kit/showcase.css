@@ -1,0 +1,213 @@
+/* The mock-up's presentation parts (showcase.tsx), inside a `.ui` root. */
+
+/* ---- StatPills ---------------------------------------------------------- */
+
+.ui-statpills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.ui-statpill {
+  --dot: var(--color-re-c1);
+  position: relative;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  /* The mock-up's cards come out 94px tall: its rows share the extra 8px. */
+  min-height: 94px;
+  padding: 12px 16px 13px;
+  border-radius: var(--radius-re-stat);
+  background: var(--color-re-card);
+  box-shadow: var(--shadow-re-md);
+}
+.ui-statpill::after {
+  position: absolute;
+  bottom: -7px;
+  left: 22px;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: var(--color-re-card);
+  content: '';
+  transform: rotate(45deg);
+}
+.ui-statpill.is-c2 { --dot: var(--color-re-c2); }
+.ui-statpill.is-coral { --dot: var(--color-re-coral-500); }
+.ui-statpill.is-coral .ui-num { color: var(--color-re-coral-500); }
+.ui-statpill-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-re-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.ui-statpill-label::before {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dot);
+  content: '';
+}
+.ui-statpill-short { display: none; }
+
+/* ---- Tag ---------------------------------------------------------------- */
+
+.ui-tag {
+  padding: 1px 9px;
+  border-radius: var(--radius-re-pill);
+  background: var(--color-re-bg);
+  color: var(--color-re-muted);
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.ui-tag.is-ok {
+  background: var(--color-re-ok-bg);
+  color: var(--color-re-ok-text);
+}
+.ui-tag.is-coral {
+  background: var(--color-re-coral-50);
+  color: var(--color-re-coral-700);
+}
+
+/* ---- SectionTitle ------------------------------------------------------- */
+
+.ui-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--color-re-muted);
+  font-size: 13px;
+  font-weight: 800;
+}
+.ui-section-title > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--color-re-coral-500);
+}
+
+/* ---- FeatureCard -------------------------------------------------------- */
+
+.ui-feature {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 2px solid transparent;
+  border-radius: 20px;
+  background: var(--color-re-card);
+  box-shadow: 0 8px 24px rgb(32 34 58 / 0.08);
+  transition: transform 0.18s, border-color 0.18s;
+}
+/* The card is pressed through its link: only that card moves. */
+.ui-feature:has(.ui-feature-go:hover) {
+  border-color: var(--color-re-coral-ring);
+  transform: translateY(-2px);
+}
+.ui-feature:has(.ui-feature-go:focus-visible) {
+  outline: 3px solid var(--color-re-coral-600);
+  outline-offset: 2px;
+}
+.ui-feature-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 14px 14px 14px 5px;
+  background: var(--color-re-coral-50);
+  color: var(--color-re-coral-600);
+}
+.ui-feature-icon.is-ok {
+  background: var(--color-re-ok-bg);
+  color: var(--color-re-ok-text);
+}
+.ui-feature-icon > svg {
+  width: 19px;
+  height: 19px;
+}
+.ui-feature-body {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.ui-feature-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ui-feature-head b {
+  font-size: 15px;
+  font-weight: 800;
+}
+.ui-feature-head .ui-tag {
+  padding: 2px 8px;
+}
+.ui-feature small {
+  color: var(--color-re-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.ui-feature-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.ui-feature-note > svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin-top: 2px;
+  color: var(--color-re-muted);
+}
+.ui-feature-go {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  color: var(--color-re-coral-600);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.ui-feature-go:hover {
+  color: var(--color-re-coral-700);
+}
+.ui-feature-go:focus-visible {
+  outline: none;
+}
+.ui-feature-go::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: '';
+}
+.ui-feature-go > svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* ---- A chip that floats over a page (首页's examples) -------------------- */
+
+.ui-chip.is-float {
+  padding: 6px 13px;
+  box-shadow: 0 3px 10px rgb(32 34 58 / 0.07);
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .ui-statpills { gap: 8px; }
+  .ui-statpill { min-height: 73px; padding: 9px 10px 10px; border-radius: 16px; }
+  .ui-statpill .ui-num { font-size: 24px; }
+  .ui-statpill-label { font-size: 11.5px; }
+  .ui-statpill-long { display: none; }
+  .ui-statpill-short { display: inline; }
+  .ui-feature { padding: 12px 14px; }
+}

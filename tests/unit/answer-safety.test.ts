@@ -52,12 +52,12 @@ describe('an answer’s text', () => {
     for (const source of [...HOSTILE, ...TABLES, [...HOSTILE, ...TABLES].join('\n\n')]) for (const tag of tags(now(source))) expect(allowed, `${tag} in ${source}`).toContain(tag);
   });
 
-  it('keeps hostile source titles and places as text', () => {
+  it('keeps hostile source titles as text, and leaves the place to the source panel', () => {
     const out = html(createElement(AnswerSources, { onSource: () => {}, citations: [{ index: 1, knowledgeId: 'k', title: '<img src=x onerror=1>', kind: 'page', locator: { url: 'javascript:alert(1)', heading: '<b>x</b>' }, excerpt: '' }] }));
     expect(tags(out)).not.toContain('img');
     expect(tags(out)).not.toContain('a');
     expect(text(out)).toContain('&lt;img src=x onerror=1&gt;');
-    expect(text(out)).toContain('javascript:alert(1)');
+    expect(out).not.toContain('javascript:');
   });
 
   it('copes with very long and broken text', () => {

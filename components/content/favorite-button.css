@@ -1,7 +1,7 @@
 /* Saving a Ree (components/content/favorite-button.tsx). */
-.fav-btn[aria-pressed='true'] { background: var(--color-re-coral-50); color: var(--color-re-coral-600); }
+.ui-icon-btn.fav-btn.is-on-cover { background: var(--color-re-card); box-shadow: var(--shadow-re-sm); }
+.ui-icon-btn.fav-btn[aria-pressed='true'], .fav-btn[aria-pressed='true'] { background: var(--color-re-coral-50); color: var(--color-re-coral-600); }
 .fav-btn[aria-pressed='true'] svg { fill: currentcolor; }
-.fav-btn.is-on-cover { background: var(--color-re-card); box-shadow: var(--shadow-re-sm); }
 @media (pointer: coarse) {
   /* 34px across, and a finger needs 44px. */
   .ui-icon-btn.fav-btn::before { inset: -5px; }

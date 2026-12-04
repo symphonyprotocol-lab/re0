@@ -30,6 +30,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
         unread={list.unread}
         group={group}
         identityClosed={submissionClosed(identity)}
+        now={Date.now()}
       />
     </AccountPage>
   );
