@@ -67,7 +67,7 @@ export function ActivitiesView({ activities, invite }: { activities: Activities;
         className="is-act"
         aside={!noTasks && <span className="acct-fine">{fill(a.tasks.progress, { done: n(done), total: n(tasks.length) })}</span>}
       >
-        <p className="acct-fine">{noTasks ? a.tasks.none : done === tasks.length ? a.tasks.allDone : t.account.activities.tasksLede}</p>
+        <p className="acct-fine">{noTasks ? a.tasks.none : done === tasks.length ? a.tasks.allDone : a.tasks.lede}</p>
         {!noTasks && (
           <Rows>
             {tasks.map((item) => {
