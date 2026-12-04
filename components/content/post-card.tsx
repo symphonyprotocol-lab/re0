@@ -148,7 +148,7 @@ export function PostCard({ post: initial, now, signedIn, loginHref, footer, mine
           <div className="pcard-acts">
             <PostHelpful post={post} signedIn={signedIn} loginHref={loginHref} onChange={(change) => setPost((current) => ({ ...current, ...change }))} />
             <PostSave post={post} signedIn={signedIn} loginHref={loginHref} onChange={(saved) => setPost((current) => ({ ...current, saved }))} />
-            {shown && <Action icon="link" title={c.share} label={c.share} onClick={() => void copyLink()} />}
+            {shown && <Action icon="share" title={c.share} label={c.share} onClick={() => void copyLink()} />}
           </div>
         )}
       </div>

@@ -9,8 +9,9 @@
 | 样式变量、共用组件、站点框架（顶栏、头像菜单、手机菜单、页脚） | 新 |
 | 首页 `/` | 新（含第 46–47 版：两种赚钱方式、吸顶的顶栏） |
 | 发帖窗口 `?compose=…`（任何页面都能打开） | 新，用共用提问框 |
-| Explore `/explore`：Ree 和「帖子」两个标签；帖子流、帖子搜索、频道在「帖子」标签 `/explore?posts=…` | 新（标签和帖子流；频道页、Ree 页还是旧样式） |
+| Explore `/explore`：Ree 和「帖子」两个标签；帖子流、帖子搜索、频道在「帖子」标签 `/explore?posts=…` | 新（标签和帖子流；频道页还是旧样式） |
 | 帖子页 `/p/[id]` | 新，按第 47 版设计稿逐个状态对过（宽 1440 和 390、中英文）；频道页 `/c/[name]` 还是旧样式 |
+| Ree 页 `/r/[slug]`（回答、评论、介绍三个标签，作者条，访客的「登录后提问」） | 新（第 47 版；`components/ree-page/`，文案在 `i18n/pages/ree-page.ts`） |
 | `/settings`（全部标签）、`/settings/identity`、`/notifications`、`/activities` | 新 |
 | 新建 Ree `/rees/new` | 新，先创建再加知识（agent-first.md §3.1） |
 | 我的 Ree：`/rees`（含我的收藏）、知识库和来源预览、设置、统计、`/workspace/answers`、`/workspace/sources`，以及它们共用的 Ree 管理头 | 新 |

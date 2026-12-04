@@ -326,6 +326,32 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
       ? { text: fill(c.privateCost, { total: n(total) }), title: fill(c.privateCostTitle, { fee: QUERY_BASE_FEE }) }
       : allowance && { text: fill(c.costShort, { fee: allowance.baseFee, total: allowance.maxCost }), title: fill(c.cost, { max: allowance.maxAnswers, fee: allowance.baseFee, total: allowance.maxCost }) };
 
+  /* The Ree it asks: under 补充说明 as 「会请 X 回答」 (design v47); a visitor's box, which has no 补充说明, keeps it over the question. */
+  const mentionChip = mention && !isPrivate && (
+
+        <div className="ask-rees">
+          <span className="ask-ree" title={fill(c.mention, { name: mention.name })}>
+            <ReeMarkAvatar ree={{ id: mention.id, name: mention.name, avatar: ree?.option.reeAvatar, color: ree?.option.reeColor }} size={20} />
+            <span>{visitor ? mention.name : fill(c.mention, { name: mention.name })}</span>
+            {/* A visitor's box stays its Ree's. */}
+            {!visitor && (
+              <button
+                type="button"
+                aria-label={fill(c.removeMention, { name: mention.name })}
+                title={fill(c.removeMention, { name: mention.name })}
+                disabled={busy}
+                onClick={() => {
+                  setMention(null);
+                  questionBox.current?.focus();
+                }}
+              >
+                <Icon name="close" className="" />
+              </button>
+            )}
+          </span>
+        </div>
+  );
+
   return (
     <div className="ask-box" aria-busy={busy || undefined}>
       <Segmented
@@ -351,29 +377,7 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
           }}
         />
       )}
-      {mention && !isPrivate && (
-        <div className="ask-rees">
-          <span className="ask-ree" title={fill(c.mention, { name: mention.name })}>
-            <ReeMarkAvatar ree={{ id: mention.id, name: mention.name, avatar: ree?.option.reeAvatar, color: ree?.option.reeColor }} size={20} />
-            <span>{mention.name}</span>
-            {/* A visitor's box stays its Ree's. */}
-            {!visitor && (
-              <button
-                type="button"
-                aria-label={fill(c.removeMention, { name: mention.name })}
-                title={fill(c.removeMention, { name: mention.name })}
-                disabled={busy}
-                onClick={() => {
-                  setMention(null);
-                  questionBox.current?.focus();
-                }}
-              >
-                <Icon name="close" className="" />
-              </button>
-            )}
-          </span>
-        </div>
-      )}
+      {visitor && mentionChip}
 
       <textarea
         ref={questionBox}
@@ -412,6 +416,8 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
               {c.addDetail}
             </button>
           )}
+
+          {mentionChip}
 
           {isPrivate && (
             <>
