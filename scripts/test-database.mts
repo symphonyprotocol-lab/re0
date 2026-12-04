@@ -337,11 +337,21 @@ function freePort(): Promise<number> {
 }
 
 let proxyProcess: ChildProcess | null = null;
+/** The proxy's input: open while this script or the tests run. When both have ended, however, it closes, and the proxy ends. */
+let proxyKeep: Writable | null = null;
+
+/** The proxy, and an end once its input closes: the tests hold it open too, so a hard kill of this script leaves no proxy behind them. */
+const PROXY_RUNNER = `process.stdin.on('end', () => process.exit(0));
+process.stdin.on('error', () => process.exit(0));
+process.stdin.resume();
+await import(${JSON.stringify(pathToFileURL(join(process.cwd(), PROXY)).href)});`;
 
 /** The Neon driver's proxy, on 127.0.0.1 only, for this run only. Its own process group, stopped with the run. */
 async function startProxy(port: number): Promise<void> {
-  const child: ChildProcess = spawn(process.execPath, [PROXY], { detached: true, stdio: ['ignore', 'ignore', 'pipe'], env: { PATH: process.env.PATH ?? '', WSPROXY_PORT: String(port), WSPROXY_TARGET: '127.0.0.1:5432' } as unknown as NodeJS.ProcessEnv });
+  const child: ChildProcess = spawn(process.execPath, ['--input-type=module', '-e', PROXY_RUNNER], { detached: true, stdio: ['pipe', 'ignore', 'pipe'], env: { PATH: process.env.PATH ?? '', WSPROXY_PORT: String(port), WSPROXY_TARGET: '127.0.0.1:5432' } as unknown as NodeJS.ProcessEnv });
   proxyProcess = child;
+  proxyKeep = child.stdin;
+  child.stdin?.on('error', () => undefined);
   let errors = '';
   child.stderr?.on('data', (chunk) => (errors += chunk));
   const listening = async () => {
@@ -363,7 +373,9 @@ async function startProxy(port: number): Promise<void> {
 
 function stopProxy(): void {
   if (proxyProcess) signalGroup(proxyProcess, 'SIGKILL');
+  proxyKeep?.end();
   proxyProcess = null;
+  proxyKeep = null;
 }
 
 /* -------------------------------------------------- setting the server up */
@@ -586,7 +598,7 @@ function runTests(args: string[], lock: Lock, home: string, database: string, dr
   return new Promise<number>((resolve, reject) => {
     const child = spawn(VITEST, vitestArguments(args, driver), {
       detached: true,
-      stdio: ['ignore', 'inherit', 'inherit', lock.connection],
+      stdio: ['ignore', 'inherit', 'inherit', lock.connection, proxyKeep ?? 'ignore'],
       env: testEnvironment(process.env, home, database, proxyPort, s3) as NodeJS.ProcessEnv,
     });
     vitest = child;
