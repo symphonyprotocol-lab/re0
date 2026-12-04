@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { requireAdministrator } from '@/lib/http/admin';
-import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { ADMIN_REASON } from '@/lib/constants';
@@ -10,13 +9,14 @@ import { reportingDate } from '@/lib/domain/statistics';
 import { kycDetail } from '@/lib/services/kyc';
 import { kycSubmissionsOpen } from '@/lib/services/kyc-availability';
 import { serverMessages } from '@/i18n/server';
-import { fill, formatDateTime } from '@/i18n/format';
+import { fill, formatDay } from '@/i18n/format';
 import { ReasonAction } from '@/components/admin/list-client';
-import { RoleBadge, Tag } from '@/components/admin/list-kit';
-import { CI } from '@/components/admin/console-icon';
+import { Clip, DetailSection, Fields, OpenLink, PageHead, RecordsTable, Tag } from '@/components/admin/list-kit';
 import { ConsolePage, ConsoleTopbar } from '@/components/admin/console-topbar';
-import { KycStatusTag } from '@/components/admin/payout-kit';
+import { KycStatusTag, shortDay, shortTime } from '@/components/admin/payout-kit';
 import { KycDecision, KycFiles } from '@/components/admin/kyc-review';
+import { Note } from '@/components/ui/kit/parts';
+import { Fine } from '@/components/ui/kit/records';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -36,11 +36,11 @@ function backTo(raw: string): string {
 }
 
 /**
- * `/admin/kyc/[id]` (prototype manual-kyc.js `reviewPage`): the identity
- * details, both images side by side through 60-second signed links (every
- * fetch audited), the submission and review record, and -- on the user's
- * newest pending submission -- the decision. Any user's newest decided
- * record can be sent back for re-verification.
+ * `/admin/kyc/[id]` (the mockup's 人工身份审核): the submitted details, both
+ * images side by side through 60-second signed links (every fetch
+ * audited), and -- on the user's newest pending submission -- the decision.
+ * A decided record shows its result instead, and the newest decided one can
+ * be sent back for a recheck. The user's other submissions follow.
  */
 export default async function KycReviewPage({ params, searchParams }: Props) {
   await requireAdministrator();
@@ -54,128 +54,126 @@ export default async function KycReviewPage({ params, searchParams }: Props) {
   const d = t.consolePayouts.kycDetail;
   const { record, user } = data;
   const from = backTo(param(query, 'from'));
-  const self = `/admin/kyc/${id}${from !== '/admin/kyc' ? `?from=${encodeURIComponent(from)}` : ''}`;
-  const back = encodeURIComponent(self);
-  const time = (value: Date | null) => (value ? formatDateTime(value, locale) : '—');
+  const keep = from !== '/admin/kyc' ? `?from=${encodeURIComponent(from)}` : '';
+  const back = encodeURIComponent(`/admin/kyc/${id}${keep}`);
   const reviewable = data.latest && record.status === 'pending';
   const resettable = data.latest && (record.status === 'verified' || record.status === 'rejected') && user.role !== 'official';
-  const expired = record.documentExpires && !documentValid(record.documentExpires, reportingDate());
+  const expired = Boolean(record.documentExpires && !documentValid(record.documentExpires, reportingDate()));
   const crumb = from.startsWith('/admin/users')
     ? t.console.nav.users
     : from.startsWith('/admin/payout-history')
       ? t.console.nav['payout-history']
       : from.startsWith('/admin/payouts')
         ? t.console.nav.payouts
-        : k.title;
-  const facts: [string, ReactNode][] = [
+        : 'KYC';
+  const document = [record.documentKind ? t.payouts.kyc.kinds[record.documentKind] : null, record.documentLast4 ? fill(d.facts.last4, { n: record.documentLast4 }) : null].filter(Boolean).join(' · ') || '—';
+  const tax = record.taxForm ? `${record.taxForm} · ${record.taxDeclaredAt ? k.declared : k.notDeclared}` : '—';
+  const facts: [ReactNode, ReactNode][] = [
     [d.facts.legalName, record.legalName ?? '—'],
     [d.facts.country, record.country ?? '—'],
-    [d.facts.kind, record.documentKind ? t.payouts.kyc.kinds[record.documentKind] : '—'],
-    [d.facts.last4, record.documentLast4 ? `•••• ${record.documentLast4}` : '—'],
+    [d.facts.kind, document],
     [
       d.facts.expires,
-      <>
-        {record.documentExpires ?? '—'} {expired && <Tag tone="red">{d.expired}</Tag>}
-      </>,
+      <span key="expires" className="cn-money-inline">
+        {record.documentExpires ?? '—'}
+        {expired && <Tag tone="red">{d.expired}</Tag>}
+      </span>,
     ],
+    [d.facts.tax, tax],
   ];
-  const rows = (items: [ReactNode, ReactNode][]) => (
-    <div className="review-checklist">
-      {items.map(([label, value], index) => (
-        <div key={index}>
-          <span>{label}</span>
-          <strong>{value}</strong>
-        </div>
-      ))}
-    </div>
-  );
+  const files = record.status !== 'reset' && <KycFiles id={record.id} available={!record.filesDeletedAt && (record.hasDocument || record.hasSelfie)} />;
+  const filesDue = <Fine>{`${d.filesDue} ${record.filesDeletedAt ? fill(d.filesDeletedAt, { time: shortTime(record.filesDeletedAt) }) : data.filesDueAt ? shortTime(data.filesDueAt) : '—'}`}</Fine>;
   return (
     <ConsolePage>
       <ConsoleTopbar crumbs={[{ label: t.console.nav.home, href: '/admin/overview' }, { label: crumb, href: from }, { label: user.name }]} />
-      <div className="kyc-review-page">
-        <div className="kyc-page-intro">
-          <div>
-            <h1>{d.title}</h1>
-            <p>
-              {user.name} · {user.email} <RoleBadge t={t} role={user.role} />
-            </p>
-          </div>
-          <KycStatusTag t={t} status={record.status} />
-        </div>
-        <section className="card kyc-review-facts">
-          {facts.map(([label, value]) => (
-            <div key={label}>
-              <span>{label}</span>
-              <strong>{value}</strong>
+      <PageHead
+        title={
+          <>
+            {d.title} · {user.name} <KycStatusTag t={t} status={record.status} />
+          </>
+        }
+        lede={fill(d.submittedOn, { date: shortDay(record.createdAt, locale) })}
+      />
+      {record.status === 'reset' && data.latest && (
+        <Note tone="info" icon="clock" role="status">
+          {d.waiting}
+        </Note>
+      )}
+      {user.role === 'official' && <Note tone="warn">{d.official}</Note>}
+      {reviewable ? (
+        <>
+          <div className="cn-2">
+            <DetailSection title={d.details}>
+              <Fields items={facts} />
+            </DetailSection>
+            <div className="cn-stack">
+              {files}
+              {filesDue}
             </div>
-          ))}
-        </section>
-
-        {record.status !== 'reset' && <KycFiles id={record.id} available={!record.filesDeletedAt && (record.hasDocument || record.hasSelfie)} />}
-
-        <div className="kyc-review-bottom">
-          <section className="card kyc-review-history">
-            <h2>{d.history}</h2>
-            {rows([
-              [d.taxForm, record.taxForm ?? '—'],
-              [d.declaration, record.taxDeclaredAt ? `${k.declared} · ${time(record.taxDeclaredAt)}` : k.notDeclared],
-              [d.submitted, time(record.createdAt)],
-              [d.reviewer, data.reviewer ?? '—'],
-              [d.reviewed, time(record.decidedAt)],
-              [d.filesDue, record.filesDeletedAt ? fill(d.filesDeletedAt, { time: time(record.filesDeletedAt) }) : time(data.filesDueAt)],
-            ])}
-            <p className="form-hint mt16">{d.retention}</p>
-          </section>
-
-          <section className="card kyc-review-history">
-            <h2>{reviewable ? d.decision : d.result}</h2>
-            {record.reason && <div className="kyc-feedback">{record.reason}</div>}
-            {user.role === 'official' && <p className="form-hint">{d.official}</p>}
-            {reviewable ? (
-              <KycDecision id={record.id} submissionsOpen={submissionsOpen} name={record.legalName ? `${user.name} · ${record.legalName}` : user.name} />
-            ) : (
-              <>
-                <p className="muted small">{record.status === 'reset' ? d.resetRow : data.latest ? d.processed : d.historical}</p>
-                {resettable && (
-                  <ReasonAction
-                    endpoint={`/api/admin/kyc/${record.id}/reset`}
-                    label={d.reset}
-                    look="secondary"
-                    title={d.resetTitle}
-                    subtitle={user.name}
-                    body={submissionsOpen ? d.resetBody : `${d.resetBody} ${d.resetClosed}`}
-                    confirmLabel={d.resetConfirm}
-                    reason={{ min: ADMIN_REASON.min, max: ADMIN_REASON.max, required: true, label: d.resetReason }}
-                    errors={t.consolePayouts.errors}
-                  />
-                )}
-              </>
-            )}
-          </section>
-        </div>
-
-        <section className="card kyc-review-history mt24">
-          <h2>{d.others}</h2>
-          {rows(
-            data.history.map((row) => [
-              <>
-                <KycStatusTag t={t} status={row.status} /> {row.id === data.latestId && <Tag tone="blue">{d.current}</Tag>}
-              </>,
-              row.id === record.id ? (
-                `${row.legalName ?? '—'} · ${time(row.createdAt)}`
-              ) : (
-                <Link className="text-link" href={`/admin/kyc/${row.id}${from !== '/admin/kyc' ? `?from=${encodeURIComponent(from)}` : ''}`}>
-                  {row.legalName ?? '—'} · {time(row.createdAt)}
-                </Link>
-              ),
-            ]),
+          </div>
+          <KycDecision id={record.id} submissionsOpen={submissionsOpen} expired={expired} name={record.legalName ? `${user.name} · ${record.legalName}` : user.name} />
+        </>
+      ) : (
+        <>
+          <div className="cn-2">
+            <DetailSection title={d.details}>
+              <Fields items={facts} />
+            </DetailSection>
+            <DetailSection title={d.result}>
+              <Fields
+                items={[
+                  [record.status === 'reset' ? d.handlerTime : d.reviewerTime, `${data.reviewer ?? '—'} · ${shortTime(record.decidedAt)}`],
+                  [d.resultNote, record.reason ? <span className="cn-money-wrap">{record.reason}</span> : '—'],
+                ]}
+              />
+              {!data.latest && <Fine>{d.historical}</Fine>}
+            </DetailSection>
+          </div>
+          {resettable && (
+            <div className="cn-acts">
+              <ReasonAction
+                endpoint={`/api/admin/kyc/${record.id}/reset`}
+                label={d.reset}
+                look="danger"
+                danger
+                title={d.resetTitle}
+                body={submissionsOpen ? d.resetBody : `${d.resetBody} ${d.resetClosed}`}
+                confirmLabel={d.resetConfirm}
+                reason={{ min: ADMIN_REASON.min, max: ADMIN_REASON.max, required: true, label: d.resetReason }}
+                errors={t.consolePayouts.errors}
+              />
+            </div>
           )}
-          <Link href={`/admin/users/${user.id}?tab=kyc&from=${back}`} className="text-link mt16">
-            {d.userLink}
-            <CI name="arrow" />
-          </Link>
-        </section>
-      </div>
+          {files}
+          {files && filesDue}
+        </>
+      )}
+      <DetailSection title={d.others}>
+        <RecordsTable
+          t={t}
+          actions
+          label={d.others}
+          empty={d.noneBody}
+          widths={[0.9, 1.4, 0.8, 0.6]}
+          head={[k.columns.status, k.columns.submission, k.columns.submitted, '']}
+          rows={data.history.map((row) => [
+            <span key="status" className="cn-money-inline">
+              <KycStatusTag t={t} status={row.status} />
+              {row.id === data.latestId && <Tag tone="blue">{d.current}</Tag>}
+            </span>,
+            <Clip key="name" value={row.legalName} />,
+            formatDay(row.createdAt),
+            row.id === record.id ? '—' : (
+              <OpenLink key="open" href={`/admin/kyc/${row.id}${keep}`}>
+                {k.view}
+              </OpenLink>
+            ),
+          ])}
+        />
+        <div className="cn-acts">
+          <OpenLink href={`/admin/users/${user.id}?tab=kyc&from=${back}`}>{d.userLink}</OpenLink>
+        </div>
+      </DetailSection>
     </ConsolePage>
   );
 }

@@ -97,11 +97,6 @@ export function LinkPager({ t, page, total, size, href, sizes = [20, 50, 100], s
   );
 }
 
-/** Counted in the footer now (`LinkPager`); export sits in the filters. Kept so a list can say a note above its table. */
-export function ResultsLine({ note }: { t?: Messages; total?: number; page?: number; size?: number; exportHref?: string; note?: ReactNode }) {
-  return note ? <p className="ui-fine">{note}</p> : null;
-}
-
 const TONES: Record<'green' | 'red' | 'orange' | 'blue' | 'grey', Tone | undefined> = { green: 'ok', red: 'err', orange: 'warn', blue: 'info', grey: undefined };
 
 /** A status badge. */

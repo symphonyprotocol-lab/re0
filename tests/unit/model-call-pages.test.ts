@@ -23,28 +23,27 @@ beforeEach(() => {
 describe('generation call report pages', () => {
   it('renders summaries, group filters, exact per-call cost and detail links', async () => {
     const html = render(await Page({ searchParams: Promise.resolve({}) }));
-    expect(html).toContain('生成模型调用'); expect(html).toContain('按模型与用户组汇总');
-    expect(html).toContain('$0.0004420000076293945'); expect(html).toContain('供应商实际费用');
+    expect(html).toContain('生成调用'); expect(html).toContain('按模型和人群');
+    expect(html).toContain('$0.0004420000076293945'); expect(html).toContain('供应商返回');
     expect(html).toContain('/admin/model-calls/call-1'); expect(html).toContain('name="audience"');
-    expect(html).toContain('导出筛选结果');
+    expect(html).toContain('导出结果'); expect(html).toContain('导出全部筛选结果为 CSV');
   });
   it('renders snapshotted input/output unit prices alongside the actual bill', async () => {
     const html = render(await Detail({ params: Promise.resolve({ id: 'call-1' }), searchParams: Promise.resolve({}) }));
-    expect(html).toContain('$0.0004420000076293945'); expect(html).toContain('$0.000001'); expect(html).toContain('$0.000002');
+    expect(html).toContain('$0.0004420000076293945'); expect(html).toContain('<dd>0.000001</dd>'); expect(html).toContain('<dd>0.000002</dd>');
     expect(html).toContain('Contract v1'); expect(html).toContain('req-1'); expect(html).toContain('Plan 用户');
   });
   it('explains missing historical call prices instead of showing a blank price', async () => {
     const historical = { ...row, status: 'unknown' as const, costUsd: null, costBasis: 'unresolved' as const };
     vi.mocked(modelCallReport).mockResolvedValue({ items: [historical], models: [], summary: { ...summary, unpriced: 1 }, total: 1, page: 1, size: 20 });
     const html = render(await Page({ searchParams: Promise.resolve({}) }));
-    expect(html).toContain('费用未知');
-    expect(html).toContain('历史记录未保存费用');
+    expect(html).toContain('>—<small class="cn-govern-sub">历史记录未保存费用</small>');
   });
   it('labels backfilled costs as estimates using prices at backfill time', async () => {
     const historical = { ...row, costBasis: 'estimated' as const, priceRevision: 'backfill:2026-11-03T00:00:00Z:v1' };
     vi.mocked(modelCallReport).mockResolvedValue({ items: [historical], models: [], summary, total: 1, page: 1, size: 20 });
     vi.mocked(modelCallDetail).mockResolvedValue(historical);
-    expect(render(await Page({ searchParams: Promise.resolve({}) }))).toContain('按当前单价补算（估算）');
+    expect(render(await Page({ searchParams: Promise.resolve({}) }))).toContain('历史估算');
     expect(render(await Detail({ params: Promise.resolve({ id: 'call-1' }), searchParams: Promise.resolve({}) }))).toContain('并非历史实际扣费');
   });
 });

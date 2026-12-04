@@ -3,7 +3,7 @@
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useNavigationRouter as useRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
 import { fill } from '@/i18n/format';
@@ -121,30 +121,6 @@ export function PerPage({ value, sizes, name = 'size' }: { value: number; sizes:
   );
 }
 
-/** "跳至 [n]": an out-of-range number is pulled back by the list itself. */
-export function PageJump({ page, pages, name = 'page', formId = 'admin-record-jump' }: { page: number; pages: number; name?: string; formId?: string }) {
-  const { t } = useI18n();
-  const l = t.console.list;
-  const navigate = useNavigate({});
-  const inputId = `${formId}-${name}`;
-  if (pages <= 1) return null;
-  return (
-    <form
-      id={formId}
-      className="cn-jump"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const value = Number(new FormData(event.currentTarget).get('page'));
-        if (Number.isInteger(value) && value >= 1) navigate({ [name]: String(Math.min(value, pages)) });
-      }}
-    >
-      <label htmlFor={inputId}>{l.goTo}</label>
-      <input id={inputId} key={page} className="ui-input" name="page" type="number" min={1} max={pages} defaultValue={page} aria-label={l.pageNumber} required />
-      <TextAction type="submit">{l.go}</TextAction>
-    </form>
-  );
-}
-
 /** 导出结果: downloads the CSV of every row that matches the filters. */
 export function ExportButton({ href }: { href: string }) {
   const { t } = useI18n();
@@ -178,6 +154,8 @@ export function ReasonAction({
   icon,
   dialogIcon,
   triggerDanger = danger,
+  fine,
+  footStart = false,
   onDone,
   children,
 }: {
@@ -188,7 +166,8 @@ export function ReasonAction({
   subtitle?: string;
   body?: ReactNode;
   confirmLabel: string;
-  reason?: { min: number; max: number; required: boolean; label?: string };
+  /** `note` sits beside the label in place of the length hint; `rows` is the box's height. */
+  reason?: { min: number; max: number; required: boolean; label?: ReactNode; note?: ReactNode; rows?: number };
   payload?: Record<string, unknown>;
   errors?: Record<string, string>;
   danger?: boolean;
@@ -199,6 +178,10 @@ export function ReasonAction({
   dialogIcon?: ConsoleIconName;
   /** A red text action; by default as `danger`. The mockup keeps some undoable steps quiet in the row. */
   triggerDanger?: boolean;
+  /** Small print under the reason. */
+  fine?: ReactNode;
+  /** The dialog's buttons on the left, where the mockup draws them there. */
+  footStart?: boolean;
   onDone?: (data: unknown) => void;
   /** Extra form fields, read with FormData and sent along. */
   children?: ReactNode;
@@ -209,7 +192,7 @@ export function ReasonAction({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const formId = `reason-${endpoint.replace(/\W+/g, '-')}`;
+  const formId = `reason-${useId().replace(/\W+/g, '')}`;
   return (
     <>
       {look === 'text' ? (
@@ -230,10 +213,11 @@ export function ReasonAction({
         subtitle={subtitle}
         icon={dialogIcon ?? icon ?? (danger ? 'alert' : undefined)}
         danger={danger}
+        footStart={footStart}
         footer={
           <>
             <Button onClick={() => setOpen(false)}>{t.common.actions.cancel}</Button>
-            <Button type="submit" form={formId} look={danger ? 'danger' : 'primary'} className={danger ? 'is-solid' : undefined} busy={busy}>
+            <Button type="submit" form={formId} look={danger ? 'danger' : 'primary'} className={danger && !footStart ? 'is-solid' : undefined} busy={busy}>
               {confirmLabel}
             </Button>
           </>
@@ -269,9 +253,10 @@ export function ReasonAction({
         >
           {body && <p>{body}</p>}
           {children}
-          <Field id={`${formId}-reason`} label={reason.label ?? c.reason.required} hint={fill(c.reason.hint, { min: reason.min, max: reason.max })} error={error || undefined}>
-            <Textarea id={`${formId}-reason`} name="reason" rows={3} minLength={reason.required ? reason.min : undefined} maxLength={reason.max} required={reason.required} aria-invalid={error ? true : undefined} aria-describedby={fieldNote(`${formId}-reason`)} />
+          <Field id={`${formId}-reason`} label={reason.label ?? c.reason.required} note={reason.note} hint={reason.note ? undefined : fill(c.reason.hint, { min: reason.min, max: reason.max })} error={error || undefined}>
+            <Textarea id={`${formId}-reason`} name="reason" rows={reason.rows ?? 3} minLength={reason.required ? reason.min : undefined} maxLength={reason.max} required={reason.required} aria-invalid={error ? true : undefined} aria-describedby={error || !reason.note ? fieldNote(`${formId}-reason`) : undefined} />
           </Field>
+          {fine && <p className="ui-fine">{fine}</p>}
         </form>
       </Modal>
     </>

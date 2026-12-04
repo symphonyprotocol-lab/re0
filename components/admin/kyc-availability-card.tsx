@@ -5,7 +5,9 @@ import { useNavigationRouter as useRouter } from '@/components/shell/navigation-
 import { useConfirmStep } from '@/components/admin/confirm-step';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
-import './pricing-board.css';
+import { Badge, Button } from '@/components/ui/kit/parts';
+import { Panel } from '@/components/ui/kit/records';
+import './cn-money.css';
 
 interface Availability {
   open: boolean;
@@ -13,7 +15,7 @@ interface Availability {
 }
 
 /**
- * The identity submission switch on the KYC page
+ * The identity submission switch on the KYC page, a section under its head
  * (lib/services/kyc-availability.ts `saveKycAvailability`, which makes the
  * decision). The owner opens it, after a confirmation; either role closes
  * it at once. After a conflict the card shows the latest state.
@@ -60,34 +62,40 @@ export function KycAvailabilityCard({ initial, owner }: { initial: Availability;
 
   const unreadable = current.revision === null;
   return (
-    <section className="card kyc-availability-card" aria-labelledby="kyc-availability">
-      <div className="min-w-0">
-        <h2 id="kyc-availability">
-          {a.title}{' '}
-          <span className={`tag ${current.open ? 'green' : ''}`} role="status">
-            <i className="dot" />
-            {current.open ? a.open : a.closed}
+    <Panel
+      title={
+        <>
+          {a.title}
+          <span role="status">
+            <Badge tone={current.open ? 'ok' : undefined}>{current.open ? a.open : a.closed}</Badge>
           </span>
-        </h2>
-        <p className="muted">{unreadable ? a.unreadable : current.open ? a.openBody : a.closedBody}</p>
-        {!unreadable && (current.open || !owner) && <p className="muted">{current.open ? a.closeHint : a.ownerOnly}</p>}
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
-      {!unreadable && current.open && (
-        <button type="button" className="btn danger" disabled={busy} onClick={() => void save(false)}>
-          {a.closeAction}
-        </button>
-      )}
-      {!unreadable && !current.open && owner && (
-        <button type="button" className="btn" disabled={busy} onClick={() => ask({ title: a.confirmTitle, body: a.confirmBody, label: a.confirm, run: () => save(true) })}>
-          {a.openAction}
-        </button>
+        </>
+      }
+      actions={
+        <>
+          {!unreadable && current.open && (
+            <Button look="danger" small disabled={busy} onClick={() => void save(false)}>
+              {a.closeAction}
+            </Button>
+          )}
+          {!unreadable && !current.open && owner && (
+            <Button small disabled={busy} onClick={() => ask({ title: a.confirmTitle, body: a.confirmBody, label: a.confirm, run: () => save(true) })}>
+              {a.openAction}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <p className="ui-fine">
+        {unreadable ? a.unreadable : current.open ? a.openBody : a.closedBody}
+        {!unreadable && (current.open || !owner) && ` ${current.open ? a.closeHint : a.ownerOnly}`}
+      </p>
+      {error && (
+        <p className="cn-money-err" role="alert">
+          {error}
+        </p>
       )}
       {dialog}
-    </section>
+    </Panel>
   );
 }

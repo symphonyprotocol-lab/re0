@@ -10,8 +10,10 @@ import { CI, type ConsoleIconName } from '@/components/admin/console-icon';
 /**
  * The console's dialogs (the mockup's dlg sm): the kit's dialog, with the
  * console's own glyph in its corner (red for something that cannot be
- * undone), the console's density, and the buttons on the right, cancel
- * first; a step that cannot be undone is solid red. A native `<dialog>`: focus moves in and stays, Escape closes, and
+ * undone), the console's density, and the buttons, cancel first: on the
+ * right, or on the left (`footStart`) where the mockup draws them there.
+ * A step that cannot be undone is solid red in a right-hand footer and
+ * outlined red in a left-hand one, as the mockup draws them. A native `<dialog>`: focus moves in and stays, Escape closes, and
  * focus goes back to the button that opened it.
  */
 export function Modal({
@@ -25,6 +27,7 @@ export function Modal({
   children,
   footer,
   wide = false,
+  footStart = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -38,6 +41,8 @@ export function Modal({
   footer?: ReactNode;
   variant?: 'center' | 'drawer';
   wide?: boolean;
+  /** The buttons on the left, as in the mockup's dialogs with fields of their own. */
+  footStart?: boolean;
 }) {
   const dialog = useNativeDialog(open, onClose, dismissible);
   const titleId = useId();
@@ -59,7 +64,7 @@ export function Modal({
             <IconButton icon="close" flat label={t.common.actions.close} onClick={onClose} />
           </header>
           {children && <div className="ui-dialog-body cn-dialog-body">{children}</div>}
-          {footer && <footer className="ui-dialog-foot cn-dialog-foot">{footer}</footer>}
+          {footer && <footer className={`ui-dialog-foot cn-dialog-foot${footStart ? ' cn-start' : ''}`}>{footer}</footer>}
         </>
       )}
     </dialog>
@@ -77,6 +82,7 @@ export function ConfirmModal({
   busy = false,
   onConfirm,
   onClose,
+  footStart = false,
 }: {
   open: boolean;
   title: string;
@@ -87,10 +93,12 @@ export function ConfirmModal({
   busy?: boolean;
   onConfirm: () => void;
   onClose: () => void;
+  footStart?: boolean;
 }) {
   const { t } = useI18n();
   return (
     <Modal
+      footStart={footStart}
       open={open}
       onClose={onClose}
       title={title}
@@ -101,7 +109,7 @@ export function ConfirmModal({
           <Button data-autofocus="" onClick={onClose}>
             {t.common.actions.cancel}
           </Button>
-          <Button look={danger ? 'danger' : 'primary'} className={danger ? 'is-solid' : undefined} busy={busy} onClick={onConfirm}>
+          <Button look={danger ? 'danger' : 'primary'} className={danger && !footStart ? 'is-solid' : undefined} busy={busy} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </>

@@ -30,6 +30,12 @@ const NEW = [
   'components/content/source-panel.css',
   'components/ui/kit/records.css',
   'components/admin/console.css',
+  'components/admin/cn-rees.css',
+  'components/admin/cn-money.css',
+  'components/admin/cn-settings.css',
+  'components/admin/cn-users.css',
+  'components/admin/cn-govern.css',
+  'components/admin/cn-platform.css',
 ];
 
 /** Old names the frame talks about on purpose: the old page's column inside it, and the old small print it makes way for. */

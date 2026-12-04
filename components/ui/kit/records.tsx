@@ -493,3 +493,22 @@ export function CodeBlock({ children, summary, className }: { children: ReactNod
     </details>
   );
 }
+
+/** Anything folded away under a short line (the mockup's cx-det): "▸ 高级设置", "▸ 3 项". */
+export function Fold({ summary, children, className, open }: { summary: ReactNode; children: ReactNode; className?: string; open?: boolean }) {
+  return (
+    <details className={cx('ui-fold', className)} open={open}>
+      <summary>{summary}</summary>
+      <div className="ui-fold-body">{children}</div>
+    </details>
+  );
+}
+
+/** Small checkboxes side by side that wrap (the mockup's cx-ops): which of a few things apply. */
+export function CheckRow({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <div className={cx('ui-checkrow', className)} role="group" aria-label={label}>
+      {children}
+    </div>
+  );
+}

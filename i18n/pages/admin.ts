@@ -75,7 +75,10 @@ export const zh = {
     probeFailed: '连通失败：{detail}',
     lastProbeOk: '上次测试：连通成功 · {time}',
     lastProbeFailed: '上次测试：连通失败 · {time}',
-    edit: '编辑模型',
+    edit: '编辑',
+    saved: '已保存的配置',
+    savedEmpty: '还没有保存的配置。',
+    columns: { config: '配置', kind: '用途', images: '图片', uses: '使用情况', test: '测试' },
     noKey: '无已存 Key（同端点时用环境变量 Key）',
     transports: { gateway: 'AI Gateway', openai_compatible: 'OpenAI 兼容端点' },
     pricing: {
@@ -281,7 +284,10 @@ export const en: Shape<typeof zh> = {
     probeFailed: 'Failed: {detail}',
     lastProbeOk: 'Last test: connected · {time}',
     lastProbeFailed: 'Last test: failed · {time}',
-    edit: 'Edit model',
+    edit: 'Edit',
+    saved: 'Saved configurations',
+    savedEmpty: 'No saved configurations yet.',
+    columns: { config: 'Configuration', kind: 'Kind', images: 'Images', uses: 'Used by', test: 'Test' },
     noKey: 'No stored key (environment key for the same endpoint)',
     transports: { gateway: 'AI Gateway', openai_compatible: 'OpenAI-compatible endpoint' },
     pricing: {

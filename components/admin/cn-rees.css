@@ -1,0 +1,124 @@
+/*
+ * The console's Ree and post pages (Rees, a Ree's tabs, a source's text,
+ * public posts) in the mockup's 管理后台 look: the few pieces the kit's
+ * record parts do not draw. Every class starts with `cn-rees-`; values come
+ * from the `--*-re-*` tokens.
+ */
+
+/* ---- Small pieces ---- */
+
+.cn-rees-sp { flex: 1; }
+/* A second line in a cell (the mockup's adm-r small): the browser's smaller size, the row's colour. */
+.cn-rees-sub { display: block; font-size: smaller; }
+.cn-rees-warn { display: block; color: var(--color-re-err-text); font-size: 11.5px; font-weight: 700; }
+.cn-rees-acts { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px; }
+.cn-rees-clip { display: -webkit-box; overflow: hidden; color: var(--color-re-muted); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.cn-rees-id { font-variant-numeric: tabular-nums; }
+
+/* A link in a record's facts (the mockup's cn-ln a): "12 →". */
+.cn-rees-to { display: inline-flex; align-items: center; gap: 4px; color: var(--color-re-coral-700); font-weight: 900; }
+.cn-rees-to:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cn-rees-to .cn-i { width: 12px; height: 12px; }
+/* A source's address in its facts: the mockup's plain value, still opening the page. */
+.cn-rees-ext { color: inherit; }
+.cn-rees-ext:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* The overview's persona and samples. */
+.cn-rees-prompt { font-family: inherit; font-size: 12px; font-weight: 600; }
+.cn-rees-samples { font-size: 12.5px; font-weight: 700; }
+
+/* A table inside a section (the overview's 公开问答). */
+.cn-rees-inner .ui-table-row { padding-inline: 12px; }
+
+/* An answer folded under its question. */
+.cn-rees-fold summary { padding-top: 2px; color: var(--color-re-coral-700); font-size: 11.5px; font-weight: 800; cursor: pointer; }
+.cn-rees-fold > div { margin-top: 4px; color: var(--color-re-ink); font-size: 12.5px; font-weight: 600; line-height: 1.6; white-space: pre-wrap; }
+
+/* A link at the end of a note (the mockup's text-l): coral, not underlined. */
+.ui-note .cn-rees-notelink { color: var(--color-re-coral-600); font-weight: 800; text-decoration: none; }
+.ui-note .cn-rees-notelink:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- Statistics period ---- */
+
+.cn-rees-period { display: grid; gap: 8px; }
+.cn-rees-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cn-rees-date { position: relative; display: flex; align-items: center; gap: 8px; color: var(--color-re-muted); font-size: 12px; font-weight: 800; }
+.cn-rees-trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 150px; padding: 6px 12px; border-radius: 10px; background: var(--color-re-card); box-shadow: var(--shadow-re-sm); color: var(--color-re-ink); font: inherit; font-size: 12px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.cn-rees-trigger svg { flex: none; width: 15px; height: 15px; color: var(--color-re-muted); }
+.cn-rees-trigger[aria-expanded='true'] { box-shadow: 0 0 0 3px #7aa7ff; }
+.cn-rees-cal { position: absolute; z-index: 35; top: calc(100% + 8px); left: 0; width: 312px; max-width: calc(100vw - 32px); padding: 14px; border-radius: 16px; background: var(--color-re-card); box-shadow: var(--shadow-re-md); color: var(--color-re-ink); }
+.cn-rees-cal[hidden] { display: none; }
+.cn-rees-cal button { padding: 0; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--color-re-ink); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.cn-rees-cal button:enabled:hover { background: var(--color-re-bg); }
+.cn-rees-cal button[aria-pressed='true'] { background: var(--color-re-coral-600); color: #fff; }
+.cn-rees-cal button[data-in-range] { background: var(--color-re-coral-50); color: var(--color-re-coral-700); }
+.cn-rees-cal button:disabled { opacity: 0.35; cursor: not-allowed; }
+.cn-rees-cal button:focus-visible,
+.cn-rees-trigger:focus-visible { outline: 3px solid #7aa7ff; outline-offset: 2px; }
+.cn-rees-cal select { padding: 4px 8px; border: 0; border-radius: 8px; background: var(--color-re-bg); color: var(--color-re-ink); font: inherit; font-size: 12px; font-weight: 800; }
+.cn-rees-cal .is-out { color: var(--color-re-faint); }
+.cn-rees-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+.cn-rees-cal .cn-rees-presets button { padding: 6px 4px; background: var(--color-re-bg); white-space: nowrap; }
+.cn-rees-range { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; margin-bottom: 12px; }
+.cn-rees-cal .cn-rees-range button { display: grid; justify-items: start; gap: 2px; padding: 8px 10px; background: var(--color-re-bg); text-align: left; }
+.cn-rees-range small { color: var(--color-re-muted); font-size: 10.5px; }
+.cn-rees-cal .cn-rees-range button[aria-pressed='true'] small { color: inherit; }
+.cn-rees-cal-head,
+.cn-rees-cal-head > div { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.cn-rees-cal-head { margin-bottom: 10px; }
+.cn-rees-cal .cn-rees-cal-nav { display: grid; flex: none; place-items: center; width: 28px; height: 28px; }
+.cn-rees-cal-nav svg { width: 13px; height: 13px; }
+.cn-rees-cal-nav.is-prev svg { transform: rotate(180deg); }
+.cn-rees-weekdays,
+.cn-rees-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.cn-rees-weekdays { margin-bottom: 4px; color: var(--color-re-muted); font-size: 10.5px; font-weight: 800; text-align: center; }
+.cn-rees-weekdays.is-weeks { grid-template-columns: 0.7fr repeat(7, minmax(0, 1fr)); }
+.cn-rees-days button { position: relative; height: 32px; }
+.cn-rees-days [aria-current='date']::after { content: ''; position: absolute; bottom: 3px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--color-re-coral-600); }
+.cn-rees-weeks { display: grid; gap: 3px; }
+.cn-rees-weeks button { display: grid; grid-template-columns: 0.7fr repeat(7, minmax(0, 1fr)); align-items: center; gap: 2px; height: 32px; }
+.cn-rees-weeks small { color: var(--color-re-muted); font-size: 10px; }
+.cn-rees-months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.cn-rees-months button { height: 40px; }
+.cn-rees-hint { margin-top: 10px; color: var(--color-re-muted); font-size: 11px; font-weight: 600; text-align: center; }
+
+/* ---- A source's text ---- */
+
+/* The pages or files beside the text (the mockup's cx-ch). */
+.cn-rees-ch { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 12px; }
+.cn-rees-ch > * { min-width: 0; }
+.cn-rees-childlist { display: grid; justify-items: start; gap: 2px; }
+.cn-rees-childlist a { max-width: 100%; padding: 3px 0; color: var(--color-re-coral-600); font-size: 12.5px; font-weight: 800; text-align: left; overflow-wrap: anywhere; }
+.cn-rees-childlist a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cn-rees-childlist a[aria-current='true'] { color: var(--color-re-coral-700); }
+.cn-rees-childpages { display: flex; align-items: center; gap: 6px; }
+.cn-rees-childpages a { display: inline-grid; place-items: center; color: var(--color-re-ink); }
+.cn-rees-childpages .cn-i { width: 13px; height: 13px; }
+.cn-rees-all { justify-self: start; }
+.cn-rees-all[aria-current='true'] { color: var(--color-re-ink); }
+
+/* The reader (the mockup's cx-rd). */
+.cn-rees-reader { display: grid; gap: 8px; min-width: 0; padding: 14px 16px; border-radius: 18px; background: var(--color-re-card); box-shadow: var(--shadow-re-sm); font-size: 13.5px; line-height: 1.7; overflow-wrap: anywhere; }
+.cn-rees-reader h3 { font-size: 15px; font-weight: 900; }
+.cn-rees-reader .ui-search { flex: 0 1 460px; }
+.cn-rees-reader form > span[role='status'] { font-size: 12.5px; font-weight: 800; }
+.cn-rees-text { display: grid; gap: 4px; font-weight: 400; }
+.cn-rees-text h2,
+.cn-rees-text h3,
+.cn-rees-text h4 { font-size: 14.5px; font-weight: 900; }
+.cn-rees-text mark { background: #ffe9a8; color: inherit; }
+.cn-rees-gap { height: 6px; }
+.cn-rees-codetext { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--color-re-bg); font-family: var(--font-mono); font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---- Phones ---- */
+
+@media (max-width: 880px) {
+  .cn-rees-ch { grid-template-columns: minmax(0, 1fr); }
+  .cn-rees-acts { justify-content: flex-start; }
+}
+@media (max-width: 680px) {
+  .cn-rees-reader h3 { flex-basis: 100%; }
+  .cn-rees-reader form > .cn-rees-sp { display: none; }
+  .cn-rees-reader .ui-search { flex: 1 1 0; min-width: 0; }
+  .cn-rees-date > span { display: none; }
+}

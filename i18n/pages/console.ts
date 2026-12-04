@@ -190,13 +190,13 @@ export const zh = {
   },
   footer: 'RE0 CONSOLE · 所有时间为 UTC+8',
   administrators: {
-    inviteNote: '添加后生成一次性启用链接：把链接交给对方，由对方设置密码并绑定 TOTP。',
+    inviteNote: '首次安装时，在登录页创建第一位管理员。之后只有所有者能在这里添加管理员，并生成或重新生成激活链接。',
     you: '你',
   },
   /* Overview labels drawn as the prototype's (the rest of the page's copy is in console-rees.ts). */
   overview: {
-    date: '{date} · 近 30 天',
-    kind: '模型用途',
+    date: '{date} · 最近 30 天',
+    kind: '类型',
     cost: '估算成本 · USD',
     chartLabel: '近 30 天每日成功回答',
   },
@@ -204,6 +204,12 @@ export const zh = {
     title: '记录不存在',
     body: '这条记录不存在或已被删除，请从列表重新打开。',
     back: '返回概览',
+  },
+  /* A console page that failed to render (the mockup's cn-err). */
+  failed: {
+    title: '这一页没能打开',
+    body: '出了点问题，请稍后再试。',
+    retry: '重试',
   },
 };
 
@@ -396,11 +402,11 @@ export const en: Shape<typeof zh> = {
   },
   footer: 'RE0 CONSOLE · All times are UTC+8',
   administrators: {
-    inviteNote: 'Adding creates a one-time activation link: hand it over, and they set a password and bind TOTP.',
+    inviteNote: 'On first install, the first administrator is created on the sign-in page. After that, only the owner can add administrators here and create or re-issue enrolment links.',
     you: 'you',
   },
   overview: {
-    date: '{date} · Last 30 days',
+    date: '{date} · last 30 days',
     kind: 'Kind',
     cost: 'Estimated cost · USD',
     chartLabel: 'Successful answers per day, last 30 days',
@@ -409,5 +415,10 @@ export const en: Shape<typeof zh> = {
     title: 'Not found',
     body: 'This record does not exist or was deleted. Open it again from its list.',
     back: 'Back to overview',
+  },
+  failed: {
+    title: 'This page could not load',
+    body: 'Something went wrong. Please try again.',
+    retry: 'Try again',
   },
 };
