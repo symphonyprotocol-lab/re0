@@ -106,56 +106,78 @@ beforeEach(() => {
   state.product = null;
 });
 
-/** The box 向 {name} 提问 at the foot of the share page. */
+/** The box 向 {name} 提问 on the share page: the site's ask box, this Ree named. */
 function expectBox(html: string) {
-  expect(html).toContain('aria-label="向 个税顾问 提问"');
-  /* Signed in, the chip has a × that takes the mention off (mention-chip); a visitor's box keeps its Ree. */
-  expect(html).toMatch(/<span class="fu-chip ask-chip(?: mention-chip)?"[^>]*>.*个税顾问/);
+  expect(html).toContain('<section id="ask" class="shp-card" aria-labelledby="shp-ask"><h2 id="shp-ask">向 个税顾问 提问</h2>');
+  expect(html).toContain('<textarea class="ask-question" aria-label="向 个税顾问 提问"');
+  expect(html).toMatch(/<span class="ask-ree" title="会请 个税顾问 回答">.*?<span>个税顾问<\/span>/);
   expect(html).toContain('role="radiogroup" aria-label="谁能看到"');
 }
 
+const section = (html: string, id: string) => html.slice(html.indexOf(`aria-labelledby="${id}"`), html.indexOf('</section>', html.indexOf(`aria-labelledby="${id}"`)));
+
 describe('the share page', () => {
-  it('is a landing page: one real exchange, questions to try, its sources, more answers and the box', async () => {
+  it('is a landing page: one real exchange, the box with questions to try, more answers and its sources', async () => {
     const html = await share();
     expect(html.match(/<h1\b/g)).toHaveLength(1);
-    expect(html).toMatch(/<h1 [^>]*>个税顾问<\/h1>/);
+    expect(html).toContain('<h1 id="shp-name">个税顾问</h1>');
+    expect(html).toContain('<span>王税务 邀请你认识这个 Ree</span>');
     /* The top pick beside the hero, its citation markers dropped. */
-    expect(html).toContain('class="share-proof"');
-    expect(html).toContain('年度汇算什么时候办？');
-    expect(html).toContain('每年 3 月 1 日至 6 月 30 日。');
+    const proof = html.slice(html.indexOf('<article class="shp-card">'), html.indexOf('</article>'));
+    expect(proof).toContain('<p class="shp-eyebrow">一个真实的问答</p>');
+    expect(proof).toContain('<small>周舟 问</small><b>年度汇算什么时候办？</b>');
+    expect(proof).toContain('<p>每年 3 月 1 日至 6 月 30 日。</p>');
     expect(html).not.toContain('[1]');
-    /* 可以这样问它, its sources by kind and the ones public answers cited. */
-    expect(html).toContain('租房扣除每个月能扣多少？');
-    expect(html).toContain('文档<strong>2</strong>');
-    expect(html).toContain('个人所得税法实施条例');
-    expect(html).toContain('被 2 个回答引用');
-    /* The other picks, and the way to all of them. */
-    expect(html).toContain('专项附加扣除怎么填？');
-    expect(html).toContain('4 个公开帖子中的精选');
-    expect(html).toContain('查看全部 4 个帖子');
+    /* The box, then 可以这样问它 under it, whose question goes into it. */
     expectBox(html);
-    /* The anchor is a string from lib/domain/post.ts, not a client reference (#215; tests/unit/client-boundary.test.ts). */
-    expect(html).toContain('href="/login?returnTo=%2Fs%2Ftax%23ask"');
-    expect(html).toContain('>登录后提问<span class="workspace-link-progress"');
+    const box = section(html, 'shp-ask');
+    expect(box.indexOf('class="ask-box"')).toBeLessThan(box.indexOf('可以这样问它'));
+    expect(box).toContain('<button type="button" class="ui-chip">租房扣除每个月能扣多少？</button>');
+    /* The other picks, and the way to all of them. */
+    const picks = section(html, 'shp-picks');
+    expect(picks).toContain('<b>专项附加扣除怎么填？</b><p>在个税 App 里填报。</p>');
+    expect(picks).not.toContain('年度汇算什么时候办？');
+    expect(picks).toContain('4 个公开帖子中的精选');
+    expect(picks).toContain('查看全部 4 个帖子');
+    /* Its sources by kind as one bar, and the ones public answers cited. */
+    const knows = section(html, 'shp-knows');
+    expect(knows).toContain('</i>文档 2</li>');
+    expect(knows).toContain('<b title="个人所得税法实施条例">个人所得税法实施条例</b><small>被 2 个回答引用</small>');
+    /* A visitor's box: 登录后提问, back to the box. The anchor is a string from lib/domain/post.ts (#215; tests/unit/client-boundary.test.ts). */
+    expect(box).toMatch(/href="\/login\?returnTo=%2Fs%2Ftax%23ask"><svg[^]*?<\/svg>登录后提问/);
     expect(html).not.toContain('开始对话');
     expect(html).not.toContain('免登录试聊');
   });
 
-  it('leads with the price, puts the box beside 可以这样问它 and closes on the creator (design A)', async () => {
+  it('leads with the price, then the box, picks and sources, and closes on the last ask and the creator', async () => {
     const html = await share();
-    /* The figures, the price first in the Ree's color. */
-    expect(html).toMatch(/<dl class="share-facts"[^>]*><div class="is-price"><dt>credits \/ 每次回答<\/dt><dd>20<\/dd><\/div>/);
-    /* 向 {name} 提问 is the second band: its questions, then the box. */
-    const band = html.slice(html.indexOf('share-ask-band'), html.indexOf('share-picks'));
-    expect(band).toContain('<h2 id="share-ask"');
-    expect(band.indexOf('租房扣除每个月能扣多少？')).toBeLessThan(band.indexOf('id="ask"'));
-    expect(band).toContain('点一个问题，它会填进下面的提问框。');
-    /* The dark foot: the last ask, then 由 RE0 提供; no creator without a profile. */
-    const foot = html.slice(html.indexOf('<footer class="share-foot">'));
-    expect(foot).toContain('class="share-foot-title [overflow-wrap:anywhere]">向 个税顾问 提问</p>');
-    expect(foot).toContain('由 RE0 提供');
-    expect(foot).not.toContain('author-profile');
-    expect(html).not.toContain('radial-gradient');
+    expect(html).toMatch(/<dl class="shp-fig"[^>]*><div><dt>credits \/ 每次回答<\/dt><dd>20<\/dd><\/div>/);
+    const order = ['id="shp-name"', 'id="shp-ask"', 'id="shp-picks"', 'id="shp-knows"', 'id="shp-last"'].map((mark) => html.indexOf(mark));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order[0]).toBeGreaterThan(0);
+    /* The dark foot: the last ask and the creator; no contacts without any; then 由 re0 提供. */
+    const foot = html.slice(html.indexOf('<section class="shp-foot"'));
+    expect(foot).toContain('<h2 id="shp-last">向 个税顾问 提问</h2>');
+    expect(foot).toContain('<b>王税务</b>');
+    expect(foot).not.toContain('ui-contacts');
+    expect(foot).toContain('由 re0 提供');
+  });
+
+  it('shows the creator’s title and contacts in the foot when they gave them', async () => {
+    const original = ree.ownerSocialContacts;
+    Object.assign(ree, { ownerTitle: '注册税务师', ownerWebsite: 'https://wang.example.test', ownerSocialContacts: [{ platform: '微信', value: 'wangtax' }] });
+    try {
+      const html = await share();
+      const foot = html.slice(html0(html));
+      expect(foot).toContain('<b>王税务</b> · 注册税务师');
+      expect(foot).toContain('<h3>社交媒体与联系方式</h3><dl class="ui-contacts">');
+      expect(foot).toContain('<dt>个人网站</dt>');
+      expect(foot).toContain('href="https://wang.example.test" target="_blank" rel="noopener noreferrer nofollow ugc"');
+      expect(foot).toContain('<dt>微信</dt><dd><span>wangtax</span>');
+      expect(foot).toContain('aria-label="复制 微信 账号"');
+    } finally {
+      Object.assign(ree, { ownerTitle: '', ownerWebsite: '', ownerSocialContacts: original });
+    }
   });
 
   it('shows the owner the price less the base fee', async () => {
@@ -165,90 +187,97 @@ describe('the share page', () => {
     expect(await share()).toContain('<dd>15</dd>');
   });
 
-  it('gives a signed-in reader the composer naming the Ree', async () => {
+  it('gives a signed-in reader the ask box naming the Ree', async () => {
     state.user = { id: '00000000-0000-4000-8000-0000000000d1' };
     const html = await share();
     expectBox(html);
     expect(html).not.toContain('登录后提问');
-    expect(html).toContain('class="mention-remove" aria-label="移除 @个税顾问"');
+    expect(html).toContain('aria-label="移除 @个税顾问"');
     expect(html).toContain('placeholder="向 个税顾问 提问…"');
-    expect(html).toContain('>发布</button>');
   });
 
   it('lets a visitor ask right there when the owner allows it, saying first that the question is public and the owner pays', async () => {
     state.visitorAsks = true;
-    const html = await share();
-    expect(html).toContain('aria-label="向 个税顾问 提问"');
-    expect(html).toContain('class="post-form visitor-ask"');
-    expect(html).toContain(t.posts.visitorAsk.badge);
-    expect(html).toContain('不用登录就能问它：问题会公开发布，回答的费用由 王税务 承担。登录后还可以私密提问。');
-    expect(html).toContain('你的问题会以「一位访客」的名义公开发布，所有人可见；审核通过后由 个税顾问 回答，费用由发布者承担。');
-    expect(html).toMatch(/<button type="button" class="btn btn-sm" disabled="">提问<\/button>/);
-    expect(html).toContain('>或登录后用自己的账号提问<span class="workspace-link-progress"');
+    const box = section(await share(), 'shp-ask');
+    expect(box).toContain('<p class="pub-fine">不用登录就能问它：问题会公开发布，回答的费用由 王税务 承担。登录后还可以私密提问。</p>');
+    expect(box).toContain(`${t.posts.visitorAsk.badge}</span>`);
+    expect(box).toContain('<div class="ui-note is-info">');
+    expect(box).toContain('你的问题会以「一位访客」的名义公开发布，所有人可见；审核通过后由 个税顾问 回答，费用由发布者承担。');
+    expect(box).toMatch(/<textarea class="ui-input" id="[^"]+" rows="3" placeholder="向 个税顾问 提问…"/);
+    expect(box).toMatch(/<button type="button" class="ui-btn is-primary" disabled="">.*?提问<\/button>/);
+    expect(box).toContain('class="workspace-link ui-link" href="/login?returnTo=%2Fs%2Ftax%23ask">或登录后用自己的账号提问');
     /* No 公开帖子 / 私密提问 choice: a visitor's question is always public. */
-    expect(html).not.toContain('role="radiogroup" aria-label="谁能看到"');
-    /* Signed in, the composer as before. */
+    expect(box).not.toContain('role="radiogroup" aria-label="谁能看到"');
+    /* Signed in, the ask box as before. */
     state.user = { id: '00000000-0000-4000-8000-0000000000d1' };
     const signedIn = await share();
-    expect(signedIn).not.toContain('visitor-ask');
-    expect(signedIn).toContain('>发布</button>');
+    expect(signedIn).not.toContain(t.posts.visitorAsk.badge);
+    expectBox(signedIn);
   });
 
   it('leaves out what a Ree without sources or answers does not have', async () => {
     state.sparse = true;
     const html = await share();
-    expect(html).toContain('知识还在准备中');
-    expect(html).not.toContain('share-proof');
+    const box = section(html, 'shp-ask');
+    expect(box).toContain('<p class="pub-fine">知识还在准备中，就绪后就能提问。</p>');
+    expect(box).not.toContain('ask-box');
+    expect(html).toContain('<span class="ui-badge is-warn">');
+    expect(html).not.toContain('一个真实的问答');
     expect(html).not.toContain('可以这样问它');
     expect(html).not.toContain('它的回答从哪里来');
     expect(html).not.toContain('大家问过的');
-    expect(html).not.toContain('share-closing');
-    expect(html).not.toContain('id="ask"');
+    expect(html).not.toContain('href="#ask"');
   });
 });
 
+/** Where the dark foot starts. */
+function html0(html: string) {
+  return html.indexOf('<section class="shp-foot"');
+}
+
 describe('the share page in the product style', () => {
-  it('leads with the product photo and name, then its features and specs, then the same box and picks', async () => {
+  it('leads with the product photo and name, then its features and specs, then the same box and the foot', async () => {
     state.product = { cover: 'ree-covers/00000000-0000-4000-8000-0000000000b1/cover.webp' };
     const html = await share();
     expect(html.match(/<h1\b/g)).toHaveLength(1);
-    expect(html).toMatch(/<p class="share-kicker">个人所得税申报工具<\/p><h1 id="share-name" class="share-name is-product">个税 App<\/h1>/);
+    expect(html).toContain('<p class="shp-eyebrow">个人所得税申报工具</p><h1 id="shp-name">个税 App</h1>');
     /* The Ree beside its creator, who makes it, its website. */
-    expect(html).toContain('<span>个税顾问</span><span aria-hidden="true">·</span></span>由 王税务 创建');
-    expect(html).toContain('国家税务总局 出品');
-    expect(html).toContain('href="https://etax.example.test" class="share-link" target="_blank" rel="noopener noreferrer nofollow">产品官网');
-    /* The cover took the hero, so the real exchange leads the picks instead. */
-    expect(html).toContain('<img src="/media/ree-covers/00000000-0000-4000-8000-0000000000b1/cover.webp" alt="个税 App 产品图"/>');
-    expect(html).not.toContain('class="share-proof"');
-    const picks = html.slice(html.indexOf('share-picks'));
-    expect(picks).toContain('年度汇算什么时候办？');
-    expect(picks).toContain('专项附加扣除怎么填？');
+    expect(html).toMatch(/<b>个税顾问<\/b>由 王税务 创建/);
+    expect(html).toContain('<p class="pub-fine">国家税务总局 出品</p>');
+    expect(html).toMatch(/href="https:\/\/etax\.example\.test" class="ui-btn is-secondary" target="_blank" rel="noopener noreferrer nofollow">.*?产品官网<\/a>/);
+    /* The photo takes the hero; the page stays on the product, without picks or sources. */
+    expect(html).toContain('<div class="shp-photo" role="img" aria-label="个税 App 产品图"><img src="/media/ree-covers/00000000-0000-4000-8000-0000000000b1/cover.webp" alt=""/>');
+    expect(html).not.toContain('一个真实的问答');
+    expect(html).not.toContain('id="shp-picks"');
+    expect(html).not.toContain('id="shp-knows"');
+    expect(html).not.toContain('年度汇算什么时候办？');
     /* 主要功能 with 问问这个, 规格参数, both before the box. */
-    const features = html.indexOf('id="share-features"');
-    const specs = html.indexOf('id="share-specs"');
+    const features = html.indexOf('id="shp-features"');
+    const specs = html.indexOf('id="shp-specs"');
     expect(features).toBeGreaterThan(0);
     expect(specs).toBeGreaterThan(features);
-    expect(html.indexOf('id="share-ask"')).toBeGreaterThan(specs);
-    expect(html).toContain('子女教育、住房租金等七项。');
-    expect(html.match(/share-feature-ask/g)).toHaveLength(2);
+    expect(html.indexOf('id="shp-ask"')).toBeGreaterThan(specs);
+    expect(html).toContain('<i aria-hidden="true">01</i><h3>专项附加扣除</h3><p>子女教育、住房租金等七项。</p>');
+    expect(section(html, 'shp-features').match(/>问问这个</g)).toHaveLength(2);
     expect(html).toContain('<dt>平台</dt><dd>iOS、Android</dd>');
     expect(html).toContain('由 王税务 整理。表里没有的，直接问 个税顾问。');
     expectBox(html);
+    expect(html.indexOf('id="shp-last"')).toBeGreaterThan(html.indexOf('id="shp-ask"'));
   });
 
-  it('keeps the real exchange in the hero without a cover', async () => {
+  it('shows its default cover as the photo when it has none', async () => {
     state.product = { cover: null };
     const html = await share();
-    expect(html).toContain('class="share-proof"');
-    expect(html).not.toContain('share-photo');
-    expect(html).toContain('id="share-features"');
+    expect(html).toContain('<div class="shp-photo" role="img" aria-label="个税 App 产品图"><span class="default-cover');
+    expect(html).not.toContain('一个真实的问答');
+    expect(html).toContain('id="shp-features"');
   });
 
   it('is the default page for every Ree that did not pick it', async () => {
     const html = await share();
-    expect(html).not.toContain('share-kicker');
-    expect(html).not.toContain('id="share-features"');
-    expect(html).not.toContain('id="share-specs"');
+    expect(html).not.toContain('shp-photo');
+    expect(html).not.toContain('id="shp-features"');
+    expect(html).not.toContain('id="shp-specs"');
   });
 });
 

@@ -1,13 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { POST_QUESTION_MAX } from '@/lib/domain/post';
-import { FINGERPRINT_HEADER, type VisitorAskStatus, type VisitorAskView } from '@/lib/domain/visitor-ask';
+import { FINGERPRINT_HEADER, VISITOR_ASK_LIST_DAYS, VISITOR_ASK_LIST_MAX, type VisitorAskStatus, type VisitorAskView } from '@/lib/domain/visitor-ask';
 import { browserFingerprint } from '@/lib/client/fingerprint';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
 import { Icon } from '@/components/ui/icons';
+import { Badge, Button, buttonClass, Note, Textarea, type Tone } from '@/components/ui/kit/parts';
 
 /** How often the box looks again while a question is in review or being answered, and for how long at most. */
 const POLL_MS = 4_000;
@@ -15,30 +16,26 @@ const POLL_FOR_MS = 5 * 60_000;
 
 type ErrorCode = keyof ReturnType<typeof useI18n>['t']['posts']['visitorAsk']['errors'];
 
+/** What only says the question was not right, shown under the box; anything else stops the visitor and is said over it. */
+const ABOUT_THE_QUESTION = new Set<ErrorCode>(['empty', 'too_long', 'generic', 'invalid_visitor', 'signed_in']);
+
+export interface VisitorAskState {
+  status: VisitorAskStatus | null;
+  sending: boolean;
+  error: ErrorCode | null;
+  unloaded: boolean;
+  send: (text: string) => Promise<boolean>;
+  clearError: () => void;
+}
+
 /**
  * 免登录提问 on a share page whose owner lets visitors ask (lib/domain/
- * visitor-ask.ts): the box ree-ask.tsx shows a signed-out visitor in place
- * of 登录后提问. What goes in is said first -- a public post by 访客, the
- * owner paying -- with this browser's questions left today. Below it, the
- * questions this browser asked in the last days, each with where it stands
- * and, once given, this Ree's answer; the box looks again while one is in
- * review or being answered. Whatever stops the visitor (their limit, the
- * owner's balance, the owner turning it off) is said in words, with
- * 登录后提问 to carry on -- except a Ree with nothing ready to answer from,
- * where signing in would not help. The text is the box's own draft (`text`), so
- * signing in keeps it.
+ * visitor-ask.ts): this browser's questions left today, the questions it
+ * asked in the last days, and sending one. It looks again while one is in
+ * review or being answered.
  */
-export function VisitorAsk({ slug, name, text, onTextChange, loginHref, onSignIn, head }: {
-  slug: string;
-  name: string;
-  text: string;
-  onTextChange: (value: string) => void;
-  loginHref: string;
-  onSignIn: () => void;
-  head: ReactNode;
-}) {
-  const { t, locale } = useI18n();
-  const v = t.posts.visitorAsk;
+export function useVisitorAsk(slug: string): VisitorAskState {
+  const { locale } = useI18n();
   const [status, setStatus] = useState<VisitorAskStatus | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<ErrorCode | null>(null);
@@ -79,11 +76,11 @@ export function VisitorAsk({ slug, name, text, onTextChange, loginHref, onSignIn
     return () => clearInterval(timer);
   }, [waiting, load]);
 
-  const send = async () => {
-    if (sending) return;
+  const send = async (text: string): Promise<boolean> => {
+    if (sending) return false;
     if (!text.trim()) {
       setError('empty');
-      return;
+      return false;
     }
     setSending(true);
     setError(null);
@@ -96,96 +93,141 @@ export function VisitorAsk({ slug, name, text, onTextChange, loginHref, onSignIn
       });
       const body = (await response.json().catch(() => ({}))) as { id?: string; error?: string };
       if (!response.ok) {
-        setError(body.error && body.error in v.errors ? (body.error as ErrorCode) : 'generic');
+        setError(body.error && body.error in ERROR_CODES ? (body.error as ErrorCode) : 'generic');
         await load();
-        return;
+        return false;
       }
-      onTextChange('');
       pollUntil.current = Date.now() + POLL_FOR_MS;
       await load();
+      return true;
     } catch {
       setError('generic');
+      return false;
     } finally {
       setSending(false);
     }
   };
 
-  /* A limit already reached is said before anyone types; one hit while sending, after. */
-  const stop: ErrorCode | null = error ?? status?.blocked ?? (unloaded && !status ? 'generic' : null);
-  const blocked = Boolean(status?.blocked);
-  const signIn = (
-    <Link rel="nofollow" href={loginHref} className={blocked ? 'btn btn-sm ml-auto' : 'text-link text-[12px]'} onClick={onSignIn}>
-      {blocked ? v.signIn : v.signInInstead}
-    </Link>
-  );
+  return { status, sending, error, unloaded, send, clearError: () => setError(null) };
+}
+
+/* The codes the server may answer with: the zh messages hold every one. */
+const ERROR_CODES: Record<string, true> = { closed: true, not_ready: true, visitor_limit: true, network_limit: true, capacity: true, owner_credits: true, empty: true, too_long: true, invalid_visitor: true, signed_in: true, generic: true };
+
+/**
+ * The box itself (the mock-up's visitor states): what goes in is said first
+ * -- a public post by 访客, the owner paying -- with this browser's questions
+ * left today. Whatever stops the visitor (their limit, the network's, the
+ * owner's balance, the owner turning it off) is said over the box, with
+ * 登录后提问 to carry on -- except a Ree with nothing ready to answer from,
+ * where signing in would not help. A problem with the question itself is
+ * said under it. The text is the page's draft (`text`), so signing in
+ * keeps it.
+ */
+export function VisitorAskForm({ ask, id, name, text, onTextChange, loginHref, onSignIn }: {
+  ask: VisitorAskState;
+  id: string;
+  name: string;
+  text: string;
+  onTextChange: (value: string) => void;
+  loginHref: string;
+  onSignIn: () => void;
+}) {
+  const { t, locale } = useI18n();
+  const v = t.posts.visitorAsk;
+  const { status, sending, error, unloaded } = ask;
+  const late = error && !ABOUT_THE_QUESTION.has(error) ? error : null;
+  const block: ErrorCode | null = status?.blocked ?? late;
+  const problem = error && ABOUT_THE_QUESTION.has(error) ? error : !block && unloaded && !status ? 'generic' : null;
 
   return (
-    <div className="post-form visitor-ask">
-      {head}
-      <textarea
-        aria-label={fill(t.posts.ask.heading, { name })}
+    <>
+      <Badge tone="info" icon="door">
+        {v.badge}
+      </Badge>
+      <Note tone="info" icon="globe">
+        {fill(v.notice, { name })}
+      </Note>
+      {block && (
+        <Note tone="warn" role="alert">
+          {v.errors[block]}
+        </Note>
+      )}
+      <label className="ui-sr" htmlFor={id}>
+        {fill(t.posts.ask.heading, { name })}
+      </label>
+      <Textarea
+        id={id}
+        rows={3}
         placeholder={fill(t.posts.ask.placeholder, { name })}
         value={text}
         maxLength={POST_QUESTION_MAX + 50}
-        disabled={blocked}
+        disabled={Boolean(block) || sending}
         onChange={(event) => {
           onTextChange(event.target.value);
-          if (error) setError(null);
+          if (error) ask.clearError();
         }}
       />
-      <p className="post-hint">{fill(v.notice, { name })}</p>
-      {stop && (
-        <p className="post-error" role="alert">
-          {v.errors[stop]}
-        </p>
+      {problem && (
+        <Note tone="err" role="alert">
+          {v.errors[problem]}
+        </Note>
       )}
-      <div className="post-composer-foot">
-        {status && !blocked && <small className="post-cost">{fill(v.remaining, { n: formatNumber(status.remaining, locale) })}</small>}
-        {status?.blocked !== 'not_ready' && signIn}
-        {!blocked && (
-          <button type="button" className="btn btn-sm" disabled={sending || (!status && !unloaded)} onClick={() => void send()}>
-            {sending ? v.sending : v.send}
-          </button>
-        )}
-      </div>
-      {status && status.asked.length > 0 && (
-        <section className="visitor-asked" aria-label={v.mine}>
-          <h3>{v.mine}</h3>
-          <ul>
-            {status.asked.map((entry) => (
-              <Asked key={entry.id} entry={entry} name={name} />
-            ))}
-          </ul>
-        </section>
-      )}
-    </div>
-  );
-}
-
-function Asked({ entry, name }: { entry: VisitorAskView; name: string }) {
-  const { t } = useI18n();
-  const v = t.posts.visitorAsk;
-  const working = entry.state === 'reviewing' || entry.state === 'answering';
-  return (
-    <li className={`visitor-asked-item is-${entry.state}`}>
-      <div className="visitor-asked-head">
-        <p className="visitor-asked-question">{entry.question}</p>
-        <span className="visitor-asked-state">
-          {working && <Icon name="clock" className="size-3" />}
-          {v.states[entry.state]}
-        </span>
-      </div>
-      {entry.state === 'answered' && entry.answer && (
+      {block ? (
+        block !== 'not_ready' && (
+          <div className="shp-row">
+            <Link rel="nofollow" href={loginHref} className={buttonClass('primary')} onClick={onSignIn}>
+              <Icon name="door" className="" />
+              {v.signIn}
+            </Link>
+          </div>
+        )
+      ) : (
         <>
-          <p className="visitor-asked-answer">{entry.answer}</p>
-          <Link href={`/p/${entry.id}`} className="text-link text-[12px]">
-            {v.readAll}
-            <Icon name="chevronRight" className="size-3" />
+          <div className="shp-row">
+            {status && <span className="pub-fine">{fill(v.remaining, { n: formatNumber(status.remaining, locale) })}</span>}
+            <Button look="primary" icon="send" busy={sending} disabled={sending || (!status && !unloaded)} onClick={() => void ask.send(text).then((sent) => sent && onTextChange(''))}>
+              {sending ? v.sending : v.send}
+            </Button>
+          </div>
+          <Link rel="nofollow" href={loginHref} className="ui-link" onClick={onSignIn}>
+            {v.signInInstead}
           </Link>
         </>
       )}
-      {entry.state === 'no_answer' && <p className="post-hint">{fill(v.noAnswer, { name })}</p>}
-      {entry.state === 'rejected' && <p className="post-hint">{v.rejected}</p>}
-    </li>
+    </>
+  );
+}
+
+const STATE_TONE: Partial<Record<VisitorAskView['state'], Tone>> = { reviewing: 'info', answering: 'info', answered: 'ok', rejected: 'err' };
+
+/** 你的提问: this browser's questions of the last days, each with where it stands and, once given, this Ree's answer. */
+export function VisitorAsked({ ask, name }: { ask: VisitorAskState; name: string }) {
+  const { t } = useI18n();
+  const v = t.posts.visitorAsk;
+  const asked = ask.status?.asked ?? [];
+  if (!asked.length) return null;
+  return (
+    <section className="shp-card" aria-labelledby="shp-mine">
+      <h3 id="shp-mine">{v.mine}</h3>
+      <p className="pub-fine">{fill(v.mineHint, { days: VISITOR_ASK_LIST_DAYS, n: VISITOR_ASK_LIST_MAX })}</p>
+      {asked.map((entry) => (
+        <div key={entry.id} className="shp-q">
+          <Badge tone={STATE_TONE[entry.state]}>{v.states[entry.state]}</Badge>
+          <b>{entry.question}</b>
+          {entry.state === 'answered' && entry.answer && (
+            <>
+              <p>{entry.answer}</p>
+              <Link href={`/p/${entry.id}`} className="ui-link">
+                {v.readAll}
+                <Icon name="arrow" className="" />
+              </Link>
+            </>
+          )}
+          {entry.state === 'no_answer' && <p>{fill(v.noAnswer, { name })}</p>}
+          {entry.state === 'rejected' && <p>{v.rejected}</p>}
+        </div>
+      ))}
+    </section>
   );
 }

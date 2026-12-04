@@ -1,66 +1,33 @@
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import type { ReactNode } from 'react';
-import { BrandMark, BrandName } from '@/components/ui/brand-mark';
+import { SiteBrand } from '@/components/shell/site-brand';
+import { SiteLanguage } from '@/components/shell/site-language';
+import { UI_ROOT } from '@/components/ui/kit/root';
+import { ToastProvider } from '@/components/ui/toast';
+import '@/components/shell/site-frame.css';
 import './share.css';
 
 /**
- * The share page's own frame: no site header or footer and no workspace
- * sidebar -- the Ree is the page. A slim bar with the RE0 mark (and, on the
- * landing, its ask button) and 「由 RE0 提供」 at the foot.
- *
- * `wide` is the landing page (design A, 2026-11-25): full-width bands on
- * flat grounds, closing on a dark foot that holds `footer` (the last ask and
- * the creator) above the mark and 由 RE0 提供. The not-found card keeps the
- * narrow column with one faint line under it.
+ * The share page's own frame (the mock-up's `.pg-share`): no site header or
+ * footer -- the Ree is the page. A slim top with the logo, the language and,
+ * on a Ree that can be asked, 向它提问 (`action`); one column of cards; 由 re0
+ * 提供 under it. The not-found card and the loading and failed states use it
+ * too.
  */
-export function ShareFrame({ powered, wide = false, action, footer, children }: { powered: string; wide?: boolean; action?: ReactNode; footer?: ReactNode; children: ReactNode }) {
-  if (wide) {
-    return (
-      <div className="share-page flex min-h-dvh flex-col">
-        <header className="share-top">
-          <div className="share-wrap flex items-center justify-between gap-3">
-            <Link href="/" className="share-brand" aria-label="RE0">
-              <BrandMark size={28} />
-              <BrandName />
-            </Link>
-            {action}
-          </div>
-        </header>
-        <main className="flex-1">{children}</main>
-        <footer className="share-foot">
-          <div className="share-wrap">
-            {footer}
-            <div className="share-legal">
-              <Link href="/" className="share-brand" aria-label="RE0">
-                <BrandMark size={24} />
-                <BrandName />
-              </Link>
-              <Link href="/" className="share-legal-link">
-                {powered}
-              </Link>
-            </div>
-          </div>
-        </footer>
-      </div>
-    );
-  }
+export function ShareFrame({ powered, signedIn, action, children }: { powered: string; signedIn: boolean; action?: ReactNode; children: ReactNode }) {
   return (
-    <div className="share-page flex min-h-dvh flex-col bg-wash">
-      <header className="mx-auto flex w-full max-w-[760px] items-center justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-6">
-        <Link href="/" className="share-brand" aria-label="RE0">
-          <BrandMark size={24} />
-          <BrandName />
+    <ToastProvider className={UI_ROOT}>
+      <div className="shp-page">
+        <header className="shp-top">
+          <SiteBrand />
+          <SiteLanguage signedIn={signedIn} />
+          {action}
+        </header>
+        <main className="shp-in">{children}</main>
+        <Link href="/" className="shp-pow">
+          {powered}
         </Link>
-        {action}
-      </header>
-      <main className="mx-auto w-full max-w-[760px] flex-1 px-4 pt-5 pb-10 sm:px-6 sm:pt-8">
-        {children}
-        <p className="mt-8 text-center text-[11px] text-[#a3a9bb]">
-          <Link href="/" className="hover:text-blue">
-            {powered}
-          </Link>
-        </p>
-      </main>
-    </div>
+      </div>
+    </ToastProvider>
   );
 }

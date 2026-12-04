@@ -457,3 +457,11 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
   .ui-check input { margin-top: 0; }
   .ui-icon-btn::before { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
 }
+
+/* A creator's website and contacts (contacts.tsx), the mock-up's `.cinfo`. */
+.ui-contacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 8px; margin: 0; text-align: left; }
+.ui-contacts > div { min-width: 0; padding: 9px 12px; border-radius: 14px; background: var(--color-re-bg); color: var(--color-re-ink); }
+.ui-contacts dt { color: var(--color-re-muted); font-size: 12px; font-weight: 800; overflow-wrap: anywhere; }
+.ui-contacts dd { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13.5px; font-weight: 800; }
+.ui-contacts dd > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ui-contacts .ui-icon-btn { width: 32px; height: 32px; background: none; box-shadow: none; }

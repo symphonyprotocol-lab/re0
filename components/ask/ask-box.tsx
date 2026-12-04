@@ -59,7 +59,7 @@ export interface AskBoxProps {
 /** The question that, unchanged this long, asks for suggested Rees. */
 const SUGGEST_DELAY_MS = 600;
 
-const PREFILL_EVENT = 're0:ask-box';
+export const PREFILL_EVENT = 're0:ask-box';
 
 /** Put a question into the box with this draft key (a sample question on the same page) and bring it into focus. */
 export function prefillAsk(draftKey: string, text: string): void {
@@ -398,6 +398,7 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
           <div className="ask-foot">
             <span className="ui-small">{fill(t.posts.ask.visitorCost, { fee: QUERY_BASE_FEE })}</span>
             <Link rel="nofollow" href={loginHref} className={buttonClass('primary', { className: 'ask-send' })}>
+              <Icon name="door" className="" />
               {t.posts.ask.signIn}
             </Link>
           </div>
