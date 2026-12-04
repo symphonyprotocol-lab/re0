@@ -1,24 +1,24 @@
+import type { Metadata } from 'next';
 import { welcomeCredits } from '@/lib/services/signup-reward';
 import { requireAdministrator } from '@/lib/http/admin';
 import { currentPricing, paymentsConfigured } from '@/lib/services/pricing';
 import { infraCostRates } from '@/lib/services/infra-pricing';
 import { earnedSettings } from '@/lib/services/earned';
 import { serverMessages } from '@/i18n/server';
-import { ConsolePage, ConsoleTopbar } from '@/components/admin/console-topbar';
+import { ConsolePage } from '@/components/admin/console-topbar';
 import { PricingBoard } from '@/components/admin/pricing-board';
 
-export async function generateMetadata() {
+export async function generateMetadata(): Promise<Metadata> {
   const { t } = await serverMessages();
-  return { title: t.pricingAdmin.title };
+  return { title: t.pricingAdmin.title, description: t.pricingAdmin.description };
 }
+
+/** `/admin/pricing` (the mockup's 价格与促销): Plan, Pack, welcome credits, Earned and the infrastructure rates. */
 export default async function PricingPage() {
   await requireAdministrator();
-  const [{ t }, prices, welcome, infraCosts, earned] = await Promise.all([
-    serverMessages(), currentPricing(), welcomeCredits(), infraCostRates(), earnedSettings(),
-  ]);
+  const [prices, welcome, infraCosts, earned] = await Promise.all([currentPricing(), welcomeCredits(), infraCostRates(), earnedSettings()]);
   return (
     <ConsolePage>
-      <ConsoleTopbar crumbs={[{ label: t.console.nav.home, href: '/admin/overview' }, { label: t.pricingAdmin.title }]} />
       <PricingBoard welcome={welcome} infraCosts={infraCosts} earned={earned} initial={prices} configured={paymentsConfigured()} />
     </ConsolePage>
   );

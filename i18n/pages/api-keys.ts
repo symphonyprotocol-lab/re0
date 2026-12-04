@@ -121,7 +121,7 @@ export const en: Shape<typeof zh> = {
     tab: 'API keys',
     empty: 'This user has no API keys.',
     revoke: 'Force revoke',
-    revokeTitle: 'Force-revoke this key?',
+    revokeTitle: 'Force revoke this key?',
     revokeBody: '“{key}” of {name} stops working at once. The action is written to the audit log.',
     revoked: 'Key revoked',
   },

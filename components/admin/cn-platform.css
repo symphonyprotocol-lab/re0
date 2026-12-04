@@ -1,0 +1,54 @@
+/*
+ * The console's platform pages (overview, traffic, models, Firecrawl) in the
+ * mockup's 管理后台 look: only what the kit's record parts and console.css
+ * do not already draw.
+ */
+
+/* ---- Small shared bits ---- */
+.cn-platform-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; font-size: 12.5px; }
+.cn-platform-total b { font-weight: 900; font-variant-numeric: tabular-nums; }
+.cn-platform-more { color: var(--color-re-coral-600); font-size: 11.5px; font-weight: 800; }
+.cn-platform-more:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cn-platform-plain:hover { color: var(--color-re-coral-600); text-decoration: underline; text-underline-offset: 3px; }
+.cn-platform-ok { color: var(--color-re-ok-text); }
+.cn-platform-err { color: var(--color-re-err-text); }
+.cn-platform-lines { display: grid; gap: 2px; }
+
+/* A line of a card: what on the left, its value on the right (the mockup's cn-ln). */
+.cn-platform-ln { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--color-re-line); font-size: 12.5px; font-weight: 700; }
+.cn-platform-ln:first-of-type { border-top: 0; }
+.cn-platform-ln > * { min-width: 0; overflow-wrap: anywhere; }
+.cn-platform-ln b { font-weight: 900; }
+.cn-platform-ln small { display: block; color: var(--color-re-muted); font-size: 11px; font-weight: 700; }
+.cn-platform-ln .cn-bar { width: 100%; max-width: 400px; margin: 3px 0; }
+
+/* ---- Overview: what needs a look ---- */
+.cn-platform-attn dt { display: inline-flex; align-items: center; gap: 6px; }
+.cn-platform-attn dt svg { width: 14px; height: 14px; }
+.cn-platform-attn dd a { display: inline-flex; align-items: center; gap: 4px; color: var(--color-re-coral-700); font-weight: 900; }
+.cn-platform-attn dd a svg { width: 12px; height: 12px; }
+
+/* ---- Models: a list of a primary and its backups ---- */
+.cn-platform-chain .cn-n { font-size: 11px; }
+.cn-platform-chain[draggable='true'] { cursor: grab; }
+.cn-platform-chain.is-drag { opacity: 0.5; }
+.cn-platform-chain.is-off b { color: var(--color-re-muted); }
+.cn-platform-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; }
+.cn-platform-ib { font-size: 14px; font-weight: 900; }
+.cn-platform-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cn-platform-pick select { min-width: 170px; max-width: 100%; padding: 5px 8px; border: 0; border-radius: 10px; background: none; color: var(--color-re-ink); font: inherit; font-size: 12px; font-weight: 800; text-overflow: ellipsis; cursor: pointer; }
+.cn-platform-pick select:focus-visible { outline: 3px solid #7aa7ff; }
+.cn-platform-pick select:disabled { opacity: 0.6; cursor: not-allowed; }
+.cn-platform-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
+
+/* ---- Fields inside a dialog or a card ---- */
+.cn-platform-form { display: grid; gap: 12px; }
+.cn-platform-mono { font-family: var(--font-jetbrains), ui-monospace, Menlo, monospace; font-weight: 600; }
+.cn-platform-fold summary { padding: 2px 0; color: var(--color-re-coral-700); font-size: 12px; font-weight: 800; cursor: pointer; }
+.cn-platform-fold[open] summary { margin-bottom: 8px; }
+.cn-platform-fold > div { display: grid; gap: 12px; }
+.cn-platform-cost { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+
+@media (pointer: coarse) {
+  .cn-platform-pick select { min-height: 44px; }
+}

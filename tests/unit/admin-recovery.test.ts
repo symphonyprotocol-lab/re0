@@ -123,7 +123,10 @@ describe('the token in the address', () => {
 
   it('has the script first on the page, with the nonce', () => {
     const page = readFileSync('app/admin/recover/page.tsx', 'utf8');
-    expect(page).toMatch(/<main [^>]*>\s*<script nonce=\{nonce\}[^>]*__html: TAKE_TOKEN/);
+    expect(page).toMatch(/first=\{<script nonce=\{nonce\}[^>]*__html: TAKE_TOKEN/);
+    /* The frame puts `first` before anything else in its <main>. */
+    const frame = readFileSync('components/admin/console-auth-frame.tsx', 'utf8');
+    expect(frame).toMatch(/<main [^>]*>\s*\{first\}/);
   });
 });
 

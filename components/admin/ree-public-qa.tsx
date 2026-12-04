@@ -4,18 +4,20 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { AdminPublicQa } from '@/lib/services/public-qa';
 import { useI18n } from '@/i18n/client';
-import { formatDateTime } from '@/i18n/format';
-import { RecordsTable } from '@/components/admin/list-kit';
+import { Badge, StateCard } from '@/components/ui/kit/parts';
+import { DataTable, TextAction } from '@/components/ui/kit/records';
 import { useToast } from '@/components/ui/toast';
+import '@/components/admin/cn-rees.css';
 
 /**
- * The console's "公开问答" tab of a Ree: its public answers, reported ones
+ * A Ree's public answers in the console (the mockup's r-qa), reported ones
  * first, with why a hidden one is hidden. An administrator hides a
  * published answer or restores one an administrator or reports hid -- the
- * owner's hiding stands (both in the management log).
+ * owner's hiding stands (both in the management log). `compact` is the
+ * overview's: the question, its status and the action.
  */
-export function ReePublicQaTab({ reeId, rows }: { reeId: string; rows: AdminPublicQa[] }) {
-  const { t, locale } = useI18n();
+export function ReePublicQaTable({ reeId, rows, compact = false }: { reeId: string; rows: AdminPublicQa[]; compact?: boolean }) {
+  const { t } = useI18n();
   const r = t.consoleRees.ree.qa;
   const toast = useToast();
   const router = useRouter();
@@ -34,39 +36,60 @@ export function ReePublicQaTab({ reeId, rows }: { reeId: string; rows: AdminPubl
     }
   }
 
-  return (
-    <section className="card">
-      <div className="admin-ree-section admin-ree-audit-head">
-        <h2>{r.title}</h2>
-        <p className="muted small">{r.lede}</p>
-      </div>
-      <RecordsTable
-        actions
+  const question = (row: AdminPublicQa) => (
+    <>
+      {row.question}
+      {row.followup && (
+        <>
+          {' '}
+          <Badge>{r.followup}</Badge>
+        </>
+      )}
+      {row.postHidden && <small className="cn-rees-warn">{r.postHidden}</small>}
+    </>
+  );
+  const status = (row: AdminPublicQa) =>
+    row.status === 'published' ? <Badge tone="ok">{r.status.published}</Badge> : <Badge>{row.hiddenBy ? r.hiddenBy[row.hiddenBy] : r.status.hidden}</Badge>;
+  const action = (row: AdminPublicQa) =>
+    row.status === 'published' ? (
+      <TextAction disabled={busy === row.id} onClick={() => void set(row, false)}>
+        {r.hide}
+      </TextAction>
+    ) : row.hiddenBy !== 'owner' ? (
+      <TextAction disabled={busy === row.id} onClick={() => void set(row, true)}>
+        {r.restore}
+      </TextAction>
+    ) : (
+      <span className="ui-fine">{r.ownerHidden}</span>
+    );
+
+  if (compact)
+    return (
+      <DataTable
+        className="cn-rees-inner"
         label={r.title}
-        empty={r.empty}
-        head={[r.columns.time, r.columns.question, r.columns.answer, r.columns.status, r.columns.reports, '']}
-        rows={rows.map((row) => [
-          formatDateTime(row.createdAt, locale),
-          <span key="q" className="block max-w-[260px] whitespace-normal">
-            {row.question}
-            {row.followup && <span className="block text-[11px] text-muted">{r.followup}</span>}
-          </span>,
-          <span key="a" className="block max-w-[360px] whitespace-normal text-muted">{row.answer}</span>,
-          <span key="s">
-            {r.status[row.status]}
-            {row.hiddenBy && <span className="block text-[11px] text-muted">{r.hiddenBy[row.hiddenBy]}</span>}
-            {row.postHidden && <span className="block text-[11px] text-[#b4372c]">{r.postHidden}</span>}
-          </span>,
-          <span key="r" className="mono">{row.reports}</span>,
-          row.status === 'published' ? (
-            <button key="act" type="button" className="btn ghost sm" disabled={busy === row.id} onClick={() => void set(row, false)}>{r.hide}</button>
-          ) : row.status === 'hidden' && row.hiddenBy !== 'owner' ? (
-            <button key="act" type="button" className="btn ghost sm" disabled={busy === row.id} onClick={() => void set(row, true)}>{r.restore}</button>
-          ) : (
-            <span key="act" />
-          ),
-        ])}
+        columns={[{ label: r.columns.question, width: 2 }, { label: r.columns.status, width: 1 }, { label: '', width: 1, actions: true }]}
+        rows={rows.slice(0, 5).map((row) => [question(row), status(row), action(row)])}
       />
+    );
+  return (
+    <DataTable
+      label={r.title}
+      columns={[{ label: r.columns.question, width: 1.6 }, { label: r.columns.answer, width: 2 }, { label: r.columns.status, width: 0.8 }, { label: r.columns.reports, width: 0.5 }, { label: '', width: 0.8, actions: true }]}
+      rows={rows.map((row) => [question(row), <span key="answer" className="cn-rees-clip">{row.answer}</span>, status(row), row.reports, action(row)])}
+    />
+  );
+}
+
+/** The 公开问答 tab: what it lists, then the table; with none, 还没有公开问答. */
+export function ReePublicQaTab({ reeId, rows }: { reeId: string; rows: AdminPublicQa[] }) {
+  const { t } = useI18n();
+  const r = t.consoleRees.ree.qa;
+  if (!rows.length) return <StateCard icon="chat" title={r.empty} />;
+  return (
+    <section className="cn-stack">
+      <p className="ui-fine">{r.lede}</p>
+      <ReePublicQaTable reeId={reeId} rows={rows} />
     </section>
   );
 }

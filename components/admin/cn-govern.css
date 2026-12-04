@@ -1,0 +1,32 @@
+/*
+ * The console's usage, cost, audit and administrator pages (group govern),
+ * from the mockup's 管理后台: what the kit's record parts do not draw.
+ * Every class starts with `cn-govern-`.
+ */
+
+/* A one-time link to hand over (the mockup's ep): the code, then its copy button. */
+.cn-govern-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 6px 6px 14px; border-radius: 18px; background: var(--color-re-bg); }
+.cn-govern-copy code { flex: 1 1 200px; min-width: 0; color: var(--color-re-ink); font: 600 13px var(--font-jetbrains), ui-monospace, Menlo, monospace; overflow-wrap: anywhere; user-select: all; }
+.cn-govern-copy button.cn-govern-copy-btn { flex: none; border-radius: 12px; background: var(--color-re-card); box-shadow: var(--shadow-re-sm); }
+
+/* The calls list has five filters on one line, as the mockup: long choices are cut short while not open. */
+.cn-govern-calls [role='search'] select { max-width: 104px; }
+
+/* A cell's quieter second line (the mockup's td small). */
+.cn-govern-sub { display: block; color: var(--color-re-muted); font-size: 11px; font-weight: 700; }
+
+/* The add form under the administrators: two fields, then the button and any error beside it. */
+.cn-govern-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.cn-govern-add-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* A page while it loads (the mockup's cn-load, skc post): cards of the kit's shimmering bars, at the mockup's sizes. */
+.cn-govern-loading { display: grid; gap: 0; }
+.cn-govern-loading .cn-govern-skeleton { padding: 16px; }
+.cn-govern-loading .cn-govern-skeleton i:nth-child(1) { width: 60%; height: 14px; }
+.cn-govern-loading .cn-govern-skeleton i:nth-child(2) { width: 85%; height: 40px; border-radius: 18px; }
+.cn-govern-loading .cn-govern-skeleton i:nth-child(3) { width: 70%; height: 48px; border-radius: 18px; }
+@media (prefers-reduced-motion: reduce) { .cn-govern-loading .cn-govern-skeleton i { animation: none; } }
+
+@media (max-width: 760px) {
+  .cn-govern-add { grid-template-columns: minmax(0, 1fr); }
+}

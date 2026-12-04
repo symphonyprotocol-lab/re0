@@ -3,12 +3,11 @@
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useNavigationRouter as useRouter } from '@/components/shell/navigation-provider';
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { RECENT_RANGES } from '@/lib/constants';
 import {
   FINANCE_METRICS,
   financeAxisLabel,
-  financeAxisMax,
   financeBarLabel,
   type FinanceKind,
   type FinanceMetric,
@@ -31,71 +30,32 @@ import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
 import { CI } from '@/components/admin/console-icon';
 import { periodLabel } from '@/components/statistics/shared';
-// console.css first, so these later prototype rules keep their cascade order.
-import '@/components/admin/console.css';
-import '@/components/admin/console-finance.css';
+import { Panel, ToggleChips, textActionClass } from '@/components/ui/kit/records';
+import './cn-money.css';
 
 /**
- * A record list's page (prototype admin-records.js `page` / `afterRender`):
- * `.admin-record-page`, which hides the page kicker, and the table's
- * `--record-table-height`, sized so the table scrolls inside the window
- * with its pages still in view (a chart above it counts for 160px at most).
- */
-export function RecordPage({ kind, finance = false, children }: { kind: string; finance?: boolean; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const root = ref.current;
-    if (!root) return;
-    const resize = () => {
-      const wrap = root.querySelector<HTMLElement>('.record-table .table-wrap');
-      const pager = root.querySelector<HTMLElement>('.record-pagination');
-      if (!wrap || !pager) return;
-      const top = wrap.getBoundingClientRect().top + window.scrollY;
-      const height = Math.max(190, Math.min(800, window.innerHeight - (finance ? Math.min(top, 160) : top) - pager.offsetHeight - 24));
-      root.style.setProperty('--record-table-height', `${height}px`);
-    };
-    const observer = new ResizeObserver(resize);
-    for (const element of root.querySelectorAll('.record-filter, .page-head')) observer.observe(element);
-    window.addEventListener('resize', resize);
-    // Measure now, and again once layout settles (a hidden tab never runs the frame).
-    resize();
-    const frame = requestAnimationFrame(resize);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', resize);
-      cancelAnimationFrame(frame);
-    };
-  }, [finance]);
-  return (
-    <div ref={ref} className={`admin-record-page ${finance ? 'has-finance-chart' : ''}`} data-record-kind={kind}>
-      {children}
-    </div>
-  );
-}
-
-/**
- * A finance list's chart (prototype admin-finance.js `render`,
- * admin-finance.css): the amount / count switch (links that keep the page),
- * the reporting period, a legend with each status's total, and grouped bars
- * that show their exact values on hover or keyboard focus. The trend is
- * computed on the server from the whole matching set.
+ * A finance list's chart (the mockup's 充值交易统计 / 提现审核统计 card): the
+ * amount / count switch (links that keep the page), the total for the
+ * period, one bar per bucket (all statuses together; each bar's tooltip
+ * gives every status's share) and the note on what is counted. The trend is
+ * computed on the server from the whole matching set; the period sits above
+ * it (`ConsolePeriodControls`).
  */
 export function FinanceChart({
   kind,
   trend,
   metric,
   metricHrefs,
-  filter,
 }: {
   kind: FinanceKind;
   trend: FinanceTrend;
   metric: FinanceMetric;
   metricHrefs: Record<FinanceMetric, string>;
-  filter: PeriodFilter;
+  /** The chart's period: shown above it now, by `ConsolePeriodControls`. */
+  filter?: PeriodFilter;
 }) {
   const { t, locale } = useI18n();
   const f = t.consolePayouts.finance;
-  const [inspected, setInspected] = useState<number | null>(null);
   const count = metric === 'count';
   const field = count ? 'count' : 'cents';
   const n = (value: number) => formatNumber(value, locale);
@@ -106,8 +66,10 @@ export function FinanceChart({
     kind === 'purchases'
       ? t.consoleUsers.purchases.status[key as keyof typeof t.consoleUsers.purchases.status]
       : t.consolePayouts.payoutStatus[key as keyof typeof t.consolePayouts.payoutStatus];
-  const max = financeAxisMax(trend, metric);
-  const total = trend.keys.reduce((sum, key) => sum + trend.totals[key]![field], 0);
+  const sum = (values: Record<string, { cents: number; count: number }>) => trend.keys.reduce((all, key) => all + values[key]![field], 0);
+  const total = sum(trend.totals);
+  const heights = trend.bars.map((bar) => sum(bar.values));
+  const max = Math.max(0, ...heights);
   const grouping =
     trend.grouping === 'days' || trend.grouping === 'months' ? fill(f.grouping[trend.grouping], { n: trend.step }) : f.grouping[trend.grouping];
   const title = f.titles[kind];
@@ -119,75 +81,37 @@ export function FinanceChart({
     });
     return `${financeBarLabel(trend, bar)} · ${parts.join(' · ')}`;
   };
-  const inspection = inspected !== null && trend.bars[inspected] ? describe(inspected) : total ? f.inspect : f.empty[kind];
+  const legend = trend.keys.map((key) => `${label(key)} ${usd(trend.totals[key]!.cents)} · ${records(trend.totals[key]!.count)}`).join('　');
 
   return (
-    <section className="card admin-finance" aria-label={title}>
-      <div className="finance-heading">
-        <div>
-          <h2>{title}</h2>
-          <p>
-            {grouping} · {f.shared}
-          </p>
-        </div>
-        <nav className="finance-metric" aria-label={f.metricLabel}>
-          {FINANCE_METRICS.map((option) => (
-            <Link key={option} href={metricHrefs[option]} scroll={false} aria-current={metric === option ? 'true' : undefined}>
-              {f.metrics[option]}
-            </Link>
-          ))}
-        </nav>
-      </div>
-      <ConsolePeriodControls filter={filter} id="admin-finance-period" />
-      <div className="finance-legend">
-        {trend.keys.map((key) => (
-          <div key={key}>
-            <span className={`finance-key finance-${key}`} />
-            <span>{label(key)}</span>
-            <strong>{usd(trend.totals[key]!.cents)}</strong>
-            <small>{records(trend.totals[key]!.count)}</small>
-          </div>
-        ))}
-      </div>
-      <div className="finance-plot" aria-label={f.plotLabel}>
-        <div className="finance-y-axis">
-          <span>{value(max)}</span>
-          <span>{value(Math.round(max / 2))}</span>
-          <span>{value(0)}</span>
-        </div>
-        <div className="finance-bars" role="list" aria-label={`${title} · ${f.metrics[metric]}`}>
+    <Panel title={title}>
+      <ToggleChips
+        label={f.metricLabel}
+        items={FINANCE_METRICS.map((option) => ({ key: option, label: f.metrics[option], pressed: metric === option, href: metricHrefs[option] }))}
+      />
+      <p className="cn-money-total" title={legend}>
+        <b>{value(total)}</b> <span className="ui-fine">{f.metrics[metric]}</span>
+      </p>
+      {total ? (
+        <div className="ui-bars" role="list" aria-label={`${title} · ${f.metrics[metric]} ${value(total)} · ${grouping}`}>
           {trend.bars.map((bar, index) => {
             const description = describe(index);
             return (
-              <div
-                key={bar.start}
-                className={`finance-bucket ${inspected === index ? 'is-inspected' : ''}`}
-                role="listitem"
-                tabIndex={0}
-                aria-label={description}
-                title={description}
-                onPointerEnter={() => setInspected(index)}
-                onFocus={() => setInspected(index)}
-              >
-                <div className="finance-column-group">
-                  {trend.keys.map((key) => (
-                    <i key={key} className={`finance-column finance-${key}`} style={{ '--bar-height': `${(bar.values[key]![field] / max) * 100}%` } as CSSProperties} />
-                  ))}
-                </div>
-                <span className="finance-axis-label">{financeAxisLabel(trend, index)}</span>
+              <div key={bar.start} role="listitem" tabIndex={0} className="cn-money-bar" aria-label={description} title={description}>
+                <i style={{ height: `${max ? (heights[index]! / max) * 100 : 0}%` }} />
+                <small>{financeAxisLabel(trend, index) || '\u00a0'}</small>
               </div>
             );
           })}
         </div>
-      </div>
-      <p className="finance-inspection" aria-live="polite">
-        {inspection}
-      </p>
-      <p className="finance-note">
+      ) : (
+        <p className="ui-fine">{f.empty[kind]}</p>
+      )}
+      <p className="ui-fine">
         {f.notes[kind]}
         {trend.missingTime > 0 && ` ${fill(f.missing, { n: n(trend.missingTime) })}`}
       </p>
-    </section>
+    </Panel>
   );
 }
 
@@ -236,11 +160,10 @@ function CalendarGlyph() {
 }
 
 /**
- * The reporting period in the prototype's console markup
- * (statistics-period.js `render`, statistics-calendar.js `paint`,
- * dot-statistics.css): all time / day / week / month / custom as links, and
- * for the others the date trigger with its calendar popover. Links keep the
- * current pathname and query, so the list's filters survive.
+ * A list's reporting period (the mockup's rs-per): 全部时间 / 天 / 周 / 月 /
+ * 自定义 as chips (links that keep the current pathname and query, so the
+ * list's filters survive), then for the others the date trigger with its
+ * calendar, and the time zone note.
  */
 export function ConsolePeriodControls({ filter, id }: { filter: PeriodFilter; id: string }) {
   const { t } = useI18n();
@@ -266,36 +189,34 @@ export function ConsolePeriodControls({ filter, id }: { filter: PeriodFilter; id
   };
   const stepper = filter.period === 'day' || filter.period === 'week' || filter.period === 'month' ? filter.period : null;
   return (
-    <section className="statistics-period" aria-label={p.label}>
-      <div className="statistics-period-top">
-        <nav className="statistics-period-tabs" aria-label={p.tabsLabel}>
-          {PERIODS.map((period) => (
-            <Link key={period} href={tabHref(period)} scroll={false} aria-current={filter.period === period ? 'true' : undefined}>
-              {p.names[period]}
-            </Link>
-          ))}
-        </nav>
-        {active && (
-          <form id={id} className="statistics-period-form" onSubmit={(event) => event.preventDefault()}>
-            <input type="hidden" name="period" value={filter.period} />
-            {filter.period === 'custom' ? (
-              <>
-                <input type="hidden" name="start" value={filter.start} />
-                <input type="hidden" name="end" value={filter.end} />
-              </>
-            ) : (
-              <input type="hidden" name="selection" value={selectionOf(filter.period, filter.date)} />
-            )}
-            <DateControl filter={filter} today={today} hrefWith={hrefWith} />
-            {stepper && (
-              <Link className="text-link" href={hrefWith({ period: stepper, date: today })} scroll={false}>
-                {p.quick[stepper]}
-              </Link>
-            )}
-          </form>
-        )}
+    <section className="ui-chipbar" aria-label={p.label}>
+      <div role="group" aria-label={p.tabsLabel}>
+        {PERIODS.map((period) => (
+          <Link key={period} className="ui-chip" href={tabHref(period)} scroll={false} aria-current={filter.period === period ? 'page' : undefined}>
+            {p.names[period]}
+          </Link>
+        ))}
       </div>
-      <p className="statistics-timezone">{p.timezone}</p>
+      {active && (
+        <form id={id} className="cn-money-period" onSubmit={(event) => event.preventDefault()}>
+          <input type="hidden" name="period" value={filter.period} />
+          {filter.period === 'custom' ? (
+            <>
+              <input type="hidden" name="start" value={filter.start} />
+              <input type="hidden" name="end" value={filter.end} />
+            </>
+          ) : (
+            <input type="hidden" name="selection" value={selectionOf(filter.period, filter.date)} />
+          )}
+          <DateControl filter={filter} today={today} hrefWith={hrefWith} />
+          {stepper && (
+            <Link className={textActionClass()} href={hrefWith({ period: stepper, date: today })} scroll={false}>
+              {p.quick[stepper]}
+            </Link>
+          )}
+        </form>
+      )}
+      <span className="ui-fine">{p.timezone}</span>
     </section>
   );
 }
@@ -409,7 +330,7 @@ function DateControl({ filter, today, hrefWith }: { filter: PeriodFilter; today:
   const browse = (target: string, backwards: boolean, disabled = false) => (
     <button
       type="button"
-      className={`statistics-calendar-nav ${backwards ? 'is-previous' : ''}`}
+      className={`cn-money-calnav${backwards ? ' is-prev' : ''}`}
       onClick={() => setCursor(target)}
       disabled={disabled}
       aria-label={period === 'month' ? (backwards ? c.previousYear : c.nextYear) : backwards ? c.previousMonth : c.nextMonth}
@@ -419,18 +340,18 @@ function DateControl({ filter, today, hrefWith }: { filter: PeriodFilter; today:
   );
 
   return (
-    <div ref={root} className="statistics-date-control" data-period={period} data-date={custom ? filter.start : filter.date} onKeyDown={onKeyDown}>
+    <div ref={root} className="cn-money-date" data-period={period} data-date={custom ? filter.start : filter.date} onKeyDown={onKeyDown}>
       <span>{label}</span>
-      <button ref={trigger} type="button" className="statistics-date-trigger" onClick={toggle} aria-label={`${label}：${value}`} aria-haspopup="dialog" aria-expanded={open}>
+      <button ref={trigger} type="button" className="cn-money-trigger" onClick={toggle} aria-label={`${label}：${value}`} aria-haspopup="dialog" aria-expanded={open}>
         <span>{value}</span>
         <CalendarGlyph />
       </button>
-      <div className="statistics-calendar" role="dialog" aria-label={label} hidden={!open}>
+      <div className="cn-money-cal" role="dialog" aria-label={label} hidden={!open}>
         {open && (
           <>
             {custom && (
               <>
-                <div className="statistics-range-presets" role="group" aria-label={c.presets}>
+                <div className="cn-money-presets" role="group" aria-label={c.presets}>
                   {RECENT_RANGES.map((days) => {
                     const recent = recentRange(days)!;
                     return (
@@ -440,7 +361,7 @@ function DateControl({ filter, today, hrefWith }: { filter: PeriodFilter; today:
                     );
                   })}
                 </div>
-                <div className="statistics-range-fields">
+                <div className="cn-money-fields">
                   {(['start', 'end'] as const).map((bound) => (
                     <button key={bound} type="button" aria-pressed={range.phase === bound} onClick={() => setRange((current) => ({ ...current, phase: bound }))}>
                       <small>{bound === 'start' ? c.start : c.end}</small>
@@ -450,7 +371,7 @@ function DateControl({ filter, today, hrefWith }: { filter: PeriodFilter; today:
                 </div>
               </>
             )}
-            <div className="statistics-calendar-head">
+            <div className="cn-money-calhead">
               {browse(previousCursor, true)}
               <div>
                 <select aria-label={c.year} value={year} onChange={(event) => setCursor(`${event.target.value}-${String(month).padStart(2, '0')}-01`)}>
@@ -473,7 +394,7 @@ function DateControl({ filter, today, hrefWith }: { filter: PeriodFilter; today:
               {browse(nextCursor, false, nextDisabled)}
             </div>
             {period === 'month' ? (
-              <div className="statistics-month-grid">
+              <div className="cn-money-months">
                 {Array.from({ length: 12 }, (_, index) => {
                   const day = `${year}-${String(index + 1).padStart(2, '0')}-01`;
                   return (
@@ -485,19 +406,19 @@ function DateControl({ filter, today, hrefWith }: { filter: PeriodFilter; today:
               </div>
             ) : (
               <>
-                <div className={`statistics-calendar-weekdays ${period === 'week' ? 'with-weeks' : ''}`}>
+                <div className={`cn-money-wd${period === 'week' ? ' is-weeks' : ''}`}>
                   {period === 'week' && <span>{c.week}</span>}
                   {c.weekdays.split(',').map((day) => (
                     <span key={day}>{day}</span>
                   ))}
                 </div>
                 {period === 'week' ? (
-                  <div className="statistics-week-grid">
+                  <div className="cn-money-weeks">
                     {weeks.map((days) => (
                       <button key={days[0]} {...cell(days[0]!, `${reportingWeek(days[0]!)} · ${days[0]} — ${days[6]}`)}>
                         <small>{Number(reportingWeek(days[0]!).slice(6))}</small>
                         {days.map((day) => (
-                          <span key={day} className={outside(day) ? 'outside-month' : ''}>
+                          <span key={day} className={outside(day) ? 'is-out' : undefined}>
                             {Number(day.slice(8))}
                           </span>
                         ))}
@@ -505,12 +426,12 @@ function DateControl({ filter, today, hrefWith }: { filter: PeriodFilter; today:
                     ))}
                   </div>
                 ) : (
-                  <div className="statistics-day-grid">
+                  <div className="cn-money-days">
                     {weeks.flat().map((day) => (
                       <button
                         key={day}
                         {...cell(day, day)}
-                        className={outside(day) ? 'outside-month' : ''}
+                        className={outside(day) ? 'is-out' : undefined}
                         data-in-range={inRange(day) ? 'true' : undefined}
                         aria-current={day === today ? 'date' : undefined}
                       >
@@ -521,11 +442,11 @@ function DateControl({ filter, today, hrefWith }: { filter: PeriodFilter; today:
                 )}
               </>
             )}
-            <p className="statistics-calendar-hint" aria-live="polite">
+            <p className="ui-fine" aria-live="polite">
               {hint}
             </p>
             {error && (
-              <p className="form-error" role="alert">
+              <p className="cn-money-err" role="alert">
                 {error}
               </p>
             )}

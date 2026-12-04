@@ -3,10 +3,13 @@
 import { useState } from 'react';
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
-import { fill, formatDateTime, formatNumber } from '@/i18n/format';
+import { fill, formatNumber } from '@/i18n/format';
 import { CI } from '@/components/admin/console-icon';
 import { ConfirmModal, Modal } from '@/components/admin/console-modal';
-import { Clip, PageHead, Person, RecordSection, RecordsTable, SummaryCards, Tag } from '@/components/admin/list-kit';
+import { Clip, PageHead, Person, RecordsTable, SummaryCards, Tag } from '@/components/admin/list-kit';
+import { CopyLine, shortDay } from '@/components/admin/govern-kit';
+import { Badge, Button, Field, IconButton, Input, Note } from '@/components/ui/kit/parts';
+import { Fine, Panel, TextAction } from '@/components/ui/kit/records';
 import { useToast } from '@/components/ui/toast';
 import type { AdministratorRow } from '@/lib/services/admin-administrators';
 
@@ -26,13 +29,14 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 /**
- * The console's administrators page (2.5, prototype `manage-admins`): every
+ * The console's administrators page (the mockup's admins): every
  * administrator with role, status and who added them; disable another one
- * (never yourself or the owner); copy a fresh enrolment link for a pending
- * invitee, which voids the previous one; add one, which answers a one-time
- * enrolment link to hand over -- nothing is emailed. Only the owner sees
- * these actions (the server refuses anyone else). The server renders the
- * first list; every change reloads it from `/api/admin/administrators`.
+ * (never yourself or the owner), after a confirmation; copy a fresh
+ * enrolment link for a pending invitee, which voids the previous one; add
+ * one under the list, which answers a one-time enrolment link to hand over
+ * -- nothing is emailed. Only the owner sees these actions and the add form
+ * (the server refuses anyone else). The server renders the first list;
+ * every change reloads it from `/api/admin/administrators`.
  */
 export function AdministratorsBoard({ initial, self, owner }: { initial: AdministratorItem[]; self: string; owner: boolean }) {
   const { t, locale } = useI18n();
@@ -41,7 +45,6 @@ export function AdministratorsBoard({ initial, self, owner }: { initial: Adminis
   const [items, setItems] = useState(initial);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
-  const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState('');
   const [disabling, setDisabling] = useState<AdministratorItem | null>(null);
   const [created, setCreated] = useState<{ email: string; link: string } | null>(null);
@@ -97,38 +100,41 @@ export function AdministratorsBoard({ initial, self, owner }: { initial: Adminis
     setBusy('');
     if (!result?.ok || !result.data.link) return setAddError(message(result?.data.error));
     formElement.reset();
-    setAdding(false);
     showLink(email, result.data.link);
     void load();
   };
 
+  const alert = (text: string) => (
+    <Note tone="err" role="alert" avatar={<CI name="alert" />}>
+      {text}
+    </Note>
+  );
+
   const rows = items.map((item) => [
-    <Person
-      key="person"
-      name={item.id === self ? `${item.name} (${t.console.administrators.you})` : item.name}
-      email={item.email}
-    />,
-    <span key="role" className="tag">
-      {a.roles[item.role]}
-    </span>,
+    <Person key="person" name={item.name} email={item.id === self ? `${item.email} · ${t.console.administrators.you}` : item.email} />,
+    item.role === 'owner' ? (
+      <Badge key="role" tone="info">
+        {a.roles.owner}
+      </Badge>
+    ) : (
+      a.roles[item.role]
+    ),
     <Tag key="status" tone={STATUS_TONES[item.status]}>
       {a.status[item.status]}
     </Tag>,
-    <span key="created" className="mono">
-      {formatDateTime(item.createdAt, locale)}
+    <span key="created" title={item.createdAt}>
+      {shortDay(item.createdAt, locale)}
     </span>,
     <Clip key="by" value={item.createdBy} />,
-    <div key="actions" className="flex">
+    <span key="actions">
       {owner && item.status === 'invited' && (
-        <button type="button" className="btn ghost sm" onClick={() => void copyLink(item)} disabled={busy === item.id}>
+        <TextAction onClick={() => void copyLink(item)} disabled={busy === item.id}>
           <CI name="copy" />
           {a.copyLink}
-        </button>
+        </TextAction>
       )}
       {owner && item.status !== 'disabled' && item.role !== 'owner' && item.id !== self && (
-        <button
-          type="button"
-          className="btn ghost sm"
+        <TextAction
           onClick={() => {
             setError('');
             setDisabling(item);
@@ -136,37 +142,15 @@ export function AdministratorsBoard({ initial, self, owner }: { initial: Adminis
           disabled={busy === item.id}
         >
           {a.disable}
-        </button>
+        </TextAction>
       )}
-    </div>,
+    </span>,
   ]);
 
   return (
     <>
-      <PageHead
-        title={a.title}
-        lede={a.lede}
-        actions={
-          owner && (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setAddError('');
-                setAdding(true);
-              }}
-            >
-              <CI name="plus" />
-              {a.add}
-            </button>
-          )
-        }
-      />
-      {error && (
-        <div className="form-error" role="alert">
-          {error}
-        </div>
-      )}
+      <PageHead title={a.title} lede={a.lede} />
+      {error && alert(error)}
       <SummaryCards
         label={a.title}
         items={[
@@ -174,80 +158,72 @@ export function AdministratorsBoard({ initial, self, owner }: { initial: Adminis
           ...STATUSES.map((status) => ({ label: a.status[status], value: formatNumber(items.filter((item) => item.status === status).length, locale) })),
         ]}
       />
-      <RecordSection className="administrators-records">
-        <RecordsTable
-          label={a.tableLabel}
-          empty={a.empty}
-          head={[a.columns.administrator, a.columns.role, a.columns.status, a.columns.createdAt, a.columns.createdBy, a.columns.actions]}
-          rows={rows}
-        />
-      </RecordSection>
-      <Modal
-        open={adding}
-        onClose={() => busy !== 'add' && setAdding(false)}
-        title={a.add}
-        subtitle={a.subtitle}
-        footer={
-          <>
-            <button type="button" className="btn secondary" onClick={() => setAdding(false)} disabled={busy === 'add'}>
-              {t.common.actions.cancel}
-            </button>
-            <button type="submit" form="add-admin-form" className="btn" disabled={busy === 'add'}>
-              {a.submit}
-            </button>
-          </>
-        }
-      >
-        <form
-          id="add-admin-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void add(event.currentTarget);
-          }}
-        >
-          {addError && (
-            <div className="form-error" role="alert">
-              {addError}
+      <RecordsTable
+        t={t}
+        actions
+        label={a.tableLabel}
+        empty={a.empty}
+        widths={[1.6, 0.8, 0.6, 0.7, 0.6, 1.2]}
+        head={[a.columns.administrator, a.columns.role, a.columns.status, a.columns.createdAt, a.columns.createdBy, a.columns.actions]}
+        rows={rows}
+      />
+      {owner && (
+        <Panel title={a.add}>
+          <form
+            id="add-admin-form"
+            className="cn-stack"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void add(event.currentTarget);
+            }}
+          >
+            <div className="cn-govern-add">
+              <Field id="new-admin-name" label={a.name}>
+                <Input id="new-admin-name" name="name" required maxLength={40} autoComplete="off" />
+              </Field>
+              <Field id="new-admin-email" label={a.email}>
+                <Input id="new-admin-email" name="email" type="email" required maxLength={254} autoComplete="off" />
+              </Field>
             </div>
-          )}
-          <div className="field">
-            <label htmlFor="new-admin-name">{a.name}</label>
-            <input id="new-admin-name" name="name" required maxLength={40} autoComplete="off" />
-          </div>
-          <div className="field">
-            <label htmlFor="new-admin-email">{a.email}</label>
-            <input id="new-admin-email" name="email" type="email" required maxLength={254} placeholder="colleague@example.com" autoComplete="off" />
-          </div>
-          <div className="demo-label">{t.console.administrators.inviteNote}</div>
-        </form>
-      </Modal>
+            <div className="cn-govern-add-acts">
+              {addError && alert(addError)}
+              <Button type="submit" look="primary" small icon="plus" busy={busy === 'add'}>
+                {a.submit}
+              </Button>
+            </div>
+            <Fine>{t.console.administrators.inviteNote}</Fine>
+          </form>
+        </Panel>
+      )}
       <Modal
         open={Boolean(created)}
         onClose={() => setCreated(null)}
         title={a.linkTitle}
+        icon="link"
         footer={
-          <button type="button" className="btn" onClick={() => setCreated(null)}>
-            {a.done}
-          </button>
+          <>
+            <Button onClick={() => setCreated(null)}>{t.common.actions.cancel}</Button>
+            <Button look="primary" onClick={() => setCreated(null)}>
+              {a.done}
+            </Button>
+          </>
         }
       >
         {created && (
-          <div>
-            <p className="form-hint">{fill(a.linkNote, { email: created.email })}</p>
-            <code className="code-block mt16" style={{ display: 'block', userSelect: 'all' }}>
-              {created.link}
-            </code>
-            <button
-              type="button"
-              className="btn secondary sm mt16"
-              onClick={async () => {
-                if (await copyText(created.link)) setCopied(true);
-              }}
-            >
-              <CI name={copied ? 'check' : 'copy'} />
-              {copied ? a.copied : a.copy}
-            </button>
-          </div>
+          <>
+            <p>{fill(a.linkNote, { email: created.email })}</p>
+            <CopyLine value={created.link}>
+              <IconButton
+                flat
+                className="cn-govern-copy-btn"
+                icon={copied ? 'check' : 'copy'}
+                label={copied ? a.copied : a.copy}
+                onClick={async () => {
+                  if (await copyText(created.link)) setCopied(true);
+                }}
+              />
+            </CopyLine>
+          </>
         )}
       </Modal>
       <ConfirmModal
