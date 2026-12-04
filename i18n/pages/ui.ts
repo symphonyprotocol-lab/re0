@@ -28,6 +28,8 @@ export const zh = {
   footer: { label: '页脚', privacy: '隐私', terms: '条款' },
   quoteFailed: '没能载入引用的内容。你可以重试，也可以直接发布，发布时会再检查。',
   pages: '翻页',
+  previous: '上一页',
+  next: '下一页',
   pageOf: '{page} / {pages}',
 };
 
@@ -58,5 +60,7 @@ export const en: Shape<typeof zh> = {
   footer: { label: 'Footer', privacy: 'Privacy', terms: 'Terms' },
   quoteFailed: 'What you are quoting could not be loaded. Try again, or post anyway: it is checked when you post.',
   pages: 'Pages',
+  previous: 'Previous',
+  next: 'Next',
   pageOf: '{page} / {pages}',
 };

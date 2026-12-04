@@ -10,11 +10,11 @@ import './account.css';
  * Nothing here has state, so server and client components both use it.
  */
 
-/** A page: its heading, then what it holds. `narrow` is v45's 820px column, `list` its 900px one. */
+/** A page: its heading, then what it holds. `narrow` is v45's 820px column, `list` its 900px one, `wide` v47's 1120px grid (收藏). */
 export function AccountPage({ title, lede, width, back, aside, children }: {
   title: ReactNode;
   lede?: ReactNode;
-  width?: 'narrow' | 'list';
+  width?: 'narrow' | 'list' | 'wide';
   back?: { href: string; label: string };
   /** Beside the heading. */
   aside?: ReactNode;

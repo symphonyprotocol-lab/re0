@@ -44,6 +44,23 @@ a.pquote:hover .pquote-q { text-decoration: underline; text-underline-offset: 3p
 .pquote-a { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
 .pquote-a b { display: block; font-size: 12px; font-weight: 900; }
 
+/* On its author's own list (post-mine.tsx, v47 mpCard). */
+.pcard-me .post-person { background: linear-gradient(135deg, var(--color-re-c1), var(--color-re-c2)); color: #fff; }
+.pcard-x { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pcard-x-img { display: block; flex: none; width: 84px; height: 64px; overflow: hidden; border-radius: var(--radius-re-icon); background: var(--color-re-bg); }
+.pcard-x-img img { width: 100%; height: 100%; object-fit: cover; }
+.pcard-x-n, .pcard-fine { color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
+.pcard-ai-q { display: grid; gap: 2px; padding: 9px 12px; border-left: 3px solid var(--color-re-c2); border-radius: 14px; background: var(--color-re-bg); font-size: 13.5px; font-weight: 700; overflow-wrap: anywhere; }
+.pcard-ai-q small { color: var(--color-re-muted); font-size: 11.5px; font-weight: 800; }
+.pcard-st { display: flex; align-items: flex-start; gap: 8px; padding: 9px 12px; border-radius: 14px; background: var(--color-re-bg); color: var(--color-re-muted); font-size: 13px; font-weight: 700; }
+.pcard-st > svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
+.pcard-st > span { min-width: 0; overflow-wrap: anywhere; }
+.pcard-st a { font-weight: 900; text-decoration: underline; }
+.pcard-st.is-warn { background: var(--color-re-warn-bg); color: var(--color-re-warn-text); }
+.pcard-st.is-err { background: var(--color-re-err-bg); color: var(--color-re-err-text); }
+.pcard.is-mine .pcard-foot { gap: 6px; padding-top: 4px; }
+.pcard-more { font-size: 13px; }
+
 /* Lists that load as they scroll (post-list.tsx). */
 .post-list { display: grid; gap: 12px; }
 .post-list > * { min-width: 0; }

@@ -56,3 +56,22 @@ export function AccountError({ error, reset }: { error: Error & { digest?: strin
     </main>
   );
 }
+
+/** A part of a page could not be loaded, in its place: 重试 asks the server again. v47's 加载失败 card. */
+export function RetryCard() {
+  const { t } = useI18n();
+  const router = useRouter();
+  return (
+    <StateCard
+      error
+      icon="alert"
+      title={t.account.failed.title}
+      body={t.account.failed.body}
+      actions={
+        <Button look="primary" small icon="refresh" onClick={() => startTransition(() => router.refresh())}>
+          {t.common.actions.retry}
+        </Button>
+      }
+    />
+  );
+}
