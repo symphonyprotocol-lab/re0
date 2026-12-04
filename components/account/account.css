@@ -315,3 +315,10 @@
 .ui-card.acct-card.is-act > .acct-row,
 .ui-card.acct-card.is-act .acct-rows > .acct-row { border-top: 1px solid var(--color-re-line); }
 .ui-card.acct-card.is-act .acct-row-text > p { font-size: 13px; }
+
+/* 通知 (v47 .nbar / .nrow): the filter chips at the design's size, and an administrator's words in a quiet box after 说明. */
+.acct-notice-bar .acct-chips .ui-chip { padding: 7px 14px; }
+.acct-notice-note { padding: 5px 10px; border-radius: 10px; background: var(--color-re-bg); color: #3d4058; font-size: 12.5px; font-weight: 600; }
+.acct-notice-note b { margin-right: 4px; color: var(--color-re-muted); }
+.acct-notice-meta > time { font-size: 12px; font-weight: 700; }
+.acct-notice-meta > .ui-link { font-size: 12.5px; }

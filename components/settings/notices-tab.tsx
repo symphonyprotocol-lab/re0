@@ -7,7 +7,7 @@ import { api } from '@/lib/client/upload';
 import { formatCentsUsd, formatCreditsUsd } from '@/lib/domain/payouts';
 import type { Messages } from '@/i18n';
 import { useI18n } from '@/i18n/client';
-import { fill, formatDateTime, formatNumber } from '@/i18n/format';
+import { fill, formatDateTime, formatNumber, formatRelative } from '@/i18n/format';
 import type { Locale } from '@/i18n/locale';
 import { groupOf, NOTICE_GROUPS, noticesHref, type NoticeGroup } from '@/lib/domain/notice-groups';
 import { Icon, type IconName } from '@/components/ui/icons';
@@ -32,7 +32,7 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClose
   const l = t.notices.lines;
   const o = t.notices.open;
   const p = notice.params;
-  const reason = notice.text ? fill(t.notices.reason, { text: notice.text }) : null;
+  const reason = notice.text || null;
   const reeId = typeof p.reeId === 'string' ? p.reeId : notice.refId;
   switch (notice.kind) {
     case 'takedown':
@@ -62,7 +62,7 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClose
         icon: 'shield',
         href: '/settings?tab=role',
         action: o.role,
-        reason: notice.text ? fill(approved ? t.notices.note : t.notices.reason, { text: notice.text }) : null,
+        reason: notice.text || null,
       };
     }
     case 'role':
@@ -88,7 +88,7 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClose
               : p.status === 'failed'
                 ? fill(k.failed, { usd })
                 : l.payout;
-      return { line, icon: 'sparkle', href: '/settings?tab=balance#payouts', action: o.billing, reason };
+      return { line, icon: 'wallet', href: '/settings?tab=balance#payouts', action: o.billing, reason };
     }
     case 'post_answered':
       /* v5: Rees answered one of the reader's public posts. */
@@ -101,7 +101,7 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClose
       };
     case 'post_quoted':
       /* Someone quoted one of the reader's public posts in a post of their own ("引用提问"). */
-      return { line: Number(p.count) > 1 ? fill(l.postQuotedMany, { question: String(p.question ?? ''), n: formatNumber(Number(p.count), locale) }) : fill(l.postQuoted, { question: String(p.question ?? '') }), icon: 'link', href: notice.refId ? `/p/${notice.refId}` : null, action: o.post, reason: null };
+      return { line: Number(p.count) > 1 ? fill(l.postQuotedMany, { question: String(p.question ?? ''), n: formatNumber(Number(p.count), locale) }) : fill(l.postQuoted, { question: String(p.question ?? '') }), icon: 'chat', href: notice.refId ? `/p/${notice.refId}` : null, action: o.post, reason: null };
     case 'post_paid_requests':
       /* Paid Rees wait for the reader to agree before answering their post (2026-11-19), or their follow-up (追问, `followup` set). */
       return {
@@ -163,7 +163,7 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClose
  * `identityClosed`: the reader would have to submit identity details but
  * submissions are closed, so those notices do not ask them to.
  */
-export function NoticesTab({ items, total, page, size, unread, group = 'all', identityClosed = false }: { items: NoticeItem[]; total: number; page: number; size: number; unread: number; group?: NoticeGroup; identityClosed?: boolean }) {
+export function NoticesTab({ items, total, page, size, unread, group = 'all', identityClosed = false, now }: { items: NoticeItem[]; total: number; page: number; size: number; unread: number; group?: NoticeGroup; identityClosed?: boolean; now: number }) {
   const { t, locale } = useI18n();
   const nt = t.notices;
   const words = t.account.notices;
@@ -209,7 +209,6 @@ export function NoticesTab({ items, total, page, size, unread, group = 'all', id
           ))}
         </nav>
         <Button
-          look="white"
           small
           icon="check"
           busy={busy}
@@ -224,7 +223,7 @@ export function NoticesTab({ items, total, page, size, unread, group = 'all', id
       </div>
       {items.length === 0 ? (
         group === 'all' ? (
-          <StateCard icon="bell" title={nt.empty} body={nt.emptyBody} actions={<Link href="/explore" className={buttonClass('secondary')}>{words.explore}</Link>} />
+          <StateCard icon="bell" title={nt.empty} body={nt.emptyBody} />
         ) : (
           <StateCard icon="bell" title={words.emptyGroup} body={words.emptyGroupBody} actions={<Link href={noticesHref('all')} className={buttonClass('secondary')}>{words.showAll}</Link>} />
         )
@@ -243,19 +242,23 @@ export function NoticesTab({ items, total, page, size, unread, group = 'all', id
                     {isNew && <span className="ui-sr">{nt.unread} </span>}
                     {notice.line}
                   </p>
-                  {notice.reason && <p className="acct-quote acct-pre">{notice.reason}</p>}
+                  {notice.reason && (
+                    <p className="acct-notice-note acct-pre">
+                      <b>{nt.noteLabel}</b> {notice.reason}
+                    </p>
+                  )}
                   <div className="acct-notice-meta">
-                    <time dateTime={item.createdAt}>{formatDateTime(item.createdAt, locale)}</time>
+                    <time dateTime={item.createdAt} title={formatDateTime(item.createdAt, locale)}>
+                      {formatRelative(item.createdAt, now, locale, t.discover.public.qa.justNow)}
+                    </time>
                     {notice.href && notice.action && (
                       <Link href={notice.href} className="ui-link">
                         {notice.action}
-                        <Icon name="arrow" className="" />
                       </Link>
                     )}
                     {notice.more && (
                       <Link href={notice.more.href} className="ui-link">
                         {notice.more.action}
-                        <Icon name="arrow" className="" />
                       </Link>
                     )}
                   </div>

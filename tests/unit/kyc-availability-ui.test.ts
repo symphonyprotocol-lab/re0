@@ -133,7 +133,7 @@ describe('identity notices', () => {
       const n = messages(locale).payouts.notices;
       for (const decision of ['rejected', 'reset'] as const) {
         const item = { id: decision, kind: 'kyc', text: '', params: { decision }, refId: null, readAt: null, createdAt: '2026-11-24T08:00:00.000Z' };
-        const html = (identityClosed: boolean) => render(locale, createElement(NoticesTab, { items: [item], total: 1, page: 1, size: 20, unread: 0, identityClosed }));
+        const html = (identityClosed: boolean) => render(locale, createElement(NoticesTab, { items: [item], total: 1, page: 1, size: 20, unread: 0, identityClosed, now: Date.parse('2026-11-25T00:00:00.000Z') }));
         expect(html(true)).toContain(decision === 'reset' ? n.resetClosed : n.rejectedClosed);
         expect(html(true)).not.toContain(n[decision]);
         expect(html(false)).toContain(n[decision]);
