@@ -1,995 +1,466 @@
 /*
- * The share page `/s/[slug]` as the Ree's landing page (design A,
- * 2026-11-25). Flat grounds, no gradients or resting shadows: sections part
- * by a change of ground or by space. Instrument Sans (app/s/[slug]/layout.tsx)
- * at 400 and 500, Chinese on the site's own fallbacks.
- *
- * Each Ree's own color (components/ui/ree-avatar.tsx, the six defaults)
- * tints the page: `--tone` for ink and marks, `--tone-tint` for the hero's
- * exchange and the source tiles, `--tone-line` for edges. The rest is the
- * site's palette.
+ * The share page, `/s/[slug]` (share-frame.tsx, app/s/[slug]): the mock-up's
+ * `.pg-share`. A slim top with the logo, the language and 向它提问; one
+ * 1072px column of cards; 由 re0 提供 under it. Inside a `.ui` root.
  */
-.share-page {
-  --share-font: var(--font-instrument), 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', var(--font-sans);
-  --share-ink2: #2f3756;
-  --share-surface: #f3f6fb;
-  --share-rule: #dde3ee;
-  --share-dark: #091135;
-  --share-dark-muted: #a5abc0;
-  font-family: var(--share-font);
-  background: #ffffff;
-}
-.share-landing {
-  --tone: #0867c4;
-  --tone-tint: #edf4ff;
-  --tone-line: #d6e6fb;
-}
-.share-landing.tone-lilac {
-  --tone: #7255bd;
-  --tone-tint: #f3effc;
-  --tone-line: #e3dbf6;
-}
-.share-landing.tone-sand {
-  --tone: #85672f;
-  --tone-tint: #f8f3ea;
-  --tone-line: #ebe1cf;
-}
-.share-landing.tone-sage {
-  --tone: #2f7563;
-  --tone-tint: #ebf5f1;
-  --tone-line: #d3e8df;
-}
-.share-landing.tone-rose {
-  --tone: #a2545b;
-  --tone-tint: #fbf1f1;
-  --tone-line: #f0dcdd;
-}
-.share-landing.tone-slate {
-  --tone: #4c6389;
-  --tone-tint: #eef1f7;
-  --tone-line: #dbe2ee;
-}
 
-/* One content width, equal edges: 48px gutters, 20px on a phone. */
-.share-wrap {
-  width: 100%;
-  max-width: 1248px;
-  margin: 0 auto;
-  padding: 0 20px;
-}
-@media (min-width: 640px) {
-  .share-wrap {
-    padding: 0 48px;
-  }
-}
-
-.share-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.share-top {
+.shp-page {
+  position: relative;
+  isolation: isolate;
   display: flex;
-  align-items: center;
-  height: 64px;
-}
-@media (min-width: 640px) {
-  .share-top {
-    height: 76px;
-  }
-}
-
-/* Buttons: one solid style, 48px (44px in the bar), a verb and its object. */
-.share-btn {
-  display: inline-flex;
-  min-height: 48px;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border-radius: 12px;
-  background: var(--tone, #0867c4);
-  padding: 0 22px;
-  color: #ffffff;
-  font-size: 16px;
-  font-weight: 500;
-  line-height: 1.3;
-  text-align: center;
-  transition: transform 0.15s, filter 0.15s;
-}
-.share-btn:hover {
-  transform: translateY(-1px);
-  filter: brightness(0.94);
-}
-.share-btn:active {
-  transform: translateY(0) scale(0.98);
-}
-.share-btn svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
-.share-btn-sm {
-  min-height: 44px;
-  padding: 0 18px;
-  font-size: 15px;
-}
-.share-btn-light {
-  background: #ffffff;
-  color: var(--share-dark);
-}
-.share-link {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  gap: 6px;
-  color: var(--tone, #0867c4);
-  font-size: 16px;
-  font-weight: 500;
-}
-.share-link svg {
-  width: 16px;
-  height: 16px;
-  transition: transform 0.15s;
-}
-.share-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.share-link:hover svg {
-  transform: translateX(3px);
-}
-
-/* The first screen: who it is on the left, one real exchange on the right. */
-.share-hero {
-  padding: 16px 0 64px;
-}
-.share-hero-grid {
-  display: grid;
-  gap: 40px;
-}
-@media (min-width: 1024px) {
-  .share-hero {
-    display: flex;
-    min-height: calc(100svh - 76px);
-    padding: 40px 0 56px;
-  }
-  .share-hero-grid {
-    align-items: stretch;
-  }
-  .share-hero.has-side .share-hero-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 72px;
-  }
-}
-.share-hero-main {
-  display: flex;
-  min-width: 0;
   flex-direction: column;
+  min-height: 100dvh;
+  background: var(--color-re-bg);
+  color: var(--color-re-ink);
 }
-.share-notice {
+/* Soft colours at the top, as on the site's own pages. */
+.shp-page::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 420px;
+  background:
+    radial-gradient(30% 70% at 10% 0%, var(--color-re-blob-1), transparent 70%),
+    radial-gradient(28% 70% at 90% 0%, var(--color-re-blob-3), transparent 70%),
+    radial-gradient(30% 60% at 55% 0%, var(--color-re-blob-2), transparent 70%);
+  opacity: 0.8;
+  pointer-events: none;
+  content: '';
+}
+.shp-top {
   display: flex;
   align-items: center;
   gap: 10px;
-  color: var(--color-muted);
-  font-size: 15px;
+  padding: 12px max(16px, calc((100% - 1040px) / 2));
 }
-.share-avatar {
-  margin-top: 32px;
-}
-@media (min-width: 640px) {
-  .share-avatar {
-    width: 72px !important;
-    height: 72px !important;
-    border-radius: 20px !important;
-    margin-top: 40px;
-  }
-}
-.share-name {
-  margin-top: 20px;
-  font-size: 40px;
-  font-weight: 500;
-  line-height: 1.02;
-  letter-spacing: -0.03em;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-}
-@media (min-width: 640px) {
-  .share-name {
-    margin-top: 24px;
-    font-size: 72px;
-    letter-spacing: -0.036em;
-  }
-}
-.share-byline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  margin-top: 16px;
-  color: var(--color-muted);
-  font-size: 15px;
-}
-.share-lede {
-  max-width: 34em;
-  margin-top: 24px;
-  color: var(--share-ink2);
-  font-size: 17px;
-  line-height: 1.55;
-  overflow-wrap: anywhere;
-}
-@media (min-width: 640px) {
-  .share-lede {
-    font-size: 20px;
-    line-height: 1.5;
-  }
-}
-.share-tags {
-  display: flex;
-  flex-wrap: wrap;
-  margin-top: 14px;
-  color: var(--color-muted);
-  font-size: 14px;
-}
-.share-tags li + li::before {
-  content: '·';
-  margin: 0 8px;
-}
-.share-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  margin-top: 32px;
-}
-.share-actions .share-link {
-  justify-content: center;
-  white-space: nowrap;
-}
-@media (min-width: 640px) {
-  .share-actions {
-    flex-direction: row;
-    align-items: center;
-    gap: 28px;
-  }
-}
-.share-preparing {
-  color: var(--color-muted);
-  font-size: 15px;
-}
-
-/* The figures: plain numbers, the price first in the Ree's color. */
-.share-facts {
+.shp-in {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px 20px;
-  margin-top: 36px;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 18px;
+  width: min(1072px, 100%);
+  margin-inline: auto;
+  padding: 10px 16px 40px;
 }
-@media (min-width: 640px) {
-  .share-facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 20px 40px;
-    margin-top: auto;
-    padding-top: 48px;
-  }
-}
-.share-facts div {
-  display: flex;
-  min-width: 0;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-}
-.share-facts dd {
-  font-size: 28px;
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-.share-facts dt {
-  margin-top: 4px;
-  color: var(--color-muted);
+.shp-pow {
+  align-self: center;
+  padding-bottom: 20px;
   font-size: 13px;
-  line-height: 1.35;
+  font-weight: 800;
+  text-align: center;
 }
-@media (min-width: 640px) {
-  .share-facts dd {
-    font-size: 38px;
-  }
-  .share-facts dt {
-    font-size: 14px;
-  }
-}
-.share-facts .is-price dd {
-  color: var(--tone);
+.shp-pow:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-/* The real exchange: the question as asked, the answer as given, what it cited. */
-.share-proof {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  border-radius: 22px;
-  background: var(--tone-tint);
-  padding: 24px 20px;
-}
-@media (min-width: 640px) {
-  .share-proof {
-    border-radius: 28px;
-    padding: 40px;
-  }
-}
-.share-proof-label {
-  color: var(--tone);
-  font-size: 15px;
-  font-weight: 500;
-}
-.share-who {
-  display: flex;
+/* ---- The first screen ---- */
+
+.shp-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
-  margin-top: 22px;
-  color: var(--color-muted);
-  font-size: 14px;
+  gap: 22px;
 }
-.share-proof-question {
-  align-self: flex-start;
-  max-width: 100%;
-  margin-top: 10px;
-  border-radius: 18px 18px 18px 6px;
-  background: #ffffff;
-  padding: 14px 20px;
-  font-size: 19px;
-  font-weight: 500;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
+.shp-hero > * {
+  min-width: 0;
 }
-@media (min-width: 640px) {
-  .share-proof-question {
-    font-size: 22px;
-  }
+.shp-l {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 12px;
 }
-.share-excerpt {
-  color: var(--share-ink2);
-  font-size: 15px;
-  line-height: 1.75;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 7;
-  overflow: hidden;
-}
-.share-proof-answer {
-  margin-top: 12px;
-  -webkit-line-clamp: 9;
-}
-@media (min-width: 640px) {
-  .share-excerpt {
-    font-size: 16px;
-  }
-}
-.share-cites-wrap {
-  margin-top: 18px;
-}
-.share-cites {
+.shp-by {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
-}
-.share-cite {
-  display: inline-flex;
-  max-width: 100%;
   align-items: center;
   gap: 8px;
-  border-radius: 10px;
-  background: #ffffff;
-  padding: 8px 12px;
-  color: var(--color-ink);
+  color: var(--color-re-muted);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.shp-by b {
+  color: var(--color-re-ink);
+}
+.shp-by .ui-avatar {
+  width: 26px;
+  height: 26px;
+  font-size: 10px;
+}
+.shp-l h1 {
+  font-size: 36px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.8px;
+  overflow-wrap: anywhere;
+}
+.shp-l > p {
+  color: #3d4058;
+  font-size: 15.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.shp-l > p.pub-fine {
+  color: var(--color-re-muted);
   font-size: 14px;
 }
-.share-cite svg {
-  color: var(--tone);
+.shp-tags,
+.shp-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
-.share-cite span {
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* The mock-up's `.cat`. */
+.shp-tags li {
+  padding: 2px 9px;
+  border-radius: var(--radius-re-pill);
+  background: var(--color-re-bg);
+  color: var(--color-re-muted);
+  font-size: 11.5px;
+  font-weight: 800;
   white-space: nowrap;
 }
-.share-proof-foot {
+.shp-fig {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 20px;
-  color: var(--color-muted);
-  font-size: 14px;
+  gap: 8px 22px;
 }
-.share-hero-cover {
-  min-width: 0;
-  align-self: center;
+.shp-fig dd {
+  font-size: 21px;
+  font-weight: 900;
+}
+.shp-fig dt {
+  order: 1;
+  color: var(--color-re-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.shp-fig > div {
+  display: flex;
+  flex-direction: column;
+}
+.shp-photo {
   overflow: hidden;
-  border-radius: 22px;
+  border-radius: 24px;
+  box-shadow: var(--shadow-re-md);
 }
-
-/*
- * The product style (lib/domain/share-style.ts): what it is above the name
- * in place of the avatar, the Ree beside its creator, who makes it, and the
- * product photo -- the Ree's cover -- as the hero's right side.
- */
-.share-kicker {
-  margin-top: 32px;
-  color: var(--tone);
-  font-size: 15px;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-@media (min-width: 640px) {
-  .share-kicker {
-    margin-top: 48px;
-    font-size: 17px;
-  }
-}
-.share-kicker + .share-name {
-  margin-top: 12px;
-}
-.share-byline-ree {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-right: 8px;
-}
-.share-maker {
-  margin-top: 14px;
-  color: var(--color-muted);
-  font-size: 15px;
-  overflow-wrap: anywhere;
-}
-.share-photo {
-  min-width: 0;
-  align-self: center;
-  overflow: hidden;
-  border-radius: 22px;
-  background: var(--tone-tint);
-}
-.share-photo img {
+.shp-photo img,
+.shp-photo > * {
   display: block;
   width: 100%;
+}
+.shp-photo img {
   aspect-ratio: 16 / 9;
   object-fit: cover;
 }
-@media (min-width: 640px) {
-  .share-photo {
-    border-radius: 28px;
-  }
-}
 
-/* 主要功能: up to four, side by side on a wide screen, each with 问问这个. */
-.share-features {
+/* ---- Cards ---- */
+
+.shp-card {
   display: grid;
-  gap: 16px;
-  margin-top: 40px;
-}
-@media (min-width: 640px) {
-  .share-features {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
-    margin-top: 56px;
-  }
-}
-@media (min-width: 1024px) {
-  .share-features.n-3 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .share-features.n-4 {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-.share-feature {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  border-radius: 22px;
-  background: var(--tone-tint);
-  padding: 24px;
-}
-@media (min-width: 640px) {
-  .share-feature {
-    padding: 32px 28px 24px;
-  }
-}
-.share-feature-index {
-  color: var(--tone);
-  font-size: 14px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.share-feature-body {
-  margin-top: 10px;
-  color: var(--share-ink2);
-  font-size: 15px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-.share-feature-ask {
-  margin-top: auto;
-  padding-top: 16px;
-  font-size: 15px;
-}
-
-/* 规格参数: the heading beside the table on a wide screen, rules inside the edges. */
-.share-specs-grid {
-  display: grid;
-  gap: 32px;
-}
-@media (min-width: 1024px) {
-  .share-specs-grid {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-    gap: 72px;
-  }
-}
-.share-specs {
-  border-bottom: 1px solid var(--share-rule);
-}
-.share-specs div {
-  display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  gap: 16px;
-  border-top: 1px solid var(--share-rule);
-  padding: 16px 0;
-}
-.share-specs dt {
-  color: var(--color-muted);
-  font-size: 15px;
-  overflow-wrap: anywhere;
-}
-.share-specs dd {
-  font-size: 16px;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-@media (min-width: 640px) {
-  .share-specs div {
-    padding: 20px 0;
-  }
-  .share-specs dd {
-    font-size: 17px;
-  }
-}
-
-/* Bands under the hero: a ground change or space between them, never a line or box. */
-.share-band {
-  padding: 80px 0;
-}
-.share-band + .share-band {
-  padding-top: 24px;
-}
-@media (min-width: 640px) {
-  .share-band {
-    padding: 120px 0;
-  }
-  .share-band + .share-band {
-    padding-top: 40px;
-  }
-}
-.share-ask-band {
-  background: var(--share-surface);
-}
-.share-ask-band + .share-band {
-  padding-top: 80px;
-}
-@media (min-width: 640px) {
-  .share-ask-band + .share-band {
-    padding-top: 120px;
-  }
-}
-.share-h2 {
-  font-size: 32px;
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.025em;
-  text-wrap: balance;
-}
-@media (min-width: 640px) {
-  .share-h2 {
-    font-size: 48px;
-    letter-spacing: -0.03em;
-  }
-}
-.share-sub {
-  max-width: 40em;
-  margin-top: 14px;
-  color: var(--color-muted);
-  font-size: 16px;
-  line-height: 1.6;
-}
-@media (min-width: 640px) {
-  .share-sub {
-    margin-top: 16px;
-    font-size: 18px;
-  }
-}
-.share-h3 {
-  font-size: 18px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-}
-@media (min-width: 640px) {
-  .share-h3 {
-    font-size: 20px;
-  }
-}
-.share-note {
-  margin-top: 4px;
-  color: var(--color-muted);
-  font-size: 14px;
-  line-height: 1.55;
-}
-
-/* 向 {name} 提问: 可以这样问它 beside the box, the questions put into it. */
-.share-ask-grid {
-  display: grid;
-  gap: 40px;
-  margin-top: 40px;
-}
-@media (min-width: 1024px) {
-  .share-ask-grid {
-    margin-top: 56px;
-  }
-  .share-ask-grid.has-topics {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    gap: 72px;
-    align-items: start;
-  }
-  .share-ask-grid:not(.has-topics) .share-ask-box {
-    max-width: 720px;
-  }
-}
-.share-questions {
-  margin-top: 20px;
-  border-bottom: 1px solid var(--share-rule);
-}
-.share-questions li {
-  border-top: 1px solid var(--share-rule);
-}
-.share-question {
-  display: flex;
-  min-height: 64px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 4px;
-  font-size: 17px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-@media (min-width: 640px) {
-  .share-question {
-    min-height: 72px;
-    font-size: 20px;
-  }
-}
-a.share-question {
-  transition: color 0.15s;
-}
-a.share-question svg {
-  width: 20px;
-  height: 20px;
-  color: var(--tone);
-  transition: transform 0.15s;
-}
-a.share-question:hover {
-  color: var(--tone);
-}
-a.share-question:hover svg {
-  transform: translateX(3px);
-}
-
-/* The box (components/posts/ree-ask.tsx) on white, larger to type in. */
-.share-ask-box .post-composer {
   grid-template-columns: minmax(0, 1fr);
-  border: 0;
-  border-radius: 20px;
-  background: #ffffff;
-  padding: 20px;
-}
-@media (min-width: 640px) {
-  .share-ask-box .post-composer {
-    border-radius: 24px;
-    padding: 32px;
-  }
-}
-.share-ask-box .post-composer > span:first-child {
-  display: none;
-}
-.share-ask-box .post-composer textarea {
-  min-height: 132px;
-  margin-top: 12px;
-  border: 1.5px solid var(--tone-line);
-  border-radius: 14px;
-  padding: 14px 16px;
-  font-size: 17px;
-}
-.share-ask-box .post-composer textarea:focus {
-  border-color: var(--tone);
-}
-.share-ask-box .ask-vis {
-  border-radius: 12px;
-  padding: 4px;
-}
-.share-ask-box .ask-vis button {
-  height: 36px;
-  border-radius: 9px;
-  padding: 0 14px;
-  font-size: 14px;
-  font-weight: 500;
-}
-.share-ask-box .ask-vis button[aria-checked='true'] {
-  box-shadow: none;
-}
-.share-ask-box .ask-vis svg {
-  width: 15px;
-  height: 15px;
-}
-.share-ask-box .ask-chip {
-  font-size: 14px;
-}
-.share-ask-box .post-hint,
-.share-ask-box .post-composer-foot .post-cost {
-  color: var(--color-muted);
-  font-size: 14px;
-  line-height: 1.55;
-}
-.share-ask-box .post-composer-foot {
-  margin-top: 16px;
-  font-size: 14px;
-}
-.share-ask-box .post-composer-foot .btn {
-  min-height: 44px;
-  border-radius: 12px;
-  background: var(--tone);
-  padding: 0 20px;
-  font-size: 15px;
-  font-weight: 500;
-}
-@media (max-width: 639px) {
-  .share-ask-box .post-composer-foot .btn {
-    width: 100%;
-  }
-}
-
-/* 大家问过的: question beside answer, one exchange a row, rules inside the edges. */
-.share-picks {
-  margin-top: 40px;
-  border-bottom: 1px solid var(--share-rule);
-}
-.share-qa {
-  display: grid;
   gap: 12px;
-  border-top: 1px solid var(--share-rule);
-  padding: 24px 0;
+  min-width: 0;
+  padding: 18px;
+  border-radius: 24px;
+  background: var(--color-re-card);
+  box-shadow: var(--shadow-re-md);
+  scroll-margin-top: 16px;
 }
-@media (min-width: 720px) {
-  .share-qa {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-    gap: 48px;
-    padding: 32px 0;
-  }
-}
-.share-qa-question {
-  display: block;
-  margin-top: 6px;
-  font-size: 19px;
-  font-weight: 500;
-  line-height: 1.4;
+.shp-card h2 {
+  font-size: 20px;
+  font-weight: 900;
   overflow-wrap: anywhere;
 }
-.share-qa-question:hover {
-  color: var(--tone);
+.shp-card h3 {
+  font-size: 15.5px;
+  font-weight: 900;
 }
-.share-qa .share-cite {
-  background: var(--tone-tint);
+.shp-card > .ui-badge {
+  justify-self: start;
+}
+.shp-card .ui-link {
+  justify-self: start;
+}
+/* The mock-up's `.ey2`. */
+.shp-eyebrow {
+  color: var(--color-re-coral-600);
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+.shp-q {
+  display: grid;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid var(--color-re-line);
+}
+.shp-q:first-of-type,
+.shp-card > .shp-eyebrow + .shp-q,
+.shp-card > .pub-fine + .shp-q {
+  border-top: 0;
+}
+.shp-q small {
+  color: var(--color-re-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.shp-q b {
+  font-size: 14.5px;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+.shp-q p {
+  color: var(--color-re-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+a.shp-q:hover b {
+  color: var(--color-re-coral-600);
+}
+.shp-q > .ui-badge {
+  justify-self: start;
 }
 
-/* 它的回答从哪里来: the count, its kinds in one bar, then the sources answers cited. */
-.share-knows-grid {
+/* 可以这样问它. */
+.shp-topics {
   display: grid;
-  gap: 48px;
-  margin-top: 40px;
-}
-@media (min-width: 1024px) {
-  .share-knows-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    gap: 72px;
-    margin-top: 56px;
-  }
-}
-.share-big {
-  color: var(--tone);
-  font-size: 72px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: -0.04em;
-}
-.share-big span {
-  display: block;
-  margin-top: 8px;
-  color: var(--color-muted);
-  font-size: 17px;
-  font-weight: 400;
-  letter-spacing: 0;
-}
-@media (min-width: 640px) {
-  .share-big {
-    font-size: 96px;
-  }
-}
-.share-mix-bar {
-  display: flex;
-  height: 12px;
-  gap: 2px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--share-surface);
-}
-.share-mix-bar span {
-  background: var(--tone);
-}
-.share-mix-bar span:nth-child(2) {
-  opacity: 0.7;
-}
-.share-mix-bar span:nth-child(3) {
-  opacity: 0.5;
-}
-.share-mix-bar span:nth-child(n + 4) {
-  opacity: 0.32;
-}
-.share-mix {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 28px;
-  margin-top: 16px;
-  font-size: 16px;
-}
-.share-mix li {
-  display: inline-flex;
-  align-items: center;
   gap: 8px;
 }
-.share-mix strong {
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.share-cited {
-  margin-top: 16px;
-  border-bottom: 1px solid var(--share-rule);
-}
-.share-cited li {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  border-top: 1px solid var(--share-rule);
-  padding: 18px 0;
-}
-.share-cited strong {
-  display: block;
-  overflow: hidden;
-  font-size: 17px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.share-cited-tile {
-  display: grid;
-  width: 48px;
-  height: 48px;
-  flex: none;
-  place-items: center;
-  border-radius: 12px;
-  background: var(--tone-tint);
-  color: var(--tone);
-}
-
-/* The dark foot: the last ask, the creator, then the mark and 由 RE0 提供. */
-.share-foot {
-  background: var(--share-dark);
-  padding: 80px 0 28px;
-  color: #ffffff;
-}
-@media (min-width: 640px) {
-  .share-foot {
-    padding: 112px 0 40px;
-  }
-}
-.share-foot-row {
-  display: grid;
-  gap: 56px;
-  margin-bottom: 72px;
-}
-@media (min-width: 1024px) {
-  .share-foot-row.has-two {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    gap: 72px;
-    align-items: start;
-  }
-}
-.share-foot-title {
-  font-size: 32px;
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.025em;
-  text-wrap: balance;
-}
-@media (min-width: 640px) {
-  .share-foot-title {
-    font-size: 48px;
-    letter-spacing: -0.03em;
-  }
-}
-.share-legal {
+.shp-topics ul {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 24px;
-  color: var(--share-dark-muted);
-  font-size: 14px;
+  gap: 8px;
 }
-.share-legal .share-brand {
-  color: #ffffff;
-  font-size: 16px;
-}
-.share-legal-link {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-}
-.share-legal-link:hover {
-  color: #ffffff;
+.shp-topics .ui-chip {
+  font-size: 13px;
+  font-weight: 700;
 }
 
-/* The creator (components/discover/author-profile.tsx) set on the dark foot. */
-.share-creator #author-profile {
-  margin-top: 0;
+/* The product style: its features and its specifications. */
+.shp-feat {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 12px;
+}
+.shp-feat > li {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--color-re-bg);
+}
+.shp-feat i {
+  color: var(--color-re-coral-700);
+  font-style: normal;
+  font-weight: 900;
+}
+.shp-feat h3 {
+  overflow-wrap: anywhere;
+}
+.shp-feat p {
+  color: var(--color-re-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.shp-spec {
+  display: grid;
+  grid-template-columns: minmax(90px, 200px) minmax(0, 1fr);
+  margin: 0;
+  font-size: 14px;
+}
+.shp-spec dt,
+.shp-spec dd {
+  margin: 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--color-re-line);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.shp-spec dt {
+  padding-right: 10px;
+  color: var(--color-re-muted);
+}
+
+/* 它的回答从哪里来: the mix as one bar, then the sources answers cited. */
+.shp-kbar {
+  display: flex;
+  gap: 3px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.shp-kbar i {
+  display: block;
+  height: 100%;
+}
+.shp-klegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  color: var(--color-re-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.shp-klegend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.shp-klegend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.shp-cited li {
+  padding: 10px 0;
+  border-top: 1px solid var(--color-re-line);
+}
+.shp-cited li:first-child {
   border-top: 0;
   padding-top: 0;
 }
-.share-creator #author-profile-heading {
-  color: var(--share-dark-muted);
+.shp-cited b {
+  display: block;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 900;
+  overflow-wrap: anywhere;
 }
-.share-creator h3 {
-  color: #ffffff;
+.shp-cited small {
+  display: block;
+  color: var(--color-re-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.shp-tone-1 { background: var(--color-re-c2); }
+.shp-tone-2 { background: var(--color-re-c3); }
+.shp-tone-3 { background: var(--color-re-c4); }
+.shp-tone-4 { background: var(--color-re-c5); }
+.shp-tone-5 { background: var(--color-re-c6); }
+.shp-tone-0 { background: var(--color-re-c1); }
+
+/* ---- The box ---- */
+
+/*
+ * A visitor's box (the site's ask box with 登录后提问, its send a link) lies
+ * flat in the card, as the mock-up draws it: the choice across the card, a
+ * framed question, the hint, then the cost and 登录后提问 side by side.
+ */
+.shp-card .ask-box:has(a.ask-send),
+.shp-card .ask-box:has(a.ask-send):focus-within {
+  gap: 12px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.shp-card .ask-box:has(a.ask-send) > .ui-seg {
+  justify-self: stretch;
+}
+.shp-card .ask-box:has(a.ask-send) .ask-rees {
+  display: none;
+}
+.shp-card .ask-box:has(a.ask-send) .ask-question {
+  min-height: 90px;
+  padding: 9px 12px;
+  border: 2px solid var(--color-re-line);
+  border-radius: 14px;
+  background: var(--color-re-card);
+  font-size: 14.5px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.shp-card .ask-box:has(a.ask-send) .ask-question:focus {
+  border-color: var(--color-re-coral-500);
+  box-shadow: 0 0 0 4px rgb(255 90 60 / 0.12);
+  outline: none;
+}
+.shp-card .ask-box:has(a.ask-send) .ask-foot {
+  justify-content: flex-start;
+  padding-top: 0;
+  border-top: 0;
+}
+.shp-card .ask-box:has(a.ask-send) .ui-small {
+  color: var(--color-re-muted);
+  font-weight: 600;
+}
+.shp-card .ask-box:has(a.ask-send) .ask-send {
+  width: auto;
+  margin-left: 0;
+}
+
+/* 免登录提问: under it, a row with what is left today and 提问. */
+.shp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.shp-row > .pub-fine {
+  font-size: 13.5px;
+}
+
+/* ---- The dark foot ---- */
+
+.shp-foot {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 26px 20px;
+  border-radius: 28px;
+  background: var(--color-re-ink);
+  color: #fff;
+  text-align: center;
+}
+.shp-foot h2 {
   font-size: 22px;
-  font-weight: 500;
+  font-weight: 900;
+  overflow-wrap: anywhere;
 }
-.share-creator #author-contact {
-  color: var(--share-dark-muted);
+.shp-foot p {
+  color: rgb(255 255 255 / 0.8);
   font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
-.share-creator .text-blue {
-  color: #9cc6ff;
+.shp-foot p b {
+  color: #fff;
 }
-.share-creator .text-muted {
-  color: var(--share-dark-muted);
+.shp-foot h3 {
+  margin-top: 14px;
+  font-size: 15.5px;
+  font-weight: 900;
 }
-.share-creator p {
-  color: #d3d7e4;
+.shp-foot .ui-contacts {
+  width: min(100%, 240px);
+  text-align: center;
 }
-.share-creator .bg-wash {
-  border-color: #26305a;
-  background: #121c45;
+.shp-foot .ui-contacts dd {
+  justify-content: center;
 }
-.share-creator .btn-secondary {
-  border-color: #2c376a;
-  background: transparent;
-  color: #ffffff;
+.shp-foot .ui-contacts dd > span {
+  flex: 0 1 auto;
 }
-.share-creator .btn-secondary:hover {
-  background: #162042;
+
+@media (max-width: 880px) {
+  .shp-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shp-l h1 {
+    font-size: 28px;
+  }
+}
+@media (pointer: coarse) {
+  .shp-pow {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }

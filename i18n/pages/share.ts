@@ -78,7 +78,8 @@ export const zh = {
       specs: '规格参数',
       specsLede: '由 {owner} 整理。表里没有的，直接问 {name}。',
     },
-    powered: '由 RE0 提供',
+    powered: '由 re0 提供',
+    failed: { title: '这一页没能打开', body: '出了点问题，请稍后再试。' },
     notFound: {
       title: '这个分享链接暂时打不开。',
       body: '链接可能已失效，或 Ree 已设为私有。',
@@ -176,7 +177,8 @@ export const en: Shape<typeof zh> = {
       specs: 'Specifications',
       specsLede: 'Listed by {owner}. Ask {name} about anything not here.',
     },
-    powered: 'Powered by RE0',
+    powered: 'Powered by re0',
+    failed: { title: 'This page could not load', body: 'Something went wrong. Please try again.' },
     notFound: {
       title: 'This share link cannot be opened right now.',
       body: 'The link may be unavailable, or this Ree may now be private.',

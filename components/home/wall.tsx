@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState, type CSSProperties } from 'react';
-import { wallColumns, type WallItem } from '@/lib/domain/home';
+import type { WallItem } from '@/lib/domain/home';
+import { wallColumns } from '@/lib/domain/wall-columns';
 import { AnswerBubble, Citation, QuestionBubble } from '@/components/ui/kit/parts';
 import { HTML_LANG, type Locale } from '@/i18n/locale';
 import './wall.css';

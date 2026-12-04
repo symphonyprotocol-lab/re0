@@ -1,0 +1,170 @@
+/* Checkout (app/(product)/(site)/checkout), inside a `.ui` root. */
+.buy-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--color-re-muted);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.buy-steps b {
+  color: var(--color-re-ink);
+}
+.buy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  align-items: start;
+  gap: 20px;
+}
+.buy-about {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.buy-about h1 {
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: -0.5px;
+}
+.buy-about h1 > span {
+  display: block;
+}
+.buy-account-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.buy-account-head h2 {
+  font-size: 17px;
+  font-weight: 900;
+}
+.buy-account-head .ui-badge {
+  margin-left: auto;
+}
+/* The mock-up's `.who`: a small mark, the name over the address. */
+.buy-account {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.buy-account > span {
+  width: 24px;
+  height: 24px;
+  background: var(--color-re-c2);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 900;
+}
+.buy-account p {
+  display: grid;
+  min-width: 0;
+}
+.buy-account b,
+.buy-account small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buy-account small {
+  color: var(--color-re-muted);
+  font-size: 12px;
+}
+.buy-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 18px;
+  border-radius: var(--radius-re-card);
+  background: var(--color-re-card);
+  box-shadow: var(--shadow-re-md);
+}
+.buy-product {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.buy-product {
+  align-items: baseline;
+}
+.buy-product h2,
+.buy-product > b {
+  font-size: 18px;
+  font-weight: 900;
+}
+.buy-product > b {
+  margin-left: auto;
+}
+.buy-lines {
+  display: grid;
+  gap: 8px;
+}
+.buy-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13.5px;
+}
+.buy-line dt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.buy-line dd {
+  flex: none;
+  max-width: 60%;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.buy-line.is-total {
+  padding-top: 10px;
+  border-top: 1px solid var(--color-re-line);
+  font-size: 16px;
+  font-weight: 900;
+}
+.buy-line.is-total dd {
+  font-weight: 900;
+}
+.buy-earned {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--color-re-bg);
+}
+.buy-summary > .ui-btn {
+  max-width: 100%;
+  min-height: 48px;
+  white-space: normal;
+}
+.buy-secure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--color-re-muted);
+  font-size: 12px;
+}
+.buy-secure svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+@media (max-width: 960px) {
+  .buy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .buy-about h1 {
+    font-size: 25px;
+  }
+}
+@media (pointer: coarse) {
+  .buy-consent .ui-link {
+    padding-block: 6px;
+  }
+}

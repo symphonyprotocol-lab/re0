@@ -1,0 +1,285 @@
+/* Sign-in (app/login), its own `.ui` root: no site frame around it. */
+.signin {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.signin > .wall {
+  z-index: -1;
+}
+.signin .wall-veil {
+  background: radial-gradient(ellipse 50% 70% at 50% 50%, rgb(247 248 252 / 0.97) 0%, rgb(247 248 252 / 0.9) 55%, rgb(247 248 252 / 0.5) 85%, rgb(247 248 252 / 0.2) 100%);
+}
+.signin-main {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 440px);
+  place-content: center;
+  padding: 18px max(16px, env(safe-area-inset-right, 0px)) 60px max(16px, env(safe-area-inset-left, 0px));
+}
+.signin-main:focus,
+.signin-card h1:focus {
+  outline: 0;
+}
+.signin-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 28px 26px 22px;
+  border-radius: var(--radius-re-box);
+  background: var(--color-re-card);
+  box-shadow: var(--shadow-re-lg);
+}
+.signin-card > * {
+  transition: opacity 0.2s;
+}
+/* On the way to Google or GitHub: the rest of the card steps back. */
+.signin-card:has(.signin-providers[aria-busy='true']) > :not(.signin-providers) {
+  opacity: 0.55;
+}
+.signin-bubble {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 42px;
+  border-radius: 18px 18px 18px 6px;
+  background: var(--color-re-coral-500);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 900;
+}
+.signin .signin-card h1 {
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: -0.4px;
+}
+.signin-subtitle {
+  margin-top: -6px;
+  color: var(--color-re-muted);
+}
+
+/* ---- What is waiting -------------------------------------------------- */
+
+.signin-waiting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px 14px;
+  border: 2px dashed #e1e4ef;
+  border-radius: 20px;
+  background: var(--color-re-bg);
+}
+/* The question as the mock-up's `.lg-cont .qb`: the visitor's own, its corner on the right. */
+.signin-waiting .ui-bubble-q.is-start {
+  padding: 8px 12px;
+  border-radius: 16px 16px 4px 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.signin-waiting small {
+  color: var(--color-re-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.signin-waiting-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.signin-waiting-head svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--color-re-coral-500);
+}
+.signin-waiting-head b {
+  font-weight: 900;
+}
+.signin-dismiss {
+  margin-left: auto;
+  color: var(--color-re-muted);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.signin-dismiss:hover {
+  color: var(--color-re-ink);
+}
+/* A long question shows its first lines; all of it is back in the box after signing in. */
+.signin-question {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  white-space: pre-line;
+}
+.signin-code {
+  justify-self: start;
+  max-width: 100%;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--color-re-card);
+  box-shadow: var(--shadow-re-sm);
+  font: 800 15px var(--font-mono);
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+.signin-code small {
+  margin-right: 8px;
+  font: 700 11px var(--font-re);
+  letter-spacing: 0;
+}
+
+/* ---- The two buttons -------------------------------------------------- */
+
+.signin-providers {
+  display: grid;
+  gap: 10px;
+}
+.signin-provider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 2px solid var(--color-re-line);
+  border-radius: var(--radius-re-pill);
+  background: var(--color-re-card);
+  font-size: 15px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.signin-provider > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.signin-provider:not([aria-disabled='true']):hover {
+  border-color: var(--color-re-faint);
+  box-shadow: var(--shadow-re-sm);
+  transform: translateY(-1px);
+}
+.signin-provider[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.signin-provider[data-going] {
+  border-color: var(--color-re-coral-ring);
+  background: var(--color-re-coral-50);
+  color: var(--color-re-coral-700);
+  opacity: 1;
+}
+
+/* ---- Under them ------------------------------------------------------- */
+
+.signin-gift {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-re-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.signin-gift small {
+  font-size: smaller;
+}
+.signin-terms {
+  color: var(--color-re-muted);
+  font-size: 12px;
+}
+.signin-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-re-line);
+  font-size: 13px;
+}
+.signin-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 16px;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  margin: 0 auto calc(16px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 16px;
+  border-radius: var(--radius-re-pill);
+  background: rgb(255 255 255 / 0.85);
+  color: var(--color-re-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.signin-foot > * {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.signin-foot > :hover {
+  color: var(--color-re-ink);
+}
+.signin-foot svg {
+  width: 13px;
+  height: 13px;
+}
+
+@media (max-width: 680px) {
+  .signin-main {
+    place-content: start center;
+    padding-top: 16px;
+  }
+  .signin-card {
+    padding: 22px 18px 18px;
+    border-radius: 24px;
+  }
+  .signin .signin-card h1 {
+    font-size: 22px;
+  }
+  .signin-card .ui-note > .ui-avatar {
+    --avatar: 26px !important;
+  }
+  .signin-bubble {
+    width: 42px;
+    height: 36px;
+    font-size: 19px;
+  }
+}
+/* A finger needs 44px: the small links reach that much further than they look, without moving anything. */
+@media (pointer: coarse) {
+  .signin-dismiss,
+  .signin-more > a,
+  .signin-foot > * {
+    position: relative;
+  }
+  .signin-dismiss::after,
+  .signin-more > a::after,
+  .signin-foot > ::after {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: max(100%, 44px);
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signin-pause {
+    display: none;
+  }
+  .signin-card > *,
+  .signin-provider {
+    transition: none;
+  }
+}

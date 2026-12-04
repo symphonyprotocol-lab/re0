@@ -1,0 +1,273 @@
+/* 关于 (app/(product)/(site)/about and answer-demo.tsx), inside a `.ui` root. */
+
+/* ---- The sample answer ------------------------------------------------ */
+
+.about-demo {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: var(--radius-re-card);
+  background: var(--color-re-card);
+  box-shadow: var(--shadow-re-lg);
+}
+.about-demo-sources {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 14px;
+  background: var(--color-re-bg);
+}
+.about-demo-sources li {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.about-demo-sources svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+}
+.about-demo-sources span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.about-demo-sources small {
+  display: block;
+  color: var(--color-re-muted);
+}
+/* As tall as the longest answer needs, so picking another question moves little. */
+.about-demo-talk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: start;
+  gap: 10px;
+  min-height: 250px;
+  padding: 16px;
+}
+.about-demo-ree {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-re-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.about-demo-answer {
+  padding: 10px 14px;
+  border-radius: 4px 18px 18px 18px;
+  justify-self: stretch;
+  background: var(--color-re-bg);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: pre-line;
+}
+.about-demo-cite {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  border-radius: 6px;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.about-demo-cite:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.about-demo-cite svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.about-demo-cite span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.about-demo-passage {
+  max-width: 100%;
+  padding: 9px 12px;
+  border-left: 3px solid var(--color-re-c2);
+  border-radius: 14px;
+  background: var(--color-re-bg);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.about-demo-passage small {
+  display: block;
+  color: var(--color-re-muted);
+}
+.about-picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.about-picks .ui-small {
+  flex-basis: 100%;
+}
+/* A whole question has to be readable. */
+.about-picks .ui-chip > span {
+  white-space: normal;
+  text-align: left;
+}
+
+/* ---- Rees, sources, features, steps ----------------------------------- */
+
+.about-rees {
+  scroll-margin-top: 16px;
+}
+.about-ree-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.about-ree-cards > article {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--color-re-bg);
+}
+.about-ree-cards h3 {
+  font-size: 15px;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+.about-ree-cards p {
+  color: var(--color-re-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.about-ree-cards p > b {
+  color: var(--color-re-ink);
+}
+.about-ree-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+.about-ree-foot .ui-icon-btn {
+  width: 36px;
+  height: 32px;
+  border-radius: var(--radius-re-pill);
+  background: none;
+  box-shadow: none;
+  color: var(--color-re-muted);
+}
+.about-ree-foot .ui-icon-btn:hover {
+  background: var(--color-re-bg);
+  color: var(--color-re-ink);
+}
+.about-ree-foot .ui-btn.is-sm {
+  min-height: 0;
+  padding: 7px 13px;
+}
+.about-save[aria-pressed='true'] {
+  background: var(--color-re-coral-50);
+  color: var(--color-re-coral-600);
+}
+.about-save[aria-pressed='true'] svg {
+  fill: currentcolor;
+}
+.about-sources {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.about-sources li {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--color-re-bg);
+  font-size: 13.5px;
+  transition:
+    transform 0.15s,
+    background 0.15s;
+}
+.about-sources li:hover {
+  background: #eef0f7;
+  transform: translateY(-1px);
+}
+.about-sources b {
+  font-weight: 900;
+}
+.about-sources svg {
+  width: 16px;
+  height: 16px;
+  margin-bottom: 2px;
+  color: var(--color-re-coral-600);
+}
+.about-feat > * {
+  gap: 4px;
+}
+.about-feat p {
+  font-weight: 600;
+}
+.pub-section.about-agent {
+  border: 2px solid #ffd2c7;
+}
+.about-agent > .ui-link {
+  justify-self: start;
+}
+.about-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.about-steps.is-four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.about-steps li {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--color-re-bg);
+}
+.about-steps b {
+  font-size: 13.5px;
+  font-weight: 900;
+}
+
+@media (max-width: 1100px) {
+  .about-steps.is-four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 880px) {
+  .about-demo,
+  .about-ree-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .about-sources {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  .about-steps,
+  .about-steps.is-four {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (pointer: coarse) {
+  .about-demo-cite,
+  .about-agent > .ui-link {
+    min-height: 44px;
+  }
+}
