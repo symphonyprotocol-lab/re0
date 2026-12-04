@@ -14,6 +14,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Pool } from '@neondatabase/serverless';
 import { TEST_DATABASE_URL } from './setup';
+import { dropDatabase } from '../fixtures/drop-database';
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
 
@@ -122,9 +123,7 @@ describeWithDb('migration 0101: guarded, data only, idempotent', () => {
 
   afterAll(async () => {
     await pool?.end();
-    await db().execute(sql.raw(`drop database if exists ${SCRATCH} with (force)`));
-    await db().execute(sql.raw(`drop database if exists ${REFERENCE} with (force)`));
-    await db().execute(sql.raw(`drop database if exists ${BASELINE} with (force)`));
+    for (const name of [SCRATCH, REFERENCE, BASELINE]) await dropDatabase((statement) => db().execute(sql.raw(statement)), name);
   });
 
   it('refuses while a workspace holds a live file, and changes nothing', async () => {

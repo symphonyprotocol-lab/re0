@@ -1,7 +1,7 @@
 /** /notifications by type: only the reader's own, only that group's, in order and in pages, with the count of every unread one. */
 import { describe, expect, it } from 'vitest';
-import { NOTICE_PAGE_SIZE } from '@/lib/constants';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
+import { NOTICE_PAGE_SIZE } from '@/lib/constants';
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
 

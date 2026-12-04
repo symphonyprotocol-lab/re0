@@ -128,18 +128,19 @@ describe('what waits for a visitor after signing in', () => {
     expect(readAskDraft(askDraftKey('tax'), null)?.text).toBe('Ree 的问题');
   });
 
-  it('shows 首页’s question at 首页 itself, not at the posts feed that shares its address', () => {
+  it('shows 首页’s question at 首页 itself, not at the posts feed’s old addresses there', () => {
     for (const back of ['/', '/en', '/zh', '/?utm_source=x', '/?tab=nothing', '/?q=', '/?q=a&q=b']) expect(at(`/login?returnTo=${encodeURIComponent(back)}`), back).toEqual({ kind: 'draft', key: HOME_DRAFT });
     for (const back of ['/?tab=latest', '/en?tab=for_you', '/zh?tab=channels', '/?q=%E7%A8%8E', '/en?q=tax&tab=x']) expect(at(`/login?returnTo=${encodeURIComponent(back)}`), back).toBeNull();
   });
 
   it('shows nothing where the address does not keep the window open, or comes with a draft of its own', () => {
     /* No post window on a share page; the others go somewhere else without `compose`. */
-    for (const back of ['/s/tax', '/en/s/tax', '/dashboard', '/workspace', '/videos', '/chats', '/chats/1', '/talk', '/rees/1', '/rees/1/video', '/explore?tab=posts', '/en/explore?tab=unanswered']) {
+    for (const back of ['/s/tax', '/en/s/tax', '/dashboard', '/workspace', '/videos', '/chats', '/chats/1', '/talk', '/rees/1', '/rees/1/video']) {
       const query = back.includes('?') ? '&' : '?';
       expect(at(`/login?returnTo=${encodeURIComponent(`${back}${query}compose=public`)}`), back).toBeNull();
     }
-    for (const back of ['/rees/new', '/rees/1/settings', '/workspace/answers']) expect(at(`/login?returnTo=${encodeURIComponent(`${back}?compose=public`)}`), back).toEqual({ kind: 'draft', key: HOME_DRAFT });
+    /* The posts feed's old addresses go to Explore with `compose` kept, so the window opens there. */
+    for (const back of ['/rees/new', '/rees/1/settings', '/workspace/answers', '/explore?tab=posts', '/en/explore?tab=unanswered', '/?tab=latest']) expect(at(`/login?returnTo=${encodeURIComponent(`${back}${back.includes('?') ? '&' : '?'}compose=public`)}`), back).toEqual({ kind: 'draft', key: HOME_DRAFT });
     for (const value of ['handoff', '', 'x']) expect(at(`/login?returnTo=${encodeURIComponent(`/?compose=private&draft=${value}`)}`), value).toBeNull();
   });
 });

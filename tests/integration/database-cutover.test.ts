@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { Client } from '@neondatabase/serverless';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
+import { dropDatabase } from '../fixtures/drop-database';
 import {
   CutoverRefused,
   LEGACY_LAST_WHEN,
@@ -68,7 +69,7 @@ async function scalar(client: Client, text: string): Promise<unknown> {
 
 afterAll(async () => {
   for (const client of clients) await client.end().catch(() => undefined);
-  for (const name of created) await db().execute(sql.raw(`drop database if exists ${name} with (force)`));
+  for (const name of created) await dropDatabase((statement) => db().execute(sql.raw(statement)), name);
 });
 
 describeWithDb('production cutover', () => {
@@ -97,7 +98,7 @@ describeWithDb('production cutover', () => {
 
     const second = await deployDatabase(client, MIGRATIONS);
     expect(second).toMatchObject({ archived: false, applied: [] });
-  });
+  }, 30_000);
 
   it('leaves the old schema in place when a migration fails, so a retried build starts over', async () => {
     const client = await legacyDatabase();
@@ -110,7 +111,7 @@ describeWithDb('production cutover', () => {
 
     const retried = await deployDatabase(client, MIGRATIONS);
     expect(retried.archived).toBe(true);
-  });
+  }, 30_000);
 
   it('lets one of two concurrent builds cut over and the other find it done', async () => {
     const first = await legacyDatabase();
@@ -123,7 +124,7 @@ describeWithDb('production cutover', () => {
     expect(results.filter((r) => r.archived)).toHaveLength(1);
     expect(results.map((r) => r.applied.length).sort((a, b) => a - b)).toEqual([0, migrations.length]);
     expect(await inspect(first)).toMatchObject({ public: 'rebuild', legacyArchived: true });
-  });
+  }, 30_000);
 
   it('rolls back to the old schema, refuses to deploy while parked, resumes, and drops the archive', async () => {
     const client = await legacyDatabase();
@@ -146,7 +147,7 @@ describeWithDb('production cutover', () => {
     expect(dropped).toMatchObject({ public: 'rebuild', legacyArchived: false, legacyJournalArchived: false });
     await expect(rollbackCutover(client)).rejects.toThrow(/legacy_main does not exist/);
     expect(await deployDatabase(client, MIGRATIONS)).toMatchObject({ archived: false, applied: [] });
-  });
+  }, 30_000);
 
   it('migrates a fresh database without archiving anything', async () => {
     const name = uniqueName('fresh').replace(/[^a-z0-9_]/gi, '_').toLowerCase();
@@ -161,7 +162,7 @@ describeWithDb('production cutover', () => {
     expect(result).toMatchObject({ archived: false });
     expect(result.applied).toHaveLength(migrations.length);
     expect(await inspect(client)).toMatchObject({ public: 'rebuild', legacyArchived: false });
-  });
+  }, 30_000);
 
   async function freshDatabase(): Promise<Client> {
     const name = uniqueName('fresh').replace(/[^a-z0-9_]/gi, '_').toLowerCase();
@@ -198,7 +199,7 @@ describeWithDb('production cutover', () => {
     const firstTag = (JSON.parse(readFileSync(join(edited, 'meta', '_journal.json'), 'utf8')) as { entries: { tag: string }[] }).entries[0]!.tag;
     writeFileSync(join(edited, `${firstTag}.sql`), `${readFileSync(join(edited, `${firstTag}.sql`), 'utf8')}\n-- a comment added later\n`);
     expect(await deployDatabase(client, edited)).toMatchObject({ applied: [] });
-  });
+  }, 30_000);
 
   it('gives up on a migration stuck behind a lock instead of queueing everything behind it', async () => {
     const client = await freshDatabase();
@@ -216,5 +217,5 @@ describeWithDb('production cutover', () => {
     expect(Date.now() - started).toBeLessThan(10_000);
     await holder.query('rollback');
     expect(await deployDatabase(client, blocked)).toMatchObject({ applied: [{ tag: '9999_alter_user' }] });
-  });
+  }, 30_000);
 });

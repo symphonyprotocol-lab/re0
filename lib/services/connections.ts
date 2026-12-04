@@ -98,7 +98,11 @@ export async function githubConnectionFor(userId: string): Promise<{ login: stri
   return row ?? null;
 }
 
-/** The user's token, or null when not connected (or sealed under a key since rotated, which drops it). */
+/**
+ * The user's token, or null when not connected or when it cannot be opened.
+ * Only reads: a connection whose token cannot be opened stays as it is, and
+ * only the user's own disconnect or reconnect changes it.
+ */
 export async function githubTokenFor(userId: string): Promise<string | null> {
   const [row] = await db()
     .select({ encryptedToken: schema.githubConnection.encryptedToken })
@@ -106,9 +110,7 @@ export async function githubTokenFor(userId: string): Promise<string | null> {
     .where(eq(schema.githubConnection.userId, userId))
     .limit(1);
   if (!row) return null;
-  const token = await openCredential(row.encryptedToken, 'github');
-  if (!token) await disconnectGithub(userId);
-  return token;
+  return openCredential(row.encryptedToken, 'github');
 }
 
 /* ----------------------------------------------------------------- domains */

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 #
-# Runs one of the cron jobs against the local dev server, as Vercel Cron does
-# in production (it is not scheduled locally). For example, after a post's
-# review failed and the post sits in "正在审核":
+# Runs one of the cron jobs against the local dev server, as the server's cron
+# container does on its schedule (deploy/docker/cron.mjs; nothing schedules
+# them locally). For example, after a post's review failed and the post sits
+# in "正在审核":
 #
 #   npm run cron:local -- posts          # /api/cron/posts (reviews, answers, sweeps)
 #   npm run cron:local -- rank           # any other /api/cron/<name>
@@ -25,5 +26,6 @@ if [[ -z "${secret}" ]]; then
   echo "CRON_SECRET is not set (environment or .env.local)" >&2
   exit 1
 fi
-curl -sS --fail-with-body -H "authorization: Bearer ${secret}" "${base}/api/cron/${job}"
+# The header goes in on standard input, so the secret is in no command line.
+printf 'authorization: Bearer %s\n' "${secret}" | curl -sS --fail-with-body -H @- "${base}/api/cron/${job}"
 echo

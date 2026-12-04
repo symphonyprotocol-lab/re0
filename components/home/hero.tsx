@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { HomeCounts, WallItem } from '@/lib/domain/home';
 import type { AskOwner } from '@/components/ask/drafts';
+import { HomeEarn } from '@/components/home/earn';
 import { BubbleWall } from '@/components/home/wall';
 import { HomeAsk } from '@/components/home/home-ask';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
@@ -12,6 +13,27 @@ import { formatNumber } from '@/i18n/format';
 import './home.css';
 
 const COUNT_UP_MS = 700;
+/** Scrolled this far, the header that stays at the top gets its shadow. */
+const STUCK_AFTER_PX = 4;
+
+/**
+ * On 首页 the site's header stays at the top (v47, home.css); once the page
+ * has scrolled it gets a light shadow, as a page's own bar does (`is-stuck`).
+ * The header is the frame's, so the class goes when the page does.
+ */
+function useStuckHeader() {
+  useEffect(() => {
+    const header = document.querySelector('.site-frame > .site-top');
+    if (!header) return;
+    const update = () => header.classList.toggle('is-stuck', window.scrollY > STUCK_AFTER_PX);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', update);
+      header.classList.remove('is-stuck');
+    };
+  }, []);
+}
 
 /** A figure that runs up from 0 once. The server and screen readers have the real one from the start. */
 function Figure({ value }: { value: number }) {
@@ -62,14 +84,16 @@ function Counts({ counts }: { counts: HomeCounts }) {
 }
 
 /**
- * 首页's first screen (v45): the counts, one line, the box, and real
- * questions to start from, over the bubble wall. `counts` is null when they
- * could not be read; then they are left out.
+ * 首页's first screen (v45-v47): the counts, one line, the box, real
+ * questions to start from and the two ways to earn, over the bubble wall.
+ * `counts` is null when they could not be read; then they are left out.
+ * `payoutMin` is the payout minimum in dollars, null when it could not be read.
  */
-export function HomeHero({ counts, wall, samples, owner }: { counts: HomeCounts | null; wall: WallItem[]; samples: string[]; owner: AskOwner }) {
+export function HomeHero({ counts, wall, samples, owner, payoutMin }: { counts: HomeCounts | null; wall: WallItem[]; samples: string[]; owner: AskOwner; payoutMin: string | null }) {
   const { t, locale } = useI18n();
   const h = t.home;
   const [paused, setPaused] = useState(false);
+  useStuckHeader();
   return (
     <section className="front-hero" aria-labelledby="front-lede">
       <BubbleWall items={wall} locale={locale} paused={paused} />
@@ -80,7 +104,7 @@ export function HomeHero({ counts, wall, samples, owner }: { counts: HomeCounts 
           <em>{h.ledeEm}</em>
           {h.ledeEnd}
         </h1>
-        <HomeAsk samples={samples} owner={owner} paused={paused} />
+        <HomeAsk samples={samples} owner={owner} paused={paused} idle={<HomeEarn signedIn={owner !== null} payoutMin={payoutMin} />} />
       </div>
       <div className="front-foot">
         {/* Nothing moves under reduced motion, so there is nothing to pause (home.css). */}

@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { body, json } from '@/lib/http/respond';
 import { refusal } from '@/lib/http/payouts';
 import { apiUser } from '@/lib/http/session';
+import { storageRefusal } from '@/lib/http/storage';
 import { kycUploadTicket } from '@/lib/services/kyc';
 
 /**
@@ -12,6 +13,8 @@ import { kycUploadTicket } from '@/lib/services/kyc';
 export async function POST(request: NextRequest) {
   const user = await apiUser(request);
   if (user instanceof Response) return user;
+  const refused = storageRefusal();
+  if (refused) return refused;
   try {
     return json(await kycUploadTicket(user.id, await body(request)));
   } catch (error) {

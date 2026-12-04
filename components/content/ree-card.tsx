@@ -63,7 +63,7 @@ export function ReeCover({ ree }: { ree: Pick<ReeCardData, 'id' | 'name' | 'colo
  * its question box. `favorite`: undefined for a visitor; the viewer's own
  * Ree (`viewerId`) has no save button.
  */
-export function ReeCard({ ree, returnTo, favorite, viewerId, pinned = false, now, question, heading: Heading = 'h3', onOpen, actions }: {
+export function ReeCard({ ree, returnTo, favorite, viewerId, pinned = false, now, question, heading: Heading = 'h3', onOpen, onFavorite, actions }: {
   ree: ReeCardData;
   /** The list it is in, where signing in to save it comes back to. */
   returnTo: string;
@@ -78,6 +78,8 @@ export function ReeCard({ ree, returnTo, favorite, viewerId, pinned = false, now
   heading?: 'h2' | 'h3';
   /** Before its page opens (the list remembers where it was). */
   onOpen?: () => void;
+  /** See `FavoriteButton`'s `onChange`. */
+  onFavorite?: (favorite: boolean) => void;
   /** In place of 提问 and the share link. */
   actions?: ReactNode;
 }) {
@@ -106,7 +108,7 @@ export function ReeCard({ ree, returnTo, favorite, viewerId, pinned = false, now
       )}
       {(!viewerId || ree.ownerId !== viewerId) && (
         <span className="rcard-fav">
-          <FavoriteButton ree={ree} favorite={favorite} returnTo={returnTo} look="cover" />
+          <FavoriteButton ree={ree} favorite={favorite} returnTo={returnTo} look="cover" onChange={onFavorite} />
         </span>
       )}
       <div className="rcard-body">

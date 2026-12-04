@@ -10,9 +10,9 @@
  *   - a name with 「失败」 fails only outside production builds.
  * The prototype's knowledge.js assertions, restated against the database.
  */
+import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { WELCOME_CREDITS } from '@/lib/constants';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { asc, eq, inArray } from 'drizzle-orm';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
 import { expectChargedAtLeastCost } from './billing-audit';

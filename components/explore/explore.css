@@ -1,0 +1,89 @@
+/* Explore (components/explore). Its cards are components/content/ree-card.css and post.css. */
+.xpl-intro { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.xpl-intro p { max-width: 72ch; }
+
+/* ---- The bar: full width of the column's gutters, folding as it sticks ---- */
+.xpl-head { display: grid; gap: 12px; margin-inline: -16px; padding: 4px 16px 10px; }
+.xpl-head > * { min-width: 0; }
+.xpl-search { width: min(760px, 100%); margin-inline: auto; }
+.xpl-box { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 18px; border-radius: var(--radius-re-box); background: var(--color-re-card); box-shadow: var(--shadow-re-md); transition: padding 0.25s ease; }
+.xpl-box:focus-within { box-shadow: 0 0 0 3px #7aa7ff; }
+.xpl-box > svg { flex: none; width: 20px; height: 20px; color: var(--color-re-coral-500); }
+.xpl-box input:not([type='hidden']) { flex: 1; min-width: 0; min-height: 40px; background: transparent; font-size: 16px; font-weight: 700; appearance: none; }
+.xpl-box input::placeholder { color: var(--color-re-muted); font-weight: 600; opacity: 1; }
+.xpl-row { display: grid; justify-items: center; gap: 12px; }
+.xpl-row > * { min-width: 0; max-width: 100%; }
+.xpl-filters { display: flex; justify-self: stretch; align-items: center; gap: 10px; }
+.xpl-chips { display: flex; flex: 1; gap: 8px; min-width: 0; padding: 4px 2px; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 94%, transparent); }
+.xpl-chips::-webkit-scrollbar { display: none; }
+.xpl-chips small { font-size: 11px; opacity: 0.8; }
+.xpl-head.is-stuck { gap: 8px; padding-block: 8px; }
+.is-stuck .xpl-search { width: 100%; }
+.is-stuck .xpl-box { padding-block: 3px; box-shadow: var(--shadow-re-sm); }
+.is-stuck .xpl-row { display: flex; gap: 12px; }
+.is-stuck .xpl-row > .ui-tabs { flex: none; flex-wrap: nowrap; }
+.is-stuck .xpl-filters { flex: 1; }
+
+/* ---- What was found ---- */
+.xpl-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
+.xpl-count b { color: var(--color-re-ink); font-size: 18px; font-weight: 900; overflow-wrap: anywhere; }
+.xpl-strip { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 2px; overflow-x: auto; scrollbar-width: none; }
+.xpl-strip::-webkit-scrollbar { display: none; }
+.xpl-strip > * { flex: none; }
+.xpl-strip .ui-chip { max-width: 220px; padding-left: 5px; }
+.xpl-results { display: grid; gap: 16px; transition: opacity 0.2s; }
+.xpl-results > * { min-width: 0; }
+.xpl-results[data-busy] { opacity: 0.55; }
+.xpl-list { display: grid; gap: 14px; }
+.xpl-list > * { min-width: 0; }
+
+/* ---- A search result ---- */
+.xpl-matches { display: grid; gap: 12px; }
+.xpl-match { display: grid; gap: 10px; }
+.xpl-match-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.xpl-match-id { flex: 1 1 200px; min-width: 0; }
+.xpl-match-id h3 { font-size: 15.5px; font-weight: 900; overflow-wrap: anywhere; }
+.xpl-match-id a:hover { color: var(--color-re-coral-600); }
+.xpl-match-id p { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; color: var(--color-re-muted); font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+.xpl-match-acts { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.xpl-match-body { display: grid; grid-template-columns: minmax(0, 1fr) 168px; align-items: start; gap: 12px; margin-left: 54px; }
+.xpl-passage { display: grid; gap: 2px; padding: 10px 14px; border-radius: 18px 18px 18px 4px; background: var(--color-re-bg); line-height: 1.6; overflow-wrap: anywhere; }
+.xpl-match-cover { display: block; overflow: hidden; border-radius: 16px; }
+.xpl-match-meta { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-left: 54px; color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
+
+/* ---- Channels ---- */
+.xpl-channels { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; }
+.xpl-channels > li { min-width: 0; }
+.ui-card.xpl-channel { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.xpl-channel > span:nth-child(2) { flex: 1; min-width: 0; }
+.xpl-channel b { display: block; font-size: 15px; font-weight: 900; overflow-wrap: anywhere; }
+.xpl-channel small { color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
+.xpl-channel svg { flex: none; width: 16px; height: 16px; color: var(--color-re-muted); }
+.xpl-channel-mark { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 14px 14px 14px 4px; background: var(--color-re-info-bg); color: var(--color-re-info-text); font-size: 18px; font-weight: 900; }
+
+/* ---- The end ---- */
+.xpl-promos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 14px; }
+.ui-card.xpl-promo { display: flex; align-items: flex-start; gap: 12px; }
+.xpl-promo > div { display: grid; gap: 6px; min-width: 0; }
+.xpl-promo p { color: var(--color-re-muted); font-size: 13px; }
+.xpl-promo-icon { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 14px 14px 14px 4px; background: var(--color-re-coral-50); color: var(--color-re-coral-500); }
+.xpl-promo-icon svg { width: 20px; height: 20px; }
+.xpl-promo-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 4px; }
+
+@media (max-width: 1000px) {
+  .is-stuck .xpl-row { display: grid; justify-items: stretch; }
+  /* Two lines at most while stuck: the search, and the filters. The tabs are at the top of the page. */
+  .is-stuck .xpl-row > .ui-tabs { display: none; }
+}
+@media (max-width: 680px) {
+  .xpl-box { gap: 6px; padding-left: 14px; }
+  .xpl-box .ui-btn { padding-inline: 14px; }
+  .is-stuck .xpl-filters > :not(.xpl-chips) { display: none; }
+  .xpl-head.is-stuck { gap: 4px; padding-block: 4px; }
+  .xpl-match-body { grid-template-columns: minmax(0, 1fr); margin-left: 0; }
+  .xpl-match-cover { display: none; }
+  .xpl-match-meta { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xpl-head, .xpl-box, .xpl-results { transition: none; }
+}

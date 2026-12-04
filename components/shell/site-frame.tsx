@@ -45,7 +45,8 @@ export interface ShellUser {
  * Every page's frame (docs/design/redesign-build.md): the header, the page,
  * the footer. One frame for both kinds of viewer -- `user` is null for a
  * visitor -- and one place for the post window and the toasts. The header
- * scrolls away: only a page's own bar may stick.
+ * scrolls away, except on 首页 (home.css): elsewhere only a page's own bar
+ * may stick.
  *
  * The header and the footer are the new design. The page between them is
  * either: a new page's outermost element is `.ui-page` and takes the whole

@@ -7,8 +7,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { eq, inArray, sql } from 'drizzle-orm';
-import { isModelKind } from '@/lib/domain/models';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
+import { isModelKind } from '@/lib/domain/models';
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
 vi.mock('@/lib/infra/ai/gateway-generation-pricing', () => ({ gatewayGenerationPricing: async () => undefined, gatewayModelVision: async () => true }));

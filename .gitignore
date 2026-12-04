@@ -55,3 +55,6 @@ node_modules/
 /move/**/build/
 
 /ree-sources/
+
+# local development: this checkout's secrets and guard log (scripts/dev)
+/.re0-dev/

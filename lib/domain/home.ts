@@ -2,7 +2,7 @@ import { answerSummary } from '@/lib/domain/ree-examples';
 import { plainOf, previewOf } from '@/lib/domain/public-qa';
 
 /* In a file of their own, for the browser: the rest of this one needs Zod (public-qa.ts). */
-export { WALL_COLUMNS, WALL_FULL, WALL_ROWS, wallColumns } from '@/lib/domain/wall-columns';
+export { WALL_COLUMNS, WALL_ROWS, wallColumns } from '@/lib/domain/wall-columns';
 
 /**
  * 首页 (docs/design/agent-first.md §1.1), without the database: the counts
@@ -113,6 +113,19 @@ export function pickWall(rows: readonly WallRow[], locale: 'zh' | 'en'): WallIte
   }
   const rounds = Array.from({ length: WALL_PER_REE }, (_, round) => [...perRee.values()].flatMap((own) => own[round] ?? []));
   return rounds.flat().slice(0, WALL_ITEMS);
+}
+
+/** A question short enough for a chip on one line of a phone. */
+const SAMPLE_MAX = 28;
+const SAMPLES = 3;
+
+/** Real questions to start from, off the wall: people have asked them, and a Ree has answered. Chinese characters are twice as wide. */
+export function sampleQuestions(wall: readonly WallItem[]): string[] {
+  const width = (text: string) => Array.from(text).reduce((sum, char) => sum + (char.codePointAt(0)! > 0x2e7f ? 2 : 1), 0);
+  return wall
+    .map((item) => item.question)
+    .filter((question) => width(question) <= SAMPLE_MAX * 1.5)
+    .slice(0, SAMPLES);
 }
 
 /** A Ree that can answer what is being typed, as 首页's box lists it. */

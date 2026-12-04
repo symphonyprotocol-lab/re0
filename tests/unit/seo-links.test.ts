@@ -46,16 +46,20 @@ vi.mock('@/lib/services/explore', () => ({
 }));
 vi.mock('@/lib/services/ree-favorites', () => ({ favoriteReeIds: async () => [], listFavoriteRees: async () => ({ items: [] }) }));
 
+/* Explore's other tab: not what is tested here. */
+vi.mock('@/components/explore/posts-explore', () => ({ PostsExplore: () => null }));
+
 const t = messages('zh');
-const { ExploreView, SiteRail } = await import('@/components/discover/explore-view');
+const { ReesExplore } = await import('@/components/explore/rees-explore');
+const { ReeStrip } = await import('@/components/explore/promos');
 const { exploreBackPath, explorePageCount, explorePagePath, parseExplorePage } = await import('@/components/discover/explore-pages');
 const { rememberExploreReturn } = await import('@/components/discover/public-visit');
 const explorePage = await import('@/app/(product)/(discover)/explore/page');
 
 const wrap = (element: ReturnType<typeof createElement>) => renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t, children: element }));
 const result = (total: number): ExploreResult => ({ mode: 'browse', items: Array.from({ length: 24 }, (_, n) => card(n + 1)), total, nextCursor: 'more' });
-const view = (props: Partial<Parameters<typeof ExploreView>[0]> = {}) =>
-  wrap(createElement(ExploreView, { query: { q: '', category: null, sort: 'active' }, result: result(100), limited: false, signedIn: false, renderedAt: 0, ...props }));
+const view = (props: Partial<Parameters<typeof ReesExplore>[0]> = {}) =>
+  wrap(createElement(ReesExplore, { query: { q: '', category: null, sort: 'active' }, result: result(100), page: 1, limited: false, now: 0, intro: { title: 't', body: 'b' }, ...props }));
 
 beforeEach(() => {
   listing.total = 100;
@@ -95,11 +99,11 @@ describe('Explore for a crawler', () => {
     for (const category of ['technology', 'design', 'business', 'learning', 'professional', 'life', 'other']) {
       expect(html).toContain(`href="/zh/explore?category=${category}"`);
     }
-    expect(html).not.toMatch(/<button[^>]*class="filter/);
+    expect(html).not.toMatch(/<button[^>]*class="ui-chip/);
     expect(html).toContain('href="/zh/r/ree-1"');
     expect(html).not.toContain('from=');
     expect(html).toContain('href="/zh/explore?page=2"');
-    expect(html).toContain(fill(t.discover.explore.pageOf, { page: '1', pages: '5' }));
+    expect(html).toContain(fill(t.ui.pageOf, { page: '1', pages: '5' }));
   });
 
   it('links the pages either side of a middle page, keeping the category', () => {
@@ -109,17 +113,17 @@ describe('Explore for a crawler', () => {
   });
 
   it('has no pages for a search or a list that fits on one', () => {
-    expect(view({ result: { mode: 'search', items: [card(1)], total: 1, nextCursor: null } })).not.toContain('discovery-pager');
-    expect(view({ result: result(20) })).not.toContain('discovery-pager');
+    expect(view({ result: { mode: 'search', items: [card(1)], total: 1, nextCursor: null } })).not.toContain('ui-pages');
+    expect(view({ result: result(20) })).not.toContain('ui-pages');
   });
 
   it('gives /explore one descriptive h1, and each category its own', async () => {
     const all = wrap(await explorePage.default({ searchParams: Promise.resolve({}) }));
     expect(all.match(/<h1\b/g)).toHaveLength(1);
-    expect(all).toContain(`<h1>${t.discover.explore.heading}</h1>`);
+    expect(all).toContain(`<h1 class="ui-h2">${t.discover.explore.heading}</h1>`);
     const design = wrap(await explorePage.default({ searchParams: Promise.resolve({ category: 'design' }) }));
     expect(design.match(/<h1\b/g)).toHaveLength(1);
-    expect(design).toContain(`<h1>${fill(t.discover.explore.categoryHeading, { category: t.common.categories.design })}</h1>`);
+    expect(design).toContain(`<h1 class="ui-h2">${fill(t.discover.explore.categoryHeading, { category: t.common.categories.design })}</h1>`);
   });
 
   it('makes each category and page its own canonical, the order not', async () => {
@@ -147,10 +151,10 @@ describe('Explore for a crawler', () => {
   });
 });
 
-describe('首页 links Rees', () => {
-  it('lists the most active Rees in its right column, each a plain link', () => {
-    const html = wrap(createElement(SiteRail, { popular: [card(1), card(2)], signedIn: false }));
-    expect(html).toContain(t.discover.explore.railPopular);
+describe('帖子 links Rees', () => {
+  it('lists the most active Rees, each a plain link', () => {
+    const html = wrap(createElement(ReeStrip, { label: t.explore.rees, rees: [card(1), card(2)], all: { href: '/explore', label: t.site.visitor.allRees } }));
+    expect(html).toContain(t.explore.rees);
     expect(html).toContain('href="/zh/r/ree-1"');
     expect(html).toContain('href="/zh/r/ree-2"');
     expect(html).toContain('href="/zh/explore"');
