@@ -15,6 +15,7 @@ const root = join(__dirname, '../..');
 const NEW = [
   'components/ui/kit/kit.css',
   'components/ui/kit/showcase.css',
+  'components/ui/kit/discover.css',
   'components/shell/site-frame.css',
   'components/ask/ask-box.css',
   'components/home/home.css',

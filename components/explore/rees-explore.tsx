@@ -1,20 +1,24 @@
 'use client';
 
-import { Fragment, useCallback, useEffect, useRef, useState, useTransition, type MouseEvent, type ReactNode } from 'react';
-import { EXPLORE_RESULTS, REE_CATEGORIES } from '@/lib/constants';
+import { useCallback, useEffect, useRef, useState, useTransition, type MouseEvent } from 'react';
+import { REE_CATEGORIES } from '@/lib/constants';
 import { explorePath, type ExploreQuery, type ExploreSort } from '@/lib/domain/explore';
+import { AI_ANSWER_FEE, PRIVATE_POST_SUGGESTIONS } from '@/lib/domain/post';
 import type { ExploreResult, ReeCard as Card } from '@/lib/services/explore';
-import { ListFoot } from '@/components/content/post-list';
-import { ReeCard } from '@/components/content/ree-card';
+import { composeHref } from '@/components/ask/rules';
+import { openingAsk } from '@/components/ask/compose-link';
 import { useMore } from '@/components/content/use-more';
 import { explorePageCount, explorePagePath } from '@/components/discover/explore-pages';
 import { rememberExploreReturn, takePublicReturn } from '@/components/discover/public-visit';
+import { ExploreReeCard, MatchCard } from '@/components/explore/cards';
+import { ExploreBox, type BoxStatus } from '@/components/explore/explore-box';
 import { ExploreHead } from '@/components/explore/explore-head';
-import { MatchCard } from '@/components/explore/match-card';
+import { SavedStrip, type ChipRee } from '@/components/explore/saved-strip';
 import { useNavigationRouter as useRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Pagination } from '@/components/ui/kit/choices';
-import { Button, IconButton, Loading, Note, Select, StateCard } from '@/components/ui/kit/parts';
+import { ArtEmpty, ChipBar, SortPill, TileGrid, TileSkeleton } from '@/components/ui/kit/discover';
+import { buttonClass, StateCard } from '@/components/ui/kit/parts';
 import { Icon } from '@/components/ui/icons';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
@@ -22,6 +26,9 @@ import './explore.css';
 
 /** What the list had when a card was opened, so coming back shows the same cards at the same place. It lasts as long as this tab's app. */
 let kept: { path: string; scrollY: number; items: Card[]; next: string | null; favorites: string[] } | null = null;
+
+/** The skeletons while another list loads. */
+const LOADING_CARDS = 6;
 
 export interface ReesExploreProps {
   query: ExploreQuery;
@@ -31,42 +38,38 @@ export interface ReesExploreProps {
   limited: boolean;
   favoriteIds?: string[];
   viewerId?: string;
-  now: number;
-  intro: { title: string; body: string };
-  /** Under the bar on the plain list: the Rees the viewer saved. */
-  saved?: ReactNode;
-  /** Above a search's results: ask them all. */
-  together?: ReactNode;
-  /** In place of the results when there are none. */
-  next?: ReactNode;
-  /** At the end. */
-  footer?: ReactNode;
+  /** Every public Ree, for the tab and the empty search; null when it could not be counted. */
+  total: number | null;
+  /** The Rees the viewer saved, shown above the whole list. */
+  saved: readonly ChipRee[];
+  /** The page's heading, for screen readers and search engines; v47 draws none. */
+  heading: string;
+}
+
+/** A search's question as its heading shows it: up to its first question mark. */
+function shortQuestion(q: string, en: boolean): string {
+  const first = q.split(/[？?]/)[0]?.trim();
+  return first && first !== q.trim() ? `${first}${en ? '?' : '？'}` : q;
 }
 
 /**
- * Explore's Rees. The search, the category and the order are the address,
- * so they can be shared, gone back to and crawled; the list loads more as
- * it scrolls, and each batch is also a numbered page with plain links.
+ * Explore's Rees (v47). The search, the category and the order are the
+ * address, so they can be shared, gone back to and crawled; the list loads
+ * more as it scrolls, and each batch is also a numbered page with plain
+ * links.
  */
 export function ReesExplore(props: ReesExploreProps) {
-  const { query, result, page, limited, intro, saved, together, next, footer } = props;
+  const { query, result, page, limited, viewerId, total, saved, heading } = props;
   const { t, locale } = useI18n();
-  const e = t.discover.explore;
+  const x = t.explore;
   const n = (value: number) => formatNumber(value, locale);
   const router = useRouter();
-
-  /* The box follows the address (back, forward, a new search), unless something was typed since the last search. */
-  const [q, setQ] = useState(query.q);
-  const typed = useRef(false);
-  useEffect(() => {
-    if (!typed.current) setQ(query.q);
-  }, [query.q]);
+  const signedIn = Boolean(viewerId);
 
   /* Another search, category or order is a new address. Meanwhile the old list stays, marked busy; the router drops an answer to one that was left. */
   const [pending, startList] = useTransition();
   const [pendingQ, setPendingQ] = useState('');
   const go = (changes: Partial<ExploreQuery>) => {
-    typed.current = false;
     setPendingQ({ ...query, ...changes }.q);
     startList(() => router.push(explorePath(query, changes), { scroll: false }));
   };
@@ -86,125 +89,187 @@ export function ReesExplore(props: ReesExploreProps) {
 
   /* Another address is another list, and so is a search that could not run and now has. Saving a Ree only refreshes this one: what had loaded stays. */
   const list = [current, result.mode, limited].join(' ');
-  const searched = result.mode === 'search';
+  const searched = result.mode === 'search' && !limited;
+  const status: BoxStatus = !searched ? { kind: 'idle' } : result.items.length > 0 ? { kind: 'found', n: n(result.items.length) } : { kind: 'none' };
+  const loginHref = `/login?returnTo=${encodeURIComponent(current)}`;
+
+  const filters = searched || limited ? undefined : (
+    <>
+      <ChipBar label={x.categories}>
+        {[null, ...REE_CATEGORIES].map((category) => (
+          <Link
+            key={category ?? 'all'}
+            href={explorePath({ category })}
+            scroll={false}
+            className="ui-chip"
+            aria-current={query.category === category ? 'page' : undefined}
+            onClick={(event) => follow(event, { category })}
+          >
+            {category ? t.common.categories[category] : t.discover.allCategories}
+          </Link>
+        ))}
+      </ChipBar>
+      <SortPill
+        label={x.sort}
+        value={query.sort}
+        options={(['active', 'answers', 'free'] as const).map((sort) => ({ key: sort, label: t.discover.explore.sorts[sort] }))}
+        onChange={(sort) => go({ sort })}
+      />
+    </>
+  );
+
+  let body;
+  if (limited) {
+    body = (
+      <StateCard
+        icon="clock"
+        error={false}
+        title={x.limited}
+        actions={
+          /* The same address again: the search, if there is room for it now. */
+          <button type="button" className={buttonClass('secondary')} aria-busy={pending || undefined} disabled={pending} onClick={() => startList(() => router.refresh())}>
+            {x.retry}
+          </button>
+        }
+      />
+    );
+  } else if (searched && result.items.length > 0) {
+    const top = result.items.slice(0, PRIVATE_POST_SUGGESTIONS);
+    const credits = top.reduce((sum, ree) => sum + ree.price, 0);
+    const params = new URLSearchParams({ q: query.q });
+    body = (
+      <>
+        <div className="xpl-shead">
+          <b>{fill(x.searchHeadCount, { q: shortQuestion(query.q, locale === 'en'), n: n(result.items.length) })}</b>
+          <small>{x.searchNote}</small>
+        </div>
+        <div className="xpl-rt">
+          <span className="xpl-rt-ic">
+            <Icon name="users" className="" />
+          </span>
+          <div className="xpl-rt-t">
+            <b>{fill(x.togetherTitle, { n: top.length })}</b>
+            <small>{fill(x.togetherBody, { credits: n(credits) })}</small>
+          </div>
+          <span className="xpl-sp" />
+          {signedIn ? (
+            <>
+              <Link href={composeHref('/explore', params, { compose: 'private', rees: top.map((ree) => ree.id).join(','), ask: query.q })} scroll={false} className={buttonClass('primary', { small: true })} onClick={openingAsk}>
+                <Icon name="chat" className="" />
+                {fill(x.together, { n: top.length })}
+              </Link>
+              <Link href={composeHref('/explore', params, { compose: 'public', ask: query.q })} scroll={false} className={buttonClass('secondary', { small: true })} onClick={openingAsk}>
+                <Icon name="globe" className="" />
+                {x.searchPublic}
+              </Link>
+            </>
+          ) : (
+            <Link rel="nofollow" href={loginHref} className={buttonClass('primary', { small: true })}>
+              <Icon name="user" className="" />
+              {fill(x.togetherLogin, { n: top.length })}
+            </Link>
+          )}
+        </div>
+        <div className="xpl-results" data-busy={pending || undefined} aria-busy={pending}>
+          <Results key={list} {...props} current={current} />
+        </div>
+      </>
+    );
+  } else if (searched) {
+    const params = new URLSearchParams({ q: query.q });
+    body = (
+      <>
+        <ArtEmpty
+          question={query.q}
+          title={x.emptyTitle}
+          body={fill(x.emptyBody, { n: total === null ? '' : n(total), q: query.q })}
+          actions={
+            <button type="button" className={buttonClass('secondary', { small: true })} onClick={() => go({ q: '', category: null, sort: 'active' })}>
+              <Icon name="refresh" className="" />
+              {x.reset}
+            </button>
+          }
+        />
+        <div className="xpl-two">
+          <Link href={signedIn ? '/rees/new' : `/login?returnTo=${encodeURIComponent('/rees/new')}`} rel={signedIn ? undefined : 'nofollow'} className="xpl-opt">
+            <b>
+              <Icon name="plus" className="" />
+              {x.buildTitle}
+            </b>
+            <span>{x.buildBody}</span>
+            <span className="xpl-go-l">
+              {signedIn ? x.buildGo : x.login}
+              <Icon name="arrow" className="" />
+            </span>
+          </Link>
+          <Link
+            href={signedIn ? composeHref('/explore', params, { compose: 'public', ask: query.q }) : loginHref}
+            rel={signedIn ? undefined : 'nofollow'}
+            scroll={signedIn ? false : undefined}
+            className="xpl-opt"
+            onClick={signedIn ? openingAsk : undefined}
+          >
+            <b>
+              <Icon name="globe" className="" />
+              {x.postTitle}
+            </b>
+            <span>{fill(x.postBody, { fee: AI_ANSWER_FEE })}</span>
+            <span className="xpl-go-l">
+              {signedIn ? x.postGo : x.login}
+              <Icon name="arrow" className="" />
+            </span>
+          </Link>
+        </div>
+      </>
+    );
+  } else if (pending && !searching) {
+    body = (
+      <TileGrid busy label={x.loading}>
+        {Array.from({ length: LOADING_CARDS }, (_, index) => (
+          <TileSkeleton key={index} />
+        ))}
+      </TileGrid>
+    );
+  } else {
+    const category = query.category ? t.common.categories[query.category] : null;
+    body = (
+      <>
+        <p className="xpl-lnote">{category ? fill(x.categoryNote, { category, n: n(result.total) }) : fill(x.browseNote, { n: n(result.total) })}</p>
+        {!query.category && page === 1 && saved.length > 0 && <SavedStrip rees={saved} />}
+        {result.items.length > 0 ? (
+          <div className="xpl-results" data-busy={pending || undefined} aria-busy={pending}>
+            <Results key={list} {...props} current={current} />
+          </div>
+        ) : (
+          <StateCard
+            title={t.discover.explore.emptyTitle}
+            body={t.discover.explore.emptyBody}
+            actions={
+              <button type="button" className={buttonClass('secondary')} onClick={() => go({ q: '', category: null, sort: 'active' })}>
+                <Icon name="refresh" className="" />
+                {x.reset}
+              </button>
+            }
+          />
+        )}
+      </>
+    );
+  }
 
   return (
     <>
-      <header className="xpl-intro">
-        <h1 className="ui-h2">{intro.title}</h1>
-        <p className="ui-small">{intro.body}</p>
-      </header>
-      <ExploreHead
-        current="rees"
-        search={
-          <form
-            role="search"
-            action="/explore"
-            className="xpl-box"
-            onSubmit={(event) => {
-              event.preventDefault();
-              go({ q: q.trim() });
-            }}
-          >
-            <Icon name="search" className="" />
-            <input
-              id="explore-input"
-              name="q"
-              value={q}
-              maxLength={4000}
-              autoComplete="off"
-              enterKeyHint="search"
-              aria-label={e.label}
-              placeholder={e.placeholder}
-              onChange={(event) => {
-                typed.current = true;
-                setQ(event.target.value);
-              }}
-            />
-            {query.q && <IconButton icon="close" flat label={e.clear} onClick={() => go({ q: '' })} />}
-            <Button type="submit" look="primary" busy={searching && q.trim() === pendingQ}>
-              {e.submit}
-            </Button>
-          </form>
-        }
-        filters={
-          <>
-            <nav className="xpl-chips" aria-label={e.categoriesLabel}>
-              {[null, ...REE_CATEGORIES].map((category) => (
-                <Link
-                  key={category ?? 'all'}
-                  href={explorePath({ category })}
-                  scroll={false}
-                  className="ui-chip"
-                  aria-current={query.category === category ? 'page' : undefined}
-                  onClick={(event) => follow(event, { category })}
-                >
-                  {category ? t.common.categories[category] : t.discover.allCategories}
-                </Link>
-              ))}
-            </nav>
-            <Select label={e.sort} aria-label={e.sort} value={query.sort} onChange={(event) => go({ sort: event.target.value as ExploreSort })}>
-              {(['active', 'answers', 'free'] as const).map((sort) => (
-                <option key={sort} value={sort}>
-                  {e.sorts[sort]}
-                </option>
-              ))}
-            </Select>
-          </>
-        }
-      />
-
-      {limited && (
-        <Note tone="warn" icon="clock" role="alert">
-          {e.limited}{' '}
-          {/* The same address again: the search, if there is room for it now. */}
-          <Button small look="white" busy={pending} onClick={() => startList(() => router.refresh())}>
-            {e.retry}
-          </Button>
-        </Note>
-      )}
-      <div role="status" aria-live="polite" className="xpl-count">
-        {searching ? (
-          <Loading>{fill(e.searching, { q: pendingQ })}</Loading>
-        ) : (
-          <>
-            {query.q && !limited && <b>{fill(t.explore.searchHead, { q: query.q })}</b>}
-            <span>{fill(e.results, { n: n(result.total) })}</span>
-            <small>{searched ? fill(e.searchNote, { n: EXPLORE_RESULTS }) : e.browseNote}</small>
-          </>
-        )}
-      </div>
-      {/* These come from the server ready made, without a key: each in a fragment of its own. */}
-      <Fragment>{!query.q && !query.category && page === 1 && saved}</Fragment>
-      <Fragment>{searched && together}</Fragment>
-
-      <div className="xpl-results" data-busy={pending || undefined} aria-busy={pending}>
-        {result.items.length > 0 ? (
-          <Results key={list} {...props} current={current} />
-        ) : (
-          <>
-            <StateCard
-              title={e.emptyTitle}
-              body={e.emptyBody}
-              actions={
-                <Button look="white" icon="refresh" onClick={() => go({ q: '', category: null, sort: 'active' })}>
-                  {e.reset}
-                </Button>
-              }
-            />
-            <Fragment>{query.q && next}</Fragment>
-          </>
-        )}
-      </div>
-      <Fragment>{footer}</Fragment>
+      <h1 className="sr-only">{heading}</h1>
+      <ExploreHead current="rees" total={total} box={<ExploreBox value={query.q} busy={searching} status={status} onSearch={(q) => go({ q })} />} filters={filters} />
+      {body}
     </>
   );
 }
 
 /** One list. A new one is a new component, so nothing of the last one's loading is left in it. */
-function Results({ query, result, page, limited, favoriteIds, viewerId, now, current }: ReesExploreProps & { current: string }) {
+function Results({ query, result, page, limited, favoriteIds, viewerId, current }: ReesExploreProps & { current: string }) {
   const { t, locale } = useI18n();
-  const e = t.discover.explore;
+  const x = t.explore;
+  const n = (value: number) => formatNumber(value, locale);
   const searched = result.mode === 'search';
   const [favorites, setFavorites] = useState(() => favoriteIds ?? []);
   const listPath = explorePath(limited ? { ...query, q: '' } : query);
@@ -233,7 +298,7 @@ function Results({ query, result, page, limited, favoriteIds, viewerId, now, cur
   /* Back from a Ree's page: the cards that were loaded, where they were; with none kept, the start of the list. */
   const top = useRef<HTMLDivElement>(null);
   const toTop = useCallback(() => {
-    const head = document.querySelector('.xpl-head')?.getBoundingClientRect().height ?? 0;
+    const head = document.querySelector('.xpl-stick')?.getBoundingClientRect().height ?? 0;
     if (top.current) window.scrollTo({ top: Math.max(0, window.scrollY + top.current.getBoundingClientRect().top - head - 12), behavior: 'instant' });
   }, []);
   useEffect(() => {
@@ -263,19 +328,45 @@ function Results({ query, result, page, limited, favoriteIds, viewerId, now, cur
   const pages = searched ? 1 : explorePageCount(result.total);
   return (
     <div ref={top} className="xpl-list" onClickCapture={keep}>
-      <div id="explore-results" className={searched ? 'xpl-matches' : 'rcard-grid'} role="group" aria-label={e.list} aria-busy={foot.loading || undefined}>
-        {list.items.map((ree, index) =>
-          searched ? (
+      {searched ? (
+        <div id="explore-results" className="xpl-mlist" role="group" aria-label={t.discover.explore.list} aria-busy={foot.loading || undefined}>
+          {list.items.map((ree, index) => (
             <MatchCard key={ree.id} ree={ree} best={index === 0} returnTo={current} favorite={favoriteIds && saved.has(ree.id)} onFavorite={marked(ree.id)} viewerId={viewerId} />
+          ))}
+        </div>
+      ) : (
+        <TileGrid id="explore-results" label={t.discover.explore.list} busy={foot.loading}>
+          {list.items.map((ree) => (
+            <ExploreReeCard key={ree.id} ree={ree} returnTo={current} favorite={favoriteIds && saved.has(ree.id)} onFavorite={marked(ree.id)} viewerId={viewerId} />
+          ))}
+        </TileGrid>
+      )}
+      {!searched && (
+        <div ref={foot.sentinel} className="xpl-lend">
+          {!foot.more ? (
+            <p>{fill(x.end, { n: n(result.total) })}</p>
+          ) : foot.failed ? (
+            <>
+              <p role="alert">{x.loadFailed}</p>
+              <button type="button" className={buttonClass('secondary', { small: true })} onClick={foot.onMore}>
+                {x.retry}
+              </button>
+            </>
           ) : (
-            <ReeCard key={ree.id} ree={ree} returnTo={current} favorite={favoriteIds && saved.has(ree.id)} onFavorite={marked(ree.id)} viewerId={viewerId} pinned={ree.pinned && query.sort === 'active'} now={now} />
-          ),
-        )}
-      </div>
-      <ListFoot
-        {...foot}
-        labels={{ more: e.loadMore, loading: e.loading, failed: e.loadFailed, end: searched ? null : fill(e.end, { n: formatNumber(result.total, locale) }) }}
-      />
+            <>
+              <TileGrid>
+                <TileSkeleton />
+                <TileSkeleton />
+                <TileSkeleton />
+              </TileGrid>
+              <p role="status">{foot.loading ? x.loadingMore : fill(x.shown, { n: n(list.items.length) })}</p>
+              <button type="button" className={buttonClass('secondary', { small: true })} disabled={foot.loading} onClick={foot.onMore}>
+                {x.loadMore}
+              </button>
+            </>
+          )}
+        </div>
+      )}
       {/* For whoever does not scroll (a crawler). Once the list has grown it is no longer this one page. */}
       {!foot.grew && (
         <Pagination
