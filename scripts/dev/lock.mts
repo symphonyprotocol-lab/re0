@@ -1,25 +1,28 @@
 /**
  * Holds the lock that keeps a second `npm run db:migrate` out: an advisory
- * lock on a connection of its own, through the proxy. Started by lock.mjs,
+ * lock on a connection of its own, straight to Postgres. Started by lock.mjs,
  * which talks to it over IPC. It says `held` or `taken` first; then it looks
  * every half second whether this connection still holds the lock, and says
  * `lost` and ends when it does not or cannot tell. `check` asks at once.
  */
-import { Client, neonConfig } from '@neondatabase/serverless';
+import pg from 'pg';
+import { directPgConnection, PG_CONNECT_TIMEOUT_MS } from '../../lib/infra/db-driver.js';
 
 /* Only this command's: the tests use another pair. */
 const LOCK = [48213, 5] as const;
-
-neonConfig.wsProxy = () => process.env.DATABASE_WS_PROXY!;
-neonConfig.useSecureWebSocket = false;
-neonConfig.pipelineTLS = false;
-neonConfig.pipelineConnect = false;
 
 const tell = (message: string, then: () => void = () => {}) => (process.connected ? process.send!(message, then) : then());
 const lost = () => tell('lost', () => process.exit(3));
 process.on('disconnect', () => process.exit(0));
 
-const client = new Client({ connectionString: process.env.DATABASE_URL! });
+let client: pg.Client;
+try {
+  client = new pg.Client({ ...directPgConnection(process.env.DATABASE_URL!), connectionTimeoutMillis: PG_CONNECT_TIMEOUT_MS, keepAlive: true });
+} catch {
+  /* A connection string that is not allowed: nothing was opened. */
+  lost();
+  throw new Error('unreachable');
+}
 client.on('error', lost);
 client.on('end', lost);
 

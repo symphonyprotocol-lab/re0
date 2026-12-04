@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createServer, type AddressInfo, type Server } from 'node:net';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -50,6 +51,17 @@ function runCommandsFile(code: string, path: string, { guarded }: { guarded: boo
   return start([program], { PATH: path, ...(guarded ? { NODE_OPTIONS: `--require "${guard}"`, RE0_DEV_LOG: log } : {}) });
 }
 
+/* Servers for the guarded programs to reach: they listen here, in the test process, and are closed at the end. */
+const servers: Server[] = [];
+async function listening(server: Server): Promise<AddressInfo> {
+  servers.push(server);
+  await new Promise<void>((done, failed) => server.once('error', failed).once('listening', done));
+  return server.address() as AddressInfo;
+}
+afterAll(async () => {
+  await Promise.all(servers.map((server) => new Promise((done) => server.close(done))));
+});
+
 const LOADED = `require('node:net').Socket.prototype[Symbol.for('re0.dev-guard')] === true`;
 const OUTCOME = `const outcome = (start) => new Promise((done) => { try { const s = start(); s.on('error', (e) => done(e.code)); s.on('connect', () => done('connected')); } catch (e) { done(e.code); } });`;
 
@@ -75,14 +87,14 @@ describe('network', () => {
   });
 
   it('reads ports and local socket paths exactly as Node does', async () => {
+    const sock = join(dir, 's');
+    const { port } = await listening(createServer((s) => s.end()).listen(0, '127.0.0.1'));
+    await listening(createServer((s) => s.end()).listen(sock));
     expect(await run(`
       ${OUTCOME}
       const net = require('net');
-      const sock = process.cwd() + '/s';
-      const server = net.createServer((s) => s.end()).listen(sock);
-      await new Promise((done) => server.on('listening', done));
-      const tcp = net.createServer((s) => s.end()).listen(0, '127.0.0.1');
-      await new Promise((done) => tcp.on('listening', done));
+      const sock = ${JSON.stringify(sock)};
+      const tcp = { address: () => ({ port: ${port} }) };
       const hex = '0x' + tcp.address().port.toString(16);
       return {
         refused: [
@@ -129,9 +141,7 @@ describe('network', () => {
     expect(await run(`
       ${OUTCOME}
       const net = require('net');
-      const server = net.createServer((s) => s.end()).listen(0, '127.0.0.1');
-      await new Promise((done) => server.on('listening', done));
-      const { port } = server.address();
+      const port = ${(await listening(createServer((s) => s.end()).listen(0, '127.0.0.1'))).port};
       const own = (answer) => (host, options, cb) => (answer instanceof Error ? cb(answer) : cb(null, options.all ? answer : answer[0].address, 4));
       const at = (address) => [{ address, family: 4 }];
       return [

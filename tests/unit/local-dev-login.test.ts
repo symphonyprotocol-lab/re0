@@ -1,16 +1,19 @@
-import { fork, type ChildProcess } from 'node:child_process';
 import { createServer, request, type IncomingHttpHeaders, type Server } from 'node:http';
 import { connect, createServer as createSocket, type AddressInfo } from 'node:net';
 import { resolve } from 'node:path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { pathToFileURL } from 'node:url';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/* scripts/dev/login.mjs against a stand-in for the app on this computer. */
+/*
+ * scripts/dev/login.mjs against a stand-in for the app. Both listen on this
+ * computer, in this test process, and are closed at the end.
+ */
 
 const SECRET = 'FAKE_7d1c_sign_in_secret';
 
 describe('the test sign-in page', () => {
   let app: Server;
-  let login: ChildProcess;
+  let login: Server;
   let appPort = 0;
   let port = 0;
   let output = '';
@@ -46,20 +49,14 @@ describe('the test sign-in page', () => {
     await new Promise<void>((done) => free.listen(0, '127.0.0.1', done));
     port = (free.address() as AddressInfo).port;
     await new Promise((done) => free.close(done));
-    login = fork(resolve('scripts/dev/login.mjs'), [], {
-      env: { NODE_ENV: 'test', PATH: '', APP_BASE_URL: `http://localhost:${appPort}`, LOGIN_PORT: String(port), E2E_LOGIN_SECRET: SECRET },
-      execArgv: [],
-      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
-    });
-    for (const stream of [login.stdout!, login.stderr!]) stream.on('data', (data) => (output += data));
-    for (let i = 0; ; i += 1) {
-      if (await ask('GET', '/').then(() => true, () => false)) break;
-      if (i > 100) throw new Error(`it did not start: ${output}`);
-      await new Promise((next) => setTimeout(next, 50));
-    }
+    const { startLogin } = await import(/* @vite-ignore */ pathToFileURL(resolve('scripts/dev/login.mjs')).href);
+    vi.spyOn(console, 'log').mockImplementation((...args) => void (output += args.join(' ')));
+    vi.spyOn(console, 'error').mockImplementation((...args) => void (output += args.join(' ')));
+    login = await startLogin({ appBaseUrl: `http://localhost:${appPort}`, port: String(port), secret: SECRET });
   }, 20_000);
   afterAll(async () => {
-    login?.kill();
+    vi.restoreAllMocks();
+    await new Promise((done) => login.close(done));
     await new Promise((done) => app.close(done));
   });
   beforeEach(() => {
@@ -118,7 +115,8 @@ describe('the test sign-in page', () => {
     }
   });
 
-  it('listens on this computer only, and ends with the launcher', async () => {
+  it('listens on this computer only', async () => {
+    expect(login.address()).toMatchObject({ address: '127.0.0.1', port });
     /* A server on every address would answer here too. */
     const outcome = await new Promise((done) => {
       const socket = connect({ host: '::1', port });
@@ -126,8 +124,10 @@ describe('the test sign-in page', () => {
       socket.on('error', () => done('refused'));
     });
     expect(outcome).toBe('refused');
-    const ended = new Promise((done) => login.on('exit', done));
-    login.disconnect();
-    expect(await ended).toBe(0);
+  });
+
+  it('says why when its port is taken, and starts nothing', async () => {
+    const { startLogin } = await import(/* @vite-ignore */ pathToFileURL(resolve('scripts/dev/login.mjs')).href);
+    await expect(startLogin({ appBaseUrl: `http://localhost:${appPort}`, port: String(port), secret: SECRET })).rejects.toMatchObject({ code: 'EADDRINUSE' });
   });
 });

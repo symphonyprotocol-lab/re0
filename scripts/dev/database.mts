@@ -1,14 +1,16 @@
 /**
- * Reads what the local commands need to know about the database, through the
- * proxy the app uses, in a read-only transaction that is rolled back. Run as
- * a program (`database.mts state|sealed|unfinished`) it prints one line of
- * JSON; environment.mjs starts it with the guard and the fixed address. It
- * never changes anything, and never reads a value that is encrypted: it only
- * counts them.
+ * Reads what the local commands need to know about the database, as the app
+ * reaches it (DB_DRIVER=pg, straight to Postgres), in a read-only transaction
+ * that is rolled back. Run as a program (`database.mts state|sealed|unfinished`)
+ * it prints one line of JSON; environment.mjs starts it with the guard and the
+ * fixed address. It never changes anything, and never reads a value that is
+ * encrypted: it only counts them.
  */
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { Client, neonConfig } from '@neondatabase/serverless';
+import pg from 'pg';
+import { directPgConnection, PG_CONNECT_TIMEOUT_MS } from '../../lib/infra/db-driver.js';
+import { inspect, planDeploy, type DeployPlan } from '../database-cutover.mjs';
 import { localMigrations, type LocalMigration } from '../migration-journal.mjs';
 
 export interface AppliedRow {
@@ -18,13 +20,13 @@ export interface AppliedRow {
 }
 
 export interface MigrationPlan {
-  /** What drizzle's migrator would run, in order. */
+  /** What `npm run db:deploy` would run, in order. */
   run: LocalMigration[];
   /** Of those, the ones whose text is already applied: they would run again. */
   again: string[];
   /** Not applied. */
   missing: string[];
-  /** Not applied, and the migrator would skip them: something newer is applied. */
+  /** Not applied, and below something newer that is: `db:deploy` refuses them, drizzle-kit skips them. */
   skipped: string[];
   /** Applied at the same time with another text: edited since, or another migration. */
   edited: string[];
@@ -37,14 +39,14 @@ export interface MigrationPlan {
 }
 
 /**
- * The migrator runs every file whose `when` is later than the `created_at` of
- * one row: `order by created_at desc limit 1`. It never looks at hashes, and
- * Postgres puts null first, which it reads as 0 (drizzle-orm's
- * `PgDialect.migrate`; a test compares this with the installed version).
+ * `npm run db:deploy` (scripts/database-cutover.mts, `applyMigrations`) runs
+ * every file whose `when` is later than the newest applied `created_at`. It
+ * never looks at hashes, and reads a row without a time as 0. A test compares
+ * this with that function.
  */
 export function newestApplied(applied: readonly AppliedRow[]): number | null {
   if (applied.length === 0) return null;
-  return applied.some((row) => row.createdAt === null) ? 0 : Math.max(...applied.map((row) => row.createdAt!));
+  return Math.max(...applied.map((row) => row.createdAt ?? 0));
 }
 
 export function planMigrations(applied: readonly AppliedRow[], local: readonly LocalMigration[]): MigrationPlan {
@@ -93,6 +95,8 @@ export interface Answered {
 export interface DatabaseState extends Answered {
   applied: AppliedRow[];
   plan: MigrationPlan;
+  /** What `db:deploy` would do with the schema itself: only `archive: false` leaves it as it is. */
+  deploy: DeployPlan;
 }
 
 /**
@@ -110,12 +114,8 @@ export const KEY_COLUMNS = [
 
 type Query = <Row>(text: string, values?: unknown[]) => Promise<Row[]>;
 
-async function reading<T>(url: string, proxy: string, read: (query: Query) => Promise<T>): Promise<T & Answered> {
-  neonConfig.wsProxy = () => proxy;
-  neonConfig.useSecureWebSocket = false;
-  neonConfig.pipelineTLS = false;
-  neonConfig.pipelineConnect = false;
-  const client = new Client({ connectionString: url });
+async function reading<T>(url: string, read: (query: Query, client: pg.Client) => Promise<T>): Promise<T & Answered> {
+  const client = new pg.Client({ ...directPgConnection(url), connectionTimeoutMillis: PG_CONNECT_TIMEOUT_MS });
   client.on('error', () => {});
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
@@ -130,7 +130,7 @@ async function reading<T>(url: string, proxy: string, read: (query: Query) => Pr
               oid::text || ' ' || extract(epoch from pg_postmaster_start_time())::text as identity
          from pg_database where datname = current_database()`,
     );
-    const result = await read(query);
+    const result = await read(query, client);
     await client.query('rollback');
     return { ...answered!, ...result };
   };
@@ -144,12 +144,13 @@ async function reading<T>(url: string, proxy: string, read: (query: Query) => Pr
   }
 }
 
-export function readState(url: string, proxy: string, migrations: string): Promise<DatabaseState> {
-  return reading(url, proxy, async (query) => {
+export function readState(url: string, migrations: string): Promise<DatabaseState> {
+  return reading(url, async (query, client) => {
     const [journal] = await query<{ there: boolean }>("select to_regclass('drizzle.__drizzle_migrations') is not null as there");
     const rows = journal!.there ? await query<{ hash: string; created_at: string | null }>('select hash, created_at from drizzle.__drizzle_migrations order by id') : [];
     const applied = rows.map((row) => ({ hash: row.hash, createdAt: row.created_at === null ? null : Number(row.created_at) }));
-    return { applied, plan: planMigrations(applied, localMigrations(migrations)) };
+    /* Its own reading of the schema: it only selects. */
+    return { applied, plan: planMigrations(applied, localMigrations(migrations)), deploy: planDeploy(await inspect(client)) };
   });
 }
 
@@ -157,8 +158,8 @@ export function readState(url: string, proxy: string, migrations: string): Promi
  * How many values were made with a key: in the columns above, and in any
  * other table (an archived one too) whose column name says it is sealed.
  */
-export function countSealed(url: string, proxy: string): Promise<Answered & { sealed: number }> {
-  return reading(url, proxy, async (query) => {
+export function countSealed(url: string): Promise<Answered & { sealed: number }> {
+  return reading(url, async (query) => {
     const named = await query<{ schema: string; table: string; column: string }>(
       `select n.nspname as schema, c.relname as "table", a.attname as "column"
          from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace
@@ -182,8 +183,8 @@ export function countSealed(url: string, proxy: string): Promise<Answered & { se
 }
 
 /** How many sources opening a page could start again. */
-export function countUnfinished(url: string, proxy: string): Promise<Answered & { unfinished: number }> {
-  return reading(url, proxy, async (query) => {
+export function countUnfinished(url: string): Promise<Answered & { unfinished: number }> {
+  return reading(url, async (query) => {
     const [row] = await query<{ count: string }>("select count(*)::text as count from public.knowledge where status in ('pending', 'processing')");
     return { unfinished: Number(row!.count) };
   });
@@ -191,11 +192,10 @@ export function countUnfinished(url: string, proxy: string): Promise<Answered & 
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const url = process.env.DATABASE_URL!;
-  const proxy = process.env.DATABASE_WS_PROXY!;
   const reads: Record<string, () => Promise<Answered>> = {
-    state: () => readState(url, proxy, join(process.cwd(), 'db', 'migrations')),
-    sealed: () => countSealed(url, proxy),
-    unfinished: () => countUnfinished(url, proxy),
+    state: () => readState(url, join(process.cwd(), 'db', 'migrations')),
+    sealed: () => countSealed(url),
+    unfinished: () => countUnfinished(url),
   };
   let answer: Answered | { error: string };
   try {

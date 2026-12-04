@@ -1,16 +1,17 @@
 /*
- * That the database which answers through the proxy is the one in the local
- * containers. It only reads: `docker context inspect`, `docker inspect` and
+ * That the database which answers on 127.0.0.1:5432 is the one in the local
+ * container, and that both local containers are as docker-compose.yml makes
+ * them. It only reads: `docker context inspect`, `docker inspect` and
  * read-only queries with `docker exec`. (db:migrate's backup uses `exec` too,
  * in migrate.mjs.) It never makes, starts or stops a container.
  */
 import { collect, HOME, shellEnv, StopError } from './environment.mjs';
 
 export const POSTGRES = 're0-dev-pg';
-const CONTAINERS = [
+export const CONTAINERS = Object.freeze([
   { name: POSTGRES, port: 5432, what: 'Postgres' },
-  { name: 're0-dev-wsproxy', port: 5433, what: 'the proxy' },
-];
+  { name: 're0-dev-storage', port: 9000, what: 'the file store' },
+]);
 
 /** The database's oid and the server's start time: as database.mts reads them. */
 const IDENTITY = "select oid::text || ' ' || extract(epoch from pg_postmaster_start_time())::text from pg_database where datname = current_database()";
@@ -52,14 +53,14 @@ async function checkPorts(docker, stopped) {
   }
 }
 
-/** `answered`: what the database said about itself through the proxy. */
+/** `answered`: what the database on 127.0.0.1:5432 said about itself. */
 export async function checkServer(target, answered, tools, stopped) {
   const docker = await connectDocker(target, tools, stopped);
   await checkPorts(docker, stopped);
   const { code, stdout } = await docker.psql(IDENTITY);
-  if (code !== 0 || stdout.trim() === '') throw new StopError(`${stopped}: the ${POSTGRES} container (127.0.0.1:5432) did not answer.`);
+  if (code !== 0 || stdout.trim() === '') throw new StopError(`${stopped}: the ${POSTGRES} container did not answer.`);
   if (stdout.trim() !== answered.identity) {
-    throw new StopError(`${stopped}: the proxy on 127.0.0.1:5433 answers for another database than the ${POSTGRES} container on 127.0.0.1:5432. Check what uses port 5433.`);
+    throw new StopError(`${stopped}: the database on 127.0.0.1:5432 is not the one in the ${POSTGRES} container. Check what uses port 5432.`);
   }
   return docker;
 }

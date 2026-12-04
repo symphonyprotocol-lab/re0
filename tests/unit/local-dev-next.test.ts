@@ -7,7 +7,11 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-/* The launcher's environment and process handling with a real `next dev`, on a small app in a temporary folder. */
+/*
+ * The launcher's environment and process handling with a real `next dev`, on
+ * a small app in a temporary folder. It starts a development server, so it
+ * runs only in CI: local runs leave it out.
+ */
 
 const script = (name: string) => resolve('scripts/dev', name);
 
@@ -17,7 +21,7 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-describe('a real next dev', () => {
+describe.skipIf(!process.env.CI)('a real next dev', () => {
   /* Unique for each run, so a match can only come from these files or the shell. */
   const mark = `FAKE${randomBytes(6).toString('hex')}`;
   const NAMES = ['PLAIN', 'EXPORTED', 'QUOTED', 'MULTI', 'EXPANDED', 'odd.name-x', 'LINKED', 'DEVELOPMENT', 'FROM_SHELL', 'LATER', 'NEW_FILE', 'NEXT_PUBLIC_FAKE'];

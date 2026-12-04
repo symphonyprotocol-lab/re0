@@ -9,8 +9,9 @@
  * The database must be on the local re0-dev server and belong to re0_test,
  * and have a name that tests use. `re0` is always refused. The key, the
  * backups and the guard's log go in the folder, which must exist, be empty or
- * hold only an earlier test, and never be where the real ones are.
- * Ports 3051 and 3052.
+ * hold only an earlier test, and never be where the real ones are. Files go
+ * in the tests' bucket, re0-test, with its own account (scripts/dev-storage.sh),
+ * never in re0-files. Ports 3051 and 3052.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -42,6 +43,7 @@ await command(async () => {
     url: `postgres://re0_test:re0_test@127.0.0.1:5432/${database}`,
     port: 3051,
     loginPort: 3052,
+    storage: { ...LOCAL.storage, bucket: 're0-test', account: 'TEST' },
     home: path.join(home, 'shared'),
     backups: path.join(home, 'backups'),
     checkout: path.join(home, 'checkout'),

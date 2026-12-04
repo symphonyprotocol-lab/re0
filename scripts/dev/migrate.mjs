@@ -1,7 +1,8 @@
 /*
  * `npm run db:migrate`: backs up the local database (re0-dev), checks the
- * backup, then applies this checkout's migrations. The database is fixed; no
- * variable or `.env*` file is used. Production migrates through `db:deploy`.
+ * backup, then applies this checkout's migrations with `npm run db:deploy`'s
+ * own code, as the server does. The database is fixed; no variable or `.env*`
+ * file is used.
  */
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -25,18 +26,20 @@ const name = (file) => (file.startsWith(`${HOME}${path.sep}`) ? `~${file.slice(H
 
 /* ---- Which migrations ---- */
 
-/** Stops for anything the migrator would get wrong. It has no override: someone has to look. */
-function checkPlan({ run, again, skipped, edited, repeated, unknown }, applied) {
+/** Stops for anything `db:deploy` would get wrong, or do to the schema. It has no override: someone has to look. */
+function checkPlan({ run, again, skipped, edited, repeated, unknown }, applied, deploy) {
   const problems = [];
+  if ('refuse' in deploy) problems.push(`\`npm run db:deploy\` refuses this database: ${deploy.refuse}.`);
+  else if (deploy.archive) problems.push(`\`npm run db:deploy\` would move the old app's tables out of public first (${deploy.reason}). That is the production switch-over, not a local migration.`);
   if (skipped.length > 0) {
-    problems.push(`${skipped.join(', ')}: not applied, but something newer is, so drizzle would skip it. Update this checkout first. Only a migration that has never run on any database may get a later \`when\`.`);
+    problems.push(`${skipped.join(', ')}: not applied, but something newer is, so \`db:deploy\` refuses it (drizzle-kit would skip it). Update this checkout first. Only a migration that has never run on any database may get a later \`when\`.`);
   }
   if (run.length > 0) {
-    if (again.length > 0) problems.push(`${again.join(', ')}: already applied, but drizzle would run it again. Check whether its \`when\` in db/migrations/meta/_journal.json was changed.`);
+    if (again.length > 0) problems.push(`${again.join(', ')}: already applied, but \`db:deploy\` would run it again. Check whether its \`when\` in db/migrations/meta/_journal.json was changed.`);
     if (unknown > 0) problems.push(`${unknown} applied migration(s) are not in this checkout, or are listed more than once. Check whether the database was migrated from a newer checkout or another branch.`);
     if (edited.length > 0) problems.push(`${edited.join(', ')}: applied with another text. Check whether the file was edited later, or whether another migration has the same \`when\`.`);
     if (repeated.length > 0) problems.push(`${repeated.join(', ')}: the same text or \`when\` as another file in this checkout.`);
-    if (applied.some((row) => row.createdAt === null)) problems.push('An applied migration has no time, so drizzle would run every migration again.');
+    if (applied.some((row) => row.createdAt === null)) problems.push('An applied migration has no time: drizzle-kit would run every migration again. Check how it got there.');
   }
   if (problems.length > 0) throw new StopError(`${STOPPED}, and no backup was made. Check this first:\n\n${problems.map((problem) => `  - ${problem}`).join('\n')}`);
 }
@@ -203,7 +206,7 @@ export async function migrate(target, argv, tools = TOOLS) {
     try {
       lock = await tools.takeLock(target, env, () => stop.stop({ text: 'its lock was lost', code: 1 }));
     } catch {
-      throw new StopError(`${STOPPED}: the local database did not answer through its proxy on 127.0.0.1:5433, so its lock could not be taken.\nIf re0-dev is not running, start it with:\n\n  npm run db:up`);
+      throw new StopError(`${STOPPED}: the local database on 127.0.0.1:5432 did not answer, so its lock could not be taken.\nIf re0-dev is not running, start it with:\n\n  npm run db:up`);
     }
     if (lock === null) throw new StopError(`${STOPPED}: another \`npm run db:migrate\` is running.`);
     stop.check();
@@ -223,7 +226,7 @@ async function locked(target, env, tools, stop, lock) {
 
   const before = await tools.query(target, env, 'state', STOPPED);
   const docker = await checkServer(target, before, tools, STOPPED);
-  checkPlan(before.plan, before.applied);
+  checkPlan(before.plan, before.applied, before.deploy);
   const { run } = before.plan;
   if (run.length === 0) {
     console.log(`The local database has all of this checkout's migrations. Nothing to do.`);
@@ -247,7 +250,7 @@ async function locked(target, env, tools, stop, lock) {
   stop.check();
 
   const unknown = (why, code = 1) => new StopError(`The result is unknown: ${why}. Check the database before you use it.\nThe backup from before is ${name(backup)}`, code);
-  const exit = await runChild(process.execPath, [tools.migrator, 'migrate'], {
+  const exit = await runChild(process.execPath, tools.migrator, {
     cwd: ROOT,
     env: { ...env, ...databaseEnv(target) },
     stdio: ['ignore', 'inherit', 'inherit'],
@@ -258,9 +261,9 @@ async function locked(target, env, tools, stop, lock) {
     if (reason) throw unknown(`${reason.text} while the migrations ran or were being checked`, reason.code);
   };
   interrupted();
-  if (exit !== 0) throw unknown('drizzle-kit did not finish');
+  if (exit !== 0) throw unknown('`db:deploy` did not finish');
 
-  /* drizzle-kit has been seen to exit 0 without applying anything: the database decides. */
+  /* The database decides, not the exit code. */
   let after;
   try {
     after = await tools.query(target, env, 'state', 'The result is unknown');

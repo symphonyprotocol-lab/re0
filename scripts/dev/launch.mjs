@@ -9,6 +9,7 @@ import path from 'node:path';
 import { appEnv, checkGuard, guardedEnv, privateDir, ROOT, SCRIPTS, StopError } from './environment.mjs';
 import { loadSecrets, NEW_KEY } from './secrets.mjs';
 import { checkServer } from './server.mjs';
+import { storageEnv } from './storage.mjs';
 import { TOOLS } from './tools.mjs';
 
 const UNFINISHED = '--allow-unfinished-sources';
@@ -16,9 +17,10 @@ const STOPPED = 'Not started';
 
 const USAGE = `npm run dev [-- options]
 
-Starts the site at http://localhost:3000 with the local database (re0-dev)
-and the test sign-in page at http://localhost:3001. Nothing outside this
-computer is contacted, except Google Fonts for the site's fonts.
+Starts the site at http://localhost:3000 with the local database and file
+store (re0-dev: Postgres and RustFS, as on the server) and the test sign-in
+page at http://localhost:3001. Nothing outside this computer is contacted,
+except Google Fonts for the site's fonts.
 
   ${NEW_KEY}           make a new key although there is none to open
                             earlier encrypted data with (see the README)
@@ -103,7 +105,7 @@ export async function launch(target, argv, tools = TOOLS) {
   /** A count from the database and server that were just checked. */
   const count = async (what) => {
     const answer = await tools.query(target, checks, what, STOPPED);
-    if (answer.identity !== state.identity) throw Object.assign(new StopError(`${STOPPED}: another database answered through the proxy on 127.0.0.1:5433. Check what uses that port.`), { always: true });
+    if (answer.identity !== state.identity) throw Object.assign(new StopError(`${STOPPED}: another database answered on 127.0.0.1:5432. Check what uses that port.`), { always: true });
     if (!Number.isSafeInteger(answer[what]) || answer[what] < 0) throw new StopError(`${STOPPED}: the check did not answer with a number.`);
     return answer[what];
   };
@@ -123,6 +125,7 @@ export async function launch(target, argv, tools = TOOLS) {
     console.warn(`WARNING: ${found}. ${risk} If you have not made a backup of the database, press Ctrl+C now, before you open the site.`);
   }
 
+  const storage = storageEnv(target, STOPPED);
   /* Last, so a start that stops for another reason has not made a key. */
   const secrets = await loadSecrets(target, { newKey, countSealed: () => count('sealed') });
   await checkServer(target, await tools.query(target, checks, 'state', STOPPED), tools, STOPPED);
@@ -131,6 +134,7 @@ export async function launch(target, argv, tools = TOOLS) {
   Site:           http://localhost:${target.port}
   Test sign-in:   http://localhost:${target.loginPort}
   Database:       ${target.database} (re0-dev, on this computer)
+  Files:          ${target.storage.bucket} (re0-dev-storage, on this computer)
   Guard log:      ${path.relative(ROOT, log)}
   Stop:           Ctrl+C
 `);
@@ -140,7 +144,7 @@ export async function launch(target, argv, tools = TOOLS) {
       /* The same host as APP_BASE_URL: with 127.0.0.1, middleware rewrites would go to another origin. */
       args: [next, 'dev', '-H', 'localhost', '-p', String(target.port), ...passed],
       cwd: ROOT,
-      env: guardedEnv({ log, fonts: true, ...appEnv(target, secrets) }),
+      env: guardedEnv({ log, fonts: true, ...appEnv(target, secrets, storage) }),
     },
     {
       name: 'The sign-in page',

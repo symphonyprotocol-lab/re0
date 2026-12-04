@@ -35,7 +35,7 @@ const stopped = async (run: () => unknown): Promise<{ message: string; exitCode:
 describe('npm scripts', () => {
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
 
-  it('start locally, and leave building and production migrations as they were', () => {
+  it('start locally, and leave building, production migrations and drizzle-kit as they were', () => {
     expect(scripts).toMatchObject({
       dev: 'node scripts/dev/start.mjs',
       'db:migrate': 'node scripts/dev/db-migrate.mjs',
@@ -44,7 +44,6 @@ describe('npm scripts', () => {
       'db:generate': 'drizzle-kit generate',
       'db:deploy': 'tsx scripts/database-cutover-cli.mts deploy',
     });
-    expect(readFileSync('drizzle.config.ts', 'utf8')).not.toMatch(/loadEnvConfig|@next\/env|dotenv/);
     expect(readFileSync('.gitignore', 'utf8')).toMatch(/^\/\.re0-dev\/$/m);
   });
 
@@ -93,15 +92,51 @@ describe('environment', () => {
     const { appEnv, guardedEnv, LOCAL, shellEnv } = await load('environment.mjs');
     expect(shellEnv({ PATH: '/bin', HOME: '/h', NODE_OPTIONS: '--env-file=x', DATABASE_URL: 'x', HTTPS_PROXY: 'x', VERCEL_OIDC_TOKEN: 'x', NEXT_PUBLIC_X: 'x', PGHOST: 'x', DOCKER_HOST: 'x' })).toEqual({ PATH: '/bin', HOME: '/h' });
     expect(Object.isFrozen(LOCAL)).toBe(true);
-    const env = guardedEnv({ ...appEnv(LOCAL, {}), NODE_OPTIONS: '' });
+    expect(LOCAL.storage).toEqual({ endpoint: 'http://127.0.0.1:9000', bucket: 're0-files', account: 'APP' });
+    const env = guardedEnv({ ...appEnv(LOCAL, {}, {}), NODE_OPTIONS: '' });
     expect(env).toMatchObject({
+      DB_DRIVER: 'pg',
       DATABASE_URL: 'postgres://postgres:pw@127.0.0.1:5432/re0',
       DATABASE_URL_UNPOOLED: 'postgres://postgres:pw@127.0.0.1:5432/re0',
-      DATABASE_WS_PROXY: '127.0.0.1:5433/v2',
       APP_BASE_URL: 'http://localhost:3000',
       NODE_OPTIONS: `--require "${script('guard.cjs')}"`,
     });
     for (const name of ['LLM', 'GENERATION', 'EMBEDDING', 'TRANSCRIPTION']) expect(env[`${name}_BASE_URL`]).toBe('http://127.0.0.1:9/v1');
+    expect(env.DATABASE_WS_PROXY).toBeUndefined();
+  });
+
+  it('gives the app the local file store, with its account read from private files, as storage:env would', async () => {
+    const { storageEnv } = await load('storage.mjs');
+    const secrets = realpathSync(mkdtempSync(join(dir, 'storage ')));
+    const target = { storage: { endpoint: 'http://127.0.0.1:9000', bucket: 're0-files', account: 'APP' }, storageSecrets: secrets };
+    chmodSync(secrets, 0o700);
+    writeFileSync(join(secrets, 'APP_ACCESS_KEY'), 'FAKE7d1cAccess0001', { mode: 0o600 });
+    writeFileSync(join(secrets, 'APP_SECRET_KEY'), 'FAKE7d1cSecret0000000000000000000001', { mode: 0o600 });
+    expect(storageEnv(target, 'Not started')).toEqual({
+      STORAGE_DRIVER: 's3', S3_ENDPOINT: 'http://127.0.0.1:9000', S3_ALLOW_HTTP: 'true', S3_REGION: 'us-east-1', S3_BUCKET: 're0-files',
+      S3_FORCE_PATH_STYLE: 'true', S3_ACCESS_KEY_ID: 'FAKE7d1cAccess0001', S3_SECRET_ACCESS_KEY: 'FAKE7d1cSecret0000000000000000000001',
+    });
+    /* The app's own check of these settings accepts them. */
+    const { s3Settings } = await import('@/lib/infra/storage-settings');
+    expect(s3Settings(storageEnv(target, 'Not started'))).toMatchObject({ endpoint: 'http://127.0.0.1:9000', bucket: 're0-files', forcePathStyle: true });
+
+    const cases: [string, () => void, string][] = [
+      ['an open file', () => chmodSync(join(secrets, 'APP_SECRET_KEY'), 0o644), 'chmod 600'],
+      ['an open folder', () => chmodSync(secrets, 0o755), 'chmod 700'],
+      ['a key that is not one', () => writeFileSync(join(secrets, 'APP_ACCESS_KEY'), 'FAKE 7d1c'), 'would accept'],
+      ['a link', () => { rmSync(join(secrets, 'APP_ACCESS_KEY')); symlinkSync(join(secrets, 'APP_SECRET_KEY'), join(secrets, 'APP_ACCESS_KEY')); }, 'normal file'],
+      ['a missing file', () => rmSync(join(secrets, 'APP_ACCESS_KEY')), 'npm run db:up'],
+      ['a missing folder', () => rmSync(secrets, { recursive: true }), 'npm run db:up'],
+    ];
+    for (const [name, change, message] of cases) {
+      change();
+      const error = await stopped(() => storageEnv(target, 'Not started'));
+      expect([name, error.message]).toEqual([name, expect.stringContaining(message)]);
+      expect(error.message).not.toMatch(/FAKE7d1c|FAKE 7d1c/);
+      if (name === 'an open file') chmodSync(join(secrets, 'APP_SECRET_KEY'), 0o600);
+      if (name === 'an open folder') chmodSync(secrets, 0o700);
+      if (name === 'a key that is not one') writeFileSync(join(secrets, 'APP_ACCESS_KEY'), 'FAKE7d1cAccess0001');
+    }
   });
 
   it('stops when the guard is missing or its path could not be passed on', async () => {
@@ -356,8 +391,13 @@ describe('a start, with stand-ins for everything outside it', () => {
     expect(await start({}, ['--disable-source-maps'])).toEqual({ code: 0, message: '' });
     const [next, login] = JSON.parse(readFileSync(join(home, 'started.json'), 'utf8')) as { args: string[]; env: Record<string, string> }[];
     expect(next!.args.slice(1)).toEqual(['dev', '-H', 'localhost', '-p', '1', '--disable-source-maps']);
-    expect(next!.env).toMatchObject({ DATABASE_URL: 'postgres://made-up@127.0.0.1:1/made_up', APP_BASE_URL: 'http://localhost:1', RE0_DEV_FONTS: '1' });
-    expect(Object.keys(login!.env)).not.toContain('ADMIN_SECRET_KEY');
+    expect(next!.env).toMatchObject({
+      DB_DRIVER: 'pg', DATABASE_URL: 'postgres://made-up:made-up@127.0.0.1:1/made_up', APP_BASE_URL: 'http://localhost:1', RE0_DEV_FONTS: '1',
+      STORAGE_DRIVER: 's3', S3_BUCKET: 'made-up-files', S3_ENDPOINT: 'http://127.0.0.1:9000', S3_ACCESS_KEY_ID: 'madeUpAccessKey0001',
+    });
+    expect(next!.env.DATABASE_WS_PROXY).toBeUndefined();
+    expect(JSON.stringify(next!.args)).not.toContain('madeUp');
+    expect(Object.keys(login!.env).filter((name) => /^(ADMIN_SECRET_KEY|AUTH_SECRET|S3_|STORAGE_|DATABASE_|DB_)/.test(name))).toEqual([]);
     expect(login!.env.RE0_DEV_FONTS).toBeUndefined();
     const calls = readFileSync(join(home, 'calls.log'), 'utf8').trim().split('\n').map((call) => (call.startsWith('docker ') ? (call.includes('pg_postmaster_start_time') ? 'identity' : null) : call)).filter((call) => call !== null);
     expect(calls).toEqual(['port', 'port', 'query state', 'identity', 'query unfinished', 'query sealed', 'query state', 'identity', 'start']);
@@ -373,9 +413,13 @@ describe('a start, with stand-ins for everything outside it', () => {
     ['one is missing and another would run again', { local: [m(2, 50), m(3, 60)], applied: [row(2)] }, 'does not fit this checkout'],
     ['Docker is not on this computer', { dockerHost: 'tcp://docker.invalid:2376' }, 'not on this computer'],
     ['a container is missing', { containers: { ...PORTS, 're0-dev-pg': null } }, 're0-dev-pg container is not running'],
-    ['a container is open to the network', { containers: { ...PORTS, 're0-dev-wsproxy': { running: true, ports: { '5433/tcp': [{ HostIp: '0.0.0.0', HostPort: '5433' }] } } } }, 'must publish only 127.0.0.1:5433'],
-    ['the proxy leads elsewhere', { containerIdentity: { 1: 'another' } }, 'the proxy on 127.0.0.1:5433 answers for another database'],
-    ['the server changes during the checks', { containerIdentity: { 2: 'another' } }, 'answers for another database'],
+    ['a container is open to the network', { containers: { ...PORTS, 're0-dev-storage': { running: true, ports: { '9000/tcp': [{ HostIp: '0.0.0.0', HostPort: '9000' }] } } } }, 'must publish only 127.0.0.1:9000'],
+    ['the file store is not running', { containers: { ...PORTS, 're0-dev-storage': null } }, 're0-dev-storage container is not running'],
+    ['127.0.0.1:5432 is another database', { containerIdentity: { 1: 'another' } }, 'the database on 127.0.0.1:5432 is not the one in the re0-dev-pg container'],
+    ['the server changes during the checks', { containerIdentity: { 2: 'another' } }, 'is not the one in the re0-dev-pg container'],
+    ['the store\'s key files are missing', { storageFiles: 'missing' as const }, 'npm run db:up'],
+    ['a store key file is open to others', { storageFiles: 'open' as const }, 'chmod 600'],
+    ['a store key is not one', { storageFiles: 'bad' as const }, 'would accept'],
     ['the count of sources comes from another database', { counts: { unfinished: 'other' as const } }, 'another database answered'],
     ['the count of encrypted values comes from another database', { counts: { sealed: 'other' as const } }, 'another database answered'],
   ])('stops when %s, with the options too', async (_name, config, message) => {
@@ -453,15 +497,25 @@ describe('ports and the database', () => {
 
   it('stops with the command to run when the database does not answer', async () => {
     const { guardedEnv, LOCAL, queryDatabase } = await load('environment.mjs');
-    const server = createServer();
+    /* A made-up address, to a listener here that closes every connection: nothing else is asked. */
+    let connections = 0;
+    const server = createServer((socket) => {
+      connections += 1;
+      socket.destroy();
+    });
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
     const { port } = server.address() as AddressInfo;
-    await new Promise((done) => server.close(done));
-    for (const what of ['state', 'sealed', 'unfinished']) {
-      const { message } = await stopped(() => queryDatabase({ ...LOCAL, database: 'none', url: 'postgres://none:FAKE_7d1c@127.0.0.1:1/none', proxy: `127.0.0.1:${port}/v2` }, guardedEnv(), what, 'Not started'));
-      expect(message).toMatch(/^Not started: .*127\.0\.0\.1:5433/);
-      expect(message).toContain('npm run db:up');
-      expect(message).not.toContain('FAKE_7d1c');
+    try {
+      for (const what of ['state', 'sealed', 'unfinished']) {
+        const before = connections;
+        const { message } = await stopped(() => queryDatabase({ ...LOCAL, database: 'none', url: `postgres://none:FAKE_7d1c@127.0.0.1:${port}/none` }, guardedEnv(), what, 'Not started'));
+        expect(message).toMatch(/^Not started: the local database on 127\.0\.0\.1:5432 did not answer/);
+        expect(message).toContain('npm run db:up');
+        expect(message).not.toContain('FAKE_7d1c');
+        expect(connections).toBeGreaterThan(before);
+      }
+    } finally {
+      await new Promise((done) => server.close(done));
     }
   });
 });

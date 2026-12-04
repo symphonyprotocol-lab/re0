@@ -7,7 +7,7 @@
  *
  *   node --import tsx tests/fixtures/dev-fakes.mts <folder>
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { planMigrations, type AppliedRow } from '../../scripts/dev/database.mjs';
@@ -18,6 +18,10 @@ export interface FakeConfig {
   applied: AppliedRow[];
   /** What the nth `state` read answers instead (from 1), or `fail`. */
   reads?: Record<number, { identity?: string; applied?: AppliedRow[]; local?: LocalMigration[]; fail?: true }>;
+  /** What `db:deploy` would do with the schema; by default, nothing. */
+  deploy?: { archive: boolean; reason: string } | { refuse: string };
+  /** The app account's key files; by default, made up and private. */
+  storageFiles?: 'missing' | 'open' | 'bad';
   identity?: string;
   counts?: { sealed?: number | 'fail' | 'other'; unfinished?: number | 'fail' | 'other' };
   /** docker */
@@ -29,7 +33,7 @@ export interface FakeConfig {
   dump?: 'ok' | 'fails' | 'disk-full' | 'hangs' | 'ignores-end';
   list?: 'ok' | 'fails' | 'without-a-table';
   restore?: 'ok' | 'fails' | 'hangs';
-  /** drizzle-kit */
+  /** `db:deploy` */
   kit?: 'ok' | 'fails' | 'nothing' | 'partly' | 'twice' | 'hangs';
   lock?: 'held' | 'taken' | 'fails';
   /** What the nth look at the lock answers; true without one. */
@@ -45,7 +49,7 @@ export interface FakeConfig {
 export const IDENTITY = '16384 1700000000.123456';
 export const PORTS = {
   're0-dev-pg': { running: true, ports: { '5432/tcp': [{ HostIp: '127.0.0.1', HostPort: '5432' }] } },
-  're0-dev-wsproxy': { running: true, ports: { '5433/tcp': [{ HostIp: '127.0.0.1', HostPort: '5433' }] } },
+  're0-dev-storage': { running: true, ports: { '9000/tcp': [{ HostIp: '127.0.0.1', HostPort: '9000' }] } },
 };
 
 const DOCKER = `
@@ -126,6 +130,13 @@ export function writeFakes(dir: string, config: FakeConfig) {
   /* The only program in the only folder on its PATH. */
   writeFileSync(join(dir, 'bin', 'docker'), `#!/bin/sh\nexec "${process.execPath}" "${join(dir, 'bin', 'docker.cjs')}" "$@"\n`, { mode: 0o755 });
   writeFileSync(join(dir, 'kit.cjs'), KIT);
+  /* The store's credentials, as `npm run db:up` makes them, made up. */
+  if (config.storageFiles !== 'missing') {
+    mkdirSync(join(dir, 'storage'), { recursive: true, mode: 0o700 });
+    writeFileSync(join(dir, 'storage', 'APP_ACCESS_KEY'), config.storageFiles === 'bad' ? 'made up' : 'madeUpAccessKey0001', { mode: 0o600 });
+    writeFileSync(join(dir, 'storage', 'APP_SECRET_KEY'), 'madeUpSecretKey000000000000000000001', { mode: 0o600 });
+    if (config.storageFiles === 'open') chmodSync(join(dir, 'storage', 'APP_SECRET_KEY'), 0o644);
+  }
 }
 
 export function fakes(dir: string) {
@@ -136,13 +147,14 @@ export function fakes(dir: string) {
   let checks = 0;
   let ports = 0;
   const target = {
-    database: 'made_up', owner: null, url: 'postgres://made-up@127.0.0.1:1/made_up', proxy: '127.0.0.1:1/v2', user: 'made_up',
+    database: 'made_up', owner: null, url: 'postgres://made-up:made-up@127.0.0.1:1/made_up', user: 'made_up',
     port: 1, loginPort: 2, home: at('home'), backups: at('backups'), checkout: at('checkout'),
+    storage: { endpoint: 'http://127.0.0.1:9000', bucket: 'made-up-files', account: 'APP' }, storageSecrets: at('storage'),
   };
   const tools = {
     docker: at('bin/docker'),
     dockerPath: at('bin'),
-    migrator: at('kit.cjs'),
+    migrator: [at('kit.cjs'), 'deploy'],
     query: async (_target: unknown, _env: unknown, what: 'state' | 'sealed' | 'unfinished') => {
       call(`query ${what}`);
       const about = { database: 'made_up', owner: 'made_up', identity: config.identity ?? IDENTITY };
@@ -158,7 +170,7 @@ export function fakes(dir: string) {
       const applied = read?.applied ?? [...config.applied, ...added];
       const plan = planMigrations(applied, read?.local ?? config.local);
       if (reads === 1) writeFileSync(at('run.json'), JSON.stringify(plan.run));
-      return { ...about, ...(read?.identity ? { identity: read.identity } : {}), applied, plan };
+      return { ...about, ...(read?.identity ? { identity: read.identity } : {}), applied, plan, deploy: config.deploy ?? { archive: false, reason: 'public already holds the rebuild schema' } };
     },
     takeLock: async (_target: unknown, _env: unknown, onLost: () => void) => {
       call('lock');

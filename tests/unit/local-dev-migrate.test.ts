@@ -3,12 +3,14 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { PgDialect } from 'drizzle-orm/pg-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
 import { planMigrations, type AppliedRow } from '../../scripts/dev/database.mjs';
+import { applyMigrations, CutoverRefused } from '../../scripts/database-cutover.mjs';
+import { localMigrations } from '../../scripts/migration-journal.mjs';
 import { fakes, PORTS, writeFakes, type FakeConfig } from '../fixtures/dev-fakes.mjs';
 
-/* `npm run db:migrate` with stand-ins for docker, drizzle-kit, the database and the lock (tests/fixtures/dev-fakes.mts). */
+/* `npm run db:migrate` with stand-ins for docker, db:deploy, the database and the lock (tests/fixtures/dev-fakes.mts). */
 
 const m = (n: number, when = n * 10) => ({ tag: `000${n}`, hash: `h${n}`, when });
 const row = (n: number, createdAt: number | null = n * 10): AppliedRow => ({ hash: `h${n}`, createdAt });
@@ -45,7 +47,7 @@ async function run(config: FakeConfig, argv: string[] = []): Promise<{ code: num
   }
 }
 
-describe('what drizzle would run', () => {
+describe('what db:deploy would run', () => {
   const local = [m(1), m(2), m(3)];
   const cases: [string, AppliedRow[], ReturnType<typeof m>[]][] = [
     ['nothing applied', [], local],
@@ -64,25 +66,34 @@ describe('what drizzle would run', () => {
     ['two files with the same time', [row(1)], [m(1), m(2, 20), m(3, 20)]],
   ];
 
-  it.each(cases)('is what the installed migrator runs: %s', async (_name, applied, files) => {
+  /** A migrations folder whose files hash to `h<n>`'s own text, and what they really hash to. */
+  function folderFor(files: ReturnType<typeof m>[]) {
+    const folder = join(dir, `migrations-${Math.random().toString(16).slice(2)}`);
+    mkdirSync(join(folder, 'meta'), { recursive: true });
+    writeFileSync(join(folder, 'meta', '_journal.json'), JSON.stringify({ entries: files.map((file) => ({ tag: file.tag, when: file.when })) }));
+    for (const file of files) writeFileSync(join(folder, `${file.tag}.sql`), `select '${file.hash}';`);
+    const real = new Map(localMigrations(folder).map((one) => [one.tag, one.hash]));
+    return { folder, real };
+  }
+
+  it.each(cases)('is what its own code runs, or refuses: %s', async (_name, applied, files) => {
+    const { folder, real } = folderFor(files);
+    const hash = (name: string) => files.find((file) => file.hash === name)?.tag;
+    /* The applied rows, with the hashes the files really have. */
+    const rows = applied.map((one) => ({ hash: hash(one.hash) ? real.get(hash(one.hash)!)! : one.hash, createdAt: one.createdAt }));
     const ran: string[] = [];
-    /* As `order by created_at desc limit 1` answers in Postgres: null first. */
-    const newest = [...applied].sort((a, b) => (b.createdAt ?? Infinity) - (a.createdAt ?? Infinity)).slice(0, 1).map((one) => ({ hash: one.hash, created_at: one.createdAt === null ? null : String(one.createdAt) }));
-    const dialect = new PgDialect();
-    const session = {
-      execute: async () => [],
-      all: async () => newest,
-      transaction: async (work: (tx: unknown) => Promise<void>) =>
-        work({
-          execute: async (query: Parameters<PgDialect['sqlToQuery']>[0]) => {
-            const { sql, params } = dialect.sqlToQuery(query);
-            if (sql.includes('insert into')) ran.push(`${params[0]} ${params[1]}`);
-          },
-        }),
+    const db = {
+      query: async (text: string, params: unknown[] = []) => {
+        if (text.includes('select created_at::text')) return { rows: rows.map((one) => ({ created_at: one.createdAt === null ? null : String(one.createdAt) })) };
+        if (text.startsWith('insert into drizzle.__drizzle_migrations')) ran.push(`${params[0]} ${params[1]}`);
+        return { rows: [] };
+      },
     };
-    const migrations = files.map((file) => ({ sql: ['select 1'], bps: true, folderMillis: file.when, hash: file.hash }));
-    await dialect.migrate(migrations, session as never, { migrationsFolder: 'unused' });
-    expect(planMigrations(applied, files).run.map((file) => `${file.hash} ${file.when}`)).toEqual(ran);
+    const plan = planMigrations(rows, localMigrations(folder));
+    const outcome = await applyMigrations(db, folder).then(() => 'applied', (error: unknown) => (error instanceof CutoverRefused ? 'refused' : String(error)));
+    expect(outcome).toBe(plan.skipped.length > 0 ? 'refused' : 'applied');
+    if (outcome === 'applied') expect(plan.run.map((file) => `${file.hash} ${file.when}`)).toEqual(ran);
+    expect(createHash('sha256').update(`select '${files[0]!.hash}';`).digest('hex')).toBe(real.get(files[0]!.tag));
   });
 
   it('is compared with every applied row, each used once', () => {
@@ -126,7 +137,7 @@ describe('a migration', () => {
     ]);
   });
 
-  it('uses only the docker it was given, and gives it and drizzle-kit nothing from the shell', async () => {
+  it('uses only the docker it was given, and gives it and db:deploy nothing from the shell', async () => {
     for (const name of ['DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG', 'MADE_UP_SECRET', 'PGHOST']) vi.stubEnv(name, 'FAKE_7d1c');
     vi.stubEnv('HOME', join(dir, 'another home'));
     vi.stubEnv('DATABASE_URL', 'postgres://FAKE_7d1c@db.invalid/live');
@@ -140,7 +151,9 @@ describe('a migration', () => {
     expect(docker.PATH).toBe(join(dir, 'bin'));
     expect(docker.HOME).not.toBe(join(dir, 'another home'));
     expect(JSON.stringify([docker, kit])).not.toContain('FAKE_7d1c');
-    expect(kit).toMatchObject({ DATABASE_URL: 'postgres://made-up@127.0.0.1:1/made_up', DATABASE_URL_UNPOOLED: 'postgres://made-up@127.0.0.1:1/made_up', DATABASE_WS_PROXY: '127.0.0.1:1/v2' });
+    expect(kit).toMatchObject({ DB_DRIVER: 'pg', DATABASE_URL: 'postgres://made-up:made-up@127.0.0.1:1/made_up', DATABASE_URL_UNPOOLED: 'postgres://made-up:made-up@127.0.0.1:1/made_up' });
+    expect(Object.keys(kit).filter((name) => /^(DATABASE_WS_PROXY|PG|S3_|STORAGE_|VERCEL|AWS_)/.test(name))).toEqual([]);
+    expect(calls().find((call) => call.startsWith('kit '))).toBe('kit ["deploy"]');
     expect(kit.NODE_OPTIONS).toContain('guard.cjs');
     expect(calls().filter((call) => call.startsWith('docker ')).every((call) => /^docker \["(context|--host","unix:\/\/\/made\/up\.sock)"/.test(call))).toBe(true);
   });
@@ -160,7 +173,7 @@ describe('a migration', () => {
 
 describe('it stops before the backup', () => {
   const cases: [string, Partial<FakeConfig>, string][] = [
-    ['an applied migration would run again', { local: [m(2, 50), m(3, 60)], applied: [row(2)] }, '0002: already applied, but drizzle would run it again'],
+    ['an applied migration would run again', { local: [m(2, 50), m(3, 60)], applied: [row(2)] }, '0002: already applied, but `db:deploy` would run it again'],
     ['only an applied migration would run', { local: [m(2, 50)], applied: [row(2)] }, '0002: already applied'],
     ['the database has an unknown migration', { applied: [row(1), { hash: 'x', createdAt: 5 }] }, '1 applied migration(s) are not in this checkout'],
     ['a row is there twice', { applied: [row(1), row(1)] }, 'listed more than once'],
@@ -168,20 +181,23 @@ describe('it stops before the backup', () => {
     ['one was edited', { applied: [row(1), { hash: 'old', createdAt: 20 }] }, '0002: applied with another text'],
     ['one would be skipped', { applied: [row(1), row(3)] }, 'Only a migration that has never run on any database'],
     ['two files have the same time', { local: [m(1), m(2, 20), m(3, 20)] }, '0002, 0003: the same text or `when`'],
-    ['a row has no time', { applied: [row(1, null)] }, 'has no time'],
+    ['a row has no time', { applied: [row(1), row(2, null)] }, 'has no time'],
+    ['db:deploy would move the old app out of public', { deploy: { archive: true, reason: 'public holds the old app' } }, 'production switch-over'],
+    ['db:deploy refuses the schema', { deploy: { refuse: 'public holds tables of neither' } }, 'refuses this database: public holds tables of neither'],
     ['the lock is taken', { lock: 'taken' }, 'another `npm run db:migrate` is running'],
-    ['the lock cannot be taken', { lock: 'fails' }, '127.0.0.1:5433'],
+    ['the lock cannot be taken', { lock: 'fails' }, '127.0.0.1:5432'],
     ['the site is running', { busyAt: 1 }, 'port 1 is in use'],
     ['the sign-in page is running', { busyAt: 2 }, 'port 2 is in use'],
     ['Docker is not on this computer', { dockerHost: 'tcp://docker.invalid:2376' }, 'not on this computer'],
     ['Docker is reached over ssh', { dockerHost: 'ssh://docker.invalid' }, 'not on this computer'],
     ['the Postgres container is missing', { containers: { ...PORTS, 're0-dev-pg': null } }, 're0-dev-pg container is not running'],
-    ['the proxy container is not running', { containers: { ...PORTS, 're0-dev-wsproxy': { ...PORTS['re0-dev-wsproxy'], running: false } } }, 're0-dev-wsproxy container is not running'],
+    ['the file store container is not running', { containers: { ...PORTS, 're0-dev-storage': { ...PORTS['re0-dev-storage'], running: false } } }, 're0-dev-storage container is not running'],
     ['Postgres is open to the network', { containers: { ...PORTS, 're0-dev-pg': { running: true, ports: { '5432/tcp': [{ HostIp: '0.0.0.0', HostPort: '5432' }] } } } }, 'must publish only 127.0.0.1:5432'],
-    ['the proxy has another port', { containers: { ...PORTS, 're0-dev-wsproxy': { running: true, ports: { '5433/tcp': [{ HostIp: '127.0.0.1', HostPort: '5440' }] } } } }, 'must publish only 127.0.0.1:5433'],
+    ['the file store has another port', { containers: { ...PORTS, 're0-dev-storage': { running: true, ports: { '9000/tcp': [{ HostIp: '127.0.0.1', HostPort: '9001' }] } } } }, 'must publish only 127.0.0.1:9000'],
+    ['the file store is open to the network', { containers: { ...PORTS, 're0-dev-storage': { running: true, ports: { '9000/tcp': [{ HostIp: '0.0.0.0', HostPort: '9000' }] } } } }, 'must publish only 127.0.0.1:9000'],
     ['a container has one more port', { containers: { ...PORTS, 're0-dev-pg': { running: true, ports: { ...PORTS['re0-dev-pg'].ports, '8080/tcp': [{ HostIp: '127.0.0.1', HostPort: '8080' }] } } } }, 'must publish only 127.0.0.1:5432'],
-    ['the proxy leads to another database', { containerIdentity: { 1: '16384 1600000000.5' } }, 'the proxy on 127.0.0.1:5433 answers for another database than the re0-dev-pg container on 127.0.0.1:5432'],
-    ['the container does not answer', { containerIdentity: { 1: '' } }, '127.0.0.1:5432'],
+    ['127.0.0.1:5432 is another database', { containerIdentity: { 1: '16384 1600000000.5' } }, 'the database on 127.0.0.1:5432 is not the one in the re0-dev-pg container'],
+    ['the container does not answer', { containerIdentity: { 1: '' } }, 'the re0-dev-pg container did not answer'],
   ];
 
   it.each(cases)('when %s', async (_name, config, message) => {
@@ -230,15 +246,15 @@ describe('without a good backup', () => {
   });
 });
 
-describe('it stops after the backup, before drizzle-kit', () => {
+describe('it stops after the backup, before db:deploy', () => {
   const cases: [string, Partial<FakeConfig>, string][] = [
     ['the site was started', { busyAt: 3 }, 'port 1 is in use'],
     ['the sign-in page was started', { busyAt: 4 }, 'port 2 is in use'],
     ['a migration was applied meanwhile', { reads: { 2: { applied: [row(1), row(2)] } } }, 'changed during the backup'],
-    ['a row changed that drizzle does not look at', { reads: { 2: { applied: [{ hash: 'other', createdAt: 10 }] } } }, 'changed during the backup'],
+    ['a row changed that db:deploy does not look at', { reads: { 2: { applied: [{ hash: 'other', createdAt: 10 }] } } }, 'changed during the backup'],
     ['the files changed', { reads: { 2: { local: [m(1), m(2)] } } }, 'changed during the backup'],
     ['another server answers', { reads: { 2: { identity: 'another' } } }, 'changed during the backup'],
-    ['the container is another one', { containerIdentity: { 2: 'another' } }, 'answers for another database'],
+    ['the container is another one', { containerIdentity: { 2: 'another' } }, 'is not the one in the re0-dev-pg container'],
     ['the database does not answer', { reads: { 2: { fail: true } } }, 'made-up failure'],
     ['the lock is gone', { lockChecks: { 1: false } }, 'its lock was lost'],
   ];
@@ -253,9 +269,9 @@ describe('it stops after the backup, before drizzle-kit', () => {
   });
 });
 
-describe('after drizzle-kit, the result is unknown and the backup is named', () => {
+describe('after db:deploy, the result is unknown and the backup is named', () => {
   const cases: [string, Partial<FakeConfig>, string][] = [
-    ['it fails', { kit: 'fails' }, 'drizzle-kit did not finish'],
+    ['it fails', { kit: 'fails' }, '`db:deploy` did not finish'],
     ['it applies nothing', { kit: 'nothing' }, 'not exactly what it should be'],
     ['it applies only some', { kit: 'partly' }, 'not exactly what it should be'],
     ['it applies one twice', { kit: 'twice' }, 'not exactly what it should be'],
@@ -339,7 +355,7 @@ describe('when it is interrupted', () => {
   }, 30_000);
 
   it.each([['a signal', 'SIGINT', undefined, 130, 'it was stopped while'], ['a lost lock', null, 'kit-started', 1, 'its lock was lost while']] as const)(
-    '%s stops drizzle-kit, and the result must be checked', async (_name, signal, loseLockAt, code, message) => {
+    '%s stops db:deploy, and the result must be checked', async (_name, signal, loseLockAt, code, message) => {
       const result = await interrupt({ ...READY, kit: 'hangs', ...(loseLockAt ? { loseLockAt } : {}) }, 'kit-started', signal);
       expect(result.code).toBe(code);
       expect(result.text).toContain(`The result is unknown: ${message}`);
@@ -348,7 +364,7 @@ describe('when it is interrupted', () => {
       expect(calls().at(-1)).toBe('release');
     }, 30_000);
 
-  it('a lock lost during the backup stops it before drizzle-kit', async () => {
+  it('a lock lost during the backup stops it before db:deploy', async () => {
     const result = await interrupt({ ...READY, dump: 'hangs', loseLockAt: 'dump-started' }, 'dump-started', null);
     expect(result.code).toBe(1);
     expect(result.text).toContain('Nothing was migrated: its lock was lost.');

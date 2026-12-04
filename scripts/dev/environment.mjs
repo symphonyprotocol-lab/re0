@@ -22,8 +22,11 @@ export const LOCAL = Object.freeze({
   database: 're0',
   owner: null,
   url: 'postgres://postgres:pw@127.0.0.1:5432/re0',
-  proxy: '127.0.0.1:5433/v2',
   user: 'postgres',
+  /* re0-dev-storage (docker-compose.yml): the app's bucket and account, as `npm run storage:env` gives them. */
+  storage: Object.freeze({ endpoint: 'http://127.0.0.1:9000', bucket: 're0-files', account: 'APP' }),
+  /* Where `npm run db:up` keeps the store's credentials (scripts/dev-storage.sh), whatever the shell says. */
+  storageSecrets: path.join(HOME, '.config', 're0-dev', 'storage'),
   port: 3000,
   loginPort: 3001,
   /* Shared by every checkout, as the database is. */
@@ -81,8 +84,9 @@ export function guardedEnv({ fonts = false, log, ...variables } = {}) {
   };
 }
 
+/** The database, straight to Postgres over TCP, as on the server (docs/development.md). */
 export function databaseEnv(target) {
-  return { DATABASE_URL: target.url, DATABASE_URL_UNPOOLED: target.url, DATABASE_WS_PROXY: target.proxy };
+  return { DB_DRIVER: 'pg', DATABASE_URL: target.url, DATABASE_URL_UNPOOLED: target.url };
 }
 
 /*
@@ -92,9 +96,10 @@ export function databaseEnv(target) {
  */
 const NO_MODEL = 'http://127.0.0.1:9/v1';
 
-export function appEnv(target, secrets) {
+export function appEnv(target, secrets, storage) {
   return {
     ...databaseEnv(target),
+    ...storage,
     APP_BASE_URL: `http://localhost:${target.port}`,
     ...secrets,
     LLM_BASE_URL: NO_MODEL,
@@ -149,7 +154,7 @@ export async function checkGuard(env) {
 }
 
 /**
- * Asks the database through the proxy the app uses (read-only;
+ * Asks the database as the app reaches it (read-only;
  * scripts/dev/database.mts): `state`, `sealed` or `unfinished`. `stopped`
  * starts the message when there is no answer.
  */
@@ -162,10 +167,10 @@ export async function queryDatabase(target, env, what, stopped) {
     throw new StopError(`${stopped}: the database check did not finish. Run \`npm ci\` and try again.`);
   }
   if (answer.error) {
-    throw new StopError(`${stopped}: the local database did not answer through its proxy on 127.0.0.1:5433 (${answer.error}).\nIf re0-dev is not running, start it with:\n\n  npm run db:up`);
+    throw new StopError(`${stopped}: the local database on 127.0.0.1:5432 did not answer (${answer.error}).\nIf re0-dev is not running, start it with:\n\n  npm run db:up`);
   }
   if (answer.database !== target.database || (target.owner && answer.owner !== target.owner)) {
-    throw new StopError(`${stopped}: the proxy on 127.0.0.1:5433 answered for a different database. Check what uses that port.`);
+    throw new StopError(`${stopped}: 127.0.0.1:5432 answered for a different database. Check what uses that port.`);
   }
   return answer;
 }

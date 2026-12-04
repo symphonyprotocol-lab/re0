@@ -13,7 +13,8 @@ export const TOOLS = Object.freeze({
   docker: 'docker',
   /* The PATH docker is run with; null: the shell's. */
   dockerPath: null,
-  migrator: path.join(ROOT, 'node_modules', 'drizzle-kit', 'bin.cjs'),
+  /* `npm run db:deploy`, run with node and tsx instead of through npm: what the server's migrate container runs. */
+  migrator: ['--import', 'tsx', path.join(ROOT, 'scripts', 'database-cutover-cli.mts'), 'deploy'],
   query: queryDatabase,
   takeLock,
   portBusy,

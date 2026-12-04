@@ -11,10 +11,10 @@ Develop and test a change on your own machine, on the same kinds of database and
 | Files | `re0-dev-storage`: RustFS 1.0.7, the server's image, on `127.0.0.1:9000`, bucket `re0-files` | RustFS 1.0.7, bucket `re0-files` |
 | File driver | `STORAGE_DRIVER=s3` | `STORAGE_DRIVER=s3` |
 | Images on pages | `/media/…`, from the bucket through the app | the same |
-| Migrations | `npm run db:deploy`, by hand | `npm run db:deploy` in the `migrate` container, by hand |
+| Migrations | `npm run db:migrate` (a backup, then `db:deploy`'s code), by hand | `npm run db:deploy` in the `migrate` container, by hand |
 | Scheduled jobs | `npm run cron:local -- <job>`, by hand | the `cron` container, on `vercel.json`'s schedule |
 | Node | 24 | 24.23 (the `Dockerfile`) |
-| App | `next dev` | the standalone build, in the `app` container |
+| App | `npm run dev` (`next dev`, with the network guard) | the standalone build, in the `app` container |
 
 Not the same on purpose: locally the app and migrations both connect as `postgres`, where the server uses `re0_app` (rows only) and `re0_owner` (migrations); the local store has no TLS and no Caddy in front; and nothing is scheduled.
 
@@ -29,43 +29,30 @@ npm run db:up
 
 `db:up` makes the store's credentials the first time (random, in `~/.config/re0-dev/storage`, outside the repository; set `RE0_DEV_STORAGE_SECRETS_DIR` to keep them elsewhere), starts `re0-dev-pg` and `re0-dev-storage`, then makes the bucket and its three accounts with the server's own `deploy/storage/setup.sh`. It also makes a second bucket, `re0-test`, with an account that can reach only that one, for the tests (below). It runs again safely: what exists is kept. `npm run db:down` stops both; the data stays in the `re0-dev-pg` and `re0-dev-storage` volumes. **Never run `docker compose down -v`**: it deletes both volumes.
 
-Point the app at them in `.env.local`:
+Then:
 
 ```bash
-DB_DRIVER=pg
-DATABASE_URL=postgres://postgres:pw@127.0.0.1:5432/re0
-DATABASE_URL_UNPOOLED=postgres://postgres:pw@127.0.0.1:5432/re0
-APP_BASE_URL=http://localhost:3000
-# AUTH_SECRET, ADMIN_SECRET_KEY and CRON_SECRET: 32 or more random characters each, for this machine only
+npm run db:migrate
+npm run dev
 ```
 
-and add the store's settings, with the app account's key, straight into the file:
-
-```bash
-npm run storage:env >> .env.local
-```
-
-Then `npm run db:deploy` (below) and `npm run dev`. The README lists the other settings; leave out any you don't need, and never copy production's.
+`npm run dev` needs no `.env.local`: it gives the app `DB_DRIVER=pg`, the local database, `STORAGE_DRIVER=s3` and the store's settings (what `npm run storage:env` prints, with the app account's key read from its file), its own local secrets, and nothing that reaches a service outside this computer. It reads no `.env*` file, also when one is there. The README ("Running it") says what it checks and keeps out. Never copy production's settings onto your machine.
 
 The store starts empty. Rows that name files uploaded elsewhere (avatars, covers, post images) then show a missing image; everything else works. Don't copy files from production or from Vercel Blob onto your machine: they include people's identity documents.
 
 ## Migrations
 
 ```bash
-npm run db:deploy
+npm run db:migrate
 ```
 
-This is the command the server's `migrate` container runs: the pending migrations in one transaction, then the search indexes. Back up first:
-
-```bash
-docker exec re0-dev-pg pg_dump -U postgres -d re0 | gzip > re0-$(date +%Y%m%d-%H%M%S).sql.gz
-```
+It backs up the local database first (in `~/.re0-dev/backups`), checks the backup, then runs `npm run db:deploy`'s own code, the command the server's `migrate` container runs: the pending migrations in one transaction, then the search indexes. It stops before the backup if `db:deploy` would do anything else, and says so. The README ("Local migrations") has the details. Don't run `npm run db:deploy` itself here: it reads `.env*` files and makes no backup.
 
 `npm run db:generate` makes a migration after a change to `db/schema.ts`.
 
 ## Scheduled jobs
 
-Nothing calls them locally. Run one against the dev server with the `CRON_SECRET` from `.env.local`:
+Nothing calls them locally, and `npm run dev` sets no `CRON_SECRET`, so the routes stay shut there. Against a server started another way, with its own `CRON_SECRET`:
 
 ```bash
 npm run cron:local -- posts

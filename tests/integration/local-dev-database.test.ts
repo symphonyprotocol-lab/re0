@@ -1,25 +1,23 @@
-import './setup';
+import { TEST_DATABASE_URL } from './setup';
+import { createServer, type AddressInfo } from 'node:net';
 import { resolve } from 'node:path';
-import { neonConfig } from '@neondatabase/serverless';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool } from '@/lib/infra/db';
 import { countSealed, countUnfinished, KEY_COLUMNS, readState } from '../../scripts/dev/database.mjs';
 import { localMigrations } from '../../scripts/migration-journal.mjs';
-import { TEST_DATABASE_URL } from './setup';
 
-/* What the local commands read, and their lock, through the same proxy. */
-const proxy = process.env.TEST_WS_PROXY!;
+/*
+ * What the local commands read, and their lock, on the test database, as the
+ * app reaches it (DB_DRIVER=pg). A database that does not answer is tested
+ * with a made-up address in tests/unit/local-dev-launch.test.ts, and below for
+ * the lock, never with the test database's address.
+ */
 const migrations = resolve('db/migrations');
-
-/* The reads set the driver's proxy for their whole process; the tests here share one. */
-afterEach(() => {
-  neonConfig.wsProxy = () => proxy;
-});
 
 describe.skipIf(!TEST_DATABASE_URL)('the local database checks', () => {
   /* The suite's database has its tables but no list of migrations. */
   it('report every migration as missing without a list, and change nothing', async () => {
-    const state = await readState(TEST_DATABASE_URL!, proxy, migrations);
+    const state = await readState(TEST_DATABASE_URL!, migrations);
     const local = localMigrations(migrations);
     expect(state.database).toBe(new URL(TEST_DATABASE_URL!).pathname.slice(1));
     expect(state.owner).not.toBe('');
@@ -27,19 +25,15 @@ describe.skipIf(!TEST_DATABASE_URL)('the local database checks', () => {
     expect(state.applied).toEqual([]);
     expect(state.plan).toMatchObject({ missing: local.map((one) => one.tag), skipped: [], again: [], unknown: 0, repeated: [] });
     expect(state.plan.run).toEqual(local);
-    expect(await readState(TEST_DATABASE_URL!, proxy, migrations)).toEqual(state);
+    /* The suite's database already has the rebuild's tables. */
+    expect(state.deploy).toEqual({ archive: false, reason: 'public already holds the rebuild schema' });
+    expect(await readState(TEST_DATABASE_URL!, migrations)).toEqual(state);
   });
 
   it('answer the same identity for every question', async () => {
-    const { identity } = await readState(TEST_DATABASE_URL!, proxy, migrations);
-    expect((await countSealed(TEST_DATABASE_URL!, proxy)).identity).toBe(identity);
-    expect((await countUnfinished(TEST_DATABASE_URL!, proxy)).identity).toBe(identity);
-  });
-
-  it('fail when nothing answers', async () => {
-    for (const read of [() => readState(TEST_DATABASE_URL!, '127.0.0.1:1/v2', migrations), () => countSealed(TEST_DATABASE_URL!, '127.0.0.1:1/v2'), () => countUnfinished(TEST_DATABASE_URL!, '127.0.0.1:1/v2')]) {
-      await expect(read()).rejects.toThrow();
-    }
+    const { identity } = await readState(TEST_DATABASE_URL!, migrations);
+    expect((await countSealed(TEST_DATABASE_URL!)).identity).toBe(identity);
+    expect((await countUnfinished(TEST_DATABASE_URL!)).identity).toBe(identity);
   });
 });
 
@@ -57,8 +51,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the counts', () => {
       await server.end();
     }
   };
-  const sealed = async () => (await countSealed(url.toString(), proxy)).sealed;
-  const unfinished = async () => (await countUnfinished(url.toString(), proxy)).unfinished;
+  const sealed = async () => (await countSealed(url.toString())).sealed;
+  const unfinished = async () => (await countUnfinished(url.toString())).unfinished;
   /** Every row's version in these tables: any write would change it. */
   const versions = async (tables: readonly string[]) =>
     Promise.all(tables.map(async (table) => (await pool.query(`select xmin::text, ctid::text, t::text as columns from ${table} t order by ctid`)).rows));
@@ -83,7 +77,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the counts', () => {
   it.each(KEY_COLUMNS.map(([table, column]) => [table, column] as const))('find one in %s.%s, and change nothing', async (table, column) => {
     await pool.query(`insert into ${table} (${column}) values ('FAKE_7d1c')`);
     const before = await versions([table]);
-    const answer = await countSealed(url.toString(), proxy);
+    const answer = await countSealed(url.toString());
     expect(answer.sealed).toBe(1);
     expect(JSON.stringify(answer)).not.toContain('FAKE_7d1c');
     expect(await versions([table])).toEqual(before);
@@ -120,7 +114,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the counts', () => {
     await pool.query('create schema drizzle');
     await pool.query('create table drizzle.__drizzle_migrations (id serial primary key, hash text not null, created_at bigint)');
     await pool.query("insert into drizzle.__drizzle_migrations (hash, created_at) values ('b', 1793606000000), ('a', null)");
-    expect((await readState(url.toString(), proxy, migrations)).applied).toEqual([{ hash: 'b', createdAt: 1793606000000 }, { hash: 'a', createdAt: null }]);
+    expect((await readState(url.toString(), migrations)).applied).toEqual([{ hash: 'b', createdAt: 1793606000000 }, { hash: 'a', createdAt: null }]);
     await pool.query('drop schema drizzle cascade');
   });
 
@@ -131,7 +125,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the counts', () => {
       const load = (file: string) => import(/* @vite-ignore */ new URL(`../../scripts/dev/${file}`, import.meta.url).href);
       const { takeLock } = (await load('lock.mjs')) as { takeLock: Take };
       const { guardedEnv } = (await load('environment.mjs')) as { guardedEnv: () => object };
-      return takeLock({ url: url.toString(), proxy }, guardedEnv(), onLost);
+      return takeLock({ url: url.toString() }, guardedEnv(), onLost);
     };
     const holders = async () =>
       (await pool.query<{ pid: number; classid: number; objid: number }>("select pid, classid::int, objid::int from pg_locks where locktype = 'advisory' and granted and database = (select oid from pg_database where datname = current_database())")).rows;
@@ -163,7 +157,20 @@ describe.skipIf(!TEST_DATABASE_URL)('the counts', () => {
       const load = (file: string) => import(/* @vite-ignore */ new URL(`../../scripts/dev/${file}`, import.meta.url).href);
       const { takeLock } = (await load('lock.mjs')) as { takeLock: Take };
       const { guardedEnv } = (await load('environment.mjs')) as { guardedEnv: () => object };
-      await expect(takeLock({ url: url.toString(), proxy: '127.0.0.1:1/v2' }, guardedEnv(), () => {})).rejects.toThrow();
+      /* A made-up address, to a listener here that closes every connection. */
+      let connections = 0;
+      const server = createServer((socket) => {
+        connections += 1;
+        socket.destroy();
+      });
+      await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+      try {
+        const { port } = server.address() as AddressInfo;
+        await expect(takeLock({ url: `postgres://made-up:made-up@127.0.0.1:${port}/made_up` }, guardedEnv(), () => {})).rejects.toThrow();
+        expect(connections).toBeGreaterThan(0);
+      } finally {
+        await new Promise((done) => server.close(done));
+      }
     }, 30_000);
   });
 });
