@@ -271,12 +271,24 @@ html:has(.site-top.is-sticky) {
   flex-wrap: wrap;
   justify-content: center;
   gap: 4px 16px;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-inline: auto;
+  padding: 6px 16px;
+  border-radius: var(--radius-re-pill);
+  background: rgb(255 255 255 / 0.85);
   color: var(--color-re-muted);
   font-size: 12px;
   font-weight: 700;
 }
+/* The places, for a visitor's phone only (SiteFooter). */
+.site-foot a.site-foot-phone,
+.site-foot.is-phone-only {
+  display: none;
+}
 .site-foot a {
-  padding-block: 4px;
+  padding-block: 0;
 }
 .site-foot a:hover {
   color: var(--color-re-ink);
@@ -312,8 +324,11 @@ html:has(.site-top.is-sticky) {
   .site-language-short {
     display: inline;
   }
-  .site-foot a {
-    padding-block: 10px;
+  .site-foot a.site-foot-phone {
+    display: inline-flex;
+  }
+  .site-foot.is-phone-only {
+    display: block;
   }
 }
 /*

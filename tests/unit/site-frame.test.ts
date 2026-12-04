@@ -41,8 +41,11 @@ describe('signed in', () => {
   it('leads to every place the sidebar did, 悬赏’s coming-soon page, the balance and signing out', () => {
     const html = signedIn('zh');
     expect(links(html)).toEqual(
-      expect.arrayContaining(['/zh', '/zh/explore', '/zh/bounties', '/rees', '/notifications', '/me/posts?tab=all', '/saved', '/activities', '/settings?tab=account', '/settings?tab=balance', '/zh/about', '/zh/pricing', '/zh/legal/privacy', '/zh/legal/terms']),
+      expect.arrayContaining(['/zh', '/zh/explore', '/zh/bounties', '/rees', '/notifications', '/me/posts?tab=all', '/saved', '/activities', '/settings?tab=account', '/settings?tab=balance', '/zh/legal/privacy', '/zh/legal/terms']),
     );
+    /* As in the mock-up, the signed-in frame's small print is 隐私 · 条款 only. */
+    expect(html).not.toContain('href="/zh/about"');
+    expect(html).not.toContain('href="/zh/pricing"');
     expect(html).toMatch(/<form (?=[^>]*action="\/api\/auth\/logout")(?=[^>]*method="post")/);
     expect(html).not.toContain('/videos');
     /* The mock-up's header has no "+": posting starts from the box or Explore's 帖子. */
@@ -114,5 +117,25 @@ describe('the current place', () => {
     expect(['/en/explore', '/zh/r/x', '/rees/1/settings', '/workspace/answers', '/en/pricing', '/about', '/en', '/settings'].map(currentPlace)).toEqual(['rees', 'rees', 'mine', 'mine', 'pricing', 'about', null, null]);
     pathname = '/zh/explore';
     expect(signedIn('zh')).toMatch(/aria-current="page" class="workspace-link site-place" href="\/zh\/explore"/);
+  });
+});
+
+describe('the footer', () => {
+  const footer = (html: string) => html.slice(html.indexOf('<footer'), html.indexOf('</footer>') + 9);
+
+  it('is the mock-up’s small print, 隐私 · 条款; a visitor’s also has the places their phone header leaves out', () => {
+    pathname = '/zh/explore';
+    expect(links(footer(signedIn('zh')))).toEqual(['/zh/legal/privacy', '/zh/legal/terms']);
+    const visitor = footer(render('zh', createElement(VisitorShell, { children: null })));
+    expect(links(visitor)).toEqual(['/zh/explore', '/zh/bounties', '/zh/pricing', '/zh/about', '/zh/legal/privacy', '/zh/legal/terms']);
+    expect(visitor.match(/class="[^"]*site-foot-phone/g)).toHaveLength(4);
+  });
+
+  it('on 首页 leaves the small print to the page, and keeps only a visitor’s phone places', () => {
+    pathname = '/zh';
+    expect(signedIn('zh')).not.toContain('<footer');
+    const visitor = footer(render('zh', createElement(VisitorShell, { children: null })));
+    expect(visitor).toContain('site-foot is-phone-only');
+    expect(links(visitor)).toEqual(['/zh/explore', '/zh/bounties', '/zh/pricing', '/zh/about']);
   });
 });

@@ -63,7 +63,7 @@ export function SiteFrame({ user, children }: { user: ShellUser | null; children
         <div className="xshell">
           <RouteMotion className="app-main">{children}</RouteMotion>
         </div>
-        <SiteFooter />
+        <SiteFooter visitor={!user} legal={!sticky} />
       </div>
     </ToastProvider>
   );
@@ -350,16 +350,34 @@ function VisitorMenu() {
 }
 
 /** Every page's last line. The site's content pages still end with their own small print, which has these links and more (content-page.tsx), so this one steps aside there (site-frame.css). */
-function SiteFooter() {
+/**
+ * The mock-up's small print (`.h-foot`): 隐私 · 条款 in a pill. A visitor's
+ * phone header has no places, so on phones the footer also lists them
+ * (Rees, 悬赏, 价格, 关于); a signed-in phone has them in the account menu.
+ * 首页 has its own small print over the wall (`legal` false), so there the
+ * footer is only those phone places.
+ */
+function SiteFooter({ visitor, legal }: { visitor: boolean; legal: boolean }) {
   const { t } = useI18n();
   const nav = t.ui.nav;
+  if (!visitor && !legal) return null;
   return (
-    <footer className={`${UI_ROOT} site-foot`}>
+    <footer className={`${UI_ROOT} site-foot${legal ? '' : ' is-phone-only'}`}>
       <nav aria-label={t.ui.footer.label}>
-        <Link href="/about">{nav.about}</Link>
-        <Link href="/pricing">{nav.pricing}</Link>
-        <Link href="/legal/privacy">{t.ui.footer.privacy}</Link>
-        <Link href="/legal/terms">{t.ui.footer.terms}</Link>
+        {visitor && (
+          <>
+            <Link href="/explore" className="site-foot-phone">{nav.rees}</Link>
+            <Link href="/bounties" className="site-foot-phone">{nav.bounty}</Link>
+            <Link href="/pricing" className="site-foot-phone">{nav.pricing}</Link>
+            <Link href="/about" className="site-foot-phone">{nav.about}</Link>
+          </>
+        )}
+        {legal && (
+          <>
+            <Link href="/legal/privacy">{t.ui.footer.privacy}</Link>
+            <Link href="/legal/terms">{t.ui.footer.terms}</Link>
+          </>
+        )}
       </nav>
     </footer>
   );
