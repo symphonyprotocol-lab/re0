@@ -15,7 +15,11 @@ import './bits.css';
 /** The classes of a small text action (有帮助, 举报, 继续问…), for a link that looks like one. */
 export const actionClass = (className = '') => `content-act ${className}`.trim();
 
-/** A small text action. `pressed` makes it a toggle. */
+/**
+ * A small text action. `pressed` makes it a toggle. `disabled` (it is still
+ * being saved) ignores presses but keeps the focus, which a disabled button
+ * would lose.
+ */
 export function Action({ icon, pressed, disabled, title, label, onClick, children }: {
   icon: IconName;
   pressed?: boolean;
@@ -27,7 +31,7 @@ export function Action({ icon, pressed, disabled, title, label, onClick, childre
   children?: ReactNode;
 }) {
   return (
-    <button type="button" className={actionClass()} aria-pressed={pressed} disabled={disabled} title={title} aria-label={label} onClick={onClick}>
+    <button type="button" className={actionClass()} aria-pressed={pressed} aria-disabled={disabled || undefined} title={title} aria-label={label} onClick={() => !disabled && onClick()}>
       <Icon name={icon} className="" />
       {children}
     </button>
@@ -37,7 +41,8 @@ export function Action({ icon, pressed, disabled, title, label, onClick, childre
 /**
  * An action that asks once before it happens, in place (举报, 删除, 隐藏):
  * the first press shows `question` with the action's name and 取消, focus
- * on 取消. Cancelling or Escape gives the focus back to the action.
+ * on 取消. Confirming, cancelling or Escape gives the focus back to the
+ * action, which stays focusable while it happens (`disabled`).
  */
 export function ConfirmAction({ icon, label, question, confirmLabel = label, disabled, onConfirm }: {
   icon: IconName;
@@ -59,13 +64,13 @@ export function ConfirmAction({ icon, label, question, confirmLabel = label, dis
       <button
         type="button"
         className={actionClass()}
-        disabled={disabled}
+        aria-disabled={disabled || undefined}
         ref={(element) => {
           if (!element || !back) return;
           element.focus();
           setBack(false);
         }}
-        onClick={() => setAsking(true)}
+        onClick={() => !disabled && setAsking(true)}
       >
         <Icon name={icon} className="" />
         {label}
@@ -87,8 +92,9 @@ export function ConfirmAction({ icon, label, question, confirmLabel = label, dis
       <button
         type="button"
         className={actionClass('is-danger')}
-        disabled={disabled}
+        aria-disabled={disabled || undefined}
         onClick={() => {
+          if (disabled) return;
           setAsking(false);
           setBack(true);
           onConfirm();

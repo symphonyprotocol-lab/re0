@@ -1047,7 +1047,7 @@ async function quotesFor(rows: PostRow[], viewerId: string | undefined): Promise
       author: authorOf(target, viewerId),
       createdAt: (target.publishedAt ?? target.createdAt).toISOString(),
       answer: shown
-        ? { id: shown.id, reeName: shown.name, reeSlug: shown.slug, reeAvatar: shown.avatar, reeColor: shown.color, text: previewOf(plainOf(shown.text).replace(/ ?\[\d{1,2}\]/g, ''), POST_QUOTE_PREVIEW_CHARS).answer }
+        ? { id: shown.id, reeId: shown.reeId, reeName: shown.name, reeSlug: shown.slug, reeAvatar: shown.avatar, reeColor: shown.color, text: previewOf(plainOf(shown.text).replace(/ ?\[\d{1,2}\]/g, ''), POST_QUOTE_PREVIEW_CHARS).answer }
         : null,
     });
   }
