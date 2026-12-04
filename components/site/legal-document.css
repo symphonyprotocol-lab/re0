@@ -1,128 +1,106 @@
-/* The legal pages (legal-document.tsx), inside a `.ui` root. */
+/* The legal pages (legal-document.tsx), inside a `.ui` root: the mock-up's `.lg-doc`. */
 
-/* The contents are beside the card on a wide window, between its head and its text on a narrow one. */
+.law-tabs {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-re-line);
+}
+.law-tabs .ui-tabs {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  row-gap: 4px;
+}
 .law {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  column-gap: 20px;
-}
-.law-head,
-.law-text {
-  grid-column: 2;
-  padding: 22px 24px;
-  background: var(--color-re-card);
-}
-.law-head {
-  display: grid;
-  gap: 8px;
-  padding-bottom: 6px;
-  border-radius: var(--radius-re-card) var(--radius-re-card) 0 0;
-}
-.law-head h1 {
-  font-size: 30px;
-  font-weight: 900;
-}
-.law-lede {
-  font-size: 14.5px;
-}
-.law-text {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  justify-items: start;
-  gap: 22px;
-  border-radius: 0 0 var(--radius-re-card) var(--radius-re-card);
-  box-shadow: 0 18px 24px rgb(32 34 58 / 0.05);
+  align-items: start;
+  gap: 20px;
 }
 .law-contents {
-  grid-row: 1 / 3;
-  grid-column: 1;
-  align-self: start;
-  padding-block: 6px;
+  position: sticky;
+  top: calc(var(--site-top, 64px) + 16px);
 }
-/* Its own scroll when it is taller than the window. */
-@media (min-width: 881px) {
-  .law-contents {
-    position: sticky;
-    top: 16px;
-    box-sizing: border-box;
-    max-height: calc(100vh - 32px);
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
+.law-contents > p {
+  margin-bottom: 8px;
+  color: var(--color-re-muted);
+  font-size: 12.5px;
+  font-weight: 900;
 }
 .law-contents ol {
   display: grid;
-  gap: 2px;
-  margin-top: 4px;
+  gap: 4px;
+  padding-left: 18px;
+  font-size: 13px;
+  list-style: decimal;
 }
 .law-contents a {
-  display: block;
-  padding-block: 3px;
   color: var(--color-re-coral-600);
-  font-size: 13px;
   font-weight: 700;
 }
 .law-contents a:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.law-contents a:focus-visible {
-  outline-offset: -3px;
+.law-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  padding: 22px 24px;
+  border-radius: 26px;
+  background: var(--color-re-card);
+  box-shadow: var(--shadow-re-md);
 }
-.law-text h2 {
+.law-card h1 {
+  font-size: 30px;
+  font-weight: 900;
+}
+.law-lede {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.law-card h2 {
+  margin-bottom: 6px;
   font-size: 17px;
   font-weight: 900;
 }
-.law-text h2 span {
-  margin-right: 8px;
-  color: var(--color-re-muted);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
+.law-card section {
+  scroll-margin-top: calc(var(--site-top, 64px) + 16px);
 }
-.law-text section p {
-  margin-top: 10px;
+.law-card section:focus {
+  outline: 0;
+}
+.law-card section p {
+  color: #33364f;
   font-size: 14.5px;
+  font-weight: 600;
   line-height: 1.75;
   overflow-wrap: anywhere;
 }
-.law-note {
-  padding: 10px 14px;
-  border-radius: 14px;
-  background: var(--color-re-bg);
-  color: var(--color-re-muted);
-  font-size: 12.5px;
+.law-card section p + p {
+  margin-top: 10px;
 }
 
 @media (max-width: 880px) {
   .law {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: none;
-  }
-  .law-head,
-  .law-contents,
-  .law-text {
-    grid-row: auto;
-    grid-column: 1;
-    padding: 16px;
-  }
-  .law-head h1 {
-    font-size: 24px;
   }
   .law-contents {
-    justify-self: stretch;
-    padding-block: 6px;
-    background: var(--color-re-card);
+    position: static;
+  }
+}
+@media (max-width: 680px) {
+  .law-card {
+    padding: 16px;
+    border-radius: 22px;
+  }
+  .law-card h1 {
+    font-size: 24px;
   }
 }
 @media (pointer: coarse) {
   .law-contents a {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    min-height: 44px;
-  }
-  .law-text > .ui-link {
     min-height: 44px;
   }
 }

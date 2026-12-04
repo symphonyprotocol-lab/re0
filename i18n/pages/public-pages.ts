@@ -9,6 +9,7 @@ import type { Shape } from '@/i18n/format';
 export const zh = {
   loading: '页面加载中…',
   legalPages: '条款和政策',
+  legalEyebrow: { terms: 're0 / 条款', privacy: 're0 / 隐私' },
   login: {
     hello: '你好，新的知识伙伴',
     subtitle: '用 Google 或 GitHub 继续。第一次登录就是注册。',
@@ -114,6 +115,7 @@ export const zh = {
 export const en: Shape<typeof zh> = {
   loading: 'Loading the page…',
   legalPages: 'Terms and policies',
+  legalEyebrow: { terms: 're0 / TERMS', privacy: 're0 / PRIVACY' },
   login: {
     hello: 'Hello, knowledge companion',
     subtitle: 'Continue with Google or GitHub. Your first sign-in creates your account.',

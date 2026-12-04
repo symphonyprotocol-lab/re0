@@ -43,7 +43,6 @@ const DOCS = {
   terms: {
     page: terms,
     path: '/legal/terms',
-    eyebrow: 'RE0 / TERMS',
     other: '/legal/privacy',
     sections: [
       ['account', 's1'], ['credits', 's2'], ['plan-pack', 's3'], ['payment', 's4'], ['refunds', 's5'], ['usage', 's6'],
@@ -53,7 +52,6 @@ const DOCS = {
   privacy: {
     page: privacy,
     path: '/legal/privacy',
-    eyebrow: 'RE0 / PRIVACY',
     other: '/legal/terms',
     sections: [
       ['collect', 's1'], ['public-content', 'public'], ['use', 's2'], ['providers', 's3'], ['identity', 's4'],
@@ -88,20 +86,21 @@ function said(html: string) {
 
 /** What it should say, from the saved copy alone. */
 function shouldSay(doc: keyof typeof DOCS, locale: Locale): ReturnType<typeof said> {
-  const { sections, eyebrow } = DOCS[doc];
+  const { sections } = DOCS[doc];
+  const eyebrow = messages(locale).publicPages.legalEyebrow[doc];
   const all = saved[locale];
   const legal = all[doc] as unknown as Doc;
   const words = sections.map(([id, key]) => {
     const { title, body } = legal[key] as Section;
     return { id, title, body: doc === 'terms' ? fill(body, VALUES) : body };
   });
-  const contents = words.map(({ id, title }, index) => [id, `${index + 1}. ${title}`]);
+  const contents = words.map(({ id, title }) => [id, title]);
   return {
     name: [[legal.title]],
-    sections: words.map(({ id, title, body }, index) => [id, String(index + 1).padStart(2, '0'), title, ...body.split('\n\n')]),
+    sections: words.map(({ id, title, body }, index) => [id, `${index + 1}. ${title}`, ...body.split('\n\n')]),
     contents: all.contents,
     links: contents,
-    rest: [eyebrow, legal.lede, all.updated, all.contents, ...contents.map(([, text]) => text!), all.footnote, all[doc === 'terms' ? 'privacy' : 'terms'].title].sort(),
+    rest: [eyebrow, legal.lede, all.updated, all.contents, ...contents.map(([, text]) => text!), all.footnote].sort(),
   };
 }
 
