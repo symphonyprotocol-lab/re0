@@ -69,6 +69,31 @@ import { UI_ROOT } from '@/components/ui/kit/root';
 | 翻页和状态 | `Pagination`、`Loading`、`SkeletonCard`、`StateCard`（空状态和加载失败，`actions` 里一定要给下一步） |
 | Ree 和问答 | `ReeMarkAvatar`、`QuestionBubble`、`AnswerBubble`、`Citation`。长回答或者有标题、列表的，用文章排版 |
 
+#### 顶栏和展示用的共用组件（用户 2026-12-04：能复用的都提成组件）
+
+**顶栏只有一个。** 每个页面都由 `app/(product)/layout.tsx` 套上 `SiteFrame`（`components/shell/site-frame.tsx`），里面的 `SiteHeader` 画导航（Rees · 悬赏 · 价格 · 关于，登录后是 Rees · 悬赏 · 我的 Ree）、语言、登录和注册、通知和账号菜单。页面不要自己画顶栏，也不要在自己的 CSS 里改 `.site-top`。页面之间的不同用参数表示：
+
+| 组件 | 参数 | 说明 |
+| --- | --- | --- |
+| `SiteFrame` | `user: ShellUser \| null`、`children` | 顶栏、页面、页脚、发帖窗口和提示。访客是 `null` |
+| `SiteHeader` | `user`、`sticky?: boolean` | `sticky` 时一直在最上面，滚动后加阴影（`is-sticky` / `is-stuck`）。现在只有首页用，由 `SiteFrame` 按网址决定 |
+| `currentPlace(path)` | 网址 | 当前页属于顶栏的哪一项：`rees`、`bounty`、`mine`、`pricing`、`about` 或 `null` |
+
+分享页 `/s/[slug]` 按设计没有站点顶栏，用自己的 `ShareFrame`。
+
+**展示用的部件**在 `components/ui/kit/showcase.tsx`，样式在 `showcase.css`，都在 `.ui` 根里用：
+
+| 组件 | 参数 | 用在 |
+| --- | --- | --- |
+| `StatPills` | `label`（列表的读屏名字）、`items: { key, value, label, short?, title?, tone?: 'c1' \| 'c2' \| 'coral' }[]` | 首页的统计。数字会从 0 跑上来；手机上用 `short` |
+| `CountUp` | `value` | 单独一个跑上来的数字，读屏直接读真实数字 |
+| `Tag` | `tone?: 'mute' \| 'ok' \| 'coral'` | 官方、你的、即将上线、你定价 |
+| `SectionTitle` | `id?`、`icon?`、`children` | 居中的小标题加图标（h2） |
+| `FeatureCard` | `icon`、`tone?: 'coral' \| 'ok'`、`title`、`tag?`、`note?`、`noteIcon?`、`link: { href, label }`、`children` | 只提供一件事的卡片。只有链接文字是链接，点整张卡也能用 |
+| `.ui-chip.is-float` | 类名 | 浮在页面上的小胶囊，比如首页的示例问题 |
+
+提问框用 `AskBox`（见下面「提问框」）。图标都在 `components/ui/icons.tsx`，路径照抄设计稿，线宽 1.9。新部件放进 kit 时，在这张表里加一行。
+
 Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：主人选过颜色就用选的，没选过就按 id 固定取一个，所以要把 `ree.color` 传给头像。
 
 ### 共用的 Ree、帖子和回答
@@ -132,7 +157,7 @@ const [source, setSource] = useState<CitationSnapshot | null>(null);
 
 ### 吸顶
 
-站点顶栏不吸顶，只有首页例外（第 47 版）：首页的顶栏一直在最上面，手机上也是，滚动后加一层浅阴影（`home.css` 和 `hero.tsx` 的 `useStuckHeader`）。首页因此没有自己的吸顶条。
+站点顶栏不吸顶，只有首页例外（第 47 版）：首页的顶栏一直在最上面，手机上也是，滚动后加一层浅阴影（`SiteHeader` 的 `sticky`，样式在 `site-frame.css`）。首页因此没有自己的吸顶条。
 
 其他页面最多有一条自己的吸顶条，贴在最上面（`.ui-sticky`，吸住时加 `is-stuck`），手机上不超过约 100px。进入和退出用两个不同的滚动位置，免得来回抖。
 
@@ -173,7 +198,10 @@ const [source, setSource] = useState<CitationSnapshot | null>(null);
 - 旧网址 `/?tab=…`、`/?q=…`、`/explore?tab=posts|unanswered` 由 `middleware.ts`（`movedPostsPath`）用 307 转到对应的标签，保留语言和其他参数。`/?tab=` 是未知值、空搜索或重复参数时仍是首页。
 - `/?compose=…` 打开首页和发帖窗口。`/talk` 等旧链接照常能用。
 - 首页下方原来的「大家在问」不在设计稿里，已删掉（用户 2026-12-04 确定）。它的入口搬到 Explore 的「帖子」标签。它给屏幕阅读器和搜索引擎的真实问答和链接没有另外保留：不画出来又只给机器看的链接不做；这些问答在「帖子」标签和帖子页里都能读到。
-- **两种赚钱方式（第 46 版，`components/home/earn.tsx`）。** 只在输入框没有文字时显示，放在示例问题下面。悬赏功能还没做（用户 2026-12-04 确定先写「即将上线」）：悬赏卡只写规则和「即将上线」，没有数字、推荐悬赏和链接，也不能点。做好悬赏后，换成进行中的个数和悬赏列表的链接。查询费卡的数字来自代码和后台：查询费范围 `QUERY_FEE`、到期天数 `EARNED_MATURITY_DAYS`、提现门槛读后台的当前设置（读不到就不写金额）；访客去价格页的创作者提现问答 `/pricing#faq-q5`，登录后去 `/rees/new`。
+- **两种赚钱方式（第 46 版，`components/home/earn.tsx`）。** 只在输入框没有文字时显示，放在示例问题下面。悬赏功能还没做（用户 2026-12-04 确定「照搬样式，先指向即将上线页」）：悬赏卡用设计稿的样式，写规则和「即将上线」，链接「看悬赏怎么玩」去 `/bounties`；没有进行中的个数和推荐悬赏，不放假数字。做好悬赏后，换成进行中的个数、推荐悬赏和悬赏列表的链接。查询费卡的数字来自代码和后台：查询费范围 `QUERY_FEE`、到期天数 `EARNED_MATURITY_DAYS`、提现门槛读后台的当前设置（读不到就不写金额）；访客去价格页的创作者提现问答 `/pricing#faq-q5`，登录后去 `/rees/new`。
+
+- **严格按设计稿（用户 2026-12-04）。** 首页的顶栏、统计、标题、提问框、示例问题、赚钱方式、气泡墙和手机布局都按第 47 版设计稿的尺寸、颜色和间距做，图标用设计稿的线条（`components/ui/icons.tsx`，全站共用，线宽 1.9）。手机上弹窗是贴底的面板（`kit.css`，680px 以下）。和设计稿不同、要等功能做好的地方：顶栏的「待你确认」不做；顶栏没有「+」，发帖从首页提问框或 Explore 的「帖子」开始；统计只是数字，不链接。
+- **`/bounties`（悬赏即将上线）。** 顶栏的「悬赏」和首页的悬赏卡都到这里。页面用设计稿悬赏页的头部和「怎么参加」，规则来自 `docs/design/bounties.md`，写明是当前设计、上线前可能调整；不列悬赏，没有报名和数字，只有「先建一个 Ree」和「逛逛 Rees」。悬赏做好后，这个页面换成真正的悬赏列表。
 
 **预览限额（数字暂定）。** 首页预览先检查自己的限额，再计入搜索的总限额，所以需要付费的调用总数不会变多。按 IP 和账号分别计算，每分钟最多 10 次；如果搜索限额的三分之一（向下取整）更少，就用这个数，是 0 就不预览。后台改了搜索限额，这里也会跟着变。预览超限时，不占用搜索限额，也不会去搜索；页面会提示点「发送」照样能搜索；如果是私密草稿，就提示仍然可以直接提问。规则在 `previewLimit` 和 `allowPreview`。
 

@@ -16,7 +16,8 @@ export function nextShown(shown: boolean, bottom: number): boolean {
  * A thin bar fixed to the top of a page once `anchor` (its title) has
  * scrolled away: what the page is, and its main action. Hidden, it cannot
  * be reached by keyboard or a screen reader. It is `--top-bar` tall; a tab
- * row right under it sticks at `top: var(--top-bar)`.
+ * row right under it sticks at `top: var(--top-bar)`. It starts with re0's
+ * bubble, home (design v47 `.rp-bar`).
  */
 export function TopBar({ anchor, children }: { anchor: RefObject<HTMLElement | null>; children: ReactNode }) {
   const [shown, setShown] = useState(false);

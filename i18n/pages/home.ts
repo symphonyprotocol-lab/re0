@@ -31,6 +31,8 @@ export const zh = {
   canAnswer: '能回答的 Ree',
   seeAll: '在 Explore 看全部 {n} 个',
   by: '{name} · {n} 个回答',
+  byShared: '{name} · 大家分享的 · {n} 个回答',
+  byMine: '{name} · 你的 Ree · {n} 个回答',
   official: '官方',
   mine: '你的',
   helpful: '{n}% 有帮助',
@@ -45,13 +47,13 @@ export const zh = {
   pause: '暂停背景动画',
   resume: '继续背景动画',
   /**
-   * 两种赚钱方式 (v46), under the examples. Bounties are not built yet: the rule and 即将上线, nothing to open.
+   * 两种赚钱方式 (v46), under the examples. Bounties are not built yet: the rule and 即将上线, and a link to /bounties, which says so.
    * The fee range, the days and the payout minimum are filled from the code and the console's setting;
    * `payoutAny` when the minimum could not be read.
    */
   earn: {
     title: '在 re0 上赚钱的两种方式',
-    bounty: { title: '悬赏', tag: '即将上线', body: '管理员出题，你建一个 Ree 来答；盲测全部答对，拿可提现的奖励。' },
+    bounty: { title: '悬赏', tag: '即将上线', body: '管理员出题，你建一个 Ree 来答；盲测全部答对，拿可提现的奖励。', go: '看悬赏怎么玩' },
     fee: { title: '回答问题，赚查询费', tag: '你定价', body: '把你的知识建成 Ree，设一个查询费（{min}–{max} credits）。它每回答一次，查询费全部归你。' },
     payout: '别人用购买的 credits 付的查询费，{days} 天后可以提现到 PayPal（满 {usd} 可申请，先完成身份验证和税务声明）。',
     payoutAny: '别人用购买的 credits 付的查询费，{days} 天后可以提现到 PayPal（先完成身份验证和税务声明）。',
@@ -89,6 +91,8 @@ export const en: Shape<typeof zh> = {
   canAnswer: 'Rees that can answer',
   seeAll: 'See all {n} in Explore',
   by: '{name} · {n} answers',
+  byShared: '{name} · Community · {n} answers',
+  byMine: '{name} · Your Ree · {n} answers',
   official: 'Official',
   mine: 'Yours',
   helpful: '{n}% helpful',
@@ -104,7 +108,7 @@ export const en: Shape<typeof zh> = {
   resume: 'Resume background',
   earn: {
     title: 'Two ways to earn on re0',
-    bounty: { title: 'Bounties', tag: 'Coming soon', body: 'An admin sets the topic and questions; you build a Ree to answer. Pass every blind-test question to win credits you can withdraw.' },
+    bounty: { title: 'Bounties', tag: 'Coming soon', body: 'An admin sets the topic and questions; you build a Ree to answer. Pass every blind-test question to win credits you can withdraw.', go: 'See how bounties work' },
     fee: { title: 'Answer questions, earn fees', tag: 'Your price', body: 'Turn your knowledge into a Ree and set a creator fee ({min}–{max} credits). Each time it answers, the whole fee is yours.' },
     payout: 'Fees paid with purchased credits can go to PayPal after {days} days (from {usd}, after identity and tax verification).',
     payoutAny: 'Fees paid with purchased credits can go to PayPal after {days} days (after identity and tax verification).',
