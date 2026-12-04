@@ -30,8 +30,6 @@ export interface WallItem {
 /** How many questions the wall has at most, and how many may be one Ree's. */
 export const WALL_ITEMS = 24;
 export const WALL_PER_REE = 2;
-/** With fewer than this the wall does not repeat them to fill itself; it adds plain bubbles instead. */
-export const WALL_FULL = 12;
 /** A longer question does not fit a bubble. */
 export const WALL_QUESTION_MAX = 90;
 export const WALL_ANSWER_CHARS = 110;
@@ -114,21 +112,68 @@ export function pickWall(rows: readonly WallRow[], locale: 'zh' | 'en'): WallIte
   return rounds.flat().slice(0, WALL_ITEMS);
 }
 
+/** A question short enough for a chip on one line of a phone. */
+const SAMPLE_MAX = 28;
+const SAMPLES = 3;
+
+/** Real questions to start from, off the wall: people have asked them, and a Ree has answered. Chinese characters are twice as wide. */
+export function sampleQuestions(wall: readonly WallItem[]): string[] {
+  const width = (text: string) => Array.from(text).reduce((sum, char) => sum + (char.codePointAt(0)! > 0x2e7f ? 2 : 1), 0);
+  return wall
+    .map((item) => item.question)
+    .filter((question) => width(question) <= SAMPLE_MAX * 1.5)
+    .slice(0, SAMPLES);
+}
+
 /** How many columns the wall has and how many bubbles are in each. */
 export const WALL_COLUMNS = 6;
 export const WALL_ROWS = 8;
 
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+
 /**
- * The wall's columns. With `WALL_FULL` questions or more they repeat in
- * different places until every column is full, and the columns move.
- * With fewer, each is shown once, and the rest is plain shapes (null).
+ * The wall's columns. With any question at all they repeat until every
+ * column is full, and the columns move; plain shapes (null) only when
+ * there is none.
+ *
+ * Each column steps through the questions its own way (another stride,
+ * another start), so the columns do not read as one list. Next to each
+ * other, two columns try not to show the same one in the same row; in a
+ * column, the same one is never twice in a row, nor at the seam where the
+ * moving column starts over. With `WALL_ROWS` questions or more, none is
+ * twice in a column.
  */
 export function wallColumns<T>(items: readonly T[]): { moves: boolean; columns: (T | null)[][] } {
-  const moves = items.length >= WALL_FULL;
-  const columns = Array.from({ length: WALL_COLUMNS }, (_, column) =>
-    Array.from({ length: WALL_ROWS }, (_, row) => (moves ? items[(column * 5 + row) % items.length]! : (items[row * WALL_COLUMNS + column] ?? null))),
-  );
-  return { moves, columns };
+  const count = items.length;
+  if (count === 0) return { moves: false, columns: Array.from({ length: WALL_COLUMNS }, () => Array<T | null>(WALL_ROWS).fill(null)) };
+  const strides = Array.from({ length: count }, (_, stride) => stride).filter((stride) => stride > 0 && gcd(stride, count) === 1);
+  if (strides.length === 0) strides.push(1);
+  const order = (offset: number, stride: number) => {
+    const at = Array.from({ length: WALL_ROWS }, (_, row) => (offset + row * stride) % count);
+    /* The moving column starts over after its last row: not with the same one. */
+    if (count > 1 && at[WALL_ROWS - 1] === at[0]) at[WALL_ROWS - 1] = (offset + WALL_ROWS * stride) % count;
+    return at;
+  };
+  const picked: { at: number[]; stride: number }[] = [];
+  for (let column = 0; column < WALL_COLUMNS; column++) {
+    const left = picked[column - 1];
+    let best: { at: number[]; stride: number } | null = null;
+    let fewest = Infinity;
+    /* This column's own stride first, then the others; a start a little further on each time. */
+    for (let s = 0; s < strides.length; s++) {
+      const stride = strides[(column + s) % strides.length]!;
+      for (let o = 0; o < count; o++) {
+        const at = order((column * 5 + o) % count, stride);
+        /* Above all, not the same one beside the column on its left; then not a column already there; then not its order. */
+        const beside = left ? at.filter((index, row) => index === left.at[row]).length : 0;
+        const again = picked.some((earlier) => earlier.at.every((index, row) => index === at[row]));
+        const score = beside * 4 + (again ? 2 : 0) + (left?.stride === stride ? 1 : 0);
+        if (score < fewest) [best, fewest] = [{ at, stride }, score];
+      }
+    }
+    picked.push(best!);
+  }
+  return { moves: true, columns: picked.map(({ at }) => at.map((index) => items[index]!)) };
 }
 
 /** A Ree that can answer what is being typed, as 首页's box lists it. */

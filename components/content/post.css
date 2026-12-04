@@ -44,6 +44,11 @@ a.pquote:hover .pquote-q { text-decoration: underline; text-underline-offset: 3p
 .pquote-a { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
 .pquote-a b { display: block; font-size: 12px; font-weight: 900; }
 
+/* Lists that load as they scroll (post-list.tsx). */
+.post-list { display: grid; gap: 12px; }
+.post-list > * { min-width: 0; }
+.list-foot { display: grid; justify-items: center; gap: 10px; min-height: 1px; padding-top: 4px; text-align: center; }
+
 @media (pointer: coarse) {
   .pcard-foot > .ui-link, .post-tag { min-height: 44px; display: inline-flex; align-items: center; }
   .pcard-q a { min-height: 44px; }

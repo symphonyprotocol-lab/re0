@@ -24,11 +24,13 @@ const favoriteLoginHref = (returnTo: string) => `/login?returnTo=${encodeURIComp
  * `look`: an icon (`icon`), the same on a cover (`cover`), or with its words
  * (`button`).
  */
-export function FavoriteButton({ ree, favorite, returnTo, look = 'icon' }: {
+export function FavoriteButton({ ree, favorite, returnTo, look = 'icon', onChange }: {
   ree: { id: string; name: string };
   favorite?: boolean;
   returnTo: string;
   look?: 'icon' | 'cover' | 'button';
+  /** Saved or unsaved, once the server has it: for a list whose `favorite` the refresh does not reach. */
+  onChange?: (favorite: boolean) => void;
 }) {
   const { t } = useI18n();
   const f = t.rees.favorite;
@@ -59,6 +61,7 @@ export function FavoriteButton({ ree, favorite, returnTo, look = 'icon' }: {
       if (response.status === 404) return toast(f.unavailable);
       if (!response.ok) return toast(f.failed);
       toast(next ? f.added : f.removed);
+      start(() => onChange?.(next));
       router.refresh();
     } catch {
       toast(f.failed);

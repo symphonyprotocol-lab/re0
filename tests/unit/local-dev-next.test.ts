@@ -19,7 +19,8 @@ let dir = '';
 beforeAll(() => {
   dir = realpathSync(mkdtempSync(join(tmpdir(), 're0 next ')));
 });
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
+/* The dev server may still be writing into its .next folder as it stops: retry instead of failing on ENOTEMPTY. */
+afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 
 describe.skipIf(!process.env.CI)('a real next dev', () => {
   /* Unique for each run, so a match can only come from these files or the shell. */
