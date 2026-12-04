@@ -1,0 +1,44 @@
+# One-off setup of the storage bucket and its accounts (storage/setup.sh),
+# kept apart because it needs every account's secret. Added by
+# `deploy/compose.sh ... storage-setup`, with the file that says where this
+# deployment's secrets are (compose.storage.test.yaml or
+# compose.storage.production.yaml). The client, rc, comes in the server's own
+# image.
+services:
+  storage-setup:
+    image: rustfs/rustfs:1.0.7@sha256:d56a18b722567850f35bb11f9767d145809e5a98548d4fd3b20fd77318db8774
+    platform: linux/amd64
+    # The server's own profile, so that the server can start for it.
+    profiles:
+      - storage
+    restart: 'no'
+    init: true
+    user: 10001:10001
+    entrypoint: ['/bin/sh', '/storage/setup.sh']
+    depends_on:
+      storage:
+        condition: service_healthy
+    networks:
+      - storage
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    volumes:
+      - type: bind
+        source: ./storage
+        target: /storage
+        read_only: true
+        bind:
+          create_host_path: false
+    logging:
+      driver: json-file
+      options:
+        max-size: 1m
+        max-file: '2'
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 64

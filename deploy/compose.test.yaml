@@ -1,0 +1,210 @@
+# A test deployment, on top of compose.yaml. Its project, volumes and settings
+# have names of their own, so it cannot reach production's. It listens only on
+# this machine, asks for a sign-in, makes its own certificate and is never
+# indexed. It has a database and a file store of its own, empty at first. Use
+# only made-up data.
+name: re0-test
+
+# The same as compose.yaml's x-logging and x-hardening: anchors do not reach across files.
+x-test-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
+x-test-hardening: &hardening
+  platform: linux/amd64
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging: *logging
+
+services:
+  caddy:
+    command: ['caddy', 'run', '--config', '/etc/caddy/test.Caddyfile', '--adapter', 'caddyfile']
+    ports:
+      - 127.0.0.1:${RE0_TEST_PORT:-8443}:${RE0_TEST_PORT:-8443}/tcp
+    environment:
+      RE0_TEST_HOST: ${RE0_TEST_HOST:-re0-test.localhost}
+      RE0_TEST_PORT: ${RE0_TEST_PORT:-8443}
+    volumes:
+      - type: bind
+        source: ${RE0_TEST_SECRETS_DIR:?set it to the test secrets directory (docs/self-hosting.md)}/caddy
+        target: /run/secrets/re0
+        read_only: true
+        bind:
+          create_host_path: false
+
+  app:
+    depends_on:
+      postgres:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+    environment:
+      RE0_ENV: test
+      APP_BASE_URL: https://${RE0_TEST_HOST:-re0-test.localhost}:${RE0_TEST_PORT:-8443}
+      PADDLE_ENVIRONMENT: sandbox
+    volumes:
+      - type: bind
+        source: ${RE0_TEST_SECRETS_DIR:?set it to the test secrets directory (docs/self-hosting.md)}/app
+        target: /run/secrets/re0
+        read_only: true
+        bind:
+          create_host_path: false
+      # Supplied by whoever runs this, never made here.
+      - type: bind
+        source: ${RE0_TEST_ENCRYPTION_KEY_FILE:?set it to a made-up encryption key's file (docs/self-hosting.md)}
+        target: /run/secrets/re0-encryption/CREDENTIAL_ENCRYPTION_KEY
+        read_only: true
+        bind:
+          create_host_path: false
+    mem_limit: 2g
+    cpus: 2
+
+  postgres:
+    <<: *hardening
+    # Provisional: the versions of Postgres and pgvector must be checked
+    # against production's before any of its data is restored here.
+    image: pgvector/pgvector:0.8.7-pg18-trixie@sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa
+    restart: unless-stopped
+    # What its entrypoint needs to own its files and then stop being root.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    # max_connections leaves room for the app's pool, migrations, a backup
+    # and a person. shm_size is at least maintenance_work_mem, which parallel
+    # index builds share.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=1GB
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - max_connections=60
+    networks:
+      - data
+    environment:
+      POSTGRES_DB: re0
+      POSTGRES_PASSWORD_FILE: /run/secrets/re0/SUPERUSER_PASSWORD
+      # A password for every network connection, this container's included;
+      # its own socket needs none, for the health check. The locale is the
+      # image's: provisional, like the version.
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    volumes:
+      # From 18 on the image keeps its data in a versioned directory below
+      # this one.
+      - postgres-data:/var/lib/postgresql
+      # Runs once, on an empty volume.
+      - type: bind
+        source: ./postgres
+        target: /docker-entrypoint-initdb.d
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${RE0_TEST_SECRETS_DIR:?set it to the test secrets directory (docs/self-hosting.md)}/postgres
+        target: /run/secrets/re0
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      # Over TCP, which the server used for first-time setup does not open,
+      # and then the mark that setup makes last (postgres/10-accounts.sh). The
+      # image never runs a failed setup again, so without exactly that mark
+      # the database must not look ready.
+      test: ['CMD-SHELL', 'pg_isready -q -h 127.0.0.1 -U postgres -d re0 && test "$$(psql -XqAt -U postgres -d re0 -c "select shobj_description(oid, ''pg_database'') from pg_database where datname = current_database()")" = "re0 accounts ready, version 1"']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    stop_grace_period: 5m
+    pids_limit: 512
+    shm_size: 512m
+    mem_limit: 2g
+    cpus: 2
+
+  # S3 storage: RustFS, one server with one volume. start.sh holds its
+  # settings; its bucket and accounts are made once with storage-setup. The
+  # digest is its linux/amd64 image, not the index of all platforms.
+  storage:
+    <<: *hardening
+    image: rustfs/rustfs:1.0.7@sha256:d56a18b722567850f35bb11f9767d145809e5a98548d4fd3b20fd77318db8774
+    restart: unless-stopped
+    init: true
+    user: 10001:10001
+    entrypoint: ['/bin/sh', '/storage/start.sh']
+    command: ['/etc/rustfs/entrypoint.sh', 'rustfs']
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    networks:
+      - storage
+    volumes:
+      - storage-data:/data
+      - type: bind
+        source: ./storage
+        target: /storage
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${RE0_TEST_SECRETS_DIR:?set it to the test secrets directory (docs/self-hosting.md)}/storage
+        target: /run/secrets/re0
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://127.0.0.1:9000/health/ready']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    stop_grace_period: 2m
+    pids_limit: 512
+    mem_limit: 1g
+    cpus: 1
+
+  cron:
+    volumes:
+      - type: bind
+        source: ${RE0_TEST_SECRETS_DIR:?set it to the test secrets directory (docs/self-hosting.md)}/cron
+        target: /run/secrets/re0
+        read_only: true
+        bind:
+          create_host_path: false
+
+  migrate:
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - type: bind
+        source: ${RE0_TEST_SECRETS_DIR:?set it to the test secrets directory (docs/self-hosting.md)}/migrate
+        target: /run/secrets/re0
+        read_only: true
+        bind:
+          create_host_path: false
+
+networks:
+  data:
+    internal: true
+  storage:
+    internal: true
+
+volumes:
+  caddy-data:
+    name: re0-test-caddy-data
+  caddy-config:
+    name: re0-test-caddy-config
+  postgres-data:
+    name: re0-test-postgres-data
+  storage-data:
+    name: re0-test-storage-data

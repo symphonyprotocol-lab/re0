@@ -24,6 +24,7 @@ import { isUuid } from '@/lib/domain/list';
 import type { VoiceEndpoint } from '@/lib/infra/ai/speech';
 import { DemoScriptError, writeNarratedVideo } from '@/lib/services/product-demo';
 import { blobSize, deleteBlob } from '@/lib/infra/blob';
+import { assertStorageWritable } from '@/lib/infra/storage-settings';
 import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 import { answerable } from '@/lib/services/retrieval';
 import { releaseHold, settleHold } from '@/lib/services/credits';
@@ -171,13 +172,14 @@ async function removeUploads(pathnames: readonly string[]): Promise<void> {
     try {
       if ((await blobSize(pathname)) !== null) await deleteBlob(pathname);
     } catch (error) {
-      console.warn(`video upload cleanup ${pathname} failed: ${error instanceof Error ? error.message : 'unknown'}`);
+      console.warn(`video upload cleanup failed: ${error instanceof Error ? error.message : 'unknown'}`);
     }
   }
 }
 
 /** "取消" while rendering or uploading: the export is abandoned and its hold released at once. */
 export async function cancelExport(ownerId: string, reeId: string, exportId: string, now = new Date()): Promise<boolean> {
+  assertStorageWritable();
   if (!isUuid(exportId)) throw new VideoError('not_found', 404);
   const cancelled = await db().transaction(async (tx) => {
     await ownerRee(tx, ownerId, reeId);
@@ -201,6 +203,7 @@ export async function cancelExport(ownerId: string, reeId: string, exportId: str
  * Locked rows are skipped for the next run. Idempotent.
  */
 export async function abandonExports(now = new Date()): Promise<{ exports: number; scripts: number }> {
+  assertStorageWritable();
   const cutoff = new Date(now.getTime() - VIDEO_EXPORT_ABANDON_MINUTES * 60_000);
   const database = db();
   const { rows, scripts } = await database.transaction(async (tx) => {
