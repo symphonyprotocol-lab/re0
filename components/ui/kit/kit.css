@@ -147,6 +147,7 @@
 }
 textarea.ui-input { line-height: 1.55; resize: vertical; }
 :is(input, select).ui-input { line-height: normal; }
+.ui-input.is-mono { font-family: var(--font-mono), ui-monospace, monospace; }
 .ui-input.is-round { border-radius: var(--radius-re-pill); padding-inline: 16px; }
 .ui-input::placeholder { color: var(--color-re-faint); font-weight: 600; opacity: 1; }
 .ui-input:focus,
@@ -213,8 +214,8 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 32px;
-  padding: 4px 12px;
+  min-height: 28px;
+  padding: 4px 11px;
   border-radius: var(--radius-re-pill);
   color: var(--color-re-muted);
   font-size: 12.5px;

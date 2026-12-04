@@ -14,7 +14,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
+  min-height: 38px;
   padding: 8px 10px;
   border-radius: 12px;
   color: var(--color-re-muted);
@@ -136,11 +136,19 @@
 
 /* ---- Role, keys ------------------------------------------------------- */
 
-.acct-entry { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding-top: 12px; border-top: 1px solid var(--color-re-line); font-size: 13.5px; }
-.acct-entry-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
-.acct-entry-head strong { font-weight: 900; }
-.acct-entry small { color: var(--color-re-muted); font-size: 12px; }
-.acct-links { display: grid; gap: 2px; }
+.acct-entry { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 10px 0; border-top: 1px solid var(--color-re-line); font-size: 14px; }
+.acct-entry:first-of-type { border-top: 0; padding-top: 0; }
+.acct-entry > b { font-size: 14px; font-weight: 900; }
+.acct-entry > b .ui-badge { vertical-align: 1px; }
+.acct-entry p { margin: 0; }
+/* v47 keeps a locked application form white: only its button dims. */
+.acct-role-form .ui-input:disabled { background: var(--color-re-card); color: var(--color-re-ink); }
+.acct-reason { font-weight: 400; }
+.acct-reason b { display: block; font-weight: 900; }
+.acct-entry small { color: var(--color-re-muted); font-size: 12.5px; font-weight: 600; }
+.acct-links { overflow-wrap: anywhere; }
+.acct-links a { color: inherit; }
+.acct-links a:hover { color: var(--color-re-ink); text-decoration: underline; }
 .acct-links span { min-width: 0; overflow-wrap: anywhere; }
 .acct-code { display: flex; align-items: flex-start; gap: 8px; padding: 10px 10px 10px 14px; border-radius: 18px; background: var(--color-re-bg); }
 .acct-code code { flex: 1; min-width: 0; align-self: center; font-size: 13px; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -322,3 +330,39 @@
 .acct-notice-note b { margin-right: 4px; color: var(--color-re-muted); }
 .acct-notice-meta > time { font-size: 12px; font-weight: 700; }
 .acct-notice-meta > .ui-link { font-size: 12.5px; }
+
+/* 个人资料 (v47 .media / .av-up / .kv.wide / .vis): the photo column, contact pairs, the save button under the form, the sign-in facts, the language switch across the card. */
+.acct-profile-form { display: grid; gap: 14px; }
+.acct-profile { grid-template-columns: 180px minmax(0, 1fr); gap: 16px; }
+.acct-photo-edit { width: 72px; height: 72px; }
+.acct-photo-face { font-size: 22px; }
+.acct-photo-badge { display: none; }
+.acct-photo > .ui-small { font-size: 12px; font-weight: 600; }
+.acct-contact { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.acct-add { display: inline-flex; align-items: center; justify-self: start; gap: 4px; font-size: 14px; font-weight: 800; }
+.acct-add svg { width: 15px; height: 15px; }
+.acct-kv { display: grid; gap: 4px; font-size: 13px; font-weight: 700; }
+.acct-kv > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
+.acct-kv dt { color: var(--color-re-muted); }
+.acct-kv dd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.acct-kv dd svg { width: 15px; height: 15px; }
+.acct-kv-aside { color: var(--color-re-muted); }
+.ui-card.acct-card > .ui-seg { justify-self: stretch; }
+@media (max-width: 1100px) {
+  .acct-profile { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 680px) {
+  .acct-contact { grid-template-columns: minmax(0, 1fr) auto; }
+  .acct-contact > .ui-input:first-child { grid-column: 1 / -1; }
+}
+
+/* 角色与认证 (v47 .grid2 / .rl-ck): the two cards keep their own heights, and each check is a quiet line. */
+.acct-pair.is-top { align-items: start; gap: 12px; }
+.acct-checks > li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--color-re-line); }
+.acct-checks > li:first-child { border-top: 0; }
+.acct-checks > li > span[role='img'] { display: grid; flex: none; color: var(--color-re-muted); }
+.acct-checks > li.is-met > span[role='img'] { color: var(--color-re-ok-text); }
+.acct-checks > li > span[role='img'] svg { width: 16px; height: 16px; }
+.acct-checks > li > div { flex: 1 1 200px; min-width: 0; }
+.acct-checks b { display: block; font-size: 13.5px; font-weight: 900; }
+.acct-checks small { color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }

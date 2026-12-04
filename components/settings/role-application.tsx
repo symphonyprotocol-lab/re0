@@ -13,11 +13,11 @@ type ErrorCode = 'statement' | 'links' | 'requirements' | 'pending' | 'cooldown'
 
 /**
  * The verification application (prototype `#role-application`): a statement
- * of up to 500 characters with a live count and up to three optional links.
+ * of up to 500 characters, its length beside its label (v47 「1–500」), and up to three optional links.
  * Disabled unless the server says the user may apply; the server checks the
  * threshold again on submit, and its refusal shows inline.
  */
-export function RoleApplication({ eligible, note }: { eligible: boolean; note: string }) {
+export function RoleApplication({ eligible, note, reason }: { eligible: boolean; note: string; reason?: string | null }) {
   const { t } = useI18n();
   const a = t.roles.apply;
   const router = useRouter();
@@ -26,7 +26,6 @@ export function RoleApplication({ eligible, note }: { eligible: boolean; note: s
   const [links, setLinks] = useState<string[]>(() => Array.from({ length: VERIFICATION_LINKS_MAX }, () => ''));
   const [error, setError] = useState<ErrorCode | null>(null);
   const [busy, setBusy] = useState(false);
-  const count = Array.from(statement).length;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -56,22 +55,20 @@ export function RoleApplication({ eligible, note }: { eligible: boolean; note: s
 
   return (
     <>
-      <Note tone={eligible ? 'ok' : 'info'} icon={eligible ? 'check' : 'lock'}>{note}</Note>
+      <Note tone={eligible ? 'ok' : reason === 'disabled' ? 'err' : 'info'} icon={eligible ? 'check' : reason === 'pending' || reason === 'cooldown' ? 'clock' : 'lock'}>
+        {note}
+      </Note>
       <form id="role-application" className="acct-stack" onSubmit={submit} noValidate>
-        <fieldset className="acct-stack" disabled={!eligible || busy}>
+        <fieldset className="acct-stack acct-role-form" disabled={!eligible || busy}>
           <Field
             id="role-statement"
             label={a.statement}
-            note={
-              <span aria-live="polite" className={count > VERIFICATION_STATEMENT_MAX ? 'acct-over' : undefined}>
-                {count} / {VERIFICATION_STATEMENT_MAX}
-              </span>
-            }
+            note={`1–${VERIFICATION_STATEMENT_MAX}`}
           >
             <Textarea
               id="role-statement"
               name="statement"
-              rows={6}
+              rows={4}
               required
               maxLength={VERIFICATION_STATEMENT_MAX}
               value={statement}
@@ -100,11 +97,11 @@ export function RoleApplication({ eligible, note }: { eligible: boolean; note: s
         </fieldset>
         {error && <Note tone="err" role="alert">{a.errors[error]}</Note>}
         <div className="acct-acts">
-          <Button type="submit" look="primary" busy={busy} disabled={!eligible}>
+          <Button type="submit" look="primary" small busy={busy} disabled={!eligible}>
             {a.submit}
           </Button>
         </div>
-        <p className="ui-small">{a.footnote}</p>
+        <p className="acct-fine">{a.footnote}</p>
       </form>
     </>
   );

@@ -71,7 +71,7 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClose
       /* Step 6: an identity decision or a re-verification request. */
       const k = t.payouts.notices;
       const line = p.decision === 'verified' ? k.verified : p.decision === 'rejected' ? (identityClosed ? k.rejectedClosed : k.rejected) : p.decision === 'reset' ? (identityClosed ? k.resetClosed : k.reset) : l.kyc;
-      return { line, icon: 'shield', href: p.decision === 'verified' ? '/settings?tab=balance#payouts' : '/settings/identity', action: p.decision === 'verified' ? o.billing : k.identity, reason };
+      return { line, icon: 'shield', href: p.decision === 'verified' ? '/settings?tab=payouts' : '/settings/identity', action: p.decision === 'verified' ? o.billing : k.identity, reason };
     }
     case 'payout': {
       /* Step 6: a payout approved, rejected, paid or failed. */
@@ -88,7 +88,7 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClose
               : p.status === 'failed'
                 ? fill(k.failed, { usd })
                 : l.payout;
-      return { line, icon: 'wallet', href: '/settings?tab=balance#payouts', action: o.billing, reason };
+      return { line, icon: 'wallet', href: '/settings?tab=payouts', action: o.billing, reason };
     }
     case 'post_answered':
       /* v5: Rees answered one of the reader's public posts. */
