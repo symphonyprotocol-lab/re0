@@ -185,7 +185,7 @@ export function ReesExplore(props: ReesExploreProps) {
           body={fill(x.emptyBody, { n: total === null ? '' : n(total), q: query.q })}
           actions={
             <button type="button" className={buttonClass('secondary', { small: true })} onClick={() => go({ q: '', category: null, sort: 'active' })}>
-              <Icon name="refresh" className="" />
+              <Icon name="undo" className="" />
               {x.reset}
             </button>
           }
@@ -246,7 +246,7 @@ export function ReesExplore(props: ReesExploreProps) {
             body={t.discover.explore.emptyBody}
             actions={
               <button type="button" className={buttonClass('secondary')} onClick={() => go({ q: '', category: null, sort: 'active' })}>
-                <Icon name="refresh" className="" />
+                <Icon name="undo" className="" />
                 {x.reset}
               </button>
             }
