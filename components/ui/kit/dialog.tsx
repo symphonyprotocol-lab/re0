@@ -14,13 +14,15 @@ import { UI_ROOT } from '@/components/ui/kit/root';
  * `data-autofocus` takes the focus (React's `autoFocus` does not work in
  * here); otherwise the browser picks the first control, the close button.
  */
-export function Dialog({ open, onClose, title, subtitle, icon, small = false, dismissible = true, footer, children }: {
+export function Dialog({ open, onClose, title, subtitle, icon, small = false, danger = false, dismissible = true, footer, children }: {
   open: boolean;
   onClose: () => void;
   title: ReactNode;
   subtitle?: ReactNode;
   icon?: IconName;
   small?: boolean;
+  /** Its icon in the error colours: the dialog does something that cannot be undone. */
+  danger?: boolean;
   /** False for something shown only once (a new API key): only its buttons close it. */
   dismissible?: boolean;
   footer?: ReactNode;
@@ -35,7 +37,7 @@ export function Dialog({ open, onClose, title, subtitle, icon, small = false, di
         <>
           <header className="ui-dialog-head">
             {icon && (
-              <span className="ui-dialog-icon">
+              <span className={danger ? 'ui-dialog-icon is-danger' : 'ui-dialog-icon'}>
                 <Icon name={icon} className="" />
               </span>
             )}
@@ -54,7 +56,7 @@ export function Dialog({ open, onClose, title, subtitle, icon, small = false, di
 }
 
 /** A yes or no. 取消 has the focus, so Enter never does something that cannot be undone. */
-export function ConfirmDialog({ open, onClose, onConfirm, title, body, confirmLabel, icon, danger = false, busy = false }: {
+export function ConfirmDialog({ open, onClose, onConfirm, title, body, confirmLabel, icon, danger = false, solid = false, busy = false }: {
   open: boolean;
   onClose: () => void;
   onConfirm: () => void;
@@ -63,6 +65,8 @@ export function ConfirmDialog({ open, onClose, onConfirm, title, body, confirmLa
   confirmLabel: string;
   icon?: IconName;
   danger?: boolean;
+  /** With `danger`: the solid red button (mock-up `.bt-err.solid`), for a delete. */
+  solid?: boolean;
   busy?: boolean;
 }) {
   const { t } = useI18n();
@@ -73,12 +77,13 @@ export function ConfirmDialog({ open, onClose, onConfirm, title, body, confirmLa
       title={title}
       icon={icon}
       small
+      danger={danger}
       footer={
         <>
           <Button look="white" data-autofocus="" onClick={onClose}>
             {t.common.actions.cancel}
           </Button>
-          <Button look={danger ? 'danger' : 'primary'} busy={busy} onClick={onConfirm}>
+          <Button look={danger ? 'danger' : 'primary'} className={danger && solid ? 'is-solid' : undefined} busy={busy} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </>

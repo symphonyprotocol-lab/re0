@@ -1,0 +1,114 @@
+/*
+ * /rees/new (components/ree-create), inside a `.ui` root: mock-up v48 `.wz`
+ * (re0-redesign.html, "new Ree"). Its fields are ree-form.css. Values are the
+ * `--*-re-*` tokens (app/globals.css). Every class starts with `rnew-`.
+ */
+
+/* The column: mock `.wz-in`, 820px wide, centred. */
+.ui-page-in.rnew-in { width: min(852px, 100%); gap: 14px; padding-bottom: 24px; }
+.rnew-in > * { min-width: 0; }
+.rnew-back { justify-self: start; font-size: 13.5px; }
+.rnew-h { font-size: 28px; font-weight: 900; letter-spacing: -0.5px; line-height: 1.25; }
+
+/* Step pills: mock `.wz-steps` / `.wz-st`. */
+.rnew-steps { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rnew-st { display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 5px; border-radius: var(--radius-re-pill); background: var(--color-re-card); box-shadow: var(--shadow-re-sm); color: var(--color-re-muted); font-size: 13.5px; font-weight: 800; white-space: nowrap; transition: transform 0.15s; }
+button.rnew-st { cursor: pointer; }
+button.rnew-st:not(:disabled):hover { transform: translateY(-1px); }
+button.rnew-st:focus-visible { outline: 3px solid var(--color-re-info); outline-offset: 2px; }
+.rnew-n { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--color-re-bg); font-size: 12.5px; font-weight: 900; }
+.rnew-n svg { width: 13px; height: 13px; stroke-width: 3; }
+.rnew-st.is-on { color: var(--color-re-ink); box-shadow: 0 0 0 2px var(--color-re-coral-600), var(--shadow-re-sm); }
+.rnew-st.is-on .rnew-n { background: var(--color-re-coral-600); color: #fff; }
+.rnew-st.is-done { color: var(--color-re-ink); }
+.rnew-st.is-done .rnew-n { background: var(--color-re-ok-bg); color: var(--color-re-ok-text); }
+
+/* The step's card: mock `.wz-card`. */
+.rnew-card { display: grid; gap: 16px; min-width: 0; padding: 18px 20px 20px; border-radius: var(--radius-re-card); background: var(--color-re-card); box-shadow: var(--shadow-re-md); }
+.rnew-card > * { min-width: 0; }
+.rnew-card > h2 { font-size: 19px; font-weight: 900; line-height: 1.4; }
+.rnew-card > .rnew-sub { margin-top: -12px; color: var(--color-re-muted); font-size: 13.5px; font-weight: 600; }
+fieldset.rnew-fields { display: grid; gap: 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.rnew-sub-h { color: var(--color-re-muted); font-size: 13px; font-weight: 800; }
+
+/* Tips under the card's content: mock `.wz-tip`. */
+.rnew-tip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: -6px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
+.rnew-tip > svg { flex: none; width: 14px; height: 14px; color: var(--color-re-ok); }
+.rnew-tip .ui-link { font-size: 12.5px; }
+
+/* Avatar beside cover: mock `.media`. */
+.rnew-media { display: grid; grid-template-columns: 180px minmax(0, 1fr); align-items: start; gap: 16px; }
+
+/* Before the Ree exists: the knowledge it cannot take yet (the mock's drop zone, closed). */
+.rnew-locked { display: grid; justify-items: center; gap: 8px; padding: 22px 16px; border: 2px dashed var(--color-re-line); border-radius: 22px; background: var(--color-re-bg); color: var(--color-re-muted); text-align: center; }
+.rnew-locked > b { color: var(--color-re-ink); font-size: 16px; font-weight: 900; }
+.rnew-locked > p { max-width: 520px; font-size: 13px; font-weight: 700; }
+.rnew-locked-ic { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 18px 18px 18px 6px; background: var(--color-re-card); color: var(--color-re-muted); }
+.rnew-locked-ic svg { width: 22px; height: 22px; }
+
+.rnew-unknown { display: grid; gap: 10px; padding: 16px 18px; border: 2px solid var(--color-re-coral-600); border-radius: var(--radius-re-card); background: var(--color-re-card); }
+.rnew-unknown h2 { font-size: 16px; font-weight: 900; }
+.rnew-unknown p { font-size: 13.5px; font-weight: 600; }
+.rnew-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* Step 3's readiness line: mock `.chk-l`. */
+.rnew-ready { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 10px 14px; border-radius: 16px; background: var(--color-re-bg); font-size: 13px; font-weight: 700; }
+.rnew-ready > span { display: inline-flex; align-items: center; gap: 5px; }
+.rnew-ready svg { flex: none; width: 14px; height: 14px; color: var(--color-re-ok); }
+.rnew-ready .is-warn svg { color: var(--color-re-warn); }
+
+/* The sticky foot: mock `.wz-foot`. */
+.rnew-foot { position: sticky; bottom: max(12px, env(safe-area-inset-bottom, 0px)); z-index: 8; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 26px; background: rgb(255 255 255 / 0.94); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: var(--shadow-re-lg); }
+.rnew-foot:has(> .ui-btn:first-child) { padding-left: 8px; }
+.rnew-sp { flex: 1; }
+.rnew-foot > small { display: inline-flex; align-items: center; gap: 5px; color: var(--color-re-muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.rnew-foot > small svg { width: 13px; height: 13px; color: var(--color-re-ok); }
+/* A quiet text button: mock `.ic-t`. */
+.rnew-text { display: inline-flex; align-items: center; gap: 5px; padding: 6px 8px; border-radius: var(--radius-re-pill); color: var(--color-re-muted); font-size: 12.5px; font-weight: 800; cursor: pointer; }
+.rnew-text:not(:disabled):hover { background: var(--color-re-bg); color: var(--color-re-ink); }
+.rnew-text:disabled { opacity: 0.45; cursor: not-allowed; }
+.rnew-text svg { flex: none; width: 14px; height: 14px; }
+.rnew-err { display: block; flex-basis: 100%; }
+
+@media (max-width: 680px) {
+  .rnew-h { font-size: 24px; }
+  .rnew-card { padding: 16px 14px 18px; border-radius: 22px; }
+  .rnew-media { grid-template-columns: minmax(0, 1fr); }
+  .rnew-locked { padding: 18px 12px; }
+  .rnew-foot { padding: 8px; border-radius: 22px; }
+  .rnew-foot > small, .rnew-foot > .rnew-sp { display: none; }
+  .rnew-foot > .ui-btn.is-primary { margin-left: auto; }
+  .rnew-foot > .ui-btn.rnew-draft { order: 3; flex-basis: 100%; justify-content: center; background: transparent; }
+  .rnew-foot > .ui-btn { padding: 9px 14px; }
+}
+@media (pointer: coarse) {
+  .rnew-back, .rnew-tip .ui-link, .rnew-text { min-height: 44px; }
+}
+
+.rnew-in-form { display: grid; gap: 14px; min-width: 0; }
+.rnew-card[hidden] { display: none; }
+
+/* The publish check (publish-check.tsx): mock `.dlg section`, `.srcs`, `.sg`, `.srow`, `.pol`. */
+.rnew-check { display: grid; gap: 18px; }
+.rnew-check > section { min-width: 0; }
+.rnew-check h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-bottom: 8px; font-size: 15px; font-weight: 900; }
+.rnew-check h3 small { margin-left: auto; color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
+.rnew-check-sub { margin: 12px 0 8px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 900; }
+.rnew-srcs { overflow: hidden; border-radius: 18px; background: var(--color-re-bg); }
+.rnew-srcs > ul { margin: 0; padding: 0; list-style: none; }
+.rnew-sg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 12px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
+.rnew-sg > svg { width: 14px; height: 14px; }
+.rnew-sg b { color: var(--color-re-ink); font-weight: 900; }
+.rnew-sg.is-upl, .rnew-sg.is-upl b { background: var(--color-re-coral-50); color: var(--color-re-coral-700); }
+.rnew-srow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 8px 12px; border-top: 1px solid var(--color-re-line); background: var(--color-re-card); font-size: 13.5px; font-weight: 700; }
+.rnew-srcs > ul:first-child > .rnew-srow:first-child { border-top: 0; }
+.rnew-srow-t { display: flex; align-items: flex-start; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.rnew-srow-t svg { flex: none; width: 14px; height: 14px; margin-top: 3px; color: var(--color-re-muted); }
+.rnew-srow-u { grid-column: 1 / -1; color: var(--color-re-muted); font: 11px 'JetBrains Mono', ui-monospace, monospace; overflow-wrap: anywhere; }
+.rnew-srow-u.is-meta { padding-left: 20px; font-family: inherit; font-size: 12px; font-weight: 700; }
+.rnew-pol { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: var(--radius-re-pill); background: var(--color-re-info-bg); color: var(--color-re-info-text); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.rnew-pol.is-upl { background: var(--color-re-coral-50); color: var(--color-re-coral-700); }
+@media (max-width: 680px) {
+  .rnew-srow { grid-template-columns: minmax(0, 1fr); }
+  .rnew-pol { justify-self: start; }
+}

@@ -45,6 +45,8 @@ import * as bounties from './pages/bounties';
 import * as reePage from './pages/ree-page';
 import * as content from './pages/content';
 import * as explore from './pages/explore';
+import * as myRees from './pages/my-rees';
+import * as reeCreate from './pages/ree-create';
 import type { Locale } from './locale';
 
 /* Step 5's pages sit in their own spread, so other steps' additions to the first object merge cleanly. */
@@ -71,6 +73,8 @@ const redesign = {
   content,
   explore,
   home,
+  myRees,
+  reeCreate,
   postPage,
   reePage,
   ui,

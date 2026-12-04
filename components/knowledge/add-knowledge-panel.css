@@ -1,0 +1,65 @@
+/*
+ * 加资料 (components/knowledge/add-knowledge-panel.tsx), inside a `.ui`
+ * root: mock-up v48 `.wz-card.kn-add`, `.drop`, `.kbs`, `.src-pane`,
+ * `.vis.wrap`, `.kn-cost`, `.wz-tip`. Values are the `--*-re-*` tokens.
+ */
+
+.rkn-addc { display: grid; gap: 14px; min-width: 0; padding: 18px 20px 20px; border-radius: var(--radius-re-card); background: var(--color-re-card); box-shadow: var(--shadow-re-md); }
+.rkn-addc > * { min-width: 0; }
+.rkn-addc.is-bare { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.rkn-add-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rkn-add-h h2 { font-size: 19px; font-weight: 900; }
+.rkn-add-folder { margin-top: -8px; }
+
+.rkn-drop { display: grid; justify-items: center; gap: 8px; padding: 22px 16px; border: 2px dashed var(--color-re-coral-ring); border-radius: var(--radius-re-stat); background: #fff8f6; text-align: center; overflow-wrap: anywhere; cursor: pointer; }
+.rkn-drop.is-over { background: var(--color-re-coral-50); }
+/* The file field itself is hidden, so its frame shows the focus. */
+.rkn-drop:focus-within { outline: 3px solid #7aa7ff; outline-offset: 2px; }
+.rkn-dz-ic { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 18px 18px 18px 6px; background: var(--color-re-coral-50); color: var(--color-re-coral-500); }
+.rkn-dz-ic svg { width: 22px; height: 22px; }
+.rkn-drop > b { font-size: 16px; font-weight: 900; }
+.rkn-or { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--color-re-muted); font-size: 13px; font-weight: 700; }
+.rkn-or .ui-btn { min-height: 0; padding: 7px 13px; }
+.rkn-fmts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin-top: 2px; color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
+.rkn-fmts > span { white-space: nowrap; }
+.rkn-fmts b { color: var(--color-re-ink); font-weight: 800; }
+
+.rkn-addc .rkn-sub-h { margin: 0 0 8px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 900; }
+.rkn-kbs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.rkn-kb { display: grid; justify-items: start; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: 16px; background: var(--color-re-bg); font-size: 13.5px; text-align: left; cursor: pointer; transition: transform 0.15s, background 0.15s; }
+.rkn-kb b { font-weight: 900; }
+.rkn-kb small { color: var(--color-re-muted); font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+.rkn-kb svg { width: 16px; height: 16px; margin-bottom: 2px; color: var(--color-re-coral-600); }
+.rkn-kb:hover { transform: translateY(-1px); background: #eef0f7; }
+
+.rkn-src-pane { display: grid; gap: 12px; min-width: 0; padding: 14px; border: 2px solid #ffd2c7; border-radius: 18px; background: var(--color-re-bg); }
+.rkn-src-pane .ui-input { background: var(--color-re-card); }
+.rkn-src-pane .ui-input:disabled { background: var(--color-re-card); color: var(--color-re-ink); }
+.ui-input.rkn-mono { font-family: var(--font-mono), ui-monospace, monospace; font-size: 13px; font-weight: 600; line-height: 1.6; }
+.rkn-vis { display: inline-flex; flex-wrap: wrap; justify-self: start; gap: 2px; padding: 3px; border-radius: 18px; background: var(--color-re-card); }
+.rkn-vis button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: var(--radius-re-pill); color: var(--color-re-muted); font-size: 12.5px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.rkn-vis button svg { width: 13px; height: 13px; }
+.rkn-vis button[aria-selected='true'] { background: var(--color-re-ink); color: #fff; box-shadow: var(--shadow-re-sm); }
+.rkn-row-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rkn-src-pane .ui-field-hint { font-weight: 600; }
+.rkn-src-pane .rkn-form-row { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.rkn-cost { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--color-re-bg); color: #3d4058; font-size: 12.5px; font-weight: 700; }
+.rkn-cost svg { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--color-re-warn); }
+.rkn-tip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: -6px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
+.rkn-tip > svg { flex: none; width: 14px; height: 14px; color: var(--color-re-ok); }
+.rkn-tip .ui-link { font-size: 12.5px; }
+.rkn-addc .rkn-fine { color: var(--color-re-muted); font-size: 14px; font-weight: 600; }
+.rkn-addc .ui-note a { color: var(--color-re-coral-600); text-decoration: none; }
+
+.rkn-addc .rkn-unsure { display: grid; gap: 10px; padding: 14px; border: 2px solid var(--color-re-coral-600); border-radius: var(--radius-re-action); background: var(--color-re-card); overflow-wrap: anywhere; }
+.rkn-addc .rkn-unsure-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+@media (max-width: 680px) {
+  .rkn-addc { padding: 14px 14px 16px; }
+  .rkn-addc.is-bare { padding: 0; }
+  .rkn-kbs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (pointer: coarse) {
+  .rkn-kb, .rkn-vis button { min-height: 44px; }
+}

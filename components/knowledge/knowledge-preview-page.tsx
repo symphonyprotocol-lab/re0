@@ -45,7 +45,6 @@ export function KnowledgePreviewPage({
     <KnowledgePreview
       reeId={reeId}
       knowledgeId={knowledgeId}
-      layout="page"
       initialTime={initialTime}
       initialChild={initialChild}
       onChanged={() => router.refresh()}

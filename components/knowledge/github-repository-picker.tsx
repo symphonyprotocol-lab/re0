@@ -5,17 +5,43 @@ import { api } from '@/lib/client/upload';
 import type { GithubRepositoryPage } from '@/lib/infra/connectors/github';
 import { parseGithubRepo, repositoryUrl } from '@/lib/domain/sources';
 import { useI18n } from '@/i18n/client';
+import { Icon } from '@/components/ui/icons';
 import { WorkspaceLink } from '@/components/shell/workspace-link';
 
-export function GithubRepositoryPicker({ url, accessUrl, onSelect }: { url: string; accessUrl: string; onSelect: (url: string) => void }) {
+/** How the GitHub connection stands, as the add card last found it. */
+export type GithubStatus = 'checking' | 'connected' | 'stale' | 'disconnected' | 'unavailable';
+
+/** What the list says. The add window takes the picker away when it finds the connection stale itself, so this is not said twice. */
+export function RepositoryStatus({ loading, error, count }: { loading: boolean; error: string | null; count: number }) {
   const { t } = useI18n();
   const m = t.knowledge.addModal;
+  if (loading) return m.githubLoadingRepositories;
+  if (error === 'github_not_connected') {
+    return (
+      <>
+        {m.githubStale} <WorkspaceLink className="ui-link" href="/settings?tab=connections">{t.settings.connections.githubReconnect}</WorkspaceLink>
+      </>
+    );
+  }
+  return error ? m.githubRepositoriesUnavailable : count ? m.githubMissingRepository : m.githubNoRepositories;
+}
+
+/**
+ * 已授权仓库 (mock-up v48 `ghPicker`): the repositories the owner allowed on
+ * GitHub, by owner. Shown whatever the connection is: without one the list
+ * is off and the line under it says why, with the link that fixes it.
+ */
+export function GithubRepositoryPicker({ url, accessUrl, status, onSelect, onRecheck }: { url: string; accessUrl: string; status: GithubStatus; onSelect: (url: string) => void; onRecheck: () => void }) {
+  const { t } = useI18n();
+  const m = t.knowledge.addModal;
+  const connected = status === 'connected';
   const [request, setRequest] = useState({ page: 1 });
   const [list, setList] = useState<GithubRepositoryPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!connected) return;
     const controller = new AbortController();
     void api<GithubRepositoryPage & { error?: string }>(`/api/auth/github/repositories?page=${request.page}`, { signal: controller.signal })
       .then(({ ok, data }) => {
@@ -36,7 +62,7 @@ export function GithubRepositoryPicker({ url, accessUrl, onSelect }: { url: stri
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [request]);
+  }, [request, connected]);
 
   const loadPage = (page: number) => {
     setError(null);
@@ -53,38 +79,68 @@ export function GithubRepositoryPicker({ url, accessUrl, onSelect }: { url: stri
   }
   const ref = parseGithubRepo(url);
   const selected = ref ? `${ref.owner}/${ref.name}` : '';
+  const checking = status === 'checking' || (connected && loading);
 
   return (
-    <div className="field">
-      <label htmlFor="github-repository">{m.githubRepositories}</label>
+    <div className="ui-field">
+      <label className="ui-field-label" htmlFor="github-repository">
+        {m.githubRepositories}
+      </label>
       <select
+        className="ui-input"
         id="github-repository"
         value={list?.repositories.includes(selected) ? selected : ''}
-        disabled={!list?.repositories.length}
+        disabled={!connected || !list?.repositories.length}
         onChange={(event) => {
           const repository = parseGithubRepo(event.target.value);
           onSelect(repository ? repositoryUrl(repository) : '');
         }}
       >
         <option value="">{m.githubChooseRepository}</option>
-        {[...groups].map(([owner, repositories]) => (
-          <optgroup key={owner} label={owner}>
-            {repositories.map((name) => <option key={name} value={name}>{name}</option>)}
-          </optgroup>
-        ))}
+        {connected &&
+          [...groups].map(([owner, repositories]) => (
+            <optgroup key={owner} label={owner}>
+              {repositories.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </optgroup>
+          ))}
       </select>
-      <div className="flex flex-wrap gap-3">
-        <a className="text-link" href={accessUrl} target="_blank" rel="noreferrer">{t.settings.connections.githubManage}</a>
-        <button type="button" className="text-link" disabled={loading} onClick={() => loadPage(1)}>{m.githubRefreshRepositories}</button>
-        {list?.nextPage && (
-          <button type="button" className="text-link" disabled={loading} onClick={() => loadPage(list.nextPage!)}>{m.githubMoreRepositories}</button>
+      <div className="rkn-form-row">
+        {status === 'disconnected' || status === 'stale' ? (
+          <WorkspaceLink className="ui-link" href="/settings?tab=connections">
+            {status === 'disconnected' ? t.knowledge.panel.githubConnect : t.settings.connections.githubReconnect}
+            <Icon name="arrow" className="" />
+          </WorkspaceLink>
+        ) : (
+          <>
+            <a className="ui-link" href={accessUrl || '/settings?tab=connections'} target="_blank" rel="noreferrer">
+              {t.settings.connections.githubManage}
+            </a>
+            <button type="button" className="ui-link" disabled={checking} onClick={() => (connected ? loadPage(1) : onRecheck())}>
+              {m.githubRefreshRepositories}
+            </button>
+            {connected && list?.nextPage && (
+              <button type="button" className="ui-link" disabled={loading} onClick={() => loadPage(list.nextPage!)}>
+                {m.githubMoreRepositories}
+              </button>
+            )}
+          </>
         )}
       </div>
-      <div className="form-hint" role="status">
-        {loading ? m.githubLoadingRepositories : error === 'github_not_connected' ? (
-          <WorkspaceLink className="text-link" href="/settings?tab=connections">{t.settings.connections.githubReconnect}</WorkspaceLink>
-        ) : error ? m.githubRepositoriesUnavailable : list?.repositories.length ? m.githubMissingRepository : m.githubNoRepositories}
-      </div>
+      <span className="ui-field-hint" role="status">
+        {status === 'checking'
+          ? m.githubLoadingRepositories
+          : status === 'disconnected'
+            ? m.githubPrivate
+            : status === 'stale'
+              ? m.githubStale
+              : status === 'unavailable'
+                ? m.githubUnavailable
+                : <RepositoryStatus loading={loading} error={error} count={list?.repositories.length ?? 0} />}
+      </span>
     </div>
   );
 }
