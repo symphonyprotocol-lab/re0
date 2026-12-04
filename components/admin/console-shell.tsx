@@ -14,6 +14,7 @@ import { useLanguageChoices } from '@/components/ui/language-menu';
 import { Menu } from '@/components/ui/kit/menu';
 import { UI_ROOT } from '@/components/ui/kit/root';
 import { Badge } from '@/components/ui/kit/parts';
+import { ToastProvider } from '@/components/ui/toast';
 import './console.css';
 
 export type ConsoleEnvironment = 'production' | 'preview' | 'development';
@@ -230,6 +231,8 @@ export function ConsoleShell({
 
   return (
     <ConsoleShellContext.Provider value={{ environment, recoveries }}>
+      {/* The new design's toast, as in the site's frame (the root layout's is the old look). */}
+      <ToastProvider className={UI_ROOT}>
       <div className={`${UI_ROOT} ui-dense cn-app`}>
         <header className="cn-top">
           <ConsoleBrand />
@@ -260,6 +263,7 @@ export function ConsoleShell({
           </RouteMotion>
         </div>
       </div>
+      </ToastProvider>
     </ConsoleShellContext.Provider>
   );
 }

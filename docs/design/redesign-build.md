@@ -12,7 +12,7 @@
 | Explore `/explore`：Ree 和「帖子」两个标签；帖子流、帖子搜索、频道在「帖子」标签 `/explore?posts=…` | 新（标签和帖子流；帖子页、频道页、Ree 页还是旧样式） |
 | `/settings`（全部标签）、`/settings/identity`、`/notifications`、`/activities` | 新 |
 | 其他用户页面，包括 `/login` 和 `/s/[slug]` | 旧样式；前者在新框架里，后两个有自己的框架 |
-| 管理后台 | 这次不改 |
+| 管理后台 `/admin/*`：登录、首次安装、激活邀请、恢复和全部后台页面 | 新（设计稿「管理后台」；「管理后台 · 悬赏」、MCP 连接、来源策略还没有页面，导航里是不能点的项） |
 
 换完一页就更新这张表。
 
@@ -21,7 +21,8 @@
 | 内容 | 位置 |
 | --- | --- |
 | 样式变量（唯一的来源） | `app/globals.css` 的第二个 `@theme static` |
-| 共用组件 | `components/ui/kit/`：`parts.tsx`（没有状态，服务端组件也能用）、`dialog.tsx`、`menu.tsx`、`choices.tsx`；样式在 `kit.css` |
+| 共用组件 | `components/ui/kit/`：`parts.tsx`（没有状态，服务端组件也能用）、`dialog.tsx`、`menu.tsx`、`choices.tsx`；样式在 `kit.css`。记录页的部件在 `records.tsx` 和 `records.css` |
+| 管理后台 | `app/admin/`；框架、图标、弹窗和列表部件在 `components/admin/`（`console-shell`、`console-topbar`、`console-modal`、`console-icon`、`list-kit`、`list-client`），样式 `console.css`（`cn-`），各组页面自己的样式 `cn-<组>.css` |
 | 提问框 | `components/ask/`：`ask-box.tsx`、`ask-dialog.tsx`（发帖窗口）、`compose-link.tsx`、`rules.ts`（网址、发送内容和提示）、`flow.ts`（发送、引用和查找的每一步）、`drafts.ts`（草稿）；输入法判断在 `lib/client/ime.ts` |
 | 站点框架 | `components/shell/site-frame.tsx` 和 `site-frame.css` |
 | 首页和气泡墙 | `components/home/`；数据在 `lib/services/home.ts`，规则在 `lib/domain/home.ts` |
@@ -67,6 +68,7 @@ import { UI_ROOT } from '@/components/ui/kit/root';
 | 提示 | `useToast()`。在框架里自动是新样式，在后台和登录页还是旧样式 |
 | 翻页和状态 | `Pagination`、`Loading`、`SkeletonCard`、`StateCard`（空状态和加载失败，`actions` 里一定要给下一步） |
 | Ree 和问答 | `ReeMarkAvatar`、`QuestionBubble`、`AnswerBubble`、`Citation`。长回答或者有标题、列表的，用文章排版 |
+| 记录页（`records.tsx`） | 页头 `PageHead`、`EntityHead`、返回 `BackLink`；数字 `StatGrid`；筛选 `FilterBar`、`SearchField`、`FilterSelect`、`ChipBar`；表格 `DataTable`、`RowTitle`；分页 `ListFooter`、`PillSelect`；详情 `Panel`、`KeyValues`、`Who`、`TextAction`；图表 `BarChart`、`ToggleChips`；表单 `ChoiceCards`、`MiniInput`、`InlineFields`；其他 `Row`、`CodeBlock`、`Fine`。放在 `.ui-dense` 里就是后台的小尺寸 |
 
 Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：主人选过颜色就用选的，没选过就按 id 固定取一个，所以要把 `ree.color` 传给头像。
 
