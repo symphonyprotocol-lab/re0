@@ -75,7 +75,6 @@ function MyPostsFilterCard({ id, query, rees }: { id: string; query: Record<stri
         <Checkbox name="archived" value="1" defaultChecked={query.archived === '1'}>
           {m.filterArchived}
         </Checkbox>
-        <span className="acct-filter-gap" />
         <Link href="/me/posts?tab=private" className="ui-page-step">
           {m.filterClear}
         </Link>

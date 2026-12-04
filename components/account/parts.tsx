@@ -11,17 +11,19 @@ import './account.css';
  */
 
 /** A page: its heading, then what it holds. See the kit's `Page` for the widths. */
-export function AccountPage({ title, lede, width, back, aside, children }: {
+export function AccountPage({ title, lede, width, tight = false, back, aside, children }: {
   title: ReactNode;
   lede?: ReactNode;
   width?: PageWidth;
+  /** v47's `.up-in` pages (我的帖子, 收藏, 活动): 14px between the parts, not 16. */
+  tight?: boolean;
   back?: { href: string; label: string };
   /** Beside the heading. */
   aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <Page width={width} className="acct-page">
+    <Page width={width} className={tight ? 'acct-page is-tight' : 'acct-page'}>
       {back && <BackLink {...back} />}
       <PageHead title={title} lede={lede} aside={aside} />
       {children}

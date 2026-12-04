@@ -61,7 +61,7 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
     />
   );
   return (
-    <AccountPage title={m.title} width="narrow">
+    <AccountPage title={m.title} width="narrow" tight>
       <MyPostsBar tabs={tabs} filter={tab === 'private' ? { query, rees } : undefined} />
       {tab === 'private' && <Note icon="lock">{m.privateListNote}</Note>}
       {tab === 'trash' && counts.trash > 0 && (
@@ -97,7 +97,7 @@ async function MyPosts({ userId, tab, page, filter, query, now }: { userId: stri
   if (list.items.length === 0) {
     const filtered = Object.keys(query).length > 0;
     const empty = tab === 'trash' ? m.emptyTrash : tab === 'public' ? m.emptyPublic : tab === 'private' ? (filtered ? m.emptyFiltered : m.emptyPrivate) : m.emptyAll;
-    return <StateCard icon={tab === 'trash' ? 'trash' : 'chat'} title={empty} />;
+    return <StateCard icon={tab === 'trash' ? 'trash' : 'msg'} title={empty} />;
   }
   const pages = Math.max(1, Math.ceil(list.total / list.size));
   const href = (target: number) => `/me/posts?${new URLSearchParams({ tab, ...query, page: String(target) })}`;

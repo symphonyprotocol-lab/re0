@@ -33,7 +33,7 @@ export default async function SavedPage({ searchParams }: { searchParams: Promis
   const page = pageOf(one(query.page));
   const s = t.posts.saved;
   return (
-    <AccountPage title={s.title} width="wide">
+    <AccountPage title={s.title} width="wide" tight>
       <div className="acct-tabs-line">
         <LinkTabs
           label={t.common.nav.saved}
