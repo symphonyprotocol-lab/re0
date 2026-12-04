@@ -5,7 +5,7 @@ import type { EarnedOffer, Totals } from '@/components/checkout/order';
 import { Promotion } from '@/components/site/price';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
-import { Badge, Button, buttonClass, Checkbox, Field, Input, Note, Select } from '@/components/ui/kit/parts';
+import { Badge, Button, buttonClass, Checkbox, Field, Input, Note } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber, formatUsd } from '@/i18n/format';
 import { PACK } from '@/lib/constants';
@@ -68,17 +68,20 @@ export function CheckoutSummary(props: CheckoutSummaryProps) {
       <div className="buy-product">
         <h2 id={`${id}-name`}>{kind === 'plan' ? names.planName : names.packName}</h2>
         <Badge tone="info">{kind === 'plan' ? c.monthly : c.oneTime}</Badge>
+        <b>{money(totals.subtotal)}</b>
       </div>
-      <p className="pub-text">{fill(kind === 'plan' ? c.planBody : c.packBody, { credits: n(price.credits) })}</p>
+      <p className="pub-fine">{fill(kind === 'plan' ? c.planBody : c.packBody, { credits: n(price.credits) })}</p>
       <Promotion price={price} kind={kind} locale={locale} labels={t.site.prices} />
       {kind === 'pack' && (
-        <Select id="pack-quantity" className="justify-self-start" label={c.quantity} value={quantity} disabled={working} onChange={(event) => props.onQuantity(Number(event.target.value))}>
-          {Array.from({ length: PACK.maxQuantity }, (_, index) => index + 1).map((value) => (
-            <option key={value} value={value}>
-              {fill(c.packs, { n: value })}
-            </option>
-          ))}
-        </Select>
+        <Field id="pack-quantity" label={c.quantity}>
+          <select id="pack-quantity" className="ui-input" value={quantity} disabled={working} onChange={(event) => props.onQuantity(Number(event.target.value))}>
+            {Array.from({ length: PACK.maxQuantity }, (_, index) => index + 1).map((value) => (
+              <option key={value} value={value}>
+                {fill(c.packs, { n: value })}
+              </option>
+            ))}
+          </select>
+        </Field>
       )}
       <dl className="buy-lines">
         <Line label={c.subtotal}>{money(totals.subtotal)}</Line>
@@ -113,34 +116,27 @@ export function CheckoutSummary(props: CheckoutSummaryProps) {
         </Link>
       ) : (
         <>
-          {/* The links are beside the label, not in it: opening one does not tick the box. */}
-          <div className="buy-consent">
-            <Checkbox checked={consent} disabled={!signedIn} onChange={(event) => props.onConsent(event.target.checked)}>
-              {kind === 'plan' ? c.consentPlan : c.consentPack}
-            </Checkbox>
-            <p>
-              <Link href="/legal/terms" className="ui-link" target="_blank">
-                {c.terms}
-              </Link>{' '}
-              ·{' '}
-              <Link href="/legal/privacy" className="ui-link" target="_blank">
-                {c.privacy}
-              </Link>
-            </p>
-          </div>
+          {/* A link in the label opens its page and leaves the box as it is. */}
+          <Checkbox className="buy-consent" checked={consent} disabled={!signedIn || !paymentsOn || working} onChange={(event) => props.onConsent(event.target.checked)}>
+            <LegalLinks text={kind === 'plan' ? c.consentPlan : c.consentPack} terms={c.terms} privacy={c.privacy} />
+          </Checkbox>
+          {!paymentsOn && signedIn && (
+            <Note tone="err" icon="info" role="alert">
+              {c.errors.payments_unavailable}
+            </Note>
+          )}
           {error && (
-            <Note tone="err" role="alert">
+            <Note tone="err" icon="info" role="alert">
               {error}{' '}
               {error === c.errors.renewal_pending && <Link href="/settings?tab=balance">{names.balance}</Link>}
             </Note>
           )}
           {phase === 'closed' && (
-            <Note tone="warn" role="status">
+            <Note tone="warn" icon="info" role="status">
               {c.closed}
             </Note>
           )}
           <Pay {...props} />
-          {!paymentsOn && signedIn && <p className="pub-text">{c.errors.payments_unavailable}</p>}
         </>
       )}
       {/* Earned paying for all of it never opens Paddle. */}
@@ -151,6 +147,20 @@ export function CheckoutSummary(props: CheckoutSummaryProps) {
         </p>
       )}
     </section>
+  );
+}
+
+/** The consent's words, with the terms and the privacy policy as links where the words name them. */
+function LegalLinks({ text, terms, privacy }: { text: string; terms: string; privacy: string }) {
+  const parts = text.split(new RegExp(`(${[terms, privacy].map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`));
+  return parts.map((part, index) =>
+    part === terms || part === privacy ? (
+      <Link key={index} href={part === terms ? '/legal/terms' : '/legal/privacy'} className="ui-link" target="_blank">
+        {part}
+      </Link>
+    ) : (
+      part
+    ),
   );
 }
 
@@ -174,9 +184,12 @@ function PayWithEarned({ kind, totals, earned, useEarned, earnedInput, working, 
           {e.toggle}
         </Checkbox>
       ) : (
-        <p className="pub-text">{e.none}</p>
+        <Checkbox checked={false} disabled note={e.none}>
+          {e.toggle}
+        </Checkbox>
       )}
-      <p className="pub-text">
+      {totals.maxEarnedMinor > 0 || maturing > 0 ? (
+      <p className="pub-fine">
         {e.maturedOnly}
         {maturing > 0 ? (
           <>
@@ -189,17 +202,23 @@ function PayWithEarned({ kind, totals, earned, useEarned, earnedInput, working, 
           e.maturedEnd
         )}
       </p>
+      ) : (
+        <Link href="/settings?tab=balance" className="ui-link">
+          {e.convertLink}
+          <Icon name="arrow" className="" />
+        </Link>
+      )}
       {useEarned && totals.maxEarnedMinor > 0 && (
         <>
           <Field id="checkout-earned-amount" label={e.amount}>
             <Input id="checkout-earned-amount" inputMode="decimal" autoComplete="off" value={earnedInput} disabled={working} onChange={(event) => onEarnedInput(event.target.value)} onBlur={onEarnedBlur} />
           </Field>
           {totals.adjusted && (
-            <p className="pub-text" role="status">
+            <p className="pub-fine" role="status">
               {fill(e.leaveMin, { min: money(earned.minChargeMinor) })}
             </p>
           )}
-          {about && <p className="pub-text">{about}</p>}
+          {about && <p className="pub-fine">{about}</p>}
         </>
       )}
     </div>
@@ -231,9 +250,8 @@ function Pay({ totals, signedIn, paymentsOn, ready, phase, canReopen, onConfirm,
   const loading = signedIn && paymentsOn && !ready;
   const label = paidByEarned ? (phase === 'creating' ? c.earned.paying : c.earned.payWithEarned) : working ? c.opening : loading ? c.loading : c.confirm;
   return (
-    <Button look="primary" busy={working || (!paidByEarned && loading)} disabled={!signedIn || !paymentsOn || (!paidByEarned && !ready)} onClick={onConfirm}>
+    <Button look="primary" icon="wallet" busy={working || (!paidByEarned && loading)} disabled={!signedIn || !paymentsOn || (!paidByEarned && !ready)} onClick={onConfirm}>
       {label}
-      {phase === 'idle' && (ready || paidByEarned) && <Icon name="arrow" className="" />}
     </Button>
   );
 }

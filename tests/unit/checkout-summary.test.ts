@@ -38,12 +38,13 @@ function button(html: string): { label: string; off: boolean } | null {
 }
 
 describe('the checkout summary', () => {
-  it('keeps the consent text of each product whole, with links to both documents beside it', () => {
+  it('keeps the consent text of each product whole, with links to both documents in it', () => {
     for (const kind of ['plan', 'pack'] as const) {
       const html = show({ kind, price: defaultPrice(kind), planActive: kind === 'pack' });
-      expect(html).toContain(kind === 'plan' ? c.consentPlan : c.consentPack);
-      expect(html).toMatch(/<\/label><p><a[^>]*href="(\/en)?\/legal\/terms"/);
-      expect(html).toMatch(/href="(\/en)?\/legal\/privacy"/);
+      const label = /<label class="ui-check buy-consent">[\s\S]*?<\/label>/.exec(html)![0];
+      expect(label.replace(/<[^>]*>/g, '')).toBe(kind === 'plan' ? c.consentPlan : c.consentPack);
+      expect(label).toMatch(new RegExp(`href="(/en)?/legal/terms"[^>]*>${c.terms}<`));
+      expect(label).toMatch(new RegExp(`href="(/en)?/legal/privacy"[^>]*>${c.privacy}<`));
     }
   });
 
@@ -88,7 +89,9 @@ describe('the checkout summary', () => {
     expect(html).toContain(c.earned.none);
     expect(html).toContain('1,230');
     expect(html).toContain(c.earned.convertLink);
+    /* The box is there, and cannot be ticked. */
     expect(html).not.toContain('checkout-use-earned');
+    expect(html).toMatch(/<input type="checkbox" disabled=""/);
   });
 
   it('has no Earned, consent or pay button for what cannot be bought, only the way on', () => {

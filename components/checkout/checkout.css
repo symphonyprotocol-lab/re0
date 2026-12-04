@@ -30,15 +30,32 @@
 .buy-about h1 > span {
   display: block;
 }
+.buy-account-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.buy-account-head h2 {
+  font-size: 17px;
+  font-weight: 900;
+}
+.buy-account-head .ui-badge {
+  margin-left: auto;
+}
+/* The mock-up's `.who`: a small mark, the name over the address. */
 .buy-account {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
   min-width: 0;
 }
 .buy-account > span {
-  background: linear-gradient(135deg, var(--color-re-c1), var(--color-re-c2));
+  width: 24px;
+  height: 24px;
+  background: var(--color-re-c2);
   color: #fff;
+  font-size: 9px;
   font-weight: 900;
 }
 .buy-account p {
@@ -53,7 +70,7 @@
 }
 .buy-account small {
   color: var(--color-re-muted);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .buy-summary {
   display: grid;
@@ -70,9 +87,16 @@
   align-items: center;
   gap: 8px;
 }
-.buy-product h2 {
+.buy-product {
+  align-items: baseline;
+}
+.buy-product h2,
+.buy-product > b {
   font-size: 18px;
   font-weight: 900;
+}
+.buy-product > b {
+  margin-left: auto;
 }
 .buy-lines {
   display: grid;
@@ -117,15 +141,6 @@
   min-height: 48px;
   white-space: normal;
 }
-.buy-consent .ui-check {
-  font-size: 13px;
-  font-weight: 600;
-}
-/* Under the words, past the box. */
-.buy-consent p {
-  padding-left: 26px;
-  font-size: 13px;
-}
 .buy-secure {
   display: flex;
   align-items: center;
@@ -149,7 +164,7 @@
   }
 }
 @media (pointer: coarse) {
-  .buy-consent p .ui-link {
-    min-height: 44px;
+  .buy-consent .ui-link {
+    padding-block: 6px;
   }
 }

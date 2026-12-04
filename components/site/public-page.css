@@ -29,6 +29,9 @@
   width: min(1000px, 100%);
   margin-inline: auto;
 }
+.pub-column.is-wide {
+  width: min(1088px, 100%);
+}
 
 /* ---- Headings --------------------------------------------------------- */
 

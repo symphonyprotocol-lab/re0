@@ -66,7 +66,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     : null;
   const config = paddleConfig();
   return (
-    <PublicPage>
+    <PublicPage wide>
       <p className="buy-steps">
         <b>{c.step1}</b>
         <span aria-hidden="true">—</span>
@@ -74,18 +74,17 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
       </p>
       <div className="buy">
         <div className="buy-about">
-          <p className="pub-eyebrow">{c.eyebrow}</p>
           <h1>
             <span>{c.headline1}</span> <span>{c.headline2}</span>
           </h1>
           <section className="pub-section">
-            <div className="pub-head">
+            <div className="buy-account-head">
               <h2>{c.account}</h2>
               <Badge tone={user ? 'ok' : undefined}>{user ? c.signedIn : c.signedOut}</Badge>
             </div>
             {user ? (
               <div className="buy-account">
-                <UserAvatar avatar={user.avatarBlob} name={user.name} />
+                <UserAvatar avatar={user.avatarBlob} name={user.name} className="" />
                 <p>
                   <b>{user.name}</b>
                   <small>{user.email}</small>
@@ -93,8 +92,8 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
               </div>
             ) : (
               <>
-                <p className="pub-text">{c.signInBody}</p>
-                <Link rel="nofollow" href={`/login?returnTo=${encodeURIComponent(pending ? `/checkout?_ptxn=${pending}` : self)}`} className={buttonClass('primary', { className: 'justify-self-start' })}>
+                <p className="pub-fine">{c.signInBody}</p>
+                <Link rel="nofollow" href={`/login?returnTo=${encodeURIComponent(pending ? `/checkout?_ptxn=${pending}` : self)}`} className={buttonClass('primary', { small: true, className: 'justify-self-start' })}>
                   {c.signIn}
                   <Icon name="arrow" className="" />
                 </Link>
