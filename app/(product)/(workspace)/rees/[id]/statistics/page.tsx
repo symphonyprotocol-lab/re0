@@ -5,7 +5,8 @@ import { db } from '@/lib/infra/db';
 import { ownedRee } from '@/lib/services/rees';
 import { reeStatistics, statisticsQuery } from '@/lib/services/statistics';
 import { serverMessages } from '@/i18n/server';
-import { ReeTopbar } from '@/components/rees/ree-topbar';
+import { ReeHeader } from '@/components/my-rees/ree-header';
+import { UI_ROOT } from '@/components/ui/kit/root';
 import { OwnerReeStatistics } from '@/components/statistics/owner/ree-statistics';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -14,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * `/rees/[id]/statistics` (prototype dot-statistics.js): the owner's view of
+ * `/rees/[id]/statistics`: the owner's view of
  * one Ree. An official owner never sees income here (2.7: official income
  * is console-only), so the service is asked for none.
  */
@@ -30,19 +31,20 @@ export default async function ReeStatisticsPage({
   if (!ree) notFound();
   const { t, locale } = await serverMessages();
   const showIncome = user.role !== 'official';
-  const data = await reeStatistics(ree.id, statisticsQuery(await searchParams), { withIncome: showIncome });
+  const data = await reeStatistics(ree.id, statisticsQuery(await searchParams), { withIncome: showIncome, monthlyAll: true });
   return (
-    <>
-      <ReeTopbar ree={ree} active="statistics" />
-      <OwnerReeStatistics
-        t={t}
-        locale={locale}
-        data={data}
-        reeName={ree.name}
-        basePath={`/rees/${ree.id}/statistics`}
-        sourcesHref={`/rees/${ree.id}/knowledge?status=ready`}
-        showIncome={showIncome}
-      />
-    </>
+    <main className={`${UI_ROOT} ui-page`}>
+      <div className="ui-page-in">
+        <ReeHeader ree={ree} active="statistics" />
+        <OwnerReeStatistics
+          t={t}
+          locale={locale}
+          data={data}
+          basePath={`/rees/${ree.id}/statistics`}
+          sourcesHref={`/rees/${ree.id}/knowledge?status=ready`}
+          showIncome={showIncome}
+        />
+      </div>
+    </main>
   );
 }

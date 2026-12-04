@@ -163,6 +163,13 @@ export function trendBuckets(filter: PeriodFilter): { buckets: Bucket[]; step: n
   return { buckets, step, grouping: filter.period === 'day' ? 'hour' : step > DAY ? 'days' : 'day' };
 }
 
+/** All time on the owner's page: the last twelve calendar months (reporting calendar), this one last. */
+export function monthBuckets(now: Date | number = new Date()): Bucket[] {
+  const [year, month] = reportingDate(now).split('-').map(Number) as [number, number];
+  const at = (offset: number) => Date.UTC(year, month - 1 + offset, 1) - OFFSET;
+  return Array.from({ length: 12 }, (_, index) => ({ start: at(index - 11), end: at(index - 10) }));
+}
+
 /** Counts (or sums) per bar from `[instant, value]` pairs. */
 export function fillBuckets(buckets: readonly Bucket[], points: readonly (readonly [number, number])[]): number[] {
   const values = buckets.map(() => 0);

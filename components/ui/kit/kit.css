@@ -81,6 +81,7 @@
 .ui-btn.is-white { background: var(--color-re-card); color: var(--color-re-ink); box-shadow: var(--shadow-re-sm); font-weight: 800; }
 .ui-btn.is-dark { background: var(--color-re-ink); color: #fff; }
 .ui-btn.is-danger { background: var(--color-re-err-bg); color: var(--color-re-err-text); }
+.ui-btn.is-danger.is-solid { background: #c62a30; color: #fff; }
 .ui-btn.is-sm { min-height: 35px; padding: 7px 13px; font-size: 13px; line-height: 1.6; }
 
 .ui-link { display: inline-flex; align-items: center; gap: 4px; color: var(--color-re-coral-600); font-weight: 800; }
@@ -363,6 +364,7 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
 .ui-dialog-head p { margin-top: 2px; color: var(--color-re-muted); font-size: 13px; }
 .ui-dialog-icon { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 14px 14px 14px 4px; background: var(--color-re-coral-50); color: var(--color-re-coral-500); }
 .ui-dialog-icon svg { width: 20px; height: 20px; }
+.ui-dialog-icon.is-danger { background: var(--color-re-err-bg); color: var(--color-re-err-text); }
 .ui-dialog-body { min-height: 0; padding: 16px 20px; overflow-y: auto; }
 .ui-dialog-foot { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--color-re-line); background: var(--color-re-bg); }
 @keyframes ui-pop {
@@ -482,7 +484,7 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
   .ui-dialog-head { padding: 14px 16px 10px; }
   .ui-dialog-body { padding: 14px 16px; }
   .ui-dialog-foot { padding: 10px 16px; }
-  /* 16px stops iOS from zooming into a focused field. */
+  /* As on touch screens (below), and in a narrow desktop window. */
   .ui-input, .ui-select select { font-size: 16px; }
 }
 /* Small phones: a dialog is a sheet docked to the bottom, under the header's height. */
@@ -493,7 +495,11 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
 /* A finger needs 44px. */
 @media (pointer: coarse) {
   .ui-btn, .ui-btn.is-sm, .ui-input, .ui-select, .ui-select select, .ui-tab, .ui-chip, .ui-menu-item, .ui-check, .ui-switch, .ui-seg button { min-height: 44px; }
+  /* 16px stops iOS from zooming into a focused field, on a tablet as on a phone. */
+  .ui-input, .ui-select select { font-size: 16px; }
   .ui-check, .ui-switch { align-items: center; }
   .ui-check input { margin-top: 0; }
-  .ui-icon-btn::before { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
+  /* It looks the same, and presses as a 44px square, past its round corners too. Two side by side need a gap of 6px, flat ones 10px. */
+  .ui-icon-btn::before { content: ''; position: absolute; inset: -3px; }
+  .ui-icon-btn.is-flat::before { inset: -5px; }
 }

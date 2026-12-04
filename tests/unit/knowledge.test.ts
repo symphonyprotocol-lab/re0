@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ADD_KNOWLEDGE_KINDS, chunkSections, holdFor, stripNul, validDocument, validText } from '@/lib/domain/knowledge';
 
 describe('knowledge rules', () => {
-  it('exposes five new source choices while retaining historical text support', () => {
-    expect(ADD_KNOWLEDGE_KINDS).toEqual(['document', 'audio', 'github', 'page', 'site']);
+  it('exposes six new source choices, pasted text included', () => {
+    expect(ADD_KNOWLEDGE_KINDS).toEqual(['document', 'audio', 'github', 'page', 'site', 'text']);
   });
 
   it('reserves a refundable balance check independently of source type or text size', () => {

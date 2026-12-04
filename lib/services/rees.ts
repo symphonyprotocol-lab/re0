@@ -65,6 +65,8 @@ export interface ReeListItem {
   isPublished: boolean;
   /** Taken down by an administrator: shown as "已下架" and never made public by the owner (2.5). */
   moderatedAt: Date | null;
+  /** The owner's part of one answer; the asker pays `QUERY_BASE_FEE` on top. */
+  queryFee: number;
   sources: number;
   readySources: number;
   answers: number;
@@ -149,6 +151,7 @@ export async function listRees(
       isPublic: schema.ree.isPublic,
       isPublished: schema.ree.isPublished,
       moderatedAt: schema.ree.moderatedAt,
+      queryFee: schema.ree.queryFee,
       sources: sourcesCount,
       readySources: readyCount,
       answers: answersCount,

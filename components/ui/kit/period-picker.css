@@ -1,0 +1,33 @@
+/* PeriodPicker (period-picker.tsx): the mock-up's `period()` -- `.rs-per`, `.cats`/`.catc`, `.per-d`, `.ib-sm`, `.ic-t`. */
+.ui-period { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.ui-period > * { min-width: 0; }
+.ui-period-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ui-period-chips { display: flex; flex: 0 1 auto; gap: 8px; min-width: 0; padding: 2px; overflow-x: auto; scrollbar-width: none; }
+.ui-period-chips::-webkit-scrollbar { display: none; }
+.ui-period-chip { flex: none; padding: 7px 14px; border-radius: var(--radius-re-pill); background: var(--color-re-card); box-shadow: var(--shadow-re-sm); color: var(--color-re-ink); font-size: 13px; font-weight: 800; white-space: nowrap; cursor: pointer; transition: transform 0.15s; }
+.ui-period-chip:hover { transform: translateY(-1px); }
+.ui-period-chip[aria-pressed='true'] { background: var(--color-re-coral-600); color: #fff; box-shadow: var(--shadow-re-coral); }
+.ui-period-fine { color: var(--color-re-muted); font-size: 12px; font-weight: 600; }
+.ui-period-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ui-period-row b { font-size: 13.5px; font-weight: 800; }
+.ui-period-row.is-range { align-items: flex-end; }
+.ui-period-row.is-range .ui-field { flex: none; }
+.ui-input.ui-period-date { width: auto; max-width: 100%; }
+.ui-period-step { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--color-re-muted); cursor: pointer; transition: color 0.15s, transform 0.15s; }
+.ui-period-step:hover:not(:disabled) { color: var(--color-re-ink); transform: translateY(-1px); }
+.ui-period-step:disabled { opacity: 0.45; cursor: not-allowed; }
+.ui-period-step svg { width: 16px; height: 16px; }
+.ui-period-now { display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border-radius: var(--radius-re-pill); color: var(--color-re-muted); font-size: 12.5px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.ui-period-now:hover { background: var(--color-re-bg); color: var(--color-re-ink); }
+
+@media (max-width: 680px) {
+  .ui-period-chip { padding: 5px 12px; }
+}
+@media (pointer: coarse) {
+  .ui-period-chip, .ui-period-now { min-height: 44px; }
+  .ui-period-step { width: 44px; height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-period-chip, .ui-period-step { transition: none; }
+  .ui-period-chip:hover, .ui-period-step:hover:not(:disabled) { transform: none; }
+}
