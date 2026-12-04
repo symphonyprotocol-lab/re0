@@ -6,12 +6,13 @@ import { submissionClosed } from '@/lib/domain/kyc';
 import { kycOverview } from '@/lib/services/kyc';
 import { payoutOverview, type PayoutRow } from '@/lib/services/payouts';
 import { serverMessages } from '@/i18n/server';
-import { fill, formatDate, formatDateTime, formatNumber } from '@/i18n/format';
+import { fill, formatDate, formatDateTime, formatNumber, formatShortDate } from '@/i18n/format';
 import { PaypalButton, RequestPayoutButton } from '@/components/payouts/payout-dialogs';
 import { OfficialNotice } from '@/components/settings/role-tab';
 import { Row, Section } from '@/components/account/parts';
 import { Icon } from '@/components/ui/icons';
 import { Badge, Button, buttonClass, Note } from '@/components/ui/kit/parts';
+import '@/components/billing/billing.css';
 
 /**
  * The billing tab's 收款卡 (prototype manual-kyc.js `userCard`): identity
@@ -98,6 +99,7 @@ export async function PayoutCard({ userId }: { userId: string }) {
           <div>
             <span className="ui-small">{c.available}</span>
             <strong className="ui-num">{usd(overview.withdrawable)}</strong>
+            <small className="bill-credits">{n(overview.withdrawable)} credits</small>
           </div>
           {verified ? (
             <RequestPayoutButton withdrawable={overview.withdrawable} minimum={overview.minimum} email={overview.paypalEmail} enabled={stage === 'eligible'} />
@@ -116,7 +118,7 @@ export async function PayoutCard({ userId }: { userId: string }) {
           <p className="ui-small">
             {overview.maturing > 0 && overview.nextMaturesAt && (
               <>
-                {fill(c.maturing, { amount: usd(overview.maturing), days: String(EARNED_MATURITY_DAYS), next: usd(overview.nextMaturing), date: formatDate(overview.nextMaturesAt, locale) })}
+                {fill(c.maturing, { amount: usd(overview.maturing), days: String(EARNED_MATURITY_DAYS), next: usd(overview.nextMaturing), date: formatShortDate(overview.nextMaturesAt, Date.now(), locale) })}
                 {overview.locked > 0 && <br />}
               </>
             )}
