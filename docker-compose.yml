@@ -1,20 +1,13 @@
-# Local development database: `npm run db:up` (start), `npm run db:down`
-# (stop; the data stays in the `re0-dev-pg` volume).
+# Local development, as close to production (deploy/, docs/self-hosting.md)
+# as one machine allows: Postgres 18 with pgvector, and the same RustFS image
+# the server runs, holding the files the app keeps with STORAGE_DRIVER=s3.
 #
-# The app talks to Postgres through @neondatabase/serverless, which speaks
-# the wire protocol over a WebSocket, so a plain Postgres needs the small
-# proxy in tests/fixtures/wsproxy.mjs in front of it. `.env.local`:
+#   npm run db:up     start both, and make the bucket and its accounts
+#   npm run db:down   stop them; the data stays in the two volumes
 #
-#   DATABASE_URL=postgres://postgres:pw@127.0.0.1:5432/re0
-#   DATABASE_URL_UNPOOLED=postgres://postgres:pw@127.0.0.1:5432/re0
-#   DATABASE_WS_PROXY=127.0.0.1:5433/v2
-#
-# Postgres 18 matches production (Neon). The integration tests
-# (scripts/test-integration.sh) run on this server too, in temporary
-# databases they drop, as a role given no access to the tables in `re0`.
-# Rights granted to PUBLIC still apply to it, as to every role, and it is no
-# protection against code that means harm. The project and volume names are
-# fixed so every worktree shares the same server.
+# docs/development.md says how to point the app at them. The project and
+# volume names are fixed, so every worktree shares the same data. Both ports
+# are on 127.0.0.1 only.
 name: re0-dev
 
 services:
@@ -39,24 +32,50 @@ services:
       timeout: 5s
       retries: 30
 
-  wsproxy:
-    image: node:24-bookworm
-    container_name: re0-dev-wsproxy
+  # Production's storage service (deploy/compose.test.yaml): the same image,
+  # start script and health check. Its credentials are files made on this
+  # machine by scripts/dev-storage.sh, outside the repository. That script
+  # also makes the bucket and the accounts with deploy/storage/setup.sh, which
+  # here runs in this container, so this one directory holds every account's
+  # secret. The image is linux/amd64, as on the server; on an arm64 machine
+  # Docker runs it under emulation.
+  storage:
+    image: rustfs/rustfs:1.0.7@sha256:d56a18b722567850f35bb11f9767d145809e5a98548d4fd3b20fd77318db8774
+    platform: linux/amd64
+    container_name: re0-dev-storage
     restart: unless-stopped
-    depends_on:
-      postgres:
-        condition: service_healthy
-    working_dir: /app
-    command: ['node', 'tests/fixtures/wsproxy.mjs']
-    environment:
-      WSPROXY_PORT: '5433'
-      WSPROXY_TARGET: postgres:5432
+    init: true
+    user: 10001:10001
+    entrypoint: ['/bin/sh', '/storage/start.sh']
+    command: ['/etc/rustfs/entrypoint.sh', 'rustfs']
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
     ports:
-      - 127.0.0.1:5433:5433
+      - 127.0.0.1:9000:9000
     volumes:
-      - ./tests/fixtures/wsproxy.mjs:/app/tests/fixtures/wsproxy.mjs:ro
-      - ./node_modules/ws:/app/node_modules/ws:ro
+      - re0-dev-storage:/data
+      - type: bind
+        source: ./deploy/storage
+        target: /storage
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${RE0_DEV_STORAGE_SECRETS_DIR:-${HOME}/.config/re0-dev/storage}
+        target: /run/secrets/re0
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://127.0.0.1:9000/health/ready']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
 
 volumes:
   re0-dev-pg:
     name: re0-dev-pg
+  re0-dev-storage:
+    name: re0-dev-storage

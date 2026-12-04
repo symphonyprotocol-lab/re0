@@ -14,6 +14,7 @@ import { inArray, sql } from 'drizzle-orm';
 import { UPLOAD_ORPHAN_HOURS, UPLOAD_REAP_BATCH, UPLOAD_REAP_SCAN } from '@/lib/constants';
 import { deleteBlobs, listByPrefix } from '@/lib/infra/blob-access';
 import { db, schema } from '@/lib/infra/db';
+import { assertStorageWritable } from '@/lib/infra/storage-settings';
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
@@ -84,6 +85,7 @@ const PREFIXES: Prefix[] = [
 ];
 
 export async function purgeOrphanUploads(now = new Date()): Promise<Record<string, number>> {
+  assertStorageWritable();
   const before = now.getTime() - UPLOAD_ORPHAN_HOURS * 60 * 60 * 1000;
   const removed: Record<string, number> = {};
   let budget = UPLOAD_REAP_BATCH;

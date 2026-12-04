@@ -71,8 +71,17 @@ const LEGACY_REDIRECTS = LEGACY_ROUTES.flatMap(([from, to]) => [
  */
 const SIGNED_OUT = [{ type: 'cookie', key: '__Host-re0_session' }, { type: 'cookie', key: 're0_session' }];
 
+/*
+ * The server the container image runs (Dockerfile), and only its build asks
+ * for it: exactly `RE0_STANDALONE=1`, or nothing here changes. The image's
+ * files are read-only, so refreshed pages are kept in memory, not on disk.
+ * No page uses next/image, so there `/_next/image` is a 404.
+ */
+const STANDALONE = process.env.RE0_STANDALONE === '1';
+
 /** @type {import('next').NextConfig} */
 const config = {
+  ...(STANDALONE ? { output: 'standalone', experimental: { isrFlushToDisk: false } } : {}),
   htmlLimitedBots: HTML_LIMITED_BOTS,
   async redirects() {
     return [
@@ -99,6 +108,7 @@ const config = {
     '/api/rees/*/knowledge{,/**}': ['./node_modules/pdfjs-dist/cmaps/**/*', './node_modules/pdfjs-dist/standard_fonts/**/*'],
   },
   images: {
+    ...(STANDALONE ? { unoptimized: true } : {}),
     remotePatterns: [
       { protocol: 'https', hostname: 'avatars.githubusercontent.com' },
       { protocol: 'https', hostname: 'lh3.googleusercontent.com' },

@@ -216,7 +216,7 @@ export async function imageParts(postId: string, options: { strict?: boolean } =
   const parts = await Promise.all(
     rows.map(async (row): Promise<ImagePart | null> => {
       const data = await readBlob(row.pathname).catch(() => null);
-      if (!data && options.strict) throw new Error(`post image unreadable: ${row.pathname}`);
+      if (!data && options.strict) throw new Error('post image unreadable');
       return data ? { type: 'file', mediaType: row.contentType, data } : null;
     }),
   );

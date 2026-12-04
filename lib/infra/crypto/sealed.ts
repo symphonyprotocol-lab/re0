@@ -16,7 +16,16 @@
 import { base64UrlDecode, base64UrlEncode } from '@/lib/infra/crypto/tokens';
 import { authSecret } from '@/lib/infra/crypto/secrets';
 
-export type SealPurpose = 'oauth-handshake' | 'github-connect' | 'admin-bootstrap-totp' | 'admin-enrol-totp' | 'admin-invite' | 'admin-recovery-totp';
+export type SealPurpose =
+  | 'oauth-handshake'
+  | 'github-connect'
+  | 'admin-bootstrap-totp'
+  | 'admin-enrol-totp'
+  | 'admin-invite'
+  | 'admin-recovery-totp'
+  /* STORAGE_DRIVER=s3: one upload, or one read, through the app (lib/infra/blob.ts). */
+  | 'storage-upload'
+  | 'storage-read';
 
 const VERSION = 'v2';
 const encoder = new TextEncoder();
