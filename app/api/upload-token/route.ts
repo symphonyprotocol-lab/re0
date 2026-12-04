@@ -5,6 +5,7 @@ import { isUuid } from '@/lib/domain/list';
 import { body, fail, json } from '@/lib/http/respond';
 import { rateLimited } from '@/lib/http/rate-limit';
 import { apiUser } from '@/lib/http/session';
+import { storageRefusal } from '@/lib/http/storage';
 import { uploadTicket } from '@/lib/infra/blob';
 import { db } from '@/lib/infra/db';
 import { ownedRee } from '@/lib/services/rees';
@@ -30,6 +31,8 @@ function safeName(fileName: string): string {
 export async function POST(request: NextRequest) {
   const user = await apiUser(request);
   if (user instanceof Response) return user;
+  const refused = storageRefusal();
+  if (refused) return refused;
   const limited = await rateLimited('uploadToken', { userId: user.id, headers: request.headers });
   if (limited) return limited;
   const input = await body(request);

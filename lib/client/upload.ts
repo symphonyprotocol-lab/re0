@@ -1,6 +1,6 @@
 'use client';
 
-import { put } from '@vercel/blob/client';
+import { putFile } from '@/lib/client/put-file';
 
 /** What `api()` answers when the request never got a response: offline, DNS, a dropped connection. */
 export const NETWORK_ERROR = 'network';
@@ -12,10 +12,12 @@ function aborted(error: unknown, signal: AbortSignal | null | undefined): boolea
 }
 
 /**
- * Browser-side direct upload: ask the API for a token scoped to one
- * pathname, type and size, then send the bytes straight to Blob -- the file
- * never passes through a function (4.5 MB body limit). `signal` stops both
- * the ticket request and the transfer; an aborted upload answers `aborted`.
+ * Browser-side upload: ask the API for a ticket scoped to one pathname, type
+ * and size, then send the bytes where it says -- straight to Blob, so the
+ * file never passes through a function (4.5 MB body limit), or to the app's
+ * own upload route when files are kept in S3 (lib/client/put-file.ts).
+ * `signal` stops both the ticket request and the transfer; an aborted upload
+ * answers `aborted`.
  */
 export async function uploadToBlob(
   file: Blob,
@@ -28,20 +30,12 @@ export async function uploadToBlob(
   onProgress?: (percent: number) => void,
   signal?: AbortSignal,
 ): Promise<{ pathname: string } | { error: string }> {
-  const response = await api<{ pathname?: string; token?: string; contentType?: string; error?: string }>('/api/upload-token', { method: 'POST', json: ticketRequest, signal });
+  const response = await api<{ pathname?: string; token?: string; uploadUrl?: string; contentType?: string; error?: string }>('/api/upload-token', { method: 'POST', json: ticketRequest, signal });
   const ticket = response.data;
   if (signal?.aborted) return { error: ABORTED };
   if (!response.ok || !ticket.pathname || !ticket.token) return { error: ticket.error ?? 'upload' };
   try {
-    await put(ticket.pathname, file, {
-      access: 'private',
-      token: ticket.token,
-      contentType: ticket.contentType,
-      /* Audio runs to 100 MB: parts upload in parallel and a dropped one is retried alone. */
-      multipart: file.size > 8 * 1024 * 1024,
-      abortSignal: signal,
-      onUploadProgress: onProgress ? (event) => onProgress(Math.round(event.percentage)) : undefined,
-    });
+    await putFile({ pathname: ticket.pathname, token: ticket.token, uploadUrl: ticket.uploadUrl }, file, { contentType: ticket.contentType, signal, onProgress });
     if (signal?.aborted) return { error: ABORTED };
     return { pathname: ticket.pathname };
   } catch (error) {

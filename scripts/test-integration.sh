@@ -6,6 +6,7 @@
 #   ./scripts/test-integration.sh            # full suite
 #   ./scripts/test-integration.sh tests/integration/ingestion.test.ts
 #   PG_CONTAINER=re0-test-pg-b PG_PORT=5449 WS_PORT=5450 ./scripts/test-integration.sh
+#   ./scripts/test-integration.sh --config vitest.pg.config.mts   # with DB_DRIVER=pg, as in production
 #
 # The container name and both ports come from the environment (defaults
 # below), so two checkouts can run the suite at once without removing each
@@ -36,7 +37,7 @@ docker rm -f "${PG_CONTAINER}" >/dev/null 2>&1 || true
 docker run -d --name "${PG_CONTAINER}" \
   -e POSTGRES_PASSWORD=pw -e POSTGRES_DB=re0 \
   -p "127.0.0.1:${PG_PORT}:5432" \
-  pgvector/pgvector:pg16 >/dev/null
+  pgvector/pgvector:pg18 >/dev/null
 
 # Waits for the database, not just the server. Postgres accepts connections
 # part-way through its own initialisation, so `pg_isready` can succeed seconds

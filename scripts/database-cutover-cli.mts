@@ -26,7 +26,9 @@
  * `<target>` is the Neon endpoint id (`ep-…`) the command prints when it is
  * missing or wrong, so nobody changes a database they did not look at. The
  * connection is DATABASE_URL_UNPOOLED, else DATABASE_URL -- the same one
- * drizzle-kit migrates through.
+ * drizzle-kit migrates through -- on the driver DB_DRIVER names
+ * (lib/infra/db-driver.ts). With `pg` the string must reach Postgres itself,
+ * not a pooler: the locks and settings below belong to one session.
  *
  * After its transaction commits, `deploy` builds Discover's passage indexes
  * concurrently if they are missing or invalid (lib/infra/search-indexes.ts):
@@ -40,6 +42,8 @@
 import nextEnv from '@next/env';
 import { Client, neonConfig } from '@neondatabase/serverless';
 import { join } from 'node:path';
+import pg from 'pg';
+import { databaseDriver, directPgConnection, PG_CONNECT_TIMEOUT_MS } from '../lib/infra/db-driver.js';
 import { dropRetiredSearchIndexes, ensureSearchIndexes, retiredSearchIndexes, searchIndexStates, type RetiredIndex, type SearchIndexOutcome } from '../lib/infra/search-indexes.js';
 import { backfillChunkBits, chunkBitsComplete } from '../lib/infra/chunk-bits.js';
 import { CutoverRefused, deployDatabase, dropLegacy, inspect, planDeploy, resumeCutover, rollbackCutover, type DatabaseState } from './database-cutover.mjs';
@@ -56,19 +60,50 @@ const confirm = process.argv.find((arg) => arg.startsWith('--confirm='))?.slice(
 const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 if (!url) refuse('DATABASE_URL_UNPOOLED / DATABASE_URL is not set');
 
-const parsed = new URL(url);
+const driver = databaseDriverOrRefuse();
+const parsed = addressOrRefuse(url);
 const local = ['localhost', '127.0.0.1', '::1'].includes(parsed.hostname);
 /* The Neon endpoint id (`ep-…`, pooler or not); a local database is named by host and database. */
 const first = parsed.hostname.split('.')[0]!.replace(/-pooler$/, '');
 const target = first.startsWith('ep-') ? first : `${parsed.hostname}${parsed.pathname}`;
 
 /* The local Docker database sits behind tests/fixtures/wsproxy.mjs; never route a remote host through it. */
-const wsProxy = local && !process.env.VERCEL ? process.env.DATABASE_WS_PROXY : undefined;
+const wsProxy = driver === 'neon' && local && !process.env.VERCEL ? process.env.DATABASE_WS_PROXY : undefined;
 if (wsProxy) {
   neonConfig.wsProxy = () => wsProxy;
   neonConfig.useSecureWebSocket = false;
   neonConfig.pipelineTLS = false;
   neonConfig.pipelineConnect = false;
+}
+
+function databaseDriverOrRefuse() {
+  try {
+    return databaseDriver();
+  } catch (error) {
+    return refuse((error as Error).message);
+  }
+}
+
+/** The error from `new URL` holds the whole address, password included, so it is never shown. */
+function addressOrRefuse(address: string): URL {
+  try {
+    return new URL(address);
+  } catch {
+    return refuse('DATABASE_URL_UNPOOLED / DATABASE_URL is not a valid address; percent-encode special characters in the password');
+  }
+}
+
+function pgClient(connectionString: string) {
+  let connection;
+  try {
+    connection = directPgConnection(connectionString);
+  } catch (error) {
+    return refuse((error as Error).message);
+  }
+  const created = new pg.Client({ ...connection, connectionTimeoutMillis: PG_CONNECT_TIMEOUT_MS, keepAlive: true });
+  /* A dropped connection fails the query that was using it; without a listener it would also end the process. */
+  created.on('error', (error) => console.error(`database connection lost: ${error.message}`));
+  return created;
 }
 
 const option = (name: string) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -110,7 +145,7 @@ if (command === 'deploy' && process.env.VERCEL && process.env.VERCEL_ENV !== 'pr
 }
 console.log(`database: ${target}`);
 
-const client = new Client({ connectionString: url });
+const client = driver === 'pg' ? pgClient(url) : new Client({ connectionString: url });
 try {
   await client.connect();
 } catch (error) {

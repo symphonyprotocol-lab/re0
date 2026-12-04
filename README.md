@@ -75,7 +75,8 @@ Environment for deployments, and for the scripts that load `.env.local` (not for
 | `ADMIN_SECRET_KEY` (or the older `CREDENTIAL_ENCRYPTION_KEY`) | encrypts model API keys and TOTP secrets, ≥ 32 chars |
 | `GOOGLE_OAUTH_CLIENT_ID/SECRET`, `GITHUB_OAUTH_CLIENT_ID/SECRET` | sign-in |
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob (private store) |
-| `AI_GATEWAY_API_KEY` | AI Gateway (on Vercel the OIDC token works without it) |
+| `STORAGE_DRIVER`, `STORAGE_READ_ONLY`, `S3_*` | optional: keep files in an S3-compatible store instead, or refuse every change to files ([docs/storage.md](docs/storage.md)) |
+| `AI_GATEWAY_API_KEY` | AI Gateway (on Vercel the OIDC token works without it; required anywhere else) |
 | `GENERATION_MODEL`, `EMBEDDING_MODEL`, `TRANSCRIPTION_MODEL` | fallback models when the console has none (`provider/model` for the gateway) |
 | `GENERATION_BASE_URL` / `_API_KEY` (and `EMBEDDING_*`, `TRANSCRIPTION_*`), or `LLM_BASE_URL` / `LLM_API_KEY` for all kinds | point a kind at an OpenAI-compatible endpoint instead of the gateway |
 | `FIRECRAWL_API_KEY` | optional single-key fallback when `/admin/firecrawl` has no saved keys; PDFs that need Firecrawl normally use the console's encrypted key pool |
@@ -90,7 +91,8 @@ Environment for deployments, and for the scripts that load `.env.local` (not for
 | `PADDLE_PLAN_PRICE_ID`, `PADDLE_PACK_PRICE_ID` | the catalogue prices: Plan USD 10 monthly (quantity 1), Pack USD 10 (quantity 1–10) |
 | `PADDLE_CHECKOUT_BASE_URL` | optional: the origin a transaction's checkout link points at, when it is not `APP_BASE_URL` (Paddle will not take `localhost`) |
 | `E2E_LOGIN_SECRET` | `next dev` only: enables `POST /api/auth/e2e` for test sign-in; ignored in builds |
-| `DATABASE_WS_PROXY` | not in production builds: the WebSocket proxy in front of a local Postgres (`127.0.0.1:5433/v2` with `npm run db:up`); `npm run dev` and `npm run db:migrate` always set it |
+| `DB_DRIVER` | `pg` (node-postgres) here and on the server; unset is Neon's driver ([docs/database-drivers.md](docs/database-drivers.md)) |
+| `DATABASE_WS_PROXY` | only with the Neon driver, not in production builds: a WebSocket proxy in front of a plain Postgres (`tests/fixtures/wsproxy.mjs`, [docs/development.md](docs/development.md)); `next dev` and `drizzle-kit` both honour it |
 
 The first visitor of `/admin/login` on an empty database registers the owner (password + TOTP); after that the page only signs in.
 
@@ -105,13 +107,18 @@ HTTP 401/402/403 cools a key for five minutes; HTTP 429 honors `Retry-After` (on
 ```bash
 npm run db:generate   # after editing db/schema.ts
 npm run db:migrate    # back up the local database, then apply to it (never to another one)
+npm run db:deploy     # apply to DATABASE_URL_UNPOOLED, as the server's migrate container does
 npm run db:psql       # psql into the local database
-npm run db:down       # stop the containers; the volume keeps the data
+npm run db:down       # stop the containers; the volumes keep the data
 ```
 
 `npm run db:reset-dev -- --confirm=<endpoint id>` starts over a non-production Neon branch, should one be used again (guarded, see the script).
 
 Preview deployments are retired: `vercel.json` builds without touching a database except in production (`db:deploy`). `db:prepare-preview` still exists for a Preview build that sets `ALLOW_PREVIEW_DATABASE_RESET=1` on purpose, and refuses otherwise.
+
+## Own server
+
+`DB_DRIVER=pg` reaches a plain Postgres ([docs/database-drivers.md](docs/database-drivers.md)), and `STORAGE_DRIVER=s3` an S3-compatible store ([docs/storage.md](docs/storage.md)). The `Dockerfile` and `deploy/` run the site, its scheduled jobs and Caddy with Docker Compose: [docs/self-hosting.md](docs/self-hosting.md).
 
 ## Site traffic
 
