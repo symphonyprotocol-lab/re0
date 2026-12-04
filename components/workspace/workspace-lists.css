@@ -1,0 +1,32 @@
+/* `/workspace/answers` and `/workspace/sources` (answers-view.tsx, sources-view.tsx): the mock-up's `ws` page. */
+
+.wsl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.wsl > *, .wsl-body > * { min-width: 0; }
+.wsl-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+/* An invalid range: only the period until it is fixed. */
+.wsl:has(.ui-period-err) .wsl-body { display: none; }
+.wsl-back { justify-self: start; display: inline-flex; align-items: center; gap: 4px; color: var(--color-re-coral-600); font-size: 13.5px; font-weight: 800; }
+.wsl-back:hover { text-decoration: underline; text-underline-offset: 3px; }
+.wsl-back svg { width: 14px; height: 14px; }
+.wsl-head .ui-badge { margin-left: 4px; vertical-align: middle; }
+
+/* The figures: two across, one on a phone (v47 `.ws-tot`). */
+.ui-stat-tiles.wsl-tot { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
+
+/* 按 Ree / 逐条 and what is counted (v47 `.catc` in a `.row-wrap`). */
+.wsl-views { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* The tables (v47 `.ws-t`, `.c-t`). */
+.wsl-cell b { display: block; font-size: 13px; font-weight: 900; }
+.wsl-cell small { display: block; color: var(--color-re-muted); font-size: 11.5px; font-weight: 700; }
+.wsl-link { color: var(--color-re-coral-600); font-weight: 800; }
+.wsl-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.wsl-cell details summary { color: var(--color-re-coral-700); font-size: 12.5px; font-weight: 800; cursor: pointer; }
+.wsl-cell details p { margin: 4px 0 0; font-size: 13px; font-weight: 600; white-space: pre-line; }
+.wsl-acts { display: flex; flex-wrap: wrap; align-items: center; }
+.wsl-quiet { color: var(--color-re-muted); font-size: 12.5px; font-weight: 600; }
+
+@media (pointer: coarse) {
+  .wsl-back, .wsl-cell details summary { min-height: 44px; }
+  .wsl-acts .ui-page-step { height: 44px; }
+}

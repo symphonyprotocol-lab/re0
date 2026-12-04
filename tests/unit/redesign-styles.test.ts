@@ -48,6 +48,8 @@ const NEW = [
   'components/ui/kit/stat-tiles.css',
   'components/ui/kit/data-table.css',
   'components/ui/kit/list-pager.css',
+  'components/ui/kit/filter-bar.css',
+  'components/workspace/workspace-lists.css',
 ];
 
 /** Old names the frame talks about on purpose: the old page's column inside it, and the old small print it makes way for. */
