@@ -33,6 +33,7 @@ const NEW = [
   'components/content/ree-card.css',
   'components/content/share-button.css',
   'components/content/source-panel.css',
+  'components/content/thread-card.css',
   'components/content/top-bar.css',
   'components/post-page/post-page.css',
   'components/ree-page/ree-page.css',

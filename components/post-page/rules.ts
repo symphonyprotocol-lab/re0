@@ -76,6 +76,13 @@ export function threadOf(post: PostView): Thread {
   };
 }
 
+/**
+ * A thread long enough to fold its middle (more than FOLLOWUP_FOLD_HEAD +
+ * FOLLOWUP_FOLD_TAIL rounds, mock-up v47 folds: 7 rounds, 2 shown, 2 folded,
+ * the last 3 shown). Only then are anyone else's rounds short cards.
+ */
+export const longThread = (rounds: readonly FollowupView[]): boolean => rounds.length > FOLLOWUP_FOLD_HEAD + FOLLOWUP_FOLD_TAIL;
+
 /** The thread as it is listed: a long one leaves out its middle (`fold`, with how many) until it is opened. */
 export function listedRounds(rounds: readonly FollowupView[], open: boolean): (FollowupView | { fold: number })[] {
   const hidden = rounds.length - FOLLOWUP_FOLD_HEAD - FOLLOWUP_FOLD_TAIL;

@@ -6,6 +6,7 @@ import { openingAsk, preloadsAskBox } from '@/components/ask/compose-link';
 import { handOffAsk } from '@/components/ask/drafts';
 import { composeHref } from '@/components/ask/rules';
 import { AiGuide, AiRound, type AiGuideItem } from '@/components/content/ai-answer';
+import { ThreadHeading } from '@/components/content/thread-card';
 import { AnswerArticle, answerRee, useReeNote, WaitingAnswer, type AnswerActions } from '@/components/content/answer';
 import { Action, actionClass } from '@/components/content/bits';
 import { handoffParams } from '@/components/content/handoff-link';
@@ -18,7 +19,7 @@ import { PaidRequests } from '@/components/post-page/paid-requests';
 import { PublishDialog, RenameForm, ReportDialog } from '@/components/post-page/private-tools';
 import { ReePicker } from '@/components/post-page/ree-picker';
 import { Round } from '@/components/post-page/round';
-import { answersComing, answersShown, isLive, isMine, isSettled, listedRounds, POLL_MS, shownState, threadOf, unfoldFor, withAi, withRequests, withVote } from '@/components/post-page/rules';
+import { answersComing, answersShown, isLive, isMine, isSettled, listedRounds, longThread, POLL_MS, shownState, threadOf, unfoldFor, withAi, withRequests, withVote } from '@/components/post-page/rules';
 import { Summary } from '@/components/post-page/summary';
 import { useCalls } from '@/components/post-page/use-calls';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
@@ -138,6 +139,7 @@ export function PostView({ initial, quoting, viewerId, now }: {
   const shown = answersShown(post.answers);
   const coming = answersComing(post.answers);
   const { rounds, aiRounds, numberOf } = threadOf(post);
+  const long = longThread(rounds);
   const askable = new Set(post.followupCandidates.map((entry) => entry.reeId));
   const ai = post.aiAnswer;
 
@@ -367,6 +369,7 @@ export function PostView({ initial, quoting, viewerId, now }: {
       /* Opened by its address after it was drawn, it starts again, unfolded. */
       key={`${round.id}:${openRound === round.id}`}
       round={round}
+      brief={long}
       number={numberOf.get(round.id)}
       postId={post.id}
       isPrivate={isPrivate}
@@ -577,6 +580,8 @@ export function PostView({ initial, quoting, viewerId, now }: {
         </>
       )}
 
+      {/* A long thread is counted, and anyone else's rounds in it are cards (v47 folds). */}
+      {long && <ThreadHeading>{fill(f.heading, { n: n(rounds.length) })}</ThreadHeading>}
       {listedRounds(rounds, threadOpen).map((entry) =>
         'fold' in entry ? (
           <button key="fold" type="button" className="ans-fold" aria-expanded="false" onClick={() => setThreadOpen(true)}>
