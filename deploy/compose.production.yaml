@@ -21,6 +21,8 @@ services:
       RE0_PRODUCTION_HOST: ${RE0_PRODUCTION_HOST:?set it to the site's host name (docs/self-hosting.md)}
       # 1 keeps search engines out (docs/self-hosting.md); off by default.
       RE0_NOINDEX: ${RE0_NOINDEX:-0}
+      # 1 also serves www.RE0_PRODUCTION_HOST, sending it on with a 308; off by default.
+      RE0_WWW_REDIRECT: ${RE0_WWW_REDIRECT:-0}
 
   app:
     environment:

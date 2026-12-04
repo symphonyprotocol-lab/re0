@@ -133,7 +133,7 @@ describe('Compose files', () => {
   it('require every setting that names a file, a host or an image, and give secrets no other way in', () => {
     for (const which of WHICH) {
       const text = JSON.stringify(withSetup(which));
-      for (const [, name] of text.matchAll(/\$\{(RE0_[A-Z_]*(?:DIR|FILE|IMAGE|NETWORK))[^}]*\}/g)) expect(text).not.toMatch(new RegExp(`\\$\\{${name}(?!:\\?)`));
+      for (const [, name] of text.matchAll(/\$\{(RE0_[A-Z_]*(?:DIR|FILE|IMAGE|NETWORK))(?![A-Z0-9_])[^}]*\}/g)) expect(text).not.toMatch(new RegExp(`\\$\\{${name}(?!:\\?)`));
       for (const [service, { environment }] of Object.entries(services(merged(which)))) {
         /* The browser gets PADDLE_CLIENT_TOKEN anyway. */
         const names = Object.keys((environment ?? {}) as YamlMap).filter((name) => name !== 'PADDLE_CLIENT_TOKEN');
@@ -149,6 +149,11 @@ describe('Compose files', () => {
       expect((services(merged('test'))[service] as { environment?: YamlMap }).environment?.RE0_NOINDEX).toBeUndefined();
     }
     expect(code('deploy/production.env.example')).toMatch(/^RE0_NOINDEX=0$/m);
+    /* The www redirect is Caddy's alone, off unless production's settings turn it on. */
+    expect((services(merged('production')).caddy as { environment: YamlMap }).environment.RE0_WWW_REDIRECT).toBe('${RE0_WWW_REDIRECT:-0}');
+    expect((services(merged('production')).app as { environment: YamlMap }).environment.RE0_WWW_REDIRECT).toBeUndefined();
+    expect((services(merged('test')).caddy as { environment?: YamlMap }).environment?.RE0_WWW_REDIRECT).toBeUndefined();
+    expect(code('deploy/production.env.example')).toMatch(/^RE0_WWW_REDIRECT=0$/m);
   });
 
   it('pin every image by digest, or take it from a setting with no default', () => {
@@ -437,7 +442,7 @@ describe('Caddyfiles', () => {
   it('have no admin API, trust no proxy, and check the host against the certificate', () => {
     expect(words(global)).toEqual(['admin off', 'persist_config off', 'grace_period 16m', 'log default', 'servers']);
     expect(words(inside(global, 'servers'))).toEqual(['timeouts', 'max_header_size 64KB', 'strict_sni_host on']);
-    for (const path of ['global.caddy', 'common.caddy', 'production.Caddyfile', 'test.Caddyfile']) expect(code(`deploy/caddy/${path}`)).not.toMatch(/trusted_proxies|log_credentials|insecure|on_demand/);
+    for (const path of ['global.caddy', 'common.caddy', 'production.Caddyfile', 'test.Caddyfile', 'www-0.caddy', 'www-1.caddy']) expect(code(`deploy/caddy/${path}`)).not.toMatch(/trusted_proxies|log_credentials|insecure|on_demand/);
   });
 
   it('filter every log line, and each rule is on its own field', () => {
@@ -495,10 +500,19 @@ describe('Caddyfiles', () => {
 
   it('production: only its own host, and nothing over plain HTTP', () => {
     const site = caddy('deploy/caddy/production.Caddyfile');
-    expect(words(site)).toEqual(['', 'import common.caddy', 'https://{$RE0_PRODUCTION_HOST}', 'http://']);
+    expect(words(site)).toEqual(['', 'import common.caddy', 'https://{$RE0_PRODUCTION_HOST}', 'import www-{$RE0_WWW_REDIRECT:0}.caddy', 'http://']);
     expect(words(inside(site, ''))).toEqual(['import global.caddy']);
     expect(words(inside(site, 'https://{$RE0_PRODUCTION_HOST}'))).toEqual(['@noindex expression `"{$RE0_NOINDEX:0}" != "0"`', 'header @noindex X-Robots-Tag "noindex, nofollow, noarchive"', 'import re0']);
     expect(words(inside(site, 'http://'))).toEqual(['abort']);
+  });
+
+  it('production: www. only with RE0_WWW_REDIRECT=1, and only to send it on with a 308', () => {
+    expect(code('deploy/caddy/www-0.caddy').trim()).toBe('');
+    const www = caddy('deploy/caddy/www-1.caddy');
+    expect(words(www)).toEqual(['https://www.{$RE0_PRODUCTION_HOST}']);
+    expect(words(inside(www, 'https://www.{$RE0_PRODUCTION_HOST}'))).toEqual(['redir https://{$RE0_PRODUCTION_HOST}{uri} 308']);
+    /* Every other value names a file that isn't there, so Caddy refuses to start. */
+    expect(readdirSync('deploy/caddy').filter((name) => name.startsWith('www-')).sort()).toEqual(['www-0.caddy', 'www-1.caddy']);
   });
 
   it('test: its own certificate, a sign-in before anything else, noindex, and no HSTS', () => {
