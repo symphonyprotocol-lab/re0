@@ -384,7 +384,7 @@ export function PostView({ initial, quoting, viewerId, now }: {
         })
       }
       onReport={() => void call(round.id, `/api/posts/followups/${round.id}/report`, 'POST', undefined, () => toast(f.reported))}
-      answer={(entry, open, tags) => answer(entry, open, false, tags)}
+      answer={(entry, open, tags) => answer(entry, open && live, false, tags)}
     >
       {requests(round.paidRequests, round.id)}
     </Round>

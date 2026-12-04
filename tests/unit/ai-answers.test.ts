@@ -181,6 +181,19 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
     expect(html).toContain(noAnswer);
   });
 
+  it('gives every round of a trashed private post the same answer actions: only the ones that work', () => {
+    const ree = { id: 'r-a', reeId: 'r1', reeSlug: 'plants', reeName: '社保顾问', reeAvatar: null, reeColor: 'default', ownerName: 'Owner', price: 20, official: false, similarity: null, state: 'answered' as const, text: '要连续缴纳。', truncated: false, citations: [], helpful: 0, voted: false, pinned: false, paid: false, unhelpful: 0, unvoted: false, cost: null };
+    const round: FollowupView = {
+      id: 'f1', author: { name: '林夏', avatar: null, poster: true, mine: true }, question: '断缴一个月影响买房吗？', mentions: [], status: 'published', hiddenBy: null, answerState: 'done',
+      candidates: 1, skipped: 0, createdAt: '2026-11-20T00:30:00.000Z', answers: [{ ...ree, id: 'r-b', text: '看城市的规则。' }], awaiting: 0, paidRequests: [], declined: [], spent: 0, aiAnswer: null, aiOnly: false,
+    };
+    const post: PostView = { ...base, visibility: 'private', aiAnswer: null, answered: 1, candidates: 1, answers: [ree], followupCount: 1, followups: [round] };
+    const unhelpful = `>${zh.postPage.unhelpful}</button>`;
+    const count = (html: string) => html.split(unhelpful).length - 1;
+    expect(count(page(post))).toBe(2);
+    expect(count(page({ ...post, deleted: true }))).toBe(0);
+  });
+
   it('shows the private author the AI-only state and 加 Ree', () => {
     const html = page({ ...base, visibility: 'private', candidates: 0, skipped: 0 });
     expect(html).toContain(a.stateAiOnly);
