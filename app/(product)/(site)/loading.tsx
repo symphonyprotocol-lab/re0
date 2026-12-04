@@ -1,1 +1,1 @@
-export { RouteLoading as default } from '@/components/shell/route-loading';
+export { PublicPageLoading as default } from '@/components/site/public-page';

@@ -12,8 +12,11 @@
 | Explore `/explore`：Ree 和「帖子」两个标签；帖子流、帖子搜索、频道在「帖子」标签 `/explore?posts=…` | 新（标签和帖子流；频道页还是旧样式） |
 | 帖子页 `/p/[id]` | 新，按第 47 版设计稿逐个状态对过（宽 1440 和 390、中英文）；频道页 `/c/[name]` 还是旧样式 |
 | Ree 页 `/r/[slug]`（回答、评论、介绍三个标签，作者条，访客的「登录后提问」） | 新（第 47 版；`components/ree-page/`，文案在 `i18n/pages/ree-page.ts`） |
+| `/login` | 新，有自己的顶栏（`components/site/bare-top.tsx`） |
+| `/pricing`、`/about`、`/checkout`、`/legal/*`、全站找不到页面，以及 `(site)` 的加载状态 | 新，共用 `components/site/public-page.tsx` |
+| 分享页 `/s/[slug]`，和它的找不到、加载、出错状态 | 新（第 47 版；自己的框架 `components/share/share-frame.tsx`） |
 | `/settings`（全部标签）、`/settings/identity`、`/notifications`、`/activities` | 新 |
-| 其他用户页面，包括 `/login` 和 `/s/[slug]` | 旧样式；前者在新框架里，后两个有自己的框架 |
+| 其他用户页面 | 旧样式，在新框架里 |
 | 管理后台 `/admin/*`：登录、首次安装、激活邀请、恢复和全部后台页面 | 新（设计稿「管理后台」；「管理后台 · 悬赏」、MCP 连接、来源策略还没有页面，导航里是不能点的项） |
 
 换完一页就更新这张表。

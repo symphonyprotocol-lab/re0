@@ -9,6 +9,8 @@ import { HTML_LANG, LOCALE_NAMES } from '@/i18n/locale';
 import { stripLocale } from '@/i18n/paths';
 import { AskDialog } from '@/components/ask/ask-dialog';
 import { forgetAskDrafts } from '@/components/ask/drafts';
+import { SiteBrand } from '@/components/shell/site-brand';
+import { SiteLanguage } from '@/components/shell/site-language';
 import { RouteMotion } from '@/components/shell/workspace-main';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { SignInLink } from '@/components/site/site-nav';
@@ -79,16 +81,6 @@ export function currentPlace(path: string): 'rees' | 'bounty' | 'mine' | 'pricin
   return pathname === '/about' ? 'about' : null;
 }
 
-function Brand() {
-  const { t } = useI18n();
-  return (
-    <Link href="/" className="site-brand" aria-label={t.ui.home}>
-      <span className="site-brand-bubble">0</span>
-      {t.ui.brand}
-    </Link>
-  );
-}
-
 /** Scrolled this far, a header that stays at the top gets its shadow. */
 const STUCK_AFTER_PX = 4;
 
@@ -133,7 +125,7 @@ export function SiteHeader({ user, sticky = false }: { user: ShellUser | null; s
       ];
   return (
     <header className={`${UI_ROOT} site-top${sticky ? ' is-sticky' : ''}${sticky && scrolled ? ' is-stuck' : ''}`}>
-      <Brand />
+      <SiteBrand />
       <nav className="site-places" aria-label={nav.label}>
         {places.map(([href, label, current]) => (
           <Link key={href} href={href} className="site-place" aria-current={current ? 'page' : undefined}>
@@ -170,52 +162,6 @@ function NoticesLink({ unread }: { unread: number }) {
         </span>
       )}
     </Link>
-  );
-}
-
-/** The language, the same choice everywhere (`useLanguageChoices`): its own name, or 中 / EN on a phone. */
-function SiteLanguage({ signedIn }: { signedIn: boolean }) {
-  const { t, locale } = useI18n();
-  const { items, busy } = useLanguageChoices(signedIn);
-  return (
-    <Menu
-      label={fill(t.common.language.current, { name: LOCALE_NAMES[locale] })}
-      menuLabel={t.common.language.label}
-      triggerClassName="site-language"
-      busy={busy}
-      trigger={
-        <>
-          <Icon name="globe" className="" />
-          <span className="site-language-name" lang={HTML_LANG[locale]}>
-            {LOCALE_NAMES[locale]}
-          </span>
-          <span className="site-language-short" lang={HTML_LANG[locale]}>
-            {locale === 'zh' ? '中' : 'EN'}
-          </span>
-          <Icon name="chevronDown" className="site-language-caret" />
-        </>
-      }
-    >
-      {items.map((item) => {
-        const shared = { role: 'menuitemradio', 'aria-checked': item.checked, className: 'ui-menu-item', lang: item.lang } as const;
-        const content = (
-          <>
-            <span>{item.label}</span>
-            {item.checked && <Icon name="check" className="" />}
-          </>
-        );
-        /* A plain link the language boundary leaves to the browser (locale-boundary.tsx): the whole page changes language. */
-        return item.href ? (
-          <a key={item.label} {...shared} href={item.href} hrefLang={item.hrefLang} data-locale-switch="" onClick={(event) => item.onSelect(event)}>
-            {content}
-          </a>
-        ) : (
-          <button key={item.label} type="button" {...shared} onClick={() => item.onSelect()}>
-            {content}
-          </button>
-        );
-      })}
-    </Menu>
   );
 }
 

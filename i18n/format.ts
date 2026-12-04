@@ -37,7 +37,7 @@ export function formatDay(value: Date | string): string {
 
 /** US dollars from cents, always two decimals. */
 export function formatUsd(minor: number, locale: 'zh' | 'en'): string {
-  return new Intl.NumberFormat(locale === 'zh' ? 'zh-CN' : 'en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 }).format(minor / 100);
+  return new Intl.NumberFormat(locale === 'zh' ? 'zh-CN' : 'en-US', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', minimumFractionDigits: 2 }).format(minor / 100);
 }
 
 export function formatBytes(bytes: number): string {

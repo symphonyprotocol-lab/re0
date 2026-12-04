@@ -18,8 +18,17 @@ const NEW = [
   'components/ui/kit/discover.css',
   'components/shell/site-frame.css',
   'components/ask/ask-box.css',
+  'components/checkout/checkout.css',
   'components/home/home.css',
   'components/home/wall.css',
+  'components/login/login.css',
+  'components/site/about.css',
+  'components/site/bare-top.css',
+  'components/site/public-page.css',
+  'components/site/legal-document.css',
+  'components/site/not-found-card.css',
+  'components/site/pricing.css',
+  'components/share/share.css',
   'components/bounties/bounties.css',
   'components/account/account.css',
   'components/billing/billing.css',
@@ -47,8 +56,8 @@ const NEW = [
   'components/ree-page/ree-page.css',
 ];
 
-/** Old names the frame talks about on purpose: the old page's column inside it, and the old small print it makes way for. */
-const SHARED = new Set(['app-main', 'xshell', 'xp-footer', 'site-frame', 'ui']);
+/** Old names the frame talks about on purpose: the old page's column inside it. */
+const SHARED = new Set(['app-main', 'xshell', 'site-frame', 'ui']);
 
 function stylesheets(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
