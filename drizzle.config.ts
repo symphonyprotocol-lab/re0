@@ -21,9 +21,10 @@ const driver = databaseDriver();
 keepDrizzleKitOn(driver);
 
 /*
- * The local Docker database (docker-compose.yml) is a plain Postgres behind
- * tests/fixtures/wsproxy.mjs, and drizzle-kit migrates through the Neon
- * WebSocket driver, so it needs the same proxy hook lib/infra/db.ts sets.
+ * With the Neon driver, a plain local Postgres is reached through
+ * tests/fixtures/wsproxy.mjs (docs/development.md), and drizzle-kit migrates
+ * through the Neon WebSocket driver, so it needs the same proxy hook
+ * lib/infra/db.ts sets.
  * drizzle-kit loads the driver with a dynamic import(), which is the ESM
  * build -- a separate module instance from the CommonJS one a static import
  * here would configure -- so this configures it the same way. The callback

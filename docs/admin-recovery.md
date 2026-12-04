@@ -55,7 +55,7 @@ If the command says the change may or may not have been made, run `status` befor
 Use a database on this computer with made-up accounts, and a local `--site`:
 
 ```
-DATABASE_WS_PROXY=127.0.0.1:5433/v2 npm run admin:recovery -- status
+DB_DRIVER=pg npm run admin:recovery -- status
 ```
 
 The site and the database must both be local, or neither. Practise transfers only on a test database.

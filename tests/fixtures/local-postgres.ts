@@ -13,11 +13,12 @@
  *
  *   TEST_DATABASE_URL='postgres://...' npx vitest run tests/integration
  *
- * Running it against a local container needs both, plus any WebSocket-to-TCP
- * proxy in front of Postgres:
+ * Running it against a throwaway local container needs both, plus any
+ * WebSocket-to-TCP proxy in front of Postgres, as scripts/test-integration.sh
+ * sets up. Never point it at a database whose data you want to keep:
  *
- *   TEST_DATABASE_URL='postgres://postgres:pw@127.0.0.1:5432/re0' \
- *   TEST_WS_PROXY='127.0.0.1:5433/v2' \
+ *   TEST_DATABASE_URL='postgres://postgres:pw@127.0.0.1:5439/re0' \
+ *   TEST_WS_PROXY='127.0.0.1:5440/v2' \
  *   npx vitest run tests/integration --setupFiles ./tests/fixtures/local-postgres.ts
  */
 import { neonConfig } from '@neondatabase/serverless';
