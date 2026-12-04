@@ -75,7 +75,7 @@ if [ "$VERCEL_ENV" = "preview" ]; then npm run db:prepare-preview && npm run db:
 ```
 
 - **Preview**：和之前完全一样（重置脚本 + drizzle-kit），而且 Preview 部署本来就停用了。
-- **本地开发**：不受影响，`npm run db:migrate` / `db:up` 照旧。
+- **本地开发**：不受这次切换影响。`npm run db:migrate` 现在只迁移本地的 `re0`，会先备份并检查，不读取 `.env*` 文件（见 README「Local migrations」）。`db:up` 照旧。
 - **Production**：先 `next build`，再 `db:deploy`。`next build` 不读数据库（本地在没有任何 `DATABASE_URL` 的情况下构建成功，所有路由都是动态渲染），所以数据库放到最后：`next build` 失败时数据库完全没动。旧部署面对新 schema 的时间，也从"整个构建"缩短到"数据库提交到 Vercel 切换别名"之间的几十秒（§2.4）。
 
 ### 2.2 `db:deploy` 做什么

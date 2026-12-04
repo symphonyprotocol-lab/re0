@@ -46,7 +46,7 @@ The page groups every reply of one question into one assistant message (`replies
 - **Two dev servers on `localhost`** (any ports) share the `re0_session` cookie; one app's layout clears the other's unknown session, which looks like random sign-outs. Run one of them on `127.0.0.1:<port>`.
 - The bag-of-words fake turns `word.` into a token with the period; integration fixtures put unique words mid-sentence.
 - **Migration order with step 5**: drizzle skips a migration whose journal `when` is older than the newest applied row. 0005's `when` was set to 1793606000000, below step 5's 0006 (1793606068090), so production applies both in order. Whoever regenerates 0006 must keep its `when` above 0005's.
-- **Neon dev branch**: 0005 was not applied there from this session (the connection was refused by the session's permission classifier). Apply it with `npm run db:migrate` from a checkout whose `.env.local` points at the Neon `dev` branch, after checking `drizzle.__drizzle_migrations`; if step 5's 0006 is already recorded there, run 0005's SQL by hand. Production and preview migrate in the Vercel build.
+- **Neon dev branch**: 0005 was not applied there from this session (the connection was refused by the session's permission classifier). That branch is no longer used, so there is nothing left to apply. `npm run db:migrate` now only ever migrates the local database (README, "Local migrations"). Production and preview migrate in the Vercel build.
 - The walkthrough ran on a database of its own (`re0_step4` in the `re0-dev-pg` container) behind `tests/fixtures/wsproxy.mjs` on 5446, with the fake model on 5447 (25 ms between pieces).
 
 ## Left for later
