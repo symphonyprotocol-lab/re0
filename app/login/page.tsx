@@ -14,7 +14,7 @@ import { SignInWaiting } from '@/components/login/sign-in-waiting';
 import { SignInWall } from '@/components/login/sign-in-wall';
 import { BareTop } from '@/components/site/bare-top';
 import { Icon } from '@/components/ui/icons';
-import { Badge, Note } from '@/components/ui/kit/parts';
+import { Badge, Note, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { UI_ROOT } from '@/components/ui/kit/root';
 import '@/components/login/login.css';
 
@@ -56,7 +56,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <p className="signin-subtitle">{p.subtitle}</p>
             {/* A bad link says so; switched-off invitations simply show no invitation. */}
             {invite?.state === 'open' && invite.inviterName && (
-              <Note icon="users">
+              <Note avatar={<ReeMarkAvatar ree={{ id: invite.code ?? invite.inviterName, name: invite.inviterName, avatar: invite.inviterAvatar }} size={32} />}>
                 <b>{fill(p.invited, { name: invite.inviterName })}</b>
                 <br />
                 {t.invites.login.invitedBody}
@@ -69,7 +69,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             )}
             <SignInWaiting returnTo={returnTo} plainHref={inviteCode ? `/login?invite=${encodeURIComponent(inviteCode)}` : '/login'} titleId={TITLE_ID} />
             {error && (
-              <Note tone={error === 'oauth_canceled' ? 'warn' : 'err'} role="alert">
+              <Note tone={error === 'oauth_canceled' ? 'warn' : 'err'} icon={error === 'oauth_canceled' ? 'clock' : error === 'account_disabled' ? 'close' : undefined} role="alert">
                 {error === 'oauth_canceled' ? p.canceled : l.errors[error]}
               </Note>
             )}
@@ -79,7 +79,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
                 <Badge tone="ok" icon="gift">
                   {fill(l.giftAmount, { welcomeCredits: formatNumber(welcome.credits, locale) })}
                 </Badge>
-                <span>{l.giftText}</span>
+                <small>{l.giftText}</small>
               </p>
             )}
             <p className="signin-terms">

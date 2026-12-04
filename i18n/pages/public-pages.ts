@@ -23,7 +23,7 @@ export const zh = {
       private: '你会回到刚才的页面，问题已经填好，仍然是私密的。登录不会发出它，要你再点一次发送。',
     },
     redeemCode: '兑换码',
-    redeem: '你会打开余额页，兑换码已经填好。确认后才会兑换。',
+    redeem: '登录后打开「余额」页，兑换码已经填好，你确认后才兑换。',
   },
   pricing: {
     earnTitle: '作者能赚多少',
@@ -64,7 +64,7 @@ export const en: Shape<typeof zh> = {
       private: 'You go back to where you were, with your question filled in and still private. Signing in doesn’t send it: you press send yourself.',
     },
     redeemCode: 'Redeem code',
-    redeem: 'You land on the Balance page with the code filled in. It’s redeemed only when you confirm.',
+    redeem: 'You land on the Balance page with the code filled in; it’s only redeemed when you confirm.',
   },
   pricing: {
     earnTitle: 'What creators earn',
