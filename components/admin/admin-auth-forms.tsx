@@ -66,9 +66,9 @@ export function FormError({ message, tone = 'err', icon = 'alert' }: { message: 
   ) : null;
 }
 
-export function Submit({ busy, label, icon }: { busy: boolean; label: string; icon?: ConsoleIconName }) {
+export function Submit({ busy, disabled = false, label, icon }: { busy: boolean; disabled?: boolean; label: string; icon?: ConsoleIconName }) {
   return (
-    <Button type="submit" look="primary" busy={busy} className="cn-submit">
+    <Button type="submit" look="primary" busy={busy} disabled={disabled} className="cn-submit">
       {!busy && icon && <CI name={icon} />}
       {label}
     </Button>
@@ -97,7 +97,13 @@ export function AdminLoginForm({ next = '/admin/overview', notice }: { next?: st
         });
         setBusy(false);
         if (!result.ok && result.data.error === 'too_many_attempts') {
+          /* The mockup's 登录锁定: the button rests until the lock ends (the server still decides). */
+          const wait = Math.max(1, result.data.retryAfter ?? 60) * 1000;
           setLocked(true);
+          setTimeout(() => {
+            setLocked(false);
+            setError('');
+          }, wait);
           return setError(fill(t.admin.login.tooMany, { minutes: Math.max(1, Math.ceil((result.data.retryAfter ?? 60) / 60)) }));
         }
         if (!result.ok) return setError(t.admin.login.failed);
@@ -109,7 +115,7 @@ export function AdminLoginForm({ next = '/admin/overview', notice }: { next?: st
       <Input id="admin-email" name="email" type="email" required autoComplete="username" label={t.admin.login.email} />
       <Input id="admin-password" name="password" type="password" required autoComplete="current-password" label={t.admin.login.password} />
       <Totp />
-      <Submit busy={busy} label={t.admin.login.submit} icon="lock" />
+      <Submit busy={busy} disabled={locked} label={t.admin.login.submit} icon="lock" />
       <Note tone="info" avatar={<CI name="help" />}>
         <b>{t.admin.login.helpTitle}</b> {t.admin.login.help}
       </Note>
