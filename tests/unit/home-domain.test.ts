@@ -1,6 +1,6 @@
 /** What the bubble wall makes of an answer, and how a Ree without a picture is drawn. No database: what may be read at all is tests/integration/home.test.ts. */
 import { describe, expect, it } from 'vitest';
-import { pickWall, WALL_FULL, WALL_ITEMS, WALL_PER_REE, WALL_QUESTION_MAX, wallColumns, wallItem, writtenIn, type WallRow } from '@/lib/domain/home';
+import { pickWall, WALL_COLUMNS, WALL_ITEMS, WALL_PER_REE, WALL_QUESTION_MAX, WALL_ROWS, wallColumns, wallItem, writtenIn, type WallRow } from '@/lib/domain/home';
 import { avatarColor, reeInitials, REE_MARK_COLORS } from '@/lib/domain/ree-mark';
 
 const row = (over: Partial<WallRow> = {}): WallRow => ({
@@ -53,17 +53,35 @@ describe('the wall', () => {
     expect(WALL_PER_REE).toBe(2);
   });
 
-  it('repeats real ones only when there are enough; otherwise each is there once, beside plain shapes', () => {
-    const full = wallColumns(Array.from({ length: WALL_FULL }, (_, n) => n));
-    expect(full.moves).toBe(true);
-    expect(full.columns.flat()).not.toContain(null);
-    /* Never the same one twice in a column. */
-    for (const column of full.columns) expect(new Set(column).size).toBe(column.length);
+  it('fills every column and moves with any question at all; plain shapes only with none', () => {
+    const empty = wallColumns([]);
+    expect(empty.moves).toBe(false);
+    expect(empty.columns).toHaveLength(WALL_COLUMNS);
+    expect(empty.columns.flat().every((entry) => entry === null)).toBe(true);
 
-    const few = wallColumns([1, 2, 3]);
-    expect(few.moves).toBe(false);
-    expect(few.columns.flat().filter((entry) => entry !== null).sort()).toEqual([1, 2, 3]);
-    expect(wallColumns([]).columns.flat().every((entry) => entry === null)).toBe(true);
+    for (let count = 1; count <= 30; count++) {
+      const items = Array.from({ length: count }, (_, n) => n);
+      const { moves, columns } = wallColumns(items);
+      expect(moves).toBe(true);
+      expect(columns).toHaveLength(WALL_COLUMNS);
+      for (const column of columns) {
+        expect(column).toHaveLength(WALL_ROWS);
+        expect(column).not.toContain(null);
+        if (count === 1) continue;
+        /* Never the same one twice in a row, nor where the moving column starts over. */
+        for (let row = 0; row < WALL_ROWS; row++) expect(column[row]).not.toBe(column[(row + 1) % WALL_ROWS]);
+        /* Enough of them: none twice in a column. */
+        if (count >= WALL_ROWS) expect(new Set(column).size).toBe(WALL_ROWS);
+      }
+      /* A short list: every one in every column. */
+      if (count <= WALL_ROWS) for (const column of columns) expect(new Set(column).size).toBe(count);
+      /* Side by side, the same one in the same row as little as can be; with two or more in a short list, never. */
+      const beside = columns.slice(1).reduce((sum, column, index) => sum + column.filter((entry, row) => entry === columns[index]![row]).length, 0);
+      if (count >= 2) expect(beside).toBe(0);
+      /* Not one list: as many different columns as there can be, and with enough of them, in different orders. */
+      expect(new Set(columns.map((column) => column.join())).size).toBeGreaterThanOrEqual(Math.min(WALL_COLUMNS, count));
+      if (count >= WALL_ROWS) expect(new Set(columns.map((column) => (Number(column[1]) - Number(column[0]) + count) % count)).size).toBeGreaterThan(1);
+    }
   });
 });
 

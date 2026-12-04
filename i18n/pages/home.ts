@@ -58,13 +58,6 @@ export const zh = {
     pricing: '看作者能赚多少',
     build: '建一个 Ree 开始赚',
   },
-  posts: {
-    title: '大家在问',
-    body: '公开的问题和 Ree 带出处的回答。',
-    search: '搜索',
-    open: '打开帖子',
-    rees: '最近活跃的 Ree',
-  },
 };
 
 export const en: Shape<typeof zh> = {
@@ -117,12 +110,5 @@ export const en: Shape<typeof zh> = {
     payoutAny: 'Fees paid with purchased credits can go to PayPal after {days} days (after identity and tax verification).',
     pricing: 'See what creators earn',
     build: 'Build a Ree to start earning',
-  },
-  posts: {
-    title: 'What people are asking',
-    body: 'Public questions, and answers from Rees with their sources.',
-    search: 'Search',
-    open: 'Open post',
-    rees: 'Active Rees',
   },
 };

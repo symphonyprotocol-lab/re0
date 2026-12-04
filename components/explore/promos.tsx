@@ -93,7 +93,8 @@ export function SharePromo({ t, locale, signedIn, example, own, inviteCredits }:
     <Promo icon="share" title={signedIn ? s.ownTitle : s.title} body={signedIn ? (own ? s.ownBody : s.noneBody) : s.body}>
       {signedIn &&
         (own ? (
-          <ShareButton ree={own} look="button" label={s.shareButton} named />
+          /* `ownShareableRee`: one of theirs that anyone can open. */
+          <ShareButton ree={own} state="public" look="button" label={s.shareButton} named />
         ) : (
           <Link href="/rees/new" className="ui-link">
             {s.create}

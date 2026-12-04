@@ -1,8 +1,8 @@
 /**
- * 首页 (docs/design/redesign-build.md): the box over the wall, with links to
- * posts and Rees in the HTML and one h1. The posts feed that used to be at
- * `/?tab=…` and `/?q=…` is Explore's 帖子 tab, with everything it had (its
- * addresses: explore-posts-routes.test.ts).
+ * 首页 (docs/design/redesign-build.md): the box over the wall and one h1,
+ * nothing under it. The posts feed that used to be at `/?tab=…` and
+ * `/?q=…`, and the section under the box that led to it, are Explore's 帖子
+ * tab, with everything they had (its addresses: explore-posts-routes.test.ts).
  */
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -45,7 +45,7 @@ vi.mock('@/lib/services/posts', () => ({
 
 const home = await import('@/app/(product)/page');
 const explorePage = await import('@/app/(product)/(discover)/explore/page');
-const { sampleQuestions } = await import('@/components/home/home-posts');
+const { sampleQuestions } = await import('@/lib/domain/home');
 
 type Params = Record<string, string>;
 
@@ -84,31 +84,17 @@ describe('首页', () => {
     expect(without).toContain('front-box');
   });
 
-  it('puts the wall’s questions, answers and sources in the HTML once, as text and links; the moving wall comes later', async () => {
+  it('draws nothing under the box: no 大家在问, no feed links, no post search; the wall is decoration that comes later', async () => {
     const html = await front();
-    expect(html.match(/class="ui-card front-qa"/g)).toHaveLength(6);
-    expect(html).toContain('href="/zh/p/post-1"');
-    expect(html).toContain('href="/zh/r/answering-1"');
-    expect(html).toContain('[3] 资料 1');
-    expect(html).toContain('href="/zh/r/ree-6"');
+    for (const gone of ['front-posts', 'front-qa', 'front-search', 'front-rees', '大家在问', 'explore?posts=']) expect(html).not.toContain(gone);
+    expect(html).not.toContain('href="/zh/p/');
+    expect(html.match(/<h2\b/g)).toHaveLength(1);
     expect(html).not.toContain('wall-col');
     expect(html).toMatch(/<div class="wall[^"]*" aria-hidden="true">/);
-  });
-
-  it('leads to every feed, channels and post search, and links the newest posts when the wall has none', async () => {
-    const html = await front();
-    for (const tab of ['for_you', 'latest', 'unanswered', 'channels']) expect(html).toContain(`href="/zh/explore?posts=${tab}"`);
-    expect(html).toContain('待回答<small>4</small>');
-    expect(html).toMatch(/<form role="search" class="front-search"[^>]*action="\/explore"><input type="hidden" name="posts" value="latest"\/>/);
-    expect(html).toMatch(/<input class="ui-input is-round" type="search"[^>]*name="q"/);
-    expect(state.feeds).toEqual([]);
-
+    /* The feed is not read for 首页, even with an empty wall. */
     state.wall = [];
-    state.feed = [{ id: 'newest', question: 'Any question' }];
-    const empty = await front();
-    expect(state.feeds).toEqual([['latest', null]]);
-    expect(empty).toContain('href="/zh/p/newest"');
-    expect(empty).not.toContain('front-qa"><div class="ui-bubble-a');
+    await front();
+    expect(state.feeds).toEqual([]);
   });
 
   it('is still 首页 with the post window open or an unknown parameter', async () => {

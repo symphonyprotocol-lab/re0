@@ -9,7 +9,7 @@
 | 样式变量、共用组件、站点框架（顶栏、头像菜单、手机菜单、页脚） | 新 |
 | 首页 `/` | 新（含第 46–47 版：两种赚钱方式、吸顶的顶栏） |
 | 发帖窗口 `?compose=…`（任何页面都能打开） | 新，用共用提问框 |
-| 帖子流 `/?tab=…`、帖子搜索 `/?q=…`、频道列表 `/?tab=channels` | 旧样式，等 Explore 的「帖子」标签 |
+| Explore `/explore`：Ree 和「帖子」两个标签；帖子流、帖子搜索、频道在「帖子」标签 `/explore?posts=…` | 新（标签和帖子流；帖子页、频道页、Ree 页还是旧样式） |
 | `/settings`（全部标签）、`/settings/identity`、`/notifications`、`/activities` | 新 |
 | 其他用户页面，包括 `/login` 和 `/s/[slug]` | 旧样式；前者在新框架里，后两个有自己的框架 |
 | 管理后台 | 这次不改 |
@@ -167,22 +167,16 @@ const [source, setSource] = useState<CitationSnapshot | null>(null);
 
 ## 首页和帖子流
 
-- `/` 是新首页。`/?tab=for_you|latest|unanswered|channels` 和 `/?q=…` 还是原来的帖子流，网址没变。它是单独的页面 `app/(product)/posts-feed`（组件在 `components/posts/posts-feed.tsx`），由 `middleware.ts` 在原来的网址上显示，这样首页不用下载它的代码和样式。`/posts-feed` 不是公开网址，直接打开会跳到 `/`。首页和各个标签的 canonical 与 hreflang 也没变；搜索结果页照旧不收录。
+- `/` 是新首页：提问框、示例问题、两种赚钱方式，背后是气泡墙，下面直接是页脚。
+- 帖子流、帖子搜索和频道在 Explore 的「帖子」标签：`/explore?posts=for_you|latest|unanswered|channels`，搜索加 `&q=`（`lib/domain/posts-view.ts`）。参数用 `posts` 不用 `tab`：以前 `/explore?tab=posts` 永久跳到 `/`，浏览器可能还记着，用 `tab` 会来回跳。
+- 旧网址 `/?tab=…`、`/?q=…`、`/explore?tab=posts|unanswered` 由 `middleware.ts`（`movedPostsPath`）用 307 转到对应的标签，保留语言和其他参数。`/?tab=` 是未知值、空搜索或重复参数时仍是首页。
 - `/?compose=…` 打开首页和发帖窗口。`/talk` 等旧链接照常能用。
-- `/explore?tab=posts` 原来跳到 `/`，现在由 `middleware.ts` 转到 `/?tab=for_you`。
-- 首页下方的「大家在问」不在 v45 里。它放了帖子流、频道和帖子搜索的入口，也让屏幕阅读器和搜索引擎能读到真实的问答和链接。
+- 首页下方原来的「大家在问」不在设计稿里，已删掉（用户 2026-12-04 确定）。它的入口搬到 Explore 的「帖子」标签。它给屏幕阅读器和搜索引擎的真实问答和链接没有另外保留：不画出来又只给机器看的链接不做；这些问答在「帖子」标签和帖子页里都能读到。
 - **两种赚钱方式（第 46 版，`components/home/earn.tsx`）。** 只在输入框没有文字时显示，放在示例问题下面。悬赏功能还没做（用户 2026-12-04 确定先写「即将上线」）：悬赏卡只写规则和「即将上线」，没有数字、推荐悬赏和链接，也不能点。做好悬赏后，换成进行中的个数和悬赏列表的链接。查询费卡的数字来自代码和后台：查询费范围 `QUERY_FEE`、到期天数 `EARNED_MATURITY_DAYS`、提现门槛读后台的当前设置（读不到就不写金额）；访客去价格页的创作者提现问答 `/pricing#faq-q5`，登录后去 `/rees/new`。
-
-**Explore 做好「帖子」标签后：**
-
-1. 把 `PostsFeed` 的功能搬过去：三种排序、帖子搜索、频道、分享卡、发帖。
-2. 把 `/?tab=…` 和 `/?q=…` 重定向到新网址，保留语言前缀和参数。
-3. 删掉 `posts-feed` 页面、`lib/domain/posts-view.ts` 和 `middleware.ts` 里的三处规则，以及 Explore 现在的反向跳转（`tab=posts`、`tab=unanswered` → `/`），否则会循环。
-4. 首页的入口改指向新网址。
 
 **预览限额（数字暂定）。** 首页预览先检查自己的限额，再计入搜索的总限额，所以需要付费的调用总数不会变多。按 IP 和账号分别计算，每分钟最多 10 次；如果搜索限额的三分之一（向下取整）更少，就用这个数，是 0 就不预览。后台改了搜索限额，这里也会跟着变。预览超限时，不占用搜索限额，也不会去搜索；页面会提示点「发送」照样能搜索；如果是私密草稿，就提示仍然可以直接提问。规则在 `previewLimit` 和 `allowPreview`。
 
-**统计和气泡墙。** 统计只算公开 Ree（`publicRee()`），缓存一小时；读不到时不显示。气泡墙的条件都写在 `lib/services/home.ts` 的 `onWall()`，**只能收紧，不能放宽**。缓存的只是回答的 id，每次请求都会按这些条件重新查一遍，所以内容下架、隐藏、删除或转成私密后，下一次请求就不再出现。语言看文字本身：`post.lang` 是作者的账号语言，不是帖子的语言。内容不够时不重复，用没有文字的图形补上。
+**统计和气泡墙。** 统计只算公开 Ree（`publicRee()`），缓存一小时；读不到时不显示。气泡墙的条件都写在 `lib/services/home.ts` 的 `onWall()`，**只能收紧，不能放宽**。缓存的只是回答的 id，每次请求都会按这些条件重新查一遍，所以内容下架、隐藏、删除或转成私密后，下一次请求就不再出现。语言看文字本身：`post.lang` 是作者的账号语言，不是帖子的语言。只要有一条问答，就重复到填满每一列，并且滚动；每列的顺序和步长不同，相邻两列同一行尽量不出现同一条，一列里不会连着出现同一条（`wallColumns`）。一条都没有时才用没有文字的图形。
 
 ## 新旧样式同时存在
 
@@ -216,7 +210,7 @@ Next 换页后不会卸载上一页的 CSS，所以两边都不能影响对方�
 
 | 组 | 页面 | 可以改的旧文件 |
 | --- | --- | --- |
-| 发现 | `app/(product)/(discover)/**`（Explore、Ree 页、帖子、频道）、`posts-feed` | `components/discover`、`components/posts` 里只有这组在用的文件 |
+| 发现 | `app/(product)/(discover)/**`（Explore、Ree 页、帖子、频道） | `components/discover`、`components/posts` 里只有这组在用的文件 |
 | 我的 Ree | `app/(product)/(workspace)/rees/**`、`workspace/**` | `components/knowledge`、`components/rees`、`components/statistics/owner` 里只有这组在用的文件 |
 | 账户 | `(workspace)` 里的 `settings`、`notifications`、`me`、`saved`、`activities` | `components/settings`、`billing`、`payouts`、`activities`、`statistics` 里只有这组在用的文件 |
 | 公开页面 | `app/(product)/(site)/**`、`app/login`、`app/s/**`、`app/not-found.tsx` | `components/site`、`components/share` 里只有这组在用的文件 |

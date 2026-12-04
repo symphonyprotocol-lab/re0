@@ -468,78 +468,6 @@ html:has(.front-hero) {
   height: 13px;
 }
 
-/* ---- The posts under it ------------------------------------------------ */
-
-.front-posts {
-  padding-block: 32px 40px;
-}
-.front-posts-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px 24px;
-}
-.front-search {
-  display: flex;
-  flex: 0 1 340px;
-  gap: 8px;
-}
-.front-qas {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-.front-qa {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.front-qa .ui-bubble-q {
-  align-self: flex-start;
-  font-size: 15px;
-  font-weight: 800;
-  line-height: 1.45;
-}
-/* The whole bubble is the link. */
-.front-qa .ui-bubble-q {
-  position: relative;
-}
-.front-qa .ui-bubble-q a {
-  position: static;
-}
-.front-qa .ui-bubble-q a::after {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  content: '';
-}
-.front-qa .ui-bubble-a > div {
-  min-width: 0;
-  background: var(--color-re-bg);
-  box-shadow: none;
-  font-size: 13.5px;
-}
-.front-qa .ui-cite {
-  background: var(--color-re-card);
-}
-.front-qa > .ui-link {
-  margin-top: auto;
-  font-size: 13px;
-}
-.front-rees {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.front-rees .ui-chip {
-  padding-left: 5px;
-}
-
-@media (max-width: 1024px) {
-  .front-qas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 760px) {
   .front-mid { padding-top: 20px; }
   .front-counts { gap: 8px; }
@@ -548,15 +476,13 @@ html:has(.front-hero) {
   .front-count-long { display: none; }
   .front-count-short { display: inline; }
   .front-box-bar { padding-left: 14px; }
-  .front-acts, .front-qas, .front-earn-cards { grid-template-columns: minmax(0, 1fr); }
+  .front-acts, .front-earn-cards { grid-template-columns: minmax(0, 1fr); }
   .front-ec { padding: 12px 14px; }
-  .front-search { flex-basis: 100%; }
   :lang(en) .front-lede { font-size: 17px; }
 }
 @media (pointer: coarse) {
   .front-foot > * { min-height: 44px; }
-  .front-drop-head .ui-link,
-  .front-qa > .ui-link { min-height: 44px; }
+  .front-drop-head .ui-link { min-height: 44px; }
   .front-foot > * { min-width: 44px; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) {
