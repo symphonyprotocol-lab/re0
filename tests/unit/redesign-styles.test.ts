@@ -15,6 +15,7 @@ const root = join(__dirname, '../..');
 const NEW = [
   'components/ui/kit/kit.css',
   'components/ui/kit/showcase.css',
+  'components/ui/kit/discover.css',
   'components/shell/site-frame.css',
   'components/ask/ask-box.css',
   'components/checkout/checkout.css',
@@ -30,6 +31,8 @@ const NEW = [
   'components/share/share.css',
   'components/bounties/bounties.css',
   'components/account/account.css',
+  'components/billing/billing.css',
+  'components/settings/settings-tabs.css',
   'components/explore/explore.css',
   'components/content/answer.css',
   'components/content/bits.css',
@@ -39,6 +42,9 @@ const NEW = [
   'components/content/ree-card.css',
   'components/content/share-button.css',
   'components/content/source-panel.css',
+  'components/content/top-bar.css',
+  'components/post-page/post-page.css',
+  'components/ree-page/ree-page.css',
 ];
 
 /** Old names the frame talks about on purpose: the old page's column inside it. */

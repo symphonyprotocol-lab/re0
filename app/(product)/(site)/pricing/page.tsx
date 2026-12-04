@@ -127,7 +127,7 @@ export default async function PricingPage() {
       </div>
       <p className="price-fine">
         {c.fine}{' '}
-        <Link href="/settings?tab=balance#redeem" className="ui-link">
+        <Link href="/settings?tab=redeem" className="ui-link">
           {c.redeem}
         </Link>
       </p>

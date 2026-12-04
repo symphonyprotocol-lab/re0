@@ -46,7 +46,7 @@ const post: PostView = {
   id: '00000000-0000-4000-8000-000000000001', visibility: 'public', title: null, pinned: false, archived: false, publishedCopyId: null, question: '年度汇算什么时候办？', detail: '', lang: 'zh', category: 'professional',
   author: { kind: 'user', name: '周舟', avatar: null, mine: false }, status: 'published', answerState: 'done', answered: 2, candidates: 3, skipped: 0,
   helpful: 3, voted: false, saved: false, createdAt: '2026-11-20T00:00:00.000Z',
-  answers: [{ id: '00000000-0000-4000-8000-0000000000a1', reeId: ree.id, reeSlug: 'tax', reeName: '个税顾问', reeAvatar: null, reeColor: 'default', official: false, similarity: 0.8, state: 'answered', text: '每年 3 月 1 日至 6 月 30 日 [1]。', truncated: false, citations: [], helpful: 3, voted: false, pinned: true, paid: false, unhelpful: 0, unvoted: false, cost: null }],
+  answers: [{ id: '00000000-0000-4000-8000-0000000000a1', reeId: ree.id, reeSlug: 'tax', reeName: '个税顾问', reeAvatar: null, reeColor: 'default', ownerName: 'Owner', price: 20, official: false, similarity: 0.8, state: 'answered', text: '每年 3 月 1 日至 6 月 30 日 [1]。', truncated: false, citations: [], helpful: 3, voted: false, pinned: true, paid: false, unhelpful: 0, unvoted: false, cost: null }],
   summary: null, summaryStale: false, summaryRewriteFree: false, hiddenBy: null, quote: null, quotes: 0, images: [], channels: [], paidRequests: [], spent: null, aiAnswer: null, followupCount: 0, followups: [],
   followupCandidates: [], followupBlocked: null, followupAiOnly: false, deleted: false,
 };
@@ -69,33 +69,30 @@ vi.mock('@/lib/services/share-landing', () => ({
 
 const SharePage = (await import('@/app/s/[slug]/page')).default;
 const reeRoute = await import('@/app/(product)/(discover)/r/[slug]/page');
-const { ReeExamples } = await import('@/components/discover/ree-examples');
-const { ReeDetailView } = await import('@/components/discover/ree-detail-view');
+const { ReeExamples } = await import('@/components/ree-page/examples');
+const { ReeView } = await import('@/components/ree-page/ree-view');
 
 const wrap = (element: ReactElement) => renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t, children: element }));
 const share = async () => wrap((await SharePage({ params: Promise.resolve({ slug: 'tax' }), searchParams: Promise.resolve({}) })) as ReactElement);
 const reePage = (viewerId?: string, { sparse = false }: { sparse?: boolean } = {}) =>
   wrap(
-    createElement(ReeDetailView, {
-      savedRee: sparse ? { ...ree, answers: 0 } : ree, query: {}, viewerId, preview: false, related: null, author: null,
-      comments: { items: [], total: 0, next: null } as never, posts: sparse ? { items: [], total: 0, next: null } : { items: [post], total: 1, next: null }, renderedAt: Date.parse('2026-11-20T01:00:00Z'),
+    createElement(ReeView, {
+      ree: sparse ? { ...ree, answers: 0 } : ree, tab: 'qa', viewerId, favoriteIds: viewerId ? [] : undefined, related: null, author: null,
+      comments: { items: [], total: 0, next: null } as never, posts: sparse ? { items: [], total: 0, next: null } : { items: [post], total: 1, next: null }, now: Date.parse('2026-11-20T01:00:00Z'),
       examples: sparse ? null : createElement(ReeExamples, { examples: [example], locale: 'zh', labels: t.discover.public.examples }),
     }),
   );
 
-/** What both pages must show instead of chat. */
+/** What the Ree page shows instead of chat: posts as cards, and the box that names it, public or private. */
 function expectPostsAndBox(html: string) {
-  expect(html).toContain('class="post-card"');
+  expect(html).toContain('class="ui-card pcard"');
   expect(html).toContain('年度汇算什么时候办？');
   expect(html).toContain('每年 3 月 1 日至 6 月 30 日');
-  expect(html).not.toContain('ree-qa-item');
-  expect(html).not.toContain('rounded-2xl rounded-br-md');
-  expect(html).toContain('aria-label="向 个税顾问 提问"');
-  /* Signed in, the chip has a × that takes the mention off (mention-chip); a visitor's box keeps its Ree. */
-  expect(html).toMatch(/<span class="fu-chip ask-chip(?: mention-chip)?"[^>]*>.*个税顾问/);
-  expect(html).toContain('role="radiogroup" aria-label="谁能看到"');
-  expect(html).toMatch(/role="radio" aria-checked="true"[^>]*>.*?公开帖子/);
-  expect(html).toMatch(/role="radio" aria-checked="false"[^>]*>.*?私密提问/);
+  expect(html).toContain('<section id="ask" class="reepg-ask" aria-label="向 个税顾问 提问">');
+  expect(html).toContain('placeholder="向 个税顾问 提问…"');
+  expect(html).toMatch(/role="radiogroup" aria-label="[^"]+"/);
+  expect(html).toMatch(/role="radio" data-key="public" aria-checked="true"/);
+  expect(html).toMatch(/role="radio" data-key="private" aria-checked="false"/);
 }
 
 beforeEach(() => {
@@ -110,7 +107,7 @@ beforeEach(() => {
 function expectBox(html: string) {
   expect(html).toContain('<section id="ask" class="shp-card" aria-labelledby="shp-ask"><h2 id="shp-ask">向 个税顾问 提问</h2>');
   expect(html).toContain('<textarea class="ask-question" aria-label="向 个税顾问 提问"');
-  expect(html).toMatch(/<span class="ask-ree" title="会请 个税顾问 回答">.*?<span>个税顾问<\/span>/);
+  expect(html).toMatch(/<span class="ask-ree" title="会请 个税顾问 回答">.*?<span>(会请 )?个税顾问( 回答)?<\/span>/);
   expect(html).toContain('role="radiogroup" aria-label="谁能看到"');
 }
 
@@ -285,56 +282,96 @@ describe('the Ree page', () => {
   it('has one h1, the profile\'s name, and no ?from= in its links (GSC review 2026-11, A2 / A12)', () => {
     for (const html of [reePage(), reePage('00000000-0000-4000-8000-0000000000d1')]) {
       expect(html.match(/<h1\b/g)).toHaveLength(1);
-      expect(html).toMatch(/<h1 [^>]*>个税顾问<\/h1>/);
+      expect(html).toMatch(/<h1\b[^>]*>个税顾问<\/h1>/);
       expect(html).not.toContain('from=');
       expect(html).not.toContain('from%3D');
     }
   });
 
-  it('lists answered posts as cards under the box, and the rail goes to the box', () => {
+  it('lists answered posts as cards under the box, and the bar goes to the box', () => {
     const html = reePage('00000000-0000-4000-8000-0000000000d1');
     expectPostsAndBox(html);
-    expect(html).toContain('class="mention-remove" aria-label="移除 @个税顾问"');
-    expect(html).toContain(`</svg>${t.posts.ask.jump}</button>`);
-    expect(html).not.toContain('加入对话');
+    expect(html.indexOf('id="ask"')).toBeLessThan(html.indexOf('role="tablist"'));
+    expect(html).toContain(`</svg>${t.reePage.ask}</button>`);
+    /* The bar cannot be reached until it shows. */
+    expect(html).toMatch(/<div class="thinbar" inert="">/);
+    /* Design v47: no 发帖问它 and no second ask button in the price card. */
+    expect(html).not.toContain('compose=public');
+    expect(html).not.toContain(`</svg>${t.posts.ask.jump}</button>`);
   });
 
-  it('shows a visitor the same box with 登录后提问', () => {
+  it('shows a visitor only the way to the box, 登录后提问, and asks them to sign in to save or post', () => {
     const html = reePage();
-    expectPostsAndBox(html);
+    expect(html).toContain('class="ui-card pcard"');
+    expect(html).toContain('<section id="ask" class="reepg-ask" aria-label="向 个税顾问 提问">');
+    expect(html).toContain('class="reepg-askout"');
+    expect(html).toContain('问 个税顾问 一个问题');
+    expect(html).not.toContain('placeholder="向 个税顾问 提问…"');
     expect(html).toContain(`href="/login?returnTo=${encodeURIComponent('/r/tax#ask')}"`);
-    expect(html).toContain('>登录后提问<span class="workspace-link-progress"');
+    expect(html).toContain('登录后提问');
+    expect(html).toContain('aria-label="登录后收藏 个税顾问"');
+    expect(html).toContain(`href="/login?returnTo=${encodeURIComponent('/r/tax#comments')}"`);
+    expect(html).not.toContain('reepg-owner');
   });
 
-  it('shows the questions it answered under the introduction: h3s under one h2, a plain link to each post (GSC review 2026-11, B8)', () => {
+  it('shows the questions it answered before the tabs: h3s under one h2, a plain link to each post (GSC review 2026-11, B8)', () => {
     const html = reePage();
-    expect(html.match(/<h1\b/g)).toHaveLength(1);
-    const section = html.slice(html.indexOf('<section class="ree-examples'), html.indexOf('</section>', html.indexOf('<section class="ree-examples')));
-    expect(html.indexOf('<section class="ree-examples')).toBeLessThan(html.indexOf('role="tablist"'));
+    const start = html.indexOf('reepg-examples"');
+    const section = html.slice(start, html.indexOf('</section>', start));
+    expect(start).toBeGreaterThan(0);
+    expect(start).toBeLessThan(html.indexOf('role="tablist"'));
     expect(section).toContain('>已回答的问题</h2>');
-    expect(section).toContain('>年度汇算什么时候办？</h3>');
+    expect(section).toContain('<h3>年度汇算什么时候办？</h3>');
     expect(section).toContain('title="个人所得税法实施条例">[1]</sup>');
     expect(section).toContain(`href="/zh/p/${post.id}"`);
     expect(section).not.toMatch(/href="[^"]*\?/);
   });
 
-  it('shows no section and no empty states when nothing is answered', () => {
+  it('shows no section, number or empty state for what a new Ree does not have', () => {
     const html = reePage(undefined, { sparse: true });
     expect(html.match(/<h1\b/g)).toHaveLength(1);
-    expect(html).not.toContain('ree-examples');
-    expect(html).not.toContain('还没有回答的帖子');
+    expect(html).not.toContain('reepg-examples');
     expect(html).not.toContain(t.discover.public.answers);
     expect(html).not.toContain(t.discover.public.rating);
-    expect(html).not.toContain(`<strong>0</strong>${t.discover.public.qa.count}`);
-    expect(html).not.toMatch(/<span>0<\/span><\/button>/);
-    expect(html).toContain(`<strong>3</strong>${t.discover.public.sources}`);
+    expect(html).not.toContain(`<dt>${t.discover.public.qa.count}</dt>`);
+    expect(html).not.toMatch(/<small>0<\/small>/);
+    expect(html).toContain(`<dt>${t.discover.public.sources}</dt><dd>3</dd>`);
     expect(html).toContain('aria-label="向 个税顾问 提问"');
   });
 
-  it('gives the owner 置顶 and 隐藏 on its answer', () => {
+  it('keeps all three tabs in the HTML, the others hidden', () => {
+    const html = reePage();
+    expect(html.match(/<div hidden=""/g)).toHaveLength(2);
+    expect(html).toContain('id="comments"');
+    expect(html).toContain('id="author-profile"');
+  });
+
+  it('gives only the owner 置顶 and 隐藏 on its answer and the way to manage it, and no save button', () => {
     const html = reePage(ree.ownerId);
-    expect(html).toContain('class="ree-post-owner"');
+    expect(html).toContain('class="reepg-owner-row"');
     expect(html).toContain('取消置顶');
+    for (const page of ['settings', 'knowledge', 'statistics', 'preview']) expect(html).toContain(`href="/rees/${ree.id}/${page}"`);
+    expect(html).not.toContain('收藏 Ree：个税顾问');
+    const other = reePage('00000000-0000-4000-8000-0000000000d1');
+    expect(other).not.toContain('reepg-owner');
+    expect(other).not.toContain('href="/rees/');
+    expect(other).toContain('收藏 Ree：个税顾问');
+  });
+
+  it('shows how many sources of each kind it has, never their titles', () => {
+    const html = wrap(
+      createElement(ReeView, {
+        ree, tab: 'intro', related: null, author: null, comments: null, posts: null, now: 0, mix: [{ kind: 'document', count: 2 }, { kind: 'page', count: 1 }],
+      }),
+    );
+    expect(html).toContain('<li>文档 2</li>');
+    expect(html).not.toContain('个人所得税法实施条例');
+  });
+
+  it('has nothing to press in the owner’s preview', () => {
+    const html = wrap(createElement(ReeView, { ree, tab: 'qa', viewerId: ree.ownerId, related: null, author: null, comments: null, posts: null, now: 0, preview: { coverSrc: null } }));
+    for (const part of ['thinbar', 'reepg-owner', 'reepg-acts', '<textarea', 'compose=']) expect(html, part).not.toContain(part);
+    expect(html).toContain(t.discover.public.qa.previewNote);
   });
 });
 
@@ -353,12 +390,12 @@ describe('the Ree page route', () => {
   });
 
   it('hands the page its answered questions, rendered on the server', async () => {
-    const page = (await reeRoute.default(props)) as ReactElement<{ children: ReactElement<{ examples: ReactElement }>[] }>;
-    const examples = page.props.children[1]!.props.examples;
+    type Page = ReactElement<{ children: [unknown, ReactElement<{ children: ReactElement<{ examples: ReactElement }> }>] }>;
+    const examplesOf = (element: unknown) => (element as Page).props.children[1].props.children.props.examples;
+    const examples = examplesOf(await reeRoute.default(props));
     expect(renderToStaticMarkup(examples)).toContain('>年度汇算什么时候办？</h3>');
     state.sparse = true;
-    const sparse = (await reeRoute.default(props)) as typeof page;
-    expect(renderToStaticMarkup(sparse.props.children[1]!.props.examples)).toBe('');
+    expect(renderToStaticMarkup(examplesOf(await reeRoute.default(props)))).toBe('');
   });
 });
 

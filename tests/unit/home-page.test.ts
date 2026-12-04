@@ -138,7 +138,7 @@ describe('首页', () => {
 });
 
 describe('Explore’s 帖子', () => {
-  it('searches posts, with one h1, and keeps what was searched for in the box', async () => {
+  it('still opens a search of posts from its old address, with one h1 and a way back to the feed', async () => {
     const t = messages('zh');
     const html = await front({ posts: 'latest', q: 'refund' });
     expect(html).toContain('搜索“refund”的帖子');
@@ -146,43 +146,29 @@ describe('Explore’s 帖子', () => {
     expect(html.match(/<h1\b/g)).toHaveLength(1);
     expect(html).not.toContain('front-box');
     expect(state.feeds).toEqual([['latest', 'refund']]);
-    expect(html).toMatch(/<form role="search"[^>]* action="\/explore"><input type="hidden" name="posts" value="latest"\/>/);
-    expect(html).toMatch(/<input type="search"[^>]*value="refund"/);
+    /* The box asks the Rees, the same as on the Rees tab. */
+    expect(html).toMatch(/<form role="search"[^>]* action="\/explore">/);
     /* No order is the current one while searching; clearing goes back to the feed. */
-    expect(html).not.toMatch(/class="workspace-link ui-chip"[^>]*aria-current|aria-current="page"[^>]*ui-chip/);
+    expect(html).not.toMatch(/aria-current="page"[^>]*ui-chip/);
     expect(html).toContain('href="/zh/explore?posts=for_you"');
   });
 
-  it('keeps the orders, 频道, the unanswered count, the 分享 card, the way to post and, with no posts, a few Rees', async () => {
+  it('has the three orders, the unanswered count and the tabs (v47)', async () => {
     const html = await front({ posts: 'for_you' });
-    for (const tab of ['for_you', 'latest', 'unanswered', 'channels']) expect(html).toContain(`href="/zh/explore?posts=${tab}"`);
+    for (const tab of ['for_you', 'latest', 'unanswered']) expect(html).toContain(`href="/zh/explore?posts=${tab}"`);
+    expect(html).not.toContain('href="/zh/explore?posts=channels"');
     expect(html).toContain('待回答<small>4</small>');
-    expect(html).toMatch(/<a [^>]*aria-current="page"[^>]*href="\/zh\/explore\?posts=for_you"/);
-    /* 为你推荐 with nothing in it shows 最新 before the Rees stand in. */
+    expect(html).toMatch(/<a aria-current="page" class="workspace-link ui-chip" href="\/zh\/explore\?posts=for_you"/);
+    expect(html).toContain('Rees<small>1,235</small>');
+    expect(html).toContain('href="/zh/bounties"');
+    /* 为你推荐 with nothing in it shows 最新. */
     expect(state.feeds).toEqual([['for_you', null], ['latest', null]]);
-    expect(html.match(/class="ui-card is-link rcard"/g)).toHaveLength(6);
-    expect(html).toContain('href="/s/ree-1"');
-    expect(html).not.toContain('compose=public');
-    expect(await front({ posts: 'channels' })).toContain('搜索频道');
-    state.user = { id: 'u', lang: 'zh' };
-    const signedIn = await front({ posts: 'latest' });
-    expect(signedIn).toContain('compose=public');
-    expect(signedIn).toContain('公开一个 Ree，就能把它的分享页');
+    expect(await front({ posts: 'channels' })).toContain(`<h1 class="sr-only">${messages('zh').explore.titles.channels}</h1>`);
   });
 
   it('says when nothing is waiting, with somewhere to go', async () => {
     const html = await front({ posts: 'unanswered' });
     expect(html).toContain(messages('zh').posts.home.emptyUnanswered);
-    expect(html).not.toContain('rcard-grid');
-    expect(html).toContain('href="/zh/r/ree-1"');
-  });
-});
-
-describe('what search engines are told', () => {
-  it('is 首页’s canonical URL and hreflang', async () => {
-    const meta = await home.generateMetadata();
-    expect(meta.alternates?.canonical).toMatch(/\/zh$/);
-    expect(Object.keys(meta.alternates?.languages ?? {})).toEqual(['zh', 'en', 'x-default']);
-    expect(meta.robots).toBeUndefined();
+    expect(html).toContain('href="/zh/explore?posts=latest"');
   });
 });

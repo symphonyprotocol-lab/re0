@@ -46,10 +46,23 @@ export type Shape<T> = { [K in keyof T]: T[K] extends string ? string : Shape<T[
 /** "刚刚", "3 分钟前", "2 小时前", "昨天"... up to a week, then the date: how long ago `value` was, seen at `now`. */
 export function formatRelative(value: Date | string, now: number, locale: 'zh' | 'en', justNow: string): string {
   const minutes = Math.max(0, Math.floor((now - new Date(value).getTime()) / 60_000));
+  const zh = locale === 'zh';
   if (minutes === 0) return justNow;
-  const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-  if (minutes < 60) return relative.format(-minutes, 'minute');
-  if (minutes < 1_440) return relative.format(-Math.floor(minutes / 60), 'hour');
-  if (minutes < 10_080) return relative.format(-Math.floor(minutes / 1_440), 'day');
-  return formatDate(value, locale);
+  /* The design's short forms (v47): 「3 分钟前」「1 小时前」「昨天」, "3 min ago", "1h ago", "yesterday". */
+  if (minutes < 60) return zh ? `${minutes} 分钟前` : `${minutes} min ago`;
+  if (minutes < 1_440) return zh ? `${Math.floor(minutes / 60)} 小时前` : `${Math.floor(minutes / 60)}h ago`;
+  const days = Math.floor(minutes / 1_440);
+  if (days === 1) return zh ? '昨天' : 'yesterday';
+  if (days < 7) return zh ? `${days} 天前` : `${days} days ago`;
+  return formatShortDate(value, now, locale);
+}
+
+/** 「11 月 27 日」/ "27 Nov" this year, 「2025 年 11 月 27 日」/ "27 Nov 2025" otherwise (v47). */
+export function formatShortDate(value: Date | string, now: number, locale: 'zh' | 'en'): string {
+  const parts = (date: Date | number) => Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuching', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(date).map((part) => [part.type, part.value]));
+  const at = parts(new Date(value));
+  const thisYear = at.year === parts(now).year;
+  if (locale === 'zh') return `${thisYear ? '' : `${at.year} 年 `}${Number(at.month)} 月 ${Number(at.day)} 日`;
+  const month = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuching', month: 'short' }).format(new Date(value));
+  return `${Number(at.day)} ${month}${thisYear ? '' : ` ${at.year}`}`;
 }

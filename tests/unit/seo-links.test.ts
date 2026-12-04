@@ -45,13 +45,14 @@ vi.mock('@/lib/services/explore', () => ({
   allowSearch: async () => true,
 }));
 vi.mock('@/lib/services/ree-favorites', () => ({ favoriteReeIds: async () => [], listFavoriteRees: async () => ({ items: [] }) }));
+vi.mock('@/lib/services/home', () => ({ homeCounts: async () => null }));
 
 /* Explore's other tab: not what is tested here. */
 vi.mock('@/components/explore/posts-explore', () => ({ PostsExplore: () => null }));
 
 const t = messages('zh');
 const { ReesExplore } = await import('@/components/explore/rees-explore');
-const { ReeStrip } = await import('@/components/explore/promos');
+const { SavedStrip } = await import('@/components/explore/saved-strip');
 const { exploreBackPath, explorePageCount, explorePagePath, parseExplorePage } = await import('@/components/discover/explore-pages');
 const { rememberExploreReturn } = await import('@/components/discover/public-visit');
 const explorePage = await import('@/app/(product)/(discover)/explore/page');
@@ -59,7 +60,7 @@ const explorePage = await import('@/app/(product)/(discover)/explore/page');
 const wrap = (element: ReturnType<typeof createElement>) => renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t, children: element }));
 const result = (total: number): ExploreResult => ({ mode: 'browse', items: Array.from({ length: 24 }, (_, n) => card(n + 1)), total, nextCursor: 'more' });
 const view = (props: Partial<Parameters<typeof ReesExplore>[0]> = {}) =>
-  wrap(createElement(ReesExplore, { query: { q: '', category: null, sort: 'active' }, result: result(100), page: 1, limited: false, now: 0, intro: { title: 't', body: 'b' }, ...props }));
+  wrap(createElement(ReesExplore, { query: { q: '', category: null, sort: 'active' }, result: result(100), page: 1, limited: false, total: 100, saved: [], heading: 't', ...props }));
 
 beforeEach(() => {
   listing.total = 100;
@@ -120,10 +121,10 @@ describe('Explore for a crawler', () => {
   it('gives /explore one descriptive h1, and each category its own', async () => {
     const all = wrap(await explorePage.default({ searchParams: Promise.resolve({}) }));
     expect(all.match(/<h1\b/g)).toHaveLength(1);
-    expect(all).toContain(`<h1 class="ui-h2">${t.discover.explore.heading}</h1>`);
+    expect(all).toContain(`<h1 class="sr-only">${t.discover.explore.heading}</h1>`);
     const design = wrap(await explorePage.default({ searchParams: Promise.resolve({ category: 'design' }) }));
     expect(design.match(/<h1\b/g)).toHaveLength(1);
-    expect(design).toContain(`<h1 class="ui-h2">${fill(t.discover.explore.categoryHeading, { category: t.common.categories.design })}</h1>`);
+    expect(design).toContain(`<h1 class="sr-only">${fill(t.discover.explore.categoryHeading, { category: t.common.categories.design })}</h1>`);
   });
 
   it('makes each category and page its own canonical, the order not', async () => {
@@ -151,13 +152,13 @@ describe('Explore for a crawler', () => {
   });
 });
 
-describe('帖子 links Rees', () => {
-  it('lists the most active Rees, each a plain link', () => {
-    const html = wrap(createElement(ReeStrip, { label: t.explore.rees, rees: [card(1), card(2)], all: { href: '/explore', label: t.site.visitor.allRees } }));
-    expect(html).toContain(t.explore.rees);
+describe('the saved Rees above the list', () => {
+  it('links each saved Ree, then all of them', () => {
+    const html = wrap(createElement(SavedStrip, { rees: [card(1), card(2)] }));
+    expect(html).toContain(t.explore.saved);
     expect(html).toContain('href="/zh/r/ree-1"');
     expect(html).toContain('href="/zh/r/ree-2"');
-    expect(html).toContain('href="/zh/explore"');
+    expect(html).toContain('href="/saved"');
   });
 });
 

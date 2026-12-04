@@ -81,11 +81,12 @@ export function ConvertEarned({
   };
 
   if (earned <= 0) return null;
-  if (!enabled) return <p className="ui-small">{c.disabled}</p>;
+  if (!enabled) return <p className="bill-fine bill-wide">{c.disabled}</p>;
   return (
     <>
       <Button
         small
+        className="bill-convert"
         icon="refresh"
         onClick={() => {
           setRaw(suggested);

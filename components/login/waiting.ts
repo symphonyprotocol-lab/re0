@@ -27,14 +27,14 @@ function windowDraft(path: string, params: URLSearchParams): Waiting | null {
  *   does: neither 首页's box nor a Ree's does then.
  * - 首页, unless its address is an old one of the posts feed, which goes to Explore.
  * - A Ree's page and its share page share that Ree's question.
- * - A redeem code is in the balance page's address, as `/redeem` puts it there.
+ * - A redeem code is in the 兑换 tab's address, as `/redeem` puts it there.
  */
 export function waitingAt(returnTo: string): Waiting | null {
   const { pathname, searchParams } = new URL(returnTo, 'https://re0.invalid');
   const path = stripLocale(pathname);
   if (path === '/settings') {
     const code = searchParams.get('code')?.trim().slice(0, 60);
-    return searchParams.get('tab') === 'balance' && code && /^[\w\s-]+$/.test(code) ? { kind: 'redeem', code } : null;
+    return searchParams.get('tab') === 'redeem' && code && /^[\w\s-]+$/.test(code) ? { kind: 'redeem', code } : null;
   }
   if (searchParams.has('compose')) return windowDraft(path, searchParams);
   if (path === '/') return movedPostsPath(path, searchParams) ? null : { kind: 'draft', key: HOME_DRAFT };
