@@ -106,9 +106,11 @@
   .wall-in { grid-template-columns: repeat(3, minmax(190px, 1fr)); }
   .wall-col:nth-child(n + 4) { display: none; }
 }
-@media (max-width: 560px) {
-  .wall-in { grid-template-columns: repeat(2, minmax(190px, 1fr)); }
+/* A phone: the mock-up's two columns and its stronger veil, which keeps the middle clear. */
+@media (max-width: 760px) {
+  .wall-in { grid-template-columns: repeat(2, minmax(160px, 1fr)); }
   .wall-col:nth-child(n + 3) { display: none; }
+  .wall-veil { background: radial-gradient(ellipse 110% 70% at 50% 42%, rgb(247 248 252 / 0.97) 0%, rgb(247 248 252 / 0.92) 62%, rgb(247 248 252 / 0.5) 100%); }
 }
 @keyframes wall-up { to { transform: translateY(-50%); } }
 @keyframes wall-in { from { opacity: 0; } }

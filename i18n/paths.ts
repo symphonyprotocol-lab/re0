@@ -35,6 +35,8 @@ export const PUBLIC_PAGES: readonly { path: string; changeFrequency: NonNullable
   { path: '/explore', changeFrequency: 'daily', priority: 0.9 },
   { path: '/about', changeFrequency: 'monthly', priority: 0.7 },
   { path: '/pricing', changeFrequency: 'monthly', priority: 0.7 },
+  /* 悬赏, while it only says what bounties will be. */
+  { path: '/bounties', changeFrequency: 'monthly', priority: 0.3 },
   { path: '/legal/terms', changeFrequency: 'yearly', priority: 0.2 },
   { path: '/legal/privacy', changeFrequency: 'yearly', priority: 0.2 },
 ];

@@ -14,6 +14,7 @@ const root = join(__dirname, '../..');
 /** The new design's stylesheets. A page that takes the new look adds its own here. */
 const NEW = [
   'components/ui/kit/kit.css',
+  'components/ui/kit/showcase.css',
   'components/shell/site-frame.css',
   'components/ask/ask-box.css',
   'components/checkout/checkout.css',
@@ -26,6 +27,7 @@ const NEW = [
   'components/site/legal-document.css',
   'components/site/not-found-card.css',
   'components/site/pricing.css',
+  'components/bounties/bounties.css',
   'components/account/account.css',
   'components/explore/explore.css',
   'components/content/answer.css',
