@@ -2,67 +2,78 @@
 
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { usePathname } from 'next/navigation';
-import { Fragment, createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
+import { HTML_LANG, LOCALE_NAMES } from '@/i18n/locale';
 import { ADMIN_SESSION_IDLE_MS } from '@/lib/constants';
 import type { RecoveryNotice } from '@/lib/services/admin-recovery';
 import { CI, type ConsoleIconName } from '@/components/admin/console-icon';
-import { BrandMark, BrandName } from '@/components/ui/brand-mark';
 import { RouteMotion } from '@/components/shell/workspace-main';
+import { useLanguageChoices } from '@/components/ui/language-menu';
+import { Menu } from '@/components/ui/kit/menu';
+import { UI_ROOT } from '@/components/ui/kit/root';
+import { Badge } from '@/components/ui/kit/parts';
 import './console.css';
 
-type NavKey = 'traffic' | 'model-calls' | 'knowledge-costs' | 'pricing' | 'redeem-codes' | 'invites' | 'overview' | 'users' | 'verifications' | 'purchases' | 'rees' | 'posts' | 'models' | 'firecrawl' | 'rate-limits' | 'audit' | 'kyc' | 'payouts' | 'payout-history' | 'administrators';
 export type ConsoleEnvironment = 'production' | 'preview' | 'development';
 
-/* Console navigation order and icons; group labels mark the first item in each category. */
-const NAV: { key: NavKey; icon: ConsoleIconName }[] = [
-  { key: 'overview', icon: 'layers' },
-  { key: 'traffic', icon: 'chart' },
-  { key: 'models', icon: 'code' },
-  { key: 'firecrawl', icon: 'lock' },
-  { key: 'rate-limits', icon: 'clock' },
-  { key: 'pricing', icon: 'wallet' },
-  { key: 'redeem-codes', icon: 'check' },
-  { key: 'invites', icon: 'users' },
-  { key: 'users', icon: 'users' },
-  { key: 'verifications', icon: 'shield' },
-  { key: 'model-calls', icon: 'clock' },
-  { key: 'knowledge-costs', icon: 'file' },
-  { key: 'kyc', icon: 'shield' },
-  { key: 'purchases', icon: 'wallet' },
-  { key: 'payouts', icon: 'check' },
-  { key: 'payout-history', icon: 'clock' },
-  { key: 'rees', icon: 'dot' },
-  { key: 'posts', icon: 'file' },
-  { key: 'audit', icon: 'file' },
-  { key: 'administrators', icon: 'users' },
+type NavKey = 'overview' | 'traffic' | 'models' | 'firecrawl' | 'rate-limits' | 'pricing' | 'redeem-codes' | 'invites' | 'users' | 'verifications' | 'model-calls' | 'knowledge-costs' | 'kyc' | 'purchases' | 'payouts' | 'payout-history' | 'rees' | 'posts' | 'audit' | 'administrators';
+/** In the mockup's navigation, not built yet: shown, never a link. */
+type SoonKey = 'bounties' | 'mcp' | 'policy';
+type NavItem = { key: NavKey; icon: ConsoleIconName } | { key: SoonKey; icon: ConsoleIconName; soon: true; tag?: 'new' };
+
+/* The mockup's groups, order and glyphs (CN_NAV). */
+const NAV: { group: 'platform' | 'usageCosts' | 'trust' | 'governance'; items: NavItem[] }[] = [
+  {
+    group: 'platform',
+    items: [
+      { key: 'overview', icon: 'chart' },
+      { key: 'traffic', icon: 'activity' },
+      { key: 'models', icon: 'cpu' },
+      { key: 'firecrawl', icon: 'globe' },
+      { key: 'rate-limits', icon: 'clock' },
+      { key: 'pricing', icon: 'coins' },
+      { key: 'redeem-codes', icon: 'gift' },
+      { key: 'invites', icon: 'hand' },
+      { key: 'users', icon: 'users' },
+      { key: 'verifications', icon: 'check' },
+    ],
+  },
+  { group: 'usageCosts', items: [{ key: 'model-calls', icon: 'flask' }, { key: 'knowledge-costs', icon: 'file' }] },
+  {
+    group: 'trust',
+    items: [
+      { key: 'kyc', icon: 'eye' },
+      { key: 'purchases', icon: 'wallet' },
+      { key: 'payouts', icon: 'coins' },
+      { key: 'payout-history', icon: 'list' },
+    ],
+  },
+  {
+    group: 'governance',
+    items: [
+      { key: 'rees', icon: 'book' },
+      { key: 'posts', icon: 'msg' },
+      { key: 'bounties', icon: 'trophy', soon: true },
+      { key: 'mcp', icon: 'plug', soon: true, tag: 'new' },
+      { key: 'policy', icon: 'shield', soon: true, tag: 'new' },
+      { key: 'audit', icon: 'list' },
+      { key: 'administrators', icon: 'key' },
+    ],
+  },
 ];
 
 interface ConsoleShellState {
-  collapsed: boolean;
   environment: ConsoleEnvironment;
   /** Administrator recovery steps of the past week, which every page shows. */
   recoveries: RecoveryNotice[];
-  toggleCollapsed: () => void;
-  openDrawer: () => void;
 }
 
-const ConsoleShellContext = createContext<ConsoleShellState>({ collapsed: false, environment: 'production', recoveries: [], toggleCollapsed: () => {}, openDrawer: () => {} });
+const ConsoleShellContext = createContext<ConsoleShellState>({ environment: 'production', recoveries: [] });
 
-/** The rail's folded state and the drawer, for the top bar each page renders (`ConsoleTopbar`). */
 export function useConsoleShell(): ConsoleShellState {
   return useContext(ConsoleShellContext);
-}
-
-/** The RE0 mark beside the name (prototype `wordmark()`, icon.svg). */
-export function ConsoleWordmark({ label }: { label: string }) {
-  return (
-    <Link className="wordmark" href="/" aria-label={label}>
-      <BrandMark />
-      <BrandName />
-    </Link>
-  );
 }
 
 function initials(name: string): string {
@@ -71,31 +82,110 @@ function initials(name: string): string {
   return letters.toUpperCase();
 }
 
+/** The mark and name, back to the site (the mockup's brand at console size). */
+export function ConsoleBrand() {
+  const { t } = useI18n();
+  return (
+    <Link className="cn-brand" href="/" aria-label={t.common.brand}>
+      <span className="cn-bub" aria-hidden="true">
+        0
+      </span>
+      re0
+    </Link>
+  );
+}
+
+/** The language: a round button with the current one, the others in a menu (the console's own size of the site's). */
+export function ConsoleLanguage() {
+  const { t, locale } = useI18n();
+  const { items, busy } = useLanguageChoices(false);
+  return (
+    <Menu
+      label={fill(t.common.language.current, { name: LOCALE_NAMES[locale] })}
+      menuLabel={t.common.language.label}
+      triggerClassName="cn-lang"
+      busy={busy}
+      trigger={
+        <>
+          <CI name="globe" />
+          <span className="cn-lang-full" lang={HTML_LANG[locale]}>
+            {LOCALE_NAMES[locale]}
+          </span>
+          <span className="cn-lang-short" lang={HTML_LANG[locale]}>
+            {locale === 'zh' ? '中' : 'EN'}
+          </span>
+          <CI name="chevd" className="cn-caret" />
+        </>
+      }
+    >
+      {items.map((item) => {
+        const shared = { role: 'menuitemradio', 'aria-checked': item.checked, className: 'ui-menu-item', lang: item.lang } as const;
+        const content = (
+          <>
+            <span>{item.label}</span>
+            {item.checked && <CI name="check" />}
+          </>
+        );
+        return item.href ? (
+          <a key={item.label} {...shared} href={item.href} hrefLang={item.hrefLang} data-locale-switch="" onClick={(event) => item.onSelect(event)}>
+            {content}
+          </a>
+        ) : (
+          <button key={item.label} type="button" {...shared} onClick={() => item.onSelect()}>
+            {content}
+          </button>
+        );
+      })}
+    </Menu>
+  );
+}
+
+/** The signed-in administrator's initials; the menu under them says who, the session's idle limit, and signs out. */
+function ConsoleMe({ name, email }: { name: string; email: string }) {
+  const { t } = useI18n();
+  const c = t.console;
+  return (
+    <Menu label={fill(c.nav.me, { name })} triggerClassName="cn-me" trigger={initials(name)}>
+      <div className="cn-who">
+        <b>{name}</b>
+        <small>{email}</small>
+        <small>{fill(c.nav.session, { minutes: ADMIN_SESSION_IDLE_MS / 60_000 })}</small>
+      </div>
+      <Link href="/" role="menuitem" className="ui-menu-item">
+        <CI name="arrowLeft" />
+        <span>{c.nav.backToSite}</span>
+      </Link>
+      <form action="/api/admin/auth/logout" method="post" className="cn-menu-form">
+        <button type="submit" role="menuitem" className="ui-menu-item">
+          <CI name="logout" />
+          <span>{c.nav.signOut}</span>
+        </button>
+      </form>
+    </Menu>
+  );
+}
+
 /**
- * The console frame (prototype suite.js `adminShell`, suite.css
- * `.console-*`, navigation.css): the sidebar with the console's pages in the
- * prototype's groups, the environment, the way back to the site and the
- * signed-in administrator with sign-out; on phones it opens as a drawer from
- * the top bar's menu button. On desktop it folds to an icon rail; the folded
- * state shares the workspace's `re0_sidebar` cookie (the prototype keeps one
- * `sidebarCollapsed` for both). Each page renders its fixed top bar and its
- * content through `ConsolePage`, inside `.console-main`.
+ * The console frame (the mockup's 管理后台): the top bar with the mark, the
+ * console's label, the environment, the language and the administrator; the
+ * pages by group on the left, and on a phone in a menu above the page. Each
+ * page renders its content and the foot line through `ConsolePage`.
  */
 export function ConsoleShell({
   name,
   email,
   environment,
   pendingVerifications,
+  pendingKyc = 0,
   openPayouts = 0,
   recoveries = [],
-  initialCollapsed = false,
   children,
 }: {
   name: string;
   email: string;
   environment: ConsoleEnvironment;
-  initialCollapsed?: boolean;
   pendingVerifications: number;
+  pendingKyc?: number;
   openPayouts?: number;
   recoveries?: RecoveryNotice[];
   children: ReactNode;
@@ -103,87 +193,72 @@ export function ConsoleShell({
   const { t, locale } = useI18n();
   const c = t.console;
   const pathname = usePathname();
-  const [drawer, setDrawer] = useState(false);
-  const [collapsed, setCollapsed] = useState(initialCollapsed);
-  useEffect(() => setDrawer(false), [pathname]);
+  const phoneMenu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
-    if (!drawer) return;
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setDrawer(false);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [drawer]);
-  const toggleCollapsed = () => {
-    setCollapsed((value) => {
-      document.cookie = `re0_sidebar=${value ? 'open' : 'collapsed'}; path=/; max-age=31536000; samesite=lax`;
-      return !value;
-    });
-  };
-  const badge = (key: NavKey) => (key === 'verifications' ? pendingVerifications : key === 'payouts' ? openPayouts : null);
+    if (phoneMenu.current) phoneMenu.current.open = false;
+  }, [pathname]);
+  const counts: Partial<Record<NavKey, number>> = { verifications: pendingVerifications, kyc: pendingKyc, payouts: openPayouts };
+  const isCurrent = (key: NavKey) => pathname === `/admin/${key}` || pathname.startsWith(`/admin/${key}/`);
+  const current = NAV.flatMap((group) => group.items).find((item) => !('soon' in item) && isCurrent(item.key as NavKey)) ?? NAV[0]!.items[0]!;
+
+  const links = NAV.map(({ group, items }) => (
+    <div key={group} role="group" aria-label={c.nav[group]} className="cn-navgroup">
+      <div className="cn-group" aria-hidden="true">
+        {c.nav[group]}
+      </div>
+      {items.map((item) => {
+        if ('soon' in item)
+          return (
+            <span key={item.key} className="cn-link" aria-disabled="true" title={c.nav.soon}>
+              <CI name={item.icon} />
+              {c.nav[item.key]}
+              {item.tag === 'new' && <span className="cn-new">{c.nav.new}</span>}
+            </span>
+          );
+        const count = counts[item.key];
+        const on = isCurrent(item.key);
+        return (
+          <Link key={item.key} href={`/admin/${item.key}`} className="cn-link" aria-current={on ? 'page' : undefined}>
+            <CI name={item.icon} />
+            {c.nav[item.key]}
+            {count ? <span className="cn-cnt">{formatNumber(count, locale)}</span> : null}
+          </Link>
+        );
+      })}
+    </div>
+  ));
 
   return (
-    <ConsoleShellContext.Provider value={{ collapsed, environment, recoveries, toggleCollapsed, openDrawer: () => setDrawer(true) }}>
-      <div className="console-app">
-        <aside className={`console-sidebar ${collapsed ? 'is-collapsed' : ''} ${drawer ? 'mobile-open' : ''}`} id="sidebar">
-          <div className="console-brand">
-            <ConsoleWordmark label={t.common.brand} />
-            <span>CONSOLE</span>
-          </div>
-          <button type="button" className="icon-btn sidebar-close" aria-label={c.nav.close} title={c.nav.close} onClick={() => setDrawer(false)}>
-            <CI name="close" />
-          </button>
-          <div className="console-workspace">
-            <span>
-              <CI name="shield" />
-            </span>
-            <div>
-              <strong>{c.nav.workspace}</strong>
-              <small>{c.nav.environment[environment]}</small>
-            </div>
-          </div>
-          <p className="nav-label">{c.nav.platform}</p>
-          <nav aria-label={c.nav.label}>
-            {NAV.map((item) => {
-              const href = `/admin/${item.key}`;
-              const active = pathname === href || pathname.startsWith(`${href}/`);
-              const count = badge(item.key);
-              return (
-                <Fragment key={item.key}>
-                  {item.key === 'model-calls' && <p className="nav-label">{c.nav.usageCosts}</p>}
-                  {item.key === 'kyc' && <p className="nav-label">{c.nav.trust}</p>}
-                  {item.key === 'rees' && <p className="nav-label">{c.nav.governance}</p>}
-                  <Link href={href} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined}>
-                    <CI name={item.icon} />
-                    <span>{c.nav[item.key]}</span>
-                    {count !== null && <small>{formatNumber(count, locale)}</small>}
-                  </Link>
-                </Fragment>
-              );
-            })}
+    <ConsoleShellContext.Provider value={{ environment, recoveries }}>
+      <div className={`${UI_ROOT} ui-dense cn-app`}>
+        <header className="cn-top">
+          <ConsoleBrand />
+          <span className="cn-lbl">{c.nav.admin}</span>
+          <span className="cn-env">
+            <Badge tone={environment === 'production' ? 'ok' : 'warn'}>{c.nav.environmentBadge[environment]}</Badge>
+          </span>
+          <span className="cn-sp" />
+          <ConsoleLanguage />
+          <ConsoleMe name={name} email={email} />
+        </header>
+        <div className="cn-body">
+          <nav className="cn-nav" aria-label={c.nav.label}>
+            {links}
           </nav>
-          <div className="console-sidebar-bottom">
-            <div className="console-status">
-              <i className="dot" />
-              {fill(c.nav.session, { minutes: ADMIN_SESSION_IDLE_MS / 60_000 })}
-            </div>
-            <Link href="/" className="console-back">
-              <CI name="external" />
-              {c.nav.backToSite}
-            </Link>
-            <div className="console-user">
-              <span className="avatar">{initials(name)}</span>
-              <div>
-                <strong>{name}</strong>
-                <small>{email}</small>
-              </div>
-              <form action="/api/admin/auth/logout" method="post" style={{ display: 'contents' }}>
-                <button type="submit" className="icon-btn" aria-label={c.nav.signOut} title={c.nav.signOut}>
-                  <CI name="logout" />
-                </button>
-              </form>
-            </div>
-          </div>
-        </aside>
-        <RouteMotion className={`console-main ${collapsed ? 'sidebar-collapsed' : ''}`}>{children}</RouteMotion>
+          <RouteMotion className="cn-col">
+            <details className="cn-pm" ref={phoneMenu}>
+              <summary>
+                <CI name={current.icon} />
+                {c.nav[current.key]}
+                <span className="cn-sp" />
+                {c.nav.menu}
+                <CI name="chevd" className="cn-caret" />
+              </summary>
+              <nav aria-label={c.nav.label}>{links}</nav>
+            </details>
+            {children}
+          </RouteMotion>
+        </div>
       </div>
     </ConsoleShellContext.Provider>
   );

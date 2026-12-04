@@ -29,6 +29,12 @@ export function formatDate(value: Date | string, locale: 'zh' | 'en'): string {
   return new Intl.DateTimeFormat(locale === 'zh' ? 'zh-CN' : 'en-US', { timeZone: 'Asia/Kuching', year: 'numeric', month: 'long', day: 'numeric' }).format(date);
 }
 
+/** A calendar day in UTC+8 as 2026-12-02, the same in every language (the console's tables). */
+export function formatDay(value: Date | string): string {
+  const date = typeof value === 'string' ? new Date(value) : value;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuching', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+}
+
 /** US dollars from cents, always two decimals. */
 export function formatUsd(minor: number, locale: 'zh' | 'en'): string {
   return new Intl.NumberFormat(locale === 'zh' ? 'zh-CN' : 'en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 }).format(minor / 100);

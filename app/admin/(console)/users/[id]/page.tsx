@@ -193,7 +193,7 @@ export default async function UserDetailPage({ params, searchParams }: Props) {
                 <ReasonAction
                   endpoint={`/api/admin/kyc/${row.id}/reset`}
                   label={kd.reset}
-                  className="btn ghost sm"
+                  look="text"
                   title={kd.resetTitle}
                   subtitle={user.name}
                   body={submissionsOpen ? kd.resetBody : `${kd.resetBody} ${kd.resetClosed}`}

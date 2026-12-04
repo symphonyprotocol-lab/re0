@@ -140,7 +140,7 @@ export default async function KycReviewPage({ params, searchParams }: Props) {
                   <ReasonAction
                     endpoint={`/api/admin/kyc/${record.id}/reset`}
                     label={d.reset}
-                    className="btn secondary sm mt16"
+                    look="secondary"
                     title={d.resetTitle}
                     subtitle={user.name}
                     body={submissionsOpen ? d.resetBody : `${d.resetBody} ${d.resetClosed}`}
