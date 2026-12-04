@@ -25,19 +25,24 @@
 import { spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { connect, createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import type { Writable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 
 const POSTGRES = 're0-dev-pg';
-const WSPROXY = 're0-dev-wsproxy';
-const PROXY_ADDRESS = '127.0.0.1:5433/v2';
+const STORAGE = 're0-dev-storage';
+/** The Neon driver's tests reach Postgres through this, started on 127.0.0.1 for each run, on a free port. */
+const PROXY = 'tests/fixtures/wsproxy.mjs';
+/** Where the S3 tests are: the run needs re0-dev-storage, its bucket re0-test and that bucket's account (scripts/dev-storage.sh). */
+const S3_TESTS = 'tests/integration/storage-s3.test.ts';
 const ROLE = 're0_test';
 const MIGRATIONS = 'db/migrations';
 const VITEST = 'node_modules/.bin/vitest';
-/** The repo's config, reading no `.env` files. */
-const CONFIG = 'scripts/test-database.vitest.mts';
+/** The configs for each driver; neither reads `.env` files. `pg` is production's, and the default. */
+const CONFIGS = { pg: 'vitest.pg.config.mts', neon: 'scripts/test-database.vitest.mts' } as const;
+export type Driver = keyof typeof CONFIGS;
 /** pg_advisory_lock's two numbers, in the `postgres` database. Another script that runs the tests on this server has to take the same lock. */
 export const LOCK = [7230, 1] as const;
 const BUSY = 75;
@@ -58,6 +63,19 @@ const say = (message: string) => console.error(`test-integration: ${message}`);
 
 /* --------------------------------------------------------------- decisions */
 
+/** RE0_TEST_DRIVER, as re0-dev-db.sh takes it: pg unless it says neon. */
+export function driverOf(env: NodeJS.ProcessEnv): Driver {
+  const value = env.RE0_TEST_DRIVER;
+  if (value === undefined || value === '' || value === 'pg') return 'pg';
+  if (value === 'neon') return 'neon';
+  throw new Refusal('RE0_TEST_DRIVER must be pg or neon.');
+}
+
+export interface S3Settings {
+  accessKeyId: string;
+  secretAccessKey: string;
+}
+
 export function oldVariables(env: NodeJS.ProcessEnv): string[] {
   return ['PG_CONTAINER', 'PG_PORT', 'WS_PORT'].filter((name) => env[name] !== undefined);
 }
@@ -67,25 +85,27 @@ export function oldVariables(env: NodeJS.ProcessEnv): string[] {
  * empty HOME, where no command-line tool's sign-in can be found. NODE_OPTIONS
  * is for the person running the tests (Node takes no --env-file there).
  */
-export function testEnvironment(env: NodeJS.ProcessEnv, home: string, database: string): Record<string, string> {
+export function testEnvironment(env: NodeJS.ProcessEnv, home: string, database: string, proxyPort: number, s3: S3Settings | null): Record<string, string> {
   const kept = ['PATH', 'TMPDIR', 'TERM', 'LANG', 'LC_ALL', 'TZ', 'CI', 'NO_COLOR', 'FORCE_COLOR', 'NODE_OPTIONS'];
   return {
     ...Object.fromEntries(kept.flatMap((name) => (env[name] === undefined ? [] : [[name, env[name]]]))),
     HOME: home,
     npm_config_offline: 'true',
     TEST_DATABASE_URL: urlOf(database),
-    TEST_WS_PROXY: PROXY_ADDRESS,
+    TEST_WS_PROXY: `127.0.0.1:${proxyPort}/v2`,
+    /* Only the tests' bucket, with the account that reaches nothing else. */
+    ...(s3 ? { TEST_S3_ENDPOINT: 'http://127.0.0.1:9000', TEST_S3_BUCKET: 're0-test', TEST_S3_ACCESS_KEY_ID: s3.accessKeyId, TEST_S3_SECRET_ACCESS_KEY: s3.secretAccessKey } : {}),
   };
 }
 
 /** The caller's arguments, as they are. Their own `--config` is used instead of ours: vitest takes one. It should extend ours (see the README). */
-export function vitestArguments(args: readonly string[]): string[] {
+export function vitestArguments(args: readonly string[], driver: Driver): string[] {
   const theirs = args.some((arg) => /^(-c|--config)(=|$)/.test(arg));
-  return ['run', ...(theirs ? [] : ['--config', CONFIG]), ...args];
+  return ['run', ...(theirs ? [] : ['--config', CONFIGS[driver]]), ...args];
 }
 
-/** own-database.ts, the migration tests and database-cutover.test.ts. */
-const TEST_MADE = /^(own_[0-9a-f]{8}|m\d{4}_[0-9a-f]{8}|(cutover|fresh)_[a-z]+_[a-z]+)$/;
+/** own-database.ts, the migration tests, database-cutover.test.ts, app-grants.test.ts and database-drivers.test.ts. */
+const TEST_MADE = /^(own_[0-9a-f]{8}|m\d{4}_[0-9a-f]{8}|(cutover|fresh|grants)_[a-z]+_[a-z]+|drivers_[a-z]+_[a-z]+_(pg|neon)_\d+)$/;
 const RUN_NAME = /^test_run_[0-9a-f]{8}$/;
 
 export interface OwnedDatabase {
@@ -224,12 +244,13 @@ function urlOf(database: string): string {
   return `postgres://${ROLE}:${ROLE}@127.0.0.1:5432/${database}`;
 }
 
-/** Running, and publishing the one port the tests use, to this computer only. */
-async function assertContainers(): Promise<void> {
-  for (const [name, port] of [[POSTGRES, '5432'], [WSPROXY, '5433']] as const) {
-    const { code, stdout } = await docker('early', 'inspect', ['--type', 'container', '-f', '{{.State.Running}} {{json .NetworkSettings.Ports}}', name]);
-    const [, running, ports] = /^(\S+) (.*)$/.exec(stdout.trim()) ?? [];
-    if (code !== 0 || running !== 'true') throw new Refusal(`${name} is not running. Start the local database with \`npm run db:up\`, then try again.`);
+/** Running, and publishing the one port the tests use, to this computer only. The store only for a run with the S3 tests, and healthy. */
+async function assertContainers(s3: boolean): Promise<void> {
+  for (const [name, port] of [[POSTGRES, '5432'], ...(s3 ? [[STORAGE, '9000']] : [])] as const) {
+    const { code, stdout } = await docker('early', 'inspect', ['--type', 'container', '-f', '{{.State.Running}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} {{json .NetworkSettings.Ports}}', name]);
+    const [, running, health, ports] = /^(\S+) (\S+) (.*)$/.exec(stdout.trim()) ?? [];
+    if (code !== 0 || running !== 'true') throw new Refusal(`${name} is not running. Start the local servers with \`npm run db:up\`, then try again.`);
+    if (name === STORAGE && health !== 'healthy') throw new Refusal(`${name} is not healthy yet. Wait for it, or run \`npm run db:up\` again.`);
     if (!publishesOnly(ports!, port)) throw new Refusal(`${name} does not publish exactly 127.0.0.1:${port}, as docker-compose.yml has it, so nothing was done.`);
   }
 }
@@ -246,35 +267,103 @@ export function publishesOnly(ports: string, port: string): boolean {
   return published.length === 1 && published[0] === `127.0.0.1:${port}->${port}/tcp`;
 }
 
-/**
- * Connects as the tests will, through the proxy and with the role's
- * password, and checks that the server there is the one `docker exec`
- * reaches. It needs the role, so it cannot come before that is made; it
- * comes before everything else that changes anything. What it connects to
- * is the `postgres` database, which holds no data.
- */
-async function assertSameServer(): Promise<void> {
-  const started = 'select extract(epoch from pg_postmaster_start_time())::text as at';
-  const [[here] = []] = await asRole('early', started);
-  const { Client, neonConfig } = await import('@neondatabase/serverless');
-  Object.assign(neonConfig, { wsProxy: () => PROXY_ADDRESS, useSecureWebSocket: false, pipelineTLS: false, pipelineConnect: false });
-  const client = new Client({ connectionString: urlOf('postgres') });
+const STARTED = 'select extract(epoch from pg_postmaster_start_time())::text as at';
+
+/** The server's start time, asked as the tests ask it: over TCP with `pg`, or through `proxy` with Neon's driver. */
+async function startedThere(database: string, proxy: string | null): Promise<string | undefined> {
+  let client: { connect(): Promise<unknown>; query(sql: string): Promise<{ rows: { at?: string }[] }>; end(): Promise<unknown>; on(event: 'error', listener: () => void): unknown };
+  if (proxy) {
+    const { Client, neonConfig } = await import('@neondatabase/serverless');
+    Object.assign(neonConfig, { wsProxy: () => proxy, useSecureWebSocket: false, pipelineTLS: false, pipelineConnect: false });
+    client = new Client({ connectionString: urlOf(database) });
+  } else {
+    const { default: pg } = await import('pg');
+    client = new pg.Client({ connectionString: urlOf(database) });
+  }
   client.on('error', () => undefined);
   const close = () => void client.end().catch(() => undefined);
-  let there: string | undefined;
   try {
     const asked = async () => {
       await client.connect();
-      return (await client.query<{ at: string }>(started)).rows[0]?.at;
+      return (await client.query(STARTED)).rows[0]?.at;
     };
-    there = await bounded(WSPROXY, true, asked(), close);
+    return await bounded(proxy ? 'the proxy' : POSTGRES, true, asked(), close);
   } catch (error) {
     if (error instanceof Refusal) throw error;
-    throw new Refusal(`${ROLE} cannot connect through ${WSPROXY}: ${error instanceof Error ? error.message : 'unknown'}. The role's password may have been changed.`);
+    throw new Refusal(`${ROLE} cannot connect ${proxy ? 'through the proxy' : 'to 127.0.0.1:5432'}: ${error instanceof Error ? error.message : 'unknown'}. The role's password may have been changed.`);
   } finally {
     close();
   }
-  if (!here || here !== there) throw new Refusal(`${WSPROXY} leads to another server than ${POSTGRES}, so nothing more was done.`);
+}
+
+/**
+ * Connects as the tests will, over TCP with the role's password, and checks
+ * that the server there is the one `docker exec` reaches. It needs the role,
+ * so it cannot come before that is made; it comes before everything else
+ * that changes anything. What it connects to is the `postgres` database,
+ * which holds no data. The proxy is checked the same way once it runs.
+ */
+async function assertSameServer(database: string, proxy: string | null): Promise<void> {
+  const [[here] = []] = await asRole('early', STARTED);
+  const there = await startedThere(database, proxy);
+  if (!here || here !== there) throw new Refusal(`${proxy ? 'the proxy' : '127.0.0.1:5432'} leads to another server than ${POSTGRES}, so nothing more was done.`);
+}
+
+/** The tests' account for the store, from the files scripts/dev-storage.sh makes. Never printed. */
+function s3Settings(env: NodeJS.ProcessEnv): S3Settings {
+  const dir = env.RE0_DEV_STORAGE_SECRETS_DIR || join(env.HOME ?? '', '.config/re0-dev/storage');
+  const read = (name: string) => {
+    try {
+      return readFileSync(join(dir, name), 'utf8').replace(/\r?\n$/, '');
+    } catch {
+      return '';
+    }
+  };
+  const settings = { accessKeyId: read('TEST_ACCESS_KEY'), secretAccessKey: read('TEST_SECRET_KEY') };
+  if (!settings.accessKeyId || !settings.secretAccessKey) throw new Refusal(`no account for the S3 tests: run \`scripts/dev-storage.sh secrets\` and \`npm run db:up\`, or set RE0_DEV_STORAGE_SECRETS_DIR.`);
+  return settings;
+}
+
+/** A free port on 127.0.0.1, for the proxy. */
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address() as AddressInfo;
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+let proxyProcess: ChildProcess | null = null;
+
+/** The Neon driver's proxy, on 127.0.0.1 only, for this run only. Its own process group, stopped with the run. */
+async function startProxy(port: number): Promise<void> {
+  const child: ChildProcess = spawn(process.execPath, [PROXY], { detached: true, stdio: ['ignore', 'ignore', 'pipe'], env: { PATH: process.env.PATH ?? '', WSPROXY_PORT: String(port), WSPROXY_TARGET: '127.0.0.1:5432' } as unknown as NodeJS.ProcessEnv });
+  proxyProcess = child;
+  let errors = '';
+  child.stderr?.on('data', (chunk) => (errors += chunk));
+  const listening = async () => {
+    for (;;) {
+      if (child.exitCode !== null) throw new Refusal(`the proxy did not start: ${errors.trim().split('\n').at(-1) ?? 'no reason given'}`);
+      const open = await new Promise<boolean>((resolve) => {
+        const socket = connect({ host: '127.0.0.1', port }, () => {
+          socket.destroy();
+          resolve(true);
+        });
+        socket.on('error', () => resolve(false));
+      });
+      if (open) return;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  };
+  await bounded('the proxy', true, listening(), () => stopProxy());
+}
+
+function stopProxy(): void {
+  if (proxyProcess) signalGroup(proxyProcess, 'SIGKILL');
+  proxyProcess = null;
 }
 
 /* -------------------------------------------------- setting the server up */
@@ -493,12 +582,12 @@ function stopTests(signal: NodeJS.Signals): void {
   killer ??= setTimeout(() => signalGroup(child, 'SIGKILL'), STOP_GRACE_MS);
 }
 
-function runTests(args: string[], lock: Lock, home: string, database: string): Promise<number> {
+function runTests(args: string[], lock: Lock, home: string, database: string, driver: Driver, proxyPort: number, s3: S3Settings | null): Promise<number> {
   return new Promise<number>((resolve, reject) => {
-    const child = spawn(VITEST, vitestArguments(args), {
+    const child = spawn(VITEST, vitestArguments(args, driver), {
       detached: true,
       stdio: ['ignore', 'inherit', 'inherit', lock.connection],
-      env: testEnvironment(process.env, home, database) as NodeJS.ProcessEnv,
+      env: testEnvironment(process.env, home, database, proxyPort, s3) as NodeJS.ProcessEnv,
     });
     vitest = child;
     child.on('error', reject);
@@ -603,10 +692,12 @@ async function main(args: string[]): Promise<number> {
   /* A closed terminal must not stop the clean-up. */
   for (const stream of [process.stdout, process.stderr]) stream.on('error', () => undefined);
 
+  const driver = driverOf(process.env);
+  const s3 = existsSync(S3_TESTS) ? s3Settings(process.env) : null;
   endpoint = await localEndpoint();
-  await assertContainers();
+  await assertContainers(s3 !== null);
   await createRoleIfMissing();
-  await assertSameServer();
+  await assertSameServer('postgres', null);
   const lock = await takeLock();
   /* Without the lock another run may start, and take what this one makes for its own. */
   lock.onLost(() => {
@@ -629,13 +720,19 @@ async function main(args: string[]): Promise<number> {
       await asRole('change', `create database "${run}" template template0`);
       await migrate(run);
       stopping();
-      status = await runTests(args, lock, home, run);
+      const proxyPort = await freePort();
+      await startProxy(proxyPort);
+      await assertSameServer(run, `127.0.0.1:${proxyPort}/v2`);
+      stopping();
+      say(`driver ${driver}${args.some((arg) => /^(-c|--config)(=|$)/.test(arg)) ? ' (your --config)' : ''}, S3 tests ${s3 ? 'on re0-dev-storage, bucket re0-test' : 'not in this checkout'}`);
+      status = await runTests(args, lock, home, run, driver, proxyPort, s3);
     } catch (error) {
       say(error instanceof Error ? error.message : 'unknown error');
       status = error instanceof Refusal ? error.status : 1;
     }
     if (lost) status = 1;
     cleaning = true;
+    stopProxy();
     let clean = await cleanUp(lock, before, run);
     try {
       rmSync(home, { recursive: true, force: true });

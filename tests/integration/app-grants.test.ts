@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import pg from 'pg';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
+import { dropDatabase } from '../fixtures/drop-database';
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
 const { db } = await import('@/lib/infra/db');
@@ -59,7 +60,7 @@ async function databaseWithToast(): Promise<pg.Client> {
 
 afterAll(async () => {
   for (const client of clients) await client.end().catch(() => undefined);
-  for (const name of created) await db().execute(sql.raw(`drop database if exists ${name} with (force)`));
+  for (const name of created) await dropDatabase((statement) => db().execute(sql.raw(statement)), name);
   for (const role of roles) await db().execute(sql.raw(`drop role if exists ${role}`));
 });
 

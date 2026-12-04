@@ -11,14 +11,19 @@
 
 /** `test_run_` is scripts/test-database.mts's; the other words are for people's own runs on the same server. */
 const LOCAL = /^postgres:\/\/re0_test:re0_test@127\.0\.0\.1:5432\/test_(run|discover|rees|account|public|migration|coordinator)_[0-9a-f]{8}$/;
-const LOCAL_PROXY = '127.0.0.1:5433/v2';
+/** The proxy a local run starts on this computer for its Neon tests, on a free port, for that run only. */
+const LOCAL_PROXY = /^127\.0\.0\.1:([1-9]\d{3,4})\/v2$/;
+const localProxy = (proxy: string | undefined) => {
+  const port = Number(LOCAL_PROXY.exec(proxy ?? '')?.[1] ?? 0);
+  return port >= 1024 && port <= 65535 && port !== 5432;
+};
 
 /** As in .github/workflows/test.yml. */
 const CI = 'postgres://postgres:pw@127.0.0.1:5439/re0';
 const CI_PROXY = '127.0.0.1:5440/v2';
 
 export function isTestAddress(address: string, proxy: string | undefined, githubActions: string | undefined): boolean {
-  return (LOCAL.test(address) && proxy === LOCAL_PROXY) || (githubActions === 'true' && address === CI && proxy === CI_PROXY);
+  return (LOCAL.test(address) && localProxy(proxy)) || (githubActions === 'true' && address === CI && proxy === CI_PROXY);
 }
 
 export function checkTestAddress(): void {

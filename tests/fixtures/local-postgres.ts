@@ -1,13 +1,9 @@
 /**
- * Vitest loads this before every test file (vitest.config.mts).
+ * Vitest loads this before every test file (vitest.config.mts, and so
+ * vitest.pg.config.mts): first.ts, before anything else.
  *
- * The integration tests exercise the same driver production uses
- * (`drizzle-orm/neon-serverless`), and that driver speaks the Postgres wire
- * protocol over a WebSocket rather than over TCP. A plain Postgres has no
- * proxy on the other end, so first.ts tells the driver where the test
- * server's is listening: `TEST_WS_PROXY`. It changes nothing about the
- * queries -- same driver, same SQL, same transactions.
- *
- * To run the tests with a database: ./scripts/test-integration.sh.
+ * The database tests also set the Neon driver's proxy, to TEST_WS_PROXY
+ * (first-database.ts, through setup.ts). The `pg` driver needs none. To run
+ * the tests with a database: ./scripts/test-integration.sh.
  */
 import './first';

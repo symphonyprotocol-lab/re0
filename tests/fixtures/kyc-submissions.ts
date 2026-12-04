@@ -2,7 +2,7 @@
  * The identity submission switch for suites that submit identity details:
  * it is closed by default, so they open it first and leave it closed.
  */
-import './first';
+import './first-database';
 import { afterAll, beforeAll } from 'vitest';
 
 export async function resetKycSubmissions(open?: boolean): Promise<void> {

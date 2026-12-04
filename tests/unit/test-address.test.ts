@@ -32,7 +32,6 @@ describe('the addresses the tests accept', () => {
     for (const other of [undefined, '', 'false', '1', 'TRUE', 'true ']) expect(isTestAddress(set('TEST_DATABASE_URL'), set('TEST_WS_PROXY'), other)).toBe(false);
     /* Nor one's address with the other's proxy. */
     expect(isTestAddress(set('TEST_DATABASE_URL'), PROXY, 'true')).toBe(false);
-    expect(isTestAddress(run('test_run_0a1b2c3d'), set('TEST_WS_PROXY'), 'true')).toBe(false);
   });
 
   const good = run('test_run_0a1b2c3d');
@@ -63,7 +62,14 @@ describe('the addresses the tests accept', () => {
     ['a space before it', ` ${good}`, PROXY],
     ['no proxy', good, undefined],
     ['an empty proxy', good, ''],
-    ['another proxy', good, '127.0.0.1:5440/v2'],
+    ['a proxy on another host', good, '127.0.0.2:47811/v2'],
+    ['a proxy by name', good, 'localhost:47811/v2'],
+    ['a proxy on Postgres\'s own port', good, '127.0.0.1:5432/v2'],
+    ['a proxy on a low port', good, '127.0.0.1:80/v2'],
+    ['a proxy on no port', good, '127.0.0.1/v2'],
+    ['a proxy on a port too large', good, '127.0.0.1:65536/v2'],
+    ['a proxy on a padded port', good, '127.0.0.1:047811/v2'],
+    ['a proxy on another path', good, '127.0.0.1:47811/v3'],
     ['a proxy with more', good, `${PROXY}?x`],
     ['CI\'s address without its proxy', 'postgres://postgres:pw@127.0.0.1:5439/re0', undefined],
     ['CI\'s on the local port', 'postgres://postgres:pw@127.0.0.1:5432/re0', '127.0.0.1:5440/v2'],
@@ -166,10 +172,12 @@ function mentions(path: string, text: string): boolean {
 describe('the files the tests start with', () => {
   const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 
-  it('import first.ts before anything else, which imports none of the app', () => {
-    for (const path of ['tests/fixtures/local-postgres.ts', 'tests/fixtures/own-database.ts', 'tests/fixtures/kyc-submissions.ts']) expect([path, imports(path, read(path))[0]]).toEqual([path, './first']);
-    expect(imports('setup.ts', read('tests/integration/setup.ts'))[0]).toBe('../fixtures/first');
-    expect(imports('first.ts', read('tests/fixtures/first.ts'))).toEqual(['@neondatabase/serverless', './test-address']);
+  it('import first.ts, through first-database.ts for the database tests, before anything else, and neither imports the app', () => {
+    expect(imports('local-postgres.ts', read('tests/fixtures/local-postgres.ts'))).toEqual(['./first']);
+    for (const path of ['tests/fixtures/own-database.ts', 'tests/fixtures/kyc-submissions.ts']) expect([path, imports(path, read(path))[0]]).toEqual([path, './first-database']);
+    expect(imports('setup.ts', read('tests/integration/setup.ts'))[0]).toBe('../fixtures/first-database');
+    expect(imports('first-database.ts', read('tests/fixtures/first-database.ts'))).toEqual(['./first', '@neondatabase/serverless']);
+    expect(imports('first.ts', read('tests/fixtures/first.ts'))).toEqual(['./test-address']);
     expect(imports('test-address.ts', read('tests/fixtures/test-address.ts'))).toEqual([]);
     expect(read('vitest.config.mts')).toContain("setupFiles: ['./tests/fixtures/local-postgres.ts']");
   });
@@ -358,7 +366,6 @@ it('got this far', () => undefined);
     own: ['fixtures/own-database.ts'],
     'own-then-setup': ['fixtures/own-database.ts', 'integration/setup.ts'],
     kyc: ['fixtures/kyc-submissions.ts'],
-    'setup-file': ['fixtures/local-postgres.ts'],
   };
   const inherited = () => ({ DATABASE_WS_PROXY: `127.0.0.1:${port}/v2`, DATABASE_URL: `postgres://made-up:secret@127.0.0.1:${port}/inherited`, DATABASE_URL_UNPOOLED: `postgres://made-up:secret@127.0.0.1:${port}/inherited` });
 
@@ -373,6 +380,27 @@ it('got this far', () => undefined);
     /* Hooks of setup.ts and own-database.ts ask too: the same address. Nothing else was tried. */
     expect([...new Set(result.log.filter((line) => !line.startsWith('done ')))]).toEqual([`socket ws://${PROXY}`]);
     expect(result.connections).toBe(0);
+  });
+
+  /* The setup file alone, as a unit test has it: the addresses are forgotten, and the driver is left for the test to set. */
+  it('leaves the driver\'s proxy to a unit test, which cannot reach the tests\' database', { timeout: 60_000 }, async () => {
+    const other = `127.0.0.1:${port}/v2`;
+    const unit = `import { it } from 'vitest';
+${needsStub('stub')}
+for (const name of ['DATABASE_URL', 'DATABASE_URL_UNPOOLED', 'DATABASE_WS_PROXY']) same(name, process.env[name], undefined);
+const { neonConfig } = await import('@neondatabase/serverless');
+neonConfig.wsProxy = () => ${JSON.stringify(other)};
+same('its own proxy', neonConfig.wsProxy('x'), ${JSON.stringify(other)});
+const { db } = await import('@/lib/infra/db');
+let message = '';
+try { db(); } catch (error) { message = (error as Error).message; }
+same('db()', message, 'DATABASE_URL is not set');
+same('connections', probe.seen.length, 0);
+probe.note('done unit');
+it('got this far', () => undefined);
+`;
+    const result = await vitest('stub', { ...inherited(), TEST_DATABASE_URL: run('test_run_0a1b2c3d'), TEST_WS_PROXY: PROXY }, { probes: { unit }, normal: true });
+    expect([result.code, result.log, result.connections], result.output).toEqual([0, ['done unit'], 0]);
   });
 
   it('uses CI\'s pair in GitHub Actions, and refuses it anywhere else', { timeout: 60_000 }, async () => {

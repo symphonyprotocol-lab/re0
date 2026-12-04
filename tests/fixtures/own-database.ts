@@ -18,7 +18,7 @@
  * after WAIT_MS cannot be stopped from here, so every later test fails
  * without starting, rather than run beside it.
  */
-import './first';
+import './first-database';
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

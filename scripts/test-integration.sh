@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
 #
-# Run the full test suite -- integration included -- on the local database
-# server, in a temporary database that is dropped afterwards:
+# Run the full test suite -- integration included -- on the local servers,
+# in a temporary database that is dropped afterwards:
 #
-#   npm run db:up                            # once; this script never starts it
-#   ./scripts/test-integration.sh            # full suite
+#   npm run db:up                            # once; this script never starts them
+#   ./scripts/test-integration.sh            # full suite, on the pg driver
 #   ./scripts/test-integration.sh tests/integration/posts.test.ts
+#   RE0_TEST_DRIVER=neon ./scripts/test-integration.sh   # on Neon's driver
+#
+# The Neon driver's tests reach Postgres through tests/fixtures/wsproxy.mjs,
+# which this starts on 127.0.0.1 for the run and stops after it. With
+# tests/integration/storage-s3.test.ts here, the run also uses
+# re0-dev-storage, with the tests' own bucket and account.
 #
 # Arguments go to `vitest run` as they are, and the exit status is vitest's.
 # Other ones: 2 refused before running, 75 another run is active, 1 a
@@ -16,9 +22,9 @@
 # time, from any checkout. How, and what it will drop, is in
 # scripts/test-database.mts.
 #
-# CI has a server of its own and runs the same steps on it
+# CI has servers of its own and runs the same steps on them
 # (.github/workflows/test.yml): the migrations in order, one statement at a
-# time, then vitest. Keep those in lockstep.
+# time, the proxy, then vitest on each driver. Keep those in lockstep.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

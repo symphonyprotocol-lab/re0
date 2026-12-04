@@ -2,7 +2,7 @@
  * Shared set-up for the integration files: the database under test, the
  * secrets, and model endpoints pointed at a local fake. Import it first.
  */
-import '../fixtures/first';
+import '../fixtures/first-database';
 import { beforeAll, vi } from 'vitest';
 
 export const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;

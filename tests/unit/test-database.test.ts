@@ -12,7 +12,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rm
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { dropDatabase } from '../fixtures/drop-database';
-import { countConnections, dockerEnvironment, endConnections, EXCESS_RIGHTS, leftBehind, needsTrustedLine, oldVariables, publishesOnly, stillOurs, testEnvironment, vitestArguments } from '../../scripts/test-database.mjs';
+import { countConnections, dockerEnvironment, driverOf, endConnections, EXCESS_RIGHTS, leftBehind, needsTrustedLine, oldVariables, publishesOnly, stillOurs, testEnvironment, vitestArguments } from '../../scripts/test-database.mjs';
 
 const ROOT = process.cwd();
 
@@ -22,7 +22,7 @@ describe('which databases a run drops', () => {
 
   it('drops its own and the ones the tests name, and only new ones', () => {
     const before = [entry(10, 'own_11111111'), entry(11, 'test_run_ffffffff')];
-    const made = [entry(20, run), entry(21, 'own_22222222'), entry(22, 'm0101_0a1b2c3d'), entry(23, 'cutover_abc_d'), entry(24, 'fresh_abc_e')];
+    const made = [entry(20, run), entry(21, 'own_22222222'), entry(22, 'm0101_0a1b2c3d'), entry(23, 'cutover_abc_d'), entry(24, 'fresh_abc_e'), entry(25, 'grants_abc_d'), entry(26, 'drivers_abc_d_pg_0'), entry(27, 'drivers_abc_d_neon_12')];
     expect(leftBehind(before, [...before, ...made], run)).toEqual({ drop: made, unknown: [] });
   });
 
@@ -114,17 +114,34 @@ describe('what the tests get', () => {
       { PATH: '/bin', TZ: 'UTC', NODE_OPTIONS: '--no-warnings', HOME: '/home/me', DATABASE_URL: 'x', POSTGRES_URL: 'x', PGHOST: 'x', AI_GATEWAY_API_KEY: 'x', BLOB_READ_WRITE_TOKEN: 'x', VERCEL_OIDC_TOKEN: 'x', SMOKE_REAL_MODEL: '1' } as unknown as NodeJS.ProcessEnv,
       '/tmp/empty',
       'test_run_0a1b2c3d',
+      47811,
+      null,
     );
     expect(env).toEqual({
       PATH: '/bin', TZ: 'UTC', NODE_OPTIONS: '--no-warnings', HOME: '/tmp/empty', npm_config_offline: 'true',
-      TEST_DATABASE_URL: 'postgres://re0_test:re0_test@127.0.0.1:5432/test_run_0a1b2c3d', TEST_WS_PROXY: '127.0.0.1:5433/v2',
+      TEST_DATABASE_URL: 'postgres://re0_test:re0_test@127.0.0.1:5432/test_run_0a1b2c3d', TEST_WS_PROXY: '127.0.0.1:47811/v2',
     });
   });
 
+  it('gives the S3 tests only their own bucket and account', () => {
+    const env = testEnvironment({ PATH: '/bin', S3_ENDPOINT: 'x', S3_ACCESS_KEY_ID: 'x', TEST_S3_BUCKET: 're0-files' } as unknown as NodeJS.ProcessEnv, '/tmp/empty', 'test_run_0a1b2c3d', 47811, { accessKeyId: 'made-up-id', secretAccessKey: 'made-up-secret' });
+    expect(Object.fromEntries(Object.entries(env).filter(([name]) => /S3/.test(name)))).toEqual({
+      TEST_S3_ENDPOINT: 'http://127.0.0.1:9000', TEST_S3_BUCKET: 're0-test', TEST_S3_ACCESS_KEY_ID: 'made-up-id', TEST_S3_SECRET_ACCESS_KEY: 'made-up-secret',
+    });
+  });
+
+  it('runs on pg unless RE0_TEST_DRIVER says neon', () => {
+    for (const value of [undefined, '', 'pg']) expect(driverOf({ RE0_TEST_DRIVER: value } as unknown as NodeJS.ProcessEnv)).toBe('pg');
+    expect(driverOf({ RE0_TEST_DRIVER: 'neon' } as unknown as NodeJS.ProcessEnv)).toBe('neon');
+    for (const value of ['postgres', 'Neon', ' pg']) expect(() => driverOf({ RE0_TEST_DRIVER: value } as unknown as NodeJS.ProcessEnv)).toThrow(/must be pg or neon/);
+  });
+
   it('reads no .env files, and passes every argument on as it is', () => {
-    expect(vitestArguments(['a.test.ts', '-t', 'some name'])).toEqual(['run', '--config', 'scripts/test-database.vitest.mts', 'a.test.ts', '-t', 'some name']);
-    for (const theirs of [['-c', 'x.mts'], ['--config', 'x.mts'], ['--config=x.mts']]) expect(vitestArguments(theirs)).toEqual(['run', ...theirs]);
-    expect(readFileSync(join(ROOT, 'scripts/test-database.vitest.mts'), 'utf8')).toContain('envDir: false');
+    expect(vitestArguments(['a.test.ts', '-t', 'some name'], 'pg')).toEqual(['run', '--config', 'vitest.pg.config.mts', 'a.test.ts', '-t', 'some name']);
+    expect(vitestArguments(['a.test.ts'], 'neon')).toEqual(['run', '--config', 'scripts/test-database.vitest.mts', 'a.test.ts']);
+    for (const theirs of [['-c', 'x.mts'], ['--config', 'x.mts'], ['--config=x.mts']]) for (const driver of ['pg', 'neon'] as const) expect(vitestArguments(theirs, driver)).toEqual(['run', ...theirs]);
+    for (const config of ['scripts/test-database.vitest.mts', 'vitest.pg.config.mts']) expect(readFileSync(join(ROOT, config), 'utf8')).toContain('envDir: false');
+    expect(readFileSync(join(ROOT, 'vitest.pg.config.mts'), 'utf8')).toContain("DB_DRIVER: 'pg'");
   });
 
   it('notices the old variables, even empty', () => {
@@ -147,12 +164,18 @@ describe('scripts/test-integration.sh', { timeout: 30_000 }, () => {
   let dir: string;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 're0-test-database-'));
-    for (const name of ['bin', 'scripts', 'db/migrations', 'node_modules/@neondatabase/serverless']) mkdirSync(join(dir, name), { recursive: true });
+    for (const name of ['bin', 'scripts', 'db/migrations', 'tests/fixtures', 'tests/integration', 'node_modules/@neondatabase/serverless', 'node_modules/pg']) mkdirSync(join(dir, name), { recursive: true });
     cpSync(join(ROOT, 'scripts/test-integration.sh'), join(dir, 'scripts/test-integration.sh'));
     cpSync(join(ROOT, 'scripts/test-database.mts'), join(dir, 'scripts/test-database.mts'));
     symlinkSync(join(ROOT, 'node_modules/tsx'), join(dir, 'node_modules/tsx'));
     mkdirSync(join(dir, 'node_modules/.bin'));
-    writeFileSync(join(dir, 'node_modules/.bin/vitest'), `#!${process.execPath}\nrequire('node:fs').writeFileSync(${JSON.stringify(join(dir, 'vitest-started'))}, '');\n`);
+    /* Notes that it started, with the names of its settings and S3's values (made up here), then ends. */
+    writeFileSync(join(dir, 'node_modules/.bin/vitest'), `#!${process.execPath}\nrequire('node:fs').writeFileSync(${JSON.stringify(join(dir, 'vitest-started'))}, JSON.stringify({ args: process.argv.slice(2), names: Object.keys(process.env).sort(), s3: Object.fromEntries(Object.entries(process.env).filter(([n]) => n.startsWith('TEST_S3_'))), proxy: process.env.TEST_WS_PROXY }));\n`);
+    /* The proxy: listens where it is told, notes when it starts, and is killed with the run. */
+    writeFileSync(join(dir, 'tests/fixtures/wsproxy.mjs'), `import fs from 'node:fs'; import net from 'node:net';
+fs.appendFileSync(${JSON.stringify(join(dir, 'proxy-log'))}, 'start ' + process.env.WSPROXY_PORT + ' ' + process.env.WSPROXY_TARGET + ' ' + process.pid + '\\n');
+net.createServer((socket) => socket.destroy()).listen(Number(process.env.WSPROXY_PORT), '127.0.0.1');
+`);
     chmodSync(join(dir, 'node_modules/.bin/vitest'), 0o755);
     /* All of PATH: no real docker can be found. */
     symlinkSync(process.execPath, join(dir, 'bin/node'));
@@ -167,12 +190,28 @@ const dir = ${JSON.stringify(dir)};
 const fake = JSON.parse(fs.readFileSync(dir + '/fake.json', 'utf8'));
 export const neonConfig = {};
 export class Client {
-  constructor(options) { fs.appendFileSync(dir + '/connected', options.connectionString + '\\n'); }
+  constructor(options) { fs.appendFileSync(dir + '/connected', 'neon ' + neonConfig.wsProxy() + ' ' + options.connectionString + '\\n'); }
   on() {}
-  async connect() { if (fake.unreachable) throw new Error('password authentication failed'); }
-  async query() { return { rows: [{ at: fake.otherServer ? '2' : '1' }] }; }
+  async connect() { if (fake.unreachable === 'neon') throw new Error('password authentication failed'); }
+  async query() { return { rows: [{ at: fake.otherServer === 'neon' ? '2' : '1' }] }; }
   async end() {}
 }
+`,
+    );
+    writeFileSync(join(dir, 'node_modules/pg/package.json'), '{ "main": "index.js" }');
+    writeFileSync(
+      join(dir, 'node_modules/pg/index.js'),
+      `const fs = require('node:fs');
+const dir = ${JSON.stringify(dir)};
+const fake = JSON.parse(fs.readFileSync(dir + '/fake.json', 'utf8'));
+class Client {
+  constructor(options) { fs.appendFileSync(dir + '/connected', 'pg ' + options.connectionString + '\\n'); }
+  on() {}
+  async connect() { if (fake.unreachable === 'pg') throw new Error('password authentication failed'); }
+  async query() { return { rows: [{ at: fake.otherServer === 'pg' ? '2' : '1' }] }; }
+  async end() {}
+}
+module.exports = { Client };
 `,
     );
     /* Answers by what it is asked; `fake.json` says how. A database it is told to drop is gone from the lists after. */
@@ -193,9 +232,9 @@ const hang = () => { fs.writeFileSync(dir + '/hanging', String(process.pid)); se
 if (args[0] === 'context') { note(''); end(fake.context ?? '${SOCKET}\\n', fake.contextFails ? 1 : 0); }
 else if (args[0] === 'inspect') {
   note('');
-  const port = args.at(-1) === 're0-dev-pg' ? '5432' : '5433';
+  const name = args.at(-1), port = name === 're0-dev-pg' ? '5432' : '9000';
   if (fake.hang === 'inspect') hang();
-  else end((fake.stopped === args.at(-1) ? 'false' : 'true') + ' ' + JSON.stringify(fake.ports?.[args.at(-1)] ?? { [port + '/tcp']: [{ HostIp: '127.0.0.1', HostPort: port }] }) + '\\n');
+  else end((fake.stopped === name ? 'false' : 'true') + ' ' + (name === 're0-dev-storage' ? (fake.storageHealth ?? 'healthy') : 'none') + ' ' + JSON.stringify(fake.ports?.[name] ?? { [port + '/tcp']: [{ HostIp: '127.0.0.1', HostPort: port }] }) + '\\n');
 }
 else if (args.includes('sh')) { note(''); end(fake.control ?? 'trusted = true\\n'); }
 else {
@@ -261,7 +300,7 @@ else {
   /** `interrupt`: sends SIGINT once the made-up docker says it is waiting; with `fake.pause`, the step then goes on. */
   async function start(fake: Record<string, unknown> = {}, env: Record<string, string> = {}, { interrupt = false, endpoint = SOCKET } = {}) {
     writeFileSync(join(dir, 'fake.json'), JSON.stringify(fake));
-    for (const name of ['calls.jsonl', 'connected', 'finished']) writeFileSync(join(dir, name), '');
+    for (const name of ['calls.jsonl', 'connected', 'finished', 'proxy-log']) writeFileSync(join(dir, name), '');
     for (const name of ['hanging', 'continue', 'vitest-started']) rmSync(join(dir, name), { force: true });
     const child = spawn(join(dir, 'bin/bash'), [join(dir, 'scripts/test-integration.sh')], {
       stdio: ['ignore', 'ignore', 'pipe'],
@@ -285,6 +324,14 @@ else {
     const status = await ended;
     const finished = readFileSync(join(dir, 'finished'), 'utf8').split('\n').filter(Boolean);
     const testsStarted = existsSync(join(dir, 'vitest-started'));
+    const tests = testsStarted ? (JSON.parse(readFileSync(join(dir, 'vitest-started'), 'utf8')) as { args: string[]; names: string[]; s3: Record<string, string>; proxy: string }) : null;
+    const proxies = readFileSync(join(dir, 'proxy-log'), 'utf8').split('\n').filter(Boolean).map((line) => line.split(' '));
+    /* Whatever happens: each proxy is on 127.0.0.1, to re0-dev-pg, and gone after the run. */
+    for (const [, port, target, pid] of proxies) {
+      expect(target).toBe('127.0.0.1:5432');
+      expect(Number(port)).toBeGreaterThan(1023);
+      expect(() => process.kill(Number(pid), 0)).toThrow();
+    }
     const calls = readFileSync(join(dir, 'calls.jsonl'), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as Call);
     const connected = readFileSync(join(dir, 'connected'), 'utf8').split('\n').filter(Boolean);
     /* Whatever happens: every call but the one that reads docker's settings names the local socket, nothing else chooses one, no container is made or changed, `re0` is never connected to, and `postgres` does its one step. */
@@ -299,10 +346,12 @@ else {
         expect(call.input).toMatch(/^do \$\$ begin\n {2}create role re0_test login createdb nosuperuser nocreaterole noreplication nobypassrls/);
       }
     }
-    for (const address of connected) expect(address).toBe('postgres://re0_test:re0_test@127.0.0.1:5432/postgres');
+    /* Over TCP only to the maintenance database; through the run's own proxy only to the run's database. */
+    for (const line of connected) expect(line).toMatch(/^(pg postgres:\/\/re0_test:re0_test@127\.0\.0\.1:5432\/postgres|neon 127\.0\.0\.1:\d+\/v2 postgres:\/\/re0_test:re0_test@127\.0\.0\.1:5432\/test_run_[0-9a-f]{8})$/);
+    for (const line of connected.filter((entry) => entry.startsWith('neon '))) expect(proxies.map(([, port]) => `127.0.0.1:${port}/v2`)).toContain(line.split(' ')[1]);
     const dropped = calls.flatMap((call) => /^drop database "(.+)"$/.exec(call.input)?.[1] ?? []);
     const creates = calls.filter((call) => call.input.includes('create role')).length;
-    return { status, stderr, calls, connected, dropped, creates, finished, testsStarted, beforeGoingOn, run: /create database "(\w+)" template template0/.exec(calls.map((call) => call.input).join('\n'))?.[1] };
+    return { status, stderr, calls, connected, dropped, creates, finished, testsStarted, tests, proxies, beforeGoingOn, run: /create database "(\w+)" template template0/.exec(calls.map((call) => call.input).join('\n'))?.[1] };
   }
   const executed = (calls: Call[]) => calls.filter((call) => call.args[0] === 'exec');
 
@@ -343,29 +392,72 @@ else {
   });
 
   it('asks for npm run db:up when a container is not running, and starts nothing', async () => {
-    for (const stopped of ['re0-dev-pg', 're0-dev-wsproxy']) {
-      const result = await start({ stopped });
-      expect(result.status).toBe(2);
-      expect(result.stderr).toContain(`${stopped} is not running. Start the local database with \`npm run db:up\``);
-      expect(executed(result.calls)).toEqual([]);
-    }
+    const pg = await start({ stopped: 're0-dev-pg' });
+    expect([pg.status, executed(pg.calls), pg.proxies]).toEqual([2, [], []]);
+    expect(pg.stderr).toContain('re0-dev-pg is not running. Start the local servers with `npm run db:up`');
+    /* The store only matters with the S3 tests. */
+    expect((await start({ stopped: 're0-dev-storage', busy: true })).status).toBe(75);
   });
 
   it('refuses containers published anywhere else, before any exec', async () => {
-    for (const name of ['re0-dev-pg', 're0-dev-wsproxy']) {
-      const result = await start({ noRole: true, ports: { [name]: { '5432/tcp': [{ HostIp: '0.0.0.0', HostPort: '5432' }] } } });
-      expect([result.status, executed(result.calls), result.connected]).toEqual([2, [], []]);
-      expect(result.stderr).toContain(`${name} does not publish exactly 127.0.0.1:`);
-    }
+    const result = await start({ noRole: true, ports: { 're0-dev-pg': { '5432/tcp': [{ HostIp: '0.0.0.0', HostPort: '5432' }] } } });
+    expect([result.status, executed(result.calls), result.connected]).toEqual([2, [], []]);
+    expect(result.stderr).toContain('re0-dev-pg does not publish exactly 127.0.0.1:5432');
   });
 
-  it('refuses when the proxy cannot be used or leads elsewhere, before the lock or the root step', async () => {
-    for (const [fake, reason] of [[{ unreachable: true }, 'cannot connect through re0-dev-wsproxy'], [{ otherServer: true }, 'leads to another server']] as const) {
+  it('refuses when 127.0.0.1:5432 cannot be used or is another server, before the lock or the root step', async () => {
+    for (const [fake, reason] of [[{ unreachable: 'pg' }, 'cannot connect to 127.0.0.1:5432'], [{ otherServer: 'pg' }, '127.0.0.1:5432 leads to another server']] as const) {
       const result = await start({ ...fake, control: '' });
-      expect([result.status, result.connected.length]).toEqual([2, 1]);
+      expect([result.status, result.connected.length, result.proxies]).toEqual([2, 1, []]);
       expect(result.stderr).toContain(reason);
       expect(result.calls.some((call) => call.input.includes('pg_try_advisory_lock') || call.args.includes('sh'))).toBe(false);
     }
+  });
+
+  it('starts its own proxy on 127.0.0.1 for the run, checks it, gives it to the tests, and stops it', async () => {
+    writeFileSync(join(dir, 'db/migrations/0001_broken.sql'), 'select 2;');
+    const result = await start({ after: '20\tRUN\n' });
+    expect([result.status, result.proxies.length, result.dropped]).toEqual([0, 1, [result.run]]);
+    expect(result.tests!.proxy).toBe(`127.0.0.1:${result.proxies[0]![1]}/v2`);
+    expect(result.connected.at(-1)).toBe(`neon ${result.tests!.proxy} postgres://re0_test:re0_test@127.0.0.1:5432/${result.run}`);
+    for (const [fake, reason] of [[{ unreachable: 'neon' }, 'cannot connect through the proxy'], [{ otherServer: 'neon' }, 'the proxy leads to another server']] as const) {
+      const refused = await start({ ...fake, after: '20\tRUN\n' });
+      expect([refused.status, refused.testsStarted, refused.dropped]).toEqual([2, false, [refused.run]]);
+      expect(refused.stderr).toContain(reason);
+    }
+  });
+
+  it('runs on pg by default, on neon when asked, and with a config of one\'s own as it is', async () => {
+    writeFileSync(join(dir, 'db/migrations/0001_broken.sql'), 'select 2;');
+    const run = async (env: Record<string, string>) => (await start({ after: '20\tRUN\n' }, env)).tests!.args;
+    expect(await run({})).toEqual(['run', '--config', 'vitest.pg.config.mts']);
+    expect(await run({ RE0_TEST_DRIVER: 'neon' })).toEqual(['run', '--config', 'scripts/test-database.vitest.mts']);
+    const refused = await start({}, { RE0_TEST_DRIVER: 'postgres' });
+    expect([refused.status, refused.calls]).toEqual([2, []]);
+  });
+
+  it('runs the S3 tests on re0-dev-storage only with their own account, which it never prints', async () => {
+    writeFileSync(join(dir, 'db/migrations/0001_broken.sql'), 'select 2;');
+    writeFileSync(join(dir, 'tests/integration/storage-s3.test.ts'), '');
+    const keys = join(dir, 'keys');
+    const missing = await start({}, { RE0_DEV_STORAGE_SECRETS_DIR: keys });
+    expect([missing.status, missing.calls]).toEqual([2, []]);
+    expect(missing.stderr).toContain('no account for the S3 tests');
+    mkdirSync(keys);
+    writeFileSync(join(keys, 'TEST_ACCESS_KEY'), 'madeupaccesskey0001\n');
+    writeFileSync(join(keys, 'TEST_SECRET_KEY'), 'madeupsecretkey0000000000000000001');
+    for (const [fake, reason] of [[{ stopped: 're0-dev-storage' }, 're0-dev-storage is not running'], [{ storageHealth: 'starting' }, 're0-dev-storage is not healthy'], [{ ports: { 're0-dev-storage': { '9000/tcp': [{ HostIp: '0.0.0.0', HostPort: '9000' }] } } }, 're0-dev-storage does not publish exactly 127.0.0.1:9000']] as const) {
+      const refused = await start(fake, { RE0_DEV_STORAGE_SECRETS_DIR: keys });
+      expect([refused.status, executed(refused.calls)]).toEqual([2, []]);
+      expect(refused.stderr).toContain(reason);
+    }
+    const result = await start({ after: '20\tRUN\n' }, { RE0_DEV_STORAGE_SECRETS_DIR: keys, S3_ACCESS_KEY_ID: 'made-up-app-key' });
+    expect(result.status).toBe(0);
+    expect(result.tests!.s3).toEqual({ TEST_S3_ENDPOINT: 'http://127.0.0.1:9000', TEST_S3_BUCKET: 're0-test', TEST_S3_ACCESS_KEY_ID: 'madeupaccesskey0001', TEST_S3_SECRET_ACCESS_KEY: 'madeupsecretkey0000000000000000001' });
+    expect(result.tests!.names).not.toContain('S3_ACCESS_KEY_ID');
+    expect(result.tests!.names).not.toContain('RE0_DEV_STORAGE_SECRETS_DIR');
+    expect(result.stderr).not.toMatch(/madeup/);
+    expect(result.calls.flatMap((call) => call.args).join(' ')).not.toMatch(/madeup/);
   });
 
   it('gives up on a question nobody answers, and at once on Ctrl+C, changing nothing', async () => {
