@@ -2,8 +2,7 @@
 
 import { useState } from 'react';
 import { Dialog } from '@/components/ui/kit/dialog';
-import { Button, buttonClass } from '@/components/ui/kit/parts';
-import { Icon } from '@/components/ui/icons';
+import { Button } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
 import { fill } from '@/i18n/format';
 import './post-images.css';
@@ -47,22 +46,15 @@ export function PostImages({ images }: { images: readonly { url: string }[] }) {
         title={at === null ? '' : alt(at)}
         subtitle={at === null || images.length === 1 ? undefined : `${at + 1} / ${images.length}`}
         footer={
-          at !== null && (
+          at !== null && images.length > 1 && (
             <div className="pimg-foot">
-              {images.length > 1 && (
-                <>
-                  <Button look="white" aria-disabled={at === 0} onClick={() => step(-1)}>
-                    {t.content.images.previous}
-                  </Button>
-                  <Button look="white" aria-disabled={at === images.length - 1} onClick={() => step(1)}>
-                    {t.content.images.next}
-                  </Button>
-                </>
-              )}
-              <a className={buttonClass('white')} href={images[at]!.url} target="_blank" rel="noopener">
-                <Icon name="external" className="" />
-                {m.open}
-              </a>
+              {/* As the design has it: 上一张 and 下一张 at either end, and nothing else. */}
+              <Button look="secondary" small disabled={at === 0} onClick={() => step(-1)}>
+                {t.content.images.previous}
+              </Button>
+              <Button look="secondary" small disabled={at === images.length - 1} onClick={() => step(1)}>
+                {t.content.images.next}
+              </Button>
             </div>
           )
         }

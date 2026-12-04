@@ -21,6 +21,8 @@ export const zh = {
     answers: '{n} 个回答',
   },
   images: { previous: '上一张', next: '下一张' },
+  /** The source panel (source-panel.tsx), as v47 words it. */
+  source: { title: '答案，从这里来', note: '这是 Ree 回答时引用的原文。知识正文不公开，作者能打开完整来源。' },
   share: {
     unpublishedTitle: '发布后才能分享',
     unpublishedBody: '它已设为公开，但还没发布，分享链接现在打不开。在设置的「发布与定价」里发布后就能分享。',
@@ -46,6 +48,7 @@ export const en: Shape<typeof zh> = {
     answers: 'Answers: {n}',
   },
   images: { previous: 'Previous', next: 'Next' },
+  source: { title: 'Where this answer came from', note: 'This is the passage the Ree quoted when it answered. The full knowledge stays private; the creator can open the source.' },
   share: {
     unpublishedTitle: 'Publish it to share',
     unpublishedBody: 'It’s public but not published, so its share link won’t open yet. Publish it under Publishing and pricing in Settings.',

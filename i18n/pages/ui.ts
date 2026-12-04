@@ -28,6 +28,7 @@ export const zh = {
   },
   footer: { label: '页脚', privacy: '隐私', terms: '条款' },
   quoteFailed: '没能载入引用的内容。你可以重试，也可以直接发布，发布时会再检查。',
+  handoffLost: '没能带上刚才的问题，请在这里重新输入。',
   pages: '翻页',
   pageOf: '{page} / {pages}',
 };
@@ -59,6 +60,7 @@ export const en: Shape<typeof zh> = {
   },
   footer: { label: 'Footer', privacy: 'Privacy', terms: 'Terms' },
   quoteFailed: 'What you are quoting could not be loaded. Try again, or post anyway: it is checked when you post.',
+  handoffLost: 'Your question could not be carried over. Please type it again here.',
   pages: 'Pages',
   pageOf: '{page} / {pages}',
 };

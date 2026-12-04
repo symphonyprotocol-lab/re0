@@ -20,6 +20,8 @@
 .content-act:hover { background: var(--color-re-bg); color: var(--color-re-ink); }
 .content-act[aria-pressed='true'] { color: var(--color-re-coral-600); }
 .content-act[aria-pressed='true'] svg { fill: color-mix(in srgb, currentcolor 18%, transparent); }
+.content-act.is-off { cursor: default; }
+.content-act.is-off:hover { background: none; color: var(--color-re-muted); }
 .content-act.is-danger { background: var(--color-re-err-bg); color: var(--color-re-err-text); }
 .content-act:disabled { opacity: 0.5; cursor: not-allowed; }
 .content-act svg { flex: none; width: 16px; height: 16px; }

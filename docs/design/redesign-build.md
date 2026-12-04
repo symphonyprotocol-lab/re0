@@ -9,7 +9,8 @@
 | 样式变量、共用组件、站点框架（顶栏、头像菜单、手机菜单、页脚） | 新 |
 | 首页 `/` | 新（含第 46–47 版：两种赚钱方式、吸顶的顶栏） |
 | 发帖窗口 `?compose=…`（任何页面都能打开） | 新，用共用提问框 |
-| Explore `/explore`：Ree 和「帖子」两个标签；帖子流、帖子搜索、频道在「帖子」标签 `/explore?posts=…` | 新（标签和帖子流；帖子页、频道页、Ree 页还是旧样式） |
+| Explore `/explore`：Ree 和「帖子」两个标签；帖子流、帖子搜索、频道在「帖子」标签 `/explore?posts=…` | 新（标签和帖子流；频道页、Ree 页还是旧样式） |
+| 帖子页 `/p/[id]` | 新，按第 47 版设计稿逐个状态对过（宽 1440 和 390、中英文）；频道页 `/c/[name]` 还是旧样式 |
 | `/settings`（全部标签）、`/settings/identity`、`/notifications`、`/activities` | 新 |
 | 其他用户页面，包括 `/login` 和 `/s/[slug]` | 旧样式；前者在新框架里，后两个有自己的框架 |
 | 管理后台 | 这次不改 |
@@ -103,12 +104,12 @@ Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：�
 | --- | --- |
 | Ree 卡片 | `ree-card.tsx`：`ReeCard`（外层用 `rcard-grid`，三列、两列、一列）、`ReeCover`（上传的封面或默认封面）。`lib/services/explore.ts` 的 `ReeCard` 可以直接传；数据少也行，没给的就不显示（必需的见 `ReeCardData`）。`actions` 可以替换「提问」和复制分享链接的按钮 |
 | 帖子卡片 | `post-card.tsx`：`PostCard`，直接传 `PostView`。各种状态、投票、收藏和私密帖子的规则都在里面。`footer` 可以多加一行，例如主人的置顶和隐藏。卡片自己记着投票和收藏，数据换了要换 `key` |
-| 帖子的各部分 | `post-parts.tsx`：`PostMeta`、`HashtagText`、`ChannelChips`、`QuoteCard`、`PostHelpful`、`PostSave`、`PostState`、`NoAnswer`、`useCopyPostLink`；图片在 `post-images.tsx`（`PostImages`、`PostImageThumb`） |
-| 回答 | `answer.tsx`：`AnswerArticle`（`actions` 里没给的操作不显示）、`WaitingAnswer`（正在回答）、`answerRee`；`answer-text.tsx`：`AnswerText`、`AnswerSources`，只要正文和出处时用（例如试问） |
-| AI 通用回答 | `ai-answer.tsx`：`AiRound`（各种状态）、`AiAnswerCard`、`AiGuide` |
+| 帖子的各部分 | `post-parts.tsx`：`PostMeta`（`page` 是帖子页的样子：分类加公开或私密）、`Visibility`（公开、私密 · 仅你可见）、`QuoteStrip`（问题里「引用了」那一条）、`AuthorAvatar`（自己的 30px，别人的 26px）、`HashtagText`、`ChannelChips`、`QuoteCard`、`PostHelpful`、`PostSave`（`withLabel` 带文字）、`PostState`、`NoAnswer`、`useCopyPostLink`；图片在 `post-images.tsx`（`PostImages`、`PostImageThumb`） |
+| 回答 | `answer.tsx`：`AnswerArticle`（名字下面是「主人 · 价格」；`mentioned`、`added` 加「被 @」「新加」标签；`actions` 里没给的操作不显示）、`WaitingAnswer`（正在回答；给了 `text` 就是写到一半的气泡）、`Tag`（小标签，`paid` 是付费回答）、`useReeNote`（「主人 · n credits」）、`answerRee`；`answer-text.tsx`：`AnswerText`（`bare` 不要气泡）、`AnswerSources`（「[n] 标题」），只要正文和出处时用（例如试问） |
+| AI 通用回答 | `ai-answer.tsx`：`AiRound`（各种状态）、`AiAnswerCard`（按设计稿只有「有帮助」和「复制」）、`AiGuide`（「想要有出处的回答？」：`lead` 放在最前面的选项，`label` 和 `children` 放一组 Ree） |
 | 出处面板 | `source-panel.tsx`：`SourcePanel`。只有能管理这个知识库的人才传 `canOpen` |
 | 收藏和分享 | `favorite-button.tsx`：`FavoriteButton`，访客不传 `favorite`，主人自己的 Ree 不放；`share-button.tsx`：`ShareButton`。`state` 必填，用 `share-state.ts` 的 `shareStateOf(ree)` 算；只有列表里全是已公开、已发布的 Ree 时，才可以直接写 `"public"`。`settingsHref` 只传给主人 |
-| 小组件 | `bits.tsx`：`Action`（小的文字操作）、`ConfirmAction`（原地确认）、`Pending`（三个点）、`RoleTag`（官方、认证） |
+| 小组件 | `bits.tsx`：`Action`（小的文字操作，`icon` 可以不给）、`ConfirmAction`（原地确认，`icon` 可以不给）、`Pending`（三个点）、`RoleTag`（官方、认证） |
 
 ```tsx
 const [source, setSource] = useState<CitationSnapshot | null>(null);
@@ -184,7 +185,7 @@ const [source, setSource] = useState<CitationSnapshot | null>(null);
 - 引用确实找不到或不可见时，不能发布。网络、限流或服务器出错时，保留文字，可以重试，也可以直接发布，由服务端检查。
 - 按 Enter 或 Cmd/Ctrl+Enter 发送前，要先用 `isEnterKey` 或 `isSendKey` 判断，这样输入法确认用的 Enter 不会触发发送。推荐 Ree 和首页预览会等输入法输完字再查，同样的文字不会马上重复查。
 - 同一页的示例问题用 `prefillAsk(draftKey, text)` 填进去。
-- **问题不放进网址。** 找推荐的 Ree、预览和发送都放在请求正文里。唯一的例外是搜索：首页的公开草稿按回车或点「发送」，会打开 `/explore?q=…`（已定，见 agent-first.md §1.1）。公开问、私下问和登录都不走这个链接。`?ask=` 只给原来就在用的链接，不要再加新的。
+- **问题不放进网址。** 找推荐的 Ree、预览和发送都放在请求正文里。唯一的例外是搜索：首页的公开草稿按回车或点「发送」，会打开 `/explore?q=…`（已定，见 agent-first.md §1.1）。公开问、私下问和登录都不走这个链接。`?ask=` 只给原来就在用的链接，不要再加新的。别的页面要把问题带进发帖窗口时，用 `components/content/handoff-link.tsx` 的 `HandoffLink`：问题存在这个标签页里（`handOffAsk`），网址里只有固定的 `draft=handoff`。只有文字写明会公开的按钮才能传 `public`；来自私密帖子的问题一直是 `private`。
 - **首页的私密草稿不搜索（用户 2026-12-01 确定）。** 按回车或点「发送」，会打开私密提问窗口，文字已填好，不会自动发送；访客则先去登录，草稿保留。按之前，输入框会用提示和按钮名说明这一点。去哪里由 `flow.ts` 的 `homeSend` 决定，所有提交都走它；带文字的网址只由 `homeSearchHref` 生成，私密草稿没有这种网址，所以不显示「在 Explore 看全部」。点「公开问」或在窗口里切到公开后、清空后重新输入时，恢复正常搜索。
 - 分享页的免登录提问（`visitor-ask.tsx`）是另一套规则，不在 `AskBox` 里，要保留。
 - 字数、余额、价格、次数和权限都由服务端决定，提问框只是提前提示。

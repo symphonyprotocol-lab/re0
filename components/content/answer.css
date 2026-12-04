@@ -9,28 +9,34 @@ a.ans-name:hover { color: var(--color-re-coral-600); }
 .ans-body {
   display: grid;
   gap: 10px;
-  justify-self: start;
   min-width: 0;
-  max-width: calc(100% - var(--ans-in, 0px));
   margin-left: var(--ans-in, 0);
   padding: 12px 16px;
   border-radius: 4px 20px 20px 20px;
   background: var(--color-re-card);
   box-shadow: var(--shadow-re-md);
   font-size: 15px;
+  font-weight: 600;
   line-height: 1.75;
   overflow-wrap: anywhere;
 }
 /* A long answer reads as an article: the full width, more air. */
-.ans-body.is-article { justify-self: stretch; padding: 18px 22px; border-radius: 20px; line-height: 1.8; }
+.ans-body.is-article { gap: 0; padding: 18px 22px; border-radius: 20px; line-height: 1.8; }
+.ans-body.is-article p { margin: 0 0 6px; }
+.ans-body.is-article :is(ul, ol) { margin: 4px 0 8px; padding-left: 20px; }
+.ans-body.is-article li { margin: 3px 0; }
 .ans-body.is-dashed { border: 2px dashed var(--color-re-line); background: transparent; box-shadow: none; }
+.ans-body.is-bare { margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }
 .ans-body > * { min-width: 0; }
-.ans-body h3 { margin-top: 8px; font-size: 17px; font-weight: 900; }
-.ans-body h4 { margin-top: 6px; font-size: 15.5px; font-weight: 900; line-height: 1.4; }
+.ans-body :is(h3, h4) { margin: 14px 0 4px; font-size: 16.5px; font-weight: 900; line-height: 1.4; }
 .ans-body :is(h3, h4):first-child { margin-top: 0; }
 .ans-body strong { font-weight: 800; }
+.ans-caret { display: inline-block; width: 2px; height: 1.1em; margin-left: 2px; vertical-align: -3px; background: var(--color-re-coral-500); animation: ans-caret 1s steps(2) infinite; }
+@keyframes ans-caret { 50% { opacity: 0; } }
+.ans-quiet { color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
+.ans-body.is-dashed > p { display: flex; align-items: center; gap: 6px; }
 .ans-body em { font-style: italic; }
-.ans-body :is(ul, ol) { display: grid; gap: 4px; padding-left: 22px; }
+.ans-body :is(ul, ol) { padding-left: 20px; }
 .ans-body ul { list-style: disc; }
 .ans-body ol { list-style: decimal; }
 .ans-body code { padding: 1px 5px; border-radius: 6px; background: var(--color-re-bg); font-family: ui-monospace, Menlo, monospace; font-size: 0.88em; }
@@ -66,11 +72,9 @@ a.ans-name:hover { color: var(--color-re-coral-600); }
 .ans-source {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
   max-width: 100%;
-  min-height: 26px;
-  padding: 2px 9px;
-  border-radius: 8px;
+  padding: 1px 8px;
+  border-radius: var(--radius-re-tag);
   background: var(--color-re-card);
   box-shadow: var(--shadow-re-sm);
   color: var(--color-re-muted);
@@ -80,17 +84,18 @@ a.ans-name:hover { color: var(--color-re-coral-600); }
   cursor: pointer;
 }
 .ans-source:hover { color: var(--color-re-coral-700); }
-.ans-source > svg { flex: none; width: 13px; height: 13px; }
 .ans-source > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 
-.ans-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-left: calc(var(--ans-in, 10px) - 10px); }
-.ans-cost { margin-left: auto; padding-inline: 10px; color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
+.ans-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-left: calc(var(--ans-in, 6px) - 6px); }
+.ans-actions > .ans-quiet { padding-inline: 10px; }
+.ans-tag { padding: 1px 9px; border-radius: var(--radius-re-pill); background: var(--color-re-bg); color: var(--color-re-muted); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.ans-tag.is-paid { background: var(--color-re-warn-bg); color: var(--color-re-warn-text); }
 
 /* AI 通用回答: never mistaken for a Ree's. */
 .ans-ai { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border: 2px dashed var(--color-re-faint); border-radius: 50%; background: var(--color-re-bg); color: var(--color-re-muted); }
 .ans-ai svg { width: 17px; height: 17px; }
 .ans-ai.is-small { width: 30px; height: 30px; }
-.ans-note { margin-left: var(--ans-in, 0); color: var(--color-re-muted); font-size: 12px; line-height: 1.6; }
+.ans-note { margin-left: var(--ans-in, 0); color: var(--color-re-muted); font-size: 12px; font-weight: 600; line-height: 1.6; }
 .ans-fold {
   display: inline-flex;
   justify-self: start;
@@ -110,17 +115,19 @@ a.ans-name:hover { color: var(--color-re-coral-600); }
 .ans-fold svg { flex: none; width: 14px; height: 14px; }
 .ans-fold[aria-expanded='true'] svg { transform: rotate(180deg); }
 .ans-guide { display: grid; gap: 10px; min-width: 0; padding: 16px 18px; border-radius: var(--radius-re-card); background: var(--color-re-card); box-shadow: var(--shadow-re-md); }
-.ans-guide-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 10px; }
-.ans-guide-item { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 12px 14px; border-radius: var(--radius-re-action); background: var(--color-re-bg); text-align: left; cursor: pointer; transition: transform 0.15s; }
-.ans-guide-item:hover { transform: translateY(-1px); }
-.ans-guide-item > svg { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--color-re-coral-500); }
-.ans-guide-item > span { min-width: 0; }
-.ans-guide-item b { display: block; font-weight: 800; }
-.ans-guide-item small { display: block; color: var(--color-re-muted); font-size: 12.5px; }
+.ans-guide > h3 { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 900; }
+.ans-guide-label { color: var(--color-re-muted); font-size: 12.5px; font-weight: 800; }
+.ans-guide-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 4px; }
+.ans-guide-item { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 14px 16px; border-radius: var(--radius-re-card); background: var(--color-re-card); box-shadow: var(--shadow-re-option); font-size: 13px; text-align: left; cursor: pointer; transition: transform 0.15s; }
+.ans-guide-item:hover { transform: translateY(-2px); }
+.ans-guide-item b { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; }
+.ans-guide-item b > svg { flex: none; width: 18px; height: 18px; color: var(--color-re-coral-500); }
+.ans-guide-item > span { color: var(--color-re-muted); overflow-wrap: anywhere; }
 
 @media (max-width: 680px) {
   .ans { --ans-in: 0px; }
-  .ans-actions { margin-left: -10px; }
+  .ans-guide-items { grid-template-columns: minmax(0, 1fr); }
+  .ans-actions { margin-left: -6px; }
   .ans-body.is-article { padding: 14px 16px; }
 }
 /* A number stays small in the text; its touch area does not. */

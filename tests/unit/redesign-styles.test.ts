@@ -30,6 +30,8 @@ const NEW = [
   'components/content/ree-card.css',
   'components/content/share-button.css',
   'components/content/source-panel.css',
+  'components/content/top-bar.css',
+  'components/post-page/post-page.css',
 ];
 
 /** Old names the frame talks about on purpose: the old page's column inside it, and the old small print it makes way for. */
