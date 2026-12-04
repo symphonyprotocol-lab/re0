@@ -1,14 +1,13 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import type { PlanUsage } from '@/lib/domain/billing';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
 import { HTML_LANG, LOCALE_NAMES } from '@/i18n/locale';
 import { stripLocale } from '@/i18n/paths';
 import { AskDialog } from '@/components/ask/ask-dialog';
-import { ComposeLink } from '@/components/ask/compose-link';
 import { forgetAskDrafts } from '@/components/ask/drafts';
 import { RouteMotion } from '@/components/shell/workspace-main';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
@@ -45,7 +44,7 @@ export interface ShellUser {
  * Every page's frame (docs/design/redesign-build.md): the header, the page,
  * the footer. One frame for both kinds of viewer -- `user` is null for a
  * visitor -- and one place for the post window and the toasts. The header
- * scrolls away, except on 首页 (home.css): elsewhere only a page's own bar
+ * scrolls away, except on 首页 (`SiteHeader` `sticky`): elsewhere only a page's own bar
  * may stick.
  *
  * The header and the footer are the new design. The page between them is
@@ -54,24 +53,27 @@ export interface ShellUser {
  * it was drawn for (site-frame.css).
  */
 export function SiteFrame({ user, children }: { user: ShellUser | null; children: ReactNode }) {
+  /* 首页 is the one page whose header stays at the top (v47). */
+  const sticky = stripLocale(usePathname()) === '/';
   return (
     <ToastProvider className={UI_ROOT}>
       {user && <AskDialog owner={user.id} />}
       <div className="site-frame">
-        <SiteHeader user={user} />
+        <SiteHeader user={user} sticky={sticky} />
         <div className="xshell">
           <RouteMotion className="app-main">{children}</RouteMotion>
         </div>
-        <SiteFooter />
+        <SiteFooter visitor={!user} legal={!sticky} />
       </div>
     </ToastProvider>
   );
 }
 
 /** Which of the header's places the current page belongs to (`/en/explore` is Explore too). */
-export function currentPlace(path: string): 'rees' | 'mine' | 'pricing' | 'about' | null {
+export function currentPlace(path: string): 'rees' | 'bounty' | 'mine' | 'pricing' | 'about' | null {
   const pathname = stripLocale(path);
   if (pathname === '/explore' || pathname.startsWith('/r/')) return 'rees';
+  if (pathname === '/bounties' || pathname.startsWith('/bounties/')) return 'bounty';
   if (pathname.startsWith('/rees') || pathname.startsWith('/workspace')) return 'mine';
   if (pathname === '/pricing') return 'pricing';
   return pathname === '/about' ? 'about' : null;
@@ -87,22 +89,50 @@ function Brand() {
   );
 }
 
-function SiteHeader({ user }: { user: ShellUser | null }) {
+/** Scrolled this far, a header that stays at the top gets its shadow. */
+const STUCK_AFTER_PX = 4;
+
+/** Whether the page has scrolled past the top: only listened for while `on`. */
+function useScrolled(on: boolean): boolean {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    if (!on) {
+      setScrolled(false);
+      return;
+    }
+    const update = () => setScrolled(window.scrollY > STUCK_AFTER_PX);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, [on]);
+  return scrolled;
+}
+
+/**
+ * The site's one header, on every page (SiteFrame). `sticky` keeps it at the
+ * top while the page scrolls, with a light shadow once it has (`is-stuck`);
+ * only 首页 asks for it. Everywhere else it scrolls away and a page may have
+ * its own bar that sticks instead.
+ */
+export function SiteHeader({ user, sticky = false }: { user: ShellUser | null; sticky?: boolean }) {
   const { t } = useI18n();
+  const scrolled = useScrolled(sticky);
   const nav = t.ui.nav;
   const place = currentPlace(usePathname());
   const places: [string, string, boolean][] = user
     ? [
         ['/explore', nav.rees, place === 'rees'],
+        ['/bounties', nav.bounty, place === 'bounty'],
         ['/rees', nav.mine, place === 'mine'],
       ]
     : [
         ['/explore', nav.rees, place === 'rees'],
+        ['/bounties', nav.bounty, place === 'bounty'],
         ['/pricing', nav.pricing, place === 'pricing'],
         ['/about', nav.about, place === 'about'],
       ];
   return (
-    <header className={`${UI_ROOT} site-top`}>
+    <header className={`${UI_ROOT} site-top${sticky ? ' is-sticky' : ''}${sticky && scrolled ? ' is-stuck' : ''}`}>
       <Brand />
       <nav className="site-places" aria-label={nav.label}>
         {places.map(([href, label, current]) => (
@@ -114,10 +144,6 @@ function SiteHeader({ user }: { user: ShellUser | null }) {
       <SiteLanguage signedIn={Boolean(user)} />
       {user ? (
         <>
-          {/* Asks from any page: the post window over it (`?compose=public`). */}
-          <ComposeLink className="ui-icon-btn" label={nav.ask}>
-            <Icon name="plus" className="" />
-          </ComposeLink>
           <NoticesLink unread={user.unreadNotices} />
           <AccountMenu user={user} />
         </>
@@ -226,6 +252,9 @@ function AccountMenu({ user }: { user: ShellUser }) {
       <MenuLink href="/explore" icon="compass" className="site-phone-only" current={path === '/explore'}>
         <span>{nav.rees}</span>
       </MenuLink>
+      <MenuLink href="/bounties" icon="trophy" className="site-phone-only" current={path === '/bounties'}>
+        <span>{nav.bounty}</span>
+      </MenuLink>
       <MenuLink href="/rees" icon="ree" current={path === '/rees'}>
         <span>{nav.mine}</span>
         <span className="ui-badge">{formatNumber(user.reeCount, locale)}</span>
@@ -307,6 +336,9 @@ function VisitorMenu() {
       <MenuLink href="/explore" icon="compass" current={place === 'rees'}>
         <span>{nav.rees}</span>
       </MenuLink>
+      <MenuLink href="/bounties" icon="trophy" current={place === 'bounty'}>
+        <span>{nav.bounty}</span>
+      </MenuLink>
       <MenuLink href="/pricing" icon="wallet" current={place === 'pricing'}>
         <span>{nav.pricing}</span>
       </MenuLink>
@@ -318,16 +350,34 @@ function VisitorMenu() {
 }
 
 /** Every page's last line. The site's content pages still end with their own small print, which has these links and more (content-page.tsx), so this one steps aside there (site-frame.css). */
-function SiteFooter() {
+/**
+ * The mock-up's small print (`.h-foot`): 隐私 · 条款 in a pill. A visitor's
+ * phone header has no places, so on phones the footer also lists them
+ * (Rees, 悬赏, 价格, 关于); a signed-in phone has them in the account menu.
+ * 首页 has its own small print over the wall (`legal` false), so there the
+ * footer is only those phone places.
+ */
+function SiteFooter({ visitor, legal }: { visitor: boolean; legal: boolean }) {
   const { t } = useI18n();
   const nav = t.ui.nav;
+  if (!visitor && !legal) return null;
   return (
-    <footer className={`${UI_ROOT} site-foot`}>
+    <footer className={`${UI_ROOT} site-foot${legal ? '' : ' is-phone-only'}`}>
       <nav aria-label={t.ui.footer.label}>
-        <Link href="/about">{nav.about}</Link>
-        <Link href="/pricing">{nav.pricing}</Link>
-        <Link href="/legal/privacy">{t.ui.footer.privacy}</Link>
-        <Link href="/legal/terms">{t.ui.footer.terms}</Link>
+        {visitor && (
+          <>
+            <Link href="/explore" className="site-foot-phone">{nav.rees}</Link>
+            <Link href="/bounties" className="site-foot-phone">{nav.bounty}</Link>
+            <Link href="/pricing" className="site-foot-phone">{nav.pricing}</Link>
+            <Link href="/about" className="site-foot-phone">{nav.about}</Link>
+          </>
+        )}
+        {legal && (
+          <>
+            <Link href="/legal/privacy">{t.ui.footer.privacy}</Link>
+            <Link href="/legal/terms">{t.ui.footer.terms}</Link>
+          </>
+        )}
       </nav>
     </footer>
   );

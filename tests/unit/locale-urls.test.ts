@@ -26,7 +26,7 @@ describe('language URLs (i18n/paths.ts)', () => {
   });
 
   it('localizes every page the sitemap lists from the same list', () => {
-    expect(PUBLIC_PAGES.map((page) => page.path)).toEqual(['/', '/explore', '/about', '/pricing', '/legal/terms', '/legal/privacy']);
+    expect(PUBLIC_PAGES.map((page) => page.path)).toEqual(['/', '/explore', '/about', '/pricing', '/bounties', '/legal/terms', '/legal/privacy']);
     for (const { path } of PUBLIC_PAGES) expect(isLocalizedPath(path)).toBe(true);
   });
 
