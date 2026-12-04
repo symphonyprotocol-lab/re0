@@ -219,7 +219,8 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
     /* Once it passed review, anyone reads it -- without the asker's ways to a Ree. */
     const reviewed = page({ ...post, followups: [{ ...round, author: { ...round.author, mine: false }, aiAnswer: { ...public_, text: '取决于城市的规则。' }, spent: null }] });
     expect(reviewed).toContain('取决于城市的规则。');
-    expect(reviewed).toContain(a.followupNote);
+    /* Someone else's round is a short card (v47 fu-st): the AI's answer in brief, named as one. */
+    expect(reviewed).toContain(`${a.title} · ${a.noSource}`);
     expect(reviewed).not.toContain(`${zh.postPage.postAnew}</b>`);
     expect(reviewed).not.toContain(a.onlyYou);
     /* The box says the AI steps in when no Ree can, at the base fee. */

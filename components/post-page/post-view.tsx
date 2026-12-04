@@ -6,6 +6,7 @@ import { openingAsk, preloadsAskBox } from '@/components/ask/compose-link';
 import { handOffAsk } from '@/components/ask/drafts';
 import { composeHref } from '@/components/ask/rules';
 import { AiGuide, AiRound, type AiGuideItem } from '@/components/content/ai-answer';
+import { ThreadHeading } from '@/components/content/thread-card';
 import { AnswerArticle, answerRee, useReeNote, WaitingAnswer, type AnswerActions } from '@/components/content/answer';
 import { Action, actionClass } from '@/components/content/bits';
 import { handoffParams } from '@/components/content/handoff-link';
@@ -577,6 +578,8 @@ export function PostView({ initial, quoting, viewerId, now }: {
         </>
       )}
 
+      {/* Other people's follow-ups are cards under their count (v47 fu-st, folds). */}
+      {rounds.some((round) => !round.author.poster && !round.author.mine) && <ThreadHeading>{fill(f.heading, { n: n(rounds.length) })}</ThreadHeading>}
       {listedRounds(rounds, threadOpen).map((entry) =>
         'fold' in entry ? (
           <button key="fold" type="button" className="ans-fold" aria-expanded="false" onClick={() => setThreadOpen(true)}>
