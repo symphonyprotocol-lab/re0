@@ -21,8 +21,14 @@ export interface AskDraft {
 export type AskOwner = string | null;
 
 const DRAFT_PREFIX = 're0.ask';
+/** A little more than can be sent, so the box can say it is too long. */
+const DRAFT_MAX = POST_QUESTION_MAX + 50;
 /** 首页's box and the post window opened from it. */
 export const HOME_DRAFT = `${DRAFT_PREFIX}:home`;
+/** A question another page passes to the post window (`handOffAsk`). Only `draft=handoff` opens it. */
+export const HANDOFF_DRAFT = `${DRAFT_PREFIX}:handoff`;
+/** The post window's `draft` parameter for it. A fixed word: an address never names a key, and never holds the text. */
+export const HANDOFF = 'handoff';
 
 /** A Ree's box, by its slug: its share page and its Ree page share it. */
 export function askDraftKey(slug: string): string {
@@ -36,7 +42,7 @@ function parse(raw: string): Stored | null {
   try {
     const value = JSON.parse(raw) as Partial<Stored> | null;
     if (!value || typeof value.text !== 'string' || !(value.owner === null || (typeof value.owner === 'string' && value.owner))) return null;
-    return { text: value.text.slice(0, POST_QUESTION_MAX + 50), visibility: value.visibility === 'private' ? 'private' : 'public', owner: value.owner };
+    return { text: value.text.slice(0, DRAFT_MAX), visibility: value.visibility === 'private' ? 'private' : 'public', owner: value.owner };
   } catch {
     return null;
   }
@@ -72,9 +78,9 @@ export function readAskDraft(key: string, viewer: AskOwner): AskDraft | null {
   }
 }
 
-/** Nothing to keep. A Ree's box remembers 私密 with nothing typed, so that it outlives signing in; 首页's goes back to 公开 once it is empty. */
+/** Nothing to keep. A Ree's box remembers 私密 with nothing typed, so that it outlives signing in; 首页's goes back to 公开 once it is empty, and an empty handoff is none. */
 function isEmpty(key: string, draft: AskDraft | null): boolean {
-  return !draft || (!draft.text.trim() && (key === HOME_DRAFT || draft.visibility === 'public'));
+  return !draft || (!draft.text.trim() && (key === HOME_DRAFT || key === HANDOFF_DRAFT || draft.visibility === 'public'));
 }
 
 /** Keeps the draft as this viewer's, or drops it: null, or nothing in it to keep. A visitor with nothing to keep leaves an account's draft where it is. */
@@ -87,6 +93,60 @@ export function keepAskDraft(key: string, viewer: AskOwner, draft: AskDraft | nu
   } catch {
     /* Storage blocked (a private window): the draft just is not kept. */
   }
+}
+
+/** The last handoff could not be kept. */
+let handoffFailed = false;
+
+/**
+ * Passes a question to the post window: call it as a link to
+ * `?compose=…&draft=handoff` is pressed, with the same visibility as its
+ * `compose`. It replaces all of the last one, which goes first, so one that
+ * cannot be kept never opens the one before it. `public` only where the
+ * button says that it asks in public; what came from a private post stays
+ * private.
+ */
+export function handOffAsk(viewer: AskOwner, draft: AskDraft): void {
+  handoffFailed = false;
+  if (isEmpty(HANDOFF_DRAFT, draft)) return keepAskDraft(HANDOFF_DRAFT, viewer, null);
+  try {
+    /* Whoever's it is: an account's would otherwise be what opens after signing in. */
+    window.sessionStorage.removeItem(HANDOFF_DRAFT);
+  } catch {
+    /* Storage blocked: there is none. */
+  }
+  keepAskDraft(HANDOFF_DRAFT, viewer, draft);
+  handoffFailed = readAskDraft(HANDOFF_DRAFT, viewer)?.text !== draft.text.slice(0, DRAFT_MAX);
+}
+
+/** Whether the window has to say that the question did not come with it: nothing is there, and this tab could not keep it. */
+export function handoffLost(): boolean {
+  try {
+    const storage = window.sessionStorage;
+    if (storage.getItem(HANDOFF_DRAFT) !== null) return false;
+    if (handoffFailed) return true;
+    /* After signing in, all that is left to ask is whether anything can be kept. */
+    const probe = `${DRAFT_PREFIX}:probe`;
+    storage.setItem(probe, '1');
+    storage.removeItem(probe);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Which draft the post window opens on, and the text in its address. A
+ * handoff goes before both `ask` and 首页's draft, even when there is
+ * nothing in it. Any other `draft`, or more than one, is no handoff.
+ * `about`: it names a Ree, quotes or brings its own Rees, so it is not
+ * 首页's question.
+ */
+export function windowDraft(params: URLSearchParams, about: boolean): { key: string | null; ask: string; handoff: boolean } {
+  const given = params.getAll('draft');
+  if (given.length === 1 && given[0] === HANDOFF) return { key: HANDOFF_DRAFT, ask: '', handoff: true };
+  const ask = params.get('ask') ?? '';
+  return { key: about || ask ? null : HOME_DRAFT, ask, handoff: false };
 }
 
 /** Signing out: nothing typed is left in the tab for whoever signs in next. */

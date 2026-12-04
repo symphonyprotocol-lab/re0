@@ -30,15 +30,6 @@
   line-height: 1.5;
   resize: vertical;
 }
-.ui-dialog .ask-question {
-  padding: 8px 12px;
-  border: 2px solid var(--color-re-line);
-  border-radius: 18px;
-}
-.ui-dialog .ask-question:focus {
-  border-color: var(--color-re-coral-ring);
-  box-shadow: 0 0 0 4px rgb(255 90 60 / 0.12);
-}
 .ask-detail {
   min-height: 70px;
   padding: 10px 12px;
