@@ -19,6 +19,8 @@ const NEW = [
   'components/home/home.css',
   'components/home/wall.css',
   'components/account/account.css',
+  'components/billing/billing.css',
+  'components/settings/settings-tabs.css',
   'components/explore/explore.css',
   'components/content/answer.css',
   'components/content/bits.css',
