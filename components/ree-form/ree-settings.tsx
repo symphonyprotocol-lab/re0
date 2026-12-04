@@ -353,7 +353,7 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
                 {fill(w.sources, { n: formatNumber(sources, locale) })}
               </Link>
               <Link href={`/rees/${ree.id}/chat`} className="rform-act">
-                <Icon name="message" className="" />
+                <Icon name="msg" className="" />
                 {s.test}
               </Link>
               {state === 'published' && (
