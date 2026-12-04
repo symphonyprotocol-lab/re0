@@ -4,39 +4,49 @@ import { useRouter } from 'next/navigation';
 import { startTransition, useEffect } from 'react';
 import { useI18n } from '@/i18n/client';
 import { useRouteLoading } from '@/components/shell/navigation-provider';
-import { Button, Loading, SkeletonCard, StateCard } from '@/components/ui/kit/parts';
-import { Page, type PageWidth } from '@/components/ui/kit/page';
+import { Button, SkeletonCard, StateCard } from '@/components/ui/kit/parts';
+import { Page, PageHead, type PageWidth } from '@/components/ui/kit/page';
 import './account.css';
 
-/** While one of the account's pages loads: as wide as the page that replaces it. */
-export function AccountLoading({ width }: { width?: PageWidth }) {
-  useRouteLoading();
+/** Which page is loading or failed, for its heading (v47: the page's title stays over its skeletons and its error card). */
+export type AccountPageKey = 'activities' | 'notifications' | 'account';
+
+function useTitle(page: AccountPageKey | undefined) {
   const { t } = useI18n();
+  return page === 'activities' ? t.invites.activities.title : page === 'notifications' ? t.common.nav.notifications : t.account.title;
+}
+
+/** While one of the account's pages loads: its title, and skeletons as wide as the page that replaces them. */
+export function AccountLoading({ width, page }: { width?: PageWidth; page?: AccountPageKey }) {
+  useRouteLoading();
+  const title = useTitle(page);
   return (
-    <Page width={width} className="acct-page" busy>
-      <Loading>{t.common.actions.loading}</Loading>
+    <Page width={width} className="acct-page is-tight" busy>
+      {page ? <PageHead title={title} /> : <h1 className="ui-sr">{title}</h1>}
       <SkeletonCard />
       <SkeletonCard />
     </Page>
   );
 }
 
-/** One of the account's pages failed: 重试 asks the server again. */
-export function AccountError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+/** One of the account's pages failed: its title, and the 加载失败 card, whose 重试 asks the server again. */
+export function AccountError({ error, reset, width = 'narrow', page }: { error: Error & { digest?: string }; reset: () => void; width?: PageWidth; page?: AccountPageKey }) {
   const { t } = useI18n();
   const router = useRouter();
+  const title = useTitle(page);
   useEffect(() => console.error(error), [error]);
   return (
-    <Page width="narrow" className="acct-page">
-      <h1 className="ui-sr">{t.account.title}</h1>
+    <Page width={width} className="acct-page is-tight">
+      {page ? <PageHead title={title} /> : <h1 className="ui-sr">{title}</h1>}
       <StateCard
         error
-        icon="info"
+        icon="alert"
         title={t.account.failed.title}
         body={t.account.failed.body}
         actions={
           <Button
             look="primary"
+            small
             icon="refresh"
             onClick={() =>
               startTransition(() => {

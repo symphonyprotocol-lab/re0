@@ -307,3 +307,11 @@
 .acct-saved-x .ui-link { font-size: 12px; cursor: pointer; }
 .ui-page-in.acct-page.is-tight { gap: 14px; }
 .acct-page .ui-state { gap: 10px; }
+
+/* 活动 (v47 .rs-sec / .act-r): plain notes in the body face, and each line ruled off, the first one too. */
+.acct-fine { color: var(--color-re-muted); font-size: 14px; font-weight: 400; }
+.ui-card.acct-card.is-act > :is(.acct-row, .acct-rows) { margin-block: 0; }
+.ui-card.acct-card.is-act .acct-rows { display: grid; gap: 14px; }
+.ui-card.acct-card.is-act > .acct-row,
+.ui-card.acct-card.is-act .acct-rows > .acct-row { border-top: 1px solid var(--color-re-line); }
+.ui-card.acct-card.is-act .acct-row-text > p { font-size: 13px; }
