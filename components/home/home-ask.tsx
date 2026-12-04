@@ -12,6 +12,7 @@ import { composeHref, type AskVisibility } from '@/components/ask/rules';
 import { useNavigationRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
+import { Tag } from '@/components/ui/kit/showcase';
 import { Button, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { isEnterKey } from '@/lib/client/ime';
 import { useI18n } from '@/i18n/client';
@@ -243,11 +244,11 @@ function Box({ samples, owner, paused, idle, params }: HomeAskProps & { params: 
                           <small>{fill(ree.mine ? h.byMine : ree.official ? h.by : h.byShared, { name: ree.ownerName, n: n(ree.answers) })}</small>
                         </span>
                         {ree.mine ? (
-                          <span className="front-tag">{h.mine}</span>
+                          <Tag>{h.mine}</Tag>
                         ) : ree.official ? (
-                          <span className="front-tag is-ok">{h.official}</span>
+                          <Tag tone="ok">{h.official}</Tag>
                         ) : (
-                          ree.positiveRate !== null && <span className="front-tag">{fill(h.helpful, { n: ree.positiveRate })}</span>
+                          ree.positiveRate !== null && <Tag>{fill(h.helpful, { n: ree.positiveRate })}</Tag>
                         )}
                       </Link>
                     </li>
@@ -293,7 +294,7 @@ function Box({ samples, owner, paused, idle, params }: HomeAskProps & { params: 
             <button
               key={sample}
               type="button"
-              className="ui-chip"
+              className="ui-chip is-float"
               title={sample}
               onClick={() => {
                 write(sample);
@@ -304,7 +305,7 @@ function Box({ samples, owner, paused, idle, params }: HomeAskProps & { params: 
               <span>{sample}</span>
             </button>
           ))}
-          <Link href="/explore" className="ui-chip">
+          <Link href="/explore" className="ui-chip is-float">
             {h.all}
             <Icon name="arrow" className="" />
           </Link>

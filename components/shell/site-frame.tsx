@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import type { PlanUsage } from '@/lib/domain/billing';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
@@ -44,7 +44,7 @@ export interface ShellUser {
  * Every page's frame (docs/design/redesign-build.md): the header, the page,
  * the footer. One frame for both kinds of viewer -- `user` is null for a
  * visitor -- and one place for the post window and the toasts. The header
- * scrolls away, except on 首页 (home.css): elsewhere only a page's own bar
+ * scrolls away, except on 首页 (`SiteHeader` `sticky`): elsewhere only a page's own bar
  * may stick.
  *
  * The header and the footer are the new design. The page between them is
@@ -53,11 +53,13 @@ export interface ShellUser {
  * it was drawn for (site-frame.css).
  */
 export function SiteFrame({ user, children }: { user: ShellUser | null; children: ReactNode }) {
+  /* 首页 is the one page whose header stays at the top (v47). */
+  const sticky = stripLocale(usePathname()) === '/';
   return (
     <ToastProvider className={UI_ROOT}>
       {user && <AskDialog owner={user.id} />}
       <div className="site-frame">
-        <SiteHeader user={user} />
+        <SiteHeader user={user} sticky={sticky} />
         <div className="xshell">
           <RouteMotion className="app-main">{children}</RouteMotion>
         </div>
@@ -87,8 +89,34 @@ function Brand() {
   );
 }
 
-function SiteHeader({ user }: { user: ShellUser | null }) {
+/** Scrolled this far, a header that stays at the top gets its shadow. */
+const STUCK_AFTER_PX = 4;
+
+/** Whether the page has scrolled past the top: only listened for while `on`. */
+function useScrolled(on: boolean): boolean {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    if (!on) {
+      setScrolled(false);
+      return;
+    }
+    const update = () => setScrolled(window.scrollY > STUCK_AFTER_PX);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, [on]);
+  return scrolled;
+}
+
+/**
+ * The site's one header, on every page (SiteFrame). `sticky` keeps it at the
+ * top while the page scrolls, with a light shadow once it has (`is-stuck`);
+ * only 首页 asks for it. Everywhere else it scrolls away and a page may have
+ * its own bar that sticks instead.
+ */
+export function SiteHeader({ user, sticky = false }: { user: ShellUser | null; sticky?: boolean }) {
   const { t } = useI18n();
+  const scrolled = useScrolled(sticky);
   const nav = t.ui.nav;
   const place = currentPlace(usePathname());
   const places: [string, string, boolean][] = user
@@ -104,7 +132,7 @@ function SiteHeader({ user }: { user: ShellUser | null }) {
         ['/about', nav.about, place === 'about'],
       ];
   return (
-    <header className={`${UI_ROOT} site-top`}>
+    <header className={`${UI_ROOT} site-top${sticky ? ' is-sticky' : ''}${sticky && scrolled ? ' is-stuck' : ''}`}>
       <Brand />
       <nav className="site-places" aria-label={nav.label}>
         {places.map(([href, label, current]) => (

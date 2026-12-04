@@ -84,6 +84,21 @@ body:has(.site-frame .ui-page) {
   height: var(--site-top);
   padding: 0 max(24px, env(safe-area-inset-right, 0px)) 0 max(24px, env(safe-area-inset-left, 0px));
 }
+/* `sticky` (首页 only): stays at the top, with a light shadow once scrolled; on phones too. */
+.site-top.is-sticky {
+  position: sticky;
+  top: 0;
+  background: rgb(247 248 252 / 0.88);
+  backdrop-filter: blur(10px);
+  transition: box-shadow 0.25s ease;
+}
+.site-top.is-sticky.is-stuck {
+  box-shadow: 0 10px 24px rgb(32 34 58 / 0.08);
+}
+/* What the keyboard moves to is never left under it. */
+html:has(.site-top.is-sticky) {
+  scroll-padding-top: calc(var(--site-top) + 8px);
+}
 .site-brand {
   display: inline-flex;
   flex: none;

@@ -68,6 +68,31 @@ import { UI_ROOT } from '@/components/ui/kit/root';
 | 翻页和状态 | `Pagination`、`Loading`、`SkeletonCard`、`StateCard`（空状态和加载失败，`actions` 里一定要给下一步） |
 | Ree 和问答 | `ReeMarkAvatar`、`QuestionBubble`、`AnswerBubble`、`Citation`。长回答或者有标题、列表的，用文章排版 |
 
+#### 顶栏和展示用的共用组件（用户 2026-12-04：能复用的都提成组件）
+
+**顶栏只有一个。** 每个页面都由 `app/(product)/layout.tsx` 套上 `SiteFrame`（`components/shell/site-frame.tsx`），里面的 `SiteHeader` 画导航（Rees · 悬赏 · 价格 · 关于，登录后是 Rees · 悬赏 · 我的 Ree）、语言、登录和注册、通知和账号菜单。页面不要自己画顶栏，也不要在自己的 CSS 里改 `.site-top`。页面之间的不同用参数表示：
+
+| 组件 | 参数 | 说明 |
+| --- | --- | --- |
+| `SiteFrame` | `user: ShellUser \| null`、`children` | 顶栏、页面、页脚、发帖窗口和提示。访客是 `null` |
+| `SiteHeader` | `user`、`sticky?: boolean` | `sticky` 时一直在最上面，滚动后加阴影（`is-sticky` / `is-stuck`）。现在只有首页用，由 `SiteFrame` 按网址决定 |
+| `currentPlace(path)` | 网址 | 当前页属于顶栏的哪一项：`rees`、`bounty`、`mine`、`pricing`、`about` 或 `null` |
+
+分享页 `/s/[slug]` 按设计没有站点顶栏，用自己的 `ShareFrame`。
+
+**展示用的部件**在 `components/ui/kit/showcase.tsx`，样式在 `showcase.css`，都在 `.ui` 根里用：
+
+| 组件 | 参数 | 用在 |
+| --- | --- | --- |
+| `StatPills` | `label`（列表的读屏名字）、`items: { key, value, label, short?, title?, tone?: 'c1' \| 'c2' \| 'coral' }[]` | 首页的统计。数字会从 0 跑上来；手机上用 `short` |
+| `CountUp` | `value` | 单独一个跑上来的数字，读屏直接读真实数字 |
+| `Tag` | `tone?: 'mute' \| 'ok' \| 'coral'` | 官方、你的、即将上线、你定价 |
+| `SectionTitle` | `id?`、`icon?`、`children` | 居中的小标题加图标（h2） |
+| `FeatureCard` | `icon`、`tone?: 'coral' \| 'ok'`、`title`、`tag?`、`note?`、`noteIcon?`、`link: { href, label }`、`children` | 只提供一件事的卡片。只有链接文字是链接，点整张卡也能用 |
+| `.ui-chip.is-float` | 类名 | 浮在页面上的小胶囊，比如首页的示例问题 |
+
+提问框用 `AskBox`（见下面「提问框」）。图标都在 `components/ui/icons.tsx`，路径照抄设计稿，线宽 1.9。新部件放进 kit 时，在这张表里加一行。
+
 Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：主人选过颜色就用选的，没选过就按 id 固定取一个，所以要把 `ree.color` 传给头像。
 
 ### 共用的 Ree、帖子和回答
@@ -131,7 +156,7 @@ const [source, setSource] = useState<CitationSnapshot | null>(null);
 
 ### 吸顶
 
-站点顶栏不吸顶，只有首页例外（第 47 版）：首页的顶栏一直在最上面，手机上也是，滚动后加一层浅阴影（`home.css` 和 `hero.tsx` 的 `useStuckHeader`）。首页因此没有自己的吸顶条。
+站点顶栏不吸顶，只有首页例外（第 47 版）：首页的顶栏一直在最上面，手机上也是，滚动后加一层浅阴影（`SiteHeader` 的 `sticky`，样式在 `site-frame.css`）。首页因此没有自己的吸顶条。
 
 其他页面最多有一条自己的吸顶条，贴在最上面（`.ui-sticky`，吸住时加 `is-stuck`），手机上不超过约 100px。进入和退出用两个不同的滚动位置，免得来回抖。
 

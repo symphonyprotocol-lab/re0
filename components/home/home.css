@@ -1,24 +1,6 @@
 /* 首页 (components/home), inside a `.ui` root. */
 
-/*
- * The wall starts at the top of the window, behind the header. Here the
- * header stays at the top while the page scrolls (v47), with a light shadow
- * once it has (hero.tsx `useStuckHeader`) -- on phones too.
- */
-.site-frame:has(.front-hero) .site-top {
-  position: sticky;
-  top: 0;
-  background: rgb(247 248 252 / 0.88);
-  backdrop-filter: blur(10px);
-  transition: box-shadow 0.25s ease;
-}
-.site-frame:has(.front-hero) .site-top.is-stuck {
-  box-shadow: 0 10px 24px rgb(32 34 58 / 0.08);
-}
-/* What the keyboard moves to is never left under it. */
-html:has(.front-hero) {
-  scroll-padding-top: calc(var(--site-top) + 8px);
-}
+/* The wall starts at the top of the window, behind the header, which stays at the top here (SiteHeader `sticky`). */
 .front-hero {
   position: relative;
   display: flex;
@@ -51,56 +33,6 @@ html:has(.front-hero) {
   margin-inline: auto;
   padding: max(18px, calc((100svh - var(--site-top) - 722px) / 2)) max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px));
 }
-
-.front-counts {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-.front-count {
-  --dot: var(--color-re-c1);
-  position: relative;
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  /* The mock-up's cards come out 94px tall: its rows share the extra 8px. */
-  min-height: 94px;
-  padding: 12px 16px 13px;
-  border-radius: var(--radius-re-stat);
-  background: var(--color-re-card);
-  box-shadow: var(--shadow-re-md);
-}
-.front-count::after {
-  position: absolute;
-  bottom: -7px;
-  left: 22px;
-  width: 16px;
-  height: 16px;
-  border-radius: 3px;
-  background: var(--color-re-card);
-  content: '';
-  transform: rotate(45deg);
-}
-.front-count.is-shared { --dot: var(--color-re-c2); }
-.front-count.is-total { --dot: var(--color-re-coral-500); }
-.front-count.is-total .ui-num { color: var(--color-re-coral-500); }
-.front-count-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-re-muted);
-  font-size: 13px;
-  font-weight: 700;
-}
-.front-count-label::before {
-  flex: none;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--dot);
-  content: '';
-}
-.front-count-short { display: none; }
 
 .front-mid .front-lede {
   margin-top: 4px;
@@ -298,26 +230,6 @@ html:has(.front-hero) {
   justify-content: center;
   gap: 8px;
 }
-.front-chips .ui-chip {
-  padding: 6px 13px;
-  box-shadow: 0 3px 10px rgb(32 34 58 / 0.07);
-  font-weight: 700;
-}
-/* A match's tag: 官方, 你的, or how helpful its answers were. */
-.front-tag {
-  padding: 1px 9px;
-  border-radius: var(--radius-re-pill);
-  background: var(--color-re-bg);
-  color: var(--color-re-muted);
-  font-size: 11.5px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-.front-tag.is-ok {
-  background: var(--color-re-ok-bg);
-  color: var(--color-re-ok-text);
-}
-
 /* ---- Two ways to earn (earn.tsx) --------------------------------------- */
 
 .front-earn {
@@ -325,138 +237,11 @@ html:has(.front-hero) {
   gap: 10px;
   margin-top: 6px;
 }
-.front-earn-title {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  color: var(--color-re-muted);
-  font-size: 13px;
-  font-weight: 800;
-}
-.front-earn-title > svg {
-  width: 15px;
-  height: 15px;
-  color: var(--color-re-coral-500);
-}
 .front-earn-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
-.front-ec {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 2px solid transparent;
-  border-radius: 20px;
-  background: var(--color-re-card);
-  box-shadow: 0 8px 24px rgb(32 34 58 / 0.08);
-  transition: transform 0.18s, border-color 0.18s;
-}
-/* A card is pressed through its link (`.front-ec-go`): only that card moves. */
-.front-ec:has(.front-ec-go:hover) {
-  border-color: var(--color-re-coral-ring);
-  transform: translateY(-2px);
-}
-.front-ec:has(.front-ec-go:focus-visible) {
-  outline: 3px solid var(--color-re-coral-600);
-  outline-offset: 2px;
-}
-.front-ec-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 14px 14px 14px 5px;
-  background: var(--color-re-coral-50);
-  color: var(--color-re-coral-600);
-}
-.front-ec-icon.is-fee {
-  background: var(--color-re-ok-bg);
-  color: var(--color-re-ok-text);
-}
-.front-ec-icon > svg {
-  width: 19px;
-  height: 19px;
-}
-.front-ec-body {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-}
-.front-ec-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.front-ec-head b {
-  font-size: 15px;
-  font-weight: 800;
-}
-.front-ec-tag {
-  padding: 2px 8px;
-  border-radius: var(--radius-re-pill);
-  background: var(--color-re-ok-bg);
-  color: var(--color-re-ok-text);
-  font-size: 11.5px;
-  font-weight: 800;
-}
-/* The bounty card's tag is coral, as the mock-up's 「4 个进行中」 is; it says 即将上线 until there are bounties. */
-.front-ec.is-bounty .front-ec-tag {
-  background: var(--color-re-coral-50);
-  color: var(--color-re-coral-700);
-}
-.front-ec small {
-  color: var(--color-re-muted);
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-.front-ec-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  font-size: 12px;
-  line-height: 1.45;
-}
-.front-ec-note > svg {
-  flex: none;
-  width: 13px;
-  height: 13px;
-  margin-top: 2px;
-  color: var(--color-re-muted);
-}
-.front-ec-go {
-  position: static;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  justify-self: start;
-  color: var(--color-re-coral-600);
-  font-size: 12.5px;
-  font-weight: 800;
-}
-.front-ec-go:hover {
-  color: var(--color-re-coral-700);
-}
-.front-ec-go:focus-visible {
-  outline: none;
-}
-.front-ec-go::after {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  content: '';
-}
-.front-ec-go > svg {
-  width: 13px;
-  height: 13px;
-}
-
 .front-foot {
   position: relative;
   z-index: 1;
@@ -492,15 +277,8 @@ html:has(.front-hero) {
 
 @media (max-width: 760px) {
   .front-mid { padding-top: 20px; }
-  .front-counts { gap: 8px; }
-  .front-count { min-height: 73px; padding: 9px 10px 10px; border-radius: 16px; }
-  .front-count .ui-num { font-size: 24px; }
-  .front-count-label { font-size: 11.5px; }
-  .front-count-long { display: none; }
-  .front-count-short { display: inline; }
   .front-box-bar { padding-left: 14px; }
   .front-acts, .front-earn-cards { grid-template-columns: minmax(0, 1fr); }
-  .front-ec { padding: 12px 14px; }
   .front-mid .front-lede { font-size: 17px; }
 }
 @media (pointer: coarse) {

@@ -80,7 +80,7 @@ describe('首页', () => {
     /* Left out when they could not be read; everything else stays. */
     state.counts = null;
     const without = await front();
-    expect(without).not.toContain('front-counts');
+    expect(without).not.toContain('ui-statpills');
     expect(without).toContain('front-box');
   });
 
@@ -104,10 +104,10 @@ describe('首页', () => {
   it('shows two ways to earn: bounties coming soon, which leads to how they will work, and the fee card with the code’s rules', async () => {
     const html = await front();
     const earn = html.slice(html.indexOf('<section class="front-earn"'), html.indexOf('</section>', html.indexOf('<section class="front-earn"')));
-    expect(earn).toContain('<h2 id="front-earn-title" class="front-earn-title">');
+    expect(earn).toContain('<h2 id="front-earn-title" class="ui-section-title">');
     expect(earn).toContain('在 re0 上赚钱的两种方式');
     /* Bounties: the rule, 即将上线 and the coming-soon page; no count and no featured bounty. */
-    const bounty = earn.slice(earn.indexOf('front-ec is-bounty'), earn.indexOf('<div class="front-ec">'));
+    const bounty = earn.slice(earn.indexOf('class="ui-feature"'), earn.lastIndexOf('class="ui-feature"'));
     expect(bounty).toContain('即将上线');
     expect(bounty).toContain('盲测全部答对，拿可提现的奖励');
     expect(bounty).toMatch(/<a [^>]*href="\/zh\/bounties"[^>]*>看悬赏怎么玩/);
