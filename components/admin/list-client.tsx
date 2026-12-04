@@ -176,6 +176,8 @@ export function ReasonAction({
   danger = false,
   look = 'secondary',
   icon,
+  dialogIcon,
+  triggerDanger = danger,
   onDone,
   children,
 }: {
@@ -193,6 +195,10 @@ export function ReasonAction({
   /** How the button that opens it looks: a small button, or a text action in a row. */
   look?: 'secondary' | 'danger' | 'primary' | 'text';
   icon?: ConsoleIconName;
+  /** The dialog's own glyph, when it differs from the button's (设为官方: a check). */
+  dialogIcon?: ConsoleIconName;
+  /** A red text action; by default as `danger`. The mockup keeps some undoable steps quiet in the row. */
+  triggerDanger?: boolean;
   onDone?: (data: unknown) => void;
   /** Extra form fields, read with FormData and sent along. */
   children?: ReactNode;
@@ -207,7 +213,7 @@ export function ReasonAction({
   return (
     <>
       {look === 'text' ? (
-        <TextAction danger={danger} onClick={() => (setError(''), setOpen(true))}>
+        <TextAction danger={triggerDanger} onClick={() => (setError(''), setOpen(true))}>
           {icon && <CI name={icon} />}
           {label}
         </TextAction>
@@ -222,12 +228,12 @@ export function ReasonAction({
         onClose={() => setOpen(false)}
         title={title}
         subtitle={subtitle}
-        icon={icon ?? (danger ? 'alert' : undefined)}
+        icon={dialogIcon ?? icon ?? (danger ? 'alert' : undefined)}
         danger={danger}
         footer={
           <>
             <Button onClick={() => setOpen(false)}>{t.common.actions.cancel}</Button>
-            <Button type="submit" form={formId} look={danger ? 'danger' : 'primary'} busy={busy}>
+            <Button type="submit" form={formId} look={danger ? 'danger' : 'primary'} className={danger ? 'is-solid' : undefined} busy={busy}>
               {confirmLabel}
             </Button>
           </>

@@ -10,8 +10,8 @@ import { CI, type ConsoleIconName } from '@/components/admin/console-icon';
 /**
  * The console's dialogs (the mockup's dlg sm): the kit's dialog, with the
  * console's own glyph in its corner (red for something that cannot be
- * undone), the console's density, and the buttons from the left, cancel
- * first. A native `<dialog>`: focus moves in and stays, Escape closes, and
+ * undone), the console's density, and the buttons on the right, cancel
+ * first; a step that cannot be undone is solid red. A native `<dialog>`: focus moves in and stays, Escape closes, and
  * focus goes back to the button that opened it.
  */
 export function Modal({
@@ -101,7 +101,7 @@ export function ConfirmModal({
           <Button data-autofocus="" onClick={onClose}>
             {t.common.actions.cancel}
           </Button>
-          <Button look={danger ? 'danger' : 'primary'} busy={busy} onClick={onConfirm}>
+          <Button look={danger ? 'danger' : 'primary'} className={danger ? 'is-solid' : undefined} busy={busy} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </>
