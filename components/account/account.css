@@ -5,12 +5,7 @@
 
 /* ---- The page --------------------------------------------------------- */
 
-.ui-page-in.acct-page.is-narrow { width: min(852px, 100%); }
-.ui-page-in.acct-page.is-list { width: min(932px, 100%); }
 .acct-back { justify-self: start; }
-.acct-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 12px; }
-.acct-head > div { flex: 1 1 320px; min-width: 0; }
-.acct-head p { margin-top: 2px; color: var(--color-re-muted); }
 
 .acct-layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); align-items: start; gap: 16px; }
 .acct-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
@@ -295,7 +290,6 @@
 
 /* ---- Lists of posts and Rees: 我的帖子, 收藏 (v47) ----------------------- */
 
-.ui-page-in.acct-page.is-wide { width: min(1152px, 100%); }
 .acct-tabs-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .acct-tabs-row > .ui-tabs { flex: 1 1 320px; row-gap: 4px; }
 .acct-tabs-row > .ui-btn svg:last-child { width: 14px; height: 14px; }

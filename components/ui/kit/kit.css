@@ -414,6 +414,18 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
 .ui-toast { display: flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 18px; background: var(--color-re-ink); box-shadow: var(--shadow-re-lg); color: #fff; font-size: 13px; font-weight: 800; pointer-events: auto; }
 .ui-toast svg { flex: none; width: 16px; height: 16px; color: #8fe3c5; }
 
+/* ---- A page's column and heading (page.tsx) ---------------------------- */
+
+.ui-page-in.is-narrow { width: min(852px, 100%); }
+.ui-page-in.is-list { width: min(932px, 100%); }
+.ui-page-in.is-wide { width: min(1152px, 100%); }
+.ui-page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 12px; }
+.ui-page-head > div { flex: 1 1 320px; min-width: 0; }
+.ui-page-head p { margin-top: 2px; color: var(--color-re-muted); font-size: 14px; font-weight: 600; }
+@media (max-width: 680px) {
+  .ui-page-head .ui-h1 { font-size: 24px; }
+}
+
 /* ---- Pagination, loading, empty and error ------------------------------ */
 
 .ui-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; color: var(--color-re-muted); font-size: 13px; font-weight: 800; }

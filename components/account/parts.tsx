@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon, type IconName } from '@/components/ui/icons';
-import { UI_ROOT } from '@/components/ui/kit/root';
+import { Page, PageHead, type PageWidth } from '@/components/ui/kit/page';
 import './account.css';
 
 /*
@@ -10,24 +10,22 @@ import './account.css';
  * Nothing here has state, so server and client components both use it.
  */
 
-/** A page: its heading, then what it holds. `narrow` is v45's 820px column, `list` its 900px one, `wide` v47's 1120px grid (收藏). */
+/** A page: its heading, then what it holds. See the kit's `Page` for the widths. */
 export function AccountPage({ title, lede, width, back, aside, children }: {
   title: ReactNode;
   lede?: ReactNode;
-  width?: 'narrow' | 'list' | 'wide';
+  width?: PageWidth;
   back?: { href: string; label: string };
   /** Beside the heading. */
   aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <main className={`${UI_ROOT} ui-page`}>
-      <div className={`ui-page-in acct-page${width ? ` is-${width}` : ''}`}>
-        {back && <BackLink {...back} />}
-        <PageHead title={title} lede={lede} aside={aside} />
-        {children}
-      </div>
-    </main>
+    <Page width={width} className="acct-page">
+      {back && <BackLink {...back} />}
+      <PageHead title={title} lede={lede} aside={aside} />
+      {children}
+    </Page>
   );
 }
 
@@ -37,18 +35,6 @@ export function BackLink({ href, label }: { href: string; label: string }) {
       <Icon name="arrowLeft" className="" />
       {label}
     </Link>
-  );
-}
-
-export function PageHead({ title, lede, aside }: { title: ReactNode; lede?: ReactNode; aside?: ReactNode }) {
-  return (
-    <header className="acct-head">
-      <div>
-        <h1 className="ui-h1">{title}</h1>
-        {lede && <p>{lede}</p>}
-      </div>
-      {aside}
-    </header>
   );
 }
 
