@@ -375,6 +375,27 @@ describe('the Ree page', () => {
   });
 });
 
+describe('the owner’s preview', () => {
+  it('is the Ree page with nothing to press, under 「← name / 预览」 and what it shows', async () => {
+    const { ReePreview } = await import('@/components/ree-page/ree-preview');
+    const html = wrap(createElement(ReePreview, { saved: ree, tab: 'qa', now: 0, mix: [], figures: { asked: 0, characters: 0, created: new Date(0).toISOString() } as never }));
+    const crumb = html.slice(html.indexOf('<p class="rpv-crumb">'));
+    expect(crumb).toMatch(/^<p class="rpv-crumb"><a [^>]*href="\/rees\/[^"]+\/settings">/);
+    expect(crumb).toMatch(/<\/svg>个税顾问<span class="workspace-link-progress"[^>]*><\/span><\/a><span aria-current="page"> \/ 预览<\/span><\/p>/);
+    expect(html).toContain(t.reeSetup.settings.previewNote);
+    expect(html).toContain(`${t.reeSetup.settings.backToSettings}<span class="workspace-link-progress"`);
+    expect(html).toContain(t.discover.public.qa.previewNote);
+    for (const part of ['reepg-owner', '<textarea', 'compose=']) expect(html, part).not.toContain(part);
+  });
+
+  it('shows only the note while the settings form is read', async () => {
+    const { ReePreview } = await import('@/components/ree-page/ree-preview');
+    const html = wrap(createElement(ReePreview, { saved: ree, draftId: '00000000-0000-4000-8000-0000000000e1', tab: 'qa', now: 0, mix: [], figures: { asked: 0, characters: 0, created: new Date(0).toISOString() } as never }));
+    expect(html).toContain(t.reeSetup.settings.draftPreviewLoading);
+    expect(html).not.toContain(t.discover.public.qa.previewNote);
+  });
+});
+
 describe('the Ree page route', () => {
   const props = { params: Promise.resolve({ slug: 'tax' }), searchParams: Promise.resolve({}) };
 

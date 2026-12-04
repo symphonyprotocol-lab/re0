@@ -162,3 +162,25 @@
   .reepg-askout > div > span { flex-basis: 100%; order: 3; }
 }
 .reepg-askout > div > a { margin-left: auto; }
+
+/* The owner's preview (ree-preview.tsx): 「← name / 预览」, then what it shows beside 返回设置. */
+.rpv-page { gap: 14px; }
+.rpv-crumb { color: var(--color-re-muted); font-size: 13.5px; font-weight: 700; }
+.rpv-crumb .ui-link { display: inline-flex; }
+.rpv-ban { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rpv-ban .ui-note { flex: 1 1 300px; }
+/* What a preview cannot show (the box, the posts, the comments): a dashed space with the line under its icon. */
+.rpv-page .reepg-ask > .ui-note,
+.rpv-page #ree-panel .ui-note {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 24px 16px;
+  border: 2px dashed var(--color-re-line);
+  border-radius: 20px;
+  background: none;
+  color: var(--color-re-muted);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
