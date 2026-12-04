@@ -44,6 +44,20 @@ export const zh = {
   all: '逛逛全部 Ree',
   pause: '暂停背景动画',
   resume: '继续背景动画',
+  /**
+   * 两种赚钱方式 (v46), under the examples. Bounties are not built yet: the rule and 即将上线, nothing to open.
+   * The fee range, the days and the payout minimum are filled from the code and the console's setting;
+   * `payoutAny` when the minimum could not be read.
+   */
+  earn: {
+    title: '在 re0 上赚钱的两种方式',
+    bounty: { title: '悬赏', tag: '即将上线', body: '管理员出题，你建一个 Ree 来答；盲测全部答对，拿可提现的奖励。' },
+    fee: { title: '回答问题，赚查询费', tag: '你定价', body: '把你的知识建成 Ree，设一个查询费（{min}–{max} credits）。它每回答一次，查询费全部归你。' },
+    payout: '别人用购买的 credits 付的查询费，{days} 天后可以提现到 PayPal（满 {usd} 可申请，先完成身份验证和税务声明）。',
+    payoutAny: '别人用购买的 credits 付的查询费，{days} 天后可以提现到 PayPal（先完成身份验证和税务声明）。',
+    pricing: '看作者能赚多少',
+    build: '建一个 Ree 开始赚',
+  },
   posts: {
     title: '大家在问',
     body: '公开的问题和 Ree 带出处的回答。',
@@ -95,6 +109,15 @@ export const en: Shape<typeof zh> = {
   all: 'Browse all Rees',
   pause: 'Pause background',
   resume: 'Resume background',
+  earn: {
+    title: 'Two ways to earn on re0',
+    bounty: { title: 'Bounties', tag: 'Coming soon', body: 'An admin sets the topic and questions; you build a Ree to answer. Pass every blind-test question to win credits you can withdraw.' },
+    fee: { title: 'Answer questions, earn fees', tag: 'Your price', body: 'Turn your knowledge into a Ree and set a creator fee ({min}–{max} credits). Each time it answers, the whole fee is yours.' },
+    payout: 'Fees paid with purchased credits can go to PayPal after {days} days (from {usd}, after identity and tax verification).',
+    payoutAny: 'Fees paid with purchased credits can go to PayPal after {days} days (after identity and tax verification).',
+    pricing: 'See what creators earn',
+    build: 'Build a Ree to start earning',
+  },
   posts: {
     title: 'What people are asking',
     body: 'Public questions, and answers from Rees with their sources.',

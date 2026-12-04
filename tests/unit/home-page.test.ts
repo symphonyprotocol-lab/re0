@@ -13,7 +13,7 @@ import { I18nProvider } from '@/i18n/client';
 import { messages } from '@/i18n';
 import type { WallItem } from '@/lib/domain/home';
 
-const state = vi.hoisted(() => ({ user: null as { id: string; lang: string } | null, wall: [] as unknown[], counts: { official: 1_204, shared: 31, total: 1_235 } as unknown, feed: [] as unknown[], feeds: [] as unknown[] }));
+const state = vi.hoisted(() => ({ user: null as { id: string; lang: string } | null, wall: [] as unknown[], counts: { official: 1_204, shared: 31, total: 1_235 } as unknown, feed: [] as unknown[], feeds: [] as unknown[], payoutMin: 500_000 as number | null }));
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/zh', useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {}, prefetch: () => {} }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('@/lib/http/session', () => ({ currentUser: async () => state.user }));
@@ -30,6 +30,12 @@ vi.mock('@/lib/services/ree-favorites', () => ({ favoriteReeIds: async () => [] 
 vi.mock('@/lib/services/invites', () => ({ rewardSettings: async () => null }));
 vi.mock('@/lib/services/public-rees', () => ({ ownShareableRee: async () => null }));
 vi.mock('@/lib/services/home', () => ({ homeCounts: async () => state.counts, homeWall: async () => state.wall }));
+vi.mock('@/lib/services/payout-minimum', () => ({
+  sitePayoutMinimum: async () => {
+    if (state.payoutMin === null) throw new Error('unreadable');
+    return { credits: state.payoutMin, revision: 'default' };
+  },
+}));
 vi.mock('@/lib/services/channels', () => ({ listChannels: async () => ({ items: [], next: null }) }));
 vi.mock('@/lib/services/posts', () => ({
   listFeed: async (tab: string, options: { q?: string }) => {
@@ -66,7 +72,7 @@ async function front(params: Params = {}): Promise<string> {
 const item = (n: number): WallItem => ({ postId: `post-${n}`, question: `第 ${n} 个问题怎么办？`, ree: { id: `ree-${n}`, slug: `answering-${n}`, name: `解答者 ${n}`, avatar: null, color: 'default' }, answer: `第 ${n} 个回答。`, source: { index: 3, title: `资料 ${n}` } });
 
 beforeEach(() => {
-  Object.assign(state, { user: null, wall: Array.from({ length: 8 }, (_, n) => item(n + 1)), counts: { official: 1_204, shared: 31, total: 1_235 }, feed: [], feeds: [] });
+  Object.assign(state, { user: null, wall: Array.from({ length: 8 }, (_, n) => item(n + 1)), counts: { official: 1_204, shared: 31, total: 1_235 }, feed: [], feeds: [], payoutMin: 500_000 });
 });
 
 describe('首页', () => {
@@ -112,6 +118,36 @@ describe('首页', () => {
 
   it('is still 首页 with the post window open or an unknown parameter', async () => {
     for (const params of [{ compose: 'private' }, { compose: 'public', ree: 'x' }, { tab: 'elsewhere' }, { q: '   ' }] as Params[]) expect(await front(params)).toContain('front-box');
+  });
+
+  it('shows two ways to earn: bounties coming soon with nothing to open, and the fee card with the code’s rules', async () => {
+    const html = await front();
+    const earn = html.slice(html.indexOf('<section class="front-earn"'), html.indexOf('</section>', html.indexOf('<section class="front-earn"')));
+    expect(earn).toContain('<h2 id="front-earn-title" class="front-earn-title">');
+    expect(earn).toContain('在 re0 上赚钱的两种方式');
+    /* Bounties: the rule and 即将上线; no count, no featured bounty, no link. */
+    const bounty = earn.slice(earn.indexOf('front-ec is-soon'), earn.indexOf('<div class="front-ec">'));
+    expect(bounty).toContain('即将上线');
+    expect(bounty).toContain('盲测全部答对，拿可提现的奖励');
+    expect(bounty).not.toMatch(/<a\b|href=|tabindex/);
+    expect(bounty.replace(/<svg[\s\S]*?<\/svg>|<[^>]+>/g, '')).not.toMatch(/\d/);
+    /* The fee card: the fee range, the days and the console's minimum; a visitor goes to the pricing page's answer. */
+    expect(earn).toContain('设一个查询费（0–10,000 credits）');
+    expect(earn).toContain('30 天后可以提现到 PayPal（满 $50.00 可申请，先完成身份验证和税务声明）');
+    expect(earn.match(/<a\b/g)).toHaveLength(1);
+    expect(earn).toMatch(/<a [^>]*href="\/zh\/pricing#faq-q5"[^>]*>看作者能赚多少/);
+
+    state.user = { id: 'u1', lang: 'zh' };
+    state.payoutMin = 1_000_000;
+    const signedIn = await front();
+    expect(signedIn).toMatch(/<a [^>]*href="\/rees\/new"[^>]*>建一个 Ree 开始赚/);
+    expect(signedIn).toContain('满 $100.00 可申请');
+
+    /* A minimum that could not be read is left out, not guessed. */
+    state.payoutMin = null;
+    const unread = await front();
+    expect(unread).toContain('30 天后可以提现到 PayPal（先完成身份验证和税务声明）');
+    expect(unread).not.toContain('$');
   });
 
   it('offers short real questions to start from, or none', () => {

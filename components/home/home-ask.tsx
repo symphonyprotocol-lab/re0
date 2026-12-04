@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useRef, useState, useTransition, type FormEvent, type KeyboardEvent } from 'react';
+import { Suspense, useEffect, useRef, useState, useTransition, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import type { HomeMatches } from '@/lib/domain/home';
 import { POST_MAX_ANSWERS, POST_QUESTION_MAX } from '@/lib/domain/post';
@@ -32,6 +32,8 @@ interface HomeAskProps {
   /** The signed-in account, whose draft this box may show; null for a visitor. */
   owner: AskOwner;
   paused: boolean;
+  /** Shown under the examples, and like them only while nothing is typed: the earning row. */
+  idle?: ReactNode;
 }
 
 /**
@@ -61,7 +63,7 @@ function WithParams(props: HomeAskProps) {
   return <Box key={props.owner ?? 'visitor'} {...props} params={useSearchParams().toString()} />;
 }
 
-function Box({ samples, owner, paused, params }: HomeAskProps & { params: string }) {
+function Box({ samples, owner, paused, idle, params }: HomeAskProps & { params: string }) {
   const { t, locale } = useI18n();
   const h = t.home;
   const router = useNavigationRouter();
@@ -308,6 +310,7 @@ function Box({ samples, owner, paused, params }: HomeAskProps & { params: string
           </Link>
         </div>
       )}
+      {!text && idle}
     </>
   );
 }

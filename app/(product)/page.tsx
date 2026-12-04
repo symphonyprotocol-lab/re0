@@ -5,6 +5,8 @@ import type { WallItem } from '@/lib/domain/home';
 import { currentUser } from '@/lib/http/session';
 import { explore } from '@/lib/services/explore';
 import { homeCounts, homeWall } from '@/lib/services/home';
+import { sitePayoutMinimum } from '@/lib/services/payout-minimum';
+import { formatCreditsUsd } from '@/lib/domain/payouts';
 import { listFeed, unansweredCount } from '@/lib/services/posts';
 import { homeMetadata } from '@/lib/home-metadata';
 import { siteJsonLd } from '@/lib/seo';
@@ -22,23 +24,33 @@ export const generateMetadata = homeMetadata;
  * With `?tab=` or `?q=` the address is the posts feed instead
  * (app/(product)/posts-feed, served there by the middleware).
  *
- * The first screen is in the first response: its reads are a kept count and
- * a look-up by id. Only what is under it streams in, out of sight.
+ * The first screen is in the first response: its reads are a kept count,
+ * a look-up by id and the payout minimum's one row. Only what is under it streams in, out of sight.
  */
 export default async function Page() {
-  const [user, { t, locale }, counts] = await Promise.all([currentUser(), serverMessages(), homeCounts()]);
+  const [user, { t, locale }, counts, payoutMin] = await Promise.all([currentUser(), serverMessages(), homeCounts(), payoutMinimum()]);
   const wall = await homeWall(locale);
   return (
     <>
       <JsonLd data={siteJsonLd(t.site.seo.description)} />
       <main className={`${UI_ROOT} ui-page`}>
-        <HomeHero counts={counts} wall={wall} samples={sampleQuestions(wall)} owner={user?.id ?? null} />
+        <HomeHero counts={counts} wall={wall} samples={sampleQuestions(wall)} owner={user?.id ?? null} payoutMin={payoutMin} />
         <Suspense fallback={null}>
           <Below wall={wall} viewerId={user?.id} />
         </Suspense>
       </main>
     </>
   );
+}
+
+/** The site's payout minimum in dollars for the earning row: one row by its key. Without it the row leaves the amount out. */
+async function payoutMinimum(): Promise<string | null> {
+  try {
+    return formatCreditsUsd((await sitePayoutMinimum()).credits);
+  } catch (error) {
+    console.error('home: payout minimum could not be read', error instanceof Error ? error.message : '');
+    return null;
+  }
 }
 
 async function Below({ wall, viewerId }: { wall: WallItem[]; viewerId: string | undefined }) {
