@@ -22,7 +22,7 @@ describe('which databases a run drops', () => {
 
   it('drops its own and the ones the tests name, and only new ones', () => {
     const before = [entry(10, 'own_11111111'), entry(11, 'test_run_ffffffff')];
-    const made = [entry(20, run), entry(21, 'own_22222222'), entry(22, 'm0101_0a1b2c3d'), entry(23, 'cutover_abc_d'), entry(24, 'fresh_abc_e'), entry(25, 'grants_abc_d'), entry(26, 'drivers_abc_d_pg_0'), entry(27, 'drivers_abc_d_neon_12')];
+    const made = [entry(20, run), entry(21, 'own_22222222'), entry(22, 'm0101_0a1b2c3d'), entry(23, 'cutover_abc_d'), entry(24, 'fresh_abc_e'), entry(25, 'grants_abc_d'), entry(26, 'drivers_abc_d_pg_0'), entry(27, 'drivers_abc_d_neon_12'), entry(28, 'own_0a1b2c3d4e5f')];
     expect(leftBehind(before, [...before, ...made], run)).toEqual({ drop: made, unknown: [] });
   });
 
@@ -31,7 +31,7 @@ describe('which databases a run drops', () => {
   });
 
   it('never drops re0, a system database, another run\'s or one it does not know, and leaves dev_ ones out', () => {
-    const others = ['re0', 'postgres', 'template0', 'template1', 'test_run_99999999', 'own_11111111; drop', 'own_1', 'notes'].map((name, index) => entry(40 + index, name));
+    const others = ['re0', 'postgres', 'template0', 'template1', 'test_run_99999999', 'own_11111111; drop', 'own_1', 'own_0a1b2c3d4e', 'notes'].map((name, index) => entry(40 + index, name));
     expect(leftBehind([], [...others, entry(60, 'dev_rees_0a1b2c3d')], run)).toEqual({ drop: [], unknown: others });
     for (const name of ['re0', 'postgres', 'template1']) expect(leftBehind([], [entry(1, name)], name).drop).toEqual([]);
   });

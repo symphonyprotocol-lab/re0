@@ -104,8 +104,8 @@ export function vitestArguments(args: readonly string[], driver: Driver): string
   return ['run', ...(theirs ? [] : ['--config', CONFIGS[driver]]), ...args];
 }
 
-/** own-database.ts, the migration tests, database-cutover.test.ts, app-grants.test.ts and database-drivers.test.ts. */
-const TEST_MADE = /^(own_[0-9a-f]{8}|m\d{4}_[0-9a-f]{8}|(cutover|fresh|grants)_[a-z]+_[a-z]+|drivers_[a-z]+_[a-z]+_(pg|neon)_\d+)$/;
+/** own-database.ts, local-dev-database.test.ts, the migration tests, database-cutover.test.ts, app-grants.test.ts and database-drivers.test.ts. */
+const TEST_MADE = /^(own_([0-9a-f]{8}|[0-9a-f]{12})|m\d{4}_[0-9a-f]{8}|(cutover|fresh|grants)_[a-z]+_[a-z]+|drivers_[a-z]+_[a-z]+_(pg|neon)_\d+)$/;
 const RUN_NAME = /^test_run_[0-9a-f]{8}$/;
 
 export interface OwnedDatabase {
