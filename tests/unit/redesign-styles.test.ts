@@ -41,6 +41,7 @@ const NEW = [
   'components/admin/cn-users.css',
   'components/admin/cn-govern.css',
   'components/admin/cn-platform.css',
+  'components/content/thread-card.css',
   'components/content/top-bar.css',
   'components/post-page/post-page.css',
   'components/ree-page/ree-page.css',
