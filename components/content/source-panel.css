@@ -1,4 +1,4 @@
-/* The source panel (components/content/source-panel.tsx), from the right; on a phone it is the whole screen. */
+/* The source panel (components/content/source-panel.tsx), from the right; on a phone, a sheet from below. */
 .srcp {
   width: min(420px, 100%);
   max-width: none;
@@ -20,9 +20,14 @@
 .srcp-ree > span:last-child { min-width: 0; }
 .srcp-ree b { display: block; font-size: 14px; font-weight: 900; line-height: 1.35; }
 .srcp-ree small { color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
-.srcp-title { font-size: 14px; font-weight: 800; }
-.srcp-text { max-height: 60vh; padding: 14px 16px; overflow-y: auto; border-radius: 4px 20px 20px 20px; background: var(--color-re-bg); font-size: 15px; line-height: 1.8; white-space: pre-wrap; }
+.srcp-text { max-height: 60vh; padding: 14px 16px; overflow-y: auto; border-radius: 4px 20px 20px 20px; background: var(--color-re-bg); font-size: 15px; font-weight: 600; line-height: 1.8; white-space: pre-wrap; }
 .srcp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 680px) {
+  .srcp { inset: auto 0 0; width: 100%; height: auto; max-height: 75vh; margin: 0; border-radius: 24px 24px 0 0; }
+  .srcp[open] { animation-name: srcp-up; }
+  .srcp-in { min-height: 0; }
+}
+@keyframes srcp-up { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) {
   .srcp[open] { animation: none; }
 }

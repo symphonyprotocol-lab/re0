@@ -1,22 +1,21 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { openingAsk, preloadsAskBox } from '@/components/ask/compose-link';
 import { handOffAsk } from '@/components/ask/drafts';
 import { composeHref } from '@/components/ask/rules';
 import { AiGuide, AiRound, type AiGuideItem } from '@/components/content/ai-answer';
-import { AnswerArticle, answerRee, WaitingAnswer, type AnswerActions } from '@/components/content/answer';
-import { Action, actionClass, ConfirmAction } from '@/components/content/bits';
+import { AnswerArticle, answerRee, useReeNote, WaitingAnswer, type AnswerActions } from '@/components/content/answer';
+import { Action, actionClass } from '@/components/content/bits';
 import { handoffParams } from '@/components/content/handoff-link';
 import { PostImages } from '@/components/content/post-images';
-import { PostList } from '@/components/content/post-list';
-import { HashtagText, PostHelpful, PostMeta, PostSave, PostState, postLoginHref, QuoteCard, useCopyPostLink } from '@/components/content/post-parts';
+import { authorName, HashtagText, PostMeta, PostSave, PostState, postLoginHref, QuoteStrip, useCopyPostLink, Visibility } from '@/components/content/post-parts';
 import { SourcePanel } from '@/components/content/source-panel';
 import { TopBar } from '@/components/content/top-bar';
 import { FollowupBox, type FollowupBoxHandle } from '@/components/post-page/followup-box';
 import { PaidRequests } from '@/components/post-page/paid-requests';
-import { PublishDialog, RenameForm } from '@/components/post-page/private-tools';
+import { PublishDialog, RenameForm, ReportDialog } from '@/components/post-page/private-tools';
 import { ReePicker } from '@/components/post-page/ree-picker';
 import { Round } from '@/components/post-page/round';
 import { answersComing, answersShown, isLive, isMine, isSettled, listedRounds, POLL_MS, shownState, threadOf, unfoldFor, withAi, withRequests, withVote } from '@/components/post-page/rules';
@@ -25,10 +24,11 @@ import { useCalls } from '@/components/post-page/use-calls';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon, type IconName } from '@/components/ui/icons';
 import { Menu } from '@/components/ui/kit/menu';
-import { Badge, Button, buttonClass, Note } from '@/components/ui/kit/parts';
+import { Button, buttonClass, Note } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber } from '@/i18n/format';
+import { fill, formatNumber, formatRelative } from '@/i18n/format';
+import { QUERY_BASE_FEE } from '@/lib/constants';
 import type { CitationSnapshot } from '@/lib/domain/answer';
 import { POST_TITLE_MAX, type FollowupView, type PaidRequestView, type PostAnswerView, type PostPage, type PostView as Post, type PrivateReeOption } from '@/lib/domain/post';
 import './post-page.css';
@@ -59,6 +59,8 @@ export function PostView({ initial, quoting, viewerId, now }: {
   const c = t.posts.card;
   const a = t.posts.ai;
   const f = t.posts.followups;
+  const w = t.postPage;
+  const reeNote = useReeNote();
   const n = (value: number) => formatNumber(value, locale);
   const toast = useToast();
   const router = useRouter();
@@ -162,8 +164,6 @@ export function PostView({ initial, quoting, viewerId, now }: {
   }, [initial]);
 
   const hasBox = live && (shown.length > 0 || (isPrivate && post.answerState === 'done') || post.followupAiOnly);
-  /* Nothing but the AI to ask: a public post's 继续问 AI, or a private thread no Ree is in. */
-  const askAi = live && signedIn && (post.followupAiOnly || (mine && isPrivate && post.answerState === 'done' && post.followupCandidates.length === 0)) ? () => box.current?.focus() : undefined;
 
   /* ---- Answers ---- */
 
@@ -189,26 +189,28 @@ export function PostView({ initial, quoting, viewerId, now }: {
     return signedIn ? target : `/login?returnTo=${encodeURIComponent(target)}`;
   };
 
-  /** `open`: its round can be acted on. */
-  const answer = (entry: PostAnswerView, open: boolean, first: boolean) => {
+  /** `open`: its round can be acted on. `first`: the first round, which may be quoted. */
+  const answer = (entry: PostAnswerView, open: boolean, first: boolean, tags: { mentioned: boolean; added: boolean } = { mentioned: false, added: false }) => {
     const askMore = open && signedIn && live && askable.has(entry.reeId) && !post.followupBlocked ? () => box.current?.mention(entry.reeId) : undefined;
     const actions: AnswerActions = isPrivate
-      ? { onHelpful: open ? () => vote(entry, 'helpful') : undefined, onUnhelpful: open ? () => vote(entry, 'unhelpful') : undefined, onCopyText: () => copyText(entry), onAskMore: askMore }
+      ? { onHelpful: open ? () => vote(entry, 'helpful') : undefined, onUnhelpful: open ? () => vote(entry, 'unhelpful') : undefined, onCopy: () => copyText(entry), onAskMore: askMore }
       : {
           onHelpful: open && signedIn ? () => vote(entry, 'helpful') : undefined,
           loginHref: open && !signedIn ? loginHref : undefined,
-          onCopyLink: () => void copyLink(`a-${entry.id}`),
+          onCopy: () => copyText(entry),
+          /* The first round of a post others can see. */
+          quote: open && first && live ? { href: quoteHref(entry.id), nofollow: !signedIn, onFollow: signedIn ? openingAsk : undefined } : undefined,
           onAskMore: askMore,
-          /* Only someone else's post, and its first round. */
-          quote: open && first && live && !mine ? { href: quoteHref(entry.id), nofollow: !signedIn, onFollow: signedIn ? openingAsk : undefined } : undefined,
-          onReport: open ? () => void call(entry.id, `/api/posts/answers/${entry.id}/report`, 'POST', undefined, () => toast(p.reported)) : undefined,
+          /* Not on one's own post. */
+          onReport: open && !mine ? () => void call(entry.id, `/api/posts/answers/${entry.id}/report`, 'POST', undefined, () => toast(p.reported)) : undefined,
         };
-    return <AnswerArticle key={entry.id} answer={entry} isPrivate={isPrivate} busy={busy(entry.id)} actions={actions} onSource={onSource} />;
+    return <AnswerArticle key={entry.id} answer={entry} mentioned={tags.mentioned} added={tags.added} busy={busy(entry.id)} actions={actions} onSource={onSource} />;
   };
 
   /* ---- Rees that wait for a price to be agreed to ---- */
 
   const [lacking, setLacking] = useState<string | null>(null);
+  const [changed, setChanged] = useState<ReadonlySet<string>>(() => new Set());
   const agree = (entry: PaidRequestView, scope: string | null) =>
     void run(entry.id, async () => {
       const set = (next: Partial<PaidRequestView>) => change((current) => withRequests(current, scope, (entries) => entries.map((other) => (other.id === entry.id ? { ...other, ...next } : other))));
@@ -225,7 +227,7 @@ export function PostView({ initial, quoting, viewerId, now }: {
           /* Nothing was taken: it is agreed to again, or not. */
           const price = Number(reply.price) || entry.price;
           set({ price });
-          toast(fill(p.paidChanged, { n: n(price) }));
+          setChanged((current) => new Set([...current, entry.id]));
         } else if (reply.error === 'already') {
           /* Agreed to in another tab. */
           await refresh();
@@ -242,13 +244,15 @@ export function PostView({ initial, quoting, viewerId, now }: {
   const decline = (entry: PaidRequestView, scope: string | null) =>
     void call(entry.id, `/api/posts/answers/${entry.id}/request`, 'POST', { action: 'decline' }, () => change((current) => withRequests(current, scope, (entries) => entries.filter((other) => other.id !== entry.id))));
   const requests = (entries: readonly PaidRequestView[], scope: string | null) => (
-    <PaidRequests entries={entries} followup={scope !== null} lacking={lacking} busy={busy} onAgree={(entry) => agree(entry, scope)} onDecline={(entry) => decline(entry, scope)} />
+    <PaidRequests entries={entries} lacking={lacking} changed={changed} busy={busy} onAgree={(entry) => agree(entry, scope)} onDecline={(entry) => decline(entry, scope)} />
   );
 
   /* ---- What its author can do ---- */
 
   const [renaming, setRenaming] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
   const more = useRef<HTMLDivElement>(null);
   const update = (key: string, next: { pinned?: boolean; archived?: boolean; title?: string | null }, done?: () => void) =>
     void call(
@@ -269,7 +273,7 @@ export function PostView({ initial, quoting, viewerId, now }: {
   const trash = (trashed: boolean) =>
     void call('trash', `/api/posts/${post.id}`, 'PATCH', { trashed }, () => {
       change((current) => ({ ...current, deleted: trashed }));
-      toast(trashed ? t.postPage.trashed : t.postPage.restored);
+      toast(trashed ? w.trashed : w.restored);
     });
   /* 转为公开: another post, a copy of the question and the first round, under review. Once. */
   const publish = (anonymous: boolean) =>
@@ -281,7 +285,6 @@ export function PostView({ initial, quoting, viewerId, now }: {
       (reply) => {
         change((current) => ({ ...current, publishedCopyId: String(reply.id) }));
         setPublishing(false);
-        toast(p.makePublicDone);
       },
       (error) => {
         if (error !== 'already') return null;
@@ -290,18 +293,32 @@ export function PostView({ initial, quoting, viewerId, now }: {
         return p.madePublic;
       },
     );
-  const summarize = () =>
-    void call('summary', `/api/posts/${post.id}/summary`, 'POST', undefined, () => void refresh(), (error) => {
-      if (error === 'already_summarized' || error === 'summary_running') void refresh();
-      const words: Record<string, string> = {
-        not_enough_answers: p.summaryNotEnough,
-        already_summarized: p.summaryAlready,
-        summary_running: p.summaryRunning,
-        summary_rejected: p.summaryRejected,
-        summary_failed: p.summaryFailed,
-      };
-      return words[error] ?? null;
+  const reportPost = () =>
+    void call('report-post', `/api/posts/${post.id}/report`, 'POST', undefined, () => {
+      setReporting(false);
+      toast(p.reportedPost);
     });
+  const summarize = () =>
+    void call(
+      'summary',
+      `/api/posts/${post.id}/summary`,
+      'POST',
+      undefined,
+      () => {
+        setSummaryError(null);
+        void refresh();
+      },
+      (error) => {
+        if (error === 'already_summarized' || error === 'summary_running') void refresh();
+        /* Nothing was taken: said where it is tried again. */
+        if (error === 'summary_failed' || error === 'summary_rejected') {
+          setSummaryError(error === 'summary_failed' ? p.summaryFailed : p.summaryRejected);
+          return '';
+        }
+        const words: Record<string, string> = { not_enough_answers: p.summaryNotEnough, already_summarized: p.summaryAlready, summary_running: p.summaryRunning };
+        return words[error] ?? null;
+      },
+    );
 
   /* ---- The ways from an AI answer to one with sources ---- */
 
@@ -322,25 +339,29 @@ export function PostView({ initial, quoting, viewerId, now }: {
       openingAsk(event);
     },
   });
-  const privateGuide: AiGuideItem[] = [
+  const question = [post.question, post.detail].filter(Boolean).join('\n');
+  /* Back to the box under it; where there is none, a new public post with the question in it. */
+  const rephrase: AiGuideItem = { icon: 'pen', title: w.rephrase, body: w.rephraseBody, ...(hasBox && signedIn ? { onClick: () => box.current?.focus() } : anew(question)) };
+  const privateLead: AiGuideItem[] = [
     { icon: 'plus', title: a.addRee, body: a.addReeBody, onClick: () => box.current?.addRee() },
-    { icon: 'text', title: a.rephrase, body: a.rephrasePrivateBody, onClick: () => box.current?.focus() },
+    { icon: 'globe', title: a.postAnew, body: a.postAnewBody, ...anew(question) },
   ];
   const guide: AiGuideItem[] = isPrivate
-    ? privateGuide
+    ? [rephrase]
     : [
-        { icon: 'text', title: t.postPage.rephrase, body: a.rephraseBody, ...anew([post.question, post.detail].filter(Boolean).join('\n')) },
+        rephrase,
+        { icon: 'plus', title: w.build, body: w.buildBody, href: '/rees/new' },
         { icon: 'at', title: a.mention, body: a.mentionBody, onClick: () => setRequesting((current) => !current) },
-        { icon: 'plus', title: a.create, body: a.createBody, href: '/rees/new' },
       ];
   const roundGuide = (round: FollowupView): AiGuideItem[] =>
     isPrivate
-      ? privateGuide
+      ? [...privateLead.slice(0, 1), rephrase]
       : [
-          { icon: 'text', title: t.postPage.postAnew, body: a.postAnewBody, ...anew(round.question) },
+          { icon: 'globe', title: w.postAnew, body: a.postAnewBody, ...anew(round.question) },
           { icon: 'at', title: a.mention, body: a.mentionFollowupBody, href: '/rees' },
         ];
 
+  const firstRees = new Set(post.answers.map((entry) => entry.reeId));
   const roundOf = (round: FollowupView) => (
     <Round
       /* Opened by its address after it was drawn, it starts again, unfolded. */
@@ -349,11 +370,11 @@ export function PostView({ initial, quoting, viewerId, now }: {
       number={numberOf.get(round.id)}
       postId={post.id}
       isPrivate={isPrivate}
-      now={now}
+      first={firstRees}
+      signedIn={signedIn}
       open={openRound === round.id}
       busy={busy(round.id)}
       guide={roundGuide(round)}
-      onAskAi={askAi}
       onAi={(next) => change((current) => withAi(current, round.id, next))}
       onRefresh={() => void refresh()}
       onDelete={() =>
@@ -363,19 +384,34 @@ export function PostView({ initial, quoting, viewerId, now }: {
         })
       }
       onReport={() => void call(round.id, `/api/posts/followups/${round.id}/report`, 'POST', undefined, () => toast(f.reported))}
-      answer={(entry, open) => answer(entry, open, false)}
+      answer={(entry, open, tags) => answer(entry, open, false, tags)}
     >
       {requests(round.paidRequests, round.id)}
     </Round>
   );
 
-  const menuItem = (icon: IconName, label: string, onClick: () => void, key?: string) => (
-    <button type="button" role="menuitem" className="ui-menu-item" disabled={key !== undefined && busy(key)} onClick={onClick}>
-      <Icon name={icon} className="" />
+  const menuItem = (label: string, onClick: () => void, key?: string, danger = false) => (
+    <button type="button" role="menuitem" className={`ui-menu-item${danger ? ' is-danger' : ''}`} disabled={key !== undefined && busy(key)} onClick={onClick}>
       {label}
     </button>
   );
   const heading = isPrivate && post.title ? post.title : post.question;
+  /* Shown to everyone it may be shown to: not under review, refused, taken down or in the trash. */
+  const visible = live && !post.deleted;
+  const generating = post.status === 'published' && post.answerState !== 'done';
+  const aiShown = Boolean(ai && shown.length === 0 && (ai.state === 'answered' || ai.state === 'running'));
+  /* A private post no Ree was chosen for: only the AI answers it. */
+  const aiOnlyPrivate = isPrivate && post.candidates === 0 && post.answers.length === 0;
+  /* The Rees its author chose, with those added in its follow-ups. */
+  const chosen = new Set([...post.answers, ...post.followups.flatMap((round) => round.answers)].map((entry) => entry.reeId)).size;
+  const banner = (tone: 'info' | 'err' | 'warn' | 'ok', icon: IconName, words: ReactNode, action?: ReactNode, role?: 'status') => (
+    <div className="postpg-ban">
+      <Note tone={tone} icon={icon} role={role}>
+        {words}
+        {action}
+      </Note>
+    </div>
+  );
 
   return (
     <>
@@ -383,181 +419,150 @@ export function PostView({ initial, quoting, viewerId, now }: {
         <div className="thinbar-id">
           <b>{heading}</b>
           <small>
-            <Badge icon={isPrivate ? 'lock' : 'globe'}>{isPrivate ? p.privateBadge : t.posts.mine.public}</Badge>
+            <Visibility isPrivate={isPrivate} />
+            <span className="postpg-bar-cost">{mine ? fill(w.spent, { n: n(post.spent ?? 0) }) : fill(w.followPrice, { n: n(QUERY_BASE_FEE) })}</span>
           </small>
         </div>
         {hasBox &&
           !post.followupBlocked &&
+          !generating &&
           (signedIn ? (
-            <Button look="primary" small icon="reply" onClick={() => box.current?.focus()}>
-              {f.title}
+            <Button look="primary" small icon="chat" onClick={() => box.current?.focus()}>
+              {w.jump}
             </Button>
           ) : (
             <Link rel="nofollow" href={loginHref} className={buttonClass('primary', { small: true })}>
-              {t.posts.followupComposer.signIn}
+              <Icon name="door" className="" />
+              {w.visitorGo}
             </Link>
           ))}
       </TopBar>
 
-      {post.deleted && (
-        <Note tone="warn" icon="trash">
-          {p.trashedNote}{' '}
-          <Button look="white" small busy={busy('trash')} onClick={() => trash(false)}>
-            {p.restore}
-          </Button>
-        </Note>
-      )}
+      {post.deleted && banner('warn', 'trash', p.trashedNote, <Button look="secondary" small icon="undo" busy={busy('trash')} onClick={() => trash(false)}>{p.restore}</Button>)}
+      {!post.deleted && post.status === 'pending' && banner('info', 'shield', c.pending)}
+      {!post.deleted && post.status === 'rejected' && banner('err', 'close', c.rejected)}
+      {!post.deleted && post.status === 'hidden' && (post.hiddenBy === 'reports' ? banner('warn', 'alert', c.hiddenReports) : banner('err', 'eyeOff', c.hiddenAdmin))}
+      {visible && isPrivate && post.pinned && banner('info', 'check', t.posts.mine.pinned)}
+      {visible && isPrivate && post.archived && banner('info', 'check', p.archivedNote)}
+      {visible &&
+        post.publishedCopyId &&
+        banner(
+          'ok',
+          'check',
+          p.makePublicDone,
+          <Link href={`/p/${post.publishedCopyId}`} className={buttonClass('secondary', { small: true })}>
+            {p.madePublic}
+            <Icon name="arrow" className="" />
+          </Link>,
+        )}
 
       <header className="postpg-q">
-        <PostMeta post={post} now={now} avatar={34} />
-        {/* The page's h1: the question, or a private post's new title with the question after it. */}
+        <PostMeta post={post} now={now} page />
+        {isPrivate && post.title && <span className="postpg-ttl">{post.title}</span>}
+        {/* The page's h1: the question. A private post's new title is above it. */}
         <h1 ref={title} className="postpg-title">
-          {isPrivate && post.title ? post.title : <HashtagText text={post.question} channels={post.channels} />}
+          <HashtagText text={post.question} channels={post.channels} />
         </h1>
-        {isPrivate && post.title && <p className="postpg-detail">{post.question}</p>}
         {post.detail && (
           <p className="postpg-detail">
             <HashtagText text={post.detail} channels={post.channels} />
           </p>
         )}
         <PostImages images={post.images} />
-        {post.quote && <QuoteCard quote={post.quote} now={now} />}
-        {renaming && live && (
-          <RenameForm
-            initial={post.title ?? post.question}
-            busy={busy('rename')}
-            onSave={(next) => update('rename', { title: next || null }, closeRename)}
-            onClose={closeRename}
-          />
-        )}
+        {post.quote && <QuoteStrip quote={post.quote} />}
         <div className="postpg-acts">
-          {!isPrivate && <PostHelpful post={post} signedIn={signedIn} loginHref={loginHref} onChange={(next) => change((current) => ({ ...current, ...next }))} />}
-          {shown.length > 0 ? (
-            <a
-              href="#answers"
-              className={actionClass()}
-              title={c.answers}
-              aria-label={`${c.answers} ${n(post.answered)}`}
-              onClick={(event) => {
-                const target = document.getElementById('answers');
-                if (!target || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                /* Not one more step to go back through. */
-                event.preventDefault();
-                target.scrollIntoView({ block: 'start' });
-                window.history.replaceState(null, '', '#answers');
-              }}
-            >
-              <Icon name="chat" className="" />
-              {n(post.answered)}
-            </a>
-          ) : (
-            <span className="pcard-number" title={c.answers}>
-              <Icon name="chat" className="" />
-              {n(post.answered)}
-            </span>
-          )}
-          {!isPrivate && (
+          {!isPrivate && visible && (
             <>
-              <PostSave post={post} signedIn={signedIn} loginHref={loginHref} onChange={(saved) => change((current) => ({ ...current, saved }))} />
-              <Action icon="link" title={c.share} label={c.share} onClick={() => void copyLink()} />
-              {live && !mine && (
-                <>
-                  <Link
-                    rel={signedIn ? undefined : 'nofollow'}
-                    href={quoteHref()}
-                    scroll={!signedIn}
-                    className={actionClass()}
-                    title={t.posts.quote.quotePostHint}
-                    {...(signedIn ? { onClick: openingAsk, ...preloadsAskBox } : {})}
-                  >
-                    <Icon name="quote" className="" />
-                    {t.posts.quote.quotePost}
-                  </Link>
-                  <ConfirmAction
-                    icon="info"
-                    label={p.reportPost}
-                    confirmLabel={p.report}
-                    question={p.reportPostConfirm}
-                    disabled={busy('report-post')}
-                    onConfirm={() => void call('report-post', `/api/posts/${post.id}/report`, 'POST', undefined, () => toast(p.reportedPost))}
-                  />
-                </>
+              <PostSave post={post} signedIn={signedIn} loginHref={loginHref} withLabel onChange={(saved) => change((current) => ({ ...current, saved }))} />
+              <Action icon="share" onClick={() => void copyLink()}>
+                {w.share}
+              </Action>
+              <Link
+                rel={signedIn ? undefined : 'nofollow'}
+                href={quoteHref()}
+                scroll={!signedIn}
+                className={actionClass()}
+                title={t.posts.quote.quotePostHint}
+                {...(signedIn ? { onClick: openingAsk, ...preloadsAskBox } : {})}
+              >
+                {w.quotePost}
+              </Link>
+              {signedIn && !mine && (
+                <Action disabled={busy('report-post')} onClick={() => setReporting(true)}>
+                  {p.reportPost}
+                </Action>
               )}
             </>
-          )}
-          {post.publishedCopyId && (
-            <Link href={`/p/${post.publishedCopyId}`} className={actionClass()}>
-              <Icon name="globe" className="" />
-              {p.madePublic}
-            </Link>
           )}
           {mine && !post.deleted && (
             <div ref={more} className="postpg-more">
               <Menu
-                label={t.postPage.more}
+                label={w.more}
                 triggerClassName={actionClass()}
                 busy={busy('trash')}
                 trigger={
                   <>
-                    <Icon name="chevronDown" className="" />
-                    {t.postPage.more}
+                    <Icon name="dots" className="" />
+                    {w.more}
                   </>
                 }
               >
                 {isPrivate && live && (
                   <>
-                    {menuItem('pin', post.pinned ? p.unpin : p.pin, () => update('pin', { pinned: !post.pinned }), 'pin')}
-                    {menuItem('archive', post.archived ? p.unarchive : p.archive, () => update('archive', { archived: !post.archived }), 'archive')}
-                    {menuItem('text', p.rename, () => setRenaming(true), 'rename')}
-                    {!post.publishedCopyId && menuItem('globe', p.makePublic, () => setPublishing(true), 'publish')}
+                    {menuItem(post.pinned ? p.unpin : p.pin, () => update('pin', { pinned: !post.pinned }), 'pin')}
+                    {menuItem(post.archived ? p.unarchive : p.archive, () => update('archive', { archived: !post.archived }), 'archive')}
+                    {menuItem(p.rename, () => setRenaming(true), 'rename')}
+                    {!post.publishedCopyId && menuItem(p.makePublic, () => setPublishing(true), 'publish')}
                   </>
                 )}
-                {menuItem('trash', p.trash, () => trash(true))}
+                {menuItem(p.trash, () => trash(true), undefined, true)}
               </Menu>
             </div>
           )}
         </div>
-        {isPrivate && post.archived && !post.deleted && <p className="ui-small">{p.archivedNote}</p>}
       </header>
-
-      {ai && shown.length === 0 && (ai.state === 'answered' || ai.state === 'running') ? (
-        /* No Ree answered: the AI did, and here are the ways to one that can. */
-        <>
-          <Note icon="clock">{isPrivate ? (post.candidates === 0 ? a.stateAiOnly : a.statePrivate) : mine ? a.state : a.stateOthers}</Note>
-          <AiRound ai={ai} postId={post.id} onAskAi={askAi} onChange={(next) => change((current) => withAi(current, null, next))} onRefresh={() => void refresh()} />
-          {mine && live && ai.state === 'answered' && (
-            <AiGuide items={guide}>
-              {requesting && <ReePicker title={a.requestTitle} exclude={[]} scope="post" onPick={requestRee} onClose={() => setRequesting(false)} />}
-            </AiGuide>
-          )}
-        </>
-      ) : (
-        <>
-          <PostState post={post} />
-          {ai?.state === 'skipped_balance' && shown.length === 0 && (
-            <AiRound ai={ai} postId={post.id} onChange={(next) => change((current) => withAi(current, null, next))} onRefresh={() => void refresh()} />
-          )}
-        </>
+      {renaming && live && (
+        <RenameForm
+          initial={post.title ?? post.question}
+          busy={busy('rename')}
+          onSave={(next) => update('rename', { title: next || null }, closeRename)}
+          onClose={closeRename}
+        />
       )}
 
-      {shown.length > 0 && (
-        <div id="answers" className="postpg-head">
-          <h2 className="ui-h2">{fill(p.answersHeading, { n: n(shown.length) })}</h2>
-          <p className="ui-small">{isPrivate ? fill(p.chosenNote, { n: n(post.answers.length) }) : post.candidates > 0 && fill(p.matchedNote, { candidates: n(post.candidates) })}</p>
+      {/* How its Rees were found: its author reads it on a post taken down or in the trash too. */}
+      {(visible || (mine && shown.length > 0)) &&
+        !aiShown &&
+        !(isPrivate && aiOnlyPrivate) &&
+        (isPrivate ? (
+          <p className="postpg-meta">
+            <Icon name="users" className="" />
+            {fill(w.chosen, { n: n(chosen) })}
+          </p>
+        ) : generating ? (
+          <p className="postpg-meta">
+            <Icon name="loader" className="" />
+            {fill(w.asking, { n: n(post.answers.length) })}
+          </p>
+        ) : (
+          post.candidates > 0 &&
+          shown.length > 0 && (
+            <p className="postpg-meta">
+              <Icon name="search" className="" />
+              {fill(w.matched, { c: n(post.candidates), n: n(shown.length) })}
+            </p>
+          )
+        ))}
+
+      {(shown.length > 0 || coming.length > 0) && (
+        <div id="answers" className="postpg-answers">
+          {shown.map((entry) => answer(entry, live, true))}
+          {coming.map((entry) => (
+            <WaitingAnswer key={entry.id} ree={answerRee(entry)} note={reeNote(entry.ownerName, entry.price)} text={entry.state === 'answering' ? entry.text : undefined} />
+          ))}
         </div>
       )}
-      <Summary
-        post={post}
-        answers={shown.length}
-        canWrite={mine && live && shown.length >= 2 && post.answerState === 'done'}
-        busy={busy('summary')}
-        onWrite={summarize}
-        onSource={onSource}
-      />
-      {shown.map((entry) => answer(entry, live, true))}
-      {coming.map((entry) => (
-        <WaitingAnswer key={entry.id} ree={answerRee(entry)} />
-      ))}
+      {visible && !generating && !aiShown && shown.length === 0 && <PostState post={post} />}
 
       {/* A Ree has answered since: the AI's are kept, folded, under them. */}
       {ai?.folded && shown.length > 0 && <AiRound ai={ai} postId={post.id} onChange={(next) => change((current) => withAi(current, null, next))} onRefresh={() => void refresh()} />}
@@ -568,57 +573,86 @@ export function PostView({ initial, quoting, viewerId, now }: {
             <Icon name="chevronDown" className="" />
             {aiRoundsOpen ? a.aiRoundsFold : fill(a.aiRoundsFolded, { n: n(aiRounds.length) })}
           </button>
-          {aiRoundsOpen && (
-            <section className="postpg-thread" aria-label={a.aiRoundsTitle}>
-              {aiRounds.map(roundOf)}
-            </section>
-          )}
+          {aiRoundsOpen && aiRounds.map(roundOf)}
         </>
       )}
 
-      {!isPrivate && post.answerState === 'done' && post.skipped > 0 && post.answered > 0 && <p className="ui-small">{fill(p.skipped, { n: n(post.skipped) })}</p>}
-      {mine && post.spent !== null && post.spent > 0 && <p className="ui-small">{fill(isPrivate ? p.privateSpent : p.spent, { n: n(post.spent) })}</p>}
-      {mine && live && post.paidRequests.length > 0 && requests(post.paidRequests, null)}
+      {listedRounds(rounds, threadOpen).map((entry) =>
+        'fold' in entry ? (
+          <button key="fold" type="button" className="ans-fold" aria-expanded="false" onClick={() => setThreadOpen(true)}>
+            <Icon name="chevronDown" className="" />
+            {fill(f.more, { n: n(entry.fold) })}
+          </button>
+        ) : (
+          roundOf(entry)
+        ),
+      )}
 
-      {(rounds.length > 0 || hasBox) && (
-        <section className="postpg-thread" aria-label={f.title}>
-          {numberOf.size > 0 && <h2 className="ui-h2">{fill(f.heading, { n: n(numberOf.size) })}</h2>}
-          {listedRounds(rounds, threadOpen).map((entry) =>
-            'fold' in entry ? (
-              <button key="fold" type="button" className="ans-fold" onClick={() => setThreadOpen(true)}>
-                <Icon name="chevronDown" className="" />
-                {fill(f.more, { n: n(entry.fold) })}
-              </button>
-            ) : (
-              roundOf(entry)
-            ),
-          )}
-          {hasBox && (
-            <FollowupBox
-              ref={box}
-              postId={post.id}
-              isPrivate={isPrivate}
-              aiOnly={post.followupAiOnly}
-              candidates={post.followupCandidates}
-              signedIn={signedIn}
-              loginHref={loginHref}
-              blocked={post.followupBlocked}
-              onAsked={() => void refresh()}
-            />
-          )}
+      {mine && live && requests(post.paidRequests, null)}
+
+      {quoting && quoting.items.length > 0 && (
+        <section className="postpg-sec" aria-labelledby="quoted-by">
+          <h2 id="quoted-by">{fill(t.posts.quote.quotedBy, { n: n(post.quotes) })}</h2>
+          {quoting.items.map((entry) => (
+            <Link key={entry.id} href={`/p/${entry.id}`} className="postpg-quoted">
+              <span>{entry.question}</span>
+              <small>
+                {[authorName(t, entry.author), formatRelative(entry.createdAt, now, locale, t.discover.public.qa.justNow), entry.answered > 0 ? fill(c.answered, { n: n(entry.answered) }) : null].filter(Boolean).join(' · ')}
+              </small>
+            </Link>
+          ))}
         </section>
       )}
 
-      {quoting && quoting.items.length > 0 && (
-        <section className="postpg-quotes" aria-labelledby="quoted-by">
-          <h2 id="quoted-by" className="ui-h2">
-            {fill(t.posts.quote.quotedBy, { n: n(post.quotes) })}
-          </h2>
-          <PostList tab="latest" quotes={post.id} initial={quoting} now={now} signedIn={signedIn} />
-        </section>
+      {aiShown && ai ? (
+        /* No Ree answered: the AI did, and here are the ways to one that can. */
+        <>
+          <div className="postpg-state">
+            <Icon name="clock" className="" />
+            <span>{isPrivate ? (aiOnlyPrivate ? a.stateAiOnly : a.statePrivate) : mine ? w.aiState : a.stateOthers}</span>
+          </div>
+          <AiRound ai={ai} postId={post.id} onChange={(next) => change((current) => withAi(current, null, next))} onRefresh={() => void refresh()} />
+          {mine && live && ai.state === 'answered' && (
+            <AiGuide lead={isPrivate ? privateLead : []} items={guide}>
+              {requesting && <ReePicker title={a.requestTitle} exclude={[]} scope="post" onPick={requestRee} onClose={() => setRequesting(false)} />}
+            </AiGuide>
+          )}
+        </>
+      ) : (
+        ai?.state === 'skipped_balance' && shown.length === 0 && <AiRound ai={ai} postId={post.id} onChange={(next) => change((current) => withAi(current, null, next))} onRefresh={() => void refresh()} />
+      )}
+
+      {mine && post.paidRequests.length === 0 && (
+        <Summary
+          post={post}
+          answers={shown.length}
+          canWrite={live && shown.length >= 2 && post.answerState === 'done'}
+          busy={busy('summary')}
+          error={summaryError}
+          onWrite={summarize}
+          onSource={onSource}
+        />
+      )}
+      {!mine && post.summary?.state === 'done' && <Summary post={post} answers={shown.length} canWrite={false} busy={false} error={null} onWrite={summarize} onSource={onSource} />}
+
+      {hasBox && !generating && (
+        <div className={signedIn ? 'postpg-compose' : undefined}>
+          <FollowupBox
+            ref={box}
+            postId={post.id}
+            isPrivate={isPrivate}
+            aiOnly={post.followupAiOnly}
+            candidates={post.followupCandidates}
+            signedIn={signedIn}
+            loginHref={loginHref}
+            blocked={post.followupBlocked}
+            onAsked={() => void refresh()}
+          />
+        </div>
       )}
 
       <PublishDialog open={publishing} busy={busy('publish')} onClose={() => setPublishing(false)} onPublish={publish} />
+      <ReportDialog open={reporting} busy={busy('report-post')} onClose={() => setReporting(false)} onReport={reportPost} />
       <SourcePanel citation={source?.citation ?? null} ree={source ? answerRee(source.answer) : null} onClose={() => setSource(null)} />
     </>
   );

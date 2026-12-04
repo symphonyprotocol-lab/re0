@@ -39,7 +39,7 @@ const links = (out: string, href: string) =>
 const citation: CitationSnapshot = { index: 1, knowledgeId: 'k1', title: 'Leave guide', kind: 'page', locator: { heading: 'Annual leave' }, excerpt: 'Seven days.' };
 
 const answer = (over: Partial<PostAnswerView> = {}): PostAnswerView => ({
-  id: 'a1', reeId: 'r1', reeSlug: 'hr-basics', reeName: 'HR Basics', reeAvatar: null, reeColor: 'default', official: false, similarity: 0.82, state: 'answered',
+  id: 'a1', reeId: 'r1', reeSlug: 'hr-basics', reeName: 'HR Basics', reeAvatar: null, reeColor: 'default', ownerName: 'Owner', price: 20, official: false, similarity: 0.82, state: 'answered',
   text: 'Seven days [1].', truncated: false, citations: [citation], helpful: 4, voted: false, pinned: false, paid: false, unhelpful: 0, unvoted: false, cost: null, ...over,
 });
 
@@ -166,28 +166,35 @@ describe('an answer', () => {
     expect(long).toContain('回答没有完成');
   });
 
-  it('lists every source with its place', () => {
-    expect(html(createElement(AnswerSources, { citations: [citation], onSource: none }))).toContain('[1] Leave guide · Annual leave');
+  it('lists every source by its number and title; where in it is for its panel', () => {
+    const out = html(createElement(AnswerSources, { citations: [citation], onSource: none }));
+    expect(out).toContain('[1] Leave guide');
+    expect(out).not.toContain('Leave guide · Annual leave');
     expect(html(createElement(AnswerSources, { citations: [], onSource: none }))).toBe('');
   });
 
-  it('offers only the actions it is given', () => {
+  it('says whose Ree it is and what an answer costs, and offers only the actions it is given', () => {
     const bare = html(createElement(AnswerArticle, { answer: answer(), onSource: none }));
     expect(bare).toContain('id="a-a1"');
-    expect(bare).toContain('匹配 0.82');
-    for (const text of ['有帮助', '举报', '引用</a>', '继续问']) expect(bare).not.toContain(text);
-    const all = html(createElement(AnswerArticle, { answer: answer({ paid: true, official: true }), onSource: none, actions: { onHelpful: none, onCopyLink: none, onReport: none, onAskMore: none, quote: { href: '/p/p1?compose=public', nofollow: true } } }));
-    for (const text of ['有帮助 4', '举报', '继续问 HR Basics', '付费回答', '官方']) expect(all).toContain(text);
+    expect(bare).toContain('Owner · 20 credits');
+    expect(bare).not.toContain('匹配');
+    /* Without a way to vote, only the count. */
+    expect(bare).toContain('有帮助 4');
+    for (const text of ['举报', '引用</a>', '继续问它', '复制']) expect(bare).not.toContain(text);
+    const all = html(
+      createElement(AnswerArticle, { answer: answer({ paid: true, official: true }), mentioned: true, onSource: none, actions: { onHelpful: none, onCopy: none, onReport: none, onAskMore: none, quote: { href: '/p/p1?compose=public', nofollow: true } } }),
+    );
+    for (const text of ['有帮助 4', '复制', '举报', '继续问它', '付费回答', '被 @']) expect(all).toContain(text);
+    expect(all).not.toContain('官方');
     expect(links(all, '/zh/p/')).toEqual([['/zh/p/p1?compose=public', 'nofollow']]);
     expect(links(html(createElement(AnswerArticle, { answer: answer(), onSource: none, actions: { loginHref: '/login' } })), '/login')).toEqual([['/login', 'nofollow']]);
   });
 
-  it('on a private post shows its cost, no score and no number of votes', () => {
-    const out = html(createElement(AnswerArticle, { answer: answer({ cost: 20, unvoted: true }), isPrivate: true, onSource: none, actions: { onHelpful: none, onUnhelpful: none, onCopyText: none } }));
-    expect(out).toContain('20 credits');
+  it('on a private post offers 没帮助, and marks a Ree added to the thread', () => {
+    const out = html(createElement(AnswerArticle, { answer: answer({ cost: 20, unvoted: true }), added: true, onSource: none, actions: { onHelpful: none, onUnhelpful: none, onCopy: none } }));
     expect(out).toContain('没帮助');
+    expect(out).toContain('新加');
     expect(out).not.toContain('匹配');
-    expect(out).not.toContain('有帮助 4');
   });
 
   it('says it is being written', () => {
@@ -206,8 +213,9 @@ describe('the AI answer', () => {
     expect(out).not.toContain('ans-cite');
   });
 
-  it('lets its asker vote, anyone else report it once it is public, and nobody report a private one', () => {
-    expect(own({})).toContain('没帮助');
+  it('lets its asker vote 有帮助 (the design has no 没帮助), anyone else report it once it is public, and nobody report a private one', () => {
+    expect(own({})).toContain('有帮助');
+    expect(own({})).not.toContain('没帮助');
     expect(own({})).not.toContain('举报');
     const other = html(createElement(AiAnswerCard, { ai: ai(), onChange: none }));
     expect(other).toContain('举报');
@@ -218,7 +226,8 @@ describe('the AI answer', () => {
   it('tells its asker where the review stands', () => {
     expect(own({ review: 'pending' })).toContain('审核通过后所有人都能看到');
     expect(own({ review: 'rejected' })).toContain('没有通过审核');
-    expect(own({ review: null, private: true })).toContain('仅你可见');
+    /* A private one has no 仅你可见 of its own: the page's mark says it. */
+    expect(own({ review: null, private: true })).not.toContain('仅你可见');
   });
 
   it('shows each state: being written, skipped, folded, failed', () => {

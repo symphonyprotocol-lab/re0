@@ -8,7 +8,7 @@ const start = Date.parse(AT);
 const later = start + AI_WAIT_MS;
 
 const answer = (id: string, more: Partial<PostAnswerView> = {}): PostAnswerView => ({
-  id, reeId: `r-${id}`, reeSlug: id, reeName: id, reeAvatar: null, reeColor: 'default', official: false, similarity: 0.8, state: 'answered', text: 'x', truncated: false, citations: [], helpful: 2, voted: false, pinned: false, paid: false,
+  id, reeId: `r-${id}`, reeSlug: id, reeName: id, reeAvatar: null, reeColor: 'default', ownerName: 'Owner', price: 20, official: false, similarity: 0.8, state: 'answered', text: 'x', truncated: false, citations: [], helpful: 2, voted: false, pinned: false, paid: false,
   unhelpful: 1, unvoted: false, cost: null, ...more,
 });
 const round = (id: string, more: Partial<FollowupView> = {}): FollowupView => ({

@@ -3,7 +3,9 @@
 .pcard > * { min-width: 0; }
 .pcard-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
 .pcard-meta > b { min-width: 0; color: var(--color-re-ink); font-weight: 800; overflow-wrap: anywhere; }
-.post-person { display: inline-grid; flex: none; place-items: center; overflow: hidden; border-radius: 50%; background: var(--color-re-line); color: var(--color-re-ink); font-size: 10px; font-weight: 900; line-height: 1; }
+.post-person { display: inline-grid; flex: none; place-items: center; overflow: hidden; border-radius: 50%; background: var(--color-re-person-bg); color: var(--color-re-person-text); font-size: 10px; font-weight: 900; line-height: 1; }
+/* The viewer's own. */
+.post-person.is-me { background: linear-gradient(135deg, var(--color-re-c1), var(--color-re-c2)); color: #fff; }
 .post-person img { width: 100%; height: 100%; object-fit: cover; }
 .post-person svg { width: 55%; height: 55%; }
 
@@ -34,6 +36,18 @@
 .pcard-number { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 800; }
 .pcard-number svg { width: 16px; height: 16px; }
 
+.post-cat { margin-left: 4px; padding: 2px 9px; border-radius: var(--radius-re-pill); background: var(--color-re-bg); color: var(--color-re-muted); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.post-vis { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: var(--radius-re-pill); background: var(--color-re-info-bg); color: var(--color-re-info-text); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.post-vis.is-private { background: var(--color-re-private-bg); color: var(--color-re-private-text); }
+.post-vis svg { flex: none; width: 12px; height: 12px; }
+.post-qstrip { display: grid; grid-template-columns: auto 30px minmax(0, 1fr); align-items: start; gap: 8px; padding: 10px 12px; border-left: 3px solid var(--color-re-c2); border-radius: 16px; background: var(--color-re-bg); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.post-qstrip-l { padding-top: 6px; color: var(--color-re-muted); font-size: 11px; font-weight: 900; }
+.post-qstrip b { display: block; font-size: 12.5px; font-weight: 900; }
+a.post-qstrip:hover b { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 680px) {
+  .post-qstrip { grid-template-columns: 30px minmax(0, 1fr); }
+  .post-qstrip-l { grid-column: 1 / -1; padding-top: 0; }
+}
 .pquote { display: grid; gap: 6px; padding: 10px 14px; border-left: 3px solid var(--color-re-c2); border-radius: 16px; background: var(--color-re-bg); font-size: 13px; overflow-wrap: anywhere; }
 a.pquote:hover .pquote-q { text-decoration: underline; text-underline-offset: 3px; }
 .pquote.is-gone { border-left-color: var(--color-re-faint); color: var(--color-re-muted); }

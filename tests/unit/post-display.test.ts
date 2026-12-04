@@ -34,7 +34,7 @@ describe('plainOf', () => {
 });
 
 const t = messages('zh');
-const ree = (id: string, name: string) => ({ id: `ans-${id}`, reeId: id, reeSlug: id, reeName: name, reeAvatar: null, reeColor: 'default', official: false, similarity: 0.8, state: 'answered' as const, text: 'x', truncated: false, citations: [], helpful: 0, voted: false, pinned: false, paid: false, unhelpful: 0, unvoted: false, cost: null });
+const ree = (id: string, name: string) => ({ id: `ans-${id}`, reeId: id, reeSlug: id, reeName: name, reeAvatar: null, reeColor: 'default', ownerName: 'Owner', price: 20, official: false, similarity: 0.8, state: 'answered' as const, text: 'x', truncated: false, citations: [], helpful: 0, voted: false, pinned: false, paid: false, unhelpful: 0, unvoted: false, cost: null });
 const citation = { index: 2, title: '组件状态清单', excerpt: '默认、悬停、聚焦、禁用', kind: 'text' } as never;
 const post: PostView = {
   id: '00000000-0000-4000-8000-000000000001', visibility: 'public', title: null, pinned: false, archived: false, publishedCopyId: null, question: '按钮组件规范？', detail: '', lang: 'zh', category: null,
@@ -76,7 +76,6 @@ describe('a post\'s 👍 and 💬 (2026-11-20)', () => {
   it('opens the post at its answers from the card, and scrolls to them on the post', () => {
     expect(render(PostCard, { post, now: 0, signedIn: false })).toMatch(/<a title="回答" aria-label="回答 \d+" class="workspace-link icon-btn" href="(\/zh)?\/p\/00000000-0000-4000-8000-000000000001#answers">/);
     const page = render(PostPageView, { initial: post, viewerId: null, now: 0 });
-    expect(page).toContain('<a href="#answers" class="content-act" title="回答" aria-label="回答 2">');
-    expect(page).toContain('<div id="answers" class="postpg-head">');
+    expect(page).toContain('<div id="answers" class="postpg-answers">');
   });
 });

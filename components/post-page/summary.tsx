@@ -1,42 +1,57 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import type { CitationSnapshot } from '@/lib/domain/answer';
 import { POST_SUMMARY_FEE, type PostAnswerView, type PostView } from '@/lib/domain/post';
 import { AnswerText } from '@/components/content/answer-text';
-import { Pending } from '@/components/content/bits';
+import { Tag } from '@/components/content/answer';
 import { Icon } from '@/components/ui/icons';
-import { Button } from '@/components/ui/kit/parts';
+import { Button, Note } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
 
 /**
- * 圆桌总结: the answers in one. Each `[A2]` in it names the Ree, and opens
- * the source where there is one. `canWrite` (its author, once enough Rees
- * have answered) shows the way to have it written, or written again after
- * an answer it drew on was taken away, with what that costs.
+ * 圆桌总结: the answers in one, with the Rees it drew on. Each `[A2]` in it
+ * names the Ree, and opens the source where there is one. `canWrite` (its
+ * author, once enough Rees have answered) shows the way to have it written,
+ * or written again after an answer it drew on was taken away, with what
+ * that costs; `error` says why the last try came to nothing.
  */
-export function Summary({ post, answers, canWrite, busy, onWrite, onSource }: {
+export function Summary({ post, answers, canWrite, busy, error, onWrite, onSource }: {
   post: PostView;
   answers: number;
   canWrite: boolean;
   busy: boolean;
+  error: string | null;
   onWrite: () => void;
   onSource: (citation: CitationSnapshot, answer: PostAnswerView) => void;
 }) {
   const { t, locale } = useI18n();
   const p = t.posts.page;
   const { summary } = post;
-  if (summary?.state === 'running') return <Pending>{p.summaryRunning}</Pending>;
+  const box = (running: boolean, hint: string, action?: ReactNode) => (
+    <section className="postpg-sum" aria-label={p.summaryTitle} aria-busy={running || undefined}>
+      <Icon name={running ? 'loader' : 'users'} className={running ? 'is-spin' : ''} />
+      <span>
+        <b>{p.summaryTitle}</b>
+        <small role={running ? 'status' : undefined}>{hint}</small>
+      </span>
+      {action}
+    </section>
+  );
+  if (summary?.state === 'running') return box(true, p.summaryRunning);
   if (summary?.state === 'done') {
+    const rees = [...new Set(summary.sources.map((entry) => entry.reeId))].flatMap((reeId) => post.answers.find((entry) => entry.reeId === reeId) ?? []);
     return (
-      <article className="postpg-summary" aria-labelledby="summary">
-        <h2 id="summary" className="ui-h3">
-          <Icon name="sparkle" className="" />
+      <article className="ans-guide" aria-labelledby="summary">
+        <h3 id="summary">
+          <Icon name="users" className="" />
           {p.summaryTitle}
-        </h2>
+        </h3>
         <AnswerText
           text={summary.content}
           plain
+          bare
           marker={(marker, key) => {
             const kept = summary.sources.find((entry) => entry.marker === marker);
             const answer = kept && post.answers.find((entry) => entry.reeId === kept.reeId);
@@ -53,23 +68,32 @@ export function Summary({ post, answers, canWrite, busy, onWrite, onSource }: {
             );
           }}
         />
+        {rees.length > 0 && (
+          <div className="postpg-tags">
+            {rees.map((entry) => (
+              <Tag key={entry.reeId}>{entry.reeName}</Tag>
+            ))}
+          </div>
+        )}
       </article>
     );
   }
   if (!canWrite) return null;
   const free = post.summaryStale && post.summaryRewriteFree;
   return (
-    <section className="ui-card postpg-write" aria-label={p.summaryTitle}>
-      <Icon name="sparkle" className="" />
-      <div>
-        <h2 className="ui-h3">{p.summaryTitle}</h2>
-        <p className="ui-small">
-          {post.summaryStale ? (free ? p.summaryStale : p.summaryStalePaid) : fill(post.visibility === 'private' ? p.summaryHintPrivate : p.summaryHint, { n: formatNumber(answers, locale) })}
-        </p>
-      </div>
-      <Button look="secondary" small busy={busy} onClick={onWrite}>
-        {free ? p.summaryAgain : fill(p.summaryGo, { fee: POST_SUMMARY_FEE })}
-      </Button>
-    </section>
+    <>
+      {error && (
+        <Note tone="err" icon="alert" role="alert">
+          {error}
+        </Note>
+      )}
+      {box(
+        false,
+        post.summaryStale ? (free ? p.summaryStale : p.summaryStalePaid) : fill(post.visibility === 'private' ? p.summaryHintPrivate : p.summaryHint, { n: formatNumber(answers, locale) }),
+        <Button look="secondary" small busy={busy} onClick={onWrite}>
+          {free ? p.summaryAgain : fill(p.summaryGo, { fee: POST_SUMMARY_FEE })}
+        </Button>,
+      )}
+    </>
   );
 }

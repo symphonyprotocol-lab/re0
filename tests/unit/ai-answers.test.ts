@@ -44,7 +44,7 @@ const base: PostView = {
   aiAnswer: answered, followupCount: 0, followups: [], followupCandidates: [], followupBlocked: null, followupAiOnly: false, deleted: false,
 };
 /* The follow-up box's way to pick a Ree. */
-const AT = `>${zh.posts.followupComposer.at}</button>`;
+const AT = `>${zh.postPage.at}</button>`;
 const now = Date.parse('2026-11-20T01:00:00Z');
 const page = (post: PostView) => renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t: zh, children: createElement(PostPageView, { initial: post, viewerId: 'me', now }) }));
 const card = (post: PostView) => renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t: zh, children: createElement(PostCard, { post, now, signedIn: true }) }));
@@ -91,27 +91,29 @@ describe('the model is a general assistant with no sources', () => {
 describe('the asker reads the AI answer, marked as no Ree’s', () => {
   it('shows the state line, the card with its tags, note and cost, the guidance, and no Ree mark or citation', () => {
     const html = page(base);
-    expect(html).toContain(html_(a.state));
-    expect(a.state).not.toContain('只有你能看到');
+    expect(html).toContain(html_(zh.postPage.aiState));
+    expect(zh.postPage.aiState).not.toContain('只有你能看到');
     expect(html).toContain(AI_CARD);
-    expect(html).toContain(`>${a.title}</b>`);
-    expect(html).toContain(a.noSource);
+    expect(html).toContain(`>${zh.postPage.aiTitle}</b>`);
+    /* No sources, and what it cost, under its name. */
+    expect(html).toContain(`>${zh.postPage.aiTag} · ${AI_ANSWER_FEE} credits</small>`);
     /* A public post's, passed review: everyone reads it, so no "仅你可见" and no review note. */
     expect(html).not.toContain(a.onlyYou);
     expect(html).not.toContain(a.reviewPendingNote);
-    expect(html).toContain(a.note);
+    expect(html).toContain(zh.postPage.aiNote);
     expect(html).toContain('<strong>又卷边</strong>');
-    expect(html).toContain(`>${fill(a.cost, { n: String(AI_ANSWER_FEE) })}</span>`);
-    for (const label of [a.helpful, a.unhelpful, a.copy]) expect(html).toContain(`</svg>${label}</button>`);
-    expect(html).toContain(a.guideTitle);
-    for (const label of [zh.postPage.rephrase, a.mention, a.create]) expect(html).toContain(`<b>${label}</b>`);
-    /* 换个说法 says that it asks in public, and opens the post window with the question kept in the tab, not in the address. */
-    expect(zh.postPage.rephrase).toContain('公开');
+    expect(html).toContain(`</svg>${a.helpful}</button>`);
+    /* The design's card: 有帮助 and 复制, no 没帮助. */
+    expect(html).toContain(`>${zh.postPage.copy}</button>`);
+    expect(html).not.toContain(`>${zh.postPage.unhelpful}</button>`);
+    expect(html).toContain(zh.postPage.guideTitle);
+    for (const label of [zh.postPage.rephrase, a.mention, zh.postPage.build]) expect(html).toContain(`${label}</b>`);
+    /* No box to go back to: 换个说法 opens the post window, the question kept in the tab, not in the address. */
     expect(html).toContain('compose=public&amp;draft=handoff"');
     expect(html).not.toContain('ask=');
     /* No "nobody could answer" line and no follow-up box: nobody to ask on. */
     expect(html).not.toContain(noAnswer);
-    expect(html).not.toContain(zh.posts.followupComposer.placeholder);
+    expect(html).not.toContain(zh.postPage.placeholder);
   });
 
   it('reads as before for anyone else while there is none they may read: no card, the unmatched line', () => {
@@ -125,14 +127,13 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
     const html = page({ ...base, author: { kind: 'user', name: '林夏', avatar: null, mine: false }, aiAnswer: public_ });
     expect(html).toContain(AI_CARD);
     expect(html).toContain(html_(a.stateOthers));
-    expect(html).toContain(a.noSource);
-    expect(html).toContain(a.note);
+    expect(html).toContain(zh.postPage.aiTag);
+    expect(html).toContain(zh.postPage.aiNote);
     expect(html).toContain('<strong>又卷边</strong>');
     expect(html).not.toContain(a.onlyYou);
     expect(html).not.toContain(`</svg>${a.helpful}</button>`);
-    expect(html).not.toContain(`</svg>${a.unhelpful}</button>`);
-    expect(html).toContain(`</svg>${a.copy}</button>`);
-    expect(html).not.toContain(fill(a.cost, { n: String(AI_ANSWER_FEE) }));
+    expect(html).not.toContain(`>${zh.postPage.unhelpful}</button>`);
+    expect(html).toContain(`>${zh.postPage.copy}</button>`);
     expect(html).not.toContain(a.guideTitle);
     expect(html).not.toContain(noAnswer);
     /* A visitor reads it too, and gets the sign-in line to ask the AI on. */
@@ -152,18 +153,19 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
     expect(rejected).toContain(`>${a.reviewRejected}</span>`);
     expect(rejected).toContain(a.reviewRejectedNote);
     /* The fee stays charged: they got the answer. */
-    expect(rejected).toContain(`>${fill(a.cost, { n: String(AI_ANSWER_FEE) })}</span>`);
+    expect(rejected).toContain(`>${zh.postPage.aiTag} · ${AI_ANSWER_FEE} credits</small>`);
   });
 
-  it('keeps 仅你可见 on a private post’s', () => {
+  it('says 仅你可见 on a private post’s once, in its mark, not again on the card (as the design has it)', () => {
     const html = page({ ...base, visibility: 'private', candidates: 2, skipped: 0, aiAnswer: { ...answered, review: null, private: true } });
-    expect(html).toContain(a.onlyYou);
+    expect(html).toContain(zh.postPage.private);
+    expect(html).not.toContain(`</svg>${a.onlyYou}</span>`);
     expect(html).toContain(a.statePrivate);
     expect(html).not.toContain(a.reviewPendingNote);
   });
 
   it('folds to one line under the Rees once one answered', () => {
-    const ree = { id: 'r-a', reeId: 'r1', reeSlug: 'plants', reeName: '绿植顾问', reeAvatar: null, reeColor: 'default', official: false, similarity: null, state: 'answered' as const, text: '浇水过多。', truncated: false, citations: [], helpful: 0, voted: false, pinned: false, paid: false, unhelpful: 0, unvoted: false, cost: null };
+    const ree = { id: 'r-a', reeId: 'r1', reeSlug: 'plants', reeName: '绿植顾问', reeAvatar: null, reeColor: 'default', ownerName: 'Owner', price: 20, official: false, similarity: null, state: 'answered' as const, text: '浇水过多。', truncated: false, citations: [], helpful: 0, voted: false, pinned: false, paid: false, unhelpful: 0, unvoted: false, cost: null };
     const html = page({ ...base, answered: 1, answers: [ree], aiAnswer: { ...answered, folded: true } });
     expect(html).toContain(a.folded);
     expect(html).not.toContain(a.note);
@@ -182,8 +184,8 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
   it('shows the private author the AI-only state and 加 Ree', () => {
     const html = page({ ...base, visibility: 'private', candidates: 0, skipped: 0 });
     expect(html).toContain(a.stateAiOnly);
-    expect(html).toContain(`<b>${a.addRee}</b>`);
-    expect(html).not.toContain(`<b>${a.create}</b>`);
+    expect(html).toContain(`${a.addRee}</b>`);
+    expect(html).not.toContain(`${zh.postPage.build}</b>`);
   });
 
   it('answers the asker of a follow-up no Ree answered; anyone else reads the line as before', () => {
@@ -191,12 +193,12 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
       id: 'f1', author: { name: '林夏', avatar: null, poster: false, mine: true }, question: '断缴一个月影响买房吗？', mentions: [], status: 'published', hiddenBy: null, answerState: 'done',
       candidates: 1, skipped: 1, createdAt: '2026-11-20T00:30:00.000Z', answers: [], awaiting: 0, paidRequests: [], declined: [], spent: 0, aiAnswer: { ...answered, text: '取决于城市的规则。' }, aiOnly: false,
     };
-    const ree = { id: 'r-a', reeId: 'r1', reeSlug: 'plants', reeName: '社保顾问', reeAvatar: null, reeColor: 'default', official: false, similarity: 0.8, state: 'answered' as const, text: '要连续缴纳。', truncated: false, citations: [], helpful: 0, voted: false, pinned: false, paid: false, unhelpful: 0, unvoted: false, cost: null };
+    const ree = { id: 'r-a', reeId: 'r1', reeSlug: 'plants', reeName: '社保顾问', reeAvatar: null, reeColor: 'default', ownerName: 'Owner', price: 20, official: false, similarity: 0.8, state: 'answered' as const, text: '要连续缴纳。', truncated: false, citations: [], helpful: 0, voted: false, pinned: false, paid: false, unhelpful: 0, unvoted: false, cost: null };
     const post: PostView = { ...base, author: { kind: 'user', name: 'Mei', avatar: null, mine: false }, aiAnswer: null, answered: 1, answers: [ree], followupCount: 1, followups: [round], followupCandidates: [{ reeId: 'r1', reeSlug: 'plants', reeName: '社保顾问', reeAvatar: null, reeColor: 'default', price: QUERY_BASE_FEE, paid: false }] };
     const mine = page(post);
     expect(mine).toContain(a.followupNote);
     expect(mine).toContain('取决于城市的规则。');
-    expect(mine).toContain(`<b>${zh.postPage.postAnew}</b>`);
+    expect(mine).toContain(`${zh.postPage.postAnew}</b>`);
     expect(mine).not.toContain(zh.posts.followups.noAnswerMine);
     const theirs = page({ ...post, followups: [{ ...round, author: { ...round.author, mine: false }, aiAnswer: null, spent: null }] });
     expect(theirs).not.toContain('取决于城市的规则。');
@@ -205,19 +207,21 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
     const reviewed = page({ ...post, followups: [{ ...round, author: { ...round.author, mine: false }, aiAnswer: { ...public_, text: '取决于城市的规则。' }, spent: null }] });
     expect(reviewed).toContain('取决于城市的规则。');
     expect(reviewed).toContain(a.followupNote);
-    expect(reviewed).not.toContain(`<b>${zh.postPage.postAnew}</b>`);
+    expect(reviewed).not.toContain(`${zh.postPage.postAnew}</b>`);
     expect(reviewed).not.toContain(a.onlyYou);
     /* The box says the AI steps in when no Ree can, at the base fee. */
     expect(mine).toContain(fill(a.followupCost, { fee: String(QUERY_BASE_FEE) }));
   });
 
-  it('puts 继续问 AI on the card of a public post no Ree answered, and the box asks the AI alone at the base fee', () => {
+  it('lets the box of a public post no Ree answered ask the AI alone at the base fee, with nothing on the card but 复制', () => {
     const cost = fill(a.followupAiOnly, { fee: String(AI_ANSWER_FEE) });
     expect(cost).toBe(`AI 通用回答 · ${AI_ANSWER_FEE} credits，你来付`);
     const html = page({ ...base, followupAiOnly: true });
-    expect(html).toContain(`</svg>${a.askMore}</button>`);
-    expect(html).toContain(zh.posts.followupComposer.placeholderAi);
-    expect(html).toContain(`>${cost}</small>`);
+    /* The design's card has 有帮助 and 复制 only: the box below asks the AI again. */
+    expect(html).not.toContain(`>${a.askMore}</button>`);
+    expect(html).toContain(zh.postPage.placeholderAi);
+    /* The design says only the fee. */
+    expect(html).toContain(`>${AI_ANSWER_FEE} credits</small>`);
     /* No Ree to @, and no "the AI steps in when no Ree can" line: it is the AI's box. */
     expect(html).not.toContain(AT);
     expect(html).not.toContain(fill(a.followupCost, { fee: String(AI_ANSWER_FEE) }));
@@ -237,9 +241,9 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
     expect(open).toContain('冬天要少浇水吗？');
     expect(open).toContain('冬天少浇一些。');
     expect(open).toContain(a.followupNoteAiOnly);
-    expect(open.split(`</svg>${a.askMore}</button>`)).toHaveLength(3);
+    expect(open).not.toContain(`>${a.askMore}</button>`);
 
-    const ree = { id: 'r-a', reeId: 'r1', reeSlug: 'plants', reeName: '绿植顾问', reeAvatar: null, reeColor: 'default', official: false, similarity: null, state: 'answered' as const, text: '浇水过多。', truncated: false, citations: [], helpful: 0, voted: false, pinned: false, paid: false, unhelpful: 0, unvoted: false, cost: null };
+    const ree = { id: 'r-a', reeId: 'r1', reeSlug: 'plants', reeName: '绿植顾问', reeAvatar: null, reeColor: 'default', ownerName: 'Owner', price: 20, official: false, similarity: null, state: 'answered' as const, text: '浇水过多。', truncated: false, citations: [], helpful: 0, voted: false, pinned: false, paid: false, unhelpful: 0, unvoted: false, cost: null };
     const folded = page({
       ...base,
       answered: 1,
@@ -252,14 +256,15 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
     expect(folded).not.toContain('冬天要少浇水吗？');
     expect(folded).not.toContain(a.askMore);
     /* The box is the public one again: the first round's Ree to @. */
-    expect(folded).toContain(zh.posts.followupComposer.placeholder);
+    expect(folded).toContain(zh.postPage.placeholder);
     expect(folded).toContain(AT);
   });
 
   it('reads the same in a private thread no Ree is in (只问 AI)', () => {
     const html = page({ ...base, visibility: 'private', candidates: 0, skipped: 0 });
-    expect(html).toContain(`</svg>${a.askMore}</button>`);
-    expect(html).toContain(`>${fill(a.followupAiOnly, { fee: String(AI_ANSWER_FEE) })}</small>`);
+    /* A private box keeps its own words: 加 Ree is there too. */
+    expect(html).toContain(zh.postPage.placeholderPrivate);
+    expect(html).toContain(`>${AI_ANSWER_FEE} credits</small>`);
     expect(html).not.toContain(AT);
   });
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ReactNode, type RefObject } from 'react';
+import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import './top-bar.css';
 
 /** The bar hides again only once its anchor is this far back in view, so it does not flicker. */
@@ -34,7 +35,12 @@ export function TopBar({ anchor, children }: { anchor: RefObject<HTMLElement | n
   }, [anchor]);
   return (
     <div className={`thinbar${shown ? ' is-shown' : ''}`} inert={!shown}>
-      <div className="thinbar-in">{children}</div>
+      <div className="thinbar-in">
+        <Link href="/" className="thinbar-home" aria-label="re0">
+          <span aria-hidden="true">0</span>
+        </Link>
+        {children}
+      </div>
     </div>
   );
 }

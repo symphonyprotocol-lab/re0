@@ -9,7 +9,7 @@ import { followupToken, type FollowupToken } from '@/components/post-page/rules'
 import { useOneAtATime } from '@/components/content/one-at-a-time';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
-import { Button, buttonClass, Note, ReeMarkAvatar } from '@/components/ui/kit/parts';
+import { buttonClass, Note, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
 
@@ -47,6 +47,7 @@ export const FollowupBox = forwardRef<FollowupBoxHandle, {
 }>(function FollowupBox({ postId, isPrivate, aiOnly: publicAi, candidates: threadRees, signedIn, loginHref, blocked, onAsked }, ref) {
   const { t, locale } = useI18n();
   const f = t.posts.followupComposer;
+  const w = t.postPage;
   const n = (value: number) => formatNumber(value, locale);
   const id = useId();
   const [question, setQuestion] = useState('');
@@ -103,13 +104,19 @@ export const FollowupBox = forwardRef<FollowupBoxHandle, {
 
   if (!signedIn) {
     return (
-      <div id="followup" className="ui-card postpg-visitor">
-        <div>
-          <h3 className="ui-h3">{f.visitorTitle}</h3>
-          <p>{publicAi && threadRees.length === 0 ? f.visitorBodyAi : f.visitorBody}</p>
+      <div id="followup" className="postpg-visitor">
+        <div className="postpg-sug">
+          <span className="postpg-sug-ic" aria-hidden="true">
+            <Icon name="door" className="" />
+          </span>
+          <div>
+            <b>{w.visitorTitle}</b>
+            <p>{publicAi && threadRees.length === 0 ? f.visitorBodyAi : w.visitorBody}</p>
+          </div>
         </div>
-        <Link rel="nofollow" href={loginHref} className={buttonClass('primary', { small: true })}>
-          {f.signIn}
+        <Link rel="nofollow" href={loginHref} className={buttonClass('primary')}>
+          <Icon name="door" className="" />
+          {w.visitorGo}
         </Link>
       </div>
     );
@@ -130,14 +137,14 @@ export const FollowupBox = forwardRef<FollowupBoxHandle, {
   const sum = (entries: readonly FollowupCandidate[]) => n(entries.reduce((total, entry) => total + entry.price, 0));
   const paid = picked.filter((entry) => entry.paid);
   const cost = aiOnly
-    ? fill(t.posts.ai.followupAiOnly, { fee: n(AI_ANSWER_FEE) })
+    ? fill(w.price, { n: n(AI_ANSWER_FEE) })
     : isPrivate
       ? named.length > 0
         ? fill(f.privateCostNamed, { names: names(named), total: sum(named) })
-        : fill(f.privateCost, { total: sum(candidates) })
+        : fill(w.costPrivate, { n: sum(candidates) })
       : picked.length > 0
-        ? [fill(f.costMentioned, { names: names(picked), fee: QUERY_BASE_FEE }), ...(paid.length > 0 ? [fill(f.costPaid, { names: names(paid) })] : [])].join(' · ')
-        : fill(f.costAll, { n: n(candidates.length), fee: QUERY_BASE_FEE });
+        ? [fill(w.costNamed, { names: names(picked), fee: QUERY_BASE_FEE }), ...(paid.length > 0 ? [fill(f.costPaid, { names: names(paid) })] : [])].join(' · ')
+        : fill(w.costAll, { n: n(candidates.length), fee: QUERY_BASE_FEE });
   const short = balance !== null && balance < QUERY_BASE_FEE;
   const full = candidates.length + added.length >= PRIVATE_POST_MAX_REES;
 
@@ -238,48 +245,55 @@ export const FollowupBox = forwardRef<FollowupBoxHandle, {
           {picked.map((entry) => chip(entry, true, () => setMentions((current) => current.filter((other) => other !== entry.reeId))))}
         </div>
       )}
-      <textarea
-        ref={input}
-        aria-label={f.label}
-        placeholder={aiOnly ? f.placeholderAi : isPrivate ? f.placeholderPrivate : f.placeholder}
-        value={question}
-        rows={question ? 3 : 2}
-        maxLength={POST_QUESTION_MAX + 50}
-        readOnly={busy}
-        aria-controls={picking ? `${id}-at` : undefined}
-        aria-activedescendant={picking && open.length > 0 ? `${id}-at-${Math.min(active, open.length - 1)}` : undefined}
-        onChange={(event) => {
-          const { value } = event.target;
-          setQuestion(value);
-          setProblem(null);
-          /* "@" at the start, or after a space, opens the list. */
-          const at = /(^|\s)@$/.test(value) && open.length > 0 && mentions.length < FOLLOWUP_MAX_MENTIONS;
-          if (at) setActive(0);
-          setPicking(at);
-        }}
-        onKeyDown={(event) => {
-          /* The Enter that ends a word neither picks a Ree nor sends. */
-          if (isImeKey(event)) return;
-          if (picking && event.key === 'Escape') {
-            event.preventDefault();
-            return setPicking(false);
-          }
-          if (picking && open.length > 0) {
-            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      <div className="postpg-box-row">
+        <Icon name="chat" className="" />
+        <textarea
+          ref={input}
+          aria-label={f.label}
+          placeholder={isPrivate ? w.placeholderPrivate : aiOnly ? w.placeholderAi : w.placeholder}
+          value={question}
+          rows={1}
+          maxLength={POST_QUESTION_MAX + 50}
+          readOnly={busy}
+          aria-controls={picking ? `${id}-at` : undefined}
+          aria-activedescendant={picking && open.length > 0 ? `${id}-at-${Math.min(active, open.length - 1)}` : undefined}
+          onChange={(event) => {
+            const { value } = event.target;
+            setQuestion(value);
+            setProblem(null);
+            /* "@" at the start, or after a space, opens the list. */
+            const at = /(^|\s)@$/.test(value) && open.length > 0 && mentions.length < FOLLOWUP_MAX_MENTIONS;
+            if (at) setActive(0);
+            setPicking(at);
+          }}
+          onKeyDown={(event) => {
+            /* The Enter that ends a word neither picks a Ree nor sends. */
+            if (isImeKey(event)) return;
+            if (picking && event.key === 'Escape') {
               event.preventDefault();
-              return setActive((current) => (current + (event.key === 'ArrowDown' ? 1 : open.length - 1)) % open.length);
+              return setPicking(false);
             }
-            if (event.key === 'Enter') {
+            if (picking && open.length > 0) {
+              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                return setActive((current) => (current + (event.key === 'ArrowDown' ? 1 : open.length - 1)) % open.length);
+              }
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                return pick(open[Math.min(active, open.length - 1)]!.reeId);
+              }
+            }
+            if (isSendKey(event)) {
               event.preventDefault();
-              return pick(open[Math.min(active, open.length - 1)]!.reeId);
+              void run(send);
             }
-          }
-          if (isSendKey(event)) {
-            event.preventDefault();
-            void run(send);
-          }
-        }}
-      />
+          }}
+        />
+        <button type="submit" className="postpg-go" disabled={busy || short} aria-label={busy ? f.sending : w.send}>
+          <Icon name="send" className="" />
+          <span>{busy ? f.sending : w.send}</span>
+        </button>
+      </div>
       {picking && (
         <div className="postpg-picker">
           <p className="ui-small">{isPrivate ? f.pickerTitlePrivate : f.pickerTitle}</p>
@@ -321,12 +335,11 @@ export const FollowupBox = forwardRef<FollowupBoxHandle, {
           {fill(f.topUp, { fee: QUERY_BASE_FEE })} <Link href="/settings?tab=balance">{f.topUpGo}</Link>
         </Note>
       )}
-      {!aiOnly && <p className="ui-small">{fill(t.posts.ai.followupCost, { fee: n(AI_ANSWER_FEE) })}</p>}
-      <div className="postpg-box-foot">
+      <div className="postpg-box-bar">
         {candidates.length > 0 && (
           <button
             type="button"
-            className="ui-chip"
+            className="postpg-sm-chip"
             aria-expanded={picking}
             disabled={busy || open.length === 0 || mentions.length >= FOLLOWUP_MAX_MENTIONS}
             onClick={() => {
@@ -336,14 +349,14 @@ export const FollowupBox = forwardRef<FollowupBoxHandle, {
               input.current?.focus();
             }}
           >
-            {f.at}
+            {w.at}
           </button>
         )}
         {isPrivate && (
           <button
             ref={addButton}
             type="button"
-            className="ui-chip"
+            className="postpg-sm-chip"
             data-ree-picker=""
             aria-expanded={adding}
             aria-controls={adding ? `${id}-add` : undefined}
@@ -352,13 +365,11 @@ export const FollowupBox = forwardRef<FollowupBoxHandle, {
             onClick={() => setAdding((current) => !current)}
           >
             <Icon name="plus" className="" />
-            {f.addRee}
+            {w.addRee}
           </button>
         )}
-        <small>{cost}</small>
-        <Button type="submit" look="primary" icon="send" busy={busy} disabled={!question.trim() || short}>
-          {busy ? f.sending : f.send}
-        </Button>
+        {/* Who answers and what it costs; when no Ree can, the AI does, at its fee. */}
+        <small title={aiOnly ? undefined : fill(t.posts.ai.followupCost, { fee: n(AI_ANSWER_FEE) })}>{cost}</small>
       </div>
     </form>
   );

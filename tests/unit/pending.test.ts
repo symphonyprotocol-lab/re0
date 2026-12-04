@@ -37,10 +37,10 @@ describe('Pending', () => {
     const css = readFileSync('components/content/bits.css', 'utf8');
     expect(css).toMatch(/\.content-dots i \{[^}]*animation: content-blink/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.content-dots i \{ animation: none;/);
+    for (const file of ['components/content/ai-answer.tsx', 'components/content/post-parts.tsx']) expect(readFileSync(file, 'utf8'), file).toMatch(/<Pending>/);
+    /* The post page says what is still coming in notes and dashed bubbles, as the design draws them; nothing spins in place of words. */
     for (const file of ['components/post-page/round.tsx', 'components/post-page/summary.tsx', 'components/post-page/paid-requests.tsx', 'components/content/answer.tsx', 'components/content/ai-answer.tsx', 'components/content/post-parts.tsx']) {
-      const source = readFileSync(file, 'utf8');
-      expect(source, file).toMatch(/<Pending>/);
-      expect(source, file).not.toContain('className="spinner"');
+      expect(readFileSync(file, 'utf8'), file).not.toContain('className="spinner"');
     }
   });
 });

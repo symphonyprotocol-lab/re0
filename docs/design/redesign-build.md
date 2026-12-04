@@ -10,7 +10,7 @@
 | 首页 `/` | 新（含第 46–47 版：两种赚钱方式、吸顶的顶栏） |
 | 发帖窗口 `?compose=…`（任何页面都能打开） | 新，用共用提问框 |
 | Explore `/explore`：Ree 和「帖子」两个标签；帖子流、帖子搜索、频道在「帖子」标签 `/explore?posts=…` | 新（标签和帖子流；频道页、Ree 页还是旧样式） |
-| 帖子页 `/p/[id]` | 新（第 47 版）；频道页 `/c/[name]` 还是旧样式 |
+| 帖子页 `/p/[id]` | 新，按第 47 版设计稿逐个状态对过（宽 1440 和 390、中英文）；频道页 `/c/[name]` 还是旧样式 |
 | `/settings`（全部标签）、`/settings/identity`、`/notifications`、`/activities` | 新 |
 | 其他用户页面，包括 `/login` 和 `/s/[slug]` | 旧样式；前者在新框架里，后两个有自己的框架 |
 | 管理后台 | 这次不改 |
@@ -79,12 +79,12 @@ Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：�
 | --- | --- |
 | Ree 卡片 | `ree-card.tsx`：`ReeCard`（外层用 `rcard-grid`，三列、两列、一列）、`ReeCover`（上传的封面或默认封面）。`lib/services/explore.ts` 的 `ReeCard` 可以直接传；数据少也行，没给的就不显示（必需的见 `ReeCardData`）。`actions` 可以替换「提问」和复制分享链接的按钮 |
 | 帖子卡片 | `post-card.tsx`：`PostCard`，直接传 `PostView`。各种状态、投票、收藏和私密帖子的规则都在里面。`footer` 可以多加一行，例如主人的置顶和隐藏。卡片自己记着投票和收藏，数据换了要换 `key` |
-| 帖子的各部分 | `post-parts.tsx`：`PostMeta`、`HashtagText`、`ChannelChips`、`QuoteCard`、`PostHelpful`、`PostSave`、`PostState`、`NoAnswer`、`useCopyPostLink`；图片在 `post-images.tsx`（`PostImages`、`PostImageThumb`） |
-| 回答 | `answer.tsx`：`AnswerArticle`（`actions` 里没给的操作不显示）、`WaitingAnswer`（正在回答）、`answerRee`；`answer-text.tsx`：`AnswerText`、`AnswerSources`，只要正文和出处时用（例如试问） |
-| AI 通用回答 | `ai-answer.tsx`：`AiRound`（各种状态）、`AiAnswerCard`、`AiGuide` |
+| 帖子的各部分 | `post-parts.tsx`：`PostMeta`（`page` 是帖子页的样子：分类加公开或私密）、`Visibility`（公开、私密 · 仅你可见）、`QuoteStrip`（问题里「引用了」那一条）、`AuthorAvatar`（自己的 30px，别人的 26px）、`HashtagText`、`ChannelChips`、`QuoteCard`、`PostHelpful`、`PostSave`（`withLabel` 带文字）、`PostState`、`NoAnswer`、`useCopyPostLink`；图片在 `post-images.tsx`（`PostImages`、`PostImageThumb`） |
+| 回答 | `answer.tsx`：`AnswerArticle`（名字下面是「主人 · 价格」；`mentioned`、`added` 加「被 @」「新加」标签；`actions` 里没给的操作不显示）、`WaitingAnswer`（正在回答；给了 `text` 就是写到一半的气泡）、`Tag`（小标签，`paid` 是付费回答）、`useReeNote`（「主人 · n credits」）、`answerRee`；`answer-text.tsx`：`AnswerText`（`bare` 不要气泡）、`AnswerSources`（「[n] 标题」），只要正文和出处时用（例如试问） |
+| AI 通用回答 | `ai-answer.tsx`：`AiRound`（各种状态）、`AiAnswerCard`（按设计稿只有「有帮助」和「复制」）、`AiGuide`（「想要有出处的回答？」：`lead` 放在最前面的选项，`label` 和 `children` 放一组 Ree） |
 | 出处面板 | `source-panel.tsx`：`SourcePanel`。只有能管理这个知识库的人才传 `canOpen` |
 | 收藏和分享 | `favorite-button.tsx`：`FavoriteButton`，访客不传 `favorite`，主人自己的 Ree 不放；`share-button.tsx`：`ShareButton`。`state` 必填，用 `share-state.ts` 的 `shareStateOf(ree)` 算；只有列表里全是已公开、已发布的 Ree 时，才可以直接写 `"public"`。`settingsHref` 只传给主人 |
-| 小组件 | `bits.tsx`：`Action`（小的文字操作）、`ConfirmAction`（原地确认）、`Pending`（三个点）、`RoleTag`（官方、认证） |
+| 小组件 | `bits.tsx`：`Action`（小的文字操作，`icon` 可以不给）、`ConfirmAction`（原地确认，`icon` 可以不给）、`Pending`（三个点）、`RoleTag`（官方、认证） |
 
 ```tsx
 const [source, setSource] = useState<CitationSnapshot | null>(null);

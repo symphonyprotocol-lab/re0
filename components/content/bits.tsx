@@ -17,7 +17,8 @@ export const actionClass = (className = '') => `content-act ${className}`.trim()
 
 /** A small text action. `pressed` makes it a toggle. */
 export function Action({ icon, pressed, disabled, title, label, onClick, children }: {
-  icon: IconName;
+  /** Most have none: the words say it. */
+  icon?: IconName;
   pressed?: boolean;
   disabled?: boolean;
   title?: string;
@@ -28,7 +29,7 @@ export function Action({ icon, pressed, disabled, title, label, onClick, childre
 }) {
   return (
     <button type="button" className={actionClass()} aria-pressed={pressed} disabled={disabled} title={title} aria-label={label} onClick={onClick}>
-      <Icon name={icon} className="" />
+      {icon && <Icon name={icon} className="" />}
       {children}
     </button>
   );
@@ -40,7 +41,7 @@ export function Action({ icon, pressed, disabled, title, label, onClick, childre
  * on 取消. Cancelling or Escape gives the focus back to the action.
  */
 export function ConfirmAction({ icon, label, question, confirmLabel = label, disabled, onConfirm }: {
-  icon: IconName;
+  icon?: IconName;
   label: string;
   question: string;
   confirmLabel?: string;
@@ -67,7 +68,7 @@ export function ConfirmAction({ icon, label, question, confirmLabel = label, dis
         }}
         onClick={() => setAsking(true)}
       >
-        <Icon name={icon} className="" />
+        {icon && <Icon name={icon} className="" />}
         {label}
       </button>
     );

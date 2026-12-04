@@ -19,7 +19,7 @@ const { PrivatePostForm } = await import('@/components/posts/composer');
 const { MyPostsFilter, MyPostsTabs, parseMineFilter } = await import('@/components/posts/my-posts-tabs');
 
 const t = messages('zh');
-const answer = (id: string, name: string, extra: Record<string, unknown> = {}) => ({ id: `00000000-0000-4000-8000-0000000000a${id}`, reeId: `00000000-0000-4000-8000-0000000000b${id}`, reeSlug: id, reeName: name, reeAvatar: null, reeColor: 'default', official: false, similarity: 0.8, state: 'answered' as const, text: '不需要重新填写 [1]。', truncated: false, citations: [], helpful: 2, voted: false, pinned: false, paid: false, unhelpful: 0, unvoted: false, cost: null, ...extra });
+const answer = (id: string, name: string, extra: Record<string, unknown> = {}) => ({ id: `00000000-0000-4000-8000-0000000000a${id}`, reeId: `00000000-0000-4000-8000-0000000000b${id}`, reeSlug: id, reeName: name, reeAvatar: null, reeColor: 'default', ownerName: 'Owner', price: 20, official: false, similarity: 0.8, state: 'answered' as const, text: '不需要重新填写 [1]。', truncated: false, citations: [], helpful: 2, voted: false, pinned: false, paid: false, unhelpful: 0, unvoted: false, cost: null, ...extra });
 const candidate = (id: string, name: string, price: number) => ({ reeId: `00000000-0000-4000-8000-0000000000b${id}`, reeSlug: id, reeName: name, reeAvatar: null, reeColor: 'default', price, paid: price > 20 });
 const base: PostView = {
   id: '00000000-0000-4000-8000-000000000001', visibility: 'public', title: null, pinned: false, archived: false, publishedCopyId: null, question: '换工作后，个税的专项附加扣除需要重新填吗？', detail: '', lang: 'zh', category: 'business',
@@ -47,17 +47,17 @@ describe('a private post\'s page', () => {
   it('marks it private where the category was, and offers the owner\'s actions', () => {
     expect(html.match(/私密 · 仅你可见/g)).toHaveLength(2);
     expect(html).not.toContain(t.common.categories.business);
-    for (const label of ['置顶', '归档', '重命名', '转为公开', '移到回收站']) expect(html).toContain(`</svg>${label}</button>`);
+    for (const label of ['置顶', '归档', '重命名', '转为公开', '移到回收站']) expect(html).toContain(`>${label}</button>`);
   });
 
-  it('gives each answer 有帮助 · 没帮助 · 复制 · 继续问 and its cost, without a match score', () => {
-    expect(html).toContain('</svg>没帮助</button>');
-    expect(html).toContain('</svg>复制</button>');
-    expect(html).toContain('继续问 个税顾问');
-    expect(html).toContain('<span class="ans-cost">50 credits</span>');
+  it('gives each answer 有帮助 · 没帮助 · 复制 · 继续问它, and says what one answer costs, without a match score', () => {
+    expect(html).toContain('>没帮助</button>');
+    expect(html).toContain('>复制</button>');
+    expect(html).toContain('继续问它');
+    expect(html).toContain('Owner · 20 credits');
     expect(html).not.toContain('匹配 ');
     expect(html).toContain('你选的 2 个 Ree');
-    expect(html).toContain('这次提问共扣了你 70 credits。');
+    expect(html).toContain('你花了 70 credits');
   });
 
   it('has none of the public actions: no 收藏, 复制链接, 引用, 举报', () => {
@@ -69,27 +69,29 @@ describe('a private post\'s page', () => {
     expect(html).toContain('继续问点什么？@ 指定 Ree，也可以加别的 Ree');
     expect(html).toContain('最多 70 credits · 没有回答不收费');
     const converted = page({ ...privatePost, publishedCopyId: '00000000-0000-4000-8000-000000000009' });
-    expect(converted).toMatch(/href="[^"]*\/p\/00000000-0000-4000-8000-000000000009"[^>]*><svg[^>]*>(?:(?!<\/a>).)*已转为公开/);
+    expect(converted).toMatch(/href="[^"]*\/p\/00000000-0000-4000-8000-000000000009"[^>]*>已转为公开/);
+    expect(converted).toContain('已提交，审核通过后公开。');
     expect(converted).not.toContain('</svg>转为公开</button>');
   });
 
   it('leads with its title once renamed, the question under it', () => {
     const renamed = page({ ...privatePost, title: '个税扣除' });
-    expect(renamed).toContain('<h1 class="postpg-title">个税扣除</h1><p class="postpg-detail">换工作后，个税的专项附加扣除需要重新填吗？</p>');
+    expect(renamed).toContain('<span class="postpg-ttl">个税扣除</span><h1 class="postpg-title">换工作后，个税的专项附加扣除需要重新填吗？</h1>');
   });
 });
 
 describe('a public post\'s page', () => {
   const html = page(base);
 
-  it('keeps its category, 有帮助 counts, link, quote and report, and none of the private actions', () => {
+  it('keeps its category, 有帮助 counts, 分享, quote and report, and none of the private actions', () => {
     expect(html).not.toContain('私密');
     expect(html).toContain(`>${t.common.categories.business}</span>`);
     expect(html).toContain('有帮助 2');
-    expect(html).toContain('title="复制链接"');
+    expect(html).toContain('</svg>分享</button>');
     expect(html).toContain('引用提问');
     expect(html).toContain('举报帖子');
-    expect(html).toContain('匹配 0.80');
+    expect(html).not.toContain('匹配');
+    expect(html).toContain('找了 6 个候选，请了 2 个相关的 Ree 来回答');
     for (const label of ['置顶', '归档', '重命名', '转为公开', '没帮助', '加 Ree']) expect(html).not.toContain(label);
   });
 });
