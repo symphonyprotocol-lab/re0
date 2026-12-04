@@ -1,0 +1,85 @@
+# Production, on top of compose.yaml. Its project, volumes and settings have
+# names of their own, so nothing meant for test can reach them. Starting
+# points for 8 cores and 22 GiB without swap, not a promise of capacity.
+#
+# The database and the file store are not here: they already exist, in a
+# Compose project of their own, and hold the site's data. This joins their
+# two networks by name (RE0_PRODUCTION_DB_NETWORK, RE0_PRODUCTION_STORAGE_NETWORK),
+# where they answer as `postgres` and `storage`. Nothing here can make,
+# change, empty or remove them or their volumes.
+name: re0-production
+
+services:
+  caddy:
+    command: ['caddy', 'run', '--config', '/etc/caddy/production.Caddyfile', '--adapter', 'caddyfile']
+    ports:
+      # IPv4 only: over IPv6, Docker can give every visitor its own address.
+      - 0.0.0.0:80:80/tcp
+      - 0.0.0.0:443:443/tcp
+      - 0.0.0.0:443:443/udp
+    environment:
+      RE0_PRODUCTION_HOST: ${RE0_PRODUCTION_HOST:?set it to the site's host name (docs/self-hosting.md)}
+      # 1 keeps search engines out (docs/self-hosting.md); off by default.
+      RE0_NOINDEX: ${RE0_NOINDEX:-0}
+      # 1 also serves www.RE0_PRODUCTION_HOST, sending it on with a 308; off by default.
+      RE0_WWW_REDIRECT: ${RE0_WWW_REDIRECT:-0}
+
+  app:
+    environment:
+      RE0_ENV: production
+      RE0_NOINDEX: ${RE0_NOINDEX:-0}
+      APP_BASE_URL: https://${RE0_PRODUCTION_HOST}
+      PADDLE_ENVIRONMENT: ${PADDLE_ENVIRONMENT:?set it to production or sandbox}
+    volumes:
+      - type: bind
+        source: ${RE0_PRODUCTION_SECRETS_DIR:?set it to the production secrets directory (docs/self-hosting.md)}/app
+        target: /run/secrets/re0
+        read_only: true
+        bind:
+          create_host_path: false
+      # Supplied by whoever runs this, never made here.
+      - type: bind
+        source: ${RE0_PRODUCTION_ENCRYPTION_KEY_FILE:?set it to the file with the key the existing data was encrypted with, checked before the app starts (docs/self-hosting.md)}
+        target: /run/secrets/re0-encryption/CREDENTIAL_ENCRYPTION_KEY
+        read_only: true
+        bind:
+          create_host_path: false
+    mem_limit: 4g
+    cpus: 4
+
+  cron:
+    volumes:
+      - type: bind
+        source: ${RE0_PRODUCTION_SECRETS_DIR:?set it to the production secrets directory (docs/self-hosting.md)}/cron
+        target: /run/secrets/re0
+        read_only: true
+        bind:
+          create_host_path: false
+
+  migrate:
+    volumes:
+      - type: bind
+        source: ${RE0_PRODUCTION_SECRETS_DIR:?set it to the production secrets directory (docs/self-hosting.md)}/migrate
+        target: /run/secrets/re0
+        read_only: true
+        bind:
+          create_host_path: false
+
+networks:
+  # Made by the data project, never here: `external` means Compose only joins
+  # them, and fails if they are not there.
+  data:
+    name: ${RE0_PRODUCTION_DB_NETWORK:?set it to the network the existing Postgres is on (docs/self-hosting.md)}
+    external: true
+  storage:
+    name: ${RE0_PRODUCTION_STORAGE_NETWORK:?set it to the network the existing S3 store is on (docs/self-hosting.md)}
+    external: true
+
+volumes:
+  # Made once, by hand (docs/self-hosting.md): Compose never creates or
+  # removes it, not even with `down -v`. It holds Caddy's certificates.
+  caddy-data:
+    name: re0-production-caddy-data
+    external: true
+  caddy-config:
+    name: re0-production-caddy-config

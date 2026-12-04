@@ -18,6 +18,9 @@ describe('preview database reset', () => {
         PATH: process.env.PATH ?? '',
         NODE_ENV: 'test',
         VERCEL_ENV: 'preview',
+        /* Set here, so no env file can change either. */
+        DB_DRIVER: 'neon',
+        ALLOW_PREVIEW_DATABASE_RESET: '',
         /* Unreachable on purpose: a refusal must come before any query. */
         DATABASE_URL: 'postgres://user:pw@ep-preview-test-000000.us-east-2.aws.neon.tech/neondb',
         PRODUCTION_DATABASE_ENDPOINTS: 'ep-production-000000',

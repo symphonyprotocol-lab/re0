@@ -528,7 +528,7 @@ async function extract(row: KnowledgeRow, pin?: RepositoryPin): Promise<Extracte
     case 'document': {
       if (!row.source || !row.fileName) throw new ProcessingFailure('source_missing', 'no stored file');
       const bytes = await readBlob(row.source);
-      if (!bytes) throw new ProcessingFailure('source_missing', `${row.source} is not in storage`);
+      if (!bytes) throw new ProcessingFailure('source_missing', 'the file is not in storage');
       meterTransfer('blob_read', bytes.length);
       if (bytes.length > DOCUMENT_MAX_BYTES) throw new ProcessingFailure('unsupported_format', 'file too large');
       return { sections: await documentSections(bytes, row.fileName), log: [] };
@@ -537,7 +537,7 @@ async function extract(row: KnowledgeRow, pin?: RepositoryPin): Promise<Extracte
       const format = row.fileName ? audioFormat(row.fileName) : null;
       if (!row.source || !format) throw new ProcessingFailure('source_missing', 'no stored audio');
       const bytes = await readBlob(row.source);
-      if (!bytes) throw new ProcessingFailure('source_missing', `${row.source} is not in storage`);
+      if (!bytes) throw new ProcessingFailure('source_missing', 'the file is not in storage');
       meterTransfer('blob_read', bytes.length);
       if (bytes.length > AUDIO_MAX_BYTES) throw new ProcessingFailure('unsupported_format', 'file too large');
       const transcript = await transcribeAudio(bytes, format);

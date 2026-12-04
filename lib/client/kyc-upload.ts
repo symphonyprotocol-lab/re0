@@ -1,6 +1,6 @@
 'use client';
 
-import { put } from '@vercel/blob/client';
+import { putFile } from '@/lib/client/put-file';
 
 /**
  * An identity image straight to private Blob (8.4 step 6): a token scoped to
@@ -14,15 +14,10 @@ export async function uploadKycImage(file: File, onProgress?: (percent: number) 
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ contentType: file.type, size: file.size }),
   });
-  const ticket = (await response.json().catch(() => ({}))) as { pathname?: string; token?: string; contentType?: string; error?: string };
+  const ticket = (await response.json().catch(() => ({}))) as { pathname?: string; token?: string; uploadUrl?: string; contentType?: string; error?: string };
   if (!response.ok || !ticket.pathname || !ticket.token) return { error: ticket.error ?? 'upload' };
   try {
-    await put(ticket.pathname, file, {
-      access: 'private',
-      token: ticket.token,
-      contentType: ticket.contentType,
-      onUploadProgress: onProgress ? (event) => onProgress(Math.round(event.percentage)) : undefined,
-    });
+    await putFile({ pathname: ticket.pathname, token: ticket.token, uploadUrl: ticket.uploadUrl }, file, { contentType: ticket.contentType, onProgress });
     return { pathname: ticket.pathname };
   } catch {
     return { error: 'upload' };

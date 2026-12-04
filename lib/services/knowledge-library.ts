@@ -11,6 +11,7 @@ import { and, eq, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql } from
 import { KNOWLEDGE_BATCH_MAX, TRASH_RETENTION_DAYS } from '@/lib/constants';
 import { activity, cleanFolderName, cleanTitle } from '@/lib/domain/knowledge';
 import { deleteBlob } from '@/lib/infra/blob';
+import { assertStorageWritable } from '@/lib/infra/storage-settings';
 import { db, schema, type Tx } from '@/lib/infra/db';
 import { appendActivity, checkReprocess, KnowledgeInputError, abandonPending, recoverStale, reprocessInTx } from '@/lib/services/knowledge';
 import { accrueStorage, rowsIn } from '@/lib/services/storage-billing';
@@ -228,6 +229,8 @@ export async function renameKnowledge(reeId: string, knowledgeId: string, raw: u
  * snapshots (`message.citations`).
  */
 export async function purgeTrash(now = new Date(), limit = 500): Promise<{ purged: number; files: number }> {
+  /* Before the rows go: a file that then could not be deleted would have nothing naming it. */
+  assertStorageWritable();
   const cutoff = new Date(now.getTime() - TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000);
   const orphaned = sql`exists (select 1 from ${schema.ree} r where r.id = ${schema.knowledge.reeId} and r.deleted_at is not null)`;
   const stuck = await db()
@@ -280,7 +283,7 @@ export async function purgeTrash(now = new Date(), limit = 500): Promise<{ purge
       files += 1;
     } catch (error) {
       /* The row is gone either way; an orphaned file is only storage. */
-      console.warn(`purge: could not delete ${source}: ${error instanceof Error ? error.message : 'unknown'}`);
+      console.warn(`purge: could not delete a file: ${error instanceof Error ? error.message : 'unknown'}`);
     }
   }
   return { purged: rows.length, files };
