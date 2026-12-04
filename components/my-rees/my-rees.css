@@ -1,0 +1,184 @@
+/*
+ * 我的 Ree: the list, 我的收藏, a Ree's header and the share dialog
+ * (components/my-rees), inside a `.ui` root. Values are the `--*-re-*`
+ * tokens (app/globals.css). Every class starts with `myr-`.
+ */
+
+.myr-grow { flex: 1; }
+.myr-clamp { display: -webkit-box; overflow: hidden; color: var(--color-re-muted); font-size: 13.5px; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+/* ---- A Ree's header --------------------------------------------------- */
+
+.myr-head { display: grid; gap: 10px; min-width: 0; }
+.myr-head-back { justify-self: start; min-height: 32px; font-size: 13.5px; }
+.myr-head-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.myr-head-id { display: grid; flex: 1 1 200px; justify-items: start; gap: 3px; min-width: 0; }
+.myr-head-id .ui-h3 { font-size: 17px; font-weight: 900; }
+.myr-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.myr-head-tabs { padding-bottom: 10px; border-bottom: 1px solid var(--color-re-line); }
+
+/* Above a page that still has its old look, on that page's white. */
+.ui.myr-head-alone { padding-top: 18px; background: none; }
+
+/* ---- The title and the figures ---------------------------------------- */
+
+.myr-title { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.myr-title > div:first-child { flex: 1 1 320px; min-width: 0; }
+.myr-title p { margin-top: 2px; color: var(--color-re-muted); }
+.myr-title-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.myr-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.myr-stats.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.myr-stat { display: grid; padding: 10px 14px; border-radius: var(--radius-re-action); background: var(--color-re-card); box-shadow: var(--shadow-re-sm); transition: transform 0.15s; }
+.myr-stat:hover { transform: translateY(-1px); }
+.myr-stat b { font-size: 22px; font-weight: 900; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.myr-stat span { color: var(--color-re-muted); font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+
+/* ---- The bar that sticks ---------------------------------------------- */
+
+.myr-bar { display: grid; gap: 10px; min-width: 0; margin-inline: -16px; padding: 6px 16px 10px; }
+.myr-bar.is-stuck { padding-block: 8px; }
+.myr-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.myr-chips { display: flex; flex: 1 1 320px; gap: 8px; min-width: 0; padding: 4px 2px; overflow-x: auto; scrollbar-width: none; }
+.myr-chips::-webkit-scrollbar { display: none; }
+.myr-search { position: relative; display: flex; flex: 0 1 260px; align-items: center; min-width: 0; }
+.myr-search > svg { position: absolute; left: 14px; z-index: 1; width: 14px; height: 14px; color: var(--color-re-muted); pointer-events: none; }
+.myr-search .ui-input.is-round { padding-inline: 36px 46px; }
+.myr-search .ui-icon-btn { position: absolute; right: 4px; }
+.myr-views { display: inline-flex; flex: none; gap: 2px; padding: 3px; border-radius: var(--radius-re-pill); background: var(--color-re-card); box-shadow: var(--shadow-re-sm); }
+.myr-views button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--color-re-muted); cursor: pointer; }
+.myr-views button[aria-pressed='true'] { background: var(--color-re-ink); color: #fff; }
+.myr-views svg { width: 15px; height: 15px; }
+
+/* ---- Cards ------------------------------------------------------------ */
+
+.myr-results { min-width: 0; transition: opacity 0.15s; }
+.myr-results[aria-busy='true'] { opacity: 0.6; }
+.myr-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ui-card.myr-card { position: relative; display: flex; flex-direction: column; padding: 0; }
+/* A raised card makes its own layer, and its open menu must cover the card after it. */
+.ui-card.myr-card:focus-within { z-index: 2; }
+.myr-cover { position: relative; display: block; overflow: hidden; border-radius: var(--radius-re-card) var(--radius-re-card) 0 0; }
+.myr-cover > img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.myr-cover-badge { position: absolute; top: 10px; left: 10px; display: flex; }
+.myr-cover-badge .ui-badge { box-shadow: var(--shadow-re-sm); }
+.myr-card-body { display: flex; flex: 1; flex-direction: column; gap: 10px; min-width: 0; padding: 0 16px 16px; }
+.myr-card-id { display: flex; align-items: flex-end; gap: 10px; min-width: 0; }
+.myr-card-id > div { flex: 1; min-width: 0; padding-top: 8px; }
+.myr-card-id .ui-avatar { position: relative; margin-top: -20px; box-shadow: 0 0 0 3px var(--color-re-card); }
+.myr-ready { display: flex; align-items: center; gap: 6px; min-height: 24px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 800; }
+.myr-ready svg { flex: none; width: 14px; height: 14px; }
+.myr-ready.is-ok { color: var(--color-re-ok-text); }
+.myr-ready.is-info { color: var(--color-re-info-text); }
+.myr-ready.is-err { color: var(--color-re-err-text); }
+a.myr-ready:hover { text-decoration: underline; text-underline-offset: 3px; }
+.myr-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); gap: 6px; }
+.myr-figures > span:not([data-pending]) { display: grid; align-content: start; min-width: 0; padding: 6px 10px; border-radius: var(--radius-re-icon); background: var(--color-re-bg); }
+.myr-figures b { font-size: 15px; font-weight: 900; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.myr-figures small { color: var(--color-re-muted); font-size: 11.5px; font-weight: 700; overflow-wrap: anywhere; }
+.myr-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--color-re-line); }
+/* At the bottom of the card, so it opens upwards. */
+.myr-card-menu .ui-menu-panel { top: auto; bottom: calc(100% + 8px); }
+
+.myr-draft { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; border: 2px dashed var(--color-re-line); border-radius: var(--radius-re-card); }
+.myr-draft > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.myr-draft-actions { display: flex; gap: 8px; }
+
+/* ---- The list view ---------------------------------------------------- */
+
+.myr-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-radius: var(--radius-re-action); background: var(--color-re-card); box-shadow: var(--shadow-re-sm); font-size: 13px; font-weight: 800; }
+.myr-selection small { color: var(--color-re-muted); font-weight: 700; }
+.ui-card.myr-table-card { padding: 4px 0; overflow: hidden; }
+.myr-table { width: 100%; border-collapse: collapse; font-size: 13px; font-weight: 700; }
+.myr-table :is(th, td) { padding: 10px 12px; text-align: left; vertical-align: middle; }
+.myr-table th { color: var(--color-re-muted); font-size: 12px; font-weight: 800; white-space: nowrap; }
+.myr-table tbody tr { border-top: 1px solid var(--color-re-line); }
+.myr-table tr.is-selected { background: var(--color-re-coral-50); }
+.myr-table td small { display: block; color: var(--color-re-muted); font-size: 12px; }
+.myr-sort { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; cursor: pointer; }
+.myr-sort svg { width: 12px; height: 12px; }
+.myr-sort .myr-up { transform: rotate(180deg); }
+.myr-cell-check { width: 24px; }
+.myr-row-link { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.myr-row-link > .ui-avatar + span { min-width: 0; overflow-wrap: anywhere; }
+.myr-row-link b { font-weight: 900; }
+.myr-row-link:hover b { color: var(--color-re-coral-600); }
+.myr-row-link small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+.myr-table .myr-cell-actions { text-align: right; white-space: nowrap; }
+.myr-cell-actions > * { margin-left: 6px; vertical-align: middle; }
+
+.myr-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.myr-jump { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; }
+.myr-jump .ui-input { width: 84px; }
+
+.myr-review { display: grid; gap: 8px; }
+.myr-review ul { display: grid; gap: 4px; padding-left: 18px; list-style: disc; font-weight: 700; overflow-wrap: anywhere; }
+
+/* ---- 我的收藏 ---------------------------------------------------------- */
+
+.myr-favs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ui-card.myr-favcard { display: flex; align-items: flex-start; gap: 10px; box-sizing: border-box; height: 100%; }
+.myr-favlink { display: flex; flex: 1; align-items: flex-start; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
+.myr-favlink > .ui-avatar + span { min-width: 0; }
+.myr-favlink b { display: block; font-size: 15.5px; font-weight: 900; }
+.myr-favlink:hover b { color: var(--color-re-coral-600); }
+.myr-favlink small { display: block; color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
+.ui-icon-btn.myr-fav { background: var(--color-re-coral-50); color: var(--color-re-coral-600); }
+.myr-fav svg { fill: currentcolor; }
+
+/* ---- The share dialog ------------------------------------------------- */
+
+.myr-share { display: grid; gap: 16px; }
+.myr-share-link { display: flex; gap: 8px; min-width: 0; }
+.myr-share-qr { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: var(--radius-re-action); background: var(--color-re-bg); }
+.myr-share-qr > img, .myr-share-noqr { flex: none; width: 132px; height: 132px; border-radius: var(--radius-re-icon); background: var(--color-re-card); }
+.myr-share-noqr { display: grid; place-items: center; color: var(--color-re-faint); }
+.myr-share-noqr svg { width: 32px; height: 32px; }
+.myr-share-qr > div { display: grid; justify-items: start; gap: 8px; min-width: 0; }
+
+/* ---- Smaller windows -------------------------------------------------- */
+
+@media (max-width: 1100px) {
+  .myr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* The table becomes one block per Ree. */
+@media (max-width: 860px) {
+  .myr-table :is(caption, thead, tbody, tr, td) { display: block; }
+  .myr-table thead { display: none; }
+  .myr-table tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; padding: 12px 14px; }
+  .myr-table tbody tr:first-child { border-top: 0; }
+  .myr-table td { grid-column: 2; padding: 0; }
+  .myr-table .myr-cell-check { grid-column: 1; grid-row: 1; align-self: center; }
+  .myr-table .myr-cell-name { grid-row: 1; }
+  .myr-table td[data-label] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .myr-table td[data-label]::before { content: attr(data-label); color: var(--color-re-muted); font-size: 12px; }
+  .myr-table .myr-cell-actions { display: flex; flex-wrap: wrap; gap: 6px; text-align: left; }
+  .myr-cell-actions > * { margin-left: 0; }
+}
+@media (max-width: 680px) {
+  .myr-title-actions { width: 100%; }
+  .myr-stats, .myr-stats.is-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .myr-grid, .myr-favs { grid-template-columns: minmax(0, 1fr); }
+  .myr-chips, .myr-search { flex-basis: 100%; }
+  /* Stuck, only the filters and the search stay: about 100px. */
+  .myr-bar.is-stuck :is(.myr-bar-tabs, .myr-hide-stuck) { display: none; }
+  .myr-bar.is-stuck .myr-tools { gap: 4px; }
+  .myr-share-link, .myr-share-qr { flex-direction: column; align-items: stretch; }
+  .myr-share-qr > img, .myr-share-noqr { align-self: center; }
+}
+@media (pointer: coarse) {
+  .myr-views button { width: 44px; height: 44px; }
+  .myr-ready, .myr-sort, .myr-head-back, .myr-row-link { min-height: 44px; }
+  .myr-table td .ui-link { min-width: 44px; min-height: 44px; }
+  .myr-cell-check .ui-check { justify-content: center; min-width: 44px; }
+  /* So the buttons' touch areas do not overlap. */
+  .myr-card-foot, .myr-table .myr-cell-actions { gap: 10px; }
+}
+/* In a table cell, where `gap` does nothing. */
+@media (pointer: coarse) and (min-width: 861px) {
+  .myr-cell-actions > * + * { margin-left: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .myr-stat, .myr-results { transition: none; }
+  .myr-stat:hover { transform: none; }
+}

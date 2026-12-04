@@ -42,6 +42,8 @@ import * as home from './pages/home';
 import * as account from './pages/account';
 import * as content from './pages/content';
 import * as explore from './pages/explore';
+import * as myRees from './pages/my-rees';
+import * as reeCreate from './pages/ree-create';
 import type { Locale } from './locale';
 
 /* Step 5's pages sit in their own spread, so other steps' additions to the first object merge cleanly. */
@@ -67,6 +69,8 @@ const redesign = {
   content,
   explore,
   home,
+  myRees,
+  reeCreate,
   ui,
 };
 const pages = { servicePricing, modelCalls, knowledgeCosts, pricingAdmin, common, login, dashboard, rees, reeSetup, knowledge, chat, settings, billing, site, legal, admin, firecrawl, rateLimits, discover, ...step5, ...step6, ...sharing, ...mcp, ...redeem, ...confirmations, ...invitations, ...v5, ...siteTraffic, ...redesign };

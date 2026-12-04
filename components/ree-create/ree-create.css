@@ -1,0 +1,38 @@
+/*
+ * /rees/new (components/ree-create), inside a `.ui` root. Its fields and
+ * two columns are ree-form.css. Values are the `--*-re-*` tokens
+ * (app/globals.css). Every class starts with `rnew-`.
+ */
+
+.rnew-head { display: grid; justify-items: start; gap: 6px; }
+.rnew-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rnew-steps li > * { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 8px 12px; border-radius: var(--radius-re-action); background: var(--color-re-card); color: var(--color-re-muted); font-size: 13.5px; font-weight: 800; text-align: start; }
+.rnew-steps li > button { width: 100%; cursor: pointer; }
+.rnew-steps li > button:focus-visible { outline: 3px solid var(--color-re-info); outline-offset: 2px; }
+.rnew-steps b { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--color-re-bg); font-size: 12.5px; }
+.rnew-steps span > span, .rnew-steps button > span { min-width: 0; overflow-wrap: anywhere; }
+.rnew-steps .is-current > * { color: var(--color-re-ink); box-shadow: var(--shadow-re-md); }
+.rnew-steps .is-current b { background: var(--color-re-ink); color: var(--color-re-card); }
+
+.ui-card.rnew-unknown { display: grid; gap: 10px; border: 2px solid var(--color-re-coral-600); }
+.rnew-locked h2 { display: flex; align-items: center; gap: 8px; }
+.rnew-locked h2 svg { flex: none; width: 16px; height: 16px; }
+/* A neutral stand-in: the real default cover is drawn from the Ree's id. */
+.rnew-blank { display: grid; place-content: center; justify-items: center; gap: 8px; padding: 12px; aspect-ratio: 16 / 9; background: var(--color-re-bg); color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; text-align: center; }
+.rnew-blank svg { width: 24px; height: 24px; }
+
+.rnew-sources { display: grid; gap: 4px; }
+.rnew-sources li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; padding: 10px 0; border-top: 1px solid var(--color-re-line); }
+.rnew-sources li > svg { flex: none; width: 18px; height: 18px; color: var(--color-re-muted); }
+.rnew-sources li > div { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 960px) {
+  /* The step comes first; 设置 has its summary there instead. */
+  .rform-side.rnew-side { order: 0; }
+}
+@media (max-width: 560px) {
+  .rnew-steps li > * { flex-direction: column; justify-content: center; gap: 4px; padding: 8px 4px; font-size: 12.5px; text-align: center; }
+}
+@media (pointer: coarse) {
+  .rnew-head .ui-link, .rnew-sources .ui-link, .rnew-tools > .ui-link { min-height: 44px; }
+}

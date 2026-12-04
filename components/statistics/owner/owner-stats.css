@@ -1,0 +1,80 @@
+/*
+ * The owner's statistics (components/statistics/owner), inside a `.ui`
+ * root. Values are the `--*-re-*` tokens (app/globals.css). Every class
+ * starts with `ostat-`.
+ */
+
+.ostat-back { justify-self: start; min-height: 32px; font-size: 13.5px; }
+.ostat-title { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
+.ostat-title > div { flex: 1 1 320px; min-width: 0; }
+.ostat-title p { margin-top: 2px; color: var(--color-re-muted); overflow-wrap: anywhere; }
+.ostat-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.ostat-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.ostat-between b { font-size: 22px; font-weight: 900; }
+
+/* ---- The period ------------------------------------------------------- */
+
+.ostat-period { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.ostat-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ostat-date.ui-input { width: auto; }
+.ostat-range { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+
+/* ---- Figures and the trend -------------------------------------------- */
+
+.ostat-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.ostat-figure { display: grid; align-content: start; box-sizing: border-box; height: 100%; padding: 12px 16px; border-radius: var(--radius-re-action); background: var(--color-re-card); box-shadow: var(--shadow-re-sm); overflow-wrap: anywhere; }
+a.ostat-figure { transition: transform 0.15s; }
+a.ostat-figure:hover { transform: translateY(-1px); }
+.ostat-figure b { font-size: 22px; font-weight: 900; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.ostat-figure small { color: var(--color-re-muted); font-size: 12px; }
+.ostat-group { display: grid; gap: 10px; }
+.ui-card.ostat-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 18px; }
+.ostat-bars { display: flex; align-items: stretch; gap: 4px; height: 200px; }
+.ostat-bars > div { display: grid; flex: 1; grid-template-rows: minmax(0, 1fr) 18px; gap: 4px; min-width: 0; }
+.ostat-track { display: flex; align-items: flex-end; min-height: 0; }
+.ostat-track i { display: block; width: 100%; min-height: 2px; border-radius: 6px 6px 2px 2px; background: var(--color-re-coral-500); }
+/* Sparse labels, each wider than its bar. */
+.ostat-axis { display: flex; justify-content: center; overflow: visible; color: var(--color-re-muted); font-size: 11px; white-space: nowrap; }
+
+/* ---- Lists ------------------------------------------------------------ */
+
+.ostat-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.ostat-search { position: relative; display: flex; flex: 1 1 240px; align-items: center; min-width: 0; }
+.ostat-search > svg { position: absolute; left: 14px; z-index: 1; width: 14px; height: 14px; color: var(--color-re-muted); pointer-events: none; }
+.ostat-search .ui-input.is-round { padding-left: 36px; }
+/* A Ree's name may be long. */
+.ostat-select.ui-select { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.ostat-select select { min-width: 0; max-width: 220px; text-overflow: ellipsis; }
+.ostat-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ostat-table :is(th, td) { padding: 10px 8px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.ostat-table th { color: var(--color-re-muted); font-size: 12px; font-weight: 800; white-space: nowrap; }
+.ostat-table tbody tr { border-top: 1px solid var(--color-re-line); }
+.ostat-table td:first-child { width: 45%; }
+.ostat-table td small { display: block; color: var(--color-re-muted); font-size: 12px; }
+.ostat-table .ui-link { display: inline; }
+.ostat-answer summary { color: var(--color-re-coral-600); font-weight: 800; cursor: pointer; }
+.ostat-answer > div { margin-top: 6px; padding: 10px 12px; border-radius: var(--radius-re-icon); background: var(--color-re-bg); white-space: pre-line; }
+.ostat-empty { padding: 24px 12px; }
+.ostat-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+
+/* Each row becomes a block. */
+@media (max-width: 720px) {
+  .ostat-table :is(caption, tbody, tr, td) { display: block; }
+  .ostat-table thead { display: none; }
+  .ostat-table tbody tr { display: grid; gap: 6px; padding: 12px 0; }
+  .ostat-table td, .ostat-table td:first-child { width: auto; padding: 0; }
+  .ostat-table td[data-label]::before { content: attr(data-label); display: block; color: var(--color-re-muted); font-size: 12px; font-weight: 800; }
+  .ostat-bars { gap: 2px; }
+}
+@media (max-width: 460px) {
+  .ostat-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (pointer: coarse) {
+  .ostat-back, .ostat-answer summary { min-height: 44px; }
+  .ostat-answer summary { padding-block: 12px; }
+  .ostat-chips .ui-chip { justify-content: center; min-width: 44px; }
+  .ostat-table .ui-link { display: inline-block; min-width: 44px; padding-block: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  a.ostat-figure:hover { transform: none; }
+}

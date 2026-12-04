@@ -41,11 +41,6 @@ export function highlight(text: string, query: string): ReactNode {
   return parts;
 }
 
-/** The on/off switch of "参与回答" (prototype `.switch`; the knob is its ::before). */
-export function Switch({ checked, label, disabled, onChange }: { checked: boolean; label: string; disabled?: boolean; onChange: () => void }) {
-  return <button type="button" className="switch" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={onChange} />;
-}
-
 export function errorText(t: Messages, code: string | undefined): string {
   const errors = t.knowledge.errors;
   return code && code in errors ? errors[code as keyof typeof errors] : t.common.errors.generic;

@@ -1,14 +1,16 @@
 'use client';
 
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { KNOWLEDGE_FOLDER_NAME_MAX, KNOWLEDGE_TITLE_MAX } from '@/lib/constants';
 import { holdFor, type KnowledgeKind } from '@/lib/domain/knowledge';
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
 import { Icon } from '@/components/ui/icons';
-import { Modal } from '@/components/knowledge/modal';
+import { Dialog as Window } from '@/components/ui/kit/dialog';
+import { Button, Field, Input, Note, Select } from '@/components/ui/kit/parts';
+import { loaded } from '@/components/knowledge/loaded';
 import { errorText, SOURCE_ICONS } from '@/components/knowledge/shared';
 
 /** What an action needs to know about a source: enough to list it, check it, and price a reprocess. */
@@ -41,10 +43,10 @@ export function reprocessCost(item: Pick<ActionItem, 'kind' | 'chars' | 'fileSiz
 export function SelectionReview({ items }: { items: ActionItem[] }) {
   const { t } = useI18n();
   return (
-    <div className="km-operation-list">
+    <div className="rkn-picked">
       {items.slice(0, 5).map((item) => (
         <p key={item.id}>
-          <Icon name={SOURCE_ICONS[item.kind]} />
+          <Icon name={SOURCE_ICONS[item.kind]} className="" />
           <span>{item.title}</span>
         </p>
       ))}
@@ -86,20 +88,33 @@ export function KnowledgeDialogs({
    * library polls every 3 s while a source processes, and each poll hands a
    * new `folders` array (review C10). A newer list only refreshes the choices.
    */
+  /* Read, but not known: the choices are not all of them, so nothing is moved. */
+  const [foldersFailed, setFoldersFailed] = useState(false);
+  const foldersRequest = useRef(0);
+  const loadFolders = useCallback(async () => {
+    const request = ++foldersRequest.current;
+    setFoldersFailed(false);
+    const result = loaded(await api<{ items?: { id: string; name: string }[] }>(`/api/rees/${reeId}/folders`));
+    if (request !== foldersRequest.current) return;
+    if (result === 'failed') setFoldersFailed(true);
+    else setKnown(result);
+  }, [reeId]);
   const latestFolders = useRef(folders);
   latestFolders.current = folders;
   useEffect(() => {
     setError(null);
     setBusy(false);
+    foldersRequest.current += 1;
+    setFoldersFailed(false);
     if (dialog?.type === 'rename') setTitle(dialog.item.title);
     if (dialog?.type === 'move') {
       const current = [...new Set(dialog.items.map((item) => item.folderId ?? 'unfiled'))];
       setTarget(current.length === 1 ? current[0]! : 'unfiled');
       setNewName('');
       if (latestFolders.current) setKnown(latestFolders.current);
-      else void api<{ items: { id: string; name: string }[] }>(`/api/rees/${reeId}/folders`).then((result) => result.ok && setKnown(result.data.items));
+      else void loadFolders();
     }
-  }, [dialog, reeId]);
+  }, [dialog, loadFolders]);
   useEffect(() => {
     if (folders) setKnown(folders);
   }, [folders]);
@@ -131,31 +146,31 @@ export function KnowledgeDialogs({
 
   const folderName = (id: string | null) => (id ? (known.find((folder) => folder.id === id)?.name ?? k.folders.unfiled) : k.folders.unfiled);
   const errorBox = error && (
-    <p role="alert" className="form-error">
+    <Note tone="err" role="alert">
       {error.text}{' '}
       {error.code === 'insufficient_credits' && (
-        <Link href="/settings?tab=balance" className="font-semibold underline">
+        <Link href="/settings?tab=balance">
           {t.chat.insufficient.topUp}
         </Link>
       )}
       {(error.code === 'github_not_connected' || error.code === 'domain_unverified') && (
-        <Link href="/settings?tab=connections" className="font-semibold underline">
+        <Link href="/settings?tab=connections">
           {error.code === 'github_not_connected' ? k.addModal.connect : k.addModal.verify}
         </Link>
       )}
-    </p>
+    </Note>
   );
   const cancel = (
-    <button type="button" className="btn secondary" onClick={onClose}>
+    <Button look="white" onClick={onClose}>
       {t.common.actions.cancel}
-    </button>
+    </Button>
   );
 
   if (!dialog) return null;
 
   if (dialog.type === 'rename') {
     return (
-      <Modal
+      <Window
         open
         onClose={onClose}
         title={k.rename.title}
@@ -163,10 +178,9 @@ export function KnowledgeDialogs({
         footer={
           <>
             {cancel}
-            <button type="submit" form="knowledge-rename-form" className="btn" disabled={busy}>
-              {busy && <i className="spinner" />}
+            <Button type="submit" form="knowledge-rename-form" look="primary" busy={busy}>
               {k.rename.submit}
-            </button>
+            </Button>
           </>
         }
       >
@@ -182,13 +196,12 @@ export function KnowledgeDialogs({
             onDone(k.done.renamed);
           }}
         >
-          <div className="field">
-            <label htmlFor="knowledge-name">{k.rename.label}</label>
-            <input id="knowledge-name" value={title} maxLength={KNOWLEDGE_TITLE_MAX} required autoFocus onChange={(event) => setTitle(event.target.value)} />
-          </div>
+          <Field id="knowledge-name" label={k.rename.label}>
+            <Input id="knowledge-name" value={title} maxLength={KNOWLEDGE_TITLE_MAX} required autoFocus onChange={(event) => setTitle(event.target.value)} />
+          </Field>
         </form>
         {errorBox}
-      </Modal>
+      </Window>
     );
   }
 
@@ -196,7 +209,7 @@ export function KnowledgeDialogs({
     const items = dialog.items;
     const current = [...new Set(items.map((item) => item.folderId ?? null))];
     return (
-      <Modal
+      <Window
         open
         onClose={onClose}
         title={fill(k.move.title, { n: items.length })}
@@ -204,10 +217,9 @@ export function KnowledgeDialogs({
         footer={
           <>
             {cancel}
-            <button type="submit" form="knowledge-move-form" className="btn" disabled={busy}>
-              {busy && <i className="spinner" />}
+            <Button type="submit" form="knowledge-move-form" look="primary" busy={busy} disabled={foldersFailed}>
               {k.move.submit}
-            </button>
+            </Button>
           </>
         }
       >
@@ -216,6 +228,7 @@ export function KnowledgeDialogs({
           id="knowledge-move-form"
           onSubmit={async (event) => {
             event.preventDefault();
+            if (foldersFailed) return;
             const extra = target === 'new' ? { newFolderName: newName } : { folderId: target === 'unfiled' ? null : target };
             const result = await batch('move', items, extra);
             if (!result) return;
@@ -223,9 +236,16 @@ export function KnowledgeDialogs({
             onDone(result.changed ? fill(k.done.moved, { n: result.changed, folder: name }) : k.done.alreadyThere);
           }}
         >
-          <div className="field">
-            <label htmlFor="km-move-folder">{k.move.target}</label>
-            <select id="km-move-folder" value={target} onChange={(event) => setTarget(event.target.value)}>
+          {foldersFailed && (
+            <Note tone="err" role="alert">
+              {t.myRees.knowledge.foldersFailed}{' '}
+              <button type="button" className="ui-link" onClick={() => void loadFolders()}>
+                {t.common.actions.retry}
+              </button>
+            </Note>
+          )}
+          <div className="rkn-form-row">
+            <Select label={k.move.target} value={target} onChange={(event) => setTarget(event.target.value)}>
               <option value="unfiled">{k.folders.unfiled}</option>
               {known.map((folder) => (
                 <option key={folder.id} value={folder.id}>
@@ -233,18 +253,17 @@ export function KnowledgeDialogs({
                 </option>
               ))}
               <option value="new">{k.move.newFolder}</option>
-            </select>
+            </Select>
           </div>
           {target === 'new' && (
-            <div className="field" id="km-move-new-field">
-              <label htmlFor="km-move-new-name">{k.move.newName}</label>
-              <input id="km-move-new-name" value={newName} maxLength={KNOWLEDGE_FOLDER_NAME_MAX} required autoFocus onChange={(event) => setNewName(event.target.value)} />
-            </div>
+            <Field id="rkn-move-name" label={k.move.newName}>
+              <Input id="rkn-move-name" value={newName} maxLength={KNOWLEDGE_FOLDER_NAME_MAX} required autoFocus onChange={(event) => setNewName(event.target.value)} />
+            </Field>
           )}
-          <p className="form-hint">{fill(k.move.current, { folders: current.map(folderName).join('、') })}</p>
+          <p className="ui-small">{fill(k.move.current, { folders: current.map(folderName).join('、') })}</p>
         </form>
         {errorBox}
-      </Modal>
+      </Window>
     );
   }
 
@@ -266,28 +285,27 @@ export function KnowledgeDialogs({
   const blocked = (action === 'trash' || action === 'reprocess') && items.some(isBusy);
   const total = items.reduce((sum, item) => sum + reprocessCost(item), 0);
   return (
-    <Modal
+    <Window
       open
       onClose={onClose}
       title={titles[action]}
       footer={
         <>
           {cancel}
-          <button type="button" className={action === 'trash' ? 'btn danger' : 'btn'} disabled={busy || blocked} onClick={() => void confirm(action, items)}>
-            {busy && <i className="spinner" />}
+          <Button look={action === 'trash' ? 'danger' : 'primary'} busy={busy} disabled={busy || blocked} onClick={() => void confirm(action, items)}>
             {labels[action]}
-          </button>
+          </Button>
         </>
       }
     >
       <SelectionReview items={items} />
       {action === 'reprocess' && (
-        <div className="estimate">
+        <div className="rkn-estimate">
           <span>{k.confirm.reprocessEstimate}</span>
           <strong>{fill(k.addModal.estimateValue, { credits: formatNumber(total, locale) })}</strong>
         </div>
       )}
-      <p className={`form-hint ${action === 'reprocess' ? 'mt16' : ''}`}>
+      <p>
         {blocked
           ? k.confirm.busy
           : action === 'pause'
@@ -301,6 +319,6 @@ export function KnowledgeDialogs({
                   : k.confirm.restoreBody}
       </p>
       {errorBox}
-    </Modal>
+    </Window>
   );
 }
