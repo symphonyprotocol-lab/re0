@@ -10,7 +10,8 @@
 # esbuild the way npm 11 writes it, and npm 10 rejects that tree outright.
 # The exact version, Postgres 18 and the `pg` driver are production's
 # (Dockerfile, deploy/); the suite also runs on the Neon driver, which the
-# app still supports.
+# app still supports. Both runs also start production's file store, RustFS,
+# from docker-compose.yml, for tests/integration/storage-s3.test.ts.
 name: test
 
 on:
@@ -58,6 +59,18 @@ jobs:
           node-version: 24.23.0
           cache: npm
       - run: npm ci
+      # As `npm run db:up` starts it on a developer's machine, with throwaway
+      # credentials. Docker on Linux keeps files' owners, so they are made
+      # readable to the store's user (10001); nothing else runs on this host.
+      - name: Start the file store
+        env:
+          RE0_DEV_STORAGE_SECRETS_DIR: ${{ runner.temp }}/storage
+        run: |
+          scripts/dev-storage.sh secrets
+          chmod 755 "$RE0_DEV_STORAGE_SECRETS_DIR"
+          chmod 644 "$RE0_DEV_STORAGE_SECRETS_DIR"/*
+          docker compose up -d --wait storage
+          scripts/dev-storage.sh setup
       - name: Apply migrations
         run: |
           for migration in db/migrations/[0-9][0-9][0-9][0-9]_*.sql; do
@@ -73,4 +86,11 @@ jobs:
         env:
           TEST_DATABASE_URL: postgres://postgres:pw@127.0.0.1:5439/re0
           TEST_WS_PROXY: 127.0.0.1:5440/v2
-        run: npx vitest run ${{ matrix.driver == 'pg' && '--config vitest.pg.config.mts' || '' }}
+          TEST_S3_ENDPOINT: http://127.0.0.1:9000
+          TEST_S3_BUCKET: re0-test
+          RE0_DEV_STORAGE_SECRETS_DIR: ${{ runner.temp }}/storage
+        run: |
+          TEST_S3_ACCESS_KEY_ID="$(cat "$RE0_DEV_STORAGE_SECRETS_DIR/TEST_ACCESS_KEY")"
+          TEST_S3_SECRET_ACCESS_KEY="$(cat "$RE0_DEV_STORAGE_SECRETS_DIR/TEST_SECRET_KEY")"
+          export TEST_S3_ACCESS_KEY_ID TEST_S3_SECRET_ACCESS_KEY
+          npx vitest run ${{ matrix.driver == 'pg' && '--config vitest.pg.config.mts' || '' }}

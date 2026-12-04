@@ -1,6 +1,6 @@
 # Developing re0 on your own machine
 
-Develop and check a change locally, on the same kinds of database and file store the server runs ([self-hosting.md](self-hosting.md)), then release it ("Releasing", below).
+Develop and test a change on your own machine, on the same kinds of database and file store the server runs ([self-hosting.md](self-hosting.md)), then release it ("Releasing", below).
 
 ## What runs where
 
@@ -27,7 +27,7 @@ npm ci
 npm run db:up
 ```
 
-`db:up` makes the store's credentials the first time (random, in `~/.config/re0-dev/storage`, outside the repository; set `RE0_DEV_STORAGE_SECRETS_DIR` to keep them elsewhere), starts `re0-dev-pg` and `re0-dev-storage`, then makes the bucket and its three accounts with the server's own `deploy/storage/setup.sh`. It runs again safely: what exists is kept. `npm run db:down` stops both; the data stays in the `re0-dev-pg` and `re0-dev-storage` volumes. **Never run `docker compose down -v`**: it deletes both volumes.
+`db:up` makes the store's credentials the first time (random, in `~/.config/re0-dev/storage`, outside the repository; set `RE0_DEV_STORAGE_SECRETS_DIR` to keep them elsewhere), starts `re0-dev-pg` and `re0-dev-storage`, then makes the bucket and its three accounts with the server's own `deploy/storage/setup.sh`. It also makes a second bucket, `re0-test`, with an account that can reach only that one, for the tests (below). It runs again safely: what exists is kept. `npm run db:down` stops both; the data stays in the `re0-dev-pg` and `re0-dev-storage` volumes. **Never run `docker compose down -v`**: it deletes both volumes.
 
 Point the app at them in `.env.local`:
 
@@ -83,9 +83,29 @@ WSPROXY_PORT=5433 WSPROXY_TARGET=127.0.0.1:5432 node tests/fixtures/wsproxy.mjs
 
 with `DATABASE_WS_PROXY=127.0.0.1:5433/v2` and no `DB_DRIVER`.
 
+## Tests
+
+A change is ready to release when all of these pass on your machine:
+
+1. `npm run typecheck`
+2. the unit tests: `npm test`
+3. the whole integration suite on the `pg` driver, against `re0-dev`, in a database made for the run and dropped after it, with `--config vitest.pg.config.mts`. Never point `TEST_DATABASE_URL` at `re0`: the tests write.
+
+The integration suite includes `tests/integration/storage-s3.test.ts`, which runs the `s3` driver, the upload route and `/media` against `re0-dev-storage`. It uses only the `re0-test` bucket and its account, never `re0-files`, and deletes what it wrote. It runs when these are set, and skips otherwise:
+
+```bash
+TEST_S3_ENDPOINT=http://127.0.0.1:9000
+TEST_S3_BUCKET=re0-test
+TEST_S3_ACCESS_KEY_ID=      # from ~/.config/re0-dev/storage/TEST_ACCESS_KEY
+TEST_S3_SECRET_ACCESS_KEY=  # from ~/.config/re0-dev/storage/TEST_SECRET_KEY
+```
+
+Read the two keys from their files into the environment (`export TEST_S3_ACCESS_KEY_ID="$(cat …)"`), not onto a command line. CI starts the same store and runs the suite on both drivers, so the S3 tests run there too.
+
 ## Releasing
 
-1. **Develop and check locally**, as above: the unit tests (`npm test`), the integration suite on both drivers (`TEST_DATABASE_URL` set to a throwaway database, `--config vitest.pg.config.mts` for `pg`), and the change itself in `next dev`.
-2. **Open a pull request to `rebuild`**, the integration branch. CI runs the unit and integration tests. Merge when it passes.
-3. **Open a release pull request from `rebuild` to `main`.** Nothing is live until it is merged.
-4. **Deploy `main` on the server**, as [self-hosting.md](self-hosting.md) says: build both images at the merged commit; back up the database and the files; run the migrations (`deploy/compose.sh production SETTINGS run --rm migrate npm run db:deploy`); then `deploy/compose.sh production SETTINGS up -d` with the new image tags.
+1. **Develop on your machine**, against `re0-dev` (above).
+2. **Pass the tests on your machine** (above): typecheck, unit, and the whole integration suite on `pg`, the S3 tests included.
+3. **Open a pull request to `rebuild`**, the integration branch. CI runs the same tests. Merge when they pass.
+4. **Open a release pull request from `rebuild` to `main`.** Nothing is live until it is merged.
+5. **Deploy `main` on the server**, as [self-hosting.md](self-hosting.md) says: build both images at the merged commit; back up the database and the files; run the migrations (`deploy/compose.sh production SETTINGS run --rm migrate npm run db:deploy`); then `deploy/compose.sh production SETTINGS up -d` with the new image tags.
