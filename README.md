@@ -21,23 +21,16 @@ This is the rebuild (`rebuild` branch). The plan is [`rebuild-proposal.md`](rebu
 ## Running it
 
 ```bash
-npm install
-npm run db:up     # local Postgres 18 + pgvector in Docker, and its WebSocket proxy
-npm run db:migrate
+npm ci
+npm run db:up                         # Postgres 18 + pgvector and RustFS in Docker, as on the server
+npm run storage:env >> .env.local     # the local store's settings (once)
+npm run db:deploy                     # migrations, as the server runs them
 npm run dev
 ```
 
-Local development runs against a Postgres container (`docker-compose.yml`: `re0-dev-pg` on `127.0.0.1:5432`, data in the `re0-dev-pg` volume) behind `tests/fixtures/wsproxy.mjs` (`re0-dev-wsproxy` on `127.0.0.1:5433`), because the app's driver speaks Postgres over a WebSocket. Point `.env.local` at it:
+Local development uses the same database driver (`DB_DRIVER=pg`) and file store (`STORAGE_DRIVER=s3`, RustFS) as the server: `docker-compose.yml` runs `re0-dev-pg` on `127.0.0.1:5432` and `re0-dev-storage` on `127.0.0.1:9000`. [docs/development.md](docs/development.md) has the `.env.local` lines, migrations, scheduled jobs, and how a change goes from here to the server.
 
-```bash
-DATABASE_URL="postgres://postgres:pw@127.0.0.1:5432/re0"
-DATABASE_URL_UNPOOLED="postgres://postgres:pw@127.0.0.1:5432/re0"
-DATABASE_WS_PROXY="127.0.0.1:5433/v2"
-```
-
-`vercel env pull` writes Vercel's Development values instead; put these three lines back afterwards. There is no Neon branch for local development any more; Neon serves production (and preview builds) only.
-
-Environment (`.env.local`, or `vercel env pull`):
+Environment (`.env.local`):
 
 | Variable | Purpose |
 | --- | --- |
@@ -64,7 +57,8 @@ Environment (`.env.local`, or `vercel env pull`):
 | `PADDLE_PLAN_PRICE_ID`, `PADDLE_PACK_PRICE_ID` | the catalogue prices: Plan USD 10 monthly (quantity 1), Pack USD 10 (quantity 1–10) |
 | `PADDLE_CHECKOUT_BASE_URL` | optional: the origin a transaction's checkout link points at, when it is not `APP_BASE_URL` (Paddle will not take `localhost`) |
 | `E2E_LOGIN_SECRET` | `next dev` only: enables `POST /api/auth/e2e` for test sign-in; ignored in builds |
-| `DATABASE_WS_PROXY` | not in production builds: the WebSocket proxy in front of a local Postgres (`127.0.0.1:5433/v2` with `npm run db:up`); `next dev` and `drizzle-kit` both honour it |
+| `DB_DRIVER` | `pg` (node-postgres) here and on the server; unset is Neon's driver ([docs/database-drivers.md](docs/database-drivers.md)) |
+| `DATABASE_WS_PROXY` | only with the Neon driver, not in production builds: a WebSocket proxy in front of a plain Postgres (`tests/fixtures/wsproxy.mjs`, [docs/development.md](docs/development.md)); `next dev` and `drizzle-kit` both honour it |
 
 The first visitor of `/admin/login` on an empty database registers the owner (password + TOTP); after that the page only signs in.
 
@@ -78,12 +72,12 @@ HTTP 401/402/403 cools a key for five minutes; HTTP 429 honors `Retry-After` (on
 
 ```bash
 npm run db:generate   # after editing db/schema.ts
-npm run db:migrate    # apply to DATABASE_URL_UNPOOLED (through DATABASE_WS_PROXY locally)
+npm run db:deploy     # apply to DATABASE_URL_UNPOOLED, as the server's migrate container does
 npm run db:psql       # psql into the local database
-npm run db:down       # stop the containers; the volume keeps the data
+npm run db:down       # stop the containers; the volumes keep the data
 ```
 
-To start the local database over: `docker compose down -v`, then `npm run db:up` and `npm run db:migrate`. `npm run db:reset-dev -- --confirm=<endpoint id>` does the same for a non-production Neon branch, should one be used again (guarded, see the script).
+To start the local database and files over: `docker compose down -v` (it deletes both volumes), then `npm run db:up` and `npm run db:deploy`. `npm run db:reset-dev -- --confirm=<endpoint id>` does the same for a non-production Neon branch, should one be used again (guarded, see the script).
 
 Preview deployments are retired: `vercel.json` builds without touching a database except in production (`db:deploy`). `db:prepare-preview` still exists for a Preview build that sets `ALLOW_PREVIEW_DATABASE_RESET=1` on purpose, and refuses otherwise.
 
