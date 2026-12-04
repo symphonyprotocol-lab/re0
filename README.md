@@ -150,7 +150,31 @@ npm run typecheck
 ./scripts/test-integration.sh
 ```
 
-The second runs the whole suite (unit and integration) against a disposable pgvector container; model calls go to a local fake endpoint, Blob is mocked, and Firecrawl, GitHub, websites and DNS are stubbed.
+The second runs the whole suite (unit and integration) on the local servers ([docs/development.md](docs/development.md)); start them first with `npm run db:up`. It uses the `pg` driver, as production does; `RE0_TEST_DRIVER=neon ./scripts/test-integration.sh` runs it on Neon's. Model calls go to a local fake endpoint, Blob is mocked, and Firecrawl, GitHub, websites and DNS are stubbed.
+
+How `./scripts/test-integration.sh` uses the server (`scripts/test-database.mts`):
+
+- It makes, starts and removes no containers. It only uses Docker through a socket on this computer, and only if `re0-dev-pg` publishes exactly `127.0.0.1:5432` (and, for the S3 tests, `re0-dev-storage` exactly `127.0.0.1:9000`). For the Neon driver's tests it starts `tests/fixtures/wsproxy.mjs` on `127.0.0.1`, on a free port, and stops it when the run ends. Each run creates a temporary database, migrates it, runs the tests (arguments and exit status are vitest's) and drops it, along with any the tests left behind. It names any it cannot drop, or cannot tell are its own, and fails.
+- Everything runs as the role `re0_test`, which may create databases and has been given no access to the tables in `re0`. The first run creates it. If the role has been given any other rights, the script stops and changes nothing. Rights granted to `PUBLIC` still apply to it, as to every role, and it is no protection against code that means harm.
+- The migrations install `vector`, so the first run also adds `trusted = true` to the extension's control file in `re0-dev-pg`. That lets `re0_test` install it in its own databases. The line is in the container, not the volume, so if the container is recreated, the next run adds it again.
+- One run at a time, from any checkout: the others stop with status 75. The lock is a Postgres advisory lock, which the server releases when the run ends, even after a crash. Names starting with `dev_` are for databases you make yourself as `re0_test`, and are never touched.
+- With `tests/integration/storage-s3.test.ts` in the checkout, the run also needs `re0-dev-storage` healthy and the tests' account (`scripts/dev-storage.sh`). The tests get only the bucket `re0-test` and that account; its keys are read from their files, and never printed or put on a command line.
+- The tests get none of your environment apart from a few settings such as `PATH` and `NODE_OPTIONS`, and an empty `HOME`. They read no `.env` files. If you pass your own `--config`, it replaces the script's: make it with Vitest's `mergeConfig`, from `scripts/test-database.vitest.mts`. `PG_CONTAINER`, `PG_PORT` and `WS_PORT` are no longer used, and the script stops if any is set.
+- The tests use only their own database address and proxy (`tests/fixtures/first.ts`, and `first-database.ts` for the database tests), and only accept the databases made for them (`tests/fixtures/test-address.ts`). If `TEST_DATABASE_URL` is set to anything else, or without its own `TEST_WS_PROXY`, they fail before connecting. If it is unset, the tests that need a database are skipped, and `TEST_WS_PROXY` is ignored. A database test imports `tests/integration/setup.ts` before any of the app.
+
+A run that was killed (`kill -9`) leaves its databases, and later runs leave them alone. To drop one, first make sure no test run is active, and do not start one until you have finished. This prints `0` when there is none:
+
+```bash
+docker exec re0-dev-pg psql -X -At -U re0_test -d postgres -c "select count(*) from pg_locks where locktype = 'advisory' and classid = 7230 and objid = 1 and granted"
+```
+
+Then drop the run's own database by its exact name, which the run printed before making it (`test_run_` and 8 characters). If you don't have the exact name the run printed, leave it and ask. Don't guess from a list. Leave any `own_*`, `m*`, `cutover_*` or `fresh_*` databases alone too. This is an example:
+
+```bash
+docker exec re0-dev-pg psql -X -U re0_test -d postgres -c 'drop database "test_run_0a1b2c3d"'
+```
+
+`./scripts/smoke-real-model.sh` (the tests on real models) is disabled until it is reworked to use this server.
 
 To walk the app through by hand without real models, run the same fake endpoint on a fixed port and point `LLM_BASE_URL` at it:
 

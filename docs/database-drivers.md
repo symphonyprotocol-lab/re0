@@ -54,10 +54,10 @@ When you upgrade drizzle-kit, check the driver list in that file. `tests/unit/dr
 
 ## Tests
 
-`tests/integration/database-drivers.test.ts` runs the same checks on both drivers, and migrates new databases with each. Run database tests only with `scripts/test-integration.sh`, which gives each run its own database; don't run Vitest on a database yourself. To run the whole suite on `pg`, use:
+`tests/integration/database-drivers.test.ts` runs the same checks on both drivers, and migrates new databases with each. Run database tests only with `scripts/test-integration.sh`, which gives each run its own database; don't run Vitest on a database yourself. It runs the whole suite on `pg` by default; on Neon's driver, use:
 
 ```bash
-./scripts/test-integration.sh --config vitest.pg.config.mts
+RE0_TEST_DRIVER=neon ./scripts/test-integration.sh
 ```
 
-Even then, some tests use Neon's driver directly, through the script's WebSocket proxy.
+Either way, some tests use Neon's driver directly, through a WebSocket proxy the script starts on 127.0.0.1 for the run.

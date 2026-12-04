@@ -5,9 +5,9 @@
  * charge time, storage split where a rate changed, never repricing time
  * already accrued.
  */
+import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { WELCOME_CREDITS } from '@/lib/constants';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { and, eq, inArray } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';

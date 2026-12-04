@@ -76,9 +76,9 @@ A change is ready to release when all of these pass on your machine:
 
 1. `npm run typecheck`
 2. the unit tests: `npm test`
-3. the whole integration suite on the `pg` driver, against `re0-dev`, in a database made for the run and dropped after it, with `--config vitest.pg.config.mts`. Never point `TEST_DATABASE_URL` at `re0`: the tests write.
+3. the whole integration suite on the `pg` driver, against `re0-dev`, in a database made for the run and dropped after it: `./scripts/test-integration.sh` (the README says how it works). It uses `vitest.pg.config.mts`; `RE0_TEST_DRIVER=neon ./scripts/test-integration.sh` runs the suite on Neon's driver, through a proxy it starts for the run. Never point `TEST_DATABASE_URL` at `re0`: the tests write, and they accept only the databases the script makes.
 
-The integration suite includes `tests/integration/storage-s3.test.ts`, which runs the `s3` driver, the upload route and `/media` against `re0-dev-storage`. It uses only the `re0-test` bucket and its account, never `re0-files`, and deletes what it wrote. It runs when these are set, and skips otherwise:
+The integration suite includes `tests/integration/storage-s3.test.ts`, which runs the `s3` driver, the upload route and `/media` against `re0-dev-storage`. It uses only the `re0-test` bucket and its account, never `re0-files`, and deletes what it wrote. `./scripts/test-integration.sh` sets these for it, from the tests' account (`scripts/dev-storage.sh`). Run otherwise, it runs when they are set, and skips otherwise:
 
 ```bash
 TEST_S3_ENDPOINT=http://127.0.0.1:9000
