@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { answerSummary, META_DESCRIPTION_CHARS, reeExampleDescription, REE_EXAMPLE_SUMMARY_CHARS, sentencesOf, withoutMarkers, type ReeExample } from '@/lib/domain/ree-examples';
 import { reeMetaDescription } from '@/lib/seo';
-import { ReeExamples } from '@/components/discover/ree-examples';
+import { ReeExamples } from '@/components/ree-page/examples';
 import { messages } from '@/i18n';
 
 const length = (text: string) => Array.from(text).length;
@@ -97,7 +97,7 @@ describe('the Answered questions section', () => {
     expect(html).not.toContain('<h1');
     expect(html.match(/<h3\b/g)).toHaveLength(2);
     expect(html).toContain('>How do I shut down a Tokio runtime?</h3>');
-    expect(html).toContain('<sup class="ml-0.5 font-mono text-[10px] text-blue" title="Runtime">[1]</sup>');
+    expect(html).toContain('<sup title="Runtime">[1]</sup>');
     expect(html).toContain('Sources: ');
     expect(html).toContain('Cancellation');
     expect(html).not.toContain('Unused');
