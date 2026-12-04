@@ -44,11 +44,11 @@ export function ReeExamples({ examples, locale, labels }: {
 }) {
   if (examples.length === 0) return null;
   return (
-    <section className="ui-card reepg-examples" aria-labelledby="reepg-examples">
-      <h2 id="reepg-examples" className="ui-h3">
+    <section className="reepg-sec reepg-examples" aria-labelledby="reepg-examples">
+      <h2 id="reepg-examples">
         {labels.heading}
       </h2>
-      <p className="ui-small">{labels.body}</p>
+      <p className="reepg-fine">{labels.body}</p>
       <ol>
         {examples.map((example) => {
           const cited = citedIn(example);
@@ -56,16 +56,14 @@ export function ReeExamples({ examples, locale, labels }: {
             <li key={example.postId} lang={HTML_LANG[example.lang]}>
               <h3>{example.question}</h3>
               <p>{withMarkers(example.summary, new Map(example.sources.map((source) => [source.index, source.title])))}</p>
-              {cited.length > 0 && (
-                <p className="ui-small">
-                  {labels.sources}: {cited.map((source) => `[${source.index}] ${source.title}`).join(' · ')}
-                </p>
-              )}
-              {/* Plain, with the language in it: nothing for a crawler to multiply. */}
-              <a href={localePath(locale, `/p/${example.postId}`)} className="ui-link" lang={HTML_LANG[locale]}>
-                {labels.read}
-                <Icon name="arrow" className="" />
-              </a>
+              <div className="reepg-examples-foot">
+                <span>{cited.length > 0 && `${labels.sources}: ${cited.map((source) => `[${source.index}] ${source.title}`).join(' · ')}`}</span>
+                {/* Plain, with the language in it: nothing for a crawler to multiply. */}
+                <a href={localePath(locale, `/p/${example.postId}`)} className="ui-link" lang={HTML_LANG[locale]}>
+                  {labels.read}
+                  <Icon name="arrow" className="" />
+                </a>
+              </div>
             </li>
           );
         })}

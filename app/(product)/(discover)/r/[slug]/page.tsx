@@ -67,7 +67,7 @@ export default async function PublicReePage({ params, searchParams }: Props) {
   return (
     <main className={`${UI_ROOT} ui-page`}>
       <JsonLd data={reeJsonLd(ree, locale, { home: t.site.nav.home, explore: t.discover.explore.title, category, description: reeDescription(ree, t.site.seo.reeFallback) })} />
-      <div className="ui-page-in">
+      <div className="ui-page-in reepg-page">
         {/* Opening another Ree from here is another page: nothing of this one's state stays. */}
         <ReePage key={ree.id} ree={ree} query={query} viewerId={user?.id} examples={<ReeExamples examples={examples} locale={locale} labels={t.discover.public.examples} />} />
       </div>

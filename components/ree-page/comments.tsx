@@ -109,14 +109,17 @@ export function ReeComments({ reeId, initial, signedIn, loginHref, now: rendered
   return (
     <section id={REE_COMMENTS_ANCHOR} className="reepg-comments" aria-labelledby="reepg-comments">
       <header>
-        <h2 id="reepg-comments" className="ui-h3" aria-live="polite">
-          {fill(c.count, { n: formatNumber(page.total, locale) })}
-        </h2>
-        <p className="ui-small">{c.description}</p>
+        <div className="reepg-comments-h">
+          <h2 id="reepg-comments" aria-live="polite">
+            {fill(c.count, { n: formatNumber(page.total, locale) })}
+          </h2>
+          {page.items.length > 0 && <span className="reepg-fine">{c.newestFirst}</span>}
+        </div>
+        <p className="reepg-fine">{c.description}</p>
       </header>
       {signedIn ? (
         <form className="ui-card reepg-write" onSubmit={publish}>
-          <Field id="reepg-comment" label={c.label} note={`${draft.length} / ${REE_COMMENT_MAX_LENGTH}`} hint={c.visibility}>
+          <Field id="reepg-comment" label={c.label} note={`${draft.length} / ${REE_COMMENT_MAX_LENGTH}`}>
             <Textarea
               id="reepg-comment"
               ref={input}
@@ -132,33 +135,40 @@ export function ReeComments({ reeId, initial, signedIn, loginHref, now: rendered
               }}
             />
           </Field>
+          {issue && issue !== 'removeError' && issue !== 'loadError' && (
+            <Note tone="err" role="alert">
+              {fill(c[issue], { max: REE_COMMENT_MAX_LENGTH })}{' '}
+              {issue === 'expired' && (
+                <Link rel="nofollow" href={loginHref}>
+                  {c.signIn}
+                </Link>
+              )}
+            </Note>
+          )}
+          <p role="status" className="reepg-posted">{posted && c.published}</p>
           <div className="reepg-write-foot">
-            <span role="status">{posted && c.published}</span>
-            <Button type="submit" small icon="send" busy={pending === 'post'} disabled={Boolean(pending) || !content}>
+            <span className="reepg-fine">{c.visibility}</span>
+            <Button type="submit" look="primary" small icon="send" busy={pending === 'post'} disabled={Boolean(pending) || !content}>
               {pending === 'post' ? c.publishing : c.publish}
             </Button>
           </div>
         </form>
       ) : (
-        <div className="ui-card reepg-signin">
-          <div>
+        <div className="ui-note is-info reepg-signin">
+          <Icon name="door" className="" />
+          <span>
             <b>{c.signInHeading}</b>
-            <p className="ui-small">{c.signInHint}</p>
-          </div>
-          <Link rel="nofollow" href={loginHref} className={buttonClass('secondary', { small: true })}>
+            <br />
+            {c.signInHint}
+          </span>
+          <Link rel="nofollow" href={loginHref} className={buttonClass('primary', { small: true })}>
             {c.signIn}
-            <Icon name="arrow" className="" />
           </Link>
         </div>
       )}
-      {issue && (
+      {issue === 'removeError' && (
         <Note tone="err" role="alert">
-          {fill(c[issue], { max: REE_COMMENT_MAX_LENGTH })}{' '}
-          {issue === 'expired' && (
-            <Link rel="nofollow" href={loginHref}>
-              {c.signIn}
-            </Link>
-          )}
+          {c.removeError}
         </Note>
       )}
       <div ref={list} tabIndex={-1} className="reepg-comment-list">
@@ -166,7 +176,6 @@ export function ReeComments({ reeId, initial, signedIn, loginHref, now: rendered
           <StateCard icon="chat" title={c.emptyTitle} body={c.emptyBody} />
         ) : (
           <>
-            <p className="ui-small">{c.newestFirst}</p>
             <ul aria-label={c.list}>
               {page.items.map((comment) => (
                 <li key={comment.id}>
@@ -189,10 +198,19 @@ export function ReeComments({ reeId, initial, signedIn, loginHref, now: rendered
                 </li>
               ))}
             </ul>
-            {page.next && (
-              <Button look="white" small busy={pending === 'load'} disabled={Boolean(pending)} onClick={() => void more()}>
+            {issue === 'loadError' ? (
+              <div className="reepg-lend">
+                <p role="alert">{c.loadError}</p>
+                <Button small disabled={Boolean(pending)} onClick={() => void more()}>
+                  {t.common.actions.retry}
+                </Button>
+              </div>
+            ) : page.next && (
+              <div className="reepg-lend">
+              <Button small busy={pending === 'load'} disabled={Boolean(pending)} onClick={() => void more()}>
                 {pending === 'load' ? c.loading : c.more}
               </Button>
+              </div>
             )}
           </>
         )}

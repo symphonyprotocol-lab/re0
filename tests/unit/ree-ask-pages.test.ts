@@ -253,30 +253,33 @@ describe('the Ree page', () => {
   it('has one h1, the profile\'s name, and no ?from= in its links (GSC review 2026-11, A2 / A12)', () => {
     for (const html of [reePage(), reePage('00000000-0000-4000-8000-0000000000d1')]) {
       expect(html.match(/<h1\b/g)).toHaveLength(1);
-      expect(html).toMatch(/<h1 [^>]*>个税顾问<\/h1>/);
+      expect(html).toMatch(/<h1\b[^>]*>个税顾问<\/h1>/);
       expect(html).not.toContain('from=');
       expect(html).not.toContain('from%3D');
     }
   });
 
-  it('lists answered posts as cards under the box, and the price card and the bar go to the box', () => {
+  it('lists answered posts as cards under the box, and the bar goes to the box', () => {
     const html = reePage('00000000-0000-4000-8000-0000000000d1');
     expectPostsAndBox(html);
     expect(html.indexOf('id="ask"')).toBeLessThan(html.indexOf('role="tablist"'));
-    expect(html).toContain(`</svg>${t.posts.ask.jump}</button>`);
     expect(html).toContain(`</svg>${t.reePage.ask}</button>`);
     /* The bar cannot be reached until it shows. */
     expect(html).toMatch(/<div class="thinbar" inert="">/);
-    /* 发帖问它, over this page. */
-    expect(html).toMatch(/href="\/zh\/r\/tax\?compose=public&amp;ree=[^"]+&amp;name=/);
+    /* Design v47: no 发帖问它 and no second ask button in the price card. */
+    expect(html).not.toContain('compose=public');
+    expect(html).not.toContain(`</svg>${t.posts.ask.jump}</button>`);
   });
 
-  it('shows a visitor the same box with 登录后提问, and asks them to sign in to save or post', () => {
+  it('shows a visitor only the way to the box, 登录后提问, and asks them to sign in to save or post', () => {
     const html = reePage();
-    expectPostsAndBox(html);
+    expect(html).toContain('class="ui-card pcard"');
+    expect(html).toContain('<section id="ask" class="reepg-ask" aria-label="向 个税顾问 提问">');
+    expect(html).toContain('class="reepg-askout"');
+    expect(html).toContain('问 个税顾问 一个问题');
+    expect(html).not.toContain('placeholder="向 个税顾问 提问…"');
     expect(html).toContain(`href="/login?returnTo=${encodeURIComponent('/r/tax#ask')}"`);
     expect(html).toContain('登录后提问');
-    expect(html).toMatch(/<a rel="nofollow"[^>]*href="\/login\?returnTo=%2Fr%2Ftax%3Fcompose%3Dpublic/);
     expect(html).toContain('aria-label="登录后收藏 个税顾问"');
     expect(html).toContain(`href="/login?returnTo=${encodeURIComponent('/r/tax#comments')}"`);
     expect(html).not.toContain('reepg-owner');

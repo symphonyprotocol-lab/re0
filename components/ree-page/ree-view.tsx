@@ -2,9 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AskBox, prefillAsk } from '@/components/ask/ask-box';
-import { openingAsk, preloadsAskBox } from '@/components/ask/compose-link';
 import { askDraftKey } from '@/components/ask/drafts';
-import { composeHref } from '@/components/ask/rules';
 import { RoleTag } from '@/components/content/bits';
 import { FavoriteButton } from '@/components/content/favorite-button';
 import { ReeCover } from '@/components/content/ree-card';
@@ -27,6 +25,7 @@ import { publicTags } from '@/lib/domain/explore';
 import { askOption, REE_ASK_ANCHOR } from '@/lib/domain/post';
 import type { ReeCommentPage } from '@/lib/domain/ree-comment';
 import type { PublicList, PublicRee } from '@/lib/services/public-rees';
+import type { ReePageFigures } from '@/lib/services/ree-page';
 import type { SourceMix } from '@/lib/services/share-landing';
 import './ree-page.css';
 
@@ -45,6 +44,8 @@ export interface ReeViewProps {
   posts: AnsweredPosts | null;
   /** Its ready sources by kind. Never their titles. */
   mix?: readonly SourceMix[];
+  /** 本周提问, how much text it knows, and when it was made. */
+  figures?: ReePageFigures | null;
   /** 已回答的问题, from the server (examples.tsx). */
   examples?: ReactNode;
   favoriteIds?: string[];
@@ -52,12 +53,22 @@ export interface ReeViewProps {
   preview?: { coverSrc?: string | null };
 }
 
+/** 「11 月 24 日」 / 「24 Nov」, with the year only when it is not this year (design v47 oVia). */
+function builtDate(value: Date | string, locale: 'zh' | 'en'): string {
+  const date = new Date(value);
+  const zone = 'Asia/Kuching';
+  const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { timeZone: zone, ...options }).format(date);
+  const thisYear = part({ year: 'numeric' }) === new Intl.DateTimeFormat('en-GB', { timeZone: zone, year: 'numeric' }).format(new Date());
+  if (locale === 'zh') return `${thisYear ? '' : `${part({ year: 'numeric' })} 年 `}${part({ month: 'numeric' })} 月 ${part({ day: 'numeric' })} 日`;
+  return part(thisYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
 /**
- * A public Ree's page: who it is and what it has done, the box that asks
- * it, then 回答的帖子, 评论 and 介绍. All three are in the page's HTML; the
- * tabs only choose which one shows.
+ * A public Ree's page (design v47 「Ree 页」): who it is and what it has
+ * done, the box that asks it, then 回答, 评论 and 介绍. All three are in the
+ * page's HTML; the tabs only choose which one shows.
  */
-export function ReeView({ ree, tab: asked, viewerId, now, related, author, comments, posts, mix = [], examples, favoriteIds, preview }: ReeViewProps) {
+export function ReeView({ ree, tab: asked, viewerId, now, related, author, comments, posts, mix = [], figures, examples, favoriteIds, preview }: ReeViewProps) {
   const { t, locale } = useI18n();
   const p = t.discover.public;
   const q = p.qa;
@@ -68,9 +79,9 @@ export function ReeView({ ree, tab: asked, viewerId, now, related, author, comme
   const owner = Boolean(viewerId) && viewerId === ree.ownerId;
   const mark = { id: ree.id, name: ree.name, avatar: ree.avatarBlob, color: ree.color };
   const category = t.common.categories[ree.category as keyof typeof t.common.categories] ?? ree.category;
-  const price = owner ? QUERY_BASE_FEE : ree.price;
   const draftKey = askDraftKey(ree.slug);
   const login = (back: string) => `/login?returnTo=${encodeURIComponent(back)}`;
+  const updated = formatRelative(ree.updatedAt, now, locale, q.justNow);
   /* Where this page was opened from, kept out of its links. */
   const from = useExploreReturn(ree.slug, !preview);
 
@@ -95,20 +106,20 @@ export function ReeView({ ree, tab: asked, viewerId, now, related, author, comme
     if (window.location.hash === `#${REE_ASK_ANCHOR}`) box.current?.scrollIntoView({ block: 'center' });
   }, []);
 
-  const figures: [string, string][] = [
-    /* Only numbers that say something: "0 answers" makes a new Ree look empty. */
-    ...(ree.answers > 0 ? [[n(ree.answers), p.answers] as [string, string]] : []),
-    ...(ree.positiveRate !== null ? [[`${ree.positiveRate}%`, p.rating] as [string, string]] : []),
-    ...(posts && posts.total > 0 ? [[n(posts.total), q.count] as [string, string]] : []),
-    [n(ree.sources), p.sources],
+  /* Only numbers that say something: "0 answers" makes a new Ree look empty. */
+  const stats: [string, string][] = [
+    ...(ree.answers > 0 ? [[n(ree.answers), x.figures.answers] as [string, string]] : []),
+    ...(ree.positiveRate !== null ? [[`${ree.positiveRate}%`, x.figures.helpful] as [string, string]] : []),
+    [n(ree.sources), x.figures.sources],
+    ...(figures && figures.askedThisWeek > 0 ? [[n(figures.askedThisWeek), x.figures.week] as [string, string]] : []),
   ];
   const total = mix.reduce((sum, entry) => sum + entry.count, 0);
   const samples = ree.sampleQuestions.slice(0, SAMPLES);
   const manage: [IconName, string, string][] = [
-    ['settings', x.settings, 'settings'],
-    ['book', x.knowledgeBase, 'knowledge'],
+    ['pen', x.settings, 'settings'],
+    ['book', fill(x.knowledgeBase, { n: n(ree.sources) }), 'knowledge'],
     ['chart', x.statistics, 'statistics'],
-    ['user', x.preview, 'preview'],
+    ['eye', x.preview, 'preview'],
   ];
 
   return (
@@ -117,44 +128,52 @@ export function ReeView({ ree, tab: asked, viewerId, now, related, author, comme
         <>
           <PublicVisit from={from} />
           <TopBar anchor={title}>
-            <ReeMarkAvatar ree={mark} size={34} />
+            <ReeMarkAvatar ree={mark} size={36} />
             <div className="thinbar-id">
               <b>{ree.name}</b>
               <small>
                 <RoleTag role={ree.role} />
-                <span>{fill(x.price, { n: n(price) })}</span>
+                <span>{owner ? fill(x.ownPrice, { n: n(QUERY_BASE_FEE) }) : fill(x.price, { n: n(ree.price) })}</span>
               </small>
             </div>
             {owner && (
-              <Link href={`/rees/${ree.id}/settings`} className={buttonClass('secondary', { small: true })}>
-                {x.settings}
+              <Link href={`/rees/${ree.id}/settings`} className={buttonClass('secondary', { small: true, className: 'thinbar-manage' })} aria-label={x.settings}>
+                <Icon name="pen" className="" />
+                <span>{x.settings}</span>
               </Link>
             )}
-            <Button look="primary" small icon="chat" disabled={!ready} onClick={goAsk}>
-              {x.ask}
-            </Button>
+            {viewerId ? (
+              <Button look="primary" small icon="msg" disabled={!ready} onClick={goAsk}>
+                {x.ask}
+              </Button>
+            ) : (
+              <Link rel="nofollow" href={login(`${self}#${REE_ASK_ANCHOR}`)} className={buttonClass('primary', { small: true })}>
+                <Icon name="msg" className="" />
+                {x.loginAsk}
+              </Link>
+            )}
           </TopBar>
-          <Link href={from} className="ui-link reepg-back">
-            <Icon name="arrowLeft" className="" />
-            {p.back}
-          </Link>
         </>
       )}
 
       {owner && !preview && (
-        <nav className="ui-card reepg-owner" aria-label={x.own}>
-          <span>
+        <nav className="reepg-owner" aria-label={x.own}>
+          <span className="reepg-owner-t">
+            <Icon name="sparkle" className="" />
             <b>{x.own}</b>
             <Badge tone="ok" icon="check">
               {x.published}
             </Badge>
+            {figures && <small>{fill(x.builtOn, { date: builtDate(figures.createdAt, locale) })}</small>}
           </span>
-          {manage.map(([icon, label, page]) => (
-            <Link key={page} href={`/rees/${ree.id}/${page}`} className={buttonClass('secondary', { small: true })}>
-              <Icon name={icon} className="" />
-              {label}
-            </Link>
-          ))}
+          <span className="reepg-owner-links">
+            {manage.map(([icon, label, page]) => (
+              <Link key={page} href={`/rees/${ree.id}/${page}`} className={buttonClass('secondary', { small: true })}>
+                <Icon name={icon} className="" />
+                {label}
+              </Link>
+            ))}
+          </span>
         </nav>
       )}
 
@@ -170,54 +189,50 @@ export function ReeView({ ree, tab: asked, viewerId, now, related, author, comme
                 <ReeMarkAvatar ree={mark} size={84} />
               </span>
               <div className="reepg-name">
-                <h1 className="ui-h1">{ree.name}</h1>
+                <h1>{ree.name}</h1>
                 <p>
+                  {x.byBefore && <span>{x.byBefore}</span>}
                   <button type="button" onClick={() => choose('intro')}>
-                    {fill(p.by, { name: ree.ownerName })}
+                    {ree.ownerName}
                   </button>
+                  {x.byAfter && <span>{x.byAfter}</span>}
                   <RoleTag role={ree.role} />
-                  <span>· {p.publicRee}</span>
-                  <span>· {fill(x.updated, { time: formatRelative(ree.updatedAt, now, locale, q.justNow) })}</span>
+                  <span className="reepg-dot" aria-hidden="true">
+                    ·
+                  </span>
+                  <span>{category}</span>
+                  <span className="reepg-dot" aria-hidden="true">
+                    ·
+                  </span>
+                  <span>{fill(x.updated, { time: updated })}</span>
                 </p>
               </div>
               {!preview && (
                 <div className="reepg-acts">
-                  {!owner && <FavoriteButton ree={ree} favorite={favoriteIds?.includes(ree.id)} returnTo={self} look="button" />}
-                  <ShareButton ree={ree} />
-                  {/* A public post that names this Ree, so it answers first. */}
-                  {ree.takesPosts &&
-                    ready &&
-                    (viewerId ? (
-                      <Link href={composeHref(self, '', { ree: ree.id, name: ree.name })} scroll={false} className={buttonClass('white', { small: true })} onClick={openingAsk} {...preloadsAskBox}>
-                        <Icon name="plus" className="" />
-                        {t.posts.rees.askIt}
-                      </Link>
-                    ) : (
-                      <Link rel="nofollow" href={login(composeHref(self, '', { ree: ree.id, name: ree.name }))} className={buttonClass('white', { small: true })}>
-                        <Icon name="plus" className="" />
-                        {t.posts.rees.askIt}
-                      </Link>
-                    ))}
+                  {owner ? (
+                    <Link href={`/rees/${ree.id}/settings`} className={buttonClass('secondary', { small: true, className: 'reepg-edit' })}>
+                      <Icon name="pen" className="" />
+                      {x.edit}
+                    </Link>
+                  ) : (
+                    <FavoriteButton ree={ree} favorite={favoriteIds?.includes(ree.id)} returnTo={self} look="cover" />
+                  )}
+                  <ShareButton ree={ree} state="public" look="raised" />
                 </div>
               )}
             </div>
             <p className="reepg-intro">{ree.description}</p>
-            <ul className="reepg-tags">
-              <li>
-                <Link href={`/explore?category=${ree.category}`} className="ui-chip">
-                  {category}
-                </Link>
-              </li>
-              {publicTags(ree.tags, category).map((tag) => (
-                <li key={tag}>
-                  <Link href={`/explore?q=${encodeURIComponent(tag)}`} className="ui-chip">
-                    {tag}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            {ree.tags.length > 0 && (
+              <ul className="reepg-tags">
+                {publicTags(ree.tags, category).map((tag) => (
+                  <li key={tag}>
+                    <Link href={`/explore?q=${encodeURIComponent(tag)}`}>{tag}</Link>
+                  </li>
+                ))}
+              </ul>
+            )}
             <dl className="reepg-figures">
-              {figures.map(([value, label]) => (
+              {stats.map(([value, label]) => (
                 <div key={label}>
                   <dt>{label}</dt>
                   <dd>{value}</dd>
@@ -233,29 +248,49 @@ export function ReeView({ ree, tab: asked, viewerId, now, related, author, comme
               <Note icon="clock">{p.anonymous.noSources}</Note>
             ) : (
               <>
-                <AskBox
-                  owner={viewerId ?? null}
-                  ree={{ id: ree.id, name: ree.name, option: askOption(ree, owner), takesPosts: ree.takesPosts }}
-                  draftKey={draftKey}
-                  loginHref={viewerId ? null : login(`${self}#${REE_ASK_ANCHOR}`)}
-                />
-                {owner && <p className="ui-small">{fill(p.ownerNote, { base: QUERY_BASE_FEE })}</p>}
+                {viewerId ? (
+                  <AskBox owner={viewerId} ree={{ id: ree.id, name: ree.name, option: askOption(ree, owner), takesPosts: ree.takesPosts }} draftKey={draftKey} loginHref={null} />
+                ) : (
+                  /* A visitor: no box to type in yet, only the way to one (design v47 box.out). */
+                  <div className="reepg-askout">
+                    <p>
+                      <Icon name="msg" className="" />
+                      <span>{fill(x.askOut, { name: ree.name })}</span>
+                    </p>
+                    <div>
+                      <span>{x.loginHint}</span>
+                      <Link rel="nofollow" href={login(`${self}#${REE_ASK_ANCHOR}`)} className={buttonClass('primary')}>
+                        <Icon name="door" className="" />
+                        {x.loginAsk}
+                      </Link>
+                    </div>
+                  </div>
+                )}
+                {owner && <p className="reepg-fine">{fill(x.ownNote, { base: QUERY_BASE_FEE })}</p>}
                 {samples.length > 0 && (
                   <div className="reepg-samples">
-                    <span className="ui-small">{x.tryAsking}</span>
-                    {samples.map((question) => (
-                      <button key={question} type="button" className="ui-chip" title={question} onClick={() => prefillAsk(draftKey, question)}>
-                        <Icon name="chat" className="" />
-                        <span>{question}</span>
-                      </button>
-                    ))}
+                    <span>{x.tryAsking}</span>
+                    {samples.map((question) =>
+                      viewerId ? (
+                        <button key={question} type="button" className="ui-chip" title={question} onClick={() => prefillAsk(draftKey, question)}>
+                          <Icon name="msg" className="" />
+                          <span>{question}</span>
+                        </button>
+                      ) : (
+                        <Link key={question} rel="nofollow" href={login(`${self}#${REE_ASK_ANCHOR}`)} className="ui-chip" title={question} onClick={() => prefillAsk(draftKey, question)}>
+                          <Icon name="msg" className="" />
+                          <span>{question}</span>
+                        </Link>
+                      ),
+                    )}
                   </div>
                 )}
               </>
             )}
           </section>
 
-          {examples}
+          {/* In the HTML whatever the tab, for crawlers; seen with 回答. */}
+          {!owner && <div hidden={tab !== 'qa'}>{examples}</div>}
 
           <div className="reepg-tabs">
             <Tabs
@@ -264,7 +299,7 @@ export function ReeView({ ree, tab: asked, viewerId, now, related, author, comme
               value={tab}
               onChange={choose}
               items={[
-                { key: 'qa', label: q.tab, count: posts?.total || undefined },
+                { key: 'qa', label: x.answersTab },
                 { key: 'comments', label: p.comments.heading, count: comments?.total || undefined },
                 { key: 'intro', label: q.introTab },
               ]}
@@ -281,10 +316,8 @@ export function ReeView({ ree, tab: asked, viewerId, now, related, author, comme
             </div>
             <div hidden={tab !== 'intro'} className="reepg-about">
               {samples.length > 0 && (
-                <section className="ui-card reepg-section" aria-labelledby="reepg-topics">
-                  <h2 id="reepg-topics" className="ui-h3">
-                    {p.topics}
-                  </h2>
+                <section className="reepg-sec" aria-labelledby="reepg-topics">
+                  <h2 id="reepg-topics">{x.topics}</h2>
                   <ol className="reepg-topics">
                     {samples.map((question) => (
                       <li key={question}>{question}</li>
@@ -293,10 +326,8 @@ export function ReeView({ ree, tab: asked, viewerId, now, related, author, comme
                 </section>
               )}
               {total > 0 && (
-                <section className="ui-card reepg-section" aria-labelledby="reepg-knowledge">
-                  <h2 id="reepg-knowledge" className="ui-h3">
-                    {x.knowledge}
-                  </h2>
+                <section className="reepg-sec" aria-labelledby="reepg-knowledge">
+                  <h2 id="reepg-knowledge">{x.knowledge}</h2>
                   <div className="reepg-mix" aria-hidden="true">
                     {mix.map((entry) => (
                       <i key={entry.kind} style={{ flexGrow: entry.count }} />
@@ -309,68 +340,63 @@ export function ReeView({ ree, tab: asked, viewerId, now, related, author, comme
                       </li>
                     ))}
                   </ul>
-                  <p className="ui-small">{x.knowledgeNote}</p>
+                  <p className="reepg-fine">
+                    {[fill(x.sourceCount, { n: n(total) }), ...(figures && figures.characters > 0 ? [fill(x.characters, { n: n(figures.characters) })] : []), fill(x.lastUpdated, { time: updated })].join(' · ')}
+                  </p>
                 </section>
               )}
-              <ReeAuthor author={{ name: ree.ownerName, avatar: ree.ownerAvatar, role: ree.role, title: ree.ownerTitle, description: ree.ownerDescription, website: ree.ownerWebsite, socialContacts: ree.ownerSocialContacts }} />
-              {author && <OtherRees key={ree.id} reeId={ree.id} ownerName={ree.ownerName} initial={author} favoriteIds={favoriteIds} from={from} returnTo={`${self}?tab=intro`} viewerId={viewerId} />}
+              <ReeAuthor author={{ name: ree.ownerName, avatar: ree.ownerAvatar, role: ree.role, title: ree.ownerTitle, description: ree.ownerDescription, website: ree.ownerWebsite, socialContacts: ree.ownerSocialContacts }}>
+                {author && <OtherRees key={ree.id} reeId={ree.id} ownerName={ree.ownerName} initial={author} from={from} />}
+              </ReeAuthor>
             </div>
           </div>
         </div>
 
         <aside className="reepg-side" aria-label={p.use}>
-          <section className="ui-card reepg-price" aria-label={p.perAnswer}>
-            <div>
-              <h2>{p.perAnswer}</h2>
+          <section className="reepg-price" aria-labelledby="reepg-price">
+            <div className="reepg-price-h">
+              <h2 id="reepg-price">{x.perAnswer}</h2>
               <p>
-                <b className="ui-num">{n(ree.price)}</b> credits
+                <b>{n(ree.price)}</b> <small>{x.perUnit}</small>
               </p>
             </div>
             <dl>
-              <dt>{p.base}</dt>
+              <dt>{x.base}</dt>
               <dd>{n(QUERY_BASE_FEE)}</dd>
-              <dt>{p.fee}</dt>
-              <dd>{n(ree.queryFee)}</dd>
+              <dt>{x.fee}</dt>
+              <dd>{ree.queryFee > 0 ? n(ree.queryFee) : x.noFee}</dd>
             </dl>
-            <p className="ui-small">{p.onlySuccess}</p>
             <p className="reepg-trust">
               <Icon name="shield" className="" />
-              {ready ? p.trustReady : p.trustPreparing}
+              {ready ? fill(x.trust, { n: n(ree.sources) }) : p.trustPreparing}
             </p>
             <span>
               <Badge tone={ready ? 'ok' : 'warn'} icon={ready ? 'check' : 'clock'}>
-                {ready ? p.ready : p.preparing}
+                {ready ? x.ready : p.preparing}
               </Badge>
             </span>
-            <Button icon="chat" disabled={Boolean(preview) || !ready} onClick={goAsk}>
-              {t.posts.ask.jump}
-            </Button>
-            {!preview && <p className="ui-small">{t.posts.ask.jumpHint}</p>}
           </section>
           {related && related.items.length > 0 && (
-            <section className="ui-card reepg-section" aria-labelledby="reepg-related">
-              <h2 id="reepg-related" className="ui-h3">
-                {p.related}
-              </h2>
+            <section className="reepg-rel" aria-labelledby="reepg-related">
+              <h2 id="reepg-related">{x.related}</h2>
               <ul>
                 {related.items.slice(0, RELATED).map((item) => (
-                  <li key={item.id} className="reepg-mini">
-                    <Link href={`/r/${item.slug}`} onClick={() => rememberExploreReturn(item.slug, from)}>
+                  <li key={item.id}>
+                    <Link href={`/r/${item.slug}`} className="reepg-mini" onClick={() => rememberExploreReturn(item.slug, from)}>
                       <span className="reepg-mini-cover">
                         <ReeCover ree={item} />
                       </span>
                       <span>
                         <b>{item.name}</b>
-                        <small>{fill(q.relatedAnswers, { n: n(item.answers) })}</small>
+                        <small>
+                          {item.ownerName}
+                          {item.role === 'official' && ` · ${x.official}`}
+                        </small>
                       </span>
                     </Link>
                   </li>
                 ))}
               </ul>
-              <Link href={`/explore?category=${ree.category}`} className="ui-link">
-                {q.relatedMore}
-                <Icon name="arrow" className="" />
-              </Link>
             </section>
           )}
         </aside>

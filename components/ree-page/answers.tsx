@@ -9,6 +9,7 @@ import { useMore } from '@/components/content/use-more';
 import { Badge } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
+import { fill, formatNumber } from '@/i18n/format';
 import './ree-page.css';
 
 export interface AnsweredPosts {
@@ -29,10 +30,11 @@ export function afterOwnerAction(items: readonly PostView[], postId: string, act
 
 /** The public posts this Ree answered, each with its answer, loading more as it scrolls. Its owner pins one or hides any. */
 export function ReeAnswers({ reeId, initial, signedIn, owner, now }: { reeId: string; initial: AnsweredPosts; signedIn: boolean; owner: boolean; now: number }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const q = t.discover.public.qa;
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
+  const [hidden, setHidden] = useState(0);
   const { page, setPage, foot } = useMore<PostView>(
     initial,
     async (cursor) => {
@@ -51,6 +53,7 @@ export function ReeAnswers({ reeId, initial, signedIn, owner, now }: { reeId: st
       const response = await fetch(`/api/rees/${reeId}/public-qa/${answer.id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action }) });
       if (!response.ok) throw new Error(String(response.status));
       setPage((current) => ({ ...current, items: afterOwnerAction(current.items, post.id, action) }));
+      if (action === 'hide') setHidden((before) => before + 1);
       toast(action === 'hide' ? q.hidden : action === 'pin' ? q.pinnedDone : q.unpinnedDone);
     } catch {
       toast(t.common.errors.generic);
@@ -61,34 +64,28 @@ export function ReeAnswers({ reeId, initial, signedIn, owner, now }: { reeId: st
 
   if (page.items.length === 0) return null;
   return (
-    <div className="post-list" role="group" aria-label={q.list} aria-busy={foot.loading || undefined}>
-      {page.items.map((post) => {
-        const pinned = Boolean(post.answers[0]?.pinned);
-        return (
-          <PostCard
-            key={`${post.id}:${pinned}`}
-            post={post}
-            now={now}
-            signedIn={signedIn}
-            footer={
-              owner && post.answers[0] ? (
+    <div className="reepg-answers">
+      {owner && <p className="reepg-fine">{fill(t.reePage.answeredCount, { n: formatNumber(Math.max(0, initial.total - hidden), locale) })}</p>}
+      <div className="post-list" role="group" aria-label={q.list} aria-busy={foot.loading || undefined}>
+        {page.items.map((post) => {
+          const pinned = Boolean(post.answers[0]?.pinned);
+          return (
+            <div key={`${post.id}:${pinned}`} className="reepg-answer">
+              {owner && post.answers[0] && (
                 <div className="reepg-owner-row">
-                  {pinned && (
-                    <Badge tone="info" icon="pin">
-                      {q.pinned}
-                    </Badge>
-                  )}
+                  {pinned && <Badge tone="info">{q.pinned}</Badge>}
                   <Action icon="pin" disabled={busy === post.id} onClick={() => void act(post, pinned ? 'unpin' : 'pin')}>
                     {pinned ? q.unpin : q.pin}
                   </Action>
-                  <ConfirmAction icon="close" label={q.hide} question={`${q.hide}?`} confirmLabel={q.hideConfirm} disabled={busy === post.id} onConfirm={() => void act(post, 'hide')} />
+                  <ConfirmAction icon="eyeOff" label={q.hide} question={`${q.hide}?`} confirmLabel={q.hideConfirm} disabled={busy === post.id} onConfirm={() => void act(post, 'hide')} />
                 </div>
-              ) : null
-            }
-          />
-        );
-      })}
-      <ListFoot {...foot} labels={{ more: q.more, loading: q.loading, failed: q.loadError, end: foot.grew ? q.end : null }} />
+              )}
+              <PostCard post={post} now={now} signedIn={signedIn} />
+            </div>
+          );
+        })}
+        <ListFoot {...foot} labels={{ more: q.more, loading: q.loading, failed: q.loadError, end: foot.grew ? q.end : null }} />
+      </div>
     </div>
   );
 }
