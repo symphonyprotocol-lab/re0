@@ -7,8 +7,8 @@ import './filter-bar.css';
 
 /**
  * A list's filter card (v47 `.up-f`): the fields in a row that wraps at
- * 200px, then a foot with `foot` (check boxes) at its start and 重置 and
- * 应用筛选 at its end. It is a plain GET form, so a filtered list keeps its
+ * 200px, then a foot with `foot` (check boxes), 重置 and 应用筛选, from the
+ * start, as v47 draws them. It is a plain GET form, so a filtered list keeps its
  * address and the page goes back to 1. `keep` carries what the form does
  * not show (the period, the view, rows per page). Without `apply` the list
  * follows each change: a select applies on change, the search on Enter.
@@ -45,7 +45,6 @@ export function FilterBar({
       {children}
       <div className="ui-filter-foot">
         {foot}
-        <span className="ui-filter-gap" />
         <Link href={reset.href} className="ui-page-step">
           {reset.label}
         </Link>

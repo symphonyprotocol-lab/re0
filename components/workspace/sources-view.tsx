@@ -3,7 +3,7 @@ import { hrefFor } from '@/components/statistics/shared';
 import { OwnerListPager } from '@/components/statistics/owner/filters';
 import { DataTable } from '@/components/ui/kit/data-table';
 import { FilterBar } from '@/components/ui/kit/filter-bar';
-import { Badge, buttonClass, Field, Input, Select, StateCard } from '@/components/ui/kit/parts';
+import { Badge, buttonClass, Field, Input, StateCard } from '@/components/ui/kit/parts';
 import { StatTiles } from '@/components/ui/kit/stat-tiles';
 import type { Messages } from '@/i18n';
 import { formatDateTime, formatNumber } from '@/i18n/format';
@@ -43,6 +43,7 @@ export function WorkspaceSourcesView({ t, locale, data }: { t: Messages; locale:
 
   const body = list.total ? (
     <DataTable
+      className="wsl-t"
       label={s.title}
       columns={COLUMNS}
       head={[s.heads.source, s.heads.ree, s.heads.status, s.heads.updated, s.heads.actions]}
@@ -112,13 +113,13 @@ export function WorkspaceSourcesView({ t, locale, data }: { t: Messages; locale:
 
   const select = (id: string, name: string, label: string, value: string, options: readonly (readonly [string, string])[]) => (
     <Field id={id} label={label}>
-      <Select id={id} name={name} defaultValue={value}>
+      <select id={id} name={name} className="ui-input" defaultValue={value}>
         {options.map(([key, text]) => (
           <option key={key} value={key}>
             {text}
           </option>
         ))}
-      </Select>
+      </select>
     </Field>
   );
 

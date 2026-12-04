@@ -4,7 +4,7 @@ import { OwnerListPager } from '@/components/statistics/owner/filters';
 import { OwnerPeriod } from '@/components/statistics/owner/period';
 import { DataTable } from '@/components/ui/kit/data-table';
 import { FilterBar } from '@/components/ui/kit/filter-bar';
-import { Badge, buttonClass, Field, Input, Note, Select, StateCard } from '@/components/ui/kit/parts';
+import { Badge, buttonClass, Field, Input, Note, StateCard } from '@/components/ui/kit/parts';
 import { StatTiles } from '@/components/ui/kit/stat-tiles';
 import type { Messages } from '@/i18n';
 import { fill, formatNumber } from '@/i18n/format';
@@ -76,6 +76,7 @@ export function WorkspaceAnswersView({ t, locale, data }: { t: Messages; locale:
 
   const table = records ? (
     <DataTable
+      className="wsl-t"
       label={a.views.records}
       columns={RECORDS}
       head={[a.heads.qa, a.heads.answering, a.heads.source, a.heads.time]}
@@ -113,6 +114,7 @@ export function WorkspaceAnswersView({ t, locale, data }: { t: Messages; locale:
     />
   ) : (
     <DataTable
+      className="wsl-t"
       label={a.views.summary}
       columns={SUMMARY}
       head={[a.heads.ree, answersLabel, a.heads.saved, a.heads.actions]}
@@ -122,10 +124,8 @@ export function WorkspaceAnswersView({ t, locale, data }: { t: Messages; locale:
           {
             content: (
               <>
-                <b>
-                  {row.name}
-                  {takenDown(row.reeId)}
-                </b>
+                <b>{row.name}</b>
+                {takenDown(row.reeId)}
               </>
             ),
             wide: true,
@@ -197,14 +197,14 @@ export function WorkspaceAnswersView({ t, locale, data }: { t: Messages; locale:
             <Input id="wsl-q" name="q" type="search" maxLength={200} placeholder={records ? a.searchRecords : a.searchSummary} defaultValue={query.q} />
           </Field>
           <Field id="wsl-ree" label={w.ree}>
-            <Select id="wsl-ree" name="ree" defaultValue={query.ree}>
+            <select id="wsl-ree" name="ree" className="ui-input" defaultValue={query.ree}>
               <option value="all">{w.allRees}</option>
               {rees.map((ree) => (
                 <option key={ree.id} value={ree.id}>
                   {ree.name}
                 </option>
               ))}
-            </Select>
+            </select>
           </Field>
         </FilterBar>
         <div className="wsl-views" role="group" aria-label={a.view}>
