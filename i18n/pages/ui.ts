@@ -29,6 +29,8 @@ export const zh = {
   quoteFailed: '没能载入引用的内容。你可以重试，也可以直接发布，发布时会再检查。',
   pages: '翻页',
   pageOf: '{page} / {pages}',
+  /** ListPager (kit/list-pager.tsx). */
+  listPager: { page: '第 {n} 页', perPage: '每页' },
 };
 
 export const en: Shape<typeof zh> = {
@@ -59,4 +61,5 @@ export const en: Shape<typeof zh> = {
   quoteFailed: 'What you are quoting could not be loaded. Try again, or post anyway: it is checked when you post.',
   pages: 'Pages',
   pageOf: '{page} / {pages}',
+  listPager: { page: 'Page {n}', perPage: 'Per page' },
 };

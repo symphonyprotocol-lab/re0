@@ -1,0 +1,20 @@
+/* StatTiles (stat-tiles.tsx): the mock-up's `.rp-stats` / `.rs`. */
+.ui-stat-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.ui-stat-tiles.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ui-stat-tiles.is-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ui-stat-tiles.is-1 { grid-template-columns: minmax(0, 1fr); }
+.ui-stat-tile { display: grid; gap: 0; min-width: 0; padding: 10px 14px; border-radius: var(--radius-re-action); background: var(--color-re-card); box-shadow: var(--shadow-re-sm); }
+.ui-stat-tile.is-link { transition: transform 0.15s; }
+.ui-stat-tile.is-link:hover { transform: translateY(-1px); }
+.ui-stat-tile b { padding-right: 2px; font-size: 22px; font-weight: 900; letter-spacing: -0.3px; line-height: 1.6; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ui-stat-tile span { color: var(--color-re-muted); font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+.ui-stat-tile small { color: var(--color-re-faint); font-size: 11px; font-weight: 600; overflow-wrap: anywhere; }
+
+@media (max-width: 680px) {
+  .ui-stat-tiles, .ui-stat-tiles.is-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ui-stat-tile b { font-size: 19px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-stat-tile.is-link { transition: none; }
+  .ui-stat-tile.is-link:hover { transform: none; }
+}

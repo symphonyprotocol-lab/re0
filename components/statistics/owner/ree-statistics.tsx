@@ -1,184 +1,202 @@
 import { hrefFor } from '@/components/statistics/shared';
-import {
-  OwnerAnswerCell,
-  OwnerCitationCell,
-  OwnerEmpty,
-  OwnerFigures,
-  OwnerHeading,
-  OwnerPager,
-  OwnerTable,
-  type Figure,
-} from '@/components/statistics/owner/detail';
-import { OwnerFilters } from '@/components/statistics/owner/filters';
+import { OwnerDetailBar, OwnerListPager } from '@/components/statistics/owner/filters';
 import { OwnerPeriod } from '@/components/statistics/owner/period';
+import { DataTable } from '@/components/ui/kit/data-table';
+import { StateCard } from '@/components/ui/kit/parts';
+import { StatTiles, type StatTile } from '@/components/ui/kit/stat-tiles';
 import type { Messages } from '@/i18n';
 import { fill, formatDateTime, formatNumber } from '@/i18n/format';
 import type { Locale } from '@/i18n/locale';
 import { LIST_PAGE_SIZES } from '@/lib/constants';
+import { locatorLabel } from '@/lib/domain/answer';
 import { periodParams, reportingDate } from '@/lib/domain/statistics';
 import type { ReeStatistics } from '@/lib/services/statistics';
+import './owner-stats.css';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
+const COLUMNS = 'minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 0.8fr)';
 
 /**
- * `/rees/[id]/statistics`: the period, the figures, the trend, and what is
- * behind them -- saved answers or query income. What each figure means is
- * in lib/services/statistics.ts. The console shows the same data its own
- * way (components/admin).
+ * `/rees/[id]/statistics` (the mock-up's `rsStats`): the period, the
+ * figures, the trend, the list behind them -- saved answers or query income
+ * -- then citation checks and the share page. What each figure means is in
+ * lib/services/statistics.ts. The console shows the same data its own way
+ * (components/admin). An invalid custom range hides everything under the
+ * period (owner-stats.css).
  */
-export function OwnerReeStatistics({ t, locale, data, reeName, basePath, sourcesHref, showIncome }: {
+export function OwnerReeStatistics({ t, locale, data, basePath, sourcesHref, showIncome }: {
   t: Messages;
   locale: Locale;
   data: ReeStatistics;
-  reeName: string;
   basePath: string;
   sourcesHref: string;
   /** False for an official owner, whose income is only in the console. */
   showIncome: boolean;
 }) {
   const s = t.statistics;
+  const o = s.owner;
   const d = s.detail;
   const m = s.metrics;
   const query = data.query;
   const view = showIncome ? query.view : 'answers';
   const ranged = query.period !== 'all';
   const n = (value: number) => formatNumber(value, locale);
-  const href = (patch: Partial<{ view: string; q: string; page: number }>) => {
-    const next = { view, q: query.q, page: query.page, ...patch };
-    return hrefFor(basePath, {
+  const href = (patch: Partial<{ view: string }>) =>
+    hrefFor(basePath, {
       ...periodParams(query),
-      view: next.view === 'answers' ? null : next.view,
-      q: next.q,
+      view: (patch.view ?? view) === 'answers' ? null : (patch.view ?? view),
       size: query.size === LIST_PAGE_SIZES[0] ? null : query.size,
-      page: next.page > 1 ? next.page : null,
     });
-  };
   const list = view === 'income' ? data.incomeList : data.answerList;
-  const filtered = Boolean(query.q) || ranged;
+  const tile = (value: number | string, label: string, note: string, to?: string): StatTile => ({ value: typeof value === 'number' ? n(value) : value, label: `${label} · ${note}`, href: to });
+  const heads = view === 'income' ? [d.heads.income, d.heads.amount, d.heads.time] : [d.heads.qa, d.heads.source, d.heads.time];
+  const day = (at: Date | string) => <span title={formatDateTime(at, locale)}>{reportingDate(new Date(at))}</span>;
+  const rows =
+    view === 'income'
+      ? (data.incomeList?.items ?? []).map((entry) => ({
+          key: entry.id,
+          cells: [
+            { content: <b>{entry.note || d.incomeFallback}</b>, className: 'ostat-qa' },
+            { content: `+${n(entry.amount)} credits`, label: heads[1], className: 'ostat-ok' },
+            { content: day(entry.createdAt), label: heads[2] },
+          ],
+        }))
+      : (data.answerList?.items ?? []).map((record) => ({
+          key: record.id,
+          cells: [
+            {
+              content: (
+                <>
+                  <b>{record.question || d.noQuestion}</b>
+                  <details>
+                    <summary>{d.readAnswer}</summary>
+                    <p>{record.answer}</p>
+                  </details>
+                </>
+              ),
+              className: 'ostat-qa',
+            },
+            { content: record.citation ? [record.citation.title, locatorLabel(record.citation.locator, locale)].filter(Boolean).join(' · ') : d.noSource, label: heads[1] },
+            { content: day(record.createdAt), label: heads[2] },
+          ],
+        }));
+  const showShare = data.share.visits > 0 || data.share.conversations > 0 || (data.share.shareable && data.answers > 0);
+  const showChecks = data.checks.answers > 0;
 
   return (
-    <>
-      <OwnerHeading title={s.title} lede={`${reeName} · ${showIncome ? s.lede : s.ledeNoIncome}`} tag={s.thisRee} />
+    <div className="ostat">
+      <header className="ostat-head">
+        <h1>{o.title}</h1>
+        <p>
+          {o.lede}
+          {!showIncome && ` ${o.off}`}
+        </p>
+      </header>
       <OwnerPeriod filter={{ period: query.period, date: query.date, start: query.start, end: query.end }} />
 
-      <OwnerFigures
-        items={[
-          { href: href({ view: 'answers', q: '', page: 1 }), label: ranged ? m.answersPeriod : m.answers, value: n(data.answers), note: ranged ? m.answersPeriodNote : m.answersNote },
-          { href: href({ view: 'answers', q: '', page: 1 }), label: m.saved, value: n(data.saved), note: m.savedNote },
-          { href: sourcesHref, label: m.sources, value: n(data.sources.ready), note: fill(m.sourcesNote, { n: n(data.sources.total) }) },
-          ...(showIncome ? [{ href: href({ view: 'income', q: '', page: 1 }), label: ranged ? m.incomePeriod : m.income, value: n(data.income), note: m.incomeNote }] : []),
-        ]}
-      />
-
-      {data.trend && <Trend t={t} locale={locale} trend={data.trend} period={query.period} income={view === 'income'} />}
-
-      <p className="ui-small">
-        {s.explanation}
-        {ranged && ` ${s.explanationPeriod}`}
-        {!showIncome && ` ${s.explanationOfficial}`}
-      </p>
-
-      <section className="ui-card ostat-card" aria-labelledby="ostat-detail">
-        <h2 id="ostat-detail" className="ui-h3">
-          {t.myRees.stats.detail}
-        </h2>
-        <OwnerFilters
-          search={{ value: query.q, label: d.search, placeholder: view === 'income' ? d.searchIncome : d.searchAnswers }}
-          selects={[{ name: 'view', label: d.view, value: view, options: [['answers', d.views.answers], ...(showIncome ? ([['income', d.views.income]] as [string, string][]) : [])] }]}
-          size={query.size}
+      <div className="ostat-body">
+        <StatTiles
+          label={o.title}
+          items={[
+            tile(data.answers, ranged ? m.answersPeriod : m.answers, ranged ? m.answersPeriodNote : m.answersNote, href({ view: 'answers' })),
+            tile(data.saved, m.saved, m.savedNote, href({ view: 'answers' })),
+            tile(data.sources.ready, m.sources, fill(m.sourcesNote, { n: n(data.sources.total) }), sourcesHref),
+            ...(showIncome ? [tile(data.income, ranged ? m.incomePeriod : m.income, m.incomeNote, href({ view: 'income' }))] : []),
+          ]}
         />
-        {view === 'income' ? (
-          <OwnerTable
-            label={t.myRees.stats.detail}
-            heads={[d.heads.income, d.heads.amount, d.heads.time]}
-            rows={(data.incomeList?.items ?? []).map((entry) => ({
-              key: entry.id,
-              cells: [<b key="note">{entry.note || d.incomeFallback}</b>, `+${n(entry.amount)} credits`, formatDateTime(entry.createdAt, locale)],
-            }))}
-            empty={<OwnerEmpty icon="wallet" title={filtered ? d.emptyFiltered : d.emptyIncome} body={filtered ? d.emptyFilteredBody : d.emptyIncomeBody} />}
-          />
-        ) : (
-          <OwnerTable
-            label={t.myRees.stats.detail}
-            heads={[d.heads.qa, d.heads.source, d.heads.time]}
-            rows={(data.answerList?.items ?? []).map((record) => ({
-              key: record.id,
-              cells: [
-                <OwnerAnswerCell key="qa" question={record.question} answer={record.answer} t={t} />,
-                <OwnerCitationCell key="source" citation={record.citation} t={t} locale={locale} />,
-                formatDateTime(record.createdAt, locale),
-              ],
-            }))}
-            empty={<OwnerEmpty icon="chat" title={filtered ? d.emptyFiltered : d.emptyAnswers} body={filtered ? d.emptyFilteredBody : d.emptyAnswersBody} />}
-          />
-        )}
-        <OwnerPager t={t} locale={locale} page={list?.page ?? 1} size={query.size} total={list?.total ?? 0} href={(page) => href({ page })} />
-      </section>
 
-      {data.checks.answers > 0 && <CheckFigures t={t} locale={locale} checks={data.checks} />}
-      {(data.share.shareable || data.share.visits > 0 || data.share.conversations > 0) && <ShareFigures t={t} locale={locale} share={data.share} />}
-    </>
+        {data.trend && <Trend t={t} locale={locale} trend={data.trend} period={query.period} income={view === 'income'} />}
+
+        <section className="ostat-sec" aria-labelledby="ostat-detail">
+          <div className="ostat-th">
+            <h2 id="ostat-detail">{o.detail}</h2>
+            <span className="ostat-grow" />
+            <OwnerDetailBar
+              search={{ value: query.q, label: d.search, placeholder: view === 'income' ? d.searchIncome : d.searchAnswers }}
+              select={{ name: 'view', label: d.view, value: view, options: [['answers', d.views.answers], ...(showIncome ? ([['income', d.views.income]] as [string, string][]) : [])] }}
+            />
+          </div>
+          {rows.length ? (
+            <DataTable className="ostat-dt" label={o.detail} columns={COLUMNS} head={heads} rows={rows} />
+          ) : query.q ? (
+            <StateCard icon="search" title={d.emptyFiltered} body={d.emptyFilteredBody} />
+          ) : view === 'income' ? (
+            <StateCard icon="wallet" title={d.emptyIncome} body={d.emptyIncomeBody} />
+          ) : (
+            <StateCard icon="chat" title={d.emptyAnswers} body={d.emptyAnswersBody} />
+          )}
+          <OwnerListPager page={list?.page ?? 1} size={query.size} total={list?.total ?? 0} sizeLabel={d.size} />
+        </section>
+
+        {(showChecks || showShare) && (
+          <div className="ostat-grid2">
+            {showChecks && <CheckFigures t={t} locale={locale} checks={data.checks} />}
+            {showShare && <ShareFigures t={t} locale={locale} share={data.share} />}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
-/** Figures with nothing to open, under a title of their own. */
-function FigureGroup({ id, title, lede, items }: { id: string; title: string; lede: string; items: Figure[] }) {
+/** A card of figures with nothing to open, two to a row. */
+function FigureCard({ id, title, items }: { id: string; title: string; items: StatTile[] }) {
   return (
-    <section className="ostat-group" aria-labelledby={`ostat-${id}`}>
-      <div>
-        <h2 id={`ostat-${id}`} className="ui-h3">
-          {title}
-        </h2>
-        <p className="ui-small">{lede}</p>
-      </div>
-      <OwnerFigures items={items} />
+    <section className="ostat-sec" aria-labelledby={`ostat-${id}`}>
+      <h2 id={`ostat-${id}`}>{title}</h2>
+      <StatTiles label={title} items={items} className="is-2 ostat-two" />
     </section>
   );
 }
 
 /**
- * 回答核验 for the same period: how many answers were checked, and how
+ * 引用核对 for the same period: how many answers were checked, and how
  * often a cited sentence lacked support or a statement cited nothing --
  * where the owner's knowledge needs filling in. Shown once anything was
  * checked; never on the public page.
  */
 function CheckFigures({ t, locale, checks }: { t: Messages; locale: Locale; checks: ReeStatistics['checks'] }) {
-  const s = t.statistics.checks;
-  const n = (value: number) => formatNumber(value, locale);
-  const rate = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : s.noRate);
-  const sentences = checks.cited + checks.uncited;
-  const cards: Figure[] = [
-    { label: s.answers, value: n(checks.answers), note: s.answersNote },
-    { label: s.unsupported, value: rate(checks.unsupported, checks.cited), note: s.unsupportedNote },
-    { label: s.partial, value: rate(checks.partial, checks.cited), note: s.partialNote },
-    { label: s.uncited, value: rate(checks.uncited, sentences), note: s.uncitedNote },
-  ];
-  return <FigureGroup id="checks" title={s.title} lede={s.lede} items={cards} />;
+  const s = t.statistics.owner.checks;
+  const rate = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : t.statistics.checks.noRate);
+  return (
+    <FigureCard
+      id="checks"
+      title={s.title}
+      items={[
+        { value: formatNumber(checks.answers, locale), label: s.answers },
+        { value: rate(checks.unsupported, checks.cited), label: s.unsupported },
+        { value: rate(checks.partial, checks.cited), label: s.partial },
+        { value: rate(checks.uncited, checks.cited + checks.uncited), label: s.uncited },
+      ]}
+    />
+  );
 }
 
-/**
- * The share page's figures for the same period (lib/services/share.ts),
- * after the answers: plain cards, nothing to open. A Ree that was never
- * shareable and has no figures shows none.
- */
+/** The share page's figures for the same period (lib/services/share.ts). */
 function ShareFigures({ t, locale, share }: { t: Messages; locale: Locale; share: ReeStatistics['share'] }) {
-  const s = t.share.stats;
+  const s = t.statistics.owner.share;
   const n = (value: number) => formatNumber(value, locale);
-  const cards: Figure[] = [
-    { label: s.visits, value: n(share.visits), note: s.visitsNote },
-    { label: s.visitors, value: n(share.visitors), note: s.visitorsNote },
-    { label: s.conversations, value: n(share.conversations), note: s.conversationsNote },
-    { label: s.rate, value: share.rate === null ? s.noRate : `${share.rate}%`, note: s.rateNote },
-    ...(share.anonymousAnswers > 0 ? [{ label: s.anonymousAnswers, value: n(share.anonymousAnswers), note: s.anonymousAnswersNote }] : []),
-  ];
-  return <FigureGroup id="share" title={s.title} lede={s.lede} items={cards} />;
+  return (
+    <FigureCard
+      id="share"
+      title={s.title}
+      items={[
+        { value: n(share.visits), label: s.visits },
+        { value: n(share.visitors), label: s.visitors },
+        { value: n(share.conversations), label: s.conversations },
+        { value: share.rate === null ? '—' : `${share.rate}%`, label: s.rate },
+        ...(share.anonymousAnswers > 0 ? [{ value: n(share.anonymousAnswers), label: s.anonymous }] : []),
+      ]}
+    />
+  );
 }
 
 /**
- * The trend's bars: hours for a day, days for a week or
- * month, days grouped for a long custom range. Axis labels are sparse; each
- * bar carries its full label for hover and screen readers.
+ * The trend's bars: hours for a day, days for a week or month, days grouped
+ * for a long custom range, months for all time. Axis labels are sparse; each
+ * bar carries its full label for hover and screen readers. The note under it
+ * says what the figures count.
  */
 function Trend({
   t,
@@ -199,53 +217,54 @@ function Trend({
   const sum = bars.reduce((total, bar) => total + bar.value, 0);
   const label = income ? s.income : s.answers;
   const unit = income ? s.unitIncome : s.unitAnswers;
-  const bucketDays = bars.length ? Math.round((bars[0]!.end - bars[0]!.start) / DAY) : 1;
-  const grouping = trend.grouping === 'hour' ? s.hour : trend.grouping === 'days' ? fill(s.days, { n: bucketDays }) : s.day;
   const n = (value: number) => formatNumber(value, locale);
+  const hour = (at: number) => String(new Date(at + 8 * HOUR).getUTCHours()).padStart(2, '0');
+  const month = (at: number) => {
+    const date = new Date(at + 8 * HOUR);
+    return locale === 'zh' ? `${date.getUTCMonth() + 1} 月` : new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(date);
+  };
   const name = (bar: { start: number; end: number }) => {
-    if (trend.grouping === 'hour') return `${reportingDate(bar.start)} ${String(new Date(bar.start + 8 * HOUR).getUTCHours()).padStart(2, '0')}:00`;
+    if (trend.grouping === 'hour') return `${reportingDate(bar.start)} ${hour(bar.start)}:00`;
+    if (trend.grouping === 'month') return reportingDate(bar.start).slice(0, 7);
     const first = reportingDate(bar.start);
     const last = reportingDate(bar.end - 1);
     return first === last ? first : `${first} — ${last}`;
   };
   const axis = (bar: { start: number }, index: number) => {
-    const last = index === bars.length - 1;
-    if (trend.grouping === 'hour') return index % 4 === 0 || last ? String(new Date(bar.start + 8 * HOUR).getUTCHours()).padStart(2, '0') : '';
-    const date = reportingDate(bar.start);
-    if (period === 'week') return date.slice(5);
-    if (period === 'month') return index % 5 === 0 || last ? date.slice(8) : '';
-    return index % 5 === 0 || last ? date.slice(5) : '';
+    if (trend.grouping === 'month') return index % 3 === 0 ? month(bar.start) : '';
+    if (trend.grouping === 'hour') return index % 4 === 0 ? hour(bar.start) : '';
+    if (period === 'week') return reportingDate(bar.start).slice(5);
+    return index % 5 === 0 ? reportingDate(bar.start).slice(5) : '';
   };
+  const bucketDays = bars.length ? Math.round((bars[0]!.end - bars[0]!.start) / DAY) : 1;
   return (
-    <section className="ui-card ostat-card" aria-labelledby="ostat-trend">
-      <div className="ostat-between">
-        <div>
-          <h2 id="ostat-trend" className="ui-h3">
-            {s.title}
-          </h2>
-          <p className="ui-small">
-            {grouping} · {label}
-          </p>
-        </div>
-        <p>
-          <b>{n(sum)}</b>
+    <section className="ostat-sec" aria-labelledby="ostat-trend">
+      <h2 id="ostat-trend">
+        {s.title}{' '}
+        <small>
+          {trend.grouping === 'days' ? `${fill(s.days, { n: bucketDays })} · ` : ''}
+          {label} · {n(sum)}
           {unit}
+        </small>
+      </h2>
+      {sum ? (
+        <div className="ostat-chart" role="list" aria-label={label}>
+          {bars.map((bar, index) => {
+            const full = `${name(bar)} · ${n(bar.value)}${unit}`;
+            return (
+              <div key={bar.start} role="listitem" aria-label={full} title={full}>
+                <i style={{ height: `${Math.round((bar.value / max) * 100)}%` }} />
+                <small>{axis(bar, index) || ' '}</small>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="ostat-fine" role="status">
+          {s.empty}
         </p>
-      </div>
-      <div className="ostat-bars" role="list" aria-label={label}>
-        {bars.map((bar, index) => {
-          const full = `${name(bar)} · ${n(bar.value)}${unit}`;
-          return (
-            <div key={bar.start} role="listitem" aria-label={full} title={full}>
-              <span className="ostat-track">
-                <i style={{ height: `${(bar.value / max) * 100}%` }} />
-              </span>
-              <span className="ostat-axis">{axis(bar, index)}</span>
-            </div>
-          );
-        })}
-      </div>
-      {!sum && <p className="ui-small">{s.empty}</p>}
+      )}
+      <p className="ostat-fine">{t.statistics.owner.explanation}</p>
     </section>
   );
 }

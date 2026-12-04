@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CoverImage } from '@/components/ree-form/cover-image';
 import { DefaultCover } from '@/components/rees/default-cover';
 import { Dialog } from '@/components/ui/kit/dialog';
+import { Icon } from '@/components/ui/icons';
 import { Button, Loading, Note } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
 import { REE_COVER_MAX_BYTES, REE_IMAGE_EXTENSIONS } from '@/lib/constants';
@@ -34,7 +35,9 @@ export function useCoverSrc(value: File | string | null): string | null {
  * with the form; `value` is that file, the saved pathname, or null for the
  * default cover.
  */
-export function CoverField({ id, value, name, color, disabled, onChange }: {
+export function CoverField({ id, value, name, color, disabled, onChange, page = false }: {
+  /** 设置 (mock `.cov-up`): 更换封面 always, 移除封面 as a text button, the hint underneath. */
+  page?: boolean;
   /** The Ree's own id: the default cover is drawn from it. */
   id: string;
   value: File | string | null;
@@ -59,13 +62,34 @@ export function CoverField({ id, value, name, color, disabled, onChange }: {
   return (
     <div className="ui-field" role="group" aria-labelledby="ree-cover-label">
       <span className="ui-field-label" id="ree-cover-label">
-        {c.label} <small>16:9</small>
+        {page ? t.reeSetup.page.cover : c.label} <small>16:9</small>
       </span>
       <div className="rform-cover">
         <CoverImage src={src} alt={c.label}>
           <DefaultCover id={id} name={name} color={color} alt={c.defaultLabel} />
         </CoverImage>
       </div>
+      {page ? (
+        <div className="rform-row">
+          <Button small icon="image" disabled={disabled} onClick={() => input.current?.click()}>
+            {t.reeSetup.page.coverChange}
+          </Button>
+          {value && (
+            <button
+              type="button"
+              className="rform-text-btn"
+              disabled={disabled}
+              onClick={() => {
+                setError('');
+                onChange(null);
+              }}
+            >
+              <Icon name="trash" className="" />
+              {c.remove}
+            </button>
+          )}
+        </div>
+      ) : (
       <div className="rform-row">
         <Button small icon="upload" disabled={disabled} onClick={() => input.current?.click()}>
           {value ? c.replace : c.upload}
@@ -84,6 +108,7 @@ export function CoverField({ id, value, name, color, disabled, onChange }: {
           </Button>
         )}
       </div>
+      )}
       <input
         ref={input}
         type="file"
@@ -100,7 +125,9 @@ export function CoverField({ id, value, name, color, disabled, onChange }: {
           {error}
         </p>
       )}
+      {page && <p className="ui-field-hint">{t.reeSetup.page.coverHint}</p>}
       <CoverCrop
+        page={page}
         key={cropping ? `${cropping.name}-${cropping.lastModified}` : 'closed'}
         file={cropping}
         onCancel={() => setCropping(null)}
@@ -114,7 +141,7 @@ export function CoverField({ id, value, name, color, disabled, onChange }: {
 }
 
 /** Drag, arrow keys (Shift for bigger steps) or the slider; what is in the frame becomes a 1280 × 720 file. */
-function CoverCrop({ file, onApply, onCancel }: { file: File | null; onApply: (file: File) => void; onCancel: () => void }) {
+function CoverCrop({ file, onApply, onCancel, page = false }: { file: File | null; onApply: (file: File) => void; onCancel: () => void; page?: boolean }) {
   const { t } = useI18n();
   const c = t.reeSetup.settings.cover;
   const f = t.reeSetup.fields;
@@ -192,19 +219,20 @@ function CoverCrop({ file, onApply, onCancel }: { file: File | null; onApply: (f
       onClose={onCancel}
       icon="image"
       title={c.cropTitle}
-      subtitle={c.cropHint}
+      subtitle={page ? t.reeSetup.page.cropHint : c.cropHint}
       footer={
         <>
-          <Button look="white" onClick={onCancel}>
+          <Button look={page ? 'secondary' : 'white'} onClick={onCancel}>
             {t.common.actions.cancel}
           </Button>
           <Button look="primary" busy={busy} disabled={!image} onClick={() => void apply()}>
-            {c.cropUse}
+            {page ? t.reeSetup.page.cropUse : c.cropUse}
           </Button>
         </>
       }
     >
-      <div className="rform-crop">
+      <div className={page ? 'rform-crop is-page' : 'rform-crop'}>
+        <div className="rform-cropbox">
         <canvas
           ref={canvasRef}
           width={WIDTH}
@@ -236,7 +264,15 @@ function CoverCrop({ file, onApply, onCancel }: { file: File | null; onApply: (f
             place(crop.zoom, crop.x + direction[0] * step, crop.y + direction[1] * step);
           }}
         />
-        {image ? (
+        </div>
+        {image && page ? (
+          <label className="ui-field">
+            <span className="ui-field-label">
+              {f.cropZoom} <small>{zoomLabel}</small>
+            </span>
+            <input type="range" className="rform-range" min={1} max={3} step={0.01} value={crop.zoom} aria-valuetext={zoomLabel} disabled={busy} onChange={(event) => place(Number(event.target.value), crop.x, crop.y)} />
+          </label>
+        ) : image ? (
           <div className="rform-row">
             <label className="rform-slider">
               {f.cropZoom}

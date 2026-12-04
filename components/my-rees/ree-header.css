@@ -1,0 +1,35 @@
+/*
+ * A Ree's head on its own pages (components/my-rees/ree-header.tsx), inside a
+ * `.ui` root: mock-up v48 `.rm-head` / `.rm-id` / `.rm-tabs`. Every class
+ * starts with `rhead`.
+ */
+
+.rhead { display: grid; gap: 10px; min-width: 0; }
+.rhead-back { display: inline-flex; align-items: center; gap: 4px; justify-self: start; color: var(--color-re-coral-600); font-size: 13.5px; font-weight: 800; }
+.rhead-back:hover { text-decoration: underline; text-underline-offset: 3px; }
+.rhead-back svg { width: 14px; height: 14px; }
+.rhead-id { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.rhead-id > div { min-width: 0; }
+.rhead-id b { display: block; font-size: 17px; font-weight: 900; overflow-wrap: anywhere; }
+.rhead-id small { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
+.rhead-id small .ui-badge:not([class*='is-']) { background: #eef0f6; color: #4a4f6c; }
+.rhead-sp { flex: 1; }
+.rhead-id .ui-btn.is-sm { padding: 7px 13px; }
+.rhead-tabs { padding-bottom: 10px; border-bottom: 1px solid var(--color-re-line); }
+.rhead-tabs .ui-tabs { row-gap: 4px; }
+.rhead-tabs .ui-tab { padding: 8px 18px; }
+@media (pointer: fine) {
+  .rhead-id .ui-btn.is-sm, .rhead-tabs .ui-tab { min-height: 0; }
+}
+.rhead-tabs .ui-tab svg { width: 15px; height: 15px; }
+
+@media (max-width: 680px) {
+  .rhead-tabs .ui-tab { padding: 7px 13px; font-size: 14px; }
+}
+@media (max-width: 560px) {
+  .rhead-tabs .ui-tabs { gap: 2px; }
+  .rhead-tabs .ui-tab { padding: 7px 11px; }
+  .rhead-tabs .ui-tab svg { display: none; }
+}
+
+/* Above a page that still has its old look, on that page's white. */

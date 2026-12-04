@@ -26,12 +26,11 @@ export default async function ReeTryPage({ params }: { params: Promise<{ id: str
   if (!ree) notFound();
   const [counts, items] = await Promise.all([readiness(ree.id), listReeTries(user.id, ree.id)]);
   return (
-    <>
-      {/* The body below still has its old look, so only the header is a new-design root. */}
-      <div className={`${UI_ROOT} myr-head-alone`}>
+    <main className={`${UI_ROOT} ui-page`}>
+      <div className="ui-page-in">
         <ReeHeader ree={ree} active="chat" />
+        <ReeTry ree={{ id: ree.id, name: ree.name, avatarBlob: ree.avatarBlob, color: ree.color, sampleQuestions: ree.sampleQuestions }} readiness={counts} initial={items ?? []} />
       </div>
-      <ReeTry ree={{ id: ree.id, name: ree.name, avatarBlob: ree.avatarBlob, color: ree.color, sampleQuestions: ree.sampleQuestions }} readiness={counts} initial={items ?? []} />
-    </>
+    </main>
   );
 }

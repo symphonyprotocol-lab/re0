@@ -17,10 +17,12 @@ import './my-rees.css';
  * published Ree has a share page; otherwise the dialog says why, and
  * where to change it.
  */
-export function ShareRee({ ree, state, settingsHref }: {
+export function ShareRee({ ree, state, settingsHref, look = 'white' }: {
   ree: { name: string; slug: string };
   state: ReeState;
   settingsHref?: string;
+  /** The Ree head's buttons are `secondary` (mock `.bt2`). */
+  look?: 'white' | 'secondary';
 }) {
   const { t } = useI18n();
   const d = t.share.dialog;
@@ -74,7 +76,7 @@ export function ShareRee({ ree, state, settingsHref }: {
 
   return (
     <>
-      <Button small look="white" icon="share" onClick={() => setOpen(true)}>
+      <Button small look={look} icon="share" onClick={() => setOpen(true)}>
         {t.share.button}
       </Button>
       <Dialog

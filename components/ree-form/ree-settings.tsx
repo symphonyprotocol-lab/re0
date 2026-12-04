@@ -14,8 +14,8 @@ import { DefaultCover } from '@/components/rees/default-cover';
 import { useNavigationRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
-import { ConfirmDialog } from '@/components/ui/kit/dialog';
-import { Badge, Button, Card, Note } from '@/components/ui/kit/parts';
+import { Dialog } from '@/components/ui/kit/dialog';
+import { Badge, Button, Field, Input, Note } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
@@ -54,10 +54,10 @@ function formOf(ree: Ree): ReeFormState {
   };
 }
 
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function Section({ id, title, danger = false, children }: { id: string; title: string; danger?: boolean; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="ui-card rform-section">
-      <h2 id={`${id}-title`} className="ui-h3">
+    <section id={id} aria-labelledby={`${id}-title`} className={danger ? 'rform-section is-danger' : 'rform-section'}>
+      <h2 id={`${id}-title`}>
         {title}
       </h2>
       {children}
@@ -87,6 +87,7 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [cropping, setCropping] = useState(false);
+  const [typed, setTyped] = useState('');
   useUnsavedChanges(changes > 0 && !deleting, s.leaveUnsaved);
   const moderated = Boolean(ree.moderatedAt);
   const state = reeState(ree);
@@ -196,14 +197,21 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
     router.refresh();
   }
 
+  const w = t.reeSetup.page;
+  const feeBad = error !== '' && error === t.reeSetup.messages.fee;
+  const m = t.reeSetup.messages;
+  /* A product sheet error shows in the sheet, as the mock-up has it. */
+  const sheetError = [m.product_text, m.product_link, m.product_feature, m.product_spec].includes(error) ? { text: error, link: error === m.product_link } : undefined;
+  const sectionsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) sectionsRef.current?.querySelector('[role=alert]')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [error]);
+
   return (
     <>
       {/* Not while saving: what it would keep is about to be saved. */}
       <ReeSettingsPreview.Provider value={saving ? undefined : preview}>{header}</ReeSettingsPreview.Provider>
-      <header>
-        <h1 className="ui-h1">{s.title}</h1>
-        <p className="ui-small">{s.lede}</p>
-      </header>
+      <h1 className="rform-sr">{s.title}</h1>
       <div className="rform-page">
         <form
           className="rform-main"
@@ -213,36 +221,43 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
             void save();
           }}
         >
-          <Section id="identity" title={s.identity}>
-            <div className="rform-two">
-              <AvatarField value={form.avatarBlob} ree={{ id: ree.id, name: form.name, color: form.color }} onChange={(avatarBlob) => update({ avatarBlob })} onCropping={setCropping} />
-              <CoverField id={ree.id} value={cover} name={form.name} color={form.color} disabled={saving} onChange={(file) => setCoverEdit(file ? { file } : null)} />
-            </div>
-            <ColorField value={form} onChange={update} id={ree.id} />
-            <p className="ui-small">{s.imageHint}</p>
-            <NameFields value={form} onChange={update} />
-          </Section>
+          <div ref={sectionsRef} className="rform-main">
+            {error && !sheetError && (
+              <Note tone="err" icon="close" role="alert">
+                {error}
+              </Note>
+            )}
+            <Section id="identity" title={s.identity}>
+              <div className="rform-media">
+                <AvatarField page value={form.avatarBlob} ree={{ id: ree.id, name: form.name, color: form.color }} onChange={(avatarBlob) => update({ avatarBlob })} onCropping={setCropping}>
+                  <ColorField swatches value={form} onChange={update} id={ree.id} />
+                </AvatarField>
+                <CoverField page id={ree.id} value={cover} name={form.name} color={form.color} disabled={saving} onChange={(file) => setCoverEdit(file ? { file } : null)} />
+              </div>
+              <NameFields page value={form} onChange={update} />
+            </Section>
 
-          <Section id="personality" title={s.personality}>
-            <CategoryFields value={form} onChange={update} />
-            <AnswerFields value={form} onChange={update}>
-              {/* Written by the system; shown to others only once used here and saved. */}
-              {!form.sampleQuestions.trim() && ree.suggestedQuestions.length > 0 && (
-                <div className="rform-product">
-                  <Note icon="sparkle">
-                    <b>{t.discover.settings.suggestedTitle}</b> {t.discover.settings.suggestedBody}
-                  </Note>
-                  <ul className="rform-tags">
-                    {ree.suggestedQuestions.map((question) => (
-                      <li key={question}>
-                        <Badge>{question}</Badge>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="rform-row">
+            <Section id="personality" title={s.personality}>
+              <div className="rform-two">
+                <CategoryFields page value={form} onChange={update} />
+              </div>
+              <AnswerFields page value={form} onChange={update}>
+                {/* Written by the system; shown to others only once used here and saved. */}
+                {!form.sampleQuestions.trim() && ree.suggestedQuestions.length > 0 && (
+                  <div className="ui-note is-info rform-suggest">
+                    <Icon name="sparkle" className="" />
+                    <span>
+                      <b>{t.discover.settings.suggestedTitle}</b>
+                      <br />
+                      {t.discover.settings.suggestedBody}
+                      <ul>
+                        {ree.suggestedQuestions.map((question) => (
+                          <li key={question}>{question}</li>
+                        ))}
+                      </ul>
+                    </span>
                     <Button
                       small
-                      icon="check"
                       onClick={() => {
                         update({ sampleQuestions: ree.suggestedQuestions.join('\n') });
                         toast(t.discover.settings.adopted);
@@ -251,119 +266,128 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
                       {t.discover.settings.adopt}
                     </Button>
                   </div>
+                )}
+              </AnswerFields>
+            </Section>
+
+            <Section id="publishing" title={s.publishing}>
+              <VisibilityField page value={form} onChange={update} moderated={moderated} />
+              {(state === 'published' || state === 'unpublished') && (
+                <div className="rform-pubrow">
+                  {state === 'published' ? (
+                    <Badge tone="ok" icon="globe">
+                      {w.published}
+                    </Badge>
+                  ) : (
+                    <>
+                      <ReeStateBadge state={state} t={t} />
+                      <span className="rform-fine">
+                        {more.publishHint} {changes > 0 && more.saveFirst}
+                      </span>
+                    </>
+                  )}
+                  <span className="rform-grow" />
+                  <PublishButton ree={ree} />
                 </div>
               )}
-            </AnswerFields>
-          </Section>
+              <FeeField page invalid={feeBad} value={form} onChange={update} />
+              <PostFields page value={form} onChange={update} />
+            </Section>
 
-          <Section id="publishing" title={s.publishing}>
-            <VisibilityField value={form} onChange={update} moderated={moderated} />
-            {(state === 'published' || state === 'unpublished') && (
-              <div className="rform-between">
+            {(form.shareStyle && form.productSheet) || form.visitorAskSettings ? (
+              <Section id="share-style" title={w.share}>
+                {form.shareStyle && form.productSheet && <ShareStyleFields page error={sheetError} style={form.shareStyle} sheet={form.productSheet} onChange={update} shareHref={state === 'published' ? `/s/${ree.slug}` : null} />}
+                {form.visitorAskSettings && <VisitorAskFields page value={form.visitorAskSettings} onChange={(visitorAskSettings) => update({ visitorAskSettings })} today={visitorAsksToday} />}
+              </Section>
+            ) : null}
+
+            <Section id="danger" title={w.danger} danger>
+              <div className="rform-dz">
                 <div>
-                  <b>{more.publishTitle}</b> <ReeStateBadge state={state} t={t} />
-                  <p className="ui-small">
-                    {more.publishHint} {changes > 0 && state === 'unpublished' && more.saveFirst}
-                  </p>
+                  <b>{s.delete}</b>
+                  <small>{w.deleteBody}</small>
                 </div>
-                <PublishButton ree={ree} />
+                <Button small look="danger" icon="trash" disabled={saving} onClick={() => setConfirming(true)}>
+                  {w.deleteButton}
+                </Button>
               </div>
-            )}
-            <FeeField value={form} onChange={update} />
-            <PostFields value={form} onChange={update} />
-          </Section>
-
-          {form.shareStyle && form.productSheet && (
-            <Section id="share-style" title={t.reeSetup.shareStyle.title}>
-              <ShareStyleFields style={form.shareStyle} sheet={form.productSheet} onChange={update} shareHref={state === 'published' ? `/s/${ree.slug}` : null} />
             </Section>
-          )}
-
-          {form.visitorAskSettings && (
-            <Section id="visitor-asks" title={t.reeSetup.visitorAsks.title}>
-              <VisitorAskFields value={form.visitorAskSettings} onChange={(visitorAskSettings) => update({ visitorAskSettings })} today={visitorAsksToday} />
-            </Section>
-          )}
-
-          <Section id="danger" title={more.danger}>
-            <div className="rform-between">
-              <div>
-                <b>{s.dangerTitle}</b>
-                <p className="ui-small">{s.dangerBody}</p>
-              </div>
-              <Button small look="danger" icon="trash" disabled={saving} onClick={() => setConfirming(true)}>
-                {s.delete}
-              </Button>
-            </div>
-          </Section>
+          </div>
 
           <div className="rform-save">
-            {error && (
-              <Note tone="err" role="alert">
-                {error}
-              </Note>
-            )}
-            <div className="rform-row">
-              <p className="ui-small" role="status">
-                {changes > 0 ? fill(more.changes, { n: formatNumber(changes, locale) }) : more.saved}
-              </p>
-              <Button
-                look="white"
-                disabled={saving || changes === 0}
-                onClick={() => {
-                  setForm(baseline);
-                  setCoverEdit(undefined);
-                  setError('');
-                  forgetReePreview(ree);
-                }}
-              >
-                {s.discard}
-              </Button>
-              <Button type="submit" look="primary" icon="check" busy={saving}>
-                {saving ? s.saving : s.save}
-              </Button>
-            </div>
+            <small role="status">
+              <Icon name={changes > 0 ? 'pen' : 'check'} className="" />
+              {changes > 0 ? fill(w.changes, { n: formatNumber(changes, locale) }) : w.noChanges}
+            </small>
+            <span className="rform-grow" />
+            <Button
+              disabled={saving || changes === 0}
+              onClick={() => {
+                setForm(baseline);
+                setCoverEdit(undefined);
+                setError('');
+                forgetReePreview(ree);
+              }}
+            >
+              {w.discard}
+            </Button>
+            <Button type="submit" look="primary" icon="check" busy={saving}>
+              {saving ? s.saving : w.save}
+            </Button>
           </div>
         </form>
 
         <aside className="rform-side" aria-label={s.overview}>
-          <Card>
+          <section className="rform-card rform-over">
             <div className="rform-cover">
               <CoverImage src={coverSrc}>
                 <DefaultCover id={ree.id} name={form.name} color={form.color} />
               </CoverImage>
             </div>
-            <h2 className="ui-h3">{form.name.trim() || ree.name}</h2>
-            {form.category && <Badge>{t.common.categories[form.category]}</Badge>}
-            {form.description.trim() && <p className="ui-small">{form.description}</p>}
-            <Link href={`/rees/${ree.id}/knowledge`} className="ui-link">
-              <Icon name="file" className="" />
-              {s.sources} {formatNumber(sources, locale)}
-            </Link>
-            <Link href={`/rees/${ree.id}/chat`} className="ui-link">
-              <Icon name="chat" className="" />
-              {s.test}
-            </Link>
-            {state === 'published' && (
-              <Link href={`/r/${ree.slug}`} className="ui-link">
-                <Icon name="external" className="" />
-                {s.viewPublic}
+            <b>{form.name.trim() || ree.name}</b>
+            {form.category && <span className="rform-tagx">{t.common.categories[form.category]}</span>}
+            {form.description.trim() && <p className="rform-fine rform-clamp">{form.description}</p>}
+            <div className="rform-acts">
+              <Link href={`/rees/${ree.id}/knowledge`} className="rform-act">
+                <Icon name="notebook" className="" />
+                {fill(w.sources, { n: formatNumber(sources, locale) })}
               </Link>
-            )}
-          </Card>
+              <Link href={`/rees/${ree.id}/chat`} className="rform-act">
+                <Icon name="message" className="" />
+                {s.test}
+              </Link>
+              {state === 'published' && (
+                <Link href={`/r/${ree.slug}`} className="rform-act">
+                  <Icon name="globe" className="" />
+                  {s.viewPublic}
+                </Link>
+              )}
+            </div>
+          </section>
         </aside>
       </div>
-      <ConfirmDialog
+      <Dialog
         open={confirming}
-        danger
-        icon="trash"
-        busy={deleting}
-        title={fill(s.deleteTitle, { name: ree.name })}
-        body={<p>{s.deleteBody}</p>}
-        confirmLabel={s.delete}
         onClose={() => !deleting && setConfirming(false)}
-        onConfirm={() => void remove()}
-      />
+        icon="trash"
+        small
+        title={fill(s.deleteTitle, { name: ree.name })}
+        subtitle={s.deleteBody}
+        footer={
+          <>
+            <Button data-autofocus="" disabled={deleting} onClick={() => setConfirming(false)}>
+              {t.common.actions.cancel}
+            </Button>
+            <Button look="danger" className="rform-danger-solid" icon="trash" busy={deleting} disabled={typed.trim() !== ree.name.trim()} onClick={() => void remove()}>
+              {w.deleteDo}
+            </Button>
+          </>
+        }
+      >
+        <Field id="ree-delete-name" label={w.deleteConfirm}>
+          <Input id="ree-delete-name" autoComplete="off" placeholder={ree.name} value={typed} onChange={(event) => setTyped(event.target.value)} />
+        </Field>
+      </Dialog>
     </>
   );
 }

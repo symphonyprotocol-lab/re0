@@ -16,7 +16,7 @@ import { and, desc, eq, gte, ilike, inArray, isNull, lt, or, sql, type AnyColumn
 import { LIST_PAGE_SIZES } from '@/lib/constants';
 import type { CitationSnapshot } from '@/lib/domain/answer';
 import { clampPage, likePattern, param, type ListResult } from '@/lib/domain/list';
-import { fillBuckets, periodFilter, periodRange, trendBuckets, type PeriodFilter, type Range } from '@/lib/domain/statistics';
+import { fillBuckets, monthBuckets, periodFilter, periodRange, trendBuckets, type PeriodFilter, type Range } from '@/lib/domain/statistics';
 import { db, schema } from '@/lib/infra/db';
 import { shareStatistics, type ShareStatistics } from '@/lib/services/share';
 
@@ -240,7 +240,7 @@ export interface ReeStatistics {
   saved: number;
   sources: SourceSummary;
   income: number;
-  trend: { grouping: 'hour' | 'day' | 'days'; bars: { start: number; end: number; value: number }[] } | null;
+  trend: { grouping: 'hour' | 'day' | 'days' | 'month'; bars: { start: number; end: number; value: number }[] } | null;
   answerList: ListResult<AnswerRecord> | null;
   incomeList: ListResult<IncomeRecord> | null;
   /** The share page `/s/[slug]` in the period: visits, visitors and the conversations it started. */
@@ -285,7 +285,7 @@ export async function checkFigures(reeId: string, range: Range | null): Promise<
  * false for an official owner on the user side: its income shows only in
  * the console (2.7).
  */
-export async function reeStatistics(reeId: string, query: StatisticsQuery, options: { withIncome: boolean }): Promise<ReeStatistics> {
+export async function reeStatistics(reeId: string, query: StatisticsQuery, options: { withIncome: boolean; monthlyAll?: boolean }): Promise<ReeStatistics> {
   const range = periodRange(query);
   const view = options.withIncome ? query.view : 'answers';
   const ids = [reeId];
@@ -301,8 +301,12 @@ export async function reeStatistics(reeId: string, query: StatisticsQuery, optio
     checkFigures(reeId, range),
   ]);
   let trend: ReeStatistics['trend'] = null;
-  if (range) {
-    const { buckets, grouping } = trendBuckets(query);
+  /* All time has no trend, except on the owner's page: there, the last twelve months. */
+  const months = !range && options.monthlyAll ? monthBuckets() : null;
+  const trendRange = range ?? (months ? { start: months[0]!.start, end: months[months.length - 1]!.end } : null);
+  if (trendRange) {
+    const { buckets, grouping } = months ? { buckets: months, grouping: 'month' as const } : trendBuckets(query);
+    const range = trendRange;
     const points =
       view === 'income'
         ? await database.select({ at: schema.creditEntry.createdAt, value: schema.creditEntry.delta }).from(schema.creditEntry).where(incomeEntries(ids, range))

@@ -2,19 +2,18 @@
 
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { CreateFrame, type Step } from '@/components/ree-create/frame';
+import { CreateFrame, StepCard, StepFoot, type Step } from '@/components/ree-create/frame';
 import { outcomeOf } from '@/components/ree-create/create';
-import { KnowledgeStep } from '@/components/ree-create/knowledge-step';
+import { KnowledgeStep, useKnowledge } from '@/components/ree-create/knowledge-step';
+import { PublishCheck } from '@/components/ree-create/publish-check';
 import { changedFields, mainFormOf, saveRee, stepIn, type MainForm, type SaveAnswer } from '@/components/ree-create/save';
 import { AvatarField } from '@/components/ree-form/avatar-field';
-import { CoverField, useCoverSrc } from '@/components/ree-form/cover-field';
-import { CoverImage } from '@/components/ree-form/cover-image';
+import { CoverField } from '@/components/ree-form/cover-field';
 import { AnswerFields, CategoryFields, ColorField, FeeField, NameFields, VisibilityField } from '@/components/ree-form/fields';
-import { DefaultCover } from '@/components/rees/default-cover';
 import { useNavigationRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
-import { ConfirmDialog } from '@/components/ui/kit/dialog';
-import { Badge, Button, buttonClass, Card, Note } from '@/components/ui/kit/parts';
+import { Icon } from '@/components/ui/icons';
+import { Button, Note } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
@@ -59,10 +58,11 @@ export function NewReeSteps({ ree }: { ree: Ree }) {
     asked.current = confirming;
   }, [confirming, leaving]);
   const [error, setError] = useState<{ text: string; settings?: boolean } | null>(null);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const knowledge = useKnowledge(ree.id);
   const [run] = useState(() => oneAtATime());
   const dirty = changedFields(form, base).length > 0 || coverEdit !== undefined;
   const shownCover = coverEdit === undefined ? cover : (coverEdit?.file ?? null);
-  const coverSrc = useCoverSrc(shownCover);
   const go = (to: Step) => window.history.pushState(null, '', `/rees/new?ree=${ree.id}&step=${to}`);
   const settings = `/rees/${ree.id}/settings`;
   const update = (patch: Partial<MainForm>) => setForm((current) => ({ ...current, ...patch }));
@@ -116,6 +116,7 @@ export function NewReeSteps({ ree }: { ree: Ree }) {
             setBase(next);
             setCover(result.ree.coverBlob);
             setCoverEdit(undefined);
+            setSavedAt(new Date());
             saved = true;
             return;
           }
@@ -179,119 +180,140 @@ export function NewReeSteps({ ree }: { ree: Ree }) {
   }
 
   const locked = saving || publishing || leaving;
+  const errorNote = error && (
+    <Note tone="err" role="alert">
+      {error.text}{' '}
+      {error.settings && (
+        <Link href={settings} className="ui-link">
+          {a.toSettings}
+        </Link>
+      )}
+    </Note>
+  );
+  const w = t.reeCreate.wizard;
+  const n = (value: number) => formatNumber(value, locale);
+  const counts = knowledge.data?.counts;
+  const samples = form.sampleQuestions.split('\n').filter((line) => line.trim()).length;
+  /* Step 3's line (mock `.chk-l`): only what the Ree has now. */
+  const ready = (
+    <div className="rnew-ready">
+      {counts && (
+        <span className={counts.all > 0 && counts.ready === counts.all ? '' : 'is-warn'}>
+          <Icon name={counts.all > 0 && counts.ready === counts.all ? 'check' : 'info'} className="" />
+          {counts.all === 0 ? w.noSources : fill(w.readySources, { ready: n(counts.ready), total: n(counts.all) })}
+          {counts.processing > 0 && ` · ${fill(w.readyBusy, { count: n(counts.processing) })}`}
+        </span>
+      )}
+      <span className={form.description.trim() ? '' : 'is-warn'}>
+        <Icon name={form.description.trim() ? 'check' : 'info'} className="" />
+        {form.description.trim() ? w.hasIntro : w.noIntro}
+      </span>
+      <span className={samples ? '' : 'is-warn'}>
+        <Icon name={samples ? 'check' : 'info'} className="" />
+        {samples ? fill(w.samples, { count: n(samples) }) : w.noSamples}
+      </span>
+      <span className={shownCover ? '' : 'is-warn'}>
+        <Icon name={shownCover ? 'check' : 'info'} className="" />
+        {shownCover ? w.hasCover : w.noCover}
+      </span>
+    </div>
+  );
+  const savedLine = savedAt && (
+    <small>
+      <Icon name="check" className="" />
+      {fill(w.savedAt, { time: savedAt.toLocaleTimeString(locale === 'zh' ? 'zh-CN' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) })}
+    </small>
+  );
 
   return (
     <CreateFrame step={step} disabled={locked} onStep={go}>
-      <div className="rform-page">
-        <div className="rform-main" ref={content} tabIndex={-1} role="group" aria-label={t.reeCreate.steps[step]}>
-          {step === 1 && <KnowledgeStep reeId={ree.id} />}
-          <form
-            className="rform-main"
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (step !== 3) void next();
-            }}
-          >
-            {/* Hidden rather than gone: an open avatar crop is not lost by looking at another step. */}
-            <fieldset className="ui-card rform-section" disabled={locked} hidden={step !== 2} aria-labelledby="rnew-basics-title">
-              <div>
-                <h2 id="rnew-basics-title" className="ui-h3">{t.reeCreate.steps[2]}</h2>
-                <p className="ui-small">{a.basicsLede}</p>
-              </div>
-              <NameFields value={form} onChange={update} />
-              <div className="rform-two">
+      <div className="rnew-in-form" ref={content} tabIndex={-1} role="group" aria-label={t.reeCreate.steps[step]}>
+        {step === 1 && <KnowledgeStep reeId={ree.id} knowledge={knowledge} />}
+        <form
+          className="rnew-in-form"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (step !== 3) void next();
+          }}
+        >
+          {/* Hidden rather than gone: an open avatar crop is not lost by looking at another step. */}
+          <StepCard id="rnew-basics-title" title={w.basicsTitle} lede={w.basicsLede} hidden={step !== 2}>
+            <fieldset className="rnew-fields" disabled={locked}>
+              <NameFields page value={form} onChange={update} />
+              <div className="rnew-media">
                 <AvatarField value={form.avatarBlob} ree={{ id: ree.id, name: form.name, color: form.color }} onChange={(avatarBlob) => update({ avatarBlob })} onCropping={setCropping} />
                 <CoverField id={ree.id} value={shownCover} name={form.name} color={form.color} disabled={locked} onChange={(file) => setCoverEdit(file ? { file } : null)} />
               </div>
               <ColorField value={form} onChange={update} id={ree.id} />
-              <CategoryFields value={form} onChange={update} />
-              <AnswerFields value={form} onChange={update} />
+              <CategoryFields page value={form} onChange={update} />
+              <AnswerFields page value={form} onChange={update} />
             </fieldset>
-            {step === 3 && (
-              <fieldset className="ui-card rform-section" disabled={locked} aria-labelledby="rnew-publish-title">
-                <div>
-                  <h2 id="rnew-publish-title" className="ui-h3">{a.publishTitle}</h2>
-                  <p className="ui-small">{a.publishLede}</p>
-                </div>
-                <VisibilityField value={form} onChange={update} />
-                <FeeField value={form} onChange={update} />
+            {step === 2 && errorNote}
+          </StepCard>
+          {step === 3 && (
+            <StepCard id="rnew-publish-title" title={w.publishTitle} lede={a.publishLede}>
+              <fieldset className="rnew-fields" disabled={locked}>
+                <VisibilityField page value={form} onChange={update} />
+                <FeeField page value={form} onChange={update} />
               </fieldset>
-            )}
-
-            <div className="rform-save">
-              {error && (
-                <Note tone="err" role="alert">
-                  {error.text}{' '}
-                  {error.settings && (
-                    <Link href={settings} className="ui-link">
-                      {a.toSettings}
-                    </Link>
-                  )}
-                </Note>
-              )}
-              <div className="rform-row">
-                <p className="ui-small" role="status">
-                  {step === 3 && !form.isPublic && a.publicOnly}
-                </p>
+              <div className="ui-field">
+                <span className="ui-field-label">{w.readyLabel}</span>
+                {ready}
+                {!form.isPublic && <p className="ui-field-hint" role="status">{a.publicOnly}</p>}
+              </div>
+              {errorNote}
+            </StepCard>
+          )}
+          {step === 1 && errorNote}
+          <StepFoot
+            start={
+              <>
                 {step > 1 && (
-                  <Button look="white" disabled={locked} onClick={() => go((step - 1) as Step)}>
+                  <Button look="secondary" icon="arrowLeft" disabled={locked} onClick={() => go((step - 1) as Step)}>
                     {a.prev}
                   </Button>
                 )}
-                {step < 3 ? (
-                  <Button type="submit" look="primary" disabled={locked} busy={saving}>
-                    {saving ? a.saving : step === 2 && dirty ? a.saveNext : a.next}
+                {savedLine}
+              </>
+            }
+            end={
+              step < 3 ? (
+                <Button type="submit" look="primary" disabled={locked} busy={saving}>
+                  {saving ? a.saving : w.next[step as 1 | 2]}
+                  {!saving && <Icon name="arrow" className="" />}
+                </Button>
+              ) : (
+                <>
+                  <Button look="secondary" className="rnew-draft" disabled={locked} busy={saving} onClick={() => void next()}>
+                    {saving ? a.saving : w.draft}
                   </Button>
-                ) : (
-                  <>
-                    <Button look="white" disabled={locked} busy={saving} onClick={() => void next()}>
-                      {saving ? a.saving : a.finish}
-                    </Button>
-                    <Button
-                      ref={publishButton}
-                      look="primary"
-                      icon="globe"
-                      disabled={locked || !form.isPublic}
-                      onClick={async () => {
-                        if (await save()) setConfirming(true);
-                      }}
-                    >
-                      {a.publish}
-                    </Button>
-                  </>
-                )}
-              </div>
-            </div>
-          </form>
-        </div>
-
-        <aside className="rform-side rnew-side" aria-label={s.overview}>
-          <Card>
-            <div className="rform-cover">
-              <CoverImage src={coverSrc}>
-                <DefaultCover id={ree.id} name={form.name} color={form.color} />
-              </CoverImage>
-            </div>
-            <h2 className="ui-h3">{form.name.trim() || ree.name}</h2>
-            {form.category && <Badge>{t.common.categories[form.category]}</Badge>}
-            <Badge>{t.rees.publication.unpublished}</Badge>
-            <p className="ui-small">{t.reeCreate.before.notPublished}</p>
-            <Link href={settings} className={buttonClass('white', { small: true })}>
-              {a.toSettings}
-            </Link>
-          </Card>
-        </aside>
+                  <Button
+                    ref={publishButton}
+                    look="primary"
+                    icon="globe"
+                    disabled={locked || !form.isPublic}
+                    onClick={async () => {
+                      if (await save()) setConfirming(true);
+                    }}
+                  >
+                    {a.publish}
+                  </Button>
+                </>
+              )
+            }
+          />
+        </form>
       </div>
 
-      <ConfirmDialog
+      <PublishCheck
         open={confirming}
-        icon="globe"
+        name={base.name}
+        fee={base.queryFee}
+        knowledge={knowledge.data}
+        ready={ready}
         busy={publishing}
-        title={fill(a.confirmTitle, { name: base.name })}
-        body={<p>{fill(a.confirmBody, { fee: formatNumber(base.queryFee, locale) })}</p>}
-        confirmLabel={publishing ? a.publishing : a.confirm}
-        onClose={() => !publishing && setConfirming(false)}
+        onClose={() => setConfirming(false)}
         onConfirm={() => void publish()}
       />
     </CreateFrame>

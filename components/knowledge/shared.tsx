@@ -88,3 +88,17 @@ export function activityLabel(t: Messages, locale: 'zh' | 'en', entry: Knowledge
       return fill(k[entry.code], Object.fromEntries(Object.entries(d).map(([key, value]) => [key, typeof value === 'number' ? n(value) : value])));
   }
 }
+
+const DAY_MS = 86_400_000;
+const UTC8 = 8 * 3_600_000;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** 「今天 14:20」, 「昨天」, 「11 月 26 日」 (UTC+8, as formatDateTime): when a source last changed, as the library lists it. */
+export function shortWhen(value: Date | string, words: { today: string; yesterday: string; date: string }, now = Date.now()): string {
+  const at = new Date(value).getTime() + UTC8;
+  const days = Math.floor((now + UTC8) / DAY_MS) - Math.floor(at / DAY_MS);
+  const date = new Date(at);
+  if (days <= 0) return fill(words.today, { time: `${String(date.getUTCHours()).padStart(2, '0')}:${String(date.getUTCMinutes()).padStart(2, '0')}` });
+  if (days === 1) return words.yesterday;
+  return fill(words.date, { m: date.getUTCMonth() + 1, d: date.getUTCDate(), mon: MONTHS[date.getUTCMonth()]! });
+}

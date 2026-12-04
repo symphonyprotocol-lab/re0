@@ -21,32 +21,16 @@ import { pastedLengths } from '@/components/knowledge/pasted-text';
 import { GithubRepositoryPicker } from '@/components/knowledge/github-repository-picker';
 import { errorText, SOURCE_ICONS } from '@/components/knowledge/shared';
 
+export { AddKnowledgePanel } from '@/components/knowledge/add-knowledge-panel';
+export { FixLink } from '@/components/knowledge/fix-link';
+import { FixLink } from '@/components/knowledge/fix-link';
+
 type Recent = { id: string; title: string; kind: AddKnowledgeKind; status: string; updatedAt: string };
 
 /** What a new source would reserve, from what the form holds so far (8.2). */
 export function estimateFor(kind: AddKnowledgeKind, input: { bytes?: number }): number {
   if (kind === 'audio') return holdFor('audio', input.bytes ?? 0);
   return holdFor(kind);
-}
-
-/** The error a link can fix, with where to fix it. */
-export function FixLink({ code }: { code: string | undefined }) {
-  const { t } = useI18n();
-  if (code === 'insufficient_credits') {
-    return (
-      <Link href="/settings?tab=balance">
-        {t.chat.insufficient.topUp}
-      </Link>
-    );
-  }
-  if (code === 'github_not_connected' || code === 'domain_unverified') {
-    return (
-      <Link href="/settings?tab=connections">
-        {code === 'github_not_connected' ? t.knowledge.addModal.connect : t.knowledge.addModal.verify}
-      </Link>
-    );
-  }
-  return null;
 }
 
 /**
@@ -67,8 +51,14 @@ export function AddKnowledgeModal({
   onClose,
   onAdded,
   onUnsure,
+  initialKind,
+  initialFiles,
 }: {
   open: boolean;
+  /** The kind it opens at, whenever it opens. */
+  initialKind?: AddKnowledgeKind;
+  /** Files dropped or picked elsewhere (新建 Ree step 1): the first is checked and taken as if picked here. */
+  initialFiles?: File[];
   reeId: string;
   folder?: { id: string; name: string } | null;
   onClose: () => void;
@@ -191,12 +181,25 @@ export function AddKnowledgeModal({
     setError(null);
   };
 
+  /* Opened: at the kind asked for, with a file handed over. */
+  useEffect(() => {
+    if (!open) return;
+    const first = initialFiles?.[0];
+    const start = first ? (audioFormat(first.name) ? 'audio' : 'document') : initialKind;
+    if (start) {
+      setGithubStatus('checking');
+      setKind(start);
+    }
+    if (first) pickAs(start as 'document' | 'audio', first);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when it opens
+  }, [open]);
+
   const fileKind = kind === 'document' || kind === 'audio';
   const urlKind = kind === 'github' || kind === 'page' || kind === 'site';
   /* A public repository needs only its URL; the connection adds the picker and private repositories. */
   const githubConnected = kind === 'github' && githubStatus === 'connected';
-  const pick = async (picked: File | undefined) => {
-    if (!picked) return;
+  const pick = (picked: File | undefined) => (picked ? pickAs(kind as 'document' | 'audio', picked) : undefined);
+  async function pickAs(kind: 'document' | 'audio', picked: File) {
     const ticket = ++picking.current;
     let problem: 'invalid_document' | 'invalid_audio' | 'm4a_too_long' | 'audio_too_long' | null =
       kind === 'audio' ? audioProblem(picked.name, picked.size) : validDocument(picked.name, picked.size) ? null : 'invalid_document';
@@ -210,7 +213,7 @@ export function AddKnowledgeModal({
     }
     setError(problem ? { text: t.knowledge.errors[problem], code: problem } : null);
     setFile(problem ? null : picked);
-  };
+  }
 
   /* Into the folder it was first meant for. A file is uploaded again: two sources must not share one. */
   const send = async () => {
@@ -357,7 +360,7 @@ export function AddKnowledgeModal({
             </>
           )}
 
-          {githubConnected && <GithubRepositoryPicker url={url} accessUrl={githubAccessUrl} onSelect={setUrl} />}
+          {githubConnected && <GithubRepositoryPicker url={url} accessUrl={githubAccessUrl} status="connected" onSelect={setUrl} onRecheck={() => setGithubStatus('checking')} />}
           {urlKind && (
             <Field id="rkn-url" label={m.urlLabel[kind]} hint={m.urlHint[kind]}>
               <Input id="rkn-url" type="url" inputMode="url" maxLength={KNOWLEDGE_URL_MAX} value={url} placeholder={m.urlPlaceholder[kind]} aria-describedby={fieldNote('rkn-url')} onChange={(event) => setUrl(event.target.value)} />

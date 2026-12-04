@@ -7,7 +7,6 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { buttonClass, StateCard } from '@/components/ui/kit/parts';
 import { UI_ROOT } from '@/components/ui/kit/root';
-import { fill } from '@/i18n/format';
 import { serverMessages } from '@/i18n/server';
 import { knowledgeQuery } from '@/lib/http/knowledge';
 import { currentUser } from '@/lib/http/session';
@@ -76,11 +75,11 @@ export default async function KnowledgeSourcePage({ params, searchParams }: Prop
 
   const step = (href: string | null, label: string, icon: 'arrowLeft' | 'arrow') =>
     href ? (
-      <Link href={href} className="ui-icon-btn" aria-label={label} title={label}>
+      <Link href={href} className="rkn-ib" aria-label={label} title={label}>
         <Icon name={icon} className="" />
       </Link>
     ) : (
-      <button type="button" className="ui-icon-btn" aria-label={label} title={label} disabled>
+      <button type="button" className="rkn-ib" aria-label={label} title={label} disabled>
         <Icon name={icon} className="" />
       </button>
     );
@@ -89,35 +88,34 @@ export default async function KnowledgeSourcePage({ params, searchParams }: Prop
     <main className={`${UI_ROOT} ui-page`}>
       <div className="ui-page-in">
         <ReeHeader ree={ree} active="knowledge" />
-        <nav className="rkn-step" aria-label={k.page.title}>
-          <Link href={listHref} className="ui-link">
-            <Icon name="arrowLeft" className="" />
-            {k.page.back}
-          </Link>
-          <span className="rkn-grow" />
-          <span className="ui-small">
-            {index < 0 ? '—' : index + 1} / {ids.length}
-          </span>
-          {step(previous, k.page.previous, 'arrowLeft')}
-          {step(next, k.page.next, 'arrow')}
-        </nav>
-        <header className="rkn-source-head">
-          <span className="rkn-kind">
-            <Icon name={SOURCE_ICONS[header.kind]} className="" />
-          </span>
-          <div>
-            <h1 className="ui-h2">{header.title}</h1>
-            <p className="ui-small">{fill(k.page.subtitle, { ree: ree.name })}</p>
-          </div>
-        </header>
-        <KnowledgePreviewPage
-          reeId={ree.id}
-          knowledgeId={kid}
-          initialTime={Number.isFinite(time) && time >= 0 ? time : null}
-          initialChild={Number.isInteger(child) && child >= 0 ? child : 0}
-          previousHref={previous}
-          nextHref={next}
-        />
+        <div className="rkn-pv">
+          <nav className="rkn-pv-h" aria-label={k.page.title}>
+            <Link href={listHref} className="rkn-back">
+              <Icon name="arrowLeft" className="" />
+              {k.pv.back}
+            </Link>
+            <span className="rkn-grow" />
+            <span className="rkn-fine">
+              {index < 0 ? '—' : index + 1} / {ids.length}
+            </span>
+            {step(previous, k.pv.previous, 'arrowLeft')}
+            {step(next, k.pv.next, 'arrow')}
+          </nav>
+          <h1 className="rkn-h1">
+            <span>
+              <Icon name={SOURCE_ICONS[header.kind]} className="" />
+            </span>
+            {header.title}
+          </h1>
+          <KnowledgePreviewPage
+            reeId={ree.id}
+            knowledgeId={kid}
+            initialTime={Number.isFinite(time) && time >= 0 ? time : null}
+            initialChild={Number.isInteger(child) && child >= 0 ? child : 0}
+            previousHref={previous}
+            nextHref={next}
+          />
+        </div>
       </div>
     </main>
   );

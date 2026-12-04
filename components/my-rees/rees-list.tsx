@@ -1,26 +1,27 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
-import { PublishButton } from '@/components/my-rees/publish-button';
+import type { McpConnect } from '@/components/my-rees/mcp-dialog';
+import { McpButton } from '@/components/my-rees/mcp-dialog';
+import { DraftCard, McpCard, OwnerReeCard } from '@/components/my-rees/owner-card';
 import { ReesTabs } from '@/components/my-rees/rees-page-head';
 import { ReeStateBadge } from '@/components/my-rees/state-badge';
 import { useStuck } from '@/components/my-rees/use-stuck';
-import { CoverImage } from '@/components/ree-form/cover-image';
-import { DefaultCover } from '@/components/rees/default-cover';
 import { useNavigationRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
-import { Pagination } from '@/components/ui/kit/choices';
+import { DataTable } from '@/components/ui/kit/data-table';
 import { ConfirmDialog } from '@/components/ui/kit/dialog';
-import { Menu } from '@/components/ui/kit/menu';
-import { Button, buttonClass, Checkbox, Input, Note, ReeMarkAvatar, Select, StateCard } from '@/components/ui/kit/parts';
+import { ListPager } from '@/components/ui/kit/list-pager';
+import { Button, buttonClass, Note, ReeMarkAvatar, Select, StateCard } from '@/components/ui/kit/parts';
+import { StatTiles } from '@/components/ui/kit/stat-tiles';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
 import { api } from '@/lib/client/upload';
 import { REE_PAGE_SIZES } from '@/lib/constants';
 import type { ListResult } from '@/lib/domain/list';
-import { MY_REE_FILTERS, myReesHref, REE_SORT_PARAMS, reeReadiness, reeState, type MyReesQuery } from '@/lib/domain/my-rees';
+import { MY_REE_FILTERS, myReesHref, REE_SORT_PARAMS, reeState, type MyReesQuery } from '@/lib/domain/my-rees';
 import { REE_BATCH_MAX, visibilityPlan, type VisibilityPlan, type VisibilityRow } from '@/lib/domain/ree';
 import type { MyReeFigures, ReeFigures } from '@/lib/services/my-rees';
 import type { ReeListItem, ReeSelectionItem, ReeSort } from '@/lib/services/rees';
@@ -30,126 +31,45 @@ type Selected = Map<string, { name: string; isPublic: boolean; moderated: boolea
 /** A Ree made while the page was being read has no figures yet. */
 const NO_FIGURES: ReeFigures = { processing: 0, failed: 0, weekAnswers: 0, monthIncome: null };
 const picked = (ree: ReeListItem) => ({ name: ree.name, isPublic: ree.isPublic, moderated: Boolean(ree.moderatedAt) });
-const iconButton = 'ui-icon-btn is-flat';
 
-/** A Ree's card: its state, sources, this week's answers, what people thought of them and what it earned this month. */
-function ReeCard({ ree, figures }: { ree: ReeListItem; figures: ReeFigures }) {
-  const { t, locale } = useI18n();
-  const r = t.rees;
-  const c = t.myRees.card;
-  const n = (value: number) => formatNumber(value, locale);
-  const state = reeState(ree);
-  const base = `/rees/${ree.id}`;
-  const readiness = reeReadiness({ sources: ree.sources, ready: ree.readySources, processing: figures.processing, failed: figures.failed });
-  const waiting = readiness === 'failed' ? figures.failed : readiness === 'processing' ? figures.processing : ree.sources;
-  const look = { empty: ['is-muted', 'file'], partial: ['is-muted', 'pause'], ready: ['is-ok', 'check'], processing: ['is-info', 'refresh'], failed: ['is-err', 'info'] } as const;
-  return (
-    <article className="ui-card is-link myr-card" aria-label={ree.name}>
-      <Link href={`${base}/settings`} className="myr-cover" aria-label={fill(r.openLabel, { name: ree.name })}>
-        <CoverImage src={ree.coverBlob ? `/media/${ree.coverBlob}` : null} lazy>
-          <DefaultCover id={ree.id} name={ree.name} color={ree.color} />
-        </CoverImage>
-        <span className="myr-cover-badge">
-          <ReeStateBadge state={state} t={t} />
-        </span>
-      </Link>
-      <div className="myr-card-body">
-        <div className="myr-card-id">
-          <ReeMarkAvatar ree={{ id: ree.id, name: ree.name, avatar: ree.avatarBlob, color: ree.color }} size={48} />
-          <div>
-            <h2 className="ui-h3">{ree.name}</h2>
-            <p className="ui-small">{t.common.categories[ree.category as keyof typeof t.common.categories] ?? ree.category}</p>
-          </div>
-        </div>
-        {ree.description && <p className="myr-clamp">{ree.description}</p>}
-        {state === 'moderated' && (
-          <p className="myr-ready is-err">
-            <Icon name="shield" className="" />
-            {c.moderated}
-          </p>
-        )}
-        <Link href={`${base}/knowledge${readiness === 'failed' ? '?status=failed' : readiness === 'processing' ? '?status=processing' : ''}`} className={`myr-ready ${look[readiness][0]}`} aria-label={`${fill(r.rowLabels.knowledge, { name: ree.name })}: ${fill(c[readiness], { ready: n(ree.readySources), total: n(ree.sources), n: n(waiting) })}`}>
-          <Icon name={look[readiness][1]} className="" />
-          {fill(c[readiness], { ready: n(ree.readySources), total: n(ree.sources), n: n(waiting) })}
-        </Link>
-        <Link href={`${base}/statistics`} className="myr-figures" aria-label={fill(r.rowLabels.statistics, { name: ree.name })}>
-          <Figure value={n(figures.weekAnswers)} label={c.week} />
-          <Figure value={n(ree.answers)} label={c.total} />
-          <Figure value={ree.positiveRate === null ? '—' : `${ree.positiveRate}%`} label={c.helpful} />
-          {figures.monthIncome !== null && <Figure value={n(figures.monthIncome)} label={c.income} />}
-        </Link>
-        <div className="myr-card-foot">
-          {state === 'unpublished' && <PublishButton ree={ree} look="dark" />}
-          <Link href={`${base}/knowledge`} className={buttonClass('secondary', { small: true })}>
-            {t.myRees.tabs.knowledge}
-          </Link>
-          {state !== 'unpublished' && (
-            <Link href={`${base}/statistics`} className={buttonClass('secondary', { small: true })}>
-              {t.myRees.tabs.stats}
-            </Link>
-          )}
-          <span className="myr-grow" />
-          <Link href={`${base}/settings`} className={iconButton} aria-label={fill(c.settingsOf, { name: ree.name })} title={fill(c.settingsOf, { name: ree.name })}>
-            <Icon name="settings" className="" />
-          </Link>
-          <Menu label={fill(c.more, { name: ree.name })} trigger={<Icon name="dots" className="" />} triggerClassName={iconButton} className="myr-card-menu">
-            <Link role="menuitem" className="ui-menu-item" href={`${base}/chat`}>
-              <Icon name="chat" className="" />
-              <span>{t.reeSetup.tabs.chat}</span>
-            </Link>
-            <Link role="menuitem" className="ui-menu-item" href={`${base}/preview`}>
-              <Icon name="user" className="" />
-              <span>{c.preview}</span>
-            </Link>
-            {state === 'published' && (
-              <Link role="menuitem" className="ui-menu-item" href={`/r/${ree.slug}`}>
-                <Icon name="globe" className="" />
-                <span>{r.publicPage}</span>
-              </Link>
-            )}
-            {state === 'unpublished' && (
-              <Link role="menuitem" className="ui-menu-item" href={`${base}/statistics`}>
-                <Icon name="chart" className="" />
-                <span>{t.myRees.tabs.stats}</span>
-              </Link>
-            )}
-          </Menu>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function Figure({ value, label }: { value: string; label: string }) {
-  return (
-    <span>
-      <b>{value}</b>
-      <small>{label}</small>
-    </span>
-  );
-}
-
-/** The unfinished Ree (one per account). Discarding clears only the draft: no Ree exists yet. */
-function DraftCard({ draft, onDiscard }: { draft: { name: string }; onDiscard: () => void }) {
+/** No Rees at all: what a Ree is, and the two ways to make one (mock-up `.mr .empty` + `.two`). TODO: Explore's ArtEmpty for the top part. */
+function FirstRee({ connect }: { connect: McpConnect | null }) {
   const { t } = useI18n();
-  const d = t.myRees.draft;
+  const e = t.myRees.empty;
   return (
-    <section className="myr-draft" aria-labelledby="myr-draft-title">
-      <div>
-        <h2 id="myr-draft-title" className="ui-h3">
-          {d.title}
-        </h2>
-        <p className="ui-small">{draft.name ? fill(d.named, { name: draft.name }) : d.body}</p>
-      </div>
-      <div className="myr-draft-actions">
-        <Link href="/rees/new" className={buttonClass('dark', { small: true })}>
-          {d.resume}
+    <>
+      <section className="myr-empty">
+        <span className="myr-empty-art" aria-hidden="true">
+          <Icon name="upload" className="" />
+        </span>
+        <h2>{e.title}</h2>
+        <p>{e.body}</p>
+      </section>
+      <div className="myr-two">
+        <Link href="/rees/new" className="myr-opt">
+          <b>
+            <Icon name="plus" className="" />
+            {e.create.title}
+          </b>
+          <span>{e.create.body}</span>
+          <span className="myr-go">
+            {e.create.go}
+            <Icon name="arrow" className="" />
+          </span>
         </Link>
-        <Button small look="white" onClick={onDiscard}>
-          {d.discard}
-        </Button>
+        <McpButton connect={connect} className="myr-opt">
+          <b>
+            <Icon name="terminal" className="" />
+            {e.mcp.title}
+          </b>
+          <span>{e.mcp.body}</span>
+          <span className="myr-go">
+            {e.mcp.go}
+            <Icon name="arrow" className="" />
+          </span>
+        </McpButton>
       </div>
-    </section>
+    </>
   );
 }
 
@@ -162,20 +82,24 @@ function DraftCard({ draft, onDiscard }: { draft: { name: string }; onDiscard: (
  * the page size, and is cleared when the search, the filter or the view
  * changes, so nothing hidden is changed by mistake.
  */
-export function MyRees({ result, totals, figures, query, draft }: {
+export function MyRees({ result, totals, figures, query, draft, favorites, connect }: {
   result: ListResult<ReeListItem>;
   totals: { rees: number; public: number; private: number; sources: number; readySources: number; answers: number };
   figures: MyReeFigures;
   query: MyReesQuery;
-  draft: { name: string } | null;
+  draft: { name: string; step: number } | null;
+  favorites: number;
+  connect: McpConnect | null;
 }) {
   const { t, locale } = useI18n();
   const r = t.rees;
+  const my = t.myRees;
   const router = useNavigationRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
   const [q, setQ] = useState(query.q);
   const [selected, setSelected] = useState<Selected>(() => new Map());
+  const [capped, setCapped] = useState(false);
   const [review, setReview] = useState<{ isPublic: boolean; plan: VisibilityPlan } | null>(null);
   const [saving, setSaving] = useState(false);
   const [selectingAll, setSelectingAll] = useState(false);
@@ -199,6 +123,7 @@ export function MyRees({ result, totals, figures, query, draft }: {
     if (lastScope.current === scope) return;
     lastScope.current = scope;
     setSelected(new Map());
+    setCapped(false);
   }, [scope]);
 
   /* ------------------------------------------------------------ selection */
@@ -209,7 +134,8 @@ export function MyRees({ result, totals, figures, query, draft }: {
   const onPage = result.items.filter((ree) => selected.has(ree.id)).length;
   const allOnPage = result.items.length > 0 && onPage === result.items.length;
 
-  const select = (rees: ReeListItem[], checked: boolean) =>
+  const select = (rees: ReeListItem[], checked: boolean) => {
+    setCapped(false);
     setSelected((current) => {
       const next = new Map(current);
       for (const ree of rees) {
@@ -218,6 +144,7 @@ export function MyRees({ result, totals, figures, query, draft }: {
       }
       return next;
     });
+  };
 
   async function selectAllResults() {
     setSelectingAll(true);
@@ -227,7 +154,7 @@ export function MyRees({ result, totals, figures, query, draft }: {
     const response = await api<{ items?: ReeSelectionItem[] }>(`/api/rees?${params}`);
     setSelectingAll(false);
     if (!response.ok || !response.data.items) return toast(t.common.errors.generic);
-    if (response.data.items.length < result.total) toast(fill(r.selection.tooMany, { n: n(REE_BATCH_MAX) }));
+    setCapped(response.data.items.length < result.total);
     setSelected(new Map(response.data.items.map((ree) => [ree.id, { name: ree.name, isPublic: ree.isPublic, moderated: ree.moderated }])));
   }
 
@@ -241,6 +168,7 @@ export function MyRees({ result, totals, figures, query, draft }: {
     const skipped = response.data.blocked.length;
     toast(fill(skipped ? r.batch.doneSkipped : r.batch.done, { n: n(response.data.changes.length), label: review.isPublic ? r.batch.labels.public : r.batch.labels.private, skipped: n(skipped) }));
     setSelected(new Map());
+    setCapped(false);
     start(() => router.refresh());
   }
 
@@ -249,17 +177,18 @@ export function MyRees({ result, totals, figures, query, draft }: {
     const response = await api('/api/rees/draft', { method: 'DELETE' });
     setDiscarding(null);
     if (!response.ok) return toast(t.common.errors.generic);
-    toast(t.myRees.draft.discarded);
+    toast(my.draft.discarded);
     start(() => router.refresh());
   }
 
   /* ---------------------------------------------------------------- parts */
 
-  const stats: [string, string, string][] = [
-    [n(totals.public), t.myRees.figures.published, '/rees?visibility=published'],
-    [n(figures.weekAnswers), fill(t.myRees.figures.week, { total: n(totals.answers) }), '/workspace/answers'],
-    ...(figures.monthIncome === null ? [] : ([[n(figures.monthIncome), t.myRees.figures.income, '/settings?tab=balance']] as [string, string, string][])),
-    [fill(t.myRees.figures.readyOf, { ready: n(totals.readySources), total: n(totals.sources) }), t.myRees.figures.sources, '/workspace/sources'],
+  /* Only figures with a source; an official owner's income is only in the console. */
+  const stats = [
+    { value: n(totals.public), label: my.figures.published, href: '/rees?visibility=published' },
+    { value: n(figures.weekAnswers), label: my.figures.week, href: '/workspace/answers' },
+    ...(figures.monthIncome === null ? [] : [{ value: n(figures.monthIncome), label: my.figures.income, href: '/settings?tab=balance' }]),
+    { value: fill(my.figures.readyOf, { ready: n(totals.readySources), total: n(totals.sources) }), label: my.figures.sources, href: '/workspace/sources' },
   ];
 
   const heading = (key: SortKey, label: string) => {
@@ -267,19 +196,20 @@ export function MyRees({ result, totals, figures, query, draft }: {
     const order = by.sort === key ? by.order : null;
     const next = order ? (order === 'asc' ? 'desc' : 'asc') : key === 'name' ? 'asc' : 'desc';
     const name = fill(next === 'asc' ? r.sortAsc : r.sortDesc, { field: r.sortBy[key] });
-    return (
-      <th scope="col" aria-sort={order === 'asc' ? 'ascending' : order === 'desc' ? 'descending' : 'none'}>
-        <button type="button" className="myr-sort" aria-label={name} title={name} onClick={() => go({ sort: `${key}_${next}` as ReeSort, page: 1 })}>
+    return {
+      sort: order === 'asc' ? ('ascending' as const) : order === 'desc' ? ('descending' as const) : ('none' as const),
+      content: (
+        <button type="button" aria-label={name} title={name} onClick={() => go({ sort: `${key}_${next}` as ReeSort, page: 1 })}>
           {label}
-          <Icon name={order ? 'chevronDown' : 'sort'} className={order === 'asc' ? 'myr-up' : ''} />
+          {order && <Icon name="chevronDown" className={order === 'asc' ? 'myr-up' : ''} />}
         </button>
-      </th>
-    );
+      ),
+    };
   };
 
   const selectionBar = (
     <div className="myr-selection">
-      {/* The kit's Checkbox takes no ref, which its mixed state needs. */}
+      {/* Its mixed state needs a ref, which the kit's Checkbox does not take. */}
       <label className="ui-check">
         <input
           type="checkbox"
@@ -298,12 +228,19 @@ export function MyRees({ result, totals, figures, query, draft }: {
         {selected.size > onPage && <small> {fill(r.selection.otherPages, { n: n(selected.size - onPage) })}</small>}
       </span>
       {selected.size > 0 && (
-        <button type="button" className="ui-link" onClick={() => setSelected(new Map())}>
+        <button
+          type="button"
+          className="ui-link"
+          onClick={() => {
+            setSelected(new Map());
+            setCapped(false);
+          }}
+        >
           {r.selection.clear}
         </button>
       )}
       <span className="myr-grow" />
-      {selected.size > 0 && selected.size < result.total && (
+      {selected.size > 0 && selected.size < result.total && !capped && (
         <button type="button" className="ui-link" disabled={selectingAll} onClick={() => void selectAllResults()}>
           {fill(r.selection.all, { n: n(result.total) })}
         </button>
@@ -318,86 +255,95 @@ export function MyRees({ result, totals, figures, query, draft }: {
   );
 
   const table = (
-    <div className="ui-card myr-table-card">
-      <table className="myr-table">
-        <caption className="ui-sr">{r.caption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">
-              <span className="ui-sr">{r.selection.page}</span>
-            </th>
-            {heading('name', r.columns.name)}
-            <th scope="col">{r.columns.visibility}</th>
-            {heading('sources', r.columns.sources)}
-            {heading('answers', r.columns.answers)}
-            <th scope="col">{r.columns.actions}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {result.items.map((ree) => (
-            <tr key={ree.id} className={selected.has(ree.id) ? 'is-selected' : undefined}>
-              <td className="myr-cell-check">
-                <Checkbox aria-label={fill(r.selection.row, { name: ree.name })} checked={selected.has(ree.id)} onChange={(event) => select([ree], event.target.checked)}>
-                  {null}
-                </Checkbox>
-              </td>
-              <td className="myr-cell-name">
-                <Link href={`/rees/${ree.id}/settings`} className="myr-row-link" aria-label={fill(r.openLabel, { name: ree.name })}>
-                  <ReeMarkAvatar ree={{ id: ree.id, name: ree.name, avatar: ree.avatarBlob, color: ree.color }} />
-                  <span>
-                    <b>{ree.name}</b>
-                    {ree.description && <small title={ree.description}>{ree.description}</small>}
-                  </span>
-                </Link>
-              </td>
-              <td data-label={r.columns.visibility}>
-                <ReeStateBadge state={reeState(ree)} t={t} />
-              </td>
-              <td data-label={r.columns.sources}>
+    <DataTable
+      label={r.caption}
+      className="myr-table"
+      columns="30px minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 0.8fr) minmax(0, 1.2fr)"
+      head={[<span key="check" className="ui-sr">{r.selection.page}</span>, heading('name', r.columns.name), r.columns.visibility, heading('sources', r.columns.sources), heading('answers', r.columns.answers), r.columns.actions]}
+      rows={result.items.map((ree) => ({
+        key: ree.id,
+        selected: selected.has(ree.id),
+        cells: [
+          <input key="check" type="checkbox" aria-label={fill(r.selection.row, { name: ree.name })} checked={selected.has(ree.id)} onChange={(event) => select([ree], event.target.checked)} />,
+          {
+            className: 'myr-cell-name',
+            wide: true,
+            content: (
+              <Link href={`/rees/${ree.id}/settings`} className="myr-row-link" aria-label={fill(r.openLabel, { name: ree.name })}>
+                <ReeMarkAvatar ree={{ id: ree.id, name: ree.name, avatar: ree.avatarBlob, color: ree.color }} />
+                <span>
+                  <b>{ree.name}</b>
+                  <small>{t.common.categories[ree.category as keyof typeof t.common.categories] ?? ree.category}</small>
+                </span>
+              </Link>
+            ),
+          },
+          { label: r.columns.visibility, content: <ReeStateBadge state={reeState(ree)} t={t} /> },
+          {
+            label: r.columns.sources,
+            content: (
+              <>
                 <Link href={`/rees/${ree.id}/knowledge`} className="ui-link" aria-label={fill(r.rowLabels.knowledge, { name: ree.name })}>
                   {n(ree.sources)}
-                </Link>
+                </Link>{' '}
                 <small>{fill(r.readyCount, { ready: n(ree.readySources) })}</small>
-              </td>
-              <td data-label={r.columns.answers}>
-                <Link href={`/rees/${ree.id}/statistics`} className="ui-link" aria-label={fill(r.rowLabels.statistics, { name: ree.name })}>
-                  {n(ree.answers)}
-                </Link>
-              </td>
-              <td className="myr-cell-actions">
-                <PublishButton ree={ree} />
+              </>
+            ),
+          },
+          {
+            label: r.columns.answers,
+            content: (
+              <Link href={`/rees/${ree.id}/statistics`} className="ui-link" aria-label={fill(r.rowLabels.statistics, { name: ree.name })}>
+                {n(ree.answers)}
+              </Link>
+            ),
+          },
+          {
+            className: 'myr-cell-actions',
+            wide: true,
+            content: (
+              <>
                 <Link href={`/rees/${ree.id}/knowledge`} className={buttonClass('secondary', { small: true })} aria-label={fill(r.rowLabels.knowledge, { name: ree.name })}>
-                  {t.myRees.tabs.knowledge}
+                  {my.card.knowledge}
                 </Link>
-                <Link href={`/rees/${ree.id}/settings`} className={iconButton} aria-label={fill(r.rowLabels.settings, { name: ree.name })} title={fill(r.rowLabels.settings, { name: ree.name })}>
-                  <Icon name="settings" className="" />
+                <Link href={`/rees/${ree.id}/settings`} className="ui-icon-btn is-flat" aria-label={fill(r.rowLabels.settings, { name: ree.name })} title={fill(r.rowLabels.settings, { name: ree.name })}>
+                  <Icon name="pen" className="" />
                 </Link>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+              </>
+            ),
+          },
+        ],
+      }))}
+    />
   );
 
+  const pages = Math.max(1, Math.ceil(result.total / result.size));
+  const unfiltered = !query.q && query.visibility === 'all';
+  /* The unfinished Ree and the MCP card end the grid on its last unfiltered page, as the mock-up has them. */
+  const extras = unfiltered && result.page === pages;
+
   let shown: ReactNode;
-  if (!result.items.length) {
+  if (!totals.rees) {
+    shown = (
+      <>
+        {draft && (
+          <div className="myr-grid">
+            <DraftCard draft={draft} onDiscard={() => setDiscarding('ask')} />
+          </div>
+        )}
+        <FirstRee connect={connect} />
+      </>
+    );
+  } else if (!result.items.length) {
     shown = (
       <StateCard
-        icon={totals.rees ? 'search' : 'upload'}
-        title={totals.rees ? r.emptyTitle : r.firstTitle}
-        body={totals.rees ? r.emptyBody : r.firstBody}
+        icon="search"
+        title={r.emptyTitle}
+        body={r.emptyBody}
         actions={
-          totals.rees ? (
-            <Link href={hrefFor({ q: '', visibility: 'all', page: 1 })} scroll={false} className={buttonClass('secondary')}>
-              {r.clearFilters}
-            </Link>
-          ) : (
-            /* 新建 Ree above is the page's one primary button. */
-            <Link href="/rees/new" className={buttonClass('dark')}>
-              {r.firstCreate}
-            </Link>
-          )
+          <Link href={hrefFor({ q: '', visibility: 'all', page: 1 })} scroll={false} className={buttonClass('secondary')}>
+            {r.clearFilters}
+          </Link>
         }
       />
     );
@@ -407,35 +353,30 @@ export function MyRees({ result, totals, figures, query, draft }: {
     shown = (
       <div className="myr-grid">
         {result.items.map((ree) => (
-          <ReeCard key={ree.id} ree={ree} figures={figures.rees[ree.id] ?? NO_FIGURES} />
+          <OwnerReeCard key={ree.id} ree={ree} figures={figures.rees[ree.id] ?? NO_FIGURES} />
         ))}
+        {extras && draft && <DraftCard draft={draft} onDiscard={() => setDiscarding('ask')} />}
+        {extras && <McpCard connect={connect} />}
       </div>
     );
   }
 
-  const pages = Math.max(1, Math.ceil(result.total / result.size));
-  const unfiltered = !query.q && query.visibility === 'all';
-
   return (
     <>
+      {/* The marker is where the bar starts to stick: under the figures, inside their grid cell so it adds no gap. */}
       {totals.rees > 0 && (
-        <nav className={`myr-stats is-${stats.length}`} aria-label={t.myRees.figures.label}>
-          {stats.map(([value, label, href]) => (
-            <Link key={href} href={href} className="myr-stat">
-              <b>{value}</b>
-              <span>{label}</span>
-            </Link>
-          ))}
-        </nav>
+        <div>
+          <StatTiles label={my.figures.label} items={stats} />
+          <div ref={marker} aria-hidden="true" />
+        </div>
       )}
-
-      <div ref={marker} aria-hidden="true" />
       <section className={`ui-sticky myr-bar${stuck && totals.rees ? ' is-stuck' : ''}`} aria-label={r.toolbar}>
         <div className="myr-bar-tabs">
-          <ReesTabs t={t} created={totals.rees} current="created" />
+          <ReesTabs t={t} created={totals.rees} favorites={favorites} current="created" />
         </div>
         {totals.rees > 0 && (
           <div className="myr-tools">
+            {/* TODO: Explore's ChipBar and SortPill when they land. */}
             <div className="myr-chips" role="group" aria-label={r.filters.label}>
               {MY_REE_FILTERS.map((value) => (
                 <button key={value} type="button" className="ui-chip" aria-pressed={query.visibility === value} onClick={() => go({ visibility: value, page: 1 })}>
@@ -452,10 +393,7 @@ export function MyRees({ result, totals, figures, query, draft }: {
               }}
             >
               <Icon name="search" className="" />
-              <Input round type="search" name="q" value={q} maxLength={200} aria-label={r.searchLabel} placeholder={r.search} enterKeyHint="search" onChange={(event) => setQ(event.target.value)} />
-              <button type="submit" className={iconButton} aria-label={r.searchSubmit} title={r.searchSubmit}>
-                <Icon name="arrow" className="" />
-              </button>
+              <input type="search" name="q" value={q} maxLength={200} aria-label={my.searchLabel} placeholder={my.search} enterKeyHint="search" onChange={(event) => setQ(event.target.value)} />
             </form>
             <Select className="myr-hide-stuck" aria-label={r.sortAria} label={r.sortLabel} value={query.sort} onChange={(event) => go({ sort: event.target.value as ReeSort, page: 1 })}>
               {(Object.keys(REE_SORT_PARAMS) as ReeSort[]).map((value) => (
@@ -478,10 +416,15 @@ export function MyRees({ result, totals, figures, query, draft }: {
         )}
       </section>
 
-      {list && totals.rees > 0 && (
+      {list && totals.rees > 0 && result.items.length > 0 && (
         <>
           {selectionBar}
-          {publicPlan.blocked.length > 0 && <Note tone="warn">{fill(r.selection.blockedNote, { n: n(publicPlan.blocked.length) })}</Note>}
+          {publicPlan.blocked.length > 0 && <p className="myr-fine">{fill(r.selection.blockedNote, { n: n(publicPlan.blocked.length) })}</p>}
+          {capped && (
+            <Note tone="warn" role="status">
+              {fill(r.selection.tooMany, { n: n(REE_BATCH_MAX) })}
+            </Note>
+          )}
         </>
       )}
 
@@ -489,41 +432,16 @@ export function MyRees({ result, totals, figures, query, draft }: {
         {shown}
       </div>
 
-      {/* Last, as v45 has it: on the last page of the unfiltered list. */}
-      {draft && unfiltered && result.page === pages && <DraftCard draft={draft} onDiscard={() => setDiscarding('ask')} />}
-
       {totals.rees > 0 && (
-        <div className="myr-foot">
-          <p className="ui-small">
-            {fill(r.total, { total: n(result.total) })}
-            {result.total > 0 && fill(r.range, { from: n((result.page - 1) * result.size + 1), to: n(Math.min(result.page * result.size, result.total)) })}
-            {query.q && ` · ${fill(r.searchEcho, { q: query.q })}`}
-          </p>
-          <Pagination page={result.page} pages={pages} hrefs={{ previous: result.page > 1 ? hrefFor({ page: result.page - 1 }) : null, next: result.page < pages ? hrefFor({ page: result.page + 1 }) : null }} />
-          {pages > 1 && (
-            <form
-              className="myr-jump"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const page = Math.floor(Number(new FormData(event.currentTarget).get('page'))) || 1;
-                go({ page: Math.min(pages, Math.max(1, page)) });
-              }}
-            >
-              <label htmlFor="myr-jump">{r.pager.jump}</label>
-              <Input key={result.page} id="myr-jump" name="page" type="number" min={1} max={pages} defaultValue={result.page} aria-label={r.pager.jumpLabel} required />
-              <Button small type="submit">
-                {r.pager.go}
-              </Button>
-            </form>
-          )}
-          <Select label={t.common.pager.perPage} aria-label={r.perPageLabel} value={query.size} onChange={(event) => go({ size: Number(event.target.value), page: 1 })}>
-            {REE_PAGE_SIZES.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </Select>
-        </div>
+        <ListPager
+          page={result.page}
+          size={result.size}
+          total={result.total}
+          sizes={REE_PAGE_SIZES}
+          sizeLabel={r.perPageLabel}
+          onPage={(page) => go({ page })}
+          onSize={(size) => go({ size, page: 1 })}
+        />
       )}
 
       <ConfirmDialog
@@ -540,9 +458,9 @@ export function MyRees({ result, totals, figures, query, draft }: {
                 ))}
               </ul>
               {review.plan.changes.length > 5 && <p>{fill(r.batch.more, { n: n(review.plan.changes.length - 5) })}</p>}
-              {review.plan.unchanged.length > 0 && <p>{fill(r.batch.unchanged, { n: n(review.plan.unchanged.length) })}</p>}
-              {review.plan.blocked.length > 0 && <p>{fill(r.batch.blocked, { n: n(review.plan.blocked.length) })}</p>}
-              <Note>{review.isPublic ? r.batch.publicNote : r.batch.privateNote}</Note>
+              {review.plan.unchanged.length > 0 && <p className="myr-fine">{fill(r.batch.unchanged, { n: n(review.plan.unchanged.length) })}</p>}
+              {review.plan.blocked.length > 0 && <p className="myr-fine">{fill(r.batch.blocked, { n: n(review.plan.blocked.length) })}</p>}
+              <Note icon={review.isPublic ? 'globe' : 'lock'}>{review.isPublic ? r.batch.publicNote : r.batch.privateNote}</Note>
             </div>
           )
         }
@@ -557,7 +475,7 @@ export function MyRees({ result, totals, figures, query, draft }: {
         danger
         title={t.reeSetup.wizard.restartTitle}
         body={<p>{t.reeSetup.wizard.restartBody}</p>}
-        confirmLabel={t.myRees.draft.discard}
+        confirmLabel={my.draft.discard}
         busy={discarding === 'busy'}
         onClose={() => discarding !== 'busy' && setDiscarding(null)}
         onConfirm={() => void discardDraft()}

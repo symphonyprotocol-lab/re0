@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
 import { uploadToBlob } from '@/lib/client/upload';
@@ -16,8 +16,11 @@ const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
  * leaving the form keeps the old one. `onCropping` says while a crop is
  * open: the form does not save past it.
  */
-export function AvatarField({ value, ree, onChange, onCropping }: {
+export function AvatarField({ value, ree, onChange, onCropping, page = false, children }: {
   value: string | null;
+  /** 设置 (mock `.av-up`): a 72px avatar, 更换 and 用默认, then `children` (the colour dots). */
+  page?: boolean;
+  children?: ReactNode;
   ree: { id: string; name: string; color: string };
   onChange: (pathname: string | null) => void;
   onCropping: (open: boolean) => void;
@@ -95,10 +98,33 @@ export function AvatarField({ value, ree, onChange, onCropping }: {
   ] as const;
 
   return (
-    <div className="ui-field" role="group" aria-labelledby="ree-avatar-label">
+    <div className={page ? 'ui-field rform-av' : 'ui-field'} role="group" aria-labelledby="ree-avatar-label">
       <span className="ui-field-label" id="ree-avatar-label">
-        {f.avatar}
+        {page ? t.reeSetup.page.avatar : f.avatar}
       </span>
+      {page ? (
+        <>
+          <ReeMarkAvatar ree={{ ...ree, avatar: value }} size={72} />
+          <div className="rform-row">
+            <Button small icon="image" ref={uploadRef} disabled={busy} onClick={() => fileRef.current?.click()}>
+              {t.reeSetup.page.avatarChange}
+            </Button>
+            <button
+              type="button"
+              className="rform-text-btn"
+              disabled={busy}
+              onClick={() => {
+                setError('');
+                onChange(null);
+                close();
+              }}
+            >
+              {t.reeSetup.page.avatarDefault}
+            </button>
+          </div>
+          {children}
+        </>
+      ) : (
       <div className="rform-row">
         <ReeMarkAvatar ree={{ ...ree, avatar: value }} size={64} />
         <Button small icon="upload" ref={uploadRef} disabled={busy} onClick={() => fileRef.current?.click()}>
@@ -119,6 +145,7 @@ export function AvatarField({ value, ree, onChange, onCropping }: {
           </Button>
         )}
       </div>
+      )}
       <input
         ref={fileRef}
         type="file"

@@ -1,0 +1,19 @@
+/* ListPager (list-pager.tsx): the mock-up's `.ml-pg`, with its 每页 pill (`.sortp`). */
+.ui-list-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 4px; }
+.ui-list-pager-range { color: var(--color-re-muted); font-size: 13px; font-weight: 600; }
+.ui-list-pager nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ui-list-pager-n { display: contents; }
+.ui-list-pager-n > span { color: var(--color-re-muted); font-weight: 800; }
+.ui-list-pager nav :is(a, button) { display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 12px; font-size: 13px; font-weight: 800; cursor: pointer; }
+.ui-list-pager nav :is(a, button):not([aria-current]):hover { background: var(--color-re-card); }
+.ui-list-pager nav [aria-current] { background: var(--color-re-ink); color: #fff; cursor: default; }
+.ui-list-pager nav button:disabled { opacity: 0.4; cursor: not-allowed; }
+.ui-list-pager nav svg { width: 14px; height: 14px; }
+.ui-list-pager-size { position: relative; display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 30px 0 14px; border-radius: var(--radius-re-pill); background: var(--color-re-card); box-shadow: var(--shadow-re-sm); color: var(--color-re-muted); font-size: 13px; font-weight: 800; }
+.ui-list-pager-size:focus-within { box-shadow: 0 0 0 3px #7aa7ff; }
+.ui-list-pager-size select { border: 0; outline: 0; background: transparent; color: var(--color-re-ink); font: inherit; appearance: none; cursor: pointer; }
+.ui-list-pager-size svg { position: absolute; right: 10px; width: 14px; height: 14px; pointer-events: none; }
+
+@media (pointer: coarse) {
+  .ui-list-pager nav :is(a, button), .ui-list-pager-size { min-width: 44px; height: 44px; }
+}

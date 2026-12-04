@@ -12,7 +12,7 @@ export function SettingsPreviewButton() {
   const open = useContext(ReeSettingsPreview);
   const { t } = useI18n();
   return (
-    <Button small look="white" icon="external" disabled={!open} onClick={open}>
+    <Button small look="secondary" icon="eye" disabled={!open} onClick={open}>
       {t.reeSetup.settings.preview}
     </Button>
   );

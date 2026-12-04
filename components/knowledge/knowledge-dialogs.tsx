@@ -43,15 +43,14 @@ export function reprocessCost(item: Pick<ActionItem, 'kind' | 'chars' | 'fileSiz
 export function SelectionReview({ items }: { items: ActionItem[] }) {
   const { t } = useI18n();
   return (
-    <div className="rkn-picked">
-      {items.slice(0, 5).map((item) => (
-        <p key={item.id}>
-          <Icon name={SOURCE_ICONS[item.kind]} className="" />
-          <span>{item.title}</span>
-        </p>
-      ))}
-      {items.length > 5 && <small>{fill(t.knowledge.selection.andMore, { n: items.length - 5, total: items.length })}</small>}
-    </div>
+    <>
+      <ul className="rkn-names">
+        {items.slice(0, 5).map((item) => (
+          <li key={item.id}>{item.title}</li>
+        ))}
+      </ul>
+      {items.length > 5 && <p className="rkn-fine">{fill(t.knowledge.selection.andMore, { n: items.length - 5, total: items.length })}</p>}
+    </>
   );
 }
 
@@ -161,7 +160,7 @@ export function KnowledgeDialogs({
     </Note>
   );
   const cancel = (
-    <Button look="white" onClick={onClose}>
+    <Button look="secondary" onClick={onClose}>
       {t.common.actions.cancel}
     </Button>
   );
@@ -173,8 +172,9 @@ export function KnowledgeDialogs({
       <Window
         open
         onClose={onClose}
+        small
+        icon="pen"
         title={k.rename.title}
-        subtitle={k.rename.subtitle}
         footer={
           <>
             {cancel}
@@ -186,6 +186,7 @@ export function KnowledgeDialogs({
       >
         <form
           id="knowledge-rename-form"
+          className="rkn-dlg-form"
           onSubmit={async (event) => {
             event.preventDefault();
             if (!title.trim()) return setError({ text: k.errors.invalid_title });
@@ -196,11 +197,12 @@ export function KnowledgeDialogs({
             onDone(k.done.renamed);
           }}
         >
-          <Field id="knowledge-name" label={k.rename.label}>
-            <Input id="knowledge-name" value={title} maxLength={KNOWLEDGE_TITLE_MAX} required autoFocus onChange={(event) => setTitle(event.target.value)} />
+          <p>{k.rename.subtitle}</p>
+          <Field id="knowledge-name" label={<>{k.rename.label} <small>≤ {KNOWLEDGE_TITLE_MAX}</small></>}>
+            <Input id="knowledge-name" value={title} maxLength={KNOWLEDGE_TITLE_MAX} required data-autofocus="" onChange={(event) => setTitle(event.target.value)} />
           </Field>
+          {errorBox}
         </form>
-        {errorBox}
       </Window>
     );
   }
@@ -212,8 +214,9 @@ export function KnowledgeDialogs({
       <Window
         open
         onClose={onClose}
+        small
+        icon="book"
         title={fill(k.move.title, { n: items.length })}
-        subtitle={k.move.subtitle}
         footer={
           <>
             {cancel}
@@ -223,9 +226,9 @@ export function KnowledgeDialogs({
           </>
         }
       >
-        <SelectionReview items={items} />
         <form
           id="knowledge-move-form"
+          className="rkn-dlg-form"
           onSubmit={async (event) => {
             event.preventDefault();
             if (foldersFailed) return;
@@ -244,8 +247,11 @@ export function KnowledgeDialogs({
               </button>
             </Note>
           )}
-          <div className="rkn-form-row">
-            <Select label={k.move.target} value={target} onChange={(event) => setTarget(event.target.value)}>
+          <p>{k.move.subtitle}</p>
+          <SelectionReview items={items} />
+          <p className="rkn-fine">{fill(k.move.current, { folders: current.map(folderName).join(locale === 'zh' ? '、' : ', ') })}</p>
+          <Field id="rkn-move-target" label={k.move.target}>
+            <select id="rkn-move-target" className="ui-input" value={target} onChange={(event) => setTarget(event.target.value)}>
               <option value="unfiled">{k.folders.unfiled}</option>
               {known.map((folder) => (
                 <option key={folder.id} value={folder.id}>
@@ -253,16 +259,15 @@ export function KnowledgeDialogs({
                 </option>
               ))}
               <option value="new">{k.move.newFolder}</option>
-            </Select>
-          </div>
+            </select>
+          </Field>
           {target === 'new' && (
-            <Field id="rkn-move-name" label={k.move.newName}>
-              <Input id="rkn-move-name" value={newName} maxLength={KNOWLEDGE_FOLDER_NAME_MAX} required autoFocus onChange={(event) => setNewName(event.target.value)} />
+            <Field id="rkn-move-name" label={<>{k.move.newName} <small>≤ {KNOWLEDGE_FOLDER_NAME_MAX}</small></>}>
+              <Input id="rkn-move-name" value={newName} maxLength={KNOWLEDGE_FOLDER_NAME_MAX} required onChange={(event) => setNewName(event.target.value)} />
             </Field>
           )}
-          <p className="ui-small">{fill(k.move.current, { folders: current.map(folderName).join('、') })}</p>
+          {errorBox}
         </form>
-        {errorBox}
       </Window>
     );
   }
@@ -288,37 +293,33 @@ export function KnowledgeDialogs({
     <Window
       open
       onClose={onClose}
+      small
+      danger={action === 'trash'}
+      icon={action === 'trash' ? 'trash' : action === 'restore' ? 'refresh' : action === 'pause' ? 'pause' : action === 'resume' ? 'play' : 'refresh'}
       title={titles[action]}
       footer={
         <>
           {cancel}
-          <Button look={action === 'trash' ? 'danger' : 'primary'} busy={busy} disabled={busy || blocked} onClick={() => void confirm(action, items)}>
+          <Button look={action === 'trash' ? 'danger' : 'primary'} className={action === 'trash' ? 'is-solid' : undefined} icon={action === 'trash' ? 'trash' : action === 'reprocess' ? 'refresh' : undefined} busy={busy} disabled={busy || blocked} onClick={() => void confirm(action, items)}>
             {labels[action]}
           </Button>
         </>
       }
     >
-      <SelectionReview items={items} />
-      {action === 'reprocess' && (
-        <div className="rkn-estimate">
-          <span>{k.confirm.reprocessEstimate}</span>
-          <strong>{fill(k.addModal.estimateValue, { credits: formatNumber(total, locale) })}</strong>
-        </div>
-      )}
-      <p>
-        {blocked
-          ? k.confirm.busy
-          : action === 'pause'
-            ? k.confirm.pauseBody
-            : action === 'resume'
-              ? k.confirm.enableBody
-              : action === 'trash'
-                ? k.confirm.trashBody
-                : action === 'reprocess'
-                  ? k.confirm.reprocessBody
-                  : k.confirm.restoreBody}
-      </p>
-      {errorBox}
+      <div className="rkn-dlg-form">
+        <SelectionReview items={items} />
+        {blocked ? (
+          <p>{k.confirm.busy}</p>
+        ) : action === 'reprocess' ? (
+          <div className="rkn-cost">
+            <Icon name="coins" className="" />
+            <span>{fill(k.confirm.reprocessHold, { credits: formatNumber(total, locale), each: formatNumber(reprocessCost(items[0]!), locale) })}</span>
+          </div>
+        ) : (
+          <p>{action === 'pause' ? k.confirm.pauseBody : action === 'resume' ? k.confirm.enableBody : action === 'trash' ? k.confirm.trashBody : k.confirm.restoreBody}</p>
+        )}
+        {errorBox}
+      </div>
     </Window>
   );
 }

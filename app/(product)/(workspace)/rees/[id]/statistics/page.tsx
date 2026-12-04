@@ -31,7 +31,7 @@ export default async function ReeStatisticsPage({
   if (!ree) notFound();
   const { t, locale } = await serverMessages();
   const showIncome = user.role !== 'official';
-  const data = await reeStatistics(ree.id, statisticsQuery(await searchParams), { withIncome: showIncome });
+  const data = await reeStatistics(ree.id, statisticsQuery(await searchParams), { withIncome: showIncome, monthlyAll: true });
   return (
     <main className={`${UI_ROOT} ui-page`}>
       <div className="ui-page-in">
@@ -40,7 +40,6 @@ export default async function ReeStatisticsPage({
           t={t}
           locale={locale}
           data={data}
-          reeName={ree.name}
           basePath={`/rees/${ree.id}/statistics`}
           sourcesHref={`/rees/${ree.id}/knowledge?status=ready`}
           showIncome={showIncome}

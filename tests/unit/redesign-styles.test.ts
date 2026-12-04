@@ -29,10 +29,18 @@ const NEW = [
   'components/content/share-button.css',
   'components/content/source-panel.css',
   'components/knowledge/ree-knowledge.css',
+  'components/knowledge/add-knowledge-panel.css',
   'components/my-rees/my-rees.css',
   'components/ree-create/ree-create.css',
+  'components/ui/kit/upload-rows.css',
   'components/ree-form/ree-form.css',
   'components/statistics/owner/owner-stats.css',
+  'components/my-rees/ree-header.css',
+  'components/ui/kit/period-picker.css',
+  'components/rees/ree-try.css',
+  'components/ui/kit/stat-tiles.css',
+  'components/ui/kit/data-table.css',
+  'components/ui/kit/list-pager.css',
 ];
 
 /** Old names the frame talks about on purpose: the old page's column inside it, and the old small print it makes way for. */

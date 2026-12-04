@@ -23,13 +23,14 @@ function loadingOf(page: string): string {
 describe('loading states under 我的 Ree', () => {
   const mine = [...pages(join(workspace, 'rees')), ...pages(join(workspace, 'workspace'))];
   const isNew = (page: string) => /ui-page|ree-create\//.test(readFileSync(page, 'utf8'));
-  const isWide = (page: string) => readFileSync(loadingOf(page), 'utf8').includes('my-rees/page-loading');
+  /* 我的 Ree's own list keeps its head and tabs while it loads (mock-up `mine-mload`), in the same page-wide frame. */
+  const isWide = (page: string) => /my-rees\/(page-loading|list-states)/.test(readFileSync(loadingOf(page), 'utf8'));
 
   it('are as wide as the page', () => {
     const fresh = mine.filter(isNew);
     expect(fresh.length).toBeGreaterThanOrEqual(7);
     expect(fresh.filter((page) => !isWide(page)).map((page) => relative(workspace, page))).toEqual([]);
-    expect(readFileSync(join(__dirname, '../../components/my-rees/page-loading.tsx'), 'utf8')).toContain('`${UI_ROOT} ui-page`');
+    for (const file of ['page-loading.tsx', 'list-states.tsx']) expect(readFileSync(join(__dirname, '../../components/my-rees', file), 'utf8')).toContain('`${UI_ROOT} ui-page`');
   });
 
   it('are the shared one for the rest', () => {
