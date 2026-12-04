@@ -4,12 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon, type IconName } from '@/components/ui/icons';
 import { Dialog } from '@/components/ui/kit/dialog';
-import { Badge, Button, buttonClass } from '@/components/ui/kit/parts';
+import { Badge, Button, buttonClass, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
 
 type QuestionId = 'q1' | 'q2' | 'q3';
 const QUESTIONS: QuestionId[] = ['q1', 'q2', 'q3'];
 const DONE = Number.POSITIVE_INFINITY;
+/** The sample Ree's mark: its letters in either language, on the sand colour. */
+const DEMO_REE = { id: 'demo', name: 'Product Design', color: 'sand' };
 
 /**
  * The answer, which screen readers find once. On the page it is the words
@@ -73,7 +75,7 @@ function DemoWindow({ interactive = false }: { interactive?: boolean }) {
   const typing = shown !== DONE;
   const sources: [IconName, keyof typeof d.sources][] = [
     ['file', 'handbook'],
-    ['github', 'repo'],
+    ['code', 'repo'],
     ['audio', 'audio'],
     ['globe', 'site'],
   ];
@@ -103,6 +105,7 @@ function DemoWindow({ interactive = false }: { interactive?: boolean }) {
         </ul>
         <div className="about-demo-talk">
           <p className="about-demo-ree">
+            <ReeMarkAvatar ree={DEMO_REE} />
             <b>{d.ree}</b>
             <Badge tone="ok">{d.ready}</Badge>
             <Badge>{t.site.home.example}</Badge>
@@ -150,7 +153,7 @@ export function DemoButton({ label }: { label: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button look="white" icon="chat" onClick={() => setOpen(true)}>
+      <Button look="secondary" icon="chat" onClick={() => setOpen(true)}>
         {label}
       </Button>
       <Dialog

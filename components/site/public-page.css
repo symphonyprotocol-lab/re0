@@ -71,6 +71,10 @@
   font-weight: 900;
   letter-spacing: 0.12em;
 }
+/* The mock-up's `.fine`: a quiet line under a heading or in a section. */
+.pub-fine {
+  color: var(--color-re-muted);
+}
 .pub-pill {
   padding: 4px 12px;
   border-radius: var(--radius-re-pill);
