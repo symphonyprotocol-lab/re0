@@ -9,8 +9,10 @@ import { fill, formatNumber } from '@/i18n/format';
 /**
  * 首页's two ways to earn (v46), under the examples while nothing is typed.
  *
- * Bounties are not built yet, so their card has the rule and 即将上线 and
- * nothing else: no count, no featured bounty, nothing to open. The fee card
+ * Bounties are not built yet. Their card is the mock-up's, with 即将上线
+ * where it has the number running, and no featured bounty: nothing that
+ * needs a real one. It opens /bounties, which says so and gives the rules.
+ * The fee card
  * states the code's rules -- the fee range (`QUERY_FEE`), the days before a
  * payout may draw on a fee (`EARNED_MATURITY_DAYS`) and the console's payout
  * minimum (`payoutMin`, already in dollars; null when it could not be read).
@@ -30,7 +32,7 @@ export function HomeEarn({ signedIn, payoutMin }: { signedIn: boolean; payoutMin
         {e.title}
       </h2>
       <div className="front-earn-cards">
-        <div className="front-ec is-soon">
+        <div className="front-ec is-bounty">
           <span className="front-ec-icon">
             <Icon name="trophy" className="" />
           </span>
@@ -40,6 +42,10 @@ export function HomeEarn({ signedIn, payoutMin }: { signedIn: boolean; payoutMin
               <span className="front-ec-tag">{e.bounty.tag}</span>
             </span>
             <small>{e.bounty.body}</small>
+            <Link href="/bounties" className="front-ec-go">
+              {e.bounty.go}
+              <Icon name="arrow" className="" />
+            </Link>
           </span>
         </div>
         <div className="front-ec">

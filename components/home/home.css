@@ -32,10 +32,11 @@ html:has(.front-hero) {
   top: calc(-1 * var(--site-top));
 }
 /*
- * In the middle of the screen while the box is empty -- worked out from the
- * top rather than by centring, so the box does not move up under someone
- * typing as the matches open below it, or as the earning row goes. 650px is
- * about the counts, the line, the box, the examples and the earning row.
+ * In the middle of the screen while the box is empty, where the mock-up's
+ * centring puts it -- but worked out from the top, so the box does not move
+ * up under someone typing as the matches open below it, or as the earning
+ * row goes. 722px is the mock-up's: the counts, the line, the box, the
+ * examples and the earning row (633px) and the space it keeps around them.
  */
 .front-mid {
   position: relative;
@@ -48,7 +49,7 @@ html:has(.front-hero) {
   box-sizing: border-box;
   width: min(752px, 100%);
   margin-inline: auto;
-  padding: max(18px, calc((100svh - var(--site-top) - 650px) / 2)) max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px));
+  padding: max(18px, calc((100svh - var(--site-top) - 722px) / 2)) max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px));
 }
 
 .front-counts {
@@ -62,6 +63,8 @@ html:has(.front-hero) {
   display: grid;
   gap: 2px;
   min-width: 0;
+  /* The mock-up's cards come out 94px tall: its rows share the extra 8px. */
+  min-height: 94px;
   padding: 12px 16px 13px;
   border-radius: var(--radius-re-stat);
   background: var(--color-re-card);
@@ -99,9 +102,11 @@ html:has(.front-hero) {
 }
 .front-count-short { display: none; }
 
-.front-lede {
+.front-mid .front-lede {
   margin-top: 4px;
+  line-height: 1.6;
   text-align: center;
+  text-wrap: balance;
 }
 .front-lede em {
   padding: 0 2px;
@@ -140,7 +145,7 @@ html:has(.front-hero) {
   min-width: 0;
   min-height: 54px;
   max-height: 200px;
-  padding: 0;
+  padding: 2px;
   border: 0;
   background: transparent;
   font-size: 18px;
@@ -169,6 +174,7 @@ html:has(.front-hero) {
 }
 .front-box-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -293,7 +299,23 @@ html:has(.front-hero) {
   gap: 8px;
 }
 .front-chips .ui-chip {
+  padding: 6px 13px;
+  box-shadow: 0 3px 10px rgb(32 34 58 / 0.07);
   font-weight: 700;
+}
+/* A match's tag: 官方, 你的, or how helpful its answers were. */
+.front-tag {
+  padding: 1px 9px;
+  border-radius: var(--radius-re-pill);
+  background: var(--color-re-bg);
+  color: var(--color-re-muted);
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.front-tag.is-ok {
+  background: var(--color-re-ok-bg);
+  color: var(--color-re-ok-text);
 }
 
 /* ---- Two ways to earn (earn.tsx) --------------------------------------- */
@@ -331,10 +353,10 @@ html:has(.front-hero) {
   border: 2px solid transparent;
   border-radius: 20px;
   background: var(--color-re-card);
-  box-shadow: var(--shadow-re-md);
+  box-shadow: 0 8px 24px rgb(32 34 58 / 0.08);
   transition: transform 0.18s, border-color 0.18s;
 }
-/* The card is pressed through its link (`.front-ec-go`): only that card moves. The bounty card has none. */
+/* A card is pressed through its link (`.front-ec-go`): only that card moves. */
 .front-ec:has(.front-ec-go:hover) {
   border-color: var(--color-re-coral-ring);
   transform: translateY(-2px);
@@ -384,10 +406,10 @@ html:has(.front-hero) {
   font-size: 11.5px;
   font-weight: 800;
 }
-/* Not open yet: a plain grey tag, and nothing that looks pressable. */
-.front-ec.is-soon .front-ec-tag {
-  background: var(--color-re-bg);
-  color: var(--color-re-muted);
+/* The bounty card's tag is coral, as the mock-up's 「4 个进行中」 is; it says 即将上线 until there are bounties. */
+.front-ec.is-bounty .front-ec-tag {
+  background: var(--color-re-coral-50);
+  color: var(--color-re-coral-700);
 }
 .front-ec small {
   color: var(--color-re-muted);
@@ -471,14 +493,15 @@ html:has(.front-hero) {
 @media (max-width: 760px) {
   .front-mid { padding-top: 20px; }
   .front-counts { gap: 8px; }
-  .front-count { padding-inline: 12px; }
-  .front-count .ui-num { font-size: 28px; }
+  .front-count { min-height: 73px; padding: 9px 10px 10px; border-radius: 16px; }
+  .front-count .ui-num { font-size: 24px; }
+  .front-count-label { font-size: 11.5px; }
   .front-count-long { display: none; }
   .front-count-short { display: inline; }
   .front-box-bar { padding-left: 14px; }
   .front-acts, .front-earn-cards { grid-template-columns: minmax(0, 1fr); }
   .front-ec { padding: 12px 14px; }
-  :lang(en) .front-lede { font-size: 17px; }
+  .front-mid .front-lede { font-size: 17px; }
 }
 @media (pointer: coarse) {
   .front-foot > * { min-height: 44px; }

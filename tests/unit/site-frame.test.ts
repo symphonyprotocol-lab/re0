@@ -38,15 +38,16 @@ afterEach(() => {
 });
 
 describe('signed in', () => {
-  it('leads to every place the sidebar did, the post window, the balance and signing out', () => {
+  it('leads to every place the sidebar did, 悬赏’s coming-soon page, the balance and signing out', () => {
     const html = signedIn('zh');
     expect(links(html)).toEqual(
-      expect.arrayContaining(['/zh', '/zh/explore', '/rees', '/notifications', '/me/posts?tab=all', '/saved', '/activities', '/settings?tab=account', '/settings?tab=balance', '/settings?compose=public', '/zh/about', '/zh/pricing', '/zh/legal/privacy', '/zh/legal/terms']),
+      expect.arrayContaining(['/zh', '/zh/explore', '/zh/bounties', '/rees', '/notifications', '/me/posts?tab=all', '/saved', '/activities', '/settings?tab=account', '/settings?tab=balance', '/zh/about', '/zh/pricing', '/zh/legal/privacy', '/zh/legal/terms']),
     );
     expect(html).toMatch(/<form (?=[^>]*action="\/api\/auth\/logout")(?=[^>]*method="post")/);
     expect(html).not.toContain('/videos');
+    /* The mock-up's header has no "+": posting starts from the box or Explore's 帖子. */
+    expect(html).not.toContain('compose=public');
     /* Nothing that is not built yet. */
-    expect(html).not.toContain('/bounties');
     expect(html).not.toContain('待你确认');
   });
 
@@ -64,10 +65,10 @@ describe('signed in', () => {
 });
 
 describe('a visitor', () => {
-  it('leads to Rees, 价格, 关于 and signing in, which comes back to this page', () => {
+  it('leads to Rees, 悬赏, 价格, 关于 and signing in, which comes back to this page', () => {
     pathname = '/en/r/some-ree';
     const html = render('en', createElement(VisitorShell, { children: null }));
-    expect(links(html)).toEqual(expect.arrayContaining(['/en', '/en/explore', '/en/pricing', '/en/about', '/en/legal/privacy', '/en/legal/terms', '/login?returnTo=%2Fen%2Fr%2Fsome-ree']));
+    expect(links(html)).toEqual(expect.arrayContaining(['/en', '/en/explore', '/en/bounties', '/en/pricing', '/en/about', '/en/legal/privacy', '/en/legal/terms', '/login?returnTo=%2Fen%2Fr%2Fsome-ree']));
     expect(html).not.toContain('/api/auth/logout');
     expect(html).not.toContain('href="/rees"');
   });

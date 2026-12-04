@@ -18,6 +18,7 @@ const NEW = [
   'components/ask/ask-box.css',
   'components/home/home.css',
   'components/home/wall.css',
+  'components/bounties/bounties.css',
   'components/account/account.css',
   'components/explore/explore.css',
   'components/content/answer.css',

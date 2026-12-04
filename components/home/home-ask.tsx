@@ -240,14 +240,14 @@ function Box({ samples, owner, paused, idle, params }: HomeAskProps & { params: 
                         <ReeMarkAvatar ree={ree} />
                         <span>
                           <b title={ree.name}>{ree.name}</b>
-                          <small>{fill(h.by, { name: ree.ownerName, n: n(ree.answers) })}</small>
+                          <small>{fill(ree.mine ? h.byMine : ree.official ? h.by : h.byShared, { name: ree.ownerName, n: n(ree.answers) })}</small>
                         </span>
                         {ree.mine ? (
-                          <span className="ui-badge">{h.mine}</span>
+                          <span className="front-tag">{h.mine}</span>
                         ) : ree.official ? (
-                          <span className="ui-badge is-ok">{h.official}</span>
+                          <span className="front-tag is-ok">{h.official}</span>
                         ) : (
-                          ree.positiveRate !== null && <span className="ui-badge">{fill(h.helpful, { n: ree.positiveRate })}</span>
+                          ree.positiveRate !== null && <span className="front-tag">{fill(h.helpful, { n: ree.positiveRate })}</span>
                         )}
                       </Link>
                     </li>
@@ -268,7 +268,7 @@ function Box({ samples, owner, paused, idle, params }: HomeAskProps & { params: 
                 <>
                   <Link rel="nofollow" href={HOME_LOGIN} className="front-act is-first">
                     <b>
-                      <Icon name="user" className="" />
+                      <Icon name="door" className="" />
                       {h.acts.login[0]}
                     </b>
                     <small>{h.acts.login[1]}</small>

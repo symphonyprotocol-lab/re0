@@ -8,7 +8,6 @@ import { fill, formatNumber } from '@/i18n/format';
 import { HTML_LANG, LOCALE_NAMES } from '@/i18n/locale';
 import { stripLocale } from '@/i18n/paths';
 import { AskDialog } from '@/components/ask/ask-dialog';
-import { ComposeLink } from '@/components/ask/compose-link';
 import { forgetAskDrafts } from '@/components/ask/drafts';
 import { RouteMotion } from '@/components/shell/workspace-main';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
@@ -69,9 +68,10 @@ export function SiteFrame({ user, children }: { user: ShellUser | null; children
 }
 
 /** Which of the header's places the current page belongs to (`/en/explore` is Explore too). */
-export function currentPlace(path: string): 'rees' | 'mine' | 'pricing' | 'about' | null {
+export function currentPlace(path: string): 'rees' | 'bounty' | 'mine' | 'pricing' | 'about' | null {
   const pathname = stripLocale(path);
   if (pathname === '/explore' || pathname.startsWith('/r/')) return 'rees';
+  if (pathname === '/bounties' || pathname.startsWith('/bounties/')) return 'bounty';
   if (pathname.startsWith('/rees') || pathname.startsWith('/workspace')) return 'mine';
   if (pathname === '/pricing') return 'pricing';
   return pathname === '/about' ? 'about' : null;
@@ -94,10 +94,12 @@ function SiteHeader({ user }: { user: ShellUser | null }) {
   const places: [string, string, boolean][] = user
     ? [
         ['/explore', nav.rees, place === 'rees'],
+        ['/bounties', nav.bounty, place === 'bounty'],
         ['/rees', nav.mine, place === 'mine'],
       ]
     : [
         ['/explore', nav.rees, place === 'rees'],
+        ['/bounties', nav.bounty, place === 'bounty'],
         ['/pricing', nav.pricing, place === 'pricing'],
         ['/about', nav.about, place === 'about'],
       ];
@@ -114,10 +116,6 @@ function SiteHeader({ user }: { user: ShellUser | null }) {
       <SiteLanguage signedIn={Boolean(user)} />
       {user ? (
         <>
-          {/* Asks from any page: the post window over it (`?compose=public`). */}
-          <ComposeLink className="ui-icon-btn" label={nav.ask}>
-            <Icon name="plus" className="" />
-          </ComposeLink>
           <NoticesLink unread={user.unreadNotices} />
           <AccountMenu user={user} />
         </>
@@ -226,6 +224,9 @@ function AccountMenu({ user }: { user: ShellUser }) {
       <MenuLink href="/explore" icon="compass" className="site-phone-only" current={path === '/explore'}>
         <span>{nav.rees}</span>
       </MenuLink>
+      <MenuLink href="/bounties" icon="trophy" className="site-phone-only" current={path === '/bounties'}>
+        <span>{nav.bounty}</span>
+      </MenuLink>
       <MenuLink href="/rees" icon="ree" current={path === '/rees'}>
         <span>{nav.mine}</span>
         <span className="ui-badge">{formatNumber(user.reeCount, locale)}</span>
@@ -306,6 +307,9 @@ function VisitorMenu() {
       <SignInLink label={nav.login} role="menuitem" className="ui-menu-item site-menu-login" icon={<Icon name="user" className="" />} />
       <MenuLink href="/explore" icon="compass" current={place === 'rees'}>
         <span>{nav.rees}</span>
+      </MenuLink>
+      <MenuLink href="/bounties" icon="trophy" current={place === 'bounty'}>
+        <span>{nav.bounty}</span>
       </MenuLink>
       <MenuLink href="/pricing" icon="wallet" current={place === 'pricing'}>
         <span>{nav.pricing}</span>

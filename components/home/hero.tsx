@@ -109,7 +109,7 @@ export function HomeHero({ counts, wall, samples, owner, payoutMin }: { counts: 
       <div className="front-foot">
         {/* Nothing moves under reduced motion, so there is nothing to pause (home.css). */}
         <button type="button" className="front-pause" onClick={() => setPaused((value) => !value)}>
-          <Icon name={paused ? 'play' : 'pause'} className="" />
+          <Icon name={paused ? 'play' : 'stop'} className="" />
           {paused ? h.resume : h.pause}
         </button>
         <Link href="/legal/privacy">{t.ui.footer.privacy}</Link>

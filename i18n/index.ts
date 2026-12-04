@@ -40,6 +40,7 @@ import * as posts from './pages/posts';
 import * as ui from './pages/ui';
 import * as home from './pages/home';
 import * as account from './pages/account';
+import * as bounties from './pages/bounties';
 import * as content from './pages/content';
 import * as explore from './pages/explore';
 import type { Locale } from './locale';
@@ -64,6 +65,7 @@ const siteTraffic = { traffic };
 /* The new design's texts sit in their own spread too: one page a line, in alphabetical order, so pages added at the same time merge easily. */
 const redesign = {
   account,
+  bounties,
   content,
   explore,
   home,

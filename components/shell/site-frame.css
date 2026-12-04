@@ -114,7 +114,7 @@ body:has(.site-frame .ui-page) {
   gap: 10px;
 }
 .site-place {
-  padding: 8px 9px;
+  padding: 6px 9px;
   border-radius: 12px;
   color: var(--color-re-muted);
   font-weight: 700;
@@ -185,6 +185,13 @@ body:has(.site-frame .ui-page) {
 .site-top .site-phone-only,
 .site-menu-login {
   display: none;
+}
+/* 登录 and 免费注册, at the mock-up's size (v47): 14px, 7px 16px. */
+.site-top > .ui-btn.is-sm {
+  padding: 7px 16px;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.6;
 }
 
 /* The balance, first in the avatar's menu. */
@@ -272,14 +279,11 @@ body:has(.site-frame .ui-page) {
     width: 100%;
   }
   .site-top {
-    gap: 8px;
+    gap: 6px;
     padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
   }
   .site-places {
     display: none;
-  }
-  .site-top .ui-menu.site-phone-only {
-    display: inline-flex;
   }
   .site-top .ui-menu-item.site-phone-only {
     display: flex;
@@ -297,8 +301,15 @@ body:has(.site-frame .ui-page) {
     padding-block: 10px;
   }
 }
-/* 登录 and 免费注册 open the same page: the narrowest headers keep one, and 登录 is in the menu. */
-@media (max-width: 480px) {
+/*
+ * A visitor's phone has 登录 and 免费注册 and no menu, as the mock-up does.
+ * Only a header too narrow for both keeps one, with 登录 and the places
+ * (Rees, 悬赏, 价格, 关于) in a menu.
+ */
+@media (max-width: 359px) {
+  .site-top .ui-menu.site-phone-only {
+    display: inline-flex;
+  }
   .site-top .site-login {
     display: none;
   }

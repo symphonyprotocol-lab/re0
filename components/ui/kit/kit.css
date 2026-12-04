@@ -445,6 +445,11 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
   /* 16px stops iOS from zooming into a focused field. */
   .ui-input, .ui-select select { font-size: 16px; }
 }
+/* Small phones: a dialog is a sheet docked to the bottom, under the header's height. */
+@media (max-width: 680px) {
+  .ui-dialog,
+  .ui-dialog.is-sm { width: 100%; max-height: calc(100dvh - var(--site-top, 62px) - 24px); margin: auto 0 0; border-radius: 24px 24px 0 0; }
+}
 /* A finger needs 44px. */
 @media (pointer: coarse) {
   .ui-btn, .ui-btn.is-sm, .ui-input, .ui-select, .ui-select select, .ui-tab, .ui-chip, .ui-menu-item, .ui-check, .ui-switch, .ui-seg button { min-height: 44px; }
