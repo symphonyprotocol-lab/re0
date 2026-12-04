@@ -54,10 +54,9 @@
 }
 .pub-hero > p {
   max-width: 60ch;
-}
-.pub-hero .pub-lede {
   color: var(--color-re-muted);
   font-size: 16px;
+  font-weight: 600;
 }
 .pub-hero.is-last {
   padding: 24px 0;
@@ -111,6 +110,12 @@
   font-size: 17px;
   font-weight: 900;
 }
+.pub-section > h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
 .pub-head .pub-eyebrow {
   flex-basis: 100%;
 }
@@ -125,22 +130,27 @@
 .pub-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  align-items: start;
+  gap: 12px;
 }
 .pub-points {
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 .pub-points li {
   display: flex;
+  align-items: flex-start;
   gap: 8px;
   min-width: 0;
+  color: #33364f;
+  font-size: 14px;
+  line-height: 1.55;
 }
 .pub-points svg {
   flex: none;
   width: 15px;
   height: 15px;
-  margin-top: 4px;
+  margin-top: 3px;
   color: var(--color-re-coral-500);
 }
 .pub-tiles {
@@ -193,6 +203,7 @@
   gap: 6px;
 }
 .pub-faq details {
+  padding: 10px 14px;
   border-radius: 16px;
   background: var(--color-re-bg);
   scroll-margin-top: 16px;
@@ -202,8 +213,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  min-height: 44px;
-  padding: 8px 14px;
   border-radius: 16px;
   font-size: 14.5px;
   font-weight: 900;
@@ -224,26 +233,10 @@
   transform: rotate(180deg);
 }
 .pub-faq p {
-  padding: 0 14px 12px;
+  margin-top: 6px;
+  color: #3d4058;
   font-size: 13.5px;
   line-height: 1.7;
-}
-
-/* ---- Small print ------------------------------------------------------ */
-
-.pub-print {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 16px;
-  padding-top: 8px;
-  color: var(--color-re-muted);
-  font-size: 12px;
-  font-weight: 700;
-  text-align: center;
-}
-.pub-print a:hover {
-  color: var(--color-re-ink);
 }
 
 @media (max-width: 880px) {
@@ -256,12 +249,12 @@
   .pub-hero h1 {
     font-size: 30px;
   }
+  .pub-section {
+    padding: 14px;
+    border-radius: 22px;
+  }
 }
 @media (pointer: coarse) {
-  .pub-print {
-    align-items: center;
-  }
-  .pub-print a,
   .pub-head > .ui-link {
     display: inline-flex;
     align-items: center;

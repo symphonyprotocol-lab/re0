@@ -3,7 +3,7 @@ import { pricingFaqValues } from '@/components/site/product-price';
 import type { Metadata } from 'next';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import type { ReactNode } from 'react';
-import { EARNED_MATURITY_DAYS, QUERY_BASE_FEE, QUERY_FEE } from '@/lib/constants';
+import { CREDIT_USD, EARNED_MATURITY_DAYS, QUERY_BASE_FEE, QUERY_FEE } from '@/lib/constants';
 import { welcomeCredits } from '@/lib/services/signup-reward';
 import { publicCopyValues } from '@/lib/services/public-copy';
 import { currentUser } from '@/lib/http/session';
@@ -15,7 +15,6 @@ import { Icon, type IconName } from '@/components/ui/icons';
 import { Badge, buttonClass } from '@/components/ui/kit/parts';
 import { Estimator } from '@/components/site/estimator';
 import { Faq } from '@/components/site/faq';
-import { joined } from '@/components/site/joined';
 import { JsonLd } from '@/components/site/json-ld';
 import { Price, Promotion } from '@/components/site/price';
 import { PublicPage } from '@/components/site/public-page';
@@ -23,13 +22,12 @@ import { publicPage } from '@/lib/seo';
 import { pricingJsonLd } from '@/lib/jsonld';
 import '@/components/site/pricing.css';
 
-const FAQ = ['q3', 'q4', 'q7', 'q9', 'q5'] as const;
-const EARN_ICONS: IconName[] = ['chat', 'wallet', 'clock'];
-const PAYOUT_ICONS: IconName[] = ['shield', 'wallet', 'chart', 'users'];
+const EARN_ICONS: IconName[] = ['coins', 'wallet', 'clock'];
+const PAYOUT_ICONS: IconName[] = ['shield', 'wallet', 'coins', 'users'];
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t, locale } = await serverMessages();
-  return publicPage({ path: '/pricing', title: t.site.pricing.title, description: t.site.pricing.lede, locale });
+  return publicPage({ path: '/pricing', title: t.site.pricing.title, description: t.publicPages.pricing.lede, locale });
 }
 
 /**
@@ -37,7 +35,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * creators earn and how payouts work; the estimator; the questions. Every
  * number is the console's current setting or the constant the code charges.
  * A signed-in user without an active Plan sees the Pack button disabled
- * with the reason (2.3).
+ * with the reason. Bounties are not open yet: their lines say so and lead
+ * to `/bounties`.
  */
 export default async function PricingPage() {
   const [user, { t, locale }, prices, welcome] = await Promise.all([
@@ -45,51 +44,49 @@ export default async function PricingPage() {
   ]);
   const publicValues = await publicCopyValues(t, locale);
   const p = t.site.pricing;
-  const more = t.publicPages.pricing;
+  const c = t.publicPages.pricing;
   const n = (value: number) => formatNumber(value, locale);
   const planActive = user ? await hasActivePlan(db(), user.id) : false;
   const packLocked = Boolean(user) && !planActive;
-  /* Public posts (v6): publishing, each answer and the round-table summary, after asking a Ree; then the AI's general answer when no Ree can answer. */
-  const costs = (['ask', 'postPublish', 'postAnswer', 'postSummary', 'aiAnswer', 'process', 'audio'] as const).map((key) => p.costs[key]);
-  const faqValues = { ...pricingFaqValues(prices, locale, t.site.prices), ...publicValues };
-  const earnValues = { baseFee: n(QUERY_BASE_FEE), feeMin: n(QUERY_FEE.min), feeMax: n(QUERY_FEE.max), days: n(EARNED_MATURITY_DAYS) };
+  const values = { ...publicValues, ...pricingFaqValues(prices, locale, t.site.prices), baseFee: n(QUERY_BASE_FEE), feeMin: n(QUERY_FEE.min), feeMax: n(QUERY_FEE.max), days: n(EARNED_MATURITY_DAYS) };
+  const soon = (
+    <Link href="/bounties" className="ui-link price-soon">
+      {c.soon}
+      <Icon name="arrow" className="" />
+    </Link>
+  );
   return (
     <PublicPage>
-      <JsonLd data={pricingJsonLd(prices, locale, p.lede)} />
+      <JsonLd data={pricingJsonLd(prices, locale, c.lede)} />
       <header className="pub-hero">
-        <p className="pub-eyebrow">SMALL PRICE. A WORLD OF KNOWLEDGE.</p>
+        <p className="pub-eyebrow">{c.eyebrow}</p>
         <h1>
-          <span>{p.headline}</span> <span>{p.headlineEm}</span>
+          <span>{c.headline[0]}</span> <span>{c.headline[1]}</span>
         </h1>
-        <p className="pub-lede">{p.lede}</p>
-        <span className="pub-pill">1 credit = $0.0001</span>
+        <p className="pub-lede">{c.lede}</p>
+        <span className="pub-pill">1 credit = ${CREDIT_USD}</span>
       </header>
 
       <div className="price-tiers">
         <Tier
-          eyebrow={p.free.eyebrow}
-          title={p.free.title}
+          name={c.free.name}
           price={<span>$0</span>}
-          grant={n(welcome.credits)}
-          note={p.free.note}
-          perks={[p.free.perk1, p.free.perk2, p.free.perk3]}
+          credits={fill(c.free.credits, { credits: n(welcome.credits) })}
+          perks={c.free.perks}
           action={
             <Link href={user ? '/rees' : '/login'} className={buttonClass('secondary')}>
-              {p.free.cta}
+              {c.free.cta}
             </Link>
           }
         />
         <Tier
-          ribbon={p.plan.ribbon}
-          eyebrow={p.plan.eyebrow}
-          title="Plan"
+          ribbon={c.plan.ribbon}
+          name="Plan"
           price={<Price price={prices.plan} locale={locale} />}
+          per={c.plan.per}
+          credits={fill(c.plan.credits, { credits: n(prices.plan.credits) })}
           promotion={<Promotion price={prices.plan} kind="plan" locale={locale} labels={t.site.prices} />}
-          per={p.plan.per}
-          grant={n(prices.plan.credits)}
-          grantPer={p.plan.cycle}
-          note={p.plan.note}
-          perks={[p.plan.perk1, p.plan.perk2, p.plan.perk3]}
+          perks={c.plan.perks}
           action={
             planActive ? (
               <Link href="/settings?tab=balance" className={buttonClass('primary')}>
@@ -97,21 +94,18 @@ export default async function PricingPage() {
               </Link>
             ) : (
               <Link href="/checkout?kind=plan" className={buttonClass('primary')}>
-                {p.plan.cta}
-                <Icon name="arrow" className="" />
+                {c.plan.cta}
               </Link>
             )
           }
         />
         <Tier
-          eyebrow={p.pack.eyebrow}
-          title="Pack"
+          name="Pack"
           price={<Price price={prices.pack} locale={locale} />}
+          per={c.pack.per}
+          credits={fill(c.pack.credits, { credits: n(prices.pack.credits) })}
           promotion={<Promotion price={prices.pack} kind="pack" locale={locale} labels={t.site.prices} />}
-          per={p.pack.per}
-          grant={n(prices.pack.credits)}
-          note={p.pack.note}
-          perks={[p.pack.perk1, p.pack.perk2, p.pack.perk3]}
+          perks={c.pack.perks}
           action={
             packLocked ? (
               <>
@@ -119,58 +113,68 @@ export default async function PricingPage() {
                   <Icon name="lock" className="" />
                   {p.pack.locked}
                 </button>
-                <span id="pack-locked" className="ui-small">
+                <small id="pack-locked" className="ui-small">
                   {p.pack.lockedReason}
-                </span>
+                </small>
               </>
             ) : (
               <Link href="/checkout?kind=pack" className={buttonClass('secondary')}>
-                {p.pack.cta}
+                {c.pack.cta}
               </Link>
             )
           }
         />
       </div>
-      <p className="price-redeem">
+      <p className="price-fine">
+        {c.fine}{' '}
         <Link href="/settings?tab=balance#redeem" className="ui-link">
-          {t.billing.redeem.link}
+          {c.redeem}
         </Link>
       </p>
 
       <section className="pub-section">
-        <div className="pub-head">
-          <p className="pub-eyebrow">{p.costs.eyebrow}</p>
-          <h2>{p.costs.title}</h2>
-          <Badge tone="ok">{p.costs.tag}</Badge>
-        </div>
-        <table className="price-costs">
-          <thead>
-            <tr>
-              <th scope="col">{p.costs.activity}</th>
-              <th scope="col">{p.costs.cost}</th>
-              <th scope="col">{p.costs.details}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {costs.map((row) => (
-              <tr key={row.activity}>
-                <th scope="row">{row.activity}</th>
-                <td className="price-cost">{fill(row.cost, publicValues)}</td>
-                <td>{fill(row.details, publicValues)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <h2>
+          {c.costsTitle} <Badge tone="ok">{c.costsTag}</Badge>
+        </h2>
+        <dl className="price-costs">
+          {c.costs.map(({ activity, cost }) => (
+            <div key={activity}>
+              <dt>{activity}</dt>
+              <dd>{fill(cost, values)}</dd>
+            </div>
+          ))}
+          <div>
+            <dt>{c.bountyCost.activity}</dt>
+            <dd>
+              {c.bountyCost.cost} {soon}
+            </dd>
+          </div>
+        </dl>
       </section>
 
       <div className="pub-pair">
         <section className="pub-section">
-          <h2>{more.earnTitle}</h2>
-          <Points icons={EARN_ICONS} items={Object.values(more.earn).map((line) => fill(line, earnValues))} />
+          <h2>{c.earnTitle}</h2>
+          <ul className="pub-points">
+            {c.earn.map((line, index) => (
+              <Point key={line} icon={EARN_ICONS[index]!}>
+                {fill(line, values)}
+              </Point>
+            ))}
+            <Point icon="trophy">
+              {c.bountyEarn} {soon}
+            </Point>
+          </ul>
         </section>
         <section className="pub-section">
-          <h2>{more.payoutTitle}</h2>
-          <Points icons={PAYOUT_ICONS} items={Object.values(more.payout).map((line) => fill(line, publicValues))} />
+          <h2>{c.payoutTitle}</h2>
+          <ul className="pub-points">
+            {c.payout.map((line, index) => (
+              <Point key={line} icon={PAYOUT_ICONS[index]!}>
+                {fill(line, values)}
+              </Point>
+            ))}
+          </ul>
           {/* Said only while identity submissions are closed: nobody new can finish the first step until then. */}
           {publicValues.identityFaq && <p className="pub-text">{publicValues.identityFaq.trim()}</p>}
         </section>
@@ -179,63 +183,45 @@ export default async function PricingPage() {
       <Estimator planCredits={prices.plan.credits} />
 
       <section className="pub-section">
-        <div className="pub-head">
-          <p className="pub-eyebrow">NO SMALL PRINT, JUST CLARITY</p>
-          <h2>
-            {joined(locale, p.faqTitle1, p.faqTitle2)}
-          </h2>
-        </div>
-        <Faq items={FAQ.map((key) => ({ id: `faq-${key}`, q: t.site.faq[key].q, a: fill(t.site.faq[key].a, faqValues) }))} />
+        <p className="pub-eyebrow">{c.faqEyebrow}</p>
+        <h2>{c.faqTitle}</h2>
+        <Faq items={c.faq.map(({ q, a }, index) => ({ id: `faq-${index + 1}`, q, a: fill(a, values).trim() }))} firstOpen />
       </section>
     </PublicPage>
   );
 }
 
-function Points({ icons, items }: { icons: readonly IconName[]; items: string[] }) {
+function Point({ icon, children }: { icon: IconName; children: ReactNode }) {
   return (
-    <ul className="pub-points">
-      {items.map((item, index) => (
-        <li key={item}>
-          <Icon name={icons[index] ?? 'check'} className="" />
-          <span>{item}</span>
-        </li>
-      ))}
-    </ul>
+    <li>
+      <Icon name={icon} className="" />
+      <span>{children}</span>
+    </li>
   );
 }
 
-function Tier({ ribbon, eyebrow, title, price, promotion, per, grant, grantPer, note, perks, action }: {
+function Tier({ ribbon, name, price, per, credits, promotion, perks, action }: {
   ribbon?: string;
-  eyebrow: string;
-  title: string;
+  name: string;
   price: ReactNode;
-  promotion?: ReactNode;
   per?: string;
-  grant: string;
-  grantPer?: string;
-  note: string;
-  perks: string[];
+  credits: string;
+  promotion?: ReactNode;
+  perks: readonly string[];
   action: ReactNode;
 }) {
-  /* Each card's rows line up with its neighbours' (subgrid, pricing.css), so every card has all six; the ribbon is outside them. */
   return (
     <article className={`price-tier${ribbon ? ' is-hot' : ''}`}>
       {ribbon && <span className="price-ribbon">{ribbon}</span>}
-      <div>
-        <p className="ui-micro">{eyebrow}</p>
-        <h2>{title}</h2>
-      </div>
-      <div>
-        <p className="price-amount">
-          {price}
-          {per && <small>/ {per}</small>}
-        </p>
+      <h2>{name}</h2>
+      <p className="price-amount">
+        {price}
+        {per && <small>{per}</small>}
+      </p>
+      <div className="price-grant">
+        <p>{credits}</p>
         {promotion}
       </div>
-      <p className="price-grant">
-        {grant} credits{grantPer ? ` / ${grantPer}` : ''}
-      </p>
-      <p className="pub-text">{note}</p>
       <ul>
         {perks.map((perk) => (
           <li key={perk}>

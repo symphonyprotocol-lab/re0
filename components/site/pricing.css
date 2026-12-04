@@ -1,57 +1,51 @@
 /* 价格 (app/(product)/(site)/pricing) and what 关于 and checkout show of it, inside a `.ui` root. */
 
-/* Three cards whose rows line up, so prices and buttons sit on the same lines whatever the words. */
+/* The three plans, each sized to its own words, as the mock-up's `.tiers`. */
 .price-tiers {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(5, auto) 1fr;
-  gap: 12px 14px;
-  padding-top: 10px;
+  align-items: stretch;
+  gap: 14px;
 }
 .price-tier {
   position: relative;
   display: grid;
-  grid-row: span 6;
-  grid-template-rows: subgrid;
   align-content: start;
+  gap: 10px;
   min-width: 0;
   padding: 20px;
-  border: 2px solid transparent;
   border-radius: 26px;
   background: var(--color-re-card);
   box-shadow: var(--shadow-re-md);
 }
 .price-tier.is-hot {
-  border-color: var(--color-re-coral-600);
+  border: 2px solid var(--color-re-coral-600);
   box-shadow: var(--shadow-re-lg);
 }
 .price-ribbon {
-  position: absolute;
-  top: -11px;
-  left: 18px;
-  max-width: calc(100% - 36px);
+  justify-self: start;
   padding: 2px 10px;
   border-radius: var(--radius-re-pill);
   background: var(--color-re-coral-600);
   color: #fff;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 900;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
 }
 .price-tier h2 {
   font-size: 18px;
   font-weight: 900;
+  line-height: 1.6;
 }
 .price-amount {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 6px;
+  gap: 6px;
 }
 .price-amount > span {
   font-size: 36px;
   font-weight: 900;
-  line-height: 1.2;
   letter-spacing: -1px;
 }
 .price-amount small {
@@ -60,92 +54,104 @@
   font-weight: 800;
 }
 .pub-old-price {
+  margin-right: 6px;
   color: var(--color-re-muted);
   font-size: 15px;
   font-weight: 800;
 }
 .pub-promotion {
-  color: var(--color-re-info-text);
-  font-size: 12.5px;
+  font-size: 14px;
 }
 .price-grant {
+  font-size: 14px;
   font-weight: 800;
 }
 .price-tier ul {
   display: grid;
-  align-content: start;
   gap: 6px;
+  color: #3d4058;
   font-size: 13.5px;
 }
 .price-tier li {
   display: flex;
+  align-items: flex-start;
   gap: 6px;
 }
 .price-tier li svg {
   flex: none;
   width: 14px;
   height: 14px;
-  margin-top: 4px;
-  color: var(--color-re-ok-text);
+  margin-top: 3px;
+  color: var(--color-re-ok);
 }
 .price-action {
   display: grid;
-  align-content: end;
   gap: 8px;
-  padding-top: 4px;
+  margin-top: 4px;
 }
 .price-action .ui-btn {
-  max-width: 100%;
-  white-space: normal;
+  justify-content: center;
 }
-.price-redeem {
+.price-fine {
+  color: var(--color-re-muted);
+  text-align: center;
+}
+.price-fine .ui-link {
+  display: inline-flex;
+}
+
+/* ---- What credits are spent on: the mock-up's `.ctbl` ----------------- */
+
+.pub-section > h2 .ui-badge {
+  align-self: center;
+}
+.price-costs {
   display: grid;
-  justify-items: center;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--color-re-bg);
+}
+.price-costs > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 12px;
+  padding: 9px 14px;
+  border-top: 1px solid var(--color-re-line);
+  background: var(--color-re-card);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.price-costs > div:first-child {
+  border-top: 0;
+}
+.price-costs dd {
+  color: #3d4058;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.price-soon {
+  display: inline-flex;
   font-size: 13px;
 }
-
-/* ---- What credits are spent on ---------------------------------------- */
-
-.price-costs {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13.5px;
-  text-align: left;
-}
-.price-costs th,
-.price-costs td {
-  padding: 10px 12px;
-  border-top: 1px solid var(--color-re-line);
-  overflow-wrap: anywhere;
-  vertical-align: top;
-}
-.price-costs thead th {
-  border-top: 0;
-  color: var(--color-re-muted);
-  font-size: 12px;
-  font-weight: 800;
-}
-.price-costs tbody th {
-  width: 26%;
-  font-weight: 800;
-}
-.price-costs td {
-  color: var(--color-re-muted);
-}
-.price-costs .price-cost {
-  width: 24%;
-  color: var(--color-re-ink);
-  font-weight: 800;
+.price-soon svg {
+  width: 14px;
+  height: 14px;
 }
 
 /* ---- The estimator ---------------------------------------------------- */
 
 .price-label {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
   font-size: 13.5px;
   font-weight: 900;
+}
+.price-label output {
+  color: var(--color-re-muted);
+  font-size: 12px;
+  font-weight: 700;
 }
 .price-range {
   width: 100%;
@@ -161,56 +167,23 @@
 }
 .price-estimate strong {
   color: var(--color-re-coral-500);
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 900;
 }
 
 @media (max-width: 880px) {
   .price-tiers {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: none;
-    gap: 18px;
-  }
-  .price-tier {
-    grid-row: auto;
-    grid-template-rows: none;
-    gap: 10px;
   }
 }
-/* A phone reads each row as a small card: the price under its name, then the details. */
 @media (max-width: 680px) {
-  .price-costs,
-  .price-costs tbody,
-  .price-costs tr,
-  .price-costs tbody th,
-  .price-costs td {
-    display: block;
-  }
-  .price-costs thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .price-costs tr {
-    padding-block: 10px;
-    border-top: 1px solid var(--color-re-line);
-  }
-  .price-costs tbody tr:first-child {
-    border-top: 0;
-  }
-  .price-costs tbody th,
-  .price-costs td,
-  .price-costs .price-cost {
-    width: auto;
-    padding: 1px 0;
-    border: 0;
+  .price-costs > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
   }
 }
 @media (pointer: coarse) {
-  .price-range,
-  .price-redeem .ui-link {
+  .price-range {
     min-height: 44px;
   }
 }

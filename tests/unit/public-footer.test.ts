@@ -1,7 +1,6 @@
 /**
- * The site's own pages end in one complete footer: the small print, word
- * for word, then the frame's, with the terms and the privacy policy once
- * each. The site-wide not-found page is at the app's root, outside the
+ * The site's own pages end in one footer, the frame's, with the terms and
+ * the privacy policy once each, and nothing of the page after it. The site-wide not-found page is at the app's root, outside the
  * layouts, so it brings the frame itself: signed in or not, whatever the
  * address, the console's included.
  */
@@ -53,7 +52,7 @@ const { default: CheckoutPage } = await import('@/app/(product)/(site)/checkout/
 const { default: TermsPage } = await import('@/app/(product)/(site)/legal/terms/page');
 const { default: PrivacyPage } = await import('@/app/(product)/(site)/legal/privacy/page');
 
-/** Every page with the small print, by its address. */
+/** Every one of the site's own pages, by its address. */
 const PAGES: [string, () => Promise<ReactNode>][] = [
   ['/pricing', PricingPage],
   ['/about', AboutPage],
@@ -62,23 +61,14 @@ const PAGES: [string, () => Promise<ReactNode>][] = [
   ['/legal/privacy', PrivacyPage],
 ];
 
-/* Written out, not read from the texts: what the old footer said. */
-const SMALL_PRINT = {
-  zh: ['© 2026 RE0. 知识，值得被认真对待。', '付款由 Paddle 作为经销商（merchant of record）处理', '管理后台'],
-  en: ['© 2026 RE0. Knowledge deserves care.', 'Payments are processed by Paddle, our merchant of record', 'Administration'],
-} as const;
-
 const render = (locale: Locale, children: ReactNode) => renderToStaticMarkup(createElement(I18nProvider, { locale, t: messages(locale), children }));
 
 function expectOneFooter(html: string, locale: Locale) {
   expect(html.match(/<footer\b/g)).toHaveLength(1);
-  expect(html.match(/class="pub-print"/g)).toHaveLength(1);
-  /* The small print and then the footer: nothing of the page after them. */
-  const end = html.slice(html.indexOf('class="pub-print"'));
-  const spoken = [...end.slice(0, end.indexOf('</div>')).matchAll(/<(?:span|a)\b[^>]*>([^<]+)/g)].map((match) => match[1]!.trim());
-  expect(spoken).toEqual(SMALL_PRINT[locale]);
+  const end = html.slice(html.indexOf('<footer'));
   for (const path of ['/legal/terms', '/legal/privacy']) expect(end.match(new RegExp(`href="(/${locale})?${path}"`, 'g')), path).toHaveLength(1);
-  expect(end.match(/href="(?:\/(?:zh|en))?\/admin\/login"/g)).toHaveLength(1);
+  /* The footer closes the page. */
+  expect(html.slice(html.indexOf('</footer>'))).not.toMatch(/<(?:h[1-6]|p|section)\b/);
 }
 
 for (const locale of ['zh', 'en'] as const) {
