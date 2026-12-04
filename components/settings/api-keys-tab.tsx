@@ -5,11 +5,15 @@ import { useState } from 'react';
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDate, formatDateTime, formatNumber } from '@/i18n/format';
-import { Row, Section } from '@/components/account/parts';
-import { Tabs } from '@/components/ui/kit/choices';
+import { Section } from '@/components/account/parts';
+import { Icon } from '@/components/ui/icons';
+import { Segmented } from '@/components/ui/kit/choices';
+import { CopyField } from '@/components/ui/kit/copy-field';
 import { ConfirmDialog, Dialog } from '@/components/ui/kit/dialog';
 import { Badge, Button, Checkbox, Field, IconButton, Input, Note } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
+import { API_KEY_MAX_ACTIVE } from '@/lib/constants';
+import './settings-tabs.css';
 
 export interface ApiKeyView {
   id: string;
@@ -69,7 +73,7 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
   const [keys, setKeys] = useState(initialKeys);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
-  const [expiry, setExpiry] = useState<(typeof EXPIRIES)[number][0]>('never');
+  const [expiry, setExpiry] = useState<(typeof EXPIRIES)[number][0]>('d90');
   const [canWrite, setCanWrite] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -95,7 +99,7 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
     }
     setCreating(false);
     setName('');
-    setExpiry('never');
+    setExpiry('d90');
     setCanWrite(false);
     setSecret(result.data.secret);
     await reload();
@@ -107,47 +111,43 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
 
   const snippets: Record<Client, string> = { ...connectSnippets(mcpUrl, PLACEHOLDER), codex: codexConfig(mcpUrl) };
   const fresh = secret ? connectSnippets(mcpUrl, secret) : null;
+  const full = keys.filter((key) => statusOf(key, now) === 'active').length >= API_KEY_MAX_ACTIVE;
 
   const code = (value: string) => (
-    <div className="acct-code">
+    <pre className="set-code">
       <code>{value}</code>
-      <IconButton icon="copy" label={a.connect.copy} onClick={() => copy(value)} />
-    </div>
+      <IconButton icon="copy" label={a.connect.copy} className="is-copy" onClick={() => copy(value)} />
+    </pre>
   );
 
   return (
     <>
       <Section title={a.connect.title}>
-        <p>{a.connect.body}</p>
-        <div className="ui-field">
-          <span className="ui-field-label">{a.connect.url}</span>
-          {code(mcpUrl)}
-        </div>
-        <Tabs
-          id="mcp-client"
+        <CopyField label={a.connect.url} value={mcpUrl} copyLabel={a.connect.copy} copied={a.created.copied} failed={t.common.errors.generic} />
+        <Segmented
           label={t.account.api.clients}
           items={[
-            { key: 'claude', label: a.connect.claude },
-            { key: 'codex', label: t.account.api.codex },
-            { key: 'json', label: t.account.api.other },
+            { key: 'claude', label: a.connect.claude, icon: 'term' },
+            { key: 'codex', label: t.account.api.codex, icon: 'term' },
+            { key: 'json', label: t.account.api.other, icon: 'code' },
           ]}
           value={client}
           onChange={setClient}
         />
-        <div id="mcp-client-panel" role="tabpanel" aria-labelledby={`mcp-client-${client}`} className="acct-stack">
-          {client !== 'claude' && <p className="ui-small">{client === 'codex' ? t.account.api.codexNote : a.connect.json}</p>}
-          {code(snippets[client])}
-        </div>
-        <p className="ui-small acct-break">{a.connect.tools}</p>
+        {client !== 'claude' && <p className="acct-fine">{client === 'codex' ? t.account.api.codexNote : a.connect.json}</p>}
+        {code(snippets[client])}
+        <p className="acct-fine acct-break">
+          {a.connect.body} {a.connect.tools}
+        </p>
       </Section>
 
-      <Section
-        title={a.title}
-        aside={
+      <Section title={a.title}>
+        <div className="set-line">
           <Button
             look="primary"
             small
             icon="plus"
+            disabled={full}
             onClick={() => {
               setError('');
               setCreating(true);
@@ -155,40 +155,40 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
           >
             {a.create}
           </Button>
-        }
-      >
-        <p>{a.lede}</p>
-        <Note icon="wallet">{a.spendNote}</Note>
-        {keys.length === 0 && <p className="acct-none">{a.empty}</p>}
-        {keys.map((key) => {
-          const status = statusOf(key, now);
-          return (
-            <Row
-              key={key.id}
-              title={
-                <strong>
-                  {key.name} <code>re0_sk_…{key.tail}</code> <Badge tone={key.canWrite ? 'warn' : undefined}>{key.canWrite ? a.access.write : a.access.read}</Badge>
-                </strong>
-              }
-              note={
-                <>
-                  <p>
-                    {a.columns.created} {formatDateTime(key.createdAt, locale)} · {a.columns.lastUsed} {key.lastUsedAt ? formatDateTime(key.lastUsedAt, locale) : a.never} ·{' '}
-                    {key.expiresAt ? fill(a.expires, { date: formatDate(key.expiresAt, locale) }) : a.noExpiry}
-                  </p>
-                  <p>{fill(a.usage, { questions: formatNumber(key.questions, locale), spent: formatNumber(key.spent, locale) })}</p>
-                </>
-              }
-            >
-              <Badge tone={status === 'active' ? 'ok' : status === 'revoked' ? 'err' : 'warn'}>{a.status[status]}</Badge>
-              {status !== 'revoked' && (
-                <Button small look="danger" aria-label={`${a.revoke} ${key.name}`} onClick={() => setRevoking(key)}>
-                  {a.revoke}
-                </Button>
-              )}
-            </Row>
-          );
-        })}
+          <span className="acct-fine">{a.limit}</span>
+        </div>
+        {full && <Note tone="warn" icon="alert">{a.errors.too_many_keys}</Note>}
+        {keys.length === 0 ? (
+          <p className="acct-fine">{a.empty}</p>
+        ) : (
+          <ul className="set-rows">
+            {keys.map((key) => {
+              const status = statusOf(key, now);
+              const used = key.lastUsedAt ? `${a.columns.lastUsed} ${formatDateTime(key.lastUsedAt, locale)}` : a.never;
+              const usage = fill(a.usage, { questions: formatNumber(key.questions, locale), spent: formatNumber(key.spent, locale) });
+              const ends = status === 'revoked' ? null : status === 'expired' ? a.status.expired : key.expiresAt ? fill(a.expires, { date: formatDate(key.expiresAt, locale) }) : a.noExpiry;
+              return (
+                <li key={key.id} className="set-row set-key">
+                  <div>
+                    <b>{key.name}</b>
+                    <p>
+                      <code>re0_sk_…{key.tail}</code>
+                      <Badge tone="mute">{key.canWrite ? a.access.write : a.access.read}</Badge>
+                    </p>
+                    <small>{[used, usage, ends].filter(Boolean).join(' · ')}</small>
+                  </div>
+                  <Badge tone={status === 'active' ? 'ok' : status === 'revoked' ? 'err' : 'mute'}>{a.status[status]}</Badge>
+                  {status === 'active' && (
+                    <button type="button" className="set-text-btn is-err" aria-label={`${a.revoke} ${key.name}`} onClick={() => setRevoking(key)}>
+                      <Icon name="ban" className="" />
+                      {a.revoke}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </Section>
 
       <Dialog
@@ -217,9 +217,10 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
             void create();
           }}
         >
-          <Field id="api-key-name" label={a.form.name}>
-            <Input id="api-key-name" value={name} placeholder={a.form.namePlaceholder} maxLength={60} required data-autofocus="" autoComplete="off" onChange={(event) => setName(event.target.value)} />
+          <Field id="api-key-name" label={a.form.name} note={a.form.nameNote}>
+            <Input id="api-key-name" value={name} placeholder={a.form.namePlaceholder} maxLength={60} required data-autofocus="" autoComplete="off" aria-invalid={error === a.errors.invalid_name || undefined} onChange={(event) => setName(event.target.value)} />
           </Field>
+          {error && <Note tone="err" role="alert">{error}</Note>}
           <Field id="api-key-expiry" label={a.form.expiry}>
             <select id="api-key-expiry" className="ui-input" value={expiry} onChange={(event) => setExpiry(event.target.value as typeof expiry)}>
               {EXPIRIES.map(([value]) => (
@@ -232,7 +233,6 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
           <Checkbox checked={canWrite} onChange={(event) => setCanWrite(event.target.checked)} note={a.form.writeHint}>
             {a.form.write}
           </Checkbox>
-          {error && <Note tone="err" role="alert">{error}</Note>}
         </form>
       </Dialog>
 
@@ -243,24 +243,20 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
         title={a.created.title}
         subtitle={a.created.body}
         icon="key"
+        small
         footer={
-          <Button look="primary" onClick={() => setSecret(null)}>
+          <Button look="primary" data-autofocus="" onClick={() => setSecret(null)}>
             {a.created.done}
           </Button>
         }
       >
         {secret && fresh && (
           <div className="acct-stack">
-            <div className="acct-code">
-              <code>{secret}</code>
+            <div className="set-secret">
+              <CopyField label="" value={secret} copyLabel={a.created.copy} copied={a.created.copied} failed={t.common.errors.generic} />
             </div>
-            <Button icon="copy" data-autofocus="" onClick={() => copy(secret)}>
-              {a.created.copy}
-            </Button>
-            <div className="ui-field">
-              <span className="ui-field-label">{a.connect.claude}</span>
-              {code(fresh.claude)}
-            </div>
+            {code(fresh.claude)}
+            <p className="acct-fine">{a.created.warn}</p>
           </div>
         )}
       </Dialog>

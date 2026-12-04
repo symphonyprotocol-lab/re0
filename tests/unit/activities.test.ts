@@ -111,7 +111,9 @@ describe('the Activities page', () => {
     for (const text of ['你已打卡满 30 天', '已完成全部打卡']) expect(finished).toContain(text);
     expect(finished).not.toContain('>打卡</button>');
     const expired = render({ tasks: open, checkIn: checkIn('expired', 4), state: { visible: true, claimable: true, dot: false } }, 'en');
-    for (const text of ['4 of 30 days', 'Check-in period ended', 'Check-ins are open for 3 months after sign-up; yours ended on']) expect(expired).toContain(text);
+    for (const text of ['Check-in period ended', 'Check-ins are open for 3 months after sign-up; yours ended on']) expect(expired).toContain(text);
+    /* v47: an ended check-in shows no progress beside its heading. */
+    expect(expired).not.toContain('4 of 30 days');
     const offTasks = render({ tasks: [{ key: 'signup', done: true, credits: null }], checkIn: checkIn('available', 0), state: { visible: true, claimable: true, dot: true } });
     expect(offTasks).toContain('目前没有新手任务奖励');
     expect(offTasks).not.toContain('已完成 1 / 1');
@@ -167,6 +169,8 @@ describe('the Activities page', () => {
     });
     const regions = [...html.matchAll(/<section aria-labelledby="([^"]+)"/g)].map((match) => html.match(new RegExp(`<h2 id="${match[1]}">([^<]*)</h2>`))?.[1]);
     expect(regions).toEqual(['每日打卡', '新手任务', '邀请朋友']);
-    expect([...html.matchAll(/<ol[^>]*role="list"[^>]*>(.*?)<\/ol>/g)].map((match) => match[1]!.match(/<li /g)!.length)).toEqual([1, 3]);
+    /* v47: the check-in is one line under its heading; the tasks are a list. */
+    expect(html).toMatch(/<section aria-labelledby="activities-check-in"[^>]*><div class="acct-card-head">.*?<\/div><div class="acct-row">/);
+    expect([...html.matchAll(/<ol[^>]*role="list"[^>]*>(.*?)<\/ol>/g)].map((match) => match[1]!.match(/<li /g)!.length)).toEqual([3]);
   });
 });

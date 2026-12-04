@@ -20,21 +20,21 @@ describe('/redeem and /billing', () => {
 
   it.each(['production', 'test'])('lead to the site itself when RE0_ENV is %s', (re0Env) => {
     expect(location(billing, '/billing', re0Env)).toBe(`${SITE}/settings?tab=balance`);
-    expect(location(redeem, '/redeem?code=AB-12', re0Env)).toBe(`${SITE}/settings?tab=balance&code=AB-12#redeem`);
+    expect(location(redeem, '/redeem?code=AB-12', re0Env)).toBe(`${SITE}/settings?tab=redeem&code=AB-12`);
   });
 
   it('follow the request, as before, when it is unset', () => {
     expect(location(billing, '/billing', undefined)).toBe(`${INTERNAL}/settings?tab=balance`);
-    expect(location(redeem, '/redeem?code=AB-12', undefined)).toBe(`${INTERNAL}/settings?tab=balance&code=AB-12#redeem`);
+    expect(location(redeem, '/redeem?code=AB-12', undefined)).toBe(`${INTERNAL}/settings?tab=redeem&code=AB-12`);
   });
 
   it('check the code the same way either way', () => {
     for (const [re0Env, base] of [['production', SITE], [undefined, INTERNAL]] as const) {
-      const plain = `${base}/settings?tab=balance#redeem`;
+      const plain = `${base}/settings?tab=redeem`;
       for (const query of ['', '?code=', '?code=%20%20', '?code=%3Cscript%3E', '?code=a%2Fb', '?other=1']) {
         expect([query, location(redeem, `/redeem${query}`, re0Env)]).toEqual([query, plain]);
       }
-      expect(location(redeem, `/redeem?code=${'A'.repeat(80)}`, re0Env)).toBe(`${base}/settings?tab=balance&code=${'A'.repeat(60)}#redeem`);
+      expect(location(redeem, `/redeem?code=${'A'.repeat(80)}`, re0Env)).toBe(`${base}/settings?tab=redeem&code=${'A'.repeat(60)}`);
     }
   });
 });

@@ -24,7 +24,6 @@ export const zh = {
     codexNote: '写进 ~/.codex/config.toml，并把 Key 放进环境变量 RE0_API_KEY。',
   },
   invite: { title: '邀请朋友加入 re0' },
-  activities: { tasksLede: '完成下面几步，熟悉 re0，同时领取赠送 credits。' },
 };
 
 export const en: Shape<typeof zh> = {
@@ -50,5 +49,4 @@ export const en: Shape<typeof zh> = {
     codexNote: 'Put this in ~/.codex/config.toml and the key in the RE0_API_KEY environment variable.',
   },
   invite: { title: 'Invite friends to re0' },
-  activities: { tasksLede: 'Take these steps to get to know re0 and claim gift credits along the way.' },
 };

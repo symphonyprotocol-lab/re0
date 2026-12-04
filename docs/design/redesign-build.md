@@ -67,6 +67,9 @@ import { UI_ROOT } from '@/components/ui/kit/root';
 | 弹窗、菜单 | `Dialog`、`ConfirmDialog`、`Menu`。键盘操作和焦点已经处理好。`Dialog` 自带 `UI_ROOT`，旧页面也能打开它 |
 | 提示 | `useToast()`。在框架里自动是新样式，在后台和登录页还是旧样式 |
 | 翻页和状态 | `Pagination`、`Loading`、`SkeletonCard`、`StateCard`（空状态和加载失败，`actions` 里一定要给下一步） |
+| 页面外壳 | `Page`（`width`：`wide`、`narrow`、`list`；`busy`）、`PageHead`（`title`、`lede`、`aside`），在 `kit/page.tsx`。账户类页面的标题、加载和出错都用它们 |
+| 复制 | `CopyField`（`label`、`value`、`copyLabel`、`copied`、`failed`），在 `kit/copy-field.tsx`：一行代码样式的值，加一个复制按钮（邀请链接） |
+| 小变体 | `Pagination look="text"`（「上一页 · 第 n / m 页 · 下一页」）、`SkeletonCard kind="post" \| "person"`、`Badge tone="mute" \| "private"`、`Button small`、`Input` 加 `is-mono`、`.ui-page-in.is-wide` |
 | Ree 和问答 | `ReeMarkAvatar`、`QuestionBubble`、`AnswerBubble`、`Citation`。长回答或者有标题、列表的，用文章排版 |
 
 #### 顶栏和展示用的共用组件（用户 2026-12-04：能复用的都提成组件）

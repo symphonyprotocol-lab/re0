@@ -86,9 +86,8 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
 
   return (
     <Section id="redeem" headingId="redeem-title" title={r.title}>
-      <p>{r.hint}</p>
       <form
-        className="acct-inline"
+        className="acct-inline bill-redeem"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
@@ -96,7 +95,7 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
       >
         <Input
           id="redeem-code"
-          className="acct-mono"
+          className="is-mono"
           aria-label={r.label}
           value={code}
           onChange={(event) => setCode(shape(event.target.value))}
@@ -106,7 +105,7 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
           spellCheck={false}
           maxLength={60}
         />
-        <Button type="submit" look="dark" busy={busy} disabled={!code.trim()}>
+        <Button type="submit" look="primary" small busy={busy} disabled={!code.trim()}>
           {busy ? r.submitting : r.submit}
         </Button>
       </form>
@@ -115,6 +114,7 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
           {message.text}
         </Note>
       )}
+      <p className="acct-fine">{r.hint}</p>
     </Section>
   );
 }

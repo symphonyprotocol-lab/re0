@@ -21,6 +21,8 @@ const NEW = [
   'components/home/wall.css',
   'components/bounties/bounties.css',
   'components/account/account.css',
+  'components/billing/billing.css',
+  'components/settings/settings-tabs.css',
   'components/explore/explore.css',
   'components/content/answer.css',
   'components/content/bits.css',

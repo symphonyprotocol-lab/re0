@@ -265,7 +265,7 @@ describe('a Ree card', () => {
 
   it('shows everything it is given', () => {
     const out = show({ pinned: true, question: 'How long?' });
-    for (const text of ['src="/media/ree-covers/a/b.png"', 'Tan', '认证', '专业知识', '30 credits / 次', '18 个知识来源', '1,214 个回答', '84% 有帮助', '本周 37 个新提问', '5 条公开问答', '3小时前有新回答', 'Seven days', 'How long?', '置顶', 'href="/zh/r/hr-basics#ask"', '20 基本费 + 10 查询费']) expect(out).toContain(text);
+    for (const text of ['src="/media/ree-covers/a/b.png"', 'Tan', '认证', '专业知识', '30 credits / 次', '18 个知识来源', '1,214 个回答', '84% 有帮助', '本周 37 个新提问', '5 条公开问答', '3 小时前有新回答', 'Seven days', 'How long?', '置顶', 'href="/zh/r/hr-basics#ask"', '20 基本费 + 10 查询费']) expect(out).toContain(text);
   });
 
   it('leaves out what it is not given, and draws the default cover', () => {

@@ -46,14 +46,14 @@ export function RenewalControl({ cancelAtPeriodEnd, periodEndLabel }: { cancelAt
 
   if (cancelAtPeriodEnd) {
     return (
-      <Button busy={busy} onClick={() => change('resume')}>
+      <Button small busy={busy} onClick={() => change('resume')}>
         {b.plan.resume}
       </Button>
     );
   }
   return (
     <>
-      <Button onClick={() => setConfirming(true)}>{b.plan.manage}</Button>
+      <Button small onClick={() => setConfirming(true)}>{b.plan.manage}</Button>
       <Dialog
         open={confirming}
         onClose={() => setConfirming(false)}

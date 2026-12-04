@@ -27,7 +27,7 @@ export default async function ActivitiesPage() {
   if (!data.state.visible) redirect('/rees');
   const panel = await invitePanel(user.id);
   return (
-    <AccountPage title={t.invites.activities.title} lede={t.invites.activities.lede} width="narrow">
+    <AccountPage title={t.invites.activities.title} lede={t.invites.activities.lede} width="narrow" tight>
       <ActivitiesView
         activities={data}
         invite={{ credits: panel.inviteCredits, link: inviteLink(appBaseUrl(), panel.code), copy: invitePanelCopy(panel), ownWithdrawable: panel.ownWithdrawable, ownCap: panel.ownCap }}
