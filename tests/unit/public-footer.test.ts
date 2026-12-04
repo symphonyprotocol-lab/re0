@@ -88,7 +88,7 @@ for (const locale of ['zh', 'en'] as const) {
     it('is whole and there once on the not-found page, at any address, signed in or not', async () => {
       state.locale = locale;
       for (const user of [null, { id: 'u' }]) {
-        for (const pathname of ['/', '/no-such-page', `/${locale}/no-such-page`, '/admin/no-such-page']) {
+        for (const pathname of ['/no-such-page', '/no/such/page', `/${locale}/no-such-page`, '/admin/no-such-page']) {
           Object.assign(state, { user, pathname });
           const html = render(locale, (await NotFound()) as ReactElement);
           expectOneFooter(html, locale);

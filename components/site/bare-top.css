@@ -1,9 +1,4 @@
-/* The header outside the site's frame (bare-top.tsx): frosted over the page's own background. */
-.bare-top {
-  background: rgb(247 248 252 / 0.88);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
+/* The header outside the site's frame (bare-top.tsx); its frosted look is the shared `.site-top.is-sticky`. */
 .bare-back {
   display: inline-flex;
   align-items: center;

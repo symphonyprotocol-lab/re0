@@ -28,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const FAQ = ['q1', 'q2', 'q8', 'q3', 'q4'] as const;
 
-const SOURCES = ['file', 'text', 'audio', 'code', 'globe', 'text'] as const satisfies readonly IconName[];
+const SOURCES = ['file', 'text', 'audio', 'code', 'globe', 'pen'] as const satisfies readonly IconName[];
 const FEATURES = ['book', 'shield', 'users'] as const satisfies readonly IconName[];
 
 /**
@@ -131,7 +131,7 @@ export default async function AboutPage() {
         <p className="pub-fine">{a.agentBody}</p>
         <Steps items={a.agentSteps} four />
         <Link href={user ? '/settings?tab=api' : `/login?returnTo=${encodeURIComponent('/settings?tab=api')}`} rel={createRel} className="ui-link">
-          <Icon name="link" className="" />
+          <Icon name="plug" className="" />
           {a.agentLink}
           <Icon name="arrow" className="" />
         </Link>

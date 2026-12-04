@@ -254,7 +254,7 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
   flex: none;
   align-items: center;
   gap: 5px;
-  padding: 1px 10px;
+  padding: 2px 10px;
   border-radius: var(--radius-re-pill);
   background: var(--color-re-bg);
   color: var(--color-re-muted);
