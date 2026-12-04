@@ -55,8 +55,7 @@ function OwnerStatusLine({ ree, figures }: { ree: ReeListItem; figures: ReeFigur
   if (readiness === 'failed') {
     return (
       <Link href={href} className="myr-kr is-bad" aria-label={label}>
-        {/* TODO: the account session's `alert` icon, as the mock-up has. */}
-        <Icon name="info" className="" />
+        <Icon name="alert" className="" />
         {text}
       </Link>
     );
@@ -177,7 +176,7 @@ export function OwnerReeCard({ ree, figures }: { ree: ReeListItem; figures: ReeF
 }
 
 /** A dashed card in the grid: an icon, what it is, and its buttons. */
-function GridNote({ icon, title, body, coral = false, children }: { icon: 'pen' | 'terminal'; title: string; body: string; coral?: boolean; children: ReactNode }) {
+function GridNote({ icon, title, body, coral = false, children }: { icon: 'pen' | 'term'; title: string; body: string; coral?: boolean; children: ReactNode }) {
   return (
     <section className={`myr-gnote${coral ? ' is-coral' : ''}`}>
       <div className="myr-gnote-h">
@@ -216,7 +215,7 @@ export function McpCard({ connect }: { connect: McpConnect | null }) {
   const { t } = useI18n();
   const m = t.myRees.mcpCard;
   return (
-    <GridNote icon="terminal" title={m.title} body={m.body} coral>
+    <GridNote icon="term" title={m.title} body={m.body} coral>
       <McpButton connect={connect} className={buttonClass('secondary', { small: true })}>
         <Icon name="plug" className="" />
         {m.go}

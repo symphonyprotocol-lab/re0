@@ -2,32 +2,32 @@ import { McpButton, type McpConnect } from '@/components/my-rees/mcp-dialog';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { LinkTabs } from '@/components/ui/kit/choices';
+import { PageHead } from '@/components/ui/kit/page';
 import { buttonClass } from '@/components/ui/kit/parts';
 import type { Messages } from '@/i18n';
 import { favoriteReesHref } from '@/lib/domain/my-rees';
 
 /**
- * The title of 我的 Ree and its two ways to make one (mock-up `.mr-head`).
- * TODO: the account session's kit `PageHead` takes this over when it lands.
+ * The title of 我的 Ree and its two ways to make one (mock-up `.mr-head`), on the kit's PageHead.
  */
 export function ReesHead({ t, connect }: { t: Messages; connect: McpConnect | null }) {
   return (
-    <header className="myr-title">
-      <div>
-        <h1>{t.rees.title}</h1>
-        <p>{t.myRees.lede}</p>
-      </div>
-      <div className="myr-title-actions">
+    <PageHead
+      title={t.rees.title}
+      lede={t.myRees.lede}
+      aside={
+        <div className="myr-title-actions">
         <McpButton connect={connect} className={buttonClass('secondary', { small: true })}>
-          <Icon name="terminal" className="" />
+          <Icon name="term" className="" />
           {t.myRees.viaMcp}
         </McpButton>
         <Link href="/rees/new" className={buttonClass('primary', { small: true })}>
           <Icon name="plus" className="" />
           {t.rees.create}
         </Link>
-      </div>
-    </header>
+        </div>
+      }
+    />
   );
 }
 

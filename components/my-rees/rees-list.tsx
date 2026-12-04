@@ -59,7 +59,7 @@ function FirstRee({ connect }: { connect: McpConnect | null }) {
         </Link>
         <McpButton connect={connect} className="myr-opt">
           <b>
-            <Icon name="terminal" className="" />
+            <Icon name="term" className="" />
             {e.mcp.title}
           </b>
           <span>{e.mcp.body}</span>

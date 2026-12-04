@@ -40,6 +40,8 @@ import * as posts from './pages/posts';
 import * as ui from './pages/ui';
 import * as home from './pages/home';
 import * as account from './pages/account';
+import * as postPage from './pages/post-page';
+import * as bounties from './pages/bounties';
 import * as content from './pages/content';
 import * as explore from './pages/explore';
 import * as myRees from './pages/my-rees';
@@ -66,11 +68,13 @@ const siteTraffic = { traffic };
 /* The new design's texts sit in their own spread too: one page a line, in alphabetical order, so pages added at the same time merge easily. */
 const redesign = {
   account,
+  bounties,
   content,
   explore,
   home,
   myRees,
   reeCreate,
+  postPage,
   ui,
 };
 const pages = { servicePricing, modelCalls, knowledgeCosts, pricingAdmin, common, login, dashboard, rees, reeSetup, knowledge, chat, settings, billing, site, legal, admin, firecrawl, rateLimits, discover, ...step5, ...step6, ...sharing, ...mcp, ...redeem, ...confirmations, ...invitations, ...v5, ...siteTraffic, ...redesign };

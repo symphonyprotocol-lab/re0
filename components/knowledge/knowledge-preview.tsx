@@ -233,7 +233,7 @@ export function KnowledgePreview({
           {failed ? (
             <StateCard
               error
-              icon="info"
+              icon="alert"
               title={more.previewFailed}
               body={t.common.errors.generic}
               actions={
@@ -270,7 +270,7 @@ export function KnowledgePreview({
     body = (
       <StateCard
         error
-        icon="info"
+        icon="alert"
         title={k.failedTitle}
         body={`${fill(V.reason, { reason: failureLabel(t, detail.error).replace(/[。.]$/, '') })}${locale === 'zh' ? '。' : '. '}${V.returned}`}
         actions={
@@ -382,7 +382,7 @@ export function KnowledgePreview({
           {childFailed ? (
             <StateCard
               error
-              icon="info"
+              icon="alert"
               title={detail.kind === 'site' ? more.childFailed.page : more.childFailed.file}
               body={more.childFailedBody}
               actions={

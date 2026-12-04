@@ -482,7 +482,7 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
                 {cost.text}
               </span>
             )}
-            <Button look="primary" className="ask-send" icon={isPrivate ? (aiOnly ? 'sparkle' : 'lock') : 'send'} busy={busy} disabled={!canSend({ ...ready, imagesReady: images.ready })} onClick={() => void send()}>
+            <Button look="primary" className="ask-send" icon="send" busy={busy} disabled={!canSend({ ...ready, imagesReady: images.ready })} onClick={() => void send()}>
               {busy ? (isPrivate ? c.privateSending : c.publishing) : aiOnly ? fill(t.posts.ai.askAi, { fee: n(QUERY_BASE_FEE) }) : isPrivate ? c.privateSend : c.publish}
             </Button>
           </div>
@@ -600,7 +600,7 @@ function AddImage({ images, disabled }: { images: PostImagesState; disabled: boo
   return (
     <>
       <button type="button" className="ui-chip" disabled={disabled || count >= POST_IMAGE_MAX} title={fill(c.addImageTitle, { max: POST_IMAGE_MAX, mb: POST_IMAGE_MAX_BYTES / 1024 / 1024 })} onClick={() => input.current?.click()}>
-        <Icon name="image" className="" />
+        <Icon name="camera" className="" />
         {c.addImage}
         {count > 0 && ` ${count}/${POST_IMAGE_MAX}`}
       </button>

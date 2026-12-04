@@ -7,7 +7,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { askDraftKey, forgetAskDrafts, HOME_DRAFT, keepAskDraft, readAskDraft, typedOnHome, windowVisibility, type AskDraft, type AskOwner } from '@/components/ask/drafts';
+import { askDraftKey, forgetAskDrafts, HANDOFF, HANDOFF_DRAFT, handOffAsk, handoffLost, HOME_DRAFT, keepAskDraft, readAskDraft, typedOnHome, windowDraft, windowVisibility, type AskDraft, type AskOwner } from '@/components/ask/drafts';
 import { homeSearchHref, homeSend, previewRequest } from '@/components/ask/flow';
 import { POST_QUESTION_MAX } from '@/lib/domain/post';
 import { isEnterKey } from '@/lib/client/ime';
@@ -151,6 +151,133 @@ describe('a private draft', () => {
     expect(opens('private')).toBe('private');
     expect(opens('public')).toBe('public');
     expect(windowVisibility('private', null)).toBe('private');
+  });
+});
+
+describe('a question passed to the post window', () => {
+  const opens = (address: string, about = false) => windowDraft(new URLSearchParams(address), about);
+  const blocked = () => {
+    const fail = () => {
+      throw new Error('blocked');
+    };
+    vi.stubGlobal('window', { sessionStorage: { getItem: fail, setItem: fail, removeItem: fail } });
+  };
+
+  it('opens only for one exact draft=handoff, and never names a key', () => {
+    expect(opens(`compose=public&draft=${HANDOFF}`)).toEqual({ key: HANDOFF_DRAFT, ask: '', handoff: true });
+    for (const other of ['draft=', 'draft=Handoff', 'draft=handoff+', 'draft=re0.ask:home', 'draft=re0.ask:handoff', 'draft=home', 'draft=handoff&draft=handoff', 'draft=handoff&draft=x', 'draft=x&draft=handoff']) {
+      expect(opens(`compose=public&${other}`), other).toEqual({ key: HOME_DRAFT, ask: '', handoff: false });
+      expect(opens(`compose=private&rees=a,b&${other}`, true), other).toEqual({ key: null, ask: '', handoff: false });
+    }
+  });
+
+  it('goes before ask= and 首页’s draft, with its Rees, even with nothing kept', () => {
+    keepAskDraft(HOME_DRAFT, 'account-a', draft('首页', 'private'));
+    for (const address of ['draft=handoff&ask=old', 'ask=old&compose=private&rees=a,b,c&draft=handoff']) {
+      const { key, ask } = opens(address, address.includes('rees'));
+      expect([key, ask]).toEqual([HANDOFF_DRAFT, '']);
+      expect(readAskDraft(key!, 'account-a')).toBeNull();
+    }
+    expect(handoffLost()).toBe(false);
+    expect(readAskDraft(HOME_DRAFT, 'account-a')).toEqual(draft('首页', 'private'));
+    /* Links made before keep working. */
+    expect(opens('compose=public&ask=old')).toEqual({ key: null, ask: 'old', handoff: false });
+    expect(opens('compose=private&rees=a,b&ask=old', true)).toEqual({ key: null, ask: 'old', handoff: false });
+    expect(opens('compose=public')).toEqual({ key: HOME_DRAFT, ask: '', handoff: false });
+  });
+
+  it('is replaced whole by the next, and by an empty one', () => {
+    handOffAsk('account-a', draft('第一个', 'public'));
+    handOffAsk('account-a', draft('第二个', 'private'));
+    expect(readAskDraft(HANDOFF_DRAFT, 'account-a')).toEqual(draft('第二个', 'private'));
+    handOffAsk('account-a', draft('第三个', 'public'));
+    expect(readAskDraft(HANDOFF_DRAFT, 'account-a')).toEqual(draft('第三个', 'public'));
+    for (const visibility of ['public', 'private'] as const) {
+      handOffAsk('account-a', draft('又一个', 'private'));
+      handOffAsk('account-a', draft('  ', visibility));
+      expect(store.has(HANDOFF_DRAFT)).toBe(false);
+      expect(handoffLost()).toBe(false);
+    }
+  });
+
+  it('stays private whatever the address says, until its author turns it', () => {
+    handOffAsk('account-a', draft('私密', 'private'));
+    /* Opened, reloaded, and gone back to: the same each time. */
+    for (let time = 0; time < 3; time++) expect(windowVisibility('public', readAskDraft(HANDOFF_DRAFT, 'account-a'))).toBe('private');
+    /* A public one is no reason to open 私密提问 as public, nor is one that is missing. */
+    handOffAsk('account-a', draft('公开', 'public'));
+    expect(windowVisibility('private', readAskDraft(HANDOFF_DRAFT, 'account-a'))).toBe('private');
+    expect(windowVisibility('private', null)).toBe('private');
+    /* The window's own switch saves it. */
+    keepAskDraft(HANDOFF_DRAFT, 'account-a', draft('私密', 'public'));
+    expect(windowVisibility('public', readAskDraft(HANDOFF_DRAFT, 'account-a'))).toBe('public');
+  });
+
+  it('is its owner’s: a visitor’s comes back after signing in, another account’s never does', () => {
+    handOffAsk(null, draft('登录前', 'private'));
+    expect(readAskDraft(HANDOFF_DRAFT, 'account-a')).toEqual(draft('登录前', 'private'));
+    /* Another account, without a reload. */
+    expect(readAskDraft(HANDOFF_DRAFT, 'account-b')).toBeNull();
+    expect(store.has(HANDOFF_DRAFT)).toBe(false);
+    expect(handoffLost()).toBe(false);
+    handOffAsk('account-a', draft('x'));
+    expect(readAskDraft(HANDOFF_DRAFT, null)).toBeNull();
+    /* What is not a draft is dropped, and the box opens empty. */
+    for (const raw of ['not json', 'null', JSON.stringify(draft())]) {
+      store.set(HANDOFF_DRAFT, raw);
+      expect(readAskDraft(HANDOFF_DRAFT, 'account-a'), raw).toBeNull();
+    }
+  });
+
+  it('is never in 首页’s box or a Ree’s, and goes when it is sent or its owner signs out', () => {
+    keepAskDraft(HOME_DRAFT, 'account-a', draft('首页', 'private'));
+    handOffAsk('account-a', draft('带过来的'));
+    expect(readAskDraft(HOME_DRAFT, 'account-a')).toEqual(draft('首页', 'private'));
+    expect(readAskDraft(askDraftKey('handoff'), 'account-a')).toBeNull();
+    /* Sending it is keeping nothing. */
+    keepAskDraft(HANDOFF_DRAFT, 'account-a', null);
+    expect(readAskDraft(HANDOFF_DRAFT, 'account-a')).toBeNull();
+    expect(readAskDraft(HOME_DRAFT, 'account-a')).toEqual(draft('首页', 'private'));
+    handOffAsk('account-a', draft('带过来的'));
+    forgetAskDrafts();
+    expect(store.size).toBe(0);
+  });
+
+  it('is said to be missing only when this tab could not keep it', () => {
+    expect(handoffLost()).toBe(false);
+    expect(store.size).toBe(0);
+    handOffAsk('account-a', draft('长'.repeat(POST_QUESTION_MAX + 500)));
+    expect(handoffLost()).toBe(false);
+    /* Full: the one before it is gone, so it cannot open in its place. */
+    handOffAsk('account-a', draft('前一个'));
+    const full = { getItem: (key: string) => store.get(key) ?? null, removeItem: (key: string) => void store.delete(key), setItem: () => { throw new Error('full'); } };
+    vi.stubGlobal('window', { sessionStorage: full });
+    handOffAsk('account-a', draft('放不下'));
+    expect(readAskDraft(HANDOFF_DRAFT, 'account-a')).toBeNull();
+    expect(handoffLost()).toBe(true);
+    /* A visitor's too, over one an account left: it does not come back after signing in. */
+    vi.stubGlobal('window', { sessionStorage: { ...full, setItem: (key: string, value: string) => void store.set(key, value) } });
+    handOffAsk('account-a', draft('账号的'));
+    vi.stubGlobal('window', { sessionStorage: full });
+    handOffAsk(null, draft('放不下'));
+    expect(readAskDraft(HANDOFF_DRAFT, 'account-a')).toBeNull();
+    expect(handoffLost()).toBe(true);
+    blocked();
+    expect(() => handOffAsk(null, draft())).not.toThrow();
+    expect(readAskDraft(HANDOFF_DRAFT, null)).toBeNull();
+    expect(handoffLost()).toBe(true);
+  });
+
+  it('is said once, then not for the next one that is kept', () => {
+    const working = window;
+    blocked();
+    handOffAsk('account-a', draft());
+    vi.stubGlobal('window', working);
+    expect(handoffLost()).toBe(true);
+    handOffAsk('account-a', draft());
+    expect(handoffLost()).toBe(false);
+    keepAskDraft(HANDOFF_DRAFT, 'account-a', null);
+    expect(handoffLost()).toBe(false);
   });
 });
 

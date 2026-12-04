@@ -5,12 +5,12 @@ import { useEffect, useState } from 'react';
 import { dnsRecordName, wellKnownUrl } from '@/lib/domain/sources';
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
-import { fill, formatDateTime } from '@/i18n/format';
-import { Row, Section } from '@/components/account/parts';
+import { fill, formatRelative } from '@/i18n/format';
+import { Section } from '@/components/account/parts';
 import { Icon } from '@/components/ui/icons';
-import { Tabs } from '@/components/ui/kit/choices';
 import { ConfirmDialog, Dialog } from '@/components/ui/kit/dialog';
-import { Badge, Button, Field, fieldNote, Input, Note } from '@/components/ui/kit/parts';
+import { Badge, Button, buttonClass, Field, fieldNote, Input, Note, StateCard } from '@/components/ui/kit/parts';
+import './settings-tabs.css';
 import { useToast } from '@/components/ui/toast';
 
 export interface DomainRow {
@@ -27,7 +27,8 @@ type Method = 'dns_txt' | 'well_known';
 /**
  * `/settings?tab=connections` (prototype app.js "连接与域名"): connect or
  * disconnect GitHub for repository imports, and the domains verified for
- * website crawls -- add, a two-method verification wizard, remove.
+ * website crawls -- add, a verification wizard showing both ways at once
+ * (either passing verifies; v47), remove.
  */
 export function Connections({
   github,
@@ -53,6 +54,7 @@ export function Connections({
   const [removing, setRemoving] = useState<DomainRow | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [now] = useState(() => Date.now());
 
   useEffect(() => setDomains(initialDomains), [initialDomains]);
   useEffect(() => {
@@ -112,21 +114,24 @@ export function Connections({
 
   return (
     <>
-      <Section title={c.accounts}>
-        <p className="ui-small">{c.accountsBody}</p>
-        <Row
-          icon={<Icon name="github" className="" />}
-          title={
-            <strong>
-              GitHub {github && <Badge tone="ok">{c.connected}</Badge>}
-            </strong>
-          }
-          note={<p>{github ? fill(c.githubConnected, { login: github.login }) : c.githubIdle}</p>}
-        >
+      <Section title="GitHub">
+        <div className="set-row">
+          <div>
+            <b>
+              <Icon name="github" className="" />
+              {github ? github.login : 'GitHub'}
+            </b>
+            <small>{github ? `${c.connected} · ${fill(c.githubConnected, { login: github.login })}` : c.githubIdle}</small>
+          </div>
           {github ? (
-            <Button small onClick={() => setDisconnecting(true)}>
-              {c.disconnect}
-            </Button>
+            <>
+              <a className={buttonClass('secondary', { small: true })} href={githubAccess.url} target="_blank" rel="noreferrer">
+                {c.githubManage}
+              </a>
+              <button type="button" className="set-text-btn is-err" onClick={() => setDisconnecting(true)}>
+                {c.disconnect}
+              </button>
+            </>
           ) : (
             <form method="post" action="/api/auth/github/connect">
               <input type="hidden" name="returnTo" value="/settings?tab=connections" />
@@ -135,72 +140,59 @@ export function Connections({
               </Button>
             </form>
           )}
-        </Row>
-        <div className="acct-info">
-          <p>{c.githubNote}</p>
-          <p>{githubAccess.app ? c.githubAppAccess : c.githubOauthAccess}</p>
-          <div className="acct-acts">
-            <a className="ui-link" href={githubAccess.url} target="_blank" rel="noreferrer">
-              {c.githubManage}
-              <Icon name="external" className="" />
-            </a>
-            {github && (
-              <form method="post" action="/api/auth/github/connect">
-                <input type="hidden" name="returnTo" value="/settings?tab=connections" />
-                <button type="submit" className="ui-link">{c.githubReconnect}</button>
-              </form>
-            )}
-          </div>
         </div>
+        <p className="acct-fine">{c.githubNote}</p>
       </Section>
 
-      <Section
-        title={c.domains}
-        aside={
-          <Button
-            small
-            icon="plus"
-            onClick={() => {
-              setError('');
-              setAdding(true);
-            }}
-          >
-            {c.addDomain}
-          </Button>
-        }
-      >
-        <p className="ui-small">{c.domainsBody}</p>
-        {domains.length === 0 && <p className="acct-none">{c.noDomains}</p>}
-        {domains.map((domain) => (
-          <Row
-            key={domain.id}
-            title={<strong className="acct-mono">{domain.domain}</strong>}
-            note={
-              <p>
-                {domain.method ? c.method[domain.method] : `${c.method.dns_txt} / ${c.method.well_known}`} · {c.shared}
-                {domain.checkedAt && domain.status !== 'verified' && ` · ${fill(c.lastChecked, { time: formatDateTime(domain.checkedAt, locale) })}`}
-              </p>
-            }
-          >
-            <Badge tone={domain.status === 'verified' ? 'ok' : domain.status === 'failed' ? 'err' : 'warn'} icon={domain.status === 'verified' ? 'check' : 'clock'}>
-              {c.status[domain.status]}
-            </Badge>
-            {domain.status !== 'verified' && (
-              <Button
-                small
-                onClick={() => {
-                  setError('');
-                  setWizard({ domain, method: domain.method ?? 'dns_txt' });
-                }}
-              >
-                {c.continue}
-              </Button>
-            )}
-            <Button small look="danger" icon="trash" aria-label={`${c.remove} ${domain.domain}`} onClick={() => setRemoving(domain)}>
-              {c.removeConfirm}
-            </Button>
-          </Row>
-        ))}
+      <Section title={c.domains}>
+        <p className="acct-fine">{c.domainsBody}</p>
+        {domains.length === 0 ? (
+          <StateCard icon="globe" title={c.noDomains} />
+        ) : (
+          <ul className="set-rows" role="list">
+            {domains.map((domain) => (
+              <li key={domain.id} className="set-row">
+                <div>
+                  <b className="acct-mono">{domain.domain}</b>
+                  <small>
+                    {domain.status === 'verified'
+                      ? `${domain.method ? c.method[domain.method] : c.method.dns_txt} · ${c.shared}`
+                      : domain.checkedAt
+                        ? fill(c.lastChecked, { time: formatRelative(domain.checkedAt, now, locale, t.discover.public.qa.justNow) })
+                        : `${c.method.dns_txt} / ${c.method.well_known}`}
+                  </small>
+                </div>
+                <Badge tone={domain.status === 'verified' ? 'ok' : domain.status === 'failed' ? 'err' : 'warn'}>{c.status[domain.status]}</Badge>
+                {domain.status !== 'verified' && (
+                  <Button
+                    small
+                    onClick={() => {
+                      setError('');
+                      setWizard({ domain, method: domain.method ?? 'dns_txt' });
+                    }}
+                  >
+                    {c.continue}
+                  </Button>
+                )}
+                <button type="button" className="set-text-btn is-err" aria-label={`${c.remove} ${domain.domain}`} onClick={() => setRemoving(domain)}>
+                  <Icon name="trash" className="" />
+                  {c.remove}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Button
+          small
+          icon="plus"
+          className="set-start"
+          onClick={() => {
+            setError('');
+            setAdding(true);
+          }}
+        >
+          {c.addDomain}
+        </Button>
       </Section>
 
       <ConfirmDialog
@@ -275,7 +267,6 @@ export function Connections({
         open={Boolean(wizard)}
         onClose={() => setWizard(null)}
         title={c.wizardVerifyTitle}
-        subtitle={c.wizardSubtitle}
         icon="shield"
         footer={
           <>
@@ -290,36 +281,33 @@ export function Connections({
       >
         {wizard && (
           <div className="acct-stack">
-            <p className="acct-mono">{wizard.domain.domain}</p>
-            <Tabs
-              id="domain-method"
-              label={c.wizardVerifyTitle}
-              items={(['dns_txt', 'well_known'] as const).map((method) => ({ key: method, label: c.method[method] }))}
-              value={wizard.method}
-              onChange={(method) => setWizard({ ...wizard, method })}
-            />
-            <div id="domain-method-panel" role="tabpanel" aria-labelledby={`domain-method-${wizard.method}`} className="acct-stack">
-              <p className="ui-small">{wizard.method === 'dns_txt' ? c.dnsHint : c.fileHint}</p>
-              <dl className="acct-facts acct-code-facts">
-                {wizard.method === 'dns_txt' ? (
-                  <>
-                    {row(c.host, dnsRecordName(wizard.domain.domain))}
-                    {row(c.type, 'TXT')}
-                    {row(c.value, wizard.domain.challenge)}
-                  </>
-                ) : (
-                  <>
-                    {row(c.filePath, wellKnownUrl(wizard.domain.domain))}
-                    {row(c.fileContent, wizard.domain.challenge)}
-                  </>
-                )}
+            <p className="acct-fine">{c.either}</p>
+            <section className="set-verify">
+              <h3>{c.method.dns_txt}</h3>
+              <p className="acct-fine">{c.dnsHint}</p>
+              <dl>
+                {row(c.host, dnsRecordName(wizard.domain.domain))}
+                {row(c.type, 'TXT')}
+                {row(c.value, wizard.domain.challenge)}
               </dl>
-            </div>
-            <Button icon="copy" onClick={() => copy(wizard.domain.challenge)}>
-              {c.copy}
-            </Button>
-            <Note>{c.either}</Note>
-            {error && <Note tone="err" role="alert">{error}</Note>}
+            </section>
+            <section className="set-verify">
+              <h3>{c.method.well_known}</h3>
+              <p className="acct-fine">{c.fileHint}</p>
+              <dl>
+                {row(c.filePath, wellKnownUrl(wizard.domain.domain))}
+                {row(c.fileContent, wizard.domain.challenge)}
+              </dl>
+              <button type="button" className="set-text-btn" onClick={() => copy(wizard.domain.challenge)}>
+                <Icon name="copy" className="" />
+                {c.copy}
+              </button>
+            </section>
+            {error && (
+              <Note tone="err" icon="alert" role="alert">
+                {error}
+              </Note>
+            )}
           </div>
         )}
       </Dialog>

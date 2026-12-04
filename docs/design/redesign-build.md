@@ -9,7 +9,8 @@
 | 样式变量、共用组件、站点框架（顶栏、头像菜单、手机菜单、页脚） | 新 |
 | 首页 `/` | 新（含第 46–47 版：两种赚钱方式、吸顶的顶栏） |
 | 发帖窗口 `?compose=…`（任何页面都能打开） | 新，用共用提问框 |
-| Explore `/explore`：Ree 和「帖子」两个标签；帖子流、帖子搜索、频道在「帖子」标签 `/explore?posts=…` | 新（标签和帖子流；帖子页、频道页、Ree 页还是旧样式） |
+| Explore `/explore`：Ree 和「帖子」两个标签；帖子流、帖子搜索、频道在「帖子」标签 `/explore?posts=…` | 新（标签和帖子流；频道页、Ree 页还是旧样式） |
+| 帖子页 `/p/[id]` | 新，按第 47 版设计稿逐个状态对过（宽 1440 和 390、中英文）；频道页 `/c/[name]` 还是旧样式 |
 | `/settings`（全部标签）、`/settings/identity`、`/notifications`、`/activities` | 新 |
 | 新建 Ree `/rees/new` | 新，先创建再加知识（agent-first.md §3.1） |
 | 我的 Ree：`/rees`（含我的收藏）、知识库和来源预览、设置、统计、`/workspace/answers`、`/workspace/sources`，以及它们共用的 Ree 管理头 | 新 |
@@ -69,7 +70,35 @@ import { UI_ROOT } from '@/components/ui/kit/root';
 | 弹窗、菜单 | `Dialog`、`ConfirmDialog`、`Menu`。键盘操作和焦点已经处理好。`Dialog` 自带 `UI_ROOT`，旧页面也能打开它 |
 | 提示 | `useToast()`。在框架里自动是新样式，在后台和登录页还是旧样式 |
 | 翻页和状态 | `Pagination`、`Loading`、`SkeletonCard`、`StateCard`（空状态和加载失败，`actions` 里一定要给下一步） |
+| 页面外壳 | `Page`（`width`：`wide`、`narrow`、`list`；`busy`）、`PageHead`（`title`、`lede`、`aside`），在 `kit/page.tsx`。账户类页面的标题、加载和出错都用它们 |
+| 复制 | `CopyField`（`label`、`value`、`copyLabel`、`copied`、`failed`），在 `kit/copy-field.tsx`：一行代码样式的值，加一个复制按钮（邀请链接） |
+| 小变体 | `Pagination look="text"`（「上一页 · 第 n / m 页 · 下一页」）、`SkeletonCard kind="post" \| "person"`、`Badge tone="mute" \| "private"`、`Button small`、`Input` 加 `is-mono`、`.ui-page-in.is-wide` |
 | Ree 和问答 | `ReeMarkAvatar`、`QuestionBubble`、`AnswerBubble`、`Citation`。长回答或者有标题、列表的，用文章排版 |
+
+#### 顶栏和展示用的共用组件（用户 2026-12-04：能复用的都提成组件）
+
+**顶栏只有一个。** 每个页面都由 `app/(product)/layout.tsx` 套上 `SiteFrame`（`components/shell/site-frame.tsx`），里面的 `SiteHeader` 画导航（Rees · 悬赏 · 价格 · 关于，登录后是 Rees · 悬赏 · 我的 Ree）、语言、登录和注册、通知和账号菜单。页面不要自己画顶栏，也不要在自己的 CSS 里改 `.site-top`。页面之间的不同用参数表示：
+
+| 组件 | 参数 | 说明 |
+| --- | --- | --- |
+| `SiteFrame` | `user: ShellUser \| null`、`children` | 顶栏、页面、页脚、发帖窗口和提示。访客是 `null` |
+| `SiteHeader` | `user`、`sticky?: boolean` | `sticky` 时一直在最上面，滚动后加阴影（`is-sticky` / `is-stuck`）。现在只有首页用，由 `SiteFrame` 按网址决定 |
+| `currentPlace(path)` | 网址 | 当前页属于顶栏的哪一项：`rees`、`bounty`、`mine`、`pricing`、`about` 或 `null` |
+
+分享页 `/s/[slug]` 按设计没有站点顶栏，用自己的 `ShareFrame`。
+
+**展示用的部件**在 `components/ui/kit/showcase.tsx`，样式在 `showcase.css`，都在 `.ui` 根里用：
+
+| 组件 | 参数 | 用在 |
+| --- | --- | --- |
+| `StatPills` | `label`（列表的读屏名字）、`items: { key, value, label, short?, title?, tone?: 'c1' \| 'c2' \| 'coral' }[]` | 首页的统计。数字会从 0 跑上来；手机上用 `short` |
+| `CountUp` | `value` | 单独一个跑上来的数字，读屏直接读真实数字 |
+| `Tag` | `tone?: 'mute' \| 'ok' \| 'coral'` | 官方、你的、即将上线、你定价 |
+| `SectionTitle` | `id?`、`icon?`、`children` | 居中的小标题加图标（h2） |
+| `FeatureCard` | `icon`、`tone?: 'coral' \| 'ok'`、`title`、`tag?`、`note?`、`noteIcon?`、`link: { href, label }`、`children` | 只提供一件事的卡片。只有链接文字是链接，点整张卡也能用 |
+| `.ui-chip.is-float` | 类名 | 浮在页面上的小胶囊，比如首页的示例问题 |
+
+提问框用 `AskBox`（见下面「提问框」）。图标都在 `components/ui/icons.tsx`，路径照抄设计稿，线宽 1.9。新部件放进 kit 时，在这张表里加一行。
 
 Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：主人选过颜色就用选的，没选过就按 id 固定取一个，所以要把 `ree.color` 传给头像。
 
@@ -81,12 +110,12 @@ Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：�
 | --- | --- |
 | Ree 卡片 | `ree-card.tsx`：`ReeCard`（外层用 `rcard-grid`，三列、两列、一列）、`ReeCover`（上传的封面或默认封面）。`lib/services/explore.ts` 的 `ReeCard` 可以直接传；数据少也行，没给的就不显示（必需的见 `ReeCardData`）。`actions` 可以替换「提问」和复制分享链接的按钮 |
 | 帖子卡片 | `post-card.tsx`：`PostCard`，直接传 `PostView`。各种状态、投票、收藏和私密帖子的规则都在里面。`footer` 可以多加一行，例如主人的置顶和隐藏。卡片自己记着投票和收藏，数据换了要换 `key` |
-| 帖子的各部分 | `post-parts.tsx`：`PostMeta`、`HashtagText`、`ChannelChips`、`QuoteCard`、`PostHelpful`、`PostSave`、`PostState`、`NoAnswer`、`useCopyPostLink`；图片在 `post-images.tsx`（`PostImages`、`PostImageThumb`） |
-| 回答 | `answer.tsx`：`AnswerArticle`（`actions` 里没给的操作不显示）、`WaitingAnswer`（正在回答）、`answerRee`；`answer-text.tsx`：`AnswerText`、`AnswerSources`，只要正文和出处时用（例如试问） |
-| AI 通用回答 | `ai-answer.tsx`：`AiRound`（各种状态）、`AiAnswerCard`、`AiGuide` |
+| 帖子的各部分 | `post-parts.tsx`：`PostMeta`（`page` 是帖子页的样子：分类加公开或私密）、`Visibility`（公开、私密 · 仅你可见）、`QuoteStrip`（问题里「引用了」那一条）、`AuthorAvatar`（自己的 30px，别人的 26px）、`HashtagText`、`ChannelChips`、`QuoteCard`、`PostHelpful`、`PostSave`（`withLabel` 带文字）、`PostState`、`NoAnswer`、`useCopyPostLink`；图片在 `post-images.tsx`（`PostImages`、`PostImageThumb`） |
+| 回答 | `answer.tsx`：`AnswerArticle`（名字下面是「主人 · 价格」；`mentioned`、`added` 加「被 @」「新加」标签；`actions` 里没给的操作不显示）、`WaitingAnswer`（正在回答；给了 `text` 就是写到一半的气泡）、`Tag`（小标签，`paid` 是付费回答）、`useReeNote`（「主人 · n credits」）、`answerRee`；`answer-text.tsx`：`AnswerText`（`bare` 不要气泡）、`AnswerSources`（「[n] 标题」），只要正文和出处时用（例如试问） |
+| AI 通用回答 | `ai-answer.tsx`：`AiRound`（各种状态）、`AiAnswerCard`（按设计稿只有「有帮助」和「复制」）、`AiGuide`（「想要有出处的回答？」：`lead` 放在最前面的选项，`label` 和 `children` 放一组 Ree） |
 | 出处面板 | `source-panel.tsx`：`SourcePanel`。只有能管理这个知识库的人才传 `canOpen` |
 | 收藏和分享 | `favorite-button.tsx`：`FavoriteButton`，访客不传 `favorite`，主人自己的 Ree 不放；`share-button.tsx`：`ShareButton`。`state` 必填，用 `share-state.ts` 的 `shareStateOf(ree)` 算；只有列表里全是已公开、已发布的 Ree 时，才可以直接写 `"public"`。`settingsHref` 只传给主人 |
-| 小组件 | `bits.tsx`：`Action`（小的文字操作）、`ConfirmAction`（原地确认）、`Pending`（三个点）、`RoleTag`（官方、认证） |
+| 小组件 | `bits.tsx`：`Action`（小的文字操作，`icon` 可以不给）、`ConfirmAction`（原地确认，`icon` 可以不给）、`Pending`（三个点）、`RoleTag`（官方、认证） |
 
 ```tsx
 const [source, setSource] = useState<CitationSnapshot | null>(null);
@@ -134,7 +163,7 @@ const [source, setSource] = useState<CitationSnapshot | null>(null);
 
 ### 吸顶
 
-站点顶栏不吸顶，只有首页例外（第 47 版）：首页的顶栏一直在最上面，手机上也是，滚动后加一层浅阴影（`home.css` 和 `hero.tsx` 的 `useStuckHeader`）。首页因此没有自己的吸顶条。
+站点顶栏不吸顶，只有首页例外（第 47 版）：首页的顶栏一直在最上面，手机上也是，滚动后加一层浅阴影（`SiteHeader` 的 `sticky`，样式在 `site-frame.css`）。首页因此没有自己的吸顶条。
 
 其他页面最多有一条自己的吸顶条，贴在最上面（`.ui-sticky`，吸住时加 `is-stuck`），手机上不超过约 100px。进入和退出用两个不同的滚动位置，免得来回抖。
 
@@ -162,7 +191,7 @@ const [source, setSource] = useState<CitationSnapshot | null>(null);
 - 引用确实找不到或不可见时，不能发布。网络、限流或服务器出错时，保留文字，可以重试，也可以直接发布，由服务端检查。
 - 按 Enter 或 Cmd/Ctrl+Enter 发送前，要先用 `isEnterKey` 或 `isSendKey` 判断，这样输入法确认用的 Enter 不会触发发送。推荐 Ree 和首页预览会等输入法输完字再查，同样的文字不会马上重复查。
 - 同一页的示例问题用 `prefillAsk(draftKey, text)` 填进去。
-- **问题不放进网址。** 找推荐的 Ree、预览和发送都放在请求正文里。唯一的例外是搜索：首页的公开草稿按回车或点「发送」，会打开 `/explore?q=…`（已定，见 agent-first.md §1.1）。公开问、私下问和登录都不走这个链接。`?ask=` 只给原来就在用的链接，不要再加新的。
+- **问题不放进网址。** 找推荐的 Ree、预览和发送都放在请求正文里。唯一的例外是搜索：首页的公开草稿按回车或点「发送」，会打开 `/explore?q=…`（已定，见 agent-first.md §1.1）。公开问、私下问和登录都不走这个链接。`?ask=` 只给原来就在用的链接，不要再加新的。别的页面要把问题带进发帖窗口时，用 `components/content/handoff-link.tsx` 的 `HandoffLink`：问题存在这个标签页里（`handOffAsk`），网址里只有固定的 `draft=handoff`。只有文字写明会公开的按钮才能传 `public`；来自私密帖子的问题一直是 `private`。
 - **首页的私密草稿不搜索（用户 2026-12-01 确定）。** 按回车或点「发送」，会打开私密提问窗口，文字已填好，不会自动发送；访客则先去登录，草稿保留。按之前，输入框会用提示和按钮名说明这一点。去哪里由 `flow.ts` 的 `homeSend` 决定，所有提交都走它；带文字的网址只由 `homeSearchHref` 生成，私密草稿没有这种网址，所以不显示「在 Explore 看全部」。点「公开问」或在窗口里切到公开后、清空后重新输入时，恢复正常搜索。
 - 分享页的免登录提问（`visitor-ask.tsx`）是另一套规则，不在 `AskBox` 里，要保留。
 - 字数、余额、价格、次数和权限都由服务端决定，提问框只是提前提示。
@@ -175,7 +204,10 @@ const [source, setSource] = useState<CitationSnapshot | null>(null);
 - 旧网址 `/?tab=…`、`/?q=…`、`/explore?tab=posts|unanswered` 由 `middleware.ts`（`movedPostsPath`）用 307 转到对应的标签，保留语言和其他参数。`/?tab=` 是未知值、空搜索或重复参数时仍是首页。
 - `/?compose=…` 打开首页和发帖窗口。`/talk` 等旧链接照常能用。
 - 首页下方原来的「大家在问」不在设计稿里，已删掉（用户 2026-12-04 确定）。它的入口搬到 Explore 的「帖子」标签。它给屏幕阅读器和搜索引擎的真实问答和链接没有另外保留：不画出来又只给机器看的链接不做；这些问答在「帖子」标签和帖子页里都能读到。
-- **两种赚钱方式（第 46 版，`components/home/earn.tsx`）。** 只在输入框没有文字时显示，放在示例问题下面。悬赏功能还没做（用户 2026-12-04 确定先写「即将上线」）：悬赏卡只写规则和「即将上线」，没有数字、推荐悬赏和链接，也不能点。做好悬赏后，换成进行中的个数和悬赏列表的链接。查询费卡的数字来自代码和后台：查询费范围 `QUERY_FEE`、到期天数 `EARNED_MATURITY_DAYS`、提现门槛读后台的当前设置（读不到就不写金额）；访客去价格页的创作者提现问答 `/pricing#faq-q5`，登录后去 `/rees/new`。
+- **两种赚钱方式（第 46 版，`components/home/earn.tsx`）。** 只在输入框没有文字时显示，放在示例问题下面。悬赏功能还没做（用户 2026-12-04 确定「照搬样式，先指向即将上线页」）：悬赏卡用设计稿的样式，写规则和「即将上线」，链接「看悬赏怎么玩」去 `/bounties`；没有进行中的个数和推荐悬赏，不放假数字。做好悬赏后，换成进行中的个数、推荐悬赏和悬赏列表的链接。查询费卡的数字来自代码和后台：查询费范围 `QUERY_FEE`、到期天数 `EARNED_MATURITY_DAYS`、提现门槛读后台的当前设置（读不到就不写金额）；访客去价格页的创作者提现问答 `/pricing#faq-q5`，登录后去 `/rees/new`。
+
+- **严格按设计稿（用户 2026-12-04）。** 首页的顶栏、统计、标题、提问框、示例问题、赚钱方式、气泡墙和手机布局都按第 47 版设计稿的尺寸、颜色和间距做，图标用设计稿的线条（`components/ui/icons.tsx`，全站共用，线宽 1.9）。手机上弹窗是贴底的面板（`kit.css`，680px 以下）。和设计稿不同、要等功能做好的地方：顶栏的「待你确认」不做；顶栏没有「+」，发帖从首页提问框或 Explore 的「帖子」开始；统计只是数字，不链接。
+- **`/bounties`（悬赏即将上线）。** 顶栏的「悬赏」和首页的悬赏卡都到这里。页面用设计稿悬赏页的头部和「怎么参加」，规则来自 `docs/design/bounties.md`，写明是当前设计、上线前可能调整；不列悬赏，没有报名和数字，只有「先建一个 Ree」和「逛逛 Rees」。悬赏做好后，这个页面换成真正的悬赏列表。
 
 **预览限额（数字暂定）。** 首页预览先检查自己的限额，再计入搜索的总限额，所以需要付费的调用总数不会变多。按 IP 和账号分别计算，每分钟最多 10 次；如果搜索限额的三分之一（向下取整）更少，就用这个数，是 0 就不预览。后台改了搜索限额，这里也会跟着变。预览超限时，不占用搜索限额，也不会去搜索；页面会提示点「发送」照样能搜索；如果是私密草稿，就提示仍然可以直接提问。规则在 `previewLimit` 和 `allowPreview`。
 

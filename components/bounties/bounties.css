@@ -1,0 +1,165 @@
+/* 悬赏 while it is coming (bounties-soon.tsx): the mock-up's 悬赏 page (v47 .ex, .mr-head, .bhow), inside a `.ui` root. */
+
+.bt-page {
+  position: relative;
+  isolation: isolate;
+}
+.bt-bg {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 420px;
+  background:
+    radial-gradient(30% 70% at 10% 0%, var(--color-re-blob-1), transparent 70%),
+    radial-gradient(28% 70% at 90% 0%, var(--color-re-blob-3), transparent 70%),
+    radial-gradient(30% 60% at 55% 0%, var(--color-re-blob-2), transparent 70%);
+  opacity: 0.8;
+  pointer-events: none;
+}
+.bt-in {
+  width: min(1120px, 100%);
+  align-content: start;
+}
+.bt-head h1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+}
+.bt-head p {
+  margin-top: 2px;
+  color: var(--color-re-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.bt-soon {
+  padding: 2px 10px;
+  border-radius: var(--radius-re-pill);
+  background: var(--color-re-coral-50);
+  color: var(--color-re-coral-700);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.bt-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 16px;
+  padding: 18px 20px;
+  border: 2px dashed #ffc2b4;
+  border-radius: 24px;
+  background: var(--color-re-card);
+  box-shadow: var(--shadow-re-sm);
+}
+.bt-notice > div:first-of-type {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.bt-notice h2 {
+  font-size: 17px;
+  font-weight: 900;
+}
+.bt-notice p {
+  margin-top: 2px;
+  color: var(--color-re-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.bt-notice-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px 14px 14px 5px;
+  background: var(--color-re-coral-50);
+  color: var(--color-re-coral-600);
+}
+.bt-notice-icon > svg {
+  width: 22px;
+  height: 22px;
+}
+.bt-notice-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bt-how,
+.bt-rules {
+  padding: 16px 18px;
+  border-radius: 24px;
+  background: var(--color-re-card);
+  box-shadow: var(--shadow-re-sm);
+}
+.bt-how h2,
+.bt-rules h2 {
+  margin-bottom: 10px;
+  font-size: 17px;
+  font-weight: 900;
+}
+.bt-how ol {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bt-how li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.bt-how-n {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px 12px 12px 4px;
+  background: var(--color-re-coral-50);
+  color: var(--color-re-coral-500);
+}
+.bt-how-n > svg {
+  width: 16px;
+  height: 16px;
+}
+.bt-how b {
+  font-size: 13.5px;
+  font-weight: 900;
+}
+.bt-how p {
+  margin-top: 2px;
+  color: var(--color-re-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.bt-rules-note {
+  margin: -6px 0 10px;
+  color: var(--color-re-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.bt-rules ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+@media (max-width: 1100px) {
+  .bt-how ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .bt-how ol { grid-template-columns: minmax(0, 1fr); }
+  .bt-head h1 { font-size: 24px; }
+}

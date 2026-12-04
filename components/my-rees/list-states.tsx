@@ -51,7 +51,7 @@ export function ReesListError({ reset }: { reset: () => void }) {
     <Frame>
       <StateCard
         error
-        icon="info"
+        icon="alert"
         title={f.title}
         body={f.body}
         actions={

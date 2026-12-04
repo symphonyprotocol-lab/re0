@@ -617,7 +617,7 @@ export function AddKnowledgePanel({
       </div>
       {tip}
       <p className="rkn-tip">
-        <Icon name="terminal" className="" />
+        <Icon name="term" className="" />
         {P.mcpTip}{' '}
         <Link className="ui-link" href="/settings?tab=api">
           {P.mcpGo} <Icon name="arrow" className="" />

@@ -126,7 +126,7 @@ export function ReeTry({ ree, readiness, initial }: { ree: TryRee; readiness: { 
 
   const note = !ready ? (
     readiness.processing ? (
-      <Note tone="info" icon="clock" role="status">
+      <Note tone="info" icon="loader" role="status">
         <span className="rtry-grow">{fill(y.processing, { n: n(readiness.processing) })}</span>
         <Link href={knowledgeHref} className={buttonClass('white', { small: true })}>
           {y.toKnowledge}

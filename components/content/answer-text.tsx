@@ -2,9 +2,7 @@
 
 import { useMemo, type ReactNode } from 'react';
 import { answerBlocks, inlineTokens, isArticle, type AnswerBlock } from '@/lib/domain/answer-blocks';
-import { locatorLabel, type CitationSnapshot } from '@/lib/domain/answer';
-import { KIND_ICONS } from '@/components/knowledge/kind-icons';
-import { Icon } from '@/components/ui/icons';
+import type { CitationSnapshot } from '@/lib/domain/answer';
 import { useI18n } from '@/i18n/client';
 import { fill } from '@/i18n/format';
 import './answer.css';
@@ -86,7 +84,7 @@ function block(entry: AnswerBlock, marks: Marks, key: string): ReactNode {
  * `onSource`; one without a source stays plain text. An AI answer has no
  * sources: `plain` drops its numbers. `marker` draws a summary's `[A2]`.
  */
-export function AnswerText({ text, citations = [], onSource, plain = false, marker, dashed = false, failed = false, children }: {
+export function AnswerText({ text, citations = [], onSource, plain = false, marker, dashed = false, bare = false, failed = false, children }: {
   text: string;
   citations?: readonly CitationSnapshot[];
   onSource?: (citation: CitationSnapshot) => void;
@@ -94,6 +92,8 @@ export function AnswerText({ text, citations = [], onSource, plain = false, mark
   marker?: (marker: string, key: string) => ReactNode;
   /** Not from a Ree: a dashed frame in place of the card. */
   dashed?: boolean;
+  /** Inside a card of its own (圆桌总结): no frame at all. */
+  bare?: boolean;
   /** It did not complete: says so (and that the credits came back) under what was written. */
   failed?: boolean;
   children?: ReactNode;
@@ -114,7 +114,7 @@ export function AnswerText({ text, citations = [], onSource, plain = false, mark
     },
   };
   return (
-    <div className={`ans-body${isArticle(blocks) ? ' is-article' : ''}${dashed ? ' is-dashed' : ''}`}>
+    <div className={`ans-body${isArticle(blocks) ? ' is-article' : ''}${dashed ? ' is-dashed' : ''}${bare ? ' is-bare' : ''}`}>
       {blocks.map((entry, index) => block(entry, marks, String(index)))}
       {children}
       {failed && <p className="ans-failed">{t.chat.failed}</p>}
@@ -124,19 +124,16 @@ export function AnswerText({ text, citations = [], onSource, plain = false, mark
 
 /** An answer's sources, under it: each opens the source panel. */
 export function AnswerSources({ citations, onSource }: { citations: readonly CitationSnapshot[]; onSource: (citation: CitationSnapshot) => void }) {
-  const { locale } = useI18n();
   if (citations.length === 0) return null;
   return (
     <ul className="ans-sources">
       {citations.map((entry) => {
-        const where = locatorLabel(entry.locator, locale);
+        /* Where in the source is in its panel. */
         return (
           <li key={entry.index}>
             <button type="button" className="ans-source" onClick={() => onSource(entry)}>
-              <Icon name={KIND_ICONS[entry.kind]} className="" />
               <span>
                 [{entry.index}] {entry.title}
-                {where && ` · ${where}`}
               </span>
             </button>
           </li>

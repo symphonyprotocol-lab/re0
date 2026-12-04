@@ -123,7 +123,7 @@ export default async function PricingPage() {
         />
       </div>
       <p className="text-center">
-        <Link href="/settings?tab=balance#redeem" className="text-link">
+        <Link href="/settings?tab=redeem" className="text-link">
           {t.billing.redeem.link}
         </Link>
       </p>

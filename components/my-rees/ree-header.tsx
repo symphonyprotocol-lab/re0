@@ -71,7 +71,7 @@ export async function ReeHeader({ ree, active, actions }: {
             { href: `${base}/knowledge`, label: tab('notebook', t.myRees.tabs.knowledge), current: active === 'knowledge' },
             { href: `${base}/settings`, label: tab('pen', t.reeSetup.tabs.settings), current: active === 'settings' },
             { href: `${base}/statistics`, label: tab('barChart', t.myRees.tabs.stats), current: active === 'statistics' },
-            { href: `${base}/chat`, label: tab('message', t.reeSetup.tabs.chat), current: active === 'chat' },
+            { href: `${base}/chat`, label: tab('msg', t.reeSetup.tabs.chat), current: active === 'chat' },
           ]}
         />
       </div>

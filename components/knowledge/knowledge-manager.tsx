@@ -428,7 +428,7 @@ export function KnowledgeManager({ reeId }: { reeId: string }) {
               {k.add}
             </Button>
             <Link href="/settings?tab=api" className={buttonClass('secondary')}>
-              <Icon name="terminal" className="" />
+              <Icon name="term" className="" />
               {L.mcpAdd}
             </Link>
           </div>
@@ -561,10 +561,9 @@ export function KnowledgeManager({ reeId }: { reeId: string }) {
             )}
 
             {failed && !data && (
-              // TODO: icon "alert" (the mock's triangle) once the account session's icon lands.
               <StateCard
                 error
-                icon="info"
+                icon="alert"
                 title={L.loadError}
                 body={t.common.errors.generic}
                 actions={

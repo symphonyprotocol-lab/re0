@@ -72,7 +72,7 @@ export function McpDialog({ open, onClose, connect }: { open: boolean; onClose: 
 
   return (
     <>
-      <Dialog open={open} onClose={onClose} icon="terminal" title={m.title} subtitle={m.lede} footer={<Button onClick={onClose}>{t.common.actions.close}</Button>}>
+      <Dialog open={open} onClose={onClose} icon="term" title={m.title} subtitle={m.lede} footer={<Button onClick={onClose}>{t.common.actions.close}</Button>}>
         <div className="myr-mcp">
           <section>
             {step(1, m.key)}
@@ -92,8 +92,8 @@ export function McpDialog({ open, onClose, connect }: { open: boolean; onClose: 
             <Segmented
               label={m.connect}
               items={[
-                { key: 'claude', label: 'Claude Code', icon: 'terminal' },
-                { key: 'codex', label: 'Codex', icon: 'terminal' },
+                { key: 'claude', label: 'Claude Code', icon: 'term' },
+                { key: 'codex', label: 'Codex', icon: 'term' },
               ]}
               value={tool}
               onChange={setTool}
@@ -135,7 +135,7 @@ export function McpDialog({ open, onClose, connect }: { open: boolean; onClose: 
                 {connect.keys.map((key) => (
                   <div key={key.id} className="myr-key">
                     <span className="myr-cli">
-                      <Icon name="terminal" className="" />
+                      <Icon name="term" className="" />
                       {key.name}
                     </span>
                     <span>

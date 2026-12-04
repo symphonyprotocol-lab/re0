@@ -22,10 +22,6 @@
 
 /* ---- The title (mock-up `.mr-head`) ----------------------------------- */
 
-.myr-title { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
-.myr-title > div:first-child { flex: 1 1 320px; min-width: 0; }
-.myr-title h1 { font-size: 28px; font-weight: 900; line-height: 1.3; letter-spacing: -0.5px; overflow-wrap: anywhere; }
-.myr-title p { margin-top: 2px; color: var(--color-re-muted); font-size: 14px; font-weight: 600; }
 .myr-title-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .myr-title-actions .ui-btn.is-secondary { background: transparent; }
 .myr-title-actions .ui-btn.is-secondary:hover { background: #eef0f7; }
@@ -208,7 +204,6 @@ a.myr-kr:hover { text-decoration: underline; text-underline-offset: 3px; }
   .myr-table .ui-table-row > .myr-cell-actions { justify-content: flex-start; }
 }
 @media (max-width: 680px) {
-  .myr-title h1 { font-size: 24px; }
   .myr-title-actions { width: 100%; }
   .myr-grid, .myr-favs, .myr-two { grid-template-columns: minmax(0, 1fr); }
   .myr-bar { gap: 8px; }
