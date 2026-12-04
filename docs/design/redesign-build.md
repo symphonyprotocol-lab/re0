@@ -95,6 +95,19 @@ import { UI_ROOT } from '@/components/ui/kit/root';
 | `FeatureCard` | `icon`、`tone?: 'coral' \| 'ok'`、`title`、`tag?`、`note?`、`noteIcon?`、`link: { href, label }`、`children` | 只提供一件事的卡片。只有链接文字是链接，点整张卡也能用 |
 | `.ui-chip.is-float` | 类名 | 浮在页面上的小胶囊，比如首页的示例问题 |
 
+**浏览用的部件**在 `components/ui/kit/discover.tsx`，样式在 `discover.css`，先给 Explore 画，Ree 页、我的 Ree、我的收藏、通知等页面也用：
+
+| 组件 | 参数 | 用在 |
+| --- | --- | --- |
+| `TileGrid` | `id?`、`label?`（读屏名字）、`busy?`、`children` | Ree 卡片的网格：三列，1100px 以下两列，手机一列 |
+| `ReeTile` | `label`、`href`、`cover`、`corner?`（封面右上角，比如收藏）、`coverBadges?`（封面左上角的状态，比如草稿、公开）、`avatar`、`name`、`owner?`、`intro?`、`question?`、`meta?: { key, icon?, hot?, label }[]`、`foot?` | 设计稿的 `.rcard`。只排版，不查数据；Explore 的 `foot` 是分类、价格和「问它」，主人的页面可以换成知识库、统计和设置 |
+| `TileSkeleton` | `post?` | 卡片或帖子加载时的形状，只是外观；「正在加载」由列表说一次 |
+| `ChipBar` | `label`、`children` | 一行能横向滑动的筛选，里面放 `.ui-chip` 的链接或按钮；数字用 `<small>` |
+| `SortPill` | `label`、`value`、`options: { key, label }[]`、`onChange` | 列表的排序 |
+| `ArtEmpty` | `question`、`title`、`body?`、`actions?` | 没人能回答这个问题：问题的气泡、还没来的回答、说明和下一步 |
+
+页签用 `choices.tsx` 的 `LinkTabs`（数字用 `count`），卡片大小的空状态和「太频繁」用 `StateCard`，药丸按钮用 `buttonClass('primary' | 'secondary', { small })`。
+
 提问框用 `AskBox`（见下面「提问框」）。图标都在 `components/ui/icons.tsx`，路径照抄设计稿，线宽 1.9。新部件放进 kit 时，在这张表里加一行。
 
 Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：主人选过颜色就用选的，没选过就按 id 固定取一个，所以要把 `ree.color` 传给头像。

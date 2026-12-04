@@ -7,12 +7,15 @@ import { useI18n } from '@/i18n/client';
 import { postsHref } from '@/lib/domain/posts-view';
 import './explore.css';
 
+/** Where 悬赏 lives. Until bounties exist it is a page that says they are coming. */
+export const BOUNTIES_HREF = '/bounties';
+
 /**
- * Explore's top bar, the same on both tabs: the search, then Rees / 帖子
- * and what filters this one. It sticks to the top and folds as the page
- * scrolls (`nextFolded`). `total`: how many Rees there are.
+ * Explore's top (v47): the box, then Rees / 帖子 / 悬赏 and what filters
+ * this tab. It sticks to the top and folds as the page scrolls
+ * (`nextFolded`). `total`: how many Rees there are.
  */
-export function ExploreHead({ current, total, search, filters }: { current: 'rees' | 'posts'; total?: number; search: ReactNode; filters: ReactNode }) {
+export function ExploreHead({ current, total, box, filters }: { current: 'rees' | 'posts'; total: number | null; box: ReactNode; filters?: ReactNode }) {
   const { t } = useI18n();
   const x = t.explore;
   const [folded, setFolded] = useState(false);
@@ -22,19 +25,19 @@ export function ExploreHead({ current, total, search, filters }: { current: 'ree
     window.addEventListener('scroll', follow, { passive: true });
     return () => window.removeEventListener('scroll', follow);
   }, []);
+  const tabs = [
+    { href: '/explore', label: t.posts.explore.rees, count: total ?? undefined, current: current === 'rees' },
+    { href: postsHref('for_you'), label: t.posts.explore.posts, current: current === 'posts' },
+    { href: BOUNTIES_HREF, label: x.bounties, current: false },
+  ];
   return (
-    <div className={`ui-sticky xpl-head${folded ? ' is-stuck' : ''}`}>
-      <div className="xpl-search">{search}</div>
+    <div className={`ui-sticky xpl-stick${folded ? ' is-stuck' : ''}`}>
+      <div className="xpl-search">{box}</div>
       <div className="xpl-row">
-        <LinkTabs
-          label={x.tabs}
-          toTop
-          items={[
-            { href: '/explore', label: t.posts.explore.rees, current: current === 'rees', count: total },
-            { href: postsHref('for_you'), label: t.posts.explore.posts, current: current === 'posts' },
-          ]}
-        />
-        <div className="xpl-filters">{filters}</div>
+        <div className="xpl-tabs">
+          <LinkTabs label={x.tabs} items={tabs} toTop />
+        </div>
+        {filters && <div className="xpl-fbar">{filters}</div>}
       </div>
     </div>
   );
