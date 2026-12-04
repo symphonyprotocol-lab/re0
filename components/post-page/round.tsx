@@ -23,13 +23,15 @@ import { fill, formatNumber } from '@/i18n/format';
  * `first`: the Rees of the first round; on a private post, any other one
  * was brought in with 加 Ree (新加).
  *
- * The post's author's rounds and the viewer's own are bubbles (v47
- * `follow`), with everything they can do there; anyone else's is a short
- * card (v47 `fu-st` / `folds` `.fux`): who and which round, the question,
- * then its answers in brief, two until it is opened.
+ * Every round is a bubble (v47 `follow`). In a long thread (`brief`)
+ * anyone else's is a short card instead (v47 `folds` `.fux`): who and which
+ * round, the question, then its answers in brief, two until it is opened.
+ * The viewer's own stay bubbles, with everything they can do there.
  */
-export function Round({ round, number, postId, isPrivate, first, signedIn, open: unfolded = false, busy, guide, onAi, onRefresh, onDelete, onReport, answer, children }: {
+export function Round({ round, brief = false, number, postId, isPrivate, first, signedIn, open: unfolded = false, busy, guide, onAi, onRefresh, onDelete, onReport, answer, children }: {
   round: FollowupView;
+  /** In a long thread: anyone else's round is a short card. */
+  brief?: boolean;
   number?: number;
   postId: string;
   isPrivate: boolean;
@@ -146,7 +148,7 @@ export function Round({ round, number, postId, isPrivate, first, signedIn, open:
   /* Refused, its AI answer is still its asker's (rejectedAi). */
   const aiKept = mine && round.status === 'rejected' && ai?.state === 'answered' ? ai : null;
 
-  if (!round.author.poster && !mine) {
+  if (brief && !mine) {
     /* Someone else's, so only what anyone may read: no state, cost or price of theirs. */
     return (
       <ThreadCard

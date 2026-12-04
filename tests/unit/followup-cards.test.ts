@@ -1,6 +1,6 @@
 /**
- * The follow-up thread (mock-up v47 follow, fu-st and folds): the post's
- * author's rounds are bubbles; anyone else's is a short card under
+ * The follow-up thread (mock-up v47 follow, fu-st and folds): every round
+ * is a bubble; in a long thread anyone else's is a short card under
  * 「n 条追问」, two answers until it is opened. A refused round's AI answer
  * is still its asker's, and a round whose price its asker turned down says
  * only that.
@@ -43,19 +43,23 @@ const base: PostView = {
 const CARD = 'class="thread-card"';
 
 describe('the follow-up thread', () => {
-  it('keeps the author’s rounds as bubbles, with no count over them', () => {
-    const html = page({ ...base, followupCount: 1, followups: [round({ id: 'f1', question: '口头通知算数吗？', answers: [answer('a1', '社保顾问', '要书面通知。')] })] });
-    expect(html).toContain('class="postpg-fu-q"');
+  it('draws every round of a short thread as a bubble, whoever asked, with no count over them', () => {
+    const html = page({ ...base, followupCount: 2, followups: [round({ id: 'f1', question: '口头通知算数吗？', answers: [answer('a1', '社保顾问', '要书面通知。')] }), round({ id: 'f2', author: someone, question: '兼职也有试用期吗？', answers: [answer('a2', '社保顾问', '有。')] })] });
+    expect(html.split('class="postpg-fu-q"').length - 1).toBe(2);
     expect(html).not.toContain(CARD);
-    expect(html).not.toContain(fill(f.heading, { n: '1' }));
+    expect(html).not.toContain(fill(f.heading, { n: '2' }));
   });
 
-  it('shows anyone else’s as a card under the count: who, the round, the question and its answers in brief', () => {
-    const html = page({ ...base, followupCount: 2, followups: [round({ id: 'f1', question: '口头通知算数吗？' }), round({ id: 'f2', author: someone, question: '兼职也有试用期吗？', answers: [answer('a2', '社保顾问', '有 [1]。')] })] });
-    expect(html).toContain(fill(f.heading, { n: '2' }));
-    expect(html.split(CARD).length - 1).toBe(1);
+  it('counts a long thread and makes anyone else’s rounds in it cards: who, the round, the question and its answers in brief', () => {
+    /* Past FOLLOWUP_FOLD_HEAD + FOLLOWUP_FOLD_TAIL (2 + 3) rounds, as in v47 folds. */
+    const theirs = Array.from({ length: 5 }, (_, i) => round({ id: `g${i}`, author: someone, question: `问题 ${i}`, answers: [answer(`b${i}`, '社保顾问', '有 [1]。')] }));
+    const html = page({ ...base, followupCount: 6, followups: [round({ id: 'f1', question: '口头通知算数吗？' }), ...theirs] });
+    expect(html).toContain(fill(f.heading, { n: '6' }));
+    /* The viewer's own stays a bubble; the folded middle is not drawn until opened. */
+    expect(html.split('class="postpg-fu-q"').length - 1).toBe(1);
+    expect(html.split(CARD).length - 1).toBe(4);
+    expect(html).toContain(fill(f.more, { n: '1' }));
     expect(html).toContain(`${f.someone} · ${fill(f.round, { n: '3' })}`);
-    expect(html).toContain('兼职也有试用期吗？');
     /* The brief answer drops its source numbers. */
     expect(html).toMatch(/<b>社保顾问<\/b>有。/);
     /* Anyone else's question is never named by its asker. */
@@ -63,8 +67,9 @@ describe('the follow-up thread', () => {
   });
 
   it('shows two answers on a card until it is opened', () => {
-    const answers = [answer('b1', '甲', '一。'), answer('b2', '乙', '二。'), answer('b3', '丙', '三。')];
-    const html = page({ ...base, followupCount: 1, followups: [round({ id: 'f1', author: someone, question: '能拒绝延长吗？', answers })] });
+    const answers = [answer('c1', '甲', '一。'), answer('c2', '乙', '二。'), answer('c3', '丙', '三。')];
+    const rounds = Array.from({ length: 6 }, (_, i) => round({ id: `h${i}`, author: someone, question: `问题 ${i}`, answers: i === 0 ? answers : [] }));
+    const html = page({ ...base, followupCount: 6, followups: rounds });
     expect(html).toContain('一。');
     expect(html).toContain('二。');
     expect(html).not.toContain('三。');
