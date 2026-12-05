@@ -431,7 +431,7 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
 .ui-page-in.is-list { width: min(932px, 100%); }
 .ui-page-in.is-wide { width: min(1120px, 100%); }
 .ui-page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 12px; }
-.ui-page-head > div { flex: 1 1 320px; min-width: 0; }
+.ui-page-head > div:first-child { flex: 1 1 320px; min-width: 0; }
 .ui-page-head p { margin-top: 2px; color: var(--color-re-muted); font-size: 14px; font-weight: 600; }
 @media (max-width: 680px) {
   .ui-page-head .ui-h1 { font-size: 24px; }

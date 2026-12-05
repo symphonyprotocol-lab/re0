@@ -202,6 +202,8 @@ a.myr-kr:hover { text-decoration: underline; text-underline-offset: 3px; }
   /* The kit lays a wide cell across the row; the name sits beside the checkbox, as in the mock-up. */
   .myr-table .ui-table-row > .myr-cell-name { grid-column: 2 / -1; }
   .myr-table .ui-table-row > .myr-cell-actions { justify-content: flex-start; }
+  /* The labelled cells start under the name, not in the checkbox's 30px column (where the mock-up lets them overlap). */
+  .myr-table .ui-table-row > :is(:nth-child(3), :nth-child(5)) { grid-column: 2; }
 }
 @media (max-width: 680px) {
   .myr-title-actions { width: 100%; }

@@ -686,7 +686,7 @@ export function KnowledgeManager({ reeId }: { reeId: string }) {
             />
           </Field>
           {folderError && (
-            <Note tone="err" icon="info" role="alert">
+            <Note tone="err" icon="alert" role="alert">
               <span id={fieldNote('rkn-folder-name')}>{folderError}</span>
             </Note>
           )}

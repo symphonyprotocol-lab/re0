@@ -386,7 +386,7 @@ export function AddKnowledgePanel({
           <input id="rkn-repo" className="ui-input rkn-mono" type="url" inputMode="url" autoComplete="off" maxLength={KNOWLEDGE_URL_MAX} value={repo} placeholder="https://github.com/owner/repo" onChange={(event) => setRepo(event.target.value)} />
         </div>
         {repo.trim() && !parseGithubRepo(repo) && (
-          <Note tone="err" icon="info" role="alert">
+          <Note tone="err" icon="alert" role="alert">
             {t.knowledge.errors.invalid_github_url}
           </Note>
         )}
@@ -475,7 +475,7 @@ export function AddKnowledgePanel({
             </section>
           )}
           {paneError && (
-            <Note tone="err" icon="info" role="alert">
+            <Note tone="err" icon="alert" role="alert">
               {paneError.text} <FixLink code={paneError.code} />
             </Note>
           )}
