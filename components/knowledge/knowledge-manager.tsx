@@ -13,6 +13,7 @@ import { Icon } from '@/components/ui/icons';
 import { ListPager } from '@/components/ui/kit/list-pager';
 import { ConfirmDialog, Dialog as Window } from '@/components/ui/kit/dialog';
 import { Menu } from '@/components/ui/kit/menu';
+import { PageHead } from '@/components/ui/kit/page';
 import { Badge, Button, buttonClass, Field, fieldNote, Input, Note, Select, StateCard, Switch } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
@@ -389,17 +390,19 @@ export function KnowledgeManager({ reeId }: { reeId: string }) {
 
   return (
     <>
-      <header className="rkn-head">
-        <div>
-          <h1>
+      <PageHead
+        title={
+          <>
             {t.myRees.tabs.knowledge} <span className="rkn-cnt">{data ? n(data.folderCounts.all) : ''}</span>
-          </h1>
-          <p>{k.lede}</p>
-        </div>
-        <Button small look="primary" icon="plus" onClick={() => setAdding((current) => current ?? 'document')}>
-          {k.add}
-        </Button>
-      </header>
+          </>
+        }
+        lede={k.lede}
+        aside={
+          <Button small look="primary" icon="plus" onClick={() => setAdding((current) => current ?? 'document')}>
+            {k.add}
+          </Button>
+        }
+      />
 
       {adding && (
         <AddKnowledgePanel

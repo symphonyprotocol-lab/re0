@@ -19,10 +19,6 @@
 
 /* ---- Heading (mock .mr-head) ------------------------------------------- */
 
-.rkn-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
-.rkn-head > div { flex: 1 1 320px; min-width: 0; }
-.rkn-head h1 { font-size: 28px; font-weight: 900; line-height: 1.3; letter-spacing: -0.5px; }
-.rkn-head p { margin-top: 2px; color: var(--color-re-muted); font-size: 14px; font-weight: 600; }
 .rkn-cnt { color: var(--color-re-muted); font: 800 15px var(--font-mono); letter-spacing: 0; vertical-align: middle; }
 
 /* ---- Folders (mock .kn-fold) -------------------------------------------- */
