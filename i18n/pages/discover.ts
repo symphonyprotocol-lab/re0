@@ -111,6 +111,7 @@ export const zh = {
       copyContact: '复制 {platform} 账号',
       copied: '联系方式已复制',
       copyFailed: '复制失败，请选中账号手动复制。',
+      openLink: '在新标签页打开',
     },
     publicRee: '公开 Ree',
     examples: {
@@ -340,6 +341,7 @@ export const en: Shape<typeof zh> = {
       copyContact: 'Copy {platform} handle',
       copied: 'Contact copied',
       copyFailed: 'Could not copy. Select the handle and copy it manually.',
+      openLink: 'Open in a new tab',
     },
     publicRee: 'Public Ree',
     examples: {

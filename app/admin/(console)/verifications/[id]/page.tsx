@@ -1,16 +1,20 @@
 import type { Metadata } from 'next';
 import { requireAdministrator } from '@/lib/http/admin';
-import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { notFound } from 'next/navigation';
 import { param } from '@/lib/domain/list';
 import { verificationDetail } from '@/lib/services/roles';
 import { serverMessages } from '@/i18n/server';
-import { fill, formatDateTime, formatNumber } from '@/i18n/format';
-import { RoleBadge } from '@/components/admin/list-kit';
-import { ConsolePage, ConsoleTopbar } from '@/components/admin/console-topbar';
-import { DotAvatar, RoleChecks, VerificationStatusTag } from '@/components/admin/user-detail-roles';
+import { fill, formatNumber } from '@/i18n/format';
+import { OpenLink, PageHead } from '@/components/admin/list-kit';
+import { ConsolePage } from '@/components/admin/console-topbar';
+import { CriteriaTable, VerificationStatusTag } from '@/components/admin/user-detail-roles';
 import { VerificationDecision } from '@/components/admin/verification-decision';
 import { CI } from '@/components/admin/console-icon';
+import { shortDay, shortTime } from '@/components/admin/payout-kit';
+import { Note } from '@/components/ui/kit/parts';
+import { BackLink, DataTable, Fine, KeyValues, Panel, textActionClass } from '@/components/ui/kit/records';
+import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
+import '@/components/admin/cn-users.css';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -26,13 +30,16 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The way back: the queue (with its filters) or the user page that linked here. */
 function backTo(raw: string): string {
-  return /^\/admin\/(verifications|users)(?:[/?]|$)/.test(raw) ? raw : '/admin/verifications';
+  return /^\/admin\/(verifications|users)(?:[/?]|$)/.test(raw) && !raw.includes('//') && !raw.includes('\\') ? raw : '/admin/verifications';
 }
 
+/** A link as the mockup writes it: without its scheme. */
+const bare = (url: string) => url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+
 /**
- * `/admin/verifications/[id]` (prototype role-pages.js `reviewPage`): the
- * statement and links, the user's public Rees, the decision, and the
- * threshold as submitted beside the figures today.
+ * `/admin/verifications/[id]` (the mockup's verif states): the statement and
+ * links, the criteria when submitted and now, the applicant's public Rees,
+ * then the decision, or what was decided, by whom and when.
  */
 export default async function VerificationReviewPage({ params, searchParams }: Props) {
   await requireAdministrator();
@@ -48,106 +55,83 @@ export default async function VerificationReviewPage({ params, searchParams }: P
   const from = backTo(param(query, 'from'));
   const self = `/admin/verifications/${id}${from !== '/admin/verifications' ? `?from=${encodeURIComponent(from)}` : ''}`;
   const back = encodeURIComponent(self);
-  const time = (value: Date | null) => (value ? formatDateTime(value, locale) : '—');
   return (
     <ConsolePage>
-      <ConsoleTopbar
-        crumbs={[
-          { label: t.console.nav.home, href: '/admin/overview' },
-          { label: from.startsWith('/admin/users') ? t.console.nav.users : v.title, href: from },
-          { label: user.name },
-        ]}
+      <BackLink href={from}>{from.startsWith('/admin/users') ? t.console.nav.users : v.title}</BackLink>
+      <PageHead
+        title={
+          <span className="cn-users-h1">
+            {user.name} <VerificationStatusTag t={t} status={request.status} />
+          </span>
+        }
+        lede={fill(d.submitted, { date: shortDay(request.createdAt, locale) })}
       />
-      <div className="role-review-page">
-        <div className="role-page-heading">
-          <h1>{d.title}</h1>
-          <p>
-            {user.name} · {user.email}
-          </p>
-        </div>
-        <div className="role-review-grid">
-          <div>
-            <section className="card role-panel">
-              <div className="between">
-                <h2>{d.application}</h2>
-                <VerificationStatusTag t={t} status={request.status} />
-              </div>
-              <p className="role-pre">{request.statement}</p>
-              <div className="role-external-links">
-                {request.links.length === 0 ? (
-                  <span className="muted">{d.noLinks}</span>
-                ) : (
-                  request.links.map((url) => (
-                    <a key={url} href={url} target="_blank" rel="noopener noreferrer">
-                      <CI name="external" />
-                      {url}
-                    </a>
-                  ))
-                )}
-              </div>
-              <p className="role-footnote">{fill(d.submitted, { time: time(request.createdAt) })}</p>
-              <Link href={`/admin/users/${user.id}?tab=roles&from=${back}`} className="text-link">
-                {d.userLink}
-              </Link>
-            </section>
-
-            <section className="card role-panel">
-              <h2>{d.rees}</h2>
-              {rees.length === 0 ? (
-                <p className="muted">{d.noRees}</p>
-              ) : (
-                rees.map((ree) => (
-                  <Link key={ree.id} href={`/admin/rees/${ree.id}?from=${back}`} className="role-ree-link">
-                    <DotAvatar avatar={ree.avatarBlob} color={ree.color} />
-                    <span>
-                      <strong>{ree.name}</strong>
-                      <small>{fill(d.readySources, { n: formatNumber(ree.readySources, locale) })}</small>
-                    </span>
-                    <RoleBadge t={t} role={user.role} />
-                    <CI name="arrow" />
-                  </Link>
-                ))
-              )}
-            </section>
-
-            <section className="card role-panel">
-              <h2>{d.decision}</h2>
-              {request.status === 'pending' ? (
-                <>
-                  <p>{d.pendingBody}</p>
-                  {user.disabled && <p className="role-state-note">{d.disabled}</p>}
-                  <VerificationDecision id={request.id} name={user.name} />
-                </>
-              ) : (
-                <>
-                  {request.status === 'closed' && <p className="role-state-note">{d.closed}</p>}
-                  <p>{fill(d.reviewedBy, { who: data.reviewer ?? '—', time: time(request.decidedAt) })}</p>
-                  {request.rejectedReason && (
-                    <div className="role-feedback">
-                      <p>{request.rejectedReason}</p>
-                    </div>
-                  )}
-                  <p>
-                    {d.currentRole}
-                    <RoleBadge t={t} role={user.role} showNormal />
-                  </p>
-                </>
-              )}
-            </section>
-          </div>
-
-          <aside>
-            <section className="card role-panel">
-              <h2>{d.snapshot}</h2>
-              <RoleChecks t={t} locale={locale} metrics={request.metrics} />
-            </section>
-            <details className="card role-panel">
-              <summary>{d.current}</summary>
-              <RoleChecks t={t} locale={locale} metrics={current} />
-            </details>
-            <p className="role-footnote">{t.consoleUsers.detail.roles.note}</p>
-          </aside>
-        </div>
+      <div className="cn-2">
+        <Panel title={d.application}>
+          <p className="cn-users-q">{request.statement}</p>
+          <KeyValues
+            items={[
+              [
+                d.links,
+                request.links.length === 0
+                  ? d.noLinks
+                  : request.links.map((url, index) => (
+                      <span key={url}>
+                        {index > 0 && ' · '}
+                        <a className="cn-users-url" href={url} title={url} target="_blank" rel="noopener noreferrer">
+                          {bare(url)}
+                        </a>
+                      </span>
+                    )),
+              ],
+            ]}
+          />
+        </Panel>
+        <Panel title={d.criteria}>
+          <CriteriaTable t={t} locale={locale} submitted={request.metrics} current={current} />
+        </Panel>
+      </div>
+      <Panel title={d.rees}>
+        {rees.length === 0 ? (
+          <Fine>{d.noRees}</Fine>
+        ) : (
+          <DataTable
+            label={d.rees}
+            columns={[{ label: d.reeColumns.name, width: 2 }, { label: d.reeColumns.ready, width: 1 }, { label: '', width: 0.5, actions: true }]}
+            rows={rees.map((ree) => [
+              ree.name,
+              formatNumber(ree.readySources, locale),
+              <OpenLink key="view" href={`/admin/rees/${ree.id}?from=${back}`}>
+                {d.view}
+              </OpenLink>,
+            ])}
+          />
+        )}
+      </Panel>
+      {request.status === 'pending' ? (
+        <Panel title={d.decision}>
+          {user.disabled && <Note tone="warn">{d.disabled}</Note>}
+          <VerificationDecision id={request.id} name={user.name} />
+          <Fine>{d.decisionNote}</Fine>
+        </Panel>
+      ) : (
+        <Panel title={d.result}>
+          <KeyValues
+            items={[
+              [d.reviewer, request.status === 'closed' ? d.system : (data.reviewer ?? '—')],
+              [d.time, shortTime(request.decidedAt)],
+              [d.resultNote, request.rejectedReason || '—'],
+              [d.currentRole, t.console.roles[user.role]],
+            ]}
+          />
+          {request.status === 'rejected' && <Fine>{d.rejectedNote}</Fine>}
+          {request.status === 'closed' && <Fine>{d.closedNote}</Fine>}
+        </Panel>
+      )}
+      <div className="cn-acts">
+        <Link className={textActionClass()} href={`/admin/users/${user.id}?tab=roles&from=${back}`}>
+          {d.userLink} <CI name="arrow" />
+        </Link>
       </div>
     </ConsolePage>
   );

@@ -9,14 +9,18 @@
 | 样式变量、共用组件、站点框架（顶栏、头像菜单、手机菜单、页脚） | 新 |
 | 首页 `/` | 新（含第 46–47 版：两种赚钱方式、吸顶的顶栏） |
 | 发帖窗口 `?compose=…`（任何页面都能打开） | 新，用共用提问框 |
-| Explore `/explore`：Ree 和「帖子」两个标签；帖子流、帖子搜索、频道在「帖子」标签 `/explore?posts=…` | 新（标签和帖子流；频道页、Ree 页还是旧样式） |
+| Explore `/explore`：Ree 和「帖子」两个标签；帖子流、帖子搜索、频道在「帖子」标签 `/explore?posts=…` | 新（标签和帖子流；频道页还是旧样式） |
 | 帖子页 `/p/[id]` | 新，按第 47 版设计稿逐个状态对过（宽 1440 和 390、中英文）；频道页 `/c/[name]` 还是旧样式 |
+| Ree 页 `/r/[slug]`（回答、评论、介绍三个标签，作者条，访客的「登录后提问」） | 新（第 47 版；`components/ree-page/`，文案在 `i18n/pages/ree-page.ts`） |
+| `/login` | 新，有自己的顶栏（`components/site/bare-top.tsx`） |
+| `/pricing`、`/about`、`/checkout`、`/legal/*`、全站找不到页面，以及 `(site)` 的加载状态 | 新，共用 `components/site/public-page.tsx` |
+| 分享页 `/s/[slug]`，和它的找不到、加载、出错状态 | 新（第 47 版；自己的框架 `components/share/share-frame.tsx`） |
 | `/settings`（全部标签）、`/settings/identity`、`/notifications`、`/activities` | 新 |
 | 新建 Ree `/rees/new` | 新，先创建再加知识（agent-first.md §3.1） |
 | 我的 Ree：`/rees`（含我的收藏）、知识库和来源预览、设置、统计、`/workspace/answers`、`/workspace/sources`，以及它们共用的 Ree 管理头 | 新 |
-| `/rees/[id]/chat`（试问） | 管理头是新的，正文是旧样式，等共用的回答组件 |
-| 其他用户页面，包括 `/login` 和 `/s/[slug]` | 旧样式；前者在新框架里，后两个有自己的框架 |
-| 管理后台 | 这次不改 |
+| `/rees/[id]/chat`（试问） | 新（第 47 版） |
+| 其他用户页面 | 旧样式，在新框架里 |
+| 管理后台 `/admin/*`：登录、首次安装、激活邀请、恢复和全部后台页面 | 新（设计稿「管理后台」；「管理后台 · 悬赏」、MCP 连接、来源策略还没有页面，导航里是不能点的项） |
 
 换完一页就更新这张表。
 
@@ -25,7 +29,8 @@
 | 内容 | 位置 |
 | --- | --- |
 | 样式变量（唯一的来源） | `app/globals.css` 的第二个 `@theme static` |
-| 共用组件 | `components/ui/kit/`：`parts.tsx`（没有状态，服务端组件也能用）、`dialog.tsx`、`menu.tsx`、`choices.tsx`；样式在 `kit.css` |
+| 共用组件 | `components/ui/kit/`：`parts.tsx`（没有状态，服务端组件也能用）、`dialog.tsx`、`menu.tsx`、`choices.tsx`；样式在 `kit.css`。记录页的部件在 `records.tsx` 和 `records.css` |
+| 管理后台 | `app/admin/`；框架、图标、弹窗和列表部件在 `components/admin/`（`console-shell`、`console-topbar`、`console-modal`、`console-icon`、`list-kit`、`list-client`），样式 `console.css`（`cn-`），各组页面自己的样式 `cn-<组>.css` |
 | 提问框 | `components/ask/`：`ask-box.tsx`、`ask-dialog.tsx`（发帖窗口）、`compose-link.tsx`、`rules.ts`（网址、发送内容和提示）、`flow.ts`（发送、引用和查找的每一步）、`drafts.ts`（草稿）；输入法判断在 `lib/client/ime.ts` |
 | 站点框架 | `components/shell/site-frame.tsx` 和 `site-frame.css` |
 | 首页和气泡墙 | `components/home/`；数据在 `lib/services/home.ts`，规则在 `lib/domain/home.ts` |
@@ -74,6 +79,7 @@ import { UI_ROOT } from '@/components/ui/kit/root';
 | 复制 | `CopyField`（`label`、`value`、`copyLabel`、`copied`、`failed`），在 `kit/copy-field.tsx`：一行代码样式的值，加一个复制按钮（邀请链接） |
 | 小变体 | `Pagination look="text"`（「上一页 · 第 n / m 页 · 下一页」）、`SkeletonCard kind="post" \| "person"`、`Badge tone="mute" \| "private"`、`Button small`、`Input` 加 `is-mono`、`.ui-page-in.is-wide` |
 | Ree 和问答 | `ReeMarkAvatar`、`QuestionBubble`、`AnswerBubble`、`Citation`。长回答或者有标题、列表的，用文章排版 |
+| 记录页（`records.tsx`） | 页头 `PageHead`、`EntityHead`、返回 `BackLink`；数字 `StatGrid`；筛选 `FilterBar`、`SearchField`、`FilterSelect`、`ChipBar`；表格 `DataTable`、`RowTitle`；分页 `ListFooter`、`PillSelect`；详情 `Panel`、`KeyValues`、`Who`、`TextAction`；图表 `BarChart`、`ToggleChips`；表单 `ChoiceCards`、`MiniInput`、`InlineFields`；其他 `Row`、`CodeBlock`、`Fine`。放在 `.ui-dense` 里就是后台的小尺寸 |
 
 #### 顶栏和展示用的共用组件（用户 2026-12-04：能复用的都提成组件）
 
@@ -98,6 +104,19 @@ import { UI_ROOT } from '@/components/ui/kit/root';
 | `FeatureCard` | `icon`、`tone?: 'coral' \| 'ok'`、`title`、`tag?`、`note?`、`noteIcon?`、`link: { href, label }`、`children` | 只提供一件事的卡片。只有链接文字是链接，点整张卡也能用 |
 | `.ui-chip.is-float` | 类名 | 浮在页面上的小胶囊，比如首页的示例问题 |
 
+**浏览用的部件**在 `components/ui/kit/discover.tsx`，样式在 `discover.css`，先给 Explore 画，Ree 页、我的 Ree、我的收藏、通知等页面也用：
+
+| 组件 | 参数 | 用在 |
+| --- | --- | --- |
+| `TileGrid` | `id?`、`label?`（读屏名字）、`busy?`、`children` | Ree 卡片的网格：三列，1100px 以下两列，手机一列 |
+| `ReeTile` | `label`、`href`、`cover`、`corner?`（封面右上角，比如收藏）、`coverBadges?`（封面左上角的状态，比如草稿、公开）、`avatar`、`name`、`owner?`、`intro?`、`question?`、`meta?: { key, icon?, hot?, label }[]`、`foot?` | 设计稿的 `.rcard`。只排版，不查数据；Explore 的 `foot` 是分类、价格和「问它」，主人的页面可以换成知识库、统计和设置 |
+| `TileSkeleton` | `post?` | 卡片或帖子加载时的形状，只是外观；「正在加载」由列表说一次 |
+| `ChipBar` | `label`、`children` | 一行能横向滑动的筛选，里面放 `.ui-chip` 的链接或按钮；数字用 `<small>` |
+| `SortPill` | `label`、`value`、`options: { key, label }[]`、`onChange` | 列表的排序 |
+| `ArtEmpty` | `question`、`title`、`body?`、`actions?` | 没人能回答这个问题：问题的气泡、还没来的回答、说明和下一步 |
+
+页签用 `choices.tsx` 的 `LinkTabs`（数字用 `count`），卡片大小的空状态和「太频繁」用 `StateCard`，药丸按钮用 `buttonClass('primary' | 'secondary', { small })`。
+
 提问框用 `AskBox`（见下面「提问框」）。图标都在 `components/ui/icons.tsx`，路径照抄设计稿，线宽 1.9。新部件放进 kit 时，在这张表里加一行。
 
 Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：主人选过颜色就用选的，没选过就按 id 固定取一个，所以要把 `ree.color` 传给头像。
@@ -114,6 +133,7 @@ Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：�
 | 回答 | `answer.tsx`：`AnswerArticle`（名字下面是「主人 · 价格」；`mentioned`、`added` 加「被 @」「新加」标签；`actions` 里没给的操作不显示）、`WaitingAnswer`（正在回答；给了 `text` 就是写到一半的气泡）、`Tag`（小标签，`paid` 是付费回答）、`useReeNote`（「主人 · n credits」）、`answerRee`；`answer-text.tsx`：`AnswerText`（`bare` 不要气泡）、`AnswerSources`（「[n] 标题」），只要正文和出处时用（例如试问） |
 | AI 通用回答 | `ai-answer.tsx`：`AiRound`（各种状态）、`AiAnswerCard`（按设计稿只有「有帮助」和「复制」）、`AiGuide`（「想要有出处的回答？」：`lead` 放在最前面的选项，`label` 和 `children` 放一组 Ree） |
 | 出处面板 | `source-panel.tsx`：`SourcePanel`。只有能管理这个知识库的人才传 `canOpen` |
+| 短问答卡 | `thread-card.tsx`：`ThreadCard`（设计稿 `.fux`：谁、第几轮和工具一行，问题加粗，下面放提示或回答）、`ThreadReply`（`.fux-a`：回答者加粗，正文在左边竖线后）、`ThreadHeading`（「7 条追问」）。帖子页用它显示别人的追问 |
 | 收藏和分享 | `favorite-button.tsx`：`FavoriteButton`，访客不传 `favorite`，主人自己的 Ree 不放；`share-button.tsx`：`ShareButton`。`state` 必填，用 `share-state.ts` 的 `shareStateOf(ree)` 算；只有列表里全是已公开、已发布的 Ree 时，才可以直接写 `"public"`。`settingsHref` 只传给主人 |
 | 小组件 | `bits.tsx`：`Action`（小的文字操作，`icon` 可以不给）、`ConfirmAction`（原地确认，`icon` 可以不给）、`Pending`（三个点）、`RoleTag`（官方、认证） |
 

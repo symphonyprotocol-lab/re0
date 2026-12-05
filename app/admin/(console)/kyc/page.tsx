@@ -6,11 +6,10 @@ import { csvHref, KYC_DEFAULTS, KYC_FILTERS, kycView, listHref, RECENT_PERIODS }
 import { listKyc } from '@/lib/services/kyc';
 import { kycAvailability } from '@/lib/services/kyc-availability';
 import { serverMessages } from '@/i18n/server';
-import { fill, formatDateTime, formatNumber } from '@/i18n/format';
+import { fill, formatDay, formatNumber } from '@/i18n/format';
 import { ListFilters } from '@/components/admin/list-client';
-import { Clip, LinkPager, OpenLink, PageHead, Person, RecordSection, RecordsTable, ResultsLine, Subline, SummaryCards } from '@/components/admin/list-kit';
-import { RecordPage } from '@/components/admin/finance-chart';
-import { ConsolePage, ConsoleTopbar } from '@/components/admin/console-topbar';
+import { Clip, LinkPager, OpenLink, PageHead, PeriodChips, Person, RecordSection, RecordsTable, Subline, SummaryCards } from '@/components/admin/list-kit';
+import { ConsolePage } from '@/components/admin/console-topbar';
 import { KycAvailabilityCard } from '@/components/admin/kyc-availability-card';
 import { KycStatusTag } from '@/components/admin/payout-kit';
 
@@ -22,10 +21,9 @@ export async function generateMetadata(): Promise<Metadata> {
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 /**
- * `/admin/kyc` (2.5 "KYC 记录", prototype manual-kyc.js `page`,
- * admin-records.js): every submission, oldest first, filtered by status and
- * time in the URL, exported as CSV with the same filters. Above them, the
- * switch for new submissions.
+ * `/admin/kyc` (the mockup's KYC 记录): the figures by status, the period,
+ * filters, every submission (oldest first) and its pages, exported as CSV
+ * with the same filters. Under the head, the switch for new submissions.
  */
 export default async function KycPage({ searchParams }: Props) {
   const administrator = await requireAdministrator();
@@ -42,70 +40,64 @@ export default async function KycPage({ searchParams }: Props) {
   const n = (value: number) => formatNumber(value, locale);
   const filtered = Boolean(view.q) || view.status !== 'all' || view.period !== 'all' || view.sort !== 'oldest';
   const back = encodeURIComponent(href({}));
-  const periods: Record<string, string> = { all: l.allTime, '7': l.last7, '30': l.last30, '90': l.last90 };
-  const size = [20, 50, 100].map((value) => [String(value), fill(l.rows, { n: value })] as [string, string]);
+  const periods: Record<(typeof RECENT_PERIODS)[number], string> = { all: l.allTime, '7': l.last7, '30': l.last30, '90': l.last90 };
+  const reset = listHref('/admin/kyc', { size: view.size }, {}, KYC_DEFAULTS);
   return (
     <ConsolePage>
-      <ConsoleTopbar crumbs={[{ label: t.console.nav.home, href: '/admin/overview' }, { label: k.title }]} />
-      <RecordPage kind="kyc">
-        <PageHead title={k.title} lede={k.lede} />
-        <KycAvailabilityCard initial={availability} owner={administrator.role === 'owner'} />
-        <SummaryCards
-          label={c.summary}
-          items={(['all', 'pending', 'verified', 'rejected'] as const).map((status) => ({
-            label: k.cards[status],
-            value: n(data.counts[status] ?? 0),
-            href: status === 'all' ? listHref('/admin/kyc', { size: view.size }, {}, KYC_DEFAULTS) : href({ status }),
-            active: status === 'all' ? !filtered : view.status === status,
-            title: status === 'all' ? c.clear.kyc : fill(l.filterBy, { label: k.cards[status] }),
-          }))}
+      <PageHead title={k.title} lede={k.lede} />
+      <KycAvailabilityCard initial={availability} owner={administrator.role === 'owner'} />
+      <SummaryCards
+        label={c.summary}
+        items={(['all', 'pending', 'verified', 'rejected', 'reset'] as const).map((status) => ({
+          label: k.cards[status],
+          value: n(data.counts[status] ?? 0),
+          href: status === 'all' ? reset : href({ status }),
+          active: status === 'all' ? !filtered : view.status === status,
+          title: status === 'all' ? c.clear.kyc : fill(l.filterBy, { label: k.cards[status] }),
+        }))}
+      />
+      <PeriodChips label={l.periodLabel} note={l.utc8} items={RECENT_PERIODS.map((period) => ({ key: period, label: periods[period], href: href({ period }), current: view.period === period }))} />
+      <RecordSection>
+        <ListFilters
+          q={view.q}
+          placeholder={k.search}
+          defaults={{ status: 'all', period: 'all', sort: 'oldest', size: '20' }}
+          resetHref={reset}
+          filtered={filtered}
+          exportHref={csvHref('/api/admin/kyc', view, KYC_DEFAULTS)}
+          selects={[
+            { name: 'status', label: l.status, aria: c.aria.status, value: view.status, options: KYC_FILTERS.map((status) => [status, status === 'all' ? k.allStatuses : c.kycStatus[status]] as [string, string]) },
+            { name: 'sort', label: l.sort, aria: c.aria.sort, value: view.sort, options: [['newest', l.newest], ['oldest', l.oldest]] },
+          ]}
         />
-        <RecordSection>
-          <ListFilters
-            q={view.q}
-            placeholder={k.search}
-            defaults={{ status: 'all', period: 'all', sort: 'oldest', size: '20' }}
-            resetHref={listHref('/admin/kyc', { size: view.size }, {}, KYC_DEFAULTS)}
-            filtered={filtered}
-            selects={[
-              { name: 'status', label: l.status, aria: c.aria.status, value: view.status, options: KYC_FILTERS.map((status) => [status, status === 'all' ? k.allStatuses : t.consolePayouts.kycStatus[status]] as [string, string]) },
-              { name: 'period', label: l.time, aria: c.aria.period, value: view.period, options: RECENT_PERIODS.map((period) => [period, periods[period]!] as [string, string]) },
-              { name: 'sort', label: l.sort, aria: c.aria.sort, value: view.sort, options: [['oldest', l.oldest], ['newest', l.newest]] },
-              { name: 'size', label: l.perPage, aria: c.aria.size, value: String(view.size), options: size },
-            ]}
-          />
-          <ResultsLine t={t} total={data.total} page={data.page} size={data.size} exportHref={csvHref('/api/admin/kyc', view, KYC_DEFAULTS)} />
-          <RecordsTable
-            actions
-            label={l.tableRegion}
-            empty={l.empty}
-            head={[k.columns.applicant, k.columns.submission, k.columns.status, k.columns.submitted, k.columns.reviewer, k.columns.action]}
-            rows={data.items.map((row) => [
-              <Person key="applicant" name={row.name} email={row.email} href={`/admin/users/${row.userId}?tab=kyc&from=${back}`} />,
-              <Fragment key="submission">
-                <Clip value={[row.legalName, row.country].filter(Boolean).join(' · ') || null} />
-                <Subline>
-                  {row.taxForm ?? '—'} · {row.documentLast4 ? `•••• ${row.documentLast4}` : '—'}
-                </Subline>
-              </Fragment>,
-              <Fragment key="status">
-                <KycStatusTag t={t} status={row.status} />
-                {row.resetAt && <Subline>{k.superseded}</Subline>}
-                {row.filesDeleted && <Subline>{k.filesDeleted}</Subline>}
-              </Fragment>,
-              formatDateTime(row.createdAt, locale),
-              <Fragment key="reviewer">
-                <Clip value={row.reviewer} />
-                {row.decidedAt && <Subline>{formatDateTime(row.decidedAt, locale)}</Subline>}
-              </Fragment>,
-              <OpenLink key="action" href={`/admin/kyc/${row.id}?from=${back}`}>
-                {row.status === 'pending' ? k.review : l.details}
-              </OpenLink>,
-            ])}
-          />
-          <LinkPager t={t} page={data.page} total={data.total} size={data.size} href={(page) => href({ page })} />
-        </RecordSection>
-      </RecordPage>
+        <RecordsTable
+          t={t}
+          actions
+          label={l.tableRegion}
+          empty={l.emptyBody}
+          widths={[1.2, 1.2, 0.9, 0.8, 0.7, 0.8, 0.5]}
+          head={[k.columns.applicant, k.columns.submission, k.columns.status, k.columns.submitted, k.columns.reviewer, k.columns.decided, '']}
+          rows={data.items.map((row) => [
+            <Person key="applicant" name={row.name} href={`/admin/users/${row.userId}?tab=kyc&from=${back}`} />,
+            /* One line as the mockup's 资料; the tax form and the document's last four in full on hover. */
+            <span key="submission" title={[row.legalName, row.country, row.taxForm, row.documentLast4 ? `•••• ${row.documentLast4}` : null].filter(Boolean).join(' · ') || undefined}>
+              {[row.legalName, row.country].filter(Boolean).join(' · ') || '—'}
+            </span>,
+            <Fragment key="status">
+              <KycStatusTag t={t} status={row.status} />
+              {row.resetAt && <Subline>{k.superseded}</Subline>}
+              {row.filesDeleted && <Subline>{k.filesDeleted}</Subline>}
+            </Fragment>,
+            formatDay(row.createdAt),
+            <Clip key="reviewer" value={row.reviewer} />,
+            row.decidedAt ? formatDay(row.decidedAt) : '—',
+            <OpenLink key="action" href={`/admin/kyc/${row.id}?from=${back}`}>
+              {row.status === 'pending' ? k.review : k.view}
+            </OpenLink>,
+          ])}
+        />
+        <LinkPager t={t} page={data.page} total={data.total} size={data.size} href={(page) => href({ page })} />
+      </RecordSection>
     </ConsolePage>
   );
 }

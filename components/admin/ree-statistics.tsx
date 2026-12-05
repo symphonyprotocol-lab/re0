@@ -1,11 +1,10 @@
 /**
- * A Ree's usage statistics in the console, in the prototype's markup
- * (admin-ree-statistics.js through dot-statistics.js `page`): heading, the
- * reporting period, four metric cards (`.creator-metric`), the trend
- * (`.statistics-trend`), the explanation, and the filtered detail table of
- * saved answers or query income with its pages (`.creator-detail-*`). Fed
- * by the same `reeStatistics` as the product's own statistics page; every
- * link is `base` + `keep` (the tab and the way back) + the view's state.
+ * A Ree's usage statistics in the console (the mockup's r-st): the
+ * reporting period, four figures, the trend of answers or income (the
+ * kit's BarChart, ToggleChips to switch), then the saved answers or the
+ * income records with a search and their pages. Fed by the same
+ * `reeStatistics` as the product's own statistics page; every link is
+ * `base` + `keep` (the tab and the way back) + the view's state.
  */
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { LIST_PAGE_SIZES } from '@/lib/constants';
@@ -13,13 +12,13 @@ import { locatorLabel } from '@/lib/domain/answer';
 import { periodParams, reportingDate } from '@/lib/domain/statistics';
 import type { ReeStatistics } from '@/lib/services/statistics';
 import type { Locale, Messages } from '@/i18n';
-import { fill, formatDateTime, formatNumber } from '@/i18n/format';
+import { fill, formatDay, formatNumber } from '@/i18n/format';
 import { hrefFor } from '@/components/statistics/shared';
-import { CI, type ConsoleIconName } from '@/components/admin/console-icon';
+import { StateCard } from '@/components/ui/kit/parts';
+import { BarChart, FilterBar, Panel, RowTitle, SearchField, StatGrid, ToggleChips, textActionClass } from '@/components/ui/kit/records';
+import { LinkPager, RecordsTable } from '@/components/admin/list-kit';
 import { ReeStatisticsPeriod } from '@/components/admin/ree-statistics-period';
-// console.css first, so these later prototype rules keep their cascade order.
-import '@/components/admin/console.css';
-import '@/components/admin/console-rees.css';
+import '@/components/admin/cn-rees.css';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -27,7 +26,6 @@ const DAY = 24 * HOUR;
 export function ReeStatisticsPage({
   t,
   locale,
-  name,
   data,
   base,
   keep,
@@ -35,7 +33,7 @@ export function ReeStatisticsPage({
 }: {
   t: Messages;
   locale: Locale;
-  name: string;
+  name?: string;
   data: ReeStatistics;
   base: string;
   keep: Record<string, string>;
@@ -43,6 +41,7 @@ export function ReeStatisticsPage({
 }) {
   const s = t.statistics;
   const d = s.detail;
+  const st = t.consoleRees.ree.stats;
   const query = data.query;
   const view = query.view;
   const income = view === 'income';
@@ -60,186 +59,115 @@ export function ReeStatisticsPage({
       page: next.page > 1 ? next.page : null,
     });
   };
+  /* Nothing ever happened on this Ree: one card, as the mockup's r-st0. */
+  if (!ranged && !query.q && !data.answers && !data.saved && !data.income) return <StateCard icon="chart" title={st.none} />;
   const list = income ? data.incomeList : data.answerList;
   const total = list?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / query.size));
   const current = Math.min(Math.max(1, list?.page ?? 1), pages);
   const filtered = Boolean(query.q) || ranged;
-  const metric = (label: string, value: number, note: string, target: string, icon: ConsoleIconName) => (
-    <Link href={target} className="card creator-metric">
-      <div className="between">
-        <span>{label}</span>
-        <CI name={icon} />
-      </div>
-      <strong className="mono">{n(value)}</strong>
-      <small>{note}</small>
-    </Link>
-  );
-  const heads = income ? [d.heads.income, d.heads.amount, d.heads.time] : [d.heads.qa, d.heads.source, d.heads.time];
-  const rows = income
-    ? (data.incomeList?.items ?? []).map((entry) => (
-        <tr key={entry.id}>
-          <td>{entry.note || d.incomeFallback}</td>
-          <td>
-            <strong className="mono">+{n(entry.amount)} credits</strong>
-          </td>
-          <td>{formatDateTime(entry.createdAt, locale)}</td>
-        </tr>
-      ))
-    : (data.answerList?.items ?? []).map((record) => {
+  const toAnswers = href({ view: 'answers', q: '', page: 1 });
+  const toIncome = href({ view: 'income', q: '', page: 1 });
+  const empty = filtered ? d.emptyFilteredBody : income ? d.emptyIncomeBody : d.emptyAnswersBody;
+  const table = income ? (
+    <RecordsTable
+      t={t}
+      label={st.incomeTitle}
+      empty={empty}
+      widths={[2, 1, 1]}
+      head={[st.incomeColumns.record, st.incomeColumns.credits, st.incomeColumns.time]}
+      rows={(data.incomeList?.items ?? []).map((entry) => [entry.note || d.incomeFallback, `+${n(entry.amount)}`, formatDay(entry.createdAt)])}
+    />
+  ) : (
+    <RecordsTable
+      t={t}
+      label={d.table}
+      empty={empty}
+      widths={[2, 1, 1]}
+      head={[st.answerColumns.qa, st.answerColumns.source, st.answerColumns.time]}
+      rows={(data.answerList?.items ?? []).map((record) => {
         const where = record.citation ? locatorLabel(record.citation.locator, locale) : '';
-        return (
-          <tr key={record.id}>
-            <td>
-              <strong className="creator-answer-question">{record.question || d.noQuestion}</strong>
-              <details className="creator-answer-detail">
-                <summary>{d.readAnswer}</summary>
-                <div>{record.answer}</div>
-              </details>
-            </td>
-            <td>
-              {record.citation ? (
-                <>
-                  {record.citation.title}
-                  {where && <small className="creator-cell-note">{where}</small>}
-                </>
-              ) : (
-                d.noSource
-              )}
-            </td>
-            <td>{formatDateTime(record.createdAt, locale)}</td>
-          </tr>
-        );
-      });
+        return [
+          <RowTitle key="qa">
+            {record.question || d.noQuestion}
+            <details className="cn-rees-fold">
+              <summary>{st.readAnswer}</summary>
+              <div>{record.answer}</div>
+            </details>
+          </RowTitle>,
+          record.citation ? (
+            <span key="source">
+              {record.citation.title}
+              {where && <small className="cn-rees-sub">{where}</small>}
+            </span>
+          ) : (
+            d.noSource
+          ),
+          formatDay(record.createdAt),
+        ];
+      })}
+    />
+  );
+  const body = (
+    <>
+      {/* A plain GET form: searching starts again at page 1. */}
+      <FilterBar as="form" action={base} method="get" id="admin-ree-statistics-filter" role="search">
+        {Object.entries({ ...keep, ...(ranged ? period : {}), ...(income ? { view } : {}), ...(query.size !== LIST_PAGE_SIZES[0] ? { size: String(query.size) } : {}) }).map(([key, value]) => (
+          <input key={key} type="hidden" name={key} value={value} />
+        ))}
+        <SearchField name="q" defaultValue={query.q} maxLength={200} placeholder={income ? st.search.income : st.search.answers} />
+        <Link className={textActionClass()} href={href({ q: '', page: 1 })}>
+          {d.reset}
+        </Link>
+      </FilterBar>
+      {table}
+      <LinkPager t={t} page={current} total={total} size={query.size} sizes={[...LIST_PAGE_SIZES]} href={(page) => href({ page })} />
+    </>
+  );
   return (
-    <div className="page creator-detail-page admin-ree-statistics">
-      <div className="creator-detail-heading">
-        <div>
-          <h1>{s.title}</h1>
-          <p>
-            {name} · {s.lede}
-          </p>
-        </div>
-        <span className="tag blue">{s.thisRee}</span>
-      </div>
+    <>
       <ReeStatisticsPeriod
         filter={{ period: query.period, date: query.date, start: query.start, end: query.end }}
         base={base}
-        keep={{ ...keep, ...(view === 'income' ? { view } : {}), ...(query.q ? { q: query.q } : {}), ...(query.size !== LIST_PAGE_SIZES[0] ? { size: String(query.size) } : {}) }}
+        keep={{ ...keep, ...(income ? { view } : {}), ...(query.q ? { q: query.q } : {}), ...(query.size !== LIST_PAGE_SIZES[0] ? { size: String(query.size) } : {}) }}
       />
-      <div className="creator-metrics">
-        {metric(ranged ? s.metrics.answersPeriod : s.metrics.answers, data.answers, ranged ? s.metrics.answersPeriodNote : s.metrics.answersNote, href({ view: 'answers', q: '', page: 1 }), 'chat')}
-        {metric(s.metrics.saved, data.saved, s.metrics.savedNote, href({ view: 'answers', q: '', page: 1 }), 'file')}
-        {metric(s.metrics.sources, data.sources.ready, fill(s.metrics.sourcesNote, { n: n(data.sources.total) }), sourcesHref, 'layers')}
-        {metric(ranged ? s.metrics.incomePeriod : s.metrics.income, data.income, s.metrics.incomeNote, href({ view: 'income', q: '', page: 1 }), 'wallet')}
-      </div>
-      {data.trend && <Trend t={t} locale={locale} trend={data.trend} period={query.period} income={income} />}
-      <p className="creator-detail-explanation">
-        {s.explanation}
-        {ranged && ` ${s.explanationPeriod}`}
-      </p>
-      <section className="card">
-        {/* A plain GET form, as the prototype's: applying starts again at page 1. */}
-        <form action={base} method="get" id="admin-ree-statistics-filter" className="creator-detail-filters">
-          {Object.entries({ ...keep, ...(ranged ? period : {}) }).map(([key, value]) => (
-            <input key={key} type="hidden" name={key} value={value} />
-          ))}
-          <div className="creator-detail-search">
-            <CI name="search" />
-            <input type="search" name="q" aria-label={d.search} placeholder={income ? d.searchIncome : d.searchAnswers} defaultValue={query.q} maxLength={200} />
-          </div>
-          <label>
-            <span>{d.view}</span>
-            <select name="view" aria-label={d.view} defaultValue={view}>
-              <option value="answers">{d.views.answers}</option>
-              <option value="income">{d.views.income}</option>
-            </select>
-          </label>
-          <span className="creator-detail-fixed">
-            {s.period.names[query.period]} · {s.thisRee}
-          </span>
-          <label>
-            <span>{d.size}</span>
-            <select name="size" aria-label={d.size} defaultValue={String(query.size)}>
-              {LIST_PAGE_SIZES.map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="submit" className="btn secondary sm">
-            {d.apply}
-          </button>
-          <Link className="text-link" href={href({ q: '', page: 1 })}>
-            {d.reset}
-          </Link>
-        </form>
-        <div className="table-wrap creator-detail-table" role="region" aria-label={d.table} tabIndex={0}>
-          <table>
-            <thead>
-              <tr>
-                {heads.map((head) => (
-                  <th key={head}>{head}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length ? (
-                rows
-              ) : (
-                <tr>
-                  <td colSpan={heads.length}>
-                    <div className="creator-detail-empty">
-                      <CI name={income ? 'wallet' : 'chat'} />
-                      <h3>{filtered ? d.emptyFiltered : income ? d.emptyIncome : d.emptyAnswers}</h3>
-                      <p>{filtered ? d.emptyFilteredBody : income ? d.emptyIncomeBody : d.emptyAnswersBody}</p>
-                    </div>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        <div className="creator-detail-pagination">
-          <span>
-            {total
-              ? fill(s.pager.range, { from: n((current - 1) * query.size + 1), to: n(Math.min(current * query.size, total)), total: n(total) })
-              : s.pager.empty}
-          </span>
-          <div>
-            {current > 1 ? (
-              <Link href={href({ page: current - 1 })} className="btn secondary sm">
-                {s.pager.previous}
-              </Link>
-            ) : (
-              <button type="button" className="btn secondary sm" disabled>
-                {s.pager.previous}
-              </button>
-            )}
-            <span>
-              {current} / {pages}
-            </span>
-            {current < pages ? (
-              <Link href={href({ page: current + 1 })} className="btn secondary sm">
-                {s.pager.next}
-              </Link>
-            ) : (
-              <button type="button" className="btn secondary sm" disabled>
-                {s.pager.next}
-              </button>
-            )}
-          </div>
-        </div>
-      </section>
-    </div>
+      <StatGrid
+        items={[
+          { value: n(data.answers), label: st.answers, href: toAnswers },
+          { value: n(data.saved), label: st.saved, href: toAnswers },
+          { value: `${n(data.sources.ready)} / ${n(data.sources.total)}`, label: st.sources, href: sourcesHref },
+          { value: n(data.income), label: st.income, href: toIncome },
+        ]}
+      />
+      {data.trend && (
+        <Trend
+          t={t}
+          locale={locale}
+          trend={data.trend}
+          period={query.period}
+          income={income}
+          toggles={[
+            { key: 'answers', label: st.answers, pressed: !income, href: toAnswers },
+            { key: 'income', label: st.income, pressed: income, href: toIncome },
+          ]}
+        />
+      )}
+      {income ? (
+        <Panel title={st.incomeTitle} className="cn-rees-list">
+          {body}
+        </Panel>
+      ) : (
+        <section className="cn-stack">{body}</section>
+      )}
+      <p className="ui-fine">{st.fine}</p>
+    </>
   );
 }
 
 /**
- * The trend's bars (prototype `trend`): hours for a day, days for a week or
- * month, days grouped for a long custom range. Axis labels are sparse; each
- * bar carries its full label for hover and screen readers.
+ * The trend's bars: hours for a day, days for a week or month, days grouped
+ * for a long custom range. Ticks are sparse; each bar carries its full
+ * label for hover and screen readers.
  */
 function Trend({
   t,
@@ -247,12 +175,14 @@ function Trend({
   trend,
   period,
   income,
+  toggles,
 }: {
   t: Messages;
   locale: Locale;
   trend: NonNullable<ReeStatistics['trend']>;
   period: ReeStatistics['query']['period'];
   income: boolean;
+  toggles: { key: string; label: string; pressed: boolean; href: string }[];
 }) {
   const s = t.statistics.trend;
   const bars = trend.bars;
@@ -279,33 +209,12 @@ function Trend({
     return index % 5 === 0 || last ? date.slice(5) : '';
   };
   return (
-    <section className="card statistics-trend" aria-label={s.title}>
-      <div className="statistics-trend-head">
-        <div>
-          <h2>{s.title}</h2>
-          <p>
-            {grouping} · {label}
-          </p>
-        </div>
-        <strong className="mono">
-          {n(sum)}
-          <small>{unit}</small>
-        </strong>
-      </div>
-      <div className="statistics-bars" role="list" aria-label={label}>
-        {bars.map((bar, index) => {
-          const full = `${name(bar)} · ${n(bar.value)}${unit}`;
-          return (
-            <div key={bar.start} className="statistics-bar-item" role="listitem" aria-label={full} title={full}>
-              <span className="statistics-bar-track">
-                <i style={{ height: `${(bar.value / max) * 100}%` }} />
-              </span>
-              <span className="statistics-bar-label">{axis(bar, index)}</span>
-            </div>
-          );
-        })}
-      </div>
-      {!sum && <p className="statistics-trend-empty">{s.empty}</p>}
-    </section>
+    <Panel title={s.title} small={`${grouping} · ${n(sum)}${unit}`} actions={<ToggleChips label={t.consoleRees.ree.stats.chart} items={toggles} />}>
+      <BarChart
+        label={`${label} · ${n(sum)}${unit}`}
+        bars={bars.map((bar, index) => ({ key: String(bar.start), share: bar.value / max, title: `${name(bar)} · ${n(bar.value)}${unit}`, tick: axis(bar, index) }))}
+      />
+      {!sum && <p className="ui-fine">{s.empty}</p>}
+    </Panel>
   );
 }

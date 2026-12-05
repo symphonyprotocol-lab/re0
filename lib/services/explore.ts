@@ -113,6 +113,8 @@ export interface ReeCard {
   lastAnsweredAt: string | null;
   /** Answers shown on the Ree page's public Q&A (public-qa.ts). */
   publicQa: number;
+  /** The first example question its owner wrote for its page, if any (Explore's card shows it). */
+  question: string | null;
 }
 
 const cardColumns = {
@@ -136,6 +138,7 @@ const cardColumns = {
   createdAt: schema.ree.createdAt,
   pinned: sql<boolean>`${schema.ree.pinOrder} is not null`,
   rank: schema.ree.rank,
+  question: sql<string | null>`nullif(${schema.ree.sampleQuestions} ->> 0, '')`,
   /* The Ree page's public Q&A count, as public-qa.ts `shown()` reads it: answers this Ree gave on visible posts, the copied public Q&A among them while the owner's switch is on (posts.ts `shownAnswer`, `visiblePost`). */
   publicQa: sql<number>`(select count(*)::int from ${schema.postAnswer} a join ${schema.post} p on p.id = a.post_id
     where a.ree_id = ${schema.ree.id} and a.followup_id is null and a.state = 'answered' and a.hidden_by is null and (a.legacy_qa_id is null or ${schema.ree.publicQaEnabled})

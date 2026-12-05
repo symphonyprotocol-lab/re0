@@ -59,7 +59,7 @@ export interface AskBoxProps {
 /** The question that, unchanged this long, asks for suggested Rees. */
 const SUGGEST_DELAY_MS = 600;
 
-const PREFILL_EVENT = 're0:ask-box';
+export const PREFILL_EVENT = 're0:ask-box';
 
 /** Put a question into the box with this draft key (a sample question on the same page) and bring it into focus. */
 export function prefillAsk(draftKey: string, text: string): void {
@@ -326,6 +326,32 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
       ? { text: fill(c.privateCost, { total: n(total) }), title: fill(c.privateCostTitle, { fee: QUERY_BASE_FEE }) }
       : allowance && { text: fill(c.costShort, { fee: allowance.baseFee, total: allowance.maxCost }), title: fill(c.cost, { max: allowance.maxAnswers, fee: allowance.baseFee, total: allowance.maxCost }) };
 
+  /* The Ree it asks: under 补充说明 as 「会请 X 回答」 (design v47); a visitor's box, which has no 补充说明, keeps it over the question. */
+  const mentionChip = mention && !isPrivate && (
+
+        <div className="ask-rees">
+          <span className="ask-ree" title={fill(c.mention, { name: mention.name })}>
+            <ReeMarkAvatar ree={{ id: mention.id, name: mention.name, avatar: ree?.option.reeAvatar, color: ree?.option.reeColor }} size={20} />
+            <span>{visitor ? mention.name : fill(c.mention, { name: mention.name })}</span>
+            {/* A visitor's box stays its Ree's. */}
+            {!visitor && (
+              <button
+                type="button"
+                aria-label={fill(c.removeMention, { name: mention.name })}
+                title={fill(c.removeMention, { name: mention.name })}
+                disabled={busy}
+                onClick={() => {
+                  setMention(null);
+                  questionBox.current?.focus();
+                }}
+              >
+                <Icon name="close" className="" />
+              </button>
+            )}
+          </span>
+        </div>
+  );
+
   return (
     <div className="ask-box" aria-busy={busy || undefined}>
       <Segmented
@@ -351,29 +377,7 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
           }}
         />
       )}
-      {mention && !isPrivate && (
-        <div className="ask-rees">
-          <span className="ask-ree" title={fill(c.mention, { name: mention.name })}>
-            <ReeMarkAvatar ree={{ id: mention.id, name: mention.name, avatar: ree?.option.reeAvatar, color: ree?.option.reeColor }} size={20} />
-            <span>{mention.name}</span>
-            {/* A visitor's box stays its Ree's. */}
-            {!visitor && (
-              <button
-                type="button"
-                aria-label={fill(c.removeMention, { name: mention.name })}
-                title={fill(c.removeMention, { name: mention.name })}
-                disabled={busy}
-                onClick={() => {
-                  setMention(null);
-                  questionBox.current?.focus();
-                }}
-              >
-                <Icon name="close" className="" />
-              </button>
-            )}
-          </span>
-        </div>
-      )}
+      {visitor && mentionChip}
 
       <textarea
         ref={questionBox}
@@ -398,6 +402,7 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
           <div className="ask-foot">
             <span className="ui-small">{fill(t.posts.ask.visitorCost, { fee: QUERY_BASE_FEE })}</span>
             <Link rel="nofollow" href={loginHref} className={buttonClass('primary', { className: 'ask-send' })}>
+              <Icon name="door" className="" />
               {t.posts.ask.signIn}
             </Link>
           </div>
@@ -412,6 +417,8 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
               {c.addDetail}
             </button>
           )}
+
+          {mentionChip}
 
           {isPrivate && (
             <>
