@@ -53,7 +53,7 @@ function sourceLine(item: Item): string | null {
 }
 
 /**
- * `/rees/[id]/knowledge` (mock-up v48 `know`): folders, status tabs and the
+ * `/rees/[id]/knowledge` (mock-up v47 `know`): folders, status tabs and the
  * trash, search, kind and sort, 参与回答, a selection that spans pages, and
  * batch actions. Every filter is in the address and done by the server;
  * while a source on the page is processing, the list is read again every 3

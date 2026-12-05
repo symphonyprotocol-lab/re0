@@ -27,7 +27,7 @@ export function RepositoryStatus({ loading, error, count }: { loading: boolean; 
 }
 
 /**
- * 已授权仓库 (mock-up v48 `ghPicker`): the repositories the owner allowed on
+ * 已授权仓库 (mock-up v47 `ghPicker`): the repositories the owner allowed on
  * GitHub, by owner. Shown whatever the connection is: without one the list
  * is off and the line under it says why, with the link that fixes it.
  */

@@ -142,7 +142,7 @@
 .rkn-drop small { color: var(--color-re-muted); }
 .rkn-progress { width: 100%; height: 8px; accent-color: var(--color-re-coral-600); }
 
-/* ---- A source (mock-up v48 `.kn-pv`) ------------------------------------ */
+/* ---- A source (mock-up v47 `.kn-pv`) ------------------------------------ */
 
 .rkn-pv { display: grid; gap: 12px; min-width: 0; }
 .rkn-pv-h { display: flex; align-items: center; gap: 8px; }
@@ -267,7 +267,7 @@
 .rkn-unsure li small { display: block; color: var(--color-re-muted); font-size: 12.5px; }
 .rkn-unsure-row { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* The confirm and move windows (mock-up v48 `uDlg`): the names they act on, the reserve line, a solid delete. */
+/* The confirm and move windows (mock-up v47 `uDlg`): the names they act on, the reserve line, a solid delete. */
 .rkn-names { display: grid; gap: 4px; margin: 0; padding-left: 18px; list-style: disc; font-size: 13.5px; font-weight: 700; overflow-wrap: anywhere; }
 .ui-dialog .rkn-cost { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--color-re-bg); color: #3d4058; font-size: 12.5px; font-weight: 700; }
 .ui-dialog .rkn-cost svg { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--color-re-warn); }

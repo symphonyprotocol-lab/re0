@@ -11,7 +11,7 @@ import { reeState } from '@/lib/domain/my-rees';
 import './ree-header.css';
 
 /**
- * The top of a Ree's own pages (mock-up v48 `reeMgmtHead`): the way back to
+ * The top of a Ree's own pages (mock-up v47 `reeMgmtHead`): the way back to
  * 我的 Ree, the Ree and who can see it, 预览, 分享 and its public page, and
  * the tabs 知识库 / 设置 / 统计 / 试问, each with its icon. The page's `h1`
  * is its own, so the Ree's name is not one. It needs a `.ui` root around it.

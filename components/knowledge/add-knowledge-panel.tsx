@@ -42,7 +42,7 @@ type Upload = {
 type Sent = { kind: 'done' } | { kind: 'unknown' } | { kind: 'refused'; text: string; code?: string };
 
 /**
- * 加资料 (mock-up v48 `know-add`, the same parts as 新建 Ree step 1): a drop
+ * 加资料 (mock-up v47 `know-add`, the same parts as 新建 Ree step 1): a drop
  * zone that takes several files, the four other kinds, and the files being
  * added. Each file is checked here first (format, size, audio length), then
  * uploaded and added one after another. Adding is charged and no answer does

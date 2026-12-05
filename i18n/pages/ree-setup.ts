@@ -137,7 +137,7 @@ export const zh = {
     restartBody: '只会清除此创建草稿，已有 Ree 不受影响。',
     draftSaved: '草稿已保存',
   },
-  /** 设置 as mock-up v48 `rsSettings` words it; the wizard keeps `fields`. */
+  /** 设置 as mock-up v47 `rsSettings` words it; the wizard keeps `fields`. */
   page: {
     avatar: '头像',
     avatarChange: '更换',

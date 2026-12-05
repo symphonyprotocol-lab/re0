@@ -3,7 +3,7 @@ import { Icon, type IconName } from '@/components/ui/icons';
 import './upload-rows.css';
 
 /*
- * Files and sources being added, or added: mock-up v48 `.ups` / `.up`
+ * Files and sources being added, or added: mock-up v47 `.ups` / `.up`
  * (新建 Ree step 1, the knowledge page's add card). No state, so a server
  * component can render it too.
  */

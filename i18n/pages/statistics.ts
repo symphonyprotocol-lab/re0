@@ -117,7 +117,7 @@ export const zh = {
     '成功回答按每个问题计一次，未作答不计入；清空试问后，其使用记录仍计入统计。下方仅展示仍留存正文的回答。收入按流水归属统计，不以回答次数乘查询费估算。',
   explanationPeriod: '知识来源为当前快照，不随时段变化。',
   explanationOfficial: '官方账号的查询费收入仅在管理后台查看。',
-  /** `/rees/[id]/statistics` as mock-up v48 `rsStats` words it. */
+  /** `/rees/[id]/statistics` as mock-up v47 `rsStats` words it. */
   owner: {
     title: '使用统计',
     lede: '只有你能看到。',
