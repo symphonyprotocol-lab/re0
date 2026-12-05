@@ -4,8 +4,13 @@
  * this computer:
  *
  *   - Network: only this computer can be connected to. With
- *     RE0_DEV_FONTS=1 also Next's two font hosts, on port 443. The list is
+ *     RE0_DEV_FONTS=1 also Next's two font hosts, on port 443. The lists are
  *     fixed here, so no variable can add a host.
+ *   - RE0_DEV_ONLINE=1 (`npm run dev:online` only) also opens, on port 443,
+ *     the hosts in ONLINE below, and public addresses for connections that
+ *     check their own addresses first (the app's fetches of web pages and
+ *     model endpoints). Addresses of private networks stay refused, and so
+ *     does everything else.
  *   - Files: `.env*` files look missing, whatever they contain and whenever
  *     they are read. Next reads them again while it runs, so clearing
  *     variables before it starts would not be enough. Other tools' saved
@@ -46,7 +51,11 @@ const { promisify } = require('node:util');
 
 const MARK = Symbol.for('re0.dev-guard');
 if (!net.Socket.prototype[MARK]) {
-  const allowed = new Set(process.env.RE0_DEV_FONTS === '1' ? ['fonts.googleapis.com', 'fonts.gstatic.com'] : []);
+  const FONTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
+  /* Sign-in with Google (token and keys) and GitHub, AI Gateway, Paddle's sandbox, Firecrawl. */
+  const ONLINE = ['oauth2.googleapis.com', 'www.googleapis.com', 'github.com', 'api.github.com', 'raw.githubusercontent.com', 'ai-gateway.vercel.sh', 'sandbox-api.paddle.com', 'api.firecrawl.dev'];
+  const online = process.env.RE0_DEV_ONLINE === '1';
+  const allowed = new Set([...(process.env.RE0_DEV_FONTS === '1' ? FONTS : []), ...(online ? ONLINE : [])]);
   const logFile = process.env.RE0_DEV_LOG;
   const append = fs.appendFileSync;
   const log = (line) => {
@@ -66,9 +75,25 @@ if (!net.Socket.prototype[MARK]) {
     return net.isIPv4(name) && name.startsWith('127.');
   };
 
+  /* Not reachable on the internet: this computer, private networks, and addresses reserved for other uses. */
+  const NOT_PUBLIC = new net.BlockList();
+  for (const [address, prefix] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.88.99.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 3]]) NOT_PUBLIC.addSubnet(address, prefix, 'ipv4');
+  for (const [address, prefix] of [['::', 127], ['64:ff9b::', 96], ['64:ff9b:1::', 48], ['100::', 64], ['2001::', 23], ['2001:db8::', 32], ['2002::', 16], ['fc00::', 7], ['fe80::', 10], ['fec0::', 10], ['ff00::', 8]]) NOT_PUBLIC.addSubnet(address, prefix, 'ipv6');
+  /* An IPv4 address written as IPv6 (::ffff:…) is judged as IPv4; BlockList would match its IPv6 rules against every IPv4 address. */
+  const isPublic = (address) => {
+    const name = clean(address);
+    if (/^::ffff:/i.test(name)) {
+      const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(name)?.[1];
+      return mapped !== undefined && isPublic(mapped);
+    }
+    const family = net.isIP(name);
+    return family !== 0 && !NOT_PUBLIC.check(name, family === 4 ? 'ipv4' : 'ipv6');
+  };
+
   /* ---- Names ---- */
 
-  const mayLookUp = (host) => host == null || host === '' || net.isIP(clean(host)) !== 0 || isLocal(host) || allowed.has(clean(host));
+  /* Online, a connection that checks its own addresses looks names up first; the connection is what is checked. */
+  const mayLookUp = (host) => online || host == null || host === '' || net.isIP(clean(host)) !== 0 || isLocal(host) || allowed.has(clean(host));
   const lookup = dns.lookup;
   const guardedLookup = function lookupGuarded(hostname, options, callback) {
     const done = typeof options === 'function' ? options : callback;
@@ -122,13 +147,17 @@ if (!net.Socket.prototype[MARK]) {
   if (NORMALIZED === undefined) throw new Error('local development: this version of Node is not supported by the guard');
   const normalize = (args) => (Array.isArray(args[0]) && args[0][NORMALIZED] ? args[0] : normalizeArgs(args));
 
-  /** The caller's own lookup, then only addresses of this computer. Its errors are passed on as they are. */
+  /**
+   * The caller's own lookup, then only addresses of this computer; online,
+   * public addresses too, on port 443. Its errors are passed on as they are.
+   */
   const localOnly = (own, target) =>
     function lookupThenGuard(hostname, options, callback) {
       return own.call(this, hostname, options, (error, address, family) => {
         if (error) return callback(error, address, family);
         const answers = Array.isArray(address) ? address.map((answer) => answer?.address) : [address];
-        if (answers.length > 0 && answers.every((answer) => typeof answer === 'string' && isLocal(answer))) return callback(null, address, family);
+        const fits = (test) => answers.length > 0 && answers.every((answer) => typeof answer === 'string' && test(answer));
+        if (fits(isLocal) || (online && Number(target.port) === 443 && fits(isPublic))) return callback(null, address, family);
         log(`refused ${target.host}:${target.port} (after its own lookup)`);
         return callback(refusal(`a connection to ${target.host}:${target.port}`));
       });

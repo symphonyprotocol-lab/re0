@@ -170,6 +170,77 @@ describe('network', () => {
   });
 });
 
+/*
+ * Online mode, with a stand-in loaded under the guard: whatever the guard lets
+ * through reaches the stand-in, which runs the connection's own lookup and
+ * answers REACHED (or that lookup's error) without opening anything. So no
+ * test here connects outside this computer.
+ */
+const STAND_IN = `
+  const net = require('node:net');
+  const connect = net.Socket.prototype.connect;
+  net.Socket.prototype.connect = function (...args) {
+    const options = Array.isArray(args[0]) ? args[0][0] : args[0];
+    if (options && typeof options === 'object' && options.path) return connect.apply(this, args);
+    const end = (code) => process.nextTick(() => this.destroy(Object.assign(new Error(code), { code })));
+    this.connecting = true;
+    if (typeof options?.lookup === 'function') options.lookup(options.host, { all: true }, (error) => end(error ? error.code : 'REACHED'));
+    else end('REACHED');
+    return this;
+  };`;
+
+describe('online mode', () => {
+  const runOnline = (code: string, env: Record<string, string>) => {
+    const standIn = join(dir, 'stand-in.cjs');
+    writeFileSync(standIn, STAND_IN);
+    return start(['-e', wrap(code)], { PATH: process.env.PATH ?? '', NODE_OPTIONS: `--require "${standIn}" --require "${guard}"`, RE0_DEV_LOG: log, ...env });
+  };
+  const ATTEMPTS = `
+    const net = require('net');
+    const own = (address) => (h, o, cb) => cb(null, o.all ? [{ address, family: net.isIP(address) }] : address, net.isIP(address));
+    const attempt = (host, port, answer) => new Promise((done) => net.connect({ host, port, ...(answer ? { lookup: own(answer) } : {}) }).on('error', (e) => done(e.code)));
+  `;
+  const HOSTS = ['oauth2.googleapis.com', 'www.googleapis.com', 'github.com', 'api.github.com', 'raw.githubusercontent.com', 'ai-gateway.vercel.sh', 'sandbox-api.paddle.com', 'api.firecrawl.dev'];
+
+  it('opens its listed hosts on port 443, and nothing else by name', async () => {
+    const code = `${ATTEMPTS} return Promise.all(${JSON.stringify(HOSTS)}.map((host) => attempt(host, 443)).concat([
+      attempt('api.github.com', 80), attempt('api.paddle.com', 443), attempt('accounts.google.com', 443), attempt('example.com', 443),
+      attempt('github.com.invalid', 443), attempt('8.8.8.8', 443), attempt('2001:4860:4860::8888', 443), attempt('fonts.gstatic.com', 443),
+    ]));`;
+    expect(await runOnline(code, { RE0_DEV_ONLINE: '1' })).toEqual([...HOSTS.map(() => 'REACHED'), ...Array(8).fill('ENOOUTBOUND')]);
+    /* Without it, or with anything but 1, none. */
+    for (const value of [undefined, 'true', '0']) {
+      expect(await runOnline(code, value === undefined ? {} : { RE0_DEV_ONLINE: value })).toEqual(Array(HOSTS.length + 8).fill('ENOOUTBOUND'));
+    }
+  });
+
+  it('opens public addresses on port 443 only to connections that look them up and check them', async () => {
+    const code = `${ATTEMPTS} return [
+      await attempt('page.invalid', 443, '93.184.215.14'),
+      await attempt('page.invalid', 443, '2606:2800:21f:cb07:6820:80da:af6b:8b2c'),
+      await attempt('page.invalid', 80, '93.184.215.14'),
+      ...(await Promise.all(['10.0.0.1', '172.16.0.1', '192.168.1.1', '100.64.0.1', '169.254.169.254', '0.0.0.0', '192.0.2.1', '224.0.0.1', '::ffff:10.0.0.1', '::ffff:a00:1', 'fd00::1', 'fe80::1', '::', '64:ff9b::a00:1', '2002:a00:1::1'].map((answer) => attempt('page.invalid', 443, answer)))),
+    ];`;
+    expect(await runOnline(code, { RE0_DEV_ONLINE: '1' })).toEqual(['REACHED', 'REACHED', ...Array(16).fill('ENOOUTBOUND')]);
+    expect(await runOnline(code, {})).toEqual(Array(18).fill('ENOOUTBOUND'));
+  });
+
+  it('still refuses name servers, datagrams and the files and commands of saved sign-ins', async () => {
+    expect(await runOnline(`
+      const dns = require('dns'), dgram = require('dgram'), fs = require('fs'), { execFileSync } = require('child_process');
+      const udp = dgram.createSocket('udp4');
+      const answers = [
+        await new Promise((done) => dns.resolve4('page.invalid', (e) => done(e.code))),
+        await new Promise((done) => udp.send('x', 53, '192.0.2.1', (e) => done(e?.code))),
+        (() => { try { return fs.readFileSync('.env.local', 'utf8'); } catch (e) { return e.code; } })(),
+        (() => { try { return execFileSync('vercel', ['whoami']); } catch (e) { return e.code; } })(),
+      ];
+      udp.close();
+      return answers;
+    `, { RE0_DEV_ONLINE: '1' })).toEqual(['ENOOUTBOUND', 'ENOOUTBOUND', 'ENOENT', 'ENOOUTBOUND']);
+  });
+});
+
 /** Every file function a program could use on `file`: what each answered. */
 const USES = `
   const fs = require('fs'), path = require('path'), url = require('url'), { promisify } = require('util');
