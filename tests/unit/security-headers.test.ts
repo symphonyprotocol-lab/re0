@@ -67,7 +67,7 @@ describe('security response headers', () => {
     expect(parsed.get('default-src')).toEqual(["'self'"]);
     expect(parsed.get('frame-src')).toEqual(['https://*.paddle.com']);
     expect(parsed.get('worker-src')).toEqual(["'self'", 'blob:']);
-    expect(parsed.get('connect-src')).toEqual(["'self'", 'https://vercel.com', 'https://*.blob.vercel-storage.com', 'https://*.paddle.com']);
+    expect(parsed.get('connect-src')).toEqual(["'self'", 'blob:', 'https://vercel.com', 'https://*.blob.vercel-storage.com', 'https://*.paddle.com']);
     expect(parsed.get('frame-ancestors')).toEqual(["'none'"]);
     expect(parsed.get('object-src')).toEqual(["'none'"]);
     expect(parsed.get('base-uri')).toEqual(["'self'"]);
