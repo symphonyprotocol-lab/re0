@@ -193,7 +193,10 @@ describe('online mode', () => {
   const runOnline = (code: string, env: Record<string, string>) => {
     const standIn = join(dir, 'stand-in.cjs');
     writeFileSync(standIn, STAND_IN);
-    return start(['-e', wrap(code)], { PATH: process.env.PATH ?? '', NODE_OPTIONS: `--require "${standIn}" --require "${guard}"`, RE0_DEV_LOG: log, ...env });
+    /* From a file, as runCommandsFile: one case names a command that the tests' own guard refuses to see on a command line. */
+    const program = join(dir, 'online.cjs');
+    writeFileSync(program, wrap(code));
+    return start([program], { PATH: process.env.PATH ?? '', NODE_OPTIONS: `--require "${standIn}" --require "${guard}"`, RE0_DEV_LOG: log, ...env });
   };
   const ATTEMPTS = `
     const net = require('net');
