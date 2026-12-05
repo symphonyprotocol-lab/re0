@@ -14,6 +14,8 @@ import { planMigrations, type AppliedRow } from '../../scripts/dev/database.mjs'
 import type { LocalMigration } from '../../scripts/migration-journal.mjs';
 
 export interface FakeConfig {
+  /** What `.env.local` gives `npm run dev:online`: listed names only, as online.mjs reads them. */
+  envLocal?: Record<string, string>;
   local: LocalMigration[];
   applied: AppliedRow[];
   /** What the nth `state` read answers instead (from 1), or `fail`. */
@@ -202,6 +204,10 @@ export function fakes(dir: string) {
       call('start');
       writeFileSync(at('started.json'), JSON.stringify(commands));
       return 0;
+    },
+    envLocal: () => {
+      call('env.local');
+      return config.envLocal ?? {};
     },
     flush: () => {
       if (config.flush === 'disk-full') throw Object.assign(new Error('made-up failure'), { code: 'ENOSPC' });
