@@ -13,6 +13,7 @@ import { Icon } from '@/components/ui/icons';
 import { ListPager } from '@/components/ui/kit/list-pager';
 import { ConfirmDialog, Dialog as Window } from '@/components/ui/kit/dialog';
 import { Menu } from '@/components/ui/kit/menu';
+import { PageHead } from '@/components/ui/kit/page';
 import { Badge, Button, buttonClass, Field, fieldNote, Input, Note, Select, StateCard, Switch } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
@@ -52,14 +53,14 @@ function sourceLine(item: Item): string | null {
 }
 
 /**
- * `/rees/[id]/knowledge` (mock-up v48 `know`): folders, status tabs and the
+ * `/rees/[id]/knowledge` (mock-up v47 `know`): folders, status tabs and the
  * trash, search, kind and sort, 参与回答, a selection that spans pages, and
  * batch actions. Every filter is in the address and done by the server;
  * while a source on the page is processing, the list is read again every 3
  * seconds. 加资料 opens the add card above the list (`?add=<kind>` opens it
  * at that kind). A title opens the source's own page.
  */
-export function KnowledgeManager({ reeId }: { reeId: string }) {
+export function KnowledgeManager({ reeId, initialFolders }: { reeId: string; initialFolders?: Pick<ListResponse, 'folders' | 'folderCounts'> }) {
   const { t, locale } = useI18n();
   const k = t.knowledge;
   const L = k.lib;
@@ -253,9 +254,11 @@ export function KnowledgeManager({ reeId }: { reeId: string }) {
     setFolderForm(folder);
   };
 
+  /* Until the list answers (or when it fails), the page's own folder counts keep the heading and the folders (mock-up `kn-load`, `kn-err`). */
+  const shelf = data ?? initialFolders ?? null;
   const filtered = Boolean(query.q) || query.kind !== 'all' || query.status !== 'all';
   const currentFolder = data?.folder ?? query.folder;
-  const folderName = (id: string) => (id === 'all' ? k.folders.all : id === 'unfiled' ? k.folders.unfiled : (data?.folders.find((folder) => folder.id === id)?.name ?? k.folders.all));
+  const folderName = (id: string) => (id === 'all' ? k.folders.all : id === 'unfiled' ? k.folders.unfiled : (shelf?.folders.find((folder) => folder.id === id)?.name ?? k.folders.all));
   const pages = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
   /* Nothing at all yet, and nothing in the trash: the page is only the first-source card. */
   const firstRun = Boolean(data && data.folderCounts.all === 0 && data.counts.trash === 0 && !query.trash);
@@ -266,7 +269,7 @@ export function KnowledgeManager({ reeId }: { reeId: string }) {
 
   const scale = (item: Item) => {
     if (item.status === 'failed') return '—';
-    const size = item.kind === 'site' ? fill(L.pages, { n: n(item.children) }) : item.kind === 'github' ? fill(L.files, { n: n(item.children) }) : item.kind === 'audio' && item.duration ? clock(item.duration) : fill(L.chars, { n: n(item.chars) });
+    const size = item.kind === 'site' ? fill(L.pages, { n: n(item.children) }) : item.kind === 'github' ? fill(L.files, { n: n(item.children) }) : item.kind === 'audio' && item.duration ? clock(item.duration) : item.pages ? fill(L.pages, { n: n(item.pages) }) : fill(L.chars, { n: n(item.chars) });
     /* A website still fetching has pages but no passages yet. */
     return item.chunks > 0 || item.kind !== 'site' ? `${size} · ${fill(L.chunks, { n: n(item.chunks) })}` : size;
   };
@@ -389,17 +392,19 @@ export function KnowledgeManager({ reeId }: { reeId: string }) {
 
   return (
     <>
-      <header className="rkn-head">
-        <div>
-          <h1>
-            {t.myRees.tabs.knowledge} <span className="rkn-cnt">{data ? n(data.folderCounts.all) : ''}</span>
-          </h1>
-          <p>{k.lede}</p>
-        </div>
-        <Button small look="primary" icon="plus" onClick={() => setAdding((current) => current ?? 'document')}>
-          {k.add}
-        </Button>
-      </header>
+      <PageHead
+        title={
+          <>
+            {t.myRees.tabs.knowledge} <span className="rkn-cnt">{shelf ? n(shelf.folderCounts.all) : ''}</span>
+          </>
+        }
+        lede={k.lede}
+        aside={
+          <Button small look="primary" icon="plus" onClick={() => setAdding((current) => current ?? 'document')}>
+            {k.add}
+          </Button>
+        }
+      />
 
       {adding && (
         <AddKnowledgePanel
@@ -437,10 +442,10 @@ export function KnowledgeManager({ reeId }: { reeId: string }) {
         <div className="rkn-g">
           <nav className="rkn-fold" aria-label={k.folders.nav}>
             <p className="rkn-sub-h">{k.folders.title}</p>
-            {folderRow('all', k.folders.all, data?.folderCounts.all, false)}
-            {folderRow('unfiled', k.folders.unfiled, data?.folderCounts.unfiled, false)}
-            {data?.folders.map((folder) => folderRow(folder.id, folder.name, folder.count, true))}
-            {data && !data.folders.length && <p className="rkn-fine">{k.folders.empty}</p>}
+            {folderRow('all', k.folders.all, shelf?.folderCounts.all, false)}
+            {folderRow('unfiled', k.folders.unfiled, shelf?.folderCounts.unfiled, false)}
+            {shelf?.folders.map((folder) => folderRow(folder.id, folder.name, folder.count, true))}
+            {shelf && !shelf.folders.length && <p className="rkn-fine">{k.folders.empty}</p>}
             <button type="button" className="rkn-fo rkn-newf" onClick={() => openFolder({ id: null, name: '' })}>
               <Icon name="plus" className="" />
               <span>{k.folders.create}</span>
@@ -449,7 +454,8 @@ export function KnowledgeManager({ reeId }: { reeId: string }) {
           </nav>
 
           <div className="rkn-c">
-            {failed && !data ? null : query.trash ? (
+            {/* Loading or failed: only the skeleton or the error card beside the folders (mock-up `kn-load`, `kn-err`). */}
+            {!data ? null : query.trash ? (
               <div className="rkn-tabs2">
                 <button type="button" className="ui-chip" onClick={() => go({ trash: false, page: 1 })}>
                   <Icon name="arrowLeft" className="" />
@@ -476,7 +482,7 @@ export function KnowledgeManager({ reeId }: { reeId: string }) {
               </div>
             )}
 
-            {!query.trash && !(failed && !data) && (
+            {!query.trash && data && (
               <form
                 className="rkn-fil"
                 role="search"
@@ -683,7 +689,7 @@ export function KnowledgeManager({ reeId }: { reeId: string }) {
             />
           </Field>
           {folderError && (
-            <Note tone="err" icon="info" role="alert">
+            <Note tone="err" icon="alert" role="alert">
               <span id={fieldNote('rkn-folder-name')}>{folderError}</span>
             </Note>
           )}

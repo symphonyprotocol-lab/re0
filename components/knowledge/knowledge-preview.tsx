@@ -265,7 +265,7 @@ export function KnowledgePreview({
       </article>
     );
   } else if (busy && tab !== 'activity') {
-    body = <StateCard icon="refresh" title={k.busyTitle} body={V.busyBody} />;
+    body = <StateCard icon="loader" title={k.busyTitle} body={V.busyBody} />;
   } else if (detail.status === 'failed' && tab !== 'activity') {
     body = (
       <StateCard
@@ -585,7 +585,7 @@ export function KnowledgePreview({
             act('refresh', V.acts.restore, () => setDialog({ type: 'confirm', action: 'restore', items: [item!] }))
           ) : (
             <>
-              {act('book', V.acts.move, () => setDialog({ type: 'move', items: [item!] }))}
+              {act('book', V.acts.move, () => setDialog({ type: 'move', items: [item!], one: true }))}
               {act('pen', V.acts.rename, () => setDialog({ type: 'rename', item: item! }))}
               {act('refresh', fill(V.acts.reprocess, { credits: n(reprocessCost(item!)) }), () => setDialog({ type: 'confirm', action: 'reprocess', items: [item!] }), busy)}
               {act('trash', V.acts.trash, () => setDialog({ type: 'confirm', action: 'trash', items: [item!] }), busy)}

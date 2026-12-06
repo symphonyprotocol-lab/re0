@@ -1,0 +1,10 @@
+/* The header outside the site's frame (bare-top.tsx); its frosted look is the shared `.site-top.is-sticky`. */
+.bare-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.bare-back svg {
+  width: 16px;
+  height: 16px;
+}

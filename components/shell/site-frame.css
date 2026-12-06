@@ -293,10 +293,6 @@ html:has(.site-top.is-sticky) {
 .site-foot a:hover {
   color: var(--color-re-ink);
 }
-/* 价格, 了解 RE0, the legal pages and checkout have their own small print. */
-.site-frame:has(.xp-footer) .site-foot {
-  display: none;
-}
 
 /* ---- Phones ----------------------------------------------------------- */
 

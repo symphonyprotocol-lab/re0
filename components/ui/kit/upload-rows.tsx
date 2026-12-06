@@ -3,7 +3,7 @@ import { Icon, type IconName } from '@/components/ui/icons';
 import './upload-rows.css';
 
 /*
- * Files and sources being added, or added: mock-up v48 `.ups` / `.up`
+ * Files and sources being added, or added: mock-up v47 `.ups` / `.up`
  * (新建 Ree step 1, the knowledge page's add card). No state, so a server
  * component can render it too.
  */
@@ -24,7 +24,7 @@ export function UploadRows({ title, summary, tone, label, children }: { title: R
 /** up: uploading (`progress` 0–100); asr / proc: working; ok: ready; fail: failed; rej: never added. */
 export type UploadState = 'up' | 'asr' | 'proc' | 'ok' | 'fail' | 'rej';
 
-const STATUS_ICON: Partial<Record<UploadState, IconName>> = { ok: 'check', fail: 'info', rej: 'ban' };
+const STATUS_ICON: Partial<Record<UploadState, IconName>> = { ok: 'check', fail: 'alert', rej: 'ban' };
 
 export function UploadRow({ state, icon, name, size, url, actions, status, progress }: {
   state: UploadState;

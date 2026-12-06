@@ -39,3 +39,8 @@ export function StatTiles({ label, items, className }: { label: string; items: r
     </nav>
   );
 }
+
+/** A tile's value while it loads: a shimmering bar in place of a number (never a made-up one). */
+export function StatSkeleton() {
+  return <i className="ui-stat-skel" aria-hidden="true" />;
+}

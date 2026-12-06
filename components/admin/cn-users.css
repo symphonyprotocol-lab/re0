@@ -1,0 +1,44 @@
+/*
+ * The console's user, role and verification pages in the mockup's 管理后台
+ * look: only what the kit's record parts don't already draw.
+ */
+
+/* A record's short head: the name and its badges on one line. */
+.cn-users-h1 { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* A cell with a quieter line under it. */
+.cn-users-cell { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+.cn-users-cell small { color: var(--color-re-muted); font-size: 11px; font-weight: 700; overflow-wrap: anywhere; }
+
+/* One line, cut with an ellipsis; the whole of it on hover. */
+.cn-users-clip { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A clipped text and what follows it, kept whole, on one line. */
+.cn-users-line { display: flex; align-items: baseline; gap: 4px; min-width: 0; white-space: nowrap; }
+.cn-users-line > span:last-child { flex: none; }
+
+/* An application's link, cut when long (the mockup's orcid.org/0000-…). */
+.cn-users-url { display: inline-block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+
+/* A dialog's form, its fields one under the other, and an error at its top. */
+.cn-users-form { display: grid; gap: 12px; }
+.cn-users-err { display: block; margin-bottom: 6px; color: var(--color-re-err-text); font-weight: 800; }
+
+/* A history line: what happened (a link to the request), the reason under it. */
+.cn-users-hk { display: grid; gap: 2px; min-width: 0; }
+.cn-users-hk small { color: var(--color-re-muted); font-size: 11px; font-weight: 600; }
+.cn-users-hl { color: inherit; }
+.cn-users-hl:hover { color: var(--color-re-coral-600); text-decoration: underline; text-underline-offset: 3px; }
+
+/* A subscription's id and its badge. */
+.cn-users-sub { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* The role and its changes in a row. */
+.cn-users-role { gap: 6px; }
+
+/* A request's statement (the mockup's aq-q). */
+.cn-users-q { min-width: 0; color: var(--color-re-ink); font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; white-space: pre-line; }
+
+/* A link among facts (the mockup's cn-ln a). */
+.cn-users-link { color: var(--color-re-coral-700); font-weight: 900; }
+.cn-users-link:hover { text-decoration: underline; text-underline-offset: 3px; }

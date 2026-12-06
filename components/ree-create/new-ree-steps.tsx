@@ -9,10 +9,11 @@ import { PublishCheck } from '@/components/ree-create/publish-check';
 import { changedFields, mainFormOf, saveRee, stepIn, type MainForm, type SaveAnswer } from '@/components/ree-create/save';
 import { AvatarField } from '@/components/ree-form/avatar-field';
 import { CoverField } from '@/components/ree-form/cover-field';
-import { AnswerFields, CategoryFields, ColorField, FeeField, NameFields, VisibilityField } from '@/components/ree-form/fields';
+import { CategoryField, DescriptionField, FeeField, NameField, PromptField, SamplesField, TagsField, VisibilityField } from '@/components/ree-form/fields';
 import { useNavigationRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
+import { ConfirmDialog } from '@/components/ui/kit/dialog';
 import { Button, Note } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
@@ -20,6 +21,7 @@ import { fill, formatNumber } from '@/i18n/format';
 import { oneAtATime } from '@/components/content/one-at-a-time';
 import { useUnsavedChanges } from '@/lib/client/unsaved';
 import { api, uploadToBlob } from '@/lib/client/upload';
+import { REE_LIMITS } from '@/lib/constants';
 import type { Ree } from '@/lib/services/rees';
 
 /** Undefined: as saved. Null: removed. Otherwise a new file, with its pathname once it has been uploaded. */
@@ -59,6 +61,12 @@ export function NewReeSteps({ ree }: { ree: Ree }) {
   }, [confirming, leaving]);
   const [error, setError] = useState<{ text: string; settings?: boolean } | null>(null);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
+  /* The time is written in the browser's own zone, so only once the page runs there. */
+  const [stamp, setStamp] = useState('');
+  useEffect(() => {
+    setStamp((savedAt ?? new Date(ree.updatedAt)).toLocaleTimeString(locale === 'zh' ? 'zh-CN' : 'en-GB', { hour: '2-digit', minute: '2-digit' }));
+  }, [savedAt, ree.updatedAt, locale]);
+  const [restarting, setRestarting] = useState<'ask' | 'busy' | null>(null);
   const knowledge = useKnowledge(ree.id);
   const [run] = useState(() => oneAtATime());
   const dirty = changedFields(form, base).length > 0 || coverEdit !== undefined;
@@ -146,6 +154,19 @@ export function NewReeSteps({ ree }: { ree: Ree }) {
     router.refresh();
   }
 
+  /* 重新开始 (mock `#mine-restart`): the setup draft is cleared and a new one begins; this Ree stays, unpublished. */
+  async function restart() {
+    setRestarting('busy');
+    const cleared = (await api('/api/rees/draft', { method: 'DELETE' })).ok;
+    if (!cleared) {
+      setRestarting(null);
+      return setError({ text: t.reeCreate.results.restartFailed });
+    }
+    setLeaving(true);
+    router.push('/rees/new');
+    router.refresh();
+  }
+
   async function next() {
     if (step === 1) return go(2);
     if (step === 2) {
@@ -218,11 +239,19 @@ export function NewReeSteps({ ree }: { ree: Ree }) {
       </span>
     </div>
   );
-  const savedLine = savedAt && (
-    <small>
-      <Icon name="check" className="" />
-      {fill(w.savedAt, { time: savedAt.toLocaleTimeString(locale === 'zh' ? 'zh-CN' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) })}
+  /* Mock `.wz-foot small`: when what is here was last saved (the Ree itself is the draft until it is published). */
+  const savedLine = dirty ? (
+    <small role="status">
+      <Icon name="pen" className="" />
+      {w.unsaved}
     </small>
+  ) : (
+    stamp && (
+      <small role="status">
+        <Icon name="check" className="" />
+        {fill(w.autosaved, { time: stamp })}
+      </small>
+    )
   );
 
   return (
@@ -240,22 +269,25 @@ export function NewReeSteps({ ree }: { ree: Ree }) {
           {/* Hidden rather than gone: an open avatar crop is not lost by looking at another step. */}
           <StepCard id="rnew-basics-title" title={w.basicsTitle} lede={w.basicsLede} hidden={step !== 2}>
             <fieldset className="rnew-fields" disabled={locked}>
-              <NameFields page value={form} onChange={update} />
+              {/* Mock `#mine-info`: the wizard's own field looks; 设置 keeps the settings ones. */}
+              <NameField counter={false} label={w.nameLabel} value={form} onChange={update} />
+              <DescriptionField counter={false} label={w.introLabel} hint={w.introHint} value={form} onChange={update} />
               <div className="rnew-media">
                 <AvatarField value={form.avatarBlob} ree={{ id: ree.id, name: form.name, color: form.color }} onChange={(avatarBlob) => update({ avatarBlob })} onCropping={setCropping} />
                 <CoverField id={ree.id} value={shownCover} name={form.name} color={form.color} disabled={locked} onChange={(file) => setCoverEdit(file ? { file } : null)} />
               </div>
-              <ColorField value={form} onChange={update} id={ree.id} />
-              <CategoryFields page value={form} onChange={update} />
-              <AnswerFields page value={form} onChange={update} />
+              <CategoryField chips label={w.categoryLabel} hint={null} value={form} onChange={update} />
+              <TagsField value={form} onChange={update} />
+              <PromptField note={fill(w.promptMax, { max: n(REE_LIMITS.systemPrompt) })} rows={3} value={form} onChange={update} />
+              <SamplesField list value={form} onChange={update} />
             </fieldset>
             {step === 2 && errorNote}
           </StepCard>
           {step === 3 && (
             <StepCard id="rnew-publish-title" title={w.publishTitle} lede={a.publishLede}>
               <fieldset className="rnew-fields" disabled={locked}>
-                <VisibilityField page value={form} onChange={update} />
-                <FeeField page value={form} onChange={update} />
+                <VisibilityField value={form} onChange={update} hints={{ privateHint: w.privateHint, publicHint: w.publicHint }} />
+                <FeeField wizard value={form} onChange={update} />
               </fieldset>
               <div className="ui-field">
                 <span className="ui-field-label">{w.readyLabel}</span>
@@ -275,6 +307,10 @@ export function NewReeSteps({ ree }: { ree: Ree }) {
                   </Button>
                 )}
                 {savedLine}
+                <button type="button" className="rnew-text" disabled={locked} onClick={() => setRestarting('ask')}>
+                  <Icon name="refresh" className="" />
+                  {t.reeCreate.before.restart}
+                </button>
               </>
             }
             end={
@@ -306,6 +342,16 @@ export function NewReeSteps({ ree }: { ree: Ree }) {
         </form>
       </div>
 
+      <ConfirmDialog
+        open={restarting !== null}
+        icon="refresh"
+        busy={restarting === 'busy'}
+        title={t.reeSetup.wizard.restartTitle}
+        body={<p>{w.restartBody}</p>}
+        confirmLabel={t.reeCreate.before.restart}
+        onClose={() => restarting !== 'busy' && setRestarting(null)}
+        onConfirm={() => void restart()}
+      />
       <PublishCheck
         open={confirming}
         name={base.name}

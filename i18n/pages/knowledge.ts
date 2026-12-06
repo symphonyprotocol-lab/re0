@@ -109,6 +109,8 @@ export const zh = {
     newName: '新文件夹名称',
     current: '当前所在：{folders}',
     submit: '确认移动',
+    /** The preview's own 移动到文件夹 (mock-up `preview-move`): one source, just the folder. */
+    one: { title: '移动到文件夹', target: '目标文件夹', submit: '确认移动' },
   },
   rename: {
     title: '修改来源名称',
@@ -321,7 +323,7 @@ export const zh = {
   extracted: '解析正文',
   ownerOnly: '仅所有者可预览',
   openPage: '在单独页面打开',
-  /** One source's page as the v48 mock-up draws it (know-preview and its states). */
+  /** One source's page as the v47 mock-up draws it (know-preview and its states). */
   pv: {
     back: '知识库',
     previous: '上一个',
@@ -343,7 +345,7 @@ export const zh = {
     ownerOnly: '知识正文只有你能看；公开页只显示来源数量和类型。',
     trashedBody: '来源还在回收站里，可以查看和恢复，但不参与回答。',
   },
-  /** The library as the v48 mock-up draws it (know-list and its states). */
+  /** The library as the v47 mock-up draws it (know-list and its states). */
   lib: {
     groups: { uploaded: '你上传的', uploadedNote: '由你确认有权使用 · 包括 MCP 替你上传的', fetched: '网上抓的', fetchedNote: '发布前按来源策略检查' },
     use: { label: '参与回答', on: '参与回答', waiting: '就绪后生效', off: '已暂停' },
@@ -370,7 +372,7 @@ export const zh = {
     files: '{n} 个文件',
     trashBack: '全部知识',
   },
-  /** The add card (mock-up v48 know-add, the same parts as 新建 Ree step 1). */
+  /** The add card (mock-up v47 know-add, the same parts as 新建 Ree step 1). */
   panel: {
     title: '加资料',
     drop: '把文件拖到这里',
@@ -527,6 +529,7 @@ export const en: Shape<typeof zh> = {
     newName: 'New folder name',
     current: 'Currently in: {folders}',
     submit: 'Move sources',
+    one: { title: 'Move to folder', target: 'Folder', submit: 'Move' },
   },
   rename: {
     title: 'Rename source',

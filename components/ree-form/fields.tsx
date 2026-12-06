@@ -2,7 +2,8 @@
 
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Icon } from '@/components/ui/icons';
-import { Button, Checkbox, Field, fieldNote, Input, Note, ReeMarkAvatar, Select, Textarea } from '@/components/ui/kit/parts';
+import { ChipChoice } from '@/components/ui/kit/chip-choice';
+import { Button, Checkbox, Field, fieldNote, IconButton, Input, Note, ReeMarkAvatar, Select, Textarea } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
 import { isEnterKey } from '@/lib/client/ime';
@@ -56,22 +57,23 @@ export function NameFields({ page = false, ...props }: Props & { page?: boolean 
   );
 }
 
-export function NameField({ value, onChange, label }: Props & Words) {
+/** `counter={false}`: no "12 / 40" (新建 Ree's wizard, mock `#mine-info`); the limit still holds. */
+export function NameField({ value, onChange, label, counter = true }: Props & Words & { counter?: boolean }) {
   const { t } = useI18n();
   const f = t.reeSetup.fields;
   return (
-    <Field id="ree-name" label={label ?? f.name} note={<Counter text={value.name} max={REE_LIMITS.name} />}>
+    <Field id="ree-name" label={label ?? f.name} note={counter ? <Counter text={value.name} max={REE_LIMITS.name} /> : undefined}>
       <Input id="ree-name" name="name" required autoComplete="off" maxLength={REE_LIMITS.name} value={value.name} placeholder={f.namePlaceholder} onChange={(event) => onChange({ name: event.target.value })} />
     </Field>
   );
 }
 
-export function DescriptionField({ value, onChange, label, rows = 3 }: Props & Words & { rows?: number }) {
+export function DescriptionField({ value, onChange, label, hint, rows = 3, counter = true }: Props & Words & { rows?: number; counter?: boolean }) {
   const { t } = useI18n();
   const f = t.reeSetup.fields;
   return (
-    <Field id="ree-description" label={label ?? f.description} note={<Counter text={value.description} max={REE_LIMITS.description} />}>
-      <Textarea id="ree-description" name="description" rows={rows} maxLength={REE_LIMITS.description} value={value.description} placeholder={f.descriptionPlaceholder} onChange={(event) => onChange({ description: event.target.value })} />
+    <Field id="ree-description" label={label ?? f.description} note={counter ? <Counter text={value.description} max={REE_LIMITS.description} /> : undefined} hint={hint}>
+      <Textarea id="ree-description" name="description" rows={rows} maxLength={REE_LIMITS.description} value={value.description} placeholder={f.descriptionPlaceholder} aria-describedby={hint ? fieldNote('ree-description') : undefined} onChange={(event) => onChange({ description: event.target.value })} />
     </Field>
   );
 }
@@ -113,9 +115,20 @@ export function CategoryFields({ page = false, ...props }: Props & { page?: bool
   );
 }
 
-export function CategoryField({ value, onChange, label, hint }: Props & Omit<Words, 'hint'> & { hint?: null }) {
+/** `chips`: one chip per category (新建 Ree's wizard, mock `.cats.wrap`), in place of the select. */
+export function CategoryField({ value, onChange, label, hint, chips = false }: Props & Omit<Words, 'hint'> & { hint?: null; chips?: boolean }) {
   const { t } = useI18n();
   const f = t.reeSetup.fields;
+  if (chips)
+    return (
+      <div className="ui-field">
+        <span className="ui-field-label" id="ree-category-label">
+          {label ?? f.category}
+        </span>
+        <ChipChoice labelledBy="ree-category-label" items={REE_CATEGORIES.map((id) => ({ key: id, label: t.common.categories[id] }))} value={value.category} onChange={(category) => onChange({ category })} />
+        {hint !== null && <p className="ui-field-hint">{f.categoryHint}</p>}
+      </div>
+    );
   return (
     <div className="ui-field">
       <span className="ui-field-label" id="ree-category-label">
@@ -182,7 +195,7 @@ export function TagsField({ value, onChange }: Props) {
   const suggestions = [...new Set(pool)].filter((tag) => (!query || tag.toLocaleLowerCase().includes(query)) && !has(tag)).slice(0, 8);
 
   return (
-    <Field id="ree-tags" label={f.tags} note={fill(f.counter, { count: tags.length, max: REE_LIMITS.tags })} hint={f.tagsHint} error={error || undefined}>
+    <Field id="ree-tags" label={f.tags} note={fill(f.counter, { count: tags.length, max: REE_LIMITS.tags })} hint={f.tagsHint}>
       {tags.length > 0 && (
         <ul className="rform-tags">
           {tags.map((tag) => (
@@ -210,7 +223,7 @@ export function TagsField({ value, onChange }: Props) {
           placeholder={f.tagInput}
           maxLength={100}
           value={input}
-          aria-describedby={fieldNote('ree-tags')}
+          aria-describedby={error ? 'ree-tags-error' : fieldNote('ree-tags')}
           aria-invalid={Boolean(error)}
           onChange={(event) => {
             setTouched(true);
@@ -227,6 +240,14 @@ export function TagsField({ value, onChange }: Props) {
           {f.tagAdd}
         </Button>
       </div>
+      {/* Mock `tagEd`: the error is an `n-err` note under the input. */}
+      {error && (
+        <div id="ree-tags-error">
+          <Note tone="err" icon="alert" role="alert">
+            {error}
+          </Note>
+        </div>
+      )}
       <div className="rform-tags">
         {suggestions.map((tag) => (
           <button key={tag} type="button" className="rform-sug" disabled={full} onClick={() => add(tag)}>
@@ -251,19 +272,20 @@ export function AnswerFields({ children, page = false, ...props }: Props & { chi
   );
 }
 
-export function PromptField({ value, onChange, hint, rows = 5 }: Props & Words & { rows?: number }) {
+export function PromptField({ value, onChange, hint, note, rows = 5 }: Props & Words & { rows?: number }) {
   const { t } = useI18n();
   const f = t.reeSetup.fields;
   return (
-    <Field id="ree-prompt" label={f.prompt} note={<Counter text={value.systemPrompt} max={REE_LIMITS.systemPrompt} />} hint={hint ?? f.promptHint}>
+    <Field id="ree-prompt" label={f.prompt} note={note ?? <Counter text={value.systemPrompt} max={REE_LIMITS.systemPrompt} />} hint={hint ?? f.promptHint}>
       <Textarea id="ree-prompt" name="prompt" rows={rows} maxLength={REE_LIMITS.systemPrompt} value={value.systemPrompt} placeholder={f.promptPlaceholder} aria-describedby={fieldNote('ree-prompt')} onChange={(event) => onChange({ systemPrompt: event.target.value })} />
     </Field>
   );
 }
 
-export function SamplesField({ value, onChange, hint, note, optional = false, rows = 4, before }: Props & { hint?: ReactNode | null; note?: ReactNode; optional?: boolean; rows?: number; before?: ReactNode }) {
+export function SamplesField({ value, onChange, hint, note, optional = false, rows = 4, before, list = false }: Props & { hint?: ReactNode | null; note?: ReactNode; optional?: boolean; rows?: number; before?: ReactNode; list?: boolean }) {
   const { t } = useI18n();
   const f = t.reeSetup.fields;
+  if (list) return <SampleRows value={value} onChange={onChange} hint={hint === null ? undefined : (hint ?? f.samplesHint)} />;
   return (
     <Field id="ree-samples" label={f.samples} note={note ?? (optional ? t.reeCreate.optional : undefined)} hint={hint === null ? undefined : (hint ?? f.samplesHint)}>
       {before}
@@ -272,10 +294,55 @@ export function SamplesField({ value, onChange, hint, note, optional = false, ro
   );
 }
 
+/**
+ * The example questions one per row, each with its ×, and 加一个 under them
+ * (新建 Ree's wizard, mock `.sq` / `.sq-r`). They are kept as the same
+ * lines as the textarea's; a row left empty is dropped when saved.
+ */
+function SampleRows({ value, onChange, hint }: Props & { hint?: ReactNode }) {
+  const { t, locale } = useI18n();
+  const f = t.reeSetup.fields;
+  const w = t.reeCreate.wizard;
+  const lines = value.sampleQuestions.split('\n');
+  const set = (next: string[]) => onChange({ sampleQuestions: next.join('\n') });
+  const filled = lines.filter((line) => line.trim()).length;
+  const max = REE_LIMITS.sampleQuestions;
+  return (
+    <div className="ui-field" role="group" aria-labelledby="ree-samples-label">
+      <span className="ui-field-label" id="ree-samples-label">
+        {f.samples} <small>{fill(f.counter, { count: formatNumber(filled, locale), max: formatNumber(max, locale) })}</small>
+      </span>
+      <div className="rform-sq">
+        {lines.map((line, index) => (
+          <div key={index} className="rform-sq-r">
+            <Input
+              id={index === 0 ? 'ree-samples' : undefined}
+              name={`sample-${index}`}
+              autoComplete="off"
+              maxLength={REE_LIMITS.sampleQuestion}
+              value={line}
+              placeholder={index === 0 ? w.samplePlaceholder : undefined}
+              aria-label={fill(w.sampleLabel, { n: index + 1 })}
+              onChange={(event) => set(lines.map((entry, at) => (at === index ? event.target.value.replace(/\n/g, ' ') : entry)))}
+            />
+            <IconButton flat icon="close" label={fill(w.sampleRemove, { n: index + 1 })} disabled={lines.length === 1 && !line} onClick={() => set(lines.length === 1 ? [''] : lines.filter((_, at) => at !== index))} />
+          </div>
+        ))}
+      </div>
+      <div className="rform-row">
+        <Button small icon="plus" disabled={lines.length >= max} onClick={() => set([...lines, ''])}>
+          {w.sampleAdd}
+        </Button>
+      </div>
+      {hint && <p className="ui-field-hint">{hint}</p>}
+    </div>
+  );
+}
+
 /** Who can see it. One taken down cannot be made public by its owner. */
-export function VisibilityField({ value, onChange, moderated = false, page = false }: Props & { moderated?: boolean; page?: boolean }) {
+export function VisibilityField({ value, onChange, moderated = false, page = false, hints }: Props & { moderated?: boolean; page?: boolean; hints?: { privateHint: string; publicHint: string } }) {
   const { t } = useI18n();
-  const f = page ? { ...t.reeSetup.fields, privateHint: t.reeSetup.page.privateHint, publicHint: t.reeSetup.page.publicHint } : t.reeSetup.fields;
+  const f = { ...(page ? { ...t.reeSetup.fields, privateHint: t.reeSetup.page.privateHint, publicHint: t.reeSetup.page.publicHint } : t.reeSetup.fields), ...hints };
   return (
     <>
       <div className="rform-choices" role="radiogroup" aria-label={t.rees.filters.label}>
@@ -301,13 +368,15 @@ export function VisibilityField({ value, onChange, moderated = false, page = fal
   );
 }
 
-export function FeeField({ value, onChange, page = false, invalid = false }: Props & { page?: boolean; invalid?: boolean }) {
+/** `wizard`: 新建 Ree's look (mock `#mine-pub`): 查询费, the pill and "credits / 次" beside it, the rule under it. */
+export function FeeField({ value, onChange, page = false, wizard = false, invalid = false }: Props & { page?: boolean; wizard?: boolean; invalid?: boolean }) {
   const { t, locale } = useI18n();
   const f = t.reeSetup.fields;
   const w = t.reeSetup.page;
+  const z = t.reeCreate.wizard;
   const fee = formatNumber(QUERY_BASE_FEE, locale);
   return (
-    <Field id="ree-fee" label={page ? w.fee : f.fee} note={page ? w.feeNote : undefined} hint={page ? fill(w.feeHint, { fee }) : f.feeHint}>
+    <Field id="ree-fee" label={page || wizard ? w.fee : f.fee} note={page && !wizard ? w.feeNote : undefined} hint={wizard ? fill(z.feeHint, { fee }) : page ? fill(w.feeHint, { fee }) : f.feeHint}>
       <span className="rform-fee">
       <Input
         id="ree-fee"
@@ -324,7 +393,7 @@ export function FeeField({ value, onChange, page = false, invalid = false }: Pro
         aria-describedby={fieldNote('ree-fee')}
         onChange={(event) => onChange({ queryFee: event.target.value === '' ? Number.NaN : Number(event.target.value) })}
       />
-      {page && w.feeRange}
+      {wizard ? <span>{z.feeUnit}</span> : page && w.feeRange}
       </span>
     </Field>
   );

@@ -1,125 +1,121 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useId, type ReactNode } from 'react';
 import { useI18n } from '@/i18n/client';
-import { CI } from '@/components/admin/console-icon';
+import { useNativeDialog } from '@/components/ui/use-native-dialog';
+import { Button, IconButton } from '@/components/ui/kit/parts';
+import { UI_ROOT } from '@/components/ui/kit/root';
+import { CI, type ConsoleIconName } from '@/components/admin/console-icon';
 
 /**
- * The console's dialogs in the prototype's markup (app.js `modal`:
- * `.overlay-backdrop > section.modal` with `.modal-head`, `.modal-body`,
- * `.modal-footer`), hosted in a native `<dialog>` so focus moves in and is
- * trapped, Escape closes, and focus returns to the opener. Like the
- * prototype's `#overlay-root`, it is portalled out of the page: to the end
- * of `.console-app`, so no table cell or `.console-content` rule reaches it.
- * Same props as components/ui/modal, so a console component only swaps the
- * import.
+ * The console's dialogs (the mockup's dlg sm): the kit's dialog, with the
+ * console's own glyph in its corner (red for something that cannot be
+ * undone), the console's density, and the buttons, cancel first: on the
+ * right, or on the left (`footStart`) where the mockup draws them there.
+ * A step that cannot be undone is solid red in a right-hand footer and
+ * outlined red in a left-hand one, as the mockup draws them. A native `<dialog>`: focus moves in and stays, Escape closes, and
+ * focus goes back to the button that opened it.
  */
 export function Modal({
   open,
   onClose,
   title,
   subtitle,
+  icon,
+  danger = false,
+  dismissible = true,
   children,
   footer,
   wide = false,
+  footStart = false,
 }: {
   open: boolean;
   onClose: () => void;
   title: ReactNode;
   subtitle?: ReactNode;
-  children: ReactNode;
+  icon?: ConsoleIconName;
+  danger?: boolean;
+  /** False for something shown only once: only its buttons close it. */
+  dismissible?: boolean;
+  children?: ReactNode;
   footer?: ReactNode;
-  /** Kept for parity with components/ui/modal; the console's dialogs are all centred. */
   variant?: 'center' | 'drawer';
   wide?: boolean;
+  /** The buttons on the left, as in the mockup's dialogs with fields of their own. */
+  footStart?: boolean;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const dialog = useNativeDialog(open, onClose, dismissible);
+  const titleId = useId();
   const { t } = useI18n();
-  const [host, setHost] = useState<Element | null>(null);
-  useEffect(() => setHost(document.querySelector('.console-app')), []);
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open, host]);
-  if (!host) return null;
-  return createPortal(
-    <dialog
-      ref={ref}
-      className="console-dialog"
-      onClose={onClose}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-    >
+  return (
+    <dialog {...dialog} aria-labelledby={open ? titleId : undefined} className={`${UI_ROOT} ui-dense ui-dialog cn-dialog${wide ? '' : ' is-sm'}`}>
       {open && (
-        <div
-          className="overlay-backdrop"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) onClose();
-          }}
-        >
-          <section className={`modal ${wide ? 'wide' : ''}`} aria-labelledby="dialog-title">
-            <header className="modal-head">
-              <div>
-                <h2 id="dialog-title">{title}</h2>
-                {subtitle && <p>{subtitle}</p>}
-              </div>
-              <button type="button" className="icon-btn" onClick={onClose} aria-label={t.common.actions.close} title={t.common.actions.close}>
-                <CI name="close" />
-              </button>
-            </header>
-            <div className="modal-body">{children}</div>
-            {footer && <footer className="modal-footer">{footer}</footer>}
-          </section>
-        </div>
+        <>
+          <header className="ui-dialog-head">
+            {icon && (
+              <span className={`ui-dialog-icon${danger ? ' cn-danger' : ''}`}>
+                <CI name={icon} />
+              </span>
+            )}
+            <div>
+              <h2 id={titleId}>{title}</h2>
+              {subtitle && <p>{subtitle}</p>}
+            </div>
+            <IconButton icon="close" flat label={t.common.actions.close} onClick={onClose} />
+          </header>
+          {children && <div className="ui-dialog-body cn-dialog-body">{children}</div>}
+          {footer && <footer className={`ui-dialog-foot cn-dialog-foot${footStart ? ' cn-start' : ''}`}>{footer}</footer>}
+        </>
       )}
-    </dialog>,
-    host,
+    </dialog>
   );
 }
 
-/** A yes / no question (app.js `confirmModal`): the text as a form hint, cancel, then the action. */
+/** A yes or no: what it does, then 取消 and the action. 取消 has the focus. */
 export function ConfirmModal({
   open,
   title,
   body,
   confirmLabel,
+  icon,
   danger = false,
   busy = false,
   onConfirm,
   onClose,
+  footStart = false,
 }: {
   open: boolean;
   title: string;
   body: ReactNode;
   confirmLabel: string;
+  icon?: ConsoleIconName;
   danger?: boolean;
   busy?: boolean;
   onConfirm: () => void;
   onClose: () => void;
+  footStart?: boolean;
 }) {
   const { t } = useI18n();
   return (
     <Modal
+      footStart={footStart}
       open={open}
       onClose={onClose}
       title={title}
+      icon={icon ?? (danger ? 'alert' : 'check')}
+      danger={danger}
       footer={
         <>
-          <button type="button" className="btn secondary" onClick={onClose}>
+          <Button data-autofocus="" onClick={onClose}>
             {t.common.actions.cancel}
-          </button>
-          <button type="button" className={`btn ${danger ? 'danger' : ''}`} onClick={onConfirm} disabled={busy}>
+          </Button>
+          <Button look={danger ? 'danger' : 'primary'} className={danger && !footStart ? 'is-solid' : undefined} busy={busy} onClick={onConfirm}>
             {confirmLabel}
-          </button>
+          </Button>
         </>
       }
     >
-      <div className="form-hint">{body}</div>
+      <p>{body}</p>
     </Modal>
   );
 }

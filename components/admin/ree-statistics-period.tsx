@@ -8,6 +8,8 @@ import { PERIODS, periodDays, periodParams, recentRange, reportingDate, reportin
 import { useI18n } from '@/i18n/client';
 import { fill } from '@/i18n/format';
 import { CI } from '@/components/admin/console-icon';
+import { ChipBar, textActionClass } from '@/components/ui/kit/records';
+import '@/components/admin/cn-rees.css';
 import { hrefFor, periodLabel } from '@/components/statistics/shared';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -54,16 +56,16 @@ function CalendarIcon() {
 }
 
 /**
- * The console statistics tab's reporting period in the prototype's markup
- * (statistics-period.js `render`, statistics-calendar.js): the five periods
- * as links, and for the others a date trigger opening the calendar popover
- * (`.statistics-calendar`), a quick "today / this week / this month" link and
- * the time-zone note. Links are `base` + `keep` + the period's parameters, so
- * a new period starts again at page 1.
+ * The statistics tab's reporting period (the mockup's rs-per): the five
+ * periods as chips, the time-zone note, and for the others a date trigger
+ * opening the calendar popover and a quick "today / this week / this month"
+ * link. Links are `base` + `keep` + the period's parameters, so a new
+ * period starts again at page 1.
  */
 export function ReeStatisticsPeriod({ filter, base, keep }: { filter: PeriodFilter; base: string; keep: Record<string, string> }) {
   const { t } = useI18n();
   const p = t.statistics.period;
+  const st = t.consoleRees.ree.stats;
   const hrefWith = (next: PeriodFilter | { period: 'all' }) => hrefFor(base, { ...keep, ...(next.period === 'all' ? {} : periodParams(next as PeriodFilter)) });
   const today = reportingDate();
   const active = filter.period !== 'all';
@@ -77,27 +79,24 @@ export function ReeStatisticsPeriod({ filter, base, keep }: { filter: PeriodFilt
   };
   const stepper = filter.period === 'day' || filter.period === 'week' || filter.period === 'month' ? filter.period : null;
   return (
-    <section className="statistics-period" aria-label={p.label}>
-      <div className="statistics-period-top">
-        <nav className="statistics-period-tabs" aria-label={p.tabsLabel}>
-          {PERIODS.map((period) => (
-            <Link key={period} href={tabHref(period)} aria-current={filter.period === period ? 'true' : undefined}>
-              {p.names[period]}
+    <section className="cn-rees-period" aria-label={p.label}>
+      <ChipBar label={st.period} note={st.periodNote}>
+        {PERIODS.map((period) => (
+          <Link key={period} className="ui-chip" href={tabHref(period)} aria-current={filter.period === period ? 'page' : undefined} scroll={false}>
+            {p.names[period]}
+          </Link>
+        ))}
+      </ChipBar>
+      {active && (
+        <form className="cn-rees-dates" id="admin-ree-statistics-period" onSubmit={(event) => event.preventDefault()}>
+          <DateControl filter={filter} today={today} hrefWith={hrefWith} />
+          {stepper && (
+            <Link className={textActionClass()} href={hrefWith({ period: stepper, date: today })}>
+              {p.quick[stepper]}
             </Link>
-          ))}
-        </nav>
-        {active && (
-          <form className="statistics-period-form" id="admin-ree-statistics-period" onSubmit={(event) => event.preventDefault()}>
-            <DateControl filter={filter} today={today} hrefWith={hrefWith} />
-            {stepper && (
-              <Link className="text-link" href={hrefWith({ period: stepper, date: today })}>
-                {p.quick[stepper]}
-              </Link>
-            )}
-          </form>
-        )}
-      </div>
-      <p className="statistics-timezone">{p.timezone}</p>
+          )}
+        </form>
+      )}
     </section>
   );
 }
@@ -210,12 +209,12 @@ function DateControl({ filter, today, hrefWith }: { filter: PeriodFilter; today:
   const hint = custom ? (range.phase === 'start' ? c.hint.start : c.hint.end) : c.hint[period as 'day' | 'week' | 'month'];
 
   return (
-    <div ref={root} className="statistics-date-control" data-period={period} data-date={custom ? filter.start : filter.date} onKeyDown={onKeyDown}>
+    <div ref={root} className="cn-rees-date" data-period={period} data-date={custom ? filter.start : filter.date} onKeyDown={onKeyDown}>
       <span>{label}</span>
       <button
         ref={trigger}
         type="button"
-        className="statistics-date-trigger"
+        className="cn-rees-trigger"
         onClick={toggle}
         aria-label={`${label}：${value}`}
         aria-haspopup="dialog"
@@ -224,12 +223,12 @@ function DateControl({ filter, today, hrefWith }: { filter: PeriodFilter; today:
         <span>{value}</span>
         <CalendarIcon />
       </button>
-      <div className="statistics-calendar" role="dialog" aria-label={label} hidden={!open}>
+      <div className="cn-rees-cal" role="dialog" aria-label={label} hidden={!open}>
         {open && (
           <>
             {custom && (
               <>
-                <div className="statistics-range-presets" role="group" aria-label={c.presets}>
+                <div className="cn-rees-presets" role="group" aria-label={c.presets}>
                   {RECENT_RANGES.map((days) => {
                     const recent = recentRange(days)!;
                     return (
@@ -239,7 +238,7 @@ function DateControl({ filter, today, hrefWith }: { filter: PeriodFilter; today:
                     );
                   })}
                 </div>
-                <div className="statistics-range-fields">
+                <div className="cn-rees-range">
                   {(['start', 'end'] as const).map((bound) => (
                     <button key={bound} type="button" aria-pressed={range.phase === bound} onClick={() => setRange((current) => ({ ...current, phase: bound }))}>
                       <small>{bound === 'start' ? c.start : c.end}</small>
@@ -249,8 +248,8 @@ function DateControl({ filter, today, hrefWith }: { filter: PeriodFilter; today:
                 </div>
               </>
             )}
-            <div className="statistics-calendar-head">
-              <button type="button" className="statistics-calendar-nav is-previous" onClick={() => setCursor(previousCursor)} aria-label={period === 'month' ? c.previousYear : c.previousMonth}>
+            <div className="cn-rees-cal-head">
+              <button type="button" className="cn-rees-cal-nav is-prev" onClick={() => setCursor(previousCursor)} aria-label={period === 'month' ? c.previousYear : c.previousMonth}>
                 <CI name="arrow" />
               </button>
               <div>
@@ -273,7 +272,7 @@ function DateControl({ filter, today, hrefWith }: { filter: PeriodFilter; today:
               </div>
               <button
                 type="button"
-                className="statistics-calendar-nav"
+                className="cn-rees-cal-nav"
                 onClick={() => setCursor(nextCursor)}
                 disabled={nextDisabled}
                 aria-label={period === 'month' ? c.nextYear : c.nextMonth}
@@ -282,7 +281,7 @@ function DateControl({ filter, today, hrefWith }: { filter: PeriodFilter; today:
               </button>
             </div>
             {period === 'month' ? (
-              <div className="statistics-month-grid">
+              <div className="cn-rees-months">
                 {Array.from({ length: 12 }, (_, index) => {
                   const day = `${year}-${String(index + 1).padStart(2, '0')}-01`;
                   return (
@@ -302,14 +301,14 @@ function DateControl({ filter, today, hrefWith }: { filter: PeriodFilter; today:
               </div>
             ) : (
               <>
-                <div className={`statistics-calendar-weekdays ${period === 'week' ? 'with-weeks' : ''}`}>
+                <div className={`cn-rees-weekdays${period === 'week' ? ' is-weeks' : ''}`}>
                   {period === 'week' && <span>{c.week}</span>}
                   {c.weekdays.split(',').map((day) => (
                     <span key={day}>{day}</span>
                   ))}
                 </div>
                 {period === 'week' ? (
-                  <div className="statistics-week-grid">
+                  <div className="cn-rees-weeks">
                     {weeks.map((days) => {
                       const week = reportingWeek(days[0]!);
                       return (
@@ -324,7 +323,7 @@ function DateControl({ filter, today, hrefWith }: { filter: PeriodFilter; today:
                         >
                           <small>{Number(week.slice(6))}</small>
                           {days.map((day) => (
-                            <span key={day} className={outside(day) ? 'outside-month' : ''}>
+                            <span key={day} className={outside(day) ? 'is-out' : undefined}>
                               {Number(day.slice(8))}
                             </span>
                           ))}
@@ -333,7 +332,7 @@ function DateControl({ filter, today, hrefWith }: { filter: PeriodFilter; today:
                     })}
                   </div>
                 ) : (
-                  <div className="statistics-day-grid">
+                  <div className="cn-rees-days">
                     {weeks.flat().map((day) => (
                       <button
                         key={day}
@@ -343,7 +342,7 @@ function DateControl({ filter, today, hrefWith }: { filter: PeriodFilter; today:
                         aria-label={day}
                         aria-current={day === today ? 'date' : undefined}
                         data-in-range={inRange(day) ? 'true' : undefined}
-                        className={outside(day) ? 'outside-month' : ''}
+                        className={outside(day) ? 'is-out' : undefined}
                         disabled={!pickable(period, day, today)}
                         onClick={() => pick(day)}
                       >
@@ -354,11 +353,11 @@ function DateControl({ filter, today, hrefWith }: { filter: PeriodFilter; today:
                 )}
               </>
             )}
-            <p className="statistics-calendar-hint" aria-live="polite">
+            <p className="cn-rees-hint" aria-live="polite">
               {hint}
             </p>
             {error && (
-              <p className="form-error" role="alert">
+              <p className="ui-field-error" role="alert">
                 {error}
               </p>
             )}

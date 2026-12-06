@@ -19,10 +19,6 @@
 
 /* ---- Heading (mock .mr-head) ------------------------------------------- */
 
-.rkn-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
-.rkn-head > div { flex: 1 1 320px; min-width: 0; }
-.rkn-head h1 { font-size: 28px; font-weight: 900; line-height: 1.3; letter-spacing: -0.5px; }
-.rkn-head p { margin-top: 2px; color: var(--color-re-muted); font-size: 14px; font-weight: 600; }
 .rkn-cnt { color: var(--color-re-muted); font: 800 15px var(--font-mono); letter-spacing: 0; vertical-align: middle; }
 
 /* ---- Folders (mock .kn-fold) -------------------------------------------- */
@@ -120,14 +116,18 @@
 
 /* ---- Empty, first source, foot ------------------------------------------ */
 
-.rkn-first { display: grid; justify-items: center; gap: 8px; padding: 24px 8px 8px; text-align: center; }
+/* Left-aligned, as the mock-up's `.mr .empty`. */
+.rkn-first { display: grid; justify-items: start; gap: 8px; width: min(820px, 100%); padding: 8px 0 0; text-align: left; }
 .rkn-first-art { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 6px; border-radius: 24px 24px 24px 8px; background: var(--color-re-coral-50); color: var(--color-re-coral-500); }
 .rkn-first-art svg { width: 28px; height: 28px; }
 .rkn-first h2 { font-size: 22px; font-weight: 900; }
 .rkn-first p { max-width: 56ch; color: var(--color-re-muted); font-size: 14px; font-weight: 600; }
-.rkn-first .rkn-row-wrap { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.rkn-first .rkn-row-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .rkn-foot { text-align: center; }
 .rkn-dlg-form { display: grid; gap: 12px; }
+/* A refused name is told in the note under it; the field keeps its own border (mock-up `fold-dup`). */
+.rkn-dlg-form .ui-input[aria-invalid='true'] { border-color: var(--color-re-line); }
+.rkn-dlg-form .ui-input[aria-invalid='true']:focus { border-color: var(--color-re-coral-ring); }
 
 /* ---- Dialogs ---------------------------------------------------------- */
 
@@ -146,7 +146,7 @@
 .rkn-drop small { color: var(--color-re-muted); }
 .rkn-progress { width: 100%; height: 8px; accent-color: var(--color-re-coral-600); }
 
-/* ---- A source (mock-up v48 `.kn-pv`) ------------------------------------ */
+/* ---- A source (mock-up v47 `.kn-pv`) ------------------------------------ */
 
 .rkn-pv { display: grid; gap: 12px; min-width: 0; }
 .rkn-pv-h { display: flex; align-items: center; gap: 8px; }
@@ -271,7 +271,7 @@
 .rkn-unsure li small { display: block; color: var(--color-re-muted); font-size: 12.5px; }
 .rkn-unsure-row { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* The confirm and move windows (mock-up v48 `uDlg`): the names they act on, the reserve line, a solid delete. */
+/* The confirm and move windows (mock-up v47 `uDlg`): the names they act on, the reserve line, a solid delete. */
 .rkn-names { display: grid; gap: 4px; margin: 0; padding-left: 18px; list-style: disc; font-size: 13.5px; font-weight: 700; overflow-wrap: anywhere; }
 .ui-dialog .rkn-cost { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--color-re-bg); color: #3d4058; font-size: 12.5px; font-weight: 700; }
 .ui-dialog .rkn-cost svg { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--color-re-warn); }

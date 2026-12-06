@@ -5,11 +5,14 @@ import type { CeilingRow, RateLimitExemptionRow, RateLimitName, RateLimitRow, Ra
 import { RATE_LIMIT_EXEMPT_DEFAULT, RATE_LIMIT_MODEL_COST } from '@/lib/constants';
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
-import { fill, formatDateTime, formatNumber } from '@/i18n/format';
-import { ConfirmModal } from '@/components/admin/console-modal';
-import { PageHead, RecordsTable, Tag } from '@/components/admin/list-kit';
+import { fill, formatDay, formatNumber } from '@/i18n/format';
+import { CI } from '@/components/admin/console-icon';
+import { Modal } from '@/components/admin/console-modal';
+import { Person } from '@/components/admin/list-kit';
+import { Badge, Button, Checkbox, Note, StateCard } from '@/components/ui/kit/parts';
+import { CheckRow, DataTable, FilterBar, Fine, Fold, InlineFields, MiniInput, PageHead, Panel, RowTitle, TextAction } from '@/components/ui/kit/records';
 import { useToast } from '@/components/ui/toast';
-import './rate-limits.css';
+import './cn-settings.css';
 
 interface Board { limits: RateLimitRow[]; exemptions: RateLimitExemptionRow[]; ceilings: CeilingRow[] }
 type Drafts = Record<string, { perMinute: string; perHour: string }>;
@@ -91,16 +94,14 @@ export function RateLimitsBoard({ initial }: { initial: Board }) {
   const remove = () => removing && mutate(() => api(`/api/admin/rate-limits/exemptions/${removing.userId}`, { method: 'DELETE' }), m.removed, () => setRemoving(null));
 
   const toggle = (list: readonly RateLimitName[], name: RateLimitName, on: boolean) => (on ? names.filter((each) => each === name || list.includes(each)) : list.filter((each) => each !== name));
-  const checkboxes = (id: string, value: readonly RateLimitName[], onChange: (next: RateLimitName[]) => void) => (
-    <div className="rate-limit-covers" role="group" aria-label={m.covers}>
+  const checkboxes = (id: string, label: string, value: readonly RateLimitName[], onChange: (next: RateLimitName[]) => void) => (
+    <CheckRow label={label}>
       {names.map((name) => (
-        <label key={name} className="rate-limit-cover">
-          <input type="checkbox" id={`${id}-${name}`} checked={value.includes(name)} disabled={busy} onChange={(e) => onChange(toggle(value, name, e.target.checked))} />
-          <code>{name}</code>
-          {(RATE_LIMIT_MODEL_COST as readonly string[]).includes(name) && <small className="muted">{m.modelCost}</small>}
-        </label>
+        <Checkbox key={name} id={`${id}-${name}`} checked={value.includes(name)} disabled={busy} onChange={(e) => onChange(toggle(value, name, e.target.checked))}>
+          <span className="cn-mono">{name}</span>
+        </Checkbox>
       ))}
-    </div>
+    </CheckRow>
   );
 
   const limitRows = data.limits.map((row) => {
@@ -108,22 +109,21 @@ export function RateLimitsBoard({ initial }: { initial: Board }) {
     const edit = (key: 'perMinute' | 'perHour', value: string) => setDrafts({ ...drafts, [row.name]: { ...draft, [key]: value } });
     const changed = draft.perMinute !== String(row.perMinute) || draft.perHour !== String(row.perHour);
     const name = (
-      <div key="name" className="rate-limit-name">
-        <strong>{m.names[row.name]}</strong>
-        <code>{row.name}</code>
-        <small className="muted">{fill(m.defaults, { rules: row.defaultRules.map(rule).join(' · ') })}</small>
-      </div>
+      <span key="name" title={m.about[row.name]}>
+        <RowTitle sub={<span className="cn-mono">{`${row.name} · ${fill(m.defaults, { rules: row.defaultRules.map(rule).join(' · ') })}`}</span>}>{m.names[row.name]}</RowTitle>
+        {(RATE_LIMIT_MODEL_COST as readonly string[]).includes(row.name) && <Badge tone="warn">{m.modelCost}</Badge>}
+      </span>
     );
-    if (!row.editable) return [name, <small key="fixed" className="muted">{m.notEditable}</small>, '', '', ''];
+    if (!row.editable) return [name, <Fine key="fixed">{m.notEditable}</Fine>, '', '', ''];
     return [
       name,
-      <input key="minute" className="input rate-limit-input" type="number" inputMode="numeric" min={1} max={1_000_000} step={1} aria-label={`${row.name} ${m.perMinute}`} value={draft.perMinute} disabled={busy} onChange={(e) => edit('perMinute', e.target.value)} />,
-      <input key="hour" className="input rate-limit-input" type="number" inputMode="numeric" min={1} max={1_000_000} step={1} aria-label={`${row.name} ${m.perHour}`} value={draft.perHour} disabled={busy} onChange={(e) => edit('perHour', e.target.value)} />,
-      <Tag key="state" tone={row.overridden ? 'orange' : 'grey'}>{row.overridden ? m.custom : m.default}</Tag>,
-      <div key="actions" className="flex">
-        <button type="button" className="btn sm" disabled={busy || !changed} onClick={() => void save(row.name)}>{m.save}</button>
-        {row.overridden && <button type="button" className="btn secondary sm" disabled={busy} onClick={() => void reset(row.name)}>{m.reset}</button>}
-      </div>,
+      <MiniInput key="minute" className="cn-settings-num" type="number" inputMode="numeric" min={1} max={1_000_000} step={1} aria-label={`${m.names[row.name]} ${m.perMinute}`} value={draft.perMinute} disabled={busy} onChange={(e) => edit('perMinute', e.target.value)} />,
+      <MiniInput key="hour" className="cn-settings-num" type="number" inputMode="numeric" min={1} max={1_000_000} step={1} aria-label={`${m.names[row.name]} ${m.perHour}`} value={draft.perHour} disabled={busy} onChange={(e) => edit('perHour', e.target.value)} />,
+      <Badge key="state" tone={row.overridden ? 'warn' : undefined}>{row.overridden ? m.custom : m.default}</Badge>,
+      <span key="actions" className="cn-settings-acts">
+        <TextAction disabled={busy || !changed} onClick={() => void save(row.name)}>{m.save}</TextAction>
+        {row.overridden && <TextAction disabled={busy} onClick={() => void reset(row.name)}>{m.reset}</TextAction>}
+      </span>,
     ];
   });
 
@@ -131,64 +131,102 @@ export function RateLimitsBoard({ initial }: { initial: Board }) {
     const draft = ceilingDrafts[row.key] ?? '';
     const ruleOf = (value: number) => fill(row.per === 'day' ? m.dayRule : m.minuteRule, { n: n(value) });
     return [
-      <div key="name" className="rate-limit-name">
-        <strong>{m.ceilings[row.key]}</strong>
-        <code>{row.key}</code>
-        <small className="muted">{fill(m.ceilingDefault, { rule: ruleOf(row.defaultValue) })}</small>
-        <small className="muted">{row.exemptedBy ? fill(m.exemptedBy, { name: row.exemptedBy }) : m.notExemptable}</small>
-      </div>,
-      <div key="value" className="flex">
-        <input className="input rate-limit-input" type="number" inputMode="numeric" min={1} max={100_000} step={1} aria-label={`${row.key} ${m.ceilingValue}`} value={draft} disabled={busy} onChange={(e) => setCeilingDrafts({ ...ceilingDrafts, [row.key]: e.target.value })} />
-        <small className="muted">{row.per === 'day' ? m.dayUnit : m.minuteUnit}</small>
-      </div>,
-      <Tag key="state" tone={row.overridden ? 'orange' : 'grey'}>{row.overridden ? m.custom : m.default}</Tag>,
-      <div key="actions" className="flex">
-        <button type="button" className="btn sm" disabled={busy || draft === String(row.value)} onClick={() => void saveCeiling(row.key)}>{m.save}</button>
-        {row.overridden && <button type="button" className="btn secondary sm" disabled={busy} onClick={() => void resetCeiling(row.key)}>{m.reset}</button>}
-      </div>,
+      /* The default is shown once the value has been changed, beside 恢复默认. */
+      <RowTitle key="name" sub={<span className="cn-mono">{row.overridden ? `${row.key} · ${fill(m.ceilingDefault, { rule: ruleOf(row.defaultValue) })}` : row.key}</span>}>{m.ceilings[row.key]}</RowTitle>,
+      <InlineFields key="value">
+        <MiniInput className="cn-settings-num" type="number" inputMode="numeric" min={1} max={100_000} step={1} aria-label={m.ceilings[row.key]} value={draft} disabled={busy} onChange={(e) => setCeilingDrafts({ ...ceilingDrafts, [row.key]: e.target.value })} />
+        {row.per === 'day' ? m.dayUnit : m.minuteUnit}
+      </InlineFields>,
+      row.exemptedBy ? fill(m.exemptedBy, { name: row.exemptedBy }) : m.notExemptable,
+      <span key="actions" className="cn-settings-acts">
+        <TextAction disabled={busy || draft === String(row.value)} onClick={() => void saveCeiling(row.key)}>{m.save}</TextAction>
+        {row.overridden && <TextAction disabled={busy} onClick={() => void resetCeiling(row.key)}>{m.reset}</TextAction>}
+      </span>,
     ];
   });
 
   const exemptRows = data.exemptions.map((row) => {
     const scope = scopes[row.userId] ?? row.limits;
     return [
-      <div key="account" className="rate-limit-name"><strong>{row.name}</strong><small className="muted">{row.email}</small><code>{row.userId}</code>{row.note && <small>{row.note}</small>}</div>,
-      <div key="covers">
-        {checkboxes(`scope-${row.userId}`, scope, (next) => setScopes({ ...scopes, [row.userId]: next }))}
-        <button type="button" className="btn secondary sm" disabled={busy || scope.length === 0 || sameSet(scope, row.limits)} onClick={() => void saveScope(row)}>{m.saveCovers}</button>
-      </div>,
-      <span key="since">{formatDateTime(row.createdAt, locale)}</span>,
-      <button key="remove" type="button" className="btn ghost sm" disabled={busy} onClick={() => { setError(''); setRemoving(row); }}>{m.remove}</button>,
+      <Person key="account" name={row.name} email={row.email} />,
+      <Fold key="covers" summary={fill(m.coverCount, { n: n(scope.length) })}>
+        {checkboxes(`scope-${row.userId}`, row.name, scope, (next) => setScopes({ ...scopes, [row.userId]: next }))}
+      </Fold>,
+      <span key="since">
+        {row.note ?? '—'}
+        <small className="cn-sub">{formatDay(row.createdAt)}</small>
+      </span>,
+      <span key="actions" className="cn-settings-acts">
+        <TextAction disabled={busy || scope.length === 0 || sameSet(scope, row.limits)} onClick={() => void saveScope(row)}>{m.saveCovers}</TextAction>
+        <TextAction disabled={busy} onClick={() => { setError(''); setRemoving(row); }}>{m.remove}</TextAction>
+      </span>,
     ];
   });
 
   return <>
     <PageHead title={m.title} lede={m.lede} />
-    {error && !removing && <div className="form-error" role="alert">{error}</div>}
-    {notice && <div className="form-error" role="status">{notice}</div>}
-    <section className="card rate-limits-info"><p className="muted">{m.policy}</p></section>
-    <section className="card record-table rate-limits-section">
-      <h2>{m.limitsTitle}</h2>
-      <RecordsTable label={m.limitsTitle} head={[m.limit, m.perMinute, m.perHour, '', '']} rows={limitRows} empty={m.errors.not_found} />
-    </section>
-    <section className="card record-table rate-limits-section">
-      <h2>{m.ceilingsTitle}</h2>
-      <p className="muted">{m.ceilingsLede}</p>
-      <RecordsTable label={m.ceilingsTitle} head={[m.limit, m.ceilingValue, '', '']} rows={ceilingRows} empty={m.errors.not_found} />
-    </section>
-    <section className="card record-table rate-limits-section">
-      <h2>{m.exemptTitle}</h2>
-      <p className="muted">{m.exemptLede}</p>
-      <form className="rate-limit-exempt-form" onSubmit={add}>
-        <fieldset disabled={busy}>
-          <div className="field"><label htmlFor="rate-limit-account">{m.email}</label><input id="rate-limit-account" required value={account} placeholder={m.emailHint} onChange={(e) => setAccount(e.target.value)} /></div>
-          <div className="field"><label htmlFor="rate-limit-note">{m.note}</label><input id="rate-limit-note" maxLength={200} value={note} placeholder={m.noteHint} onChange={(e) => setNote(e.target.value)} /></div>
-          <div className="field rate-limit-covers-field"><span className="field-label">{m.covers}</span>{checkboxes('new', covers, setCovers)}</div>
-          <button className="btn" type="submit" disabled={covers.length === 0}>{m.add}</button>
-        </fieldset>
+    {error && !removing && <Note tone="err" role="alert" avatar={<CI name="alert" />}>{error}</Note>}
+    {notice && <Note tone="warn" role="status">{notice}</Note>}
+    <DataTable
+      label={m.limitsTitle}
+      columns={[{ label: m.limit, width: 1.6 }, { label: m.perMinute, width: 0.8 }, { label: m.perHour, width: 0.8 }, { label: m.status, width: 0.8 }, { label: '', width: 1, actions: true }]}
+      rows={limitRows}
+      empty={<StateCard title={m.errors.not_found} />}
+    />
+    <Panel title={m.ceilingsTitle}>
+      <Fine>{m.ceilingsLede}</Fine>
+      <DataTable
+        label={m.ceilingsTitle}
+        columns={[{ label: m.ceiling, width: 2 }, { label: m.value, width: 0.8 }, { label: m.exemption, width: 1.2 }, { label: '', width: 0.5, actions: true }]}
+        rows={ceilingRows}
+        empty={<StateCard title={m.errors.not_found} />}
+      />
+    </Panel>
+    <Panel title={m.exemptTitle}>
+      <form className="cn-settings-exempt" onSubmit={add}>
+        {checkboxes('new', m.covers, covers, setCovers)}
+        <FilterBar>
+          <label className="ui-search">
+            <CI name="users" />
+            <input required value={account} placeholder={m.emailHint} aria-label={m.email} disabled={busy} onChange={(e) => setAccount(e.target.value)} />
+          </label>
+          <label className="ui-search">
+            <input maxLength={200} value={note} placeholder={m.noteHint} aria-label={m.note} disabled={busy} onChange={(e) => setNote(e.target.value)} />
+          </label>
+          <Button look="primary" small type="submit" disabled={busy || covers.length === 0}>{m.add}</Button>
+        </FilterBar>
       </form>
-      <RecordsTable label={m.exemptTitle} head={[m.account, m.covers, m.since, '']} rows={exemptRows} empty={m.exemptEmpty} />
-    </section>
-    <ConfirmModal open={Boolean(removing)} title={fill(m.removeTitle, { name: removing?.name ?? '' })} body={<>{error && <div className="form-error" role="alert">{error}</div>}<p>{m.removeBody}</p></>} confirmLabel={m.remove} danger busy={busy} onClose={() => !busy && setRemoving(null)} onConfirm={() => void remove()} />
+      <DataTable
+        label={m.exemptTitle}
+        columns={[{ label: m.account, width: 1.3 }, { label: m.coversColumn, width: 1.6 }, { label: m.noteSince, width: 1 }, { label: '', width: 1, actions: true }]}
+        rows={exemptRows}
+        empty={<StateCard icon="users" title={m.exemptEmpty} />}
+      />
+    </Panel>
+    <RemoveExemption row={removing} error={error} busy={busy} onClose={() => !busy && setRemoving(null)} onConfirm={() => void remove()} />
   </>;
+}
+
+/** 移除「…」的豁免？: what removing does, 取消 and 移除. */
+export function RemoveExemption({ row, error, busy, onClose, onConfirm }: { row: RateLimitExemptionRow | null; error: string; busy: boolean; onClose: () => void; onConfirm: () => void }) {
+  const { t } = useI18n();
+  const m = t.rateLimits;
+  return (
+    <Modal
+      open={Boolean(row)}
+      onClose={onClose}
+      title={fill(m.removeTitle, { name: row?.name ?? '' })}
+      icon="alert"
+      danger
+      footer={
+        <>
+          <Button data-autofocus="" onClick={onClose}>{t.common.actions.cancel}</Button>
+          <Button look="danger" className="is-solid" busy={busy} onClick={onConfirm}>{m.remove}</Button>
+        </>
+      }
+    >
+      {error && <Note tone="err" role="alert" avatar={<CI name="alert" />}>{error}</Note>}
+      <p>{m.removeBody}</p>
+    </Modal>
+  );
 }

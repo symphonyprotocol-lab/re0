@@ -1,0 +1,8 @@
+/* ChipChoice (chip-choice.tsx): the mock-up's `.cats.wrap` with `.catc` chips, one of them chosen (`.catc.on`). */
+.ui-chipchoice { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; padding: 2px; }
+.ui-chipchoice > .ui-chip { min-height: 0; padding: 7px 14px; }
+.ui-chipchoice > .ui-chip[aria-checked='true'] { background: var(--color-re-coral-600); color: #fff; box-shadow: var(--shadow-re-coral); }
+.ui-chipchoice > .ui-chip:focus-visible { outline: 3px solid var(--color-re-info); outline-offset: 2px; }
+@media (pointer: coarse) {
+  .ui-chipchoice > .ui-chip { min-height: 44px; }
+}

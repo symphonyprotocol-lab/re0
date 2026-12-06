@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import { CI } from '@/components/admin/console-icon';
-import { ConsoleWordmark } from '@/components/admin/console-shell';
+import { ConsoleAuthFrame } from '@/components/admin/console-auth-frame';
 import { AdminRecoveryForm } from '@/components/admin/admin-recovery-form';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { serverMessages } from '@/i18n/server';
@@ -28,30 +27,19 @@ export default async function AdminRecoverPage() {
   const r = t.consoleRecovery;
   const nonce = /'nonce-([^']+)'/.exec((await headers()).get(policyHeaderName()) ?? '')?.[1];
   return (
-    <main id="main" tabIndex={-1} className="admin-login-page">
-      <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: TAKE_TOKEN }} />
-      <div className="admin-login-top">
-        <ConsoleWordmark label={t.common.brand} />
-        <Link href="/" className="text-link">
-          {t.admin.backToSite}
-          <CI name="external" />
+    <ConsoleAuthFrame
+      t={t}
+      first={<script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: TAKE_TOKEN }} />}
+      title={r.title}
+      lede={r.lede}
+      caption={r.caption}
+      below={
+        <Link href="/admin/login" className="cn-lfine">
+          {r.signIn}
         </Link>
-      </div>
-      <section className="admin-login-card">
-        <div className="admin-lock">
-          <CI name="shield" />
-        </div>
-        <p className="eyebrow">{t.admin.eyebrow}</p>
-        <h1>{r.title}</h1>
-        <p>{r.lede}</p>
-        <AdminRecoveryForm />
-        <div className="between admin-login-bottom">
-          <Link href="/admin/login" className="text-link">
-            {r.signIn}
-          </Link>
-        </div>
-      </section>
-      <p className="admin-login-caption">{r.caption}</p>
-    </main>
+      }
+    >
+      <AdminRecoveryForm />
+    </ConsoleAuthFrame>
   );
 }

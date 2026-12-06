@@ -72,7 +72,7 @@ export function SourcePdf({ src, title }: { src: string; title: string }) {
   return (
     <StateCard
       error
-      icon="info"
+      icon="alert"
       title={f.failed}
       body={f.failedBody}
       actions={

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Segmented } from '@/components/ui/kit/choices';
 import { Button, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
 import { uploadToBlob } from '@/lib/client/upload';
@@ -100,7 +101,7 @@ export function AvatarField({ value, ree, onChange, onCropping, page = false, ch
   return (
     <div className={page ? 'ui-field rform-av' : 'ui-field'} role="group" aria-labelledby="ree-avatar-label">
       <span className="ui-field-label" id="ree-avatar-label">
-        {page ? t.reeSetup.page.avatar : f.avatar}
+        {t.reeSetup.page.avatar}
       </span>
       {page ? (
         <>
@@ -125,26 +126,25 @@ export function AvatarField({ value, ree, onChange, onCropping, page = false, ch
           {children}
         </>
       ) : (
-      <div className="rform-row">
-        <ReeMarkAvatar ree={{ ...ree, avatar: value }} size={64} />
-        <Button small icon="upload" ref={uploadRef} disabled={busy} onClick={() => fileRef.current?.click()}>
-          {value ? f.avatarChange : f.avatarUpload}
-        </Button>
-        {(value || cropping) && (
-          <Button
-            small
-            look="white"
+        /* 新建 Ree's wizard (mock `.av-up` with its `.vis` toggle): drawn from the name, or a picture. */
+        <div className="rform-av-up">
+          <ReeMarkAvatar ree={{ ...ree, avatar: value }} size={72} />
+          <Segmented
+            label={t.reeSetup.page.avatar}
             disabled={busy}
-            onClick={() => {
+            value={value ? 'picture' : 'name'}
+            items={[
+              { key: 'name', label: t.reeCreate.wizard.avatarName },
+              { key: 'picture', label: t.reeCreate.wizard.avatarPicture },
+            ]}
+            onChange={(key) => {
               setError('');
+              if (key === 'picture') return fileRef.current?.click();
               onChange(null);
               close();
             }}
-          >
-            {f.avatarDefault}
-          </Button>
-        )}
-      </div>
+          />
+        </div>
       )}
       <input
         ref={fileRef}

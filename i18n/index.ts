@@ -39,6 +39,7 @@ import * as invites from './pages/invites';
 import * as posts from './pages/posts';
 import * as ui from './pages/ui';
 import * as home from './pages/home';
+import * as publicPages from './pages/public-pages';
 import * as account from './pages/account';
 import * as postPage from './pages/post-page';
 import * as bounties from './pages/bounties';
@@ -73,6 +74,7 @@ const redesign = {
   content,
   explore,
   home,
+  publicPages,
   myRees,
   reeCreate,
   postPage,

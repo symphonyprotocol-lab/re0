@@ -1,15 +1,26 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { useNavigationRouter as useRouter } from '@/components/shell/navigation-provider';
 import { REWARD_NUMBER_BOUNDS, REWARD_NUMBER_FIELDS, rewardNumberMin, type RewardNumberField, type RewardSettings } from '@/lib/domain/invites';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
-import './pricing-board.css';
+import { CI } from '@/components/admin/console-icon';
+import { Button, Field, Note, Switch } from '@/components/ui/kit/parts';
+import { Fine, InlineFields, MiniInput, PageHead, Panel } from '@/components/ui/kit/records';
+import './cn-settings.css';
 
-/** The 邀请与任务 settings (lib/services/invites.ts `saveRewardSettings`): one form, one revision, one audit entry. */
-export function InvitesForm({ initial, welcomeCredits }: { initial: RewardSettings; welcomeCredits: number }) {
+const FORM_ID = 'invites-settings';
+const INVITE_FIELDS = ['withdrawableInvites', 'withdrawableInvitesPerInviter', 'inviteCredits'] as const satisfies readonly RewardNumberField[];
+const TASK_FIELDS = REWARD_NUMBER_FIELDS.filter((field) => !(INVITE_FIELDS as readonly string[]).includes(field));
+
+/**
+ * The 邀请与任务 head and settings (lib/services/invites.ts `saveRewardSettings`):
+ * one form, one revision, one audit entry. The head's 保存设置 submits it;
+ * `summary` (the figures) sits between the head and the form.
+ */
+export function InvitesForm({ initial, welcomeCredits, summary }: { initial: RewardSettings; welcomeCredits: number; summary: ReactNode }) {
   const { t, locale } = useI18n();
   const a = t.invites.admin;
   const f = a.form;
@@ -20,11 +31,11 @@ export function InvitesForm({ initial, welcomeCredits }: { initial: RewardSettin
     () => Object.fromEntries(REWARD_NUMBER_FIELDS.map((field) => [field, String(initial[field])])) as Record<RewardNumberField, string>,
   );
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
   async function save(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
-    setMessage('');
+    setSaid(null);
     try {
       const whole = (value: string) => (/^\d+$/.test(value.trim()) ? Number(value.trim()) : null);
       const response = await fetch('/api/admin/invites', {
@@ -34,62 +45,83 @@ export function InvitesForm({ initial, welcomeCredits }: { initial: RewardSettin
       });
       const result = (await response.json()) as { settings?: RewardSettings; error?: keyof typeof a.errors };
       if (!response.ok || !result.settings) {
-        setMessage((result.error && a.errors[result.error]) || t.common.errors.generic);
+        setSaid({ ok: false, text: (result.error && a.errors[result.error]) || t.common.errors.generic });
         return;
       }
       setSaved(result.settings);
-      setMessage(f.saved);
+      setSaid({ ok: true, text: f.saved });
       router.refresh();
     } catch {
-      setMessage(t.common.errors.network);
+      setSaid({ ok: false, text: t.common.errors.network });
     } finally {
       setBusy(false);
     }
   }
+  /** What each field pays for or limits, shown on hover (task-rewards.ts and its callers decide the tasks). */
+  const about: Partial<Record<RewardNumberField, string>> = {
+    withdrawableInvites: f.withdrawableInvitesHint,
+    withdrawableInvitesPerInviter: f.withdrawableInvitesPerInviterHint,
+    firstReeCredits: f.firstReeCreditsHint,
+    firstPostCredits: f.firstPostCreditsHint,
+    firstHelpfulCredits: f.firstHelpfulCreditsHint,
+  };
+  const field = (name: RewardNumberField) => (
+    <Field key={name} id={`invites-${name}`} label={<span title={about[name]}>{f[name]}</span>}>
+      <InlineFields>
+        <MiniInput
+          id={`invites-${name}`}
+          className="cn-settings-num"
+          type="number"
+          inputMode="numeric"
+          required
+          min={rewardNumberMin(name)}
+          max={REWARD_NUMBER_BOUNDS[name]}
+          step="1"
+          value={values[name]}
+          onChange={(event) => setValues({ ...values, [name]: event.target.value })}
+        />
+      </InlineFields>
+    </Field>
+  );
   return (
-    <form className="card pricing-admin-card pricing-credit-card invites-form" onSubmit={save}>
-      <div>
-        <h2>{f.title}</h2>
-        <p className="muted">
+    <>
+      <PageHead
+        title={a.title}
+        lede={<span title={`${a.rules} ${a.note}`}>{a.lede}</span>}
+        actions={
+          <Button look="primary" small type="submit" form={FORM_ID} disabled={busy}>
+            {busy ? f.saving : f.save}
+          </Button>
+        }
+      />
+      {said && (
+        <Note tone={said.ok ? 'ok' : 'err'} avatar={said.ok ? undefined : <CI name="alert" />} role={said.ok ? 'status' : 'alert'}>
+          {said.text}
+        </Note>
+      )}
+      {summary}
+      <form id={FORM_ID} className="cn-settings-2" onSubmit={save}>
+        <Panel title={f.invitesTitle}>
+          <fieldset className="cn-settings-fields" disabled={busy}>
+            <Switch className="cn-settings-switch" checked={enabled} title={f.invitesEnabledHint} onChange={(event) => setEnabled(event.target.checked)}>
+              {f.invitesEnabled}
+            </Switch>
+            {INVITE_FIELDS.map(field)}
+          </fieldset>
+        </Panel>
+        <Panel title={f.tasksTitle}>
+          <fieldset className="cn-settings-fields" disabled={busy}>
+            {TASK_FIELDS.map(field)}
+          </fieldset>
+        </Panel>
+        <Fine className="cn-settings-wide">
           {fill(f.signup, { n: formatNumber(welcomeCredits, locale) })} ·{' '}
-          <Link href="/admin/pricing" className="text-link">
+          <Link href="/admin/pricing" className="ui-link">
             {f.signupLink}
           </Link>
           {saved.revision === 'default' && <> · {f.defaults}</>}
-        </p>
-      </div>
-      <fieldset disabled={busy} className="grid gap-4">
-        <label className="flex gap-2 items-center">
-          <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-          {f.invitesEnabled}
-        </label>
-        {REWARD_NUMBER_FIELDS.map((field) => (
-          <label className="grid gap-2" key={field}>
-            {f[field]}
-            <input
-              className="input"
-              type="number"
-              inputMode="numeric"
-              required
-              min={rewardNumberMin(field)}
-              max={REWARD_NUMBER_BOUNDS[field]}
-              step="1"
-              value={values[field]}
-              onChange={(e) => setValues({ ...values, [field]: e.target.value })}
-            />
-            {field === 'withdrawableInvites' && <small className="muted">{f.withdrawableInvitesHint}</small>}
-            {field === 'withdrawableInvitesPerInviter' && <small className="muted">{f.withdrawableInvitesPerInviterHint}</small>}
-            {/* What each starter task pays for, as task-rewards.ts and its callers decide it. */}
-            {field === 'firstReeCredits' && <small className="muted">{f.firstReeCreditsHint}</small>}
-            {field === 'firstPostCredits' && <small className="muted">{f.firstPostCreditsHint}</small>}
-            {field === 'firstHelpfulCredits' && <small className="muted">{f.firstHelpfulCreditsHint}</small>}
-          </label>
-        ))}
-        <button className="btn" type="submit">
-          {busy ? f.saving : f.save}
-        </button>
-      </fieldset>
-      {message && <p role="status">{message}</p>}
-    </form>
+        </Fine>
+      </form>
+    </>
   );
 }
