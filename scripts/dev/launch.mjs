@@ -7,12 +7,14 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { appEnv, checkGuard, guardedEnv, privateDir, ROOT, SCRIPTS, StopError } from './environment.mjs';
+import { onlineEnv } from './online.mjs';
 import { loadSecrets, NEW_KEY } from './secrets.mjs';
 import { checkServer } from './server.mjs';
 import { storageEnv } from './storage.mjs';
 import { TOOLS } from './tools.mjs';
 
 const UNFINISHED = '--allow-unfinished-sources';
+const ONLINE = '--online';
 const STOPPED = 'Not started';
 
 const USAGE = `npm run dev [-- options]
@@ -22,6 +24,9 @@ store (re0-dev: Postgres and RustFS, as on the server) and the test sign-in
 page at http://localhost:3001. Nothing outside this computer is contacted,
 except Google Fonts for the site's fonts.
 
+  ${ONLINE}                  real sign-in, models and Paddle's sandbox, with
+                            keys from .env.local (\`npm run dev:online\`;
+                            see the README). Calls to models are paid.
   ${NEW_KEY}           make a new key although there is none to open
                             earlier encrypted data with (see the README)
   ${UNFINISHED}
@@ -34,7 +39,7 @@ except Google Fonts for the site's fonts.
 
 /** Anything that is not known to be safe is refused. */
 export function parseArgs(argv, port) {
-  const options = { help: false, newKey: false, allowUnfinished: false, passed: [] };
+  const options = { help: false, newKey: false, allowUnfinished: false, online: false, passed: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '-h' || arg === '--help') return { ...options, help: true };
@@ -44,6 +49,10 @@ export function parseArgs(argv, port) {
     }
     if (arg === UNFINISHED) {
       options.allowUnfinished = true;
+      continue;
+    }
+    if (arg === ONLINE) {
+      options.online = true;
       continue;
     }
     if (arg === '--disable-source-maps') {
@@ -75,7 +84,7 @@ function checkMigrations({ missing, skipped, again, edited, moved, unknown }) {
 }
 
 export async function launch(target, argv, tools = TOOLS) {
-  const { help, newKey, allowUnfinished, passed } = parseArgs(argv, target.port);
+  const { help, newKey, allowUnfinished, online: wantsOnline, passed } = parseArgs(argv, target.port);
   if (help) {
     console.log(USAGE);
     return 0;
@@ -89,6 +98,9 @@ export async function launch(target, argv, tools = TOOLS) {
     throw new StopError(`${STOPPED}: the dependencies are not installed. Run:\n\n  npm ci`);
   }
 
+  /* Before anything else, so a missing or unsafe setting stops at once. */
+  const online = wantsOnline ? onlineEnv(tools.envLocal(), target, STOPPED) : null;
+
   for (const [port, what] of [[target.port, 'the site'], [target.loginPort, 'the sign-in page']]) {
     if (await tools.portBusy(port)) throw new StopError(`${STOPPED}: port ${port} (${what}) is in use, maybe by an earlier start. Stop that first. Nothing was stopped, and no other port is used.`);
   }
@@ -97,7 +109,7 @@ export async function launch(target, argv, tools = TOOLS) {
   fs.rmSync(log, { force: true });
   fs.writeFileSync(log, '', { mode: 0o600, flag: 'wx' });
   const checks = guardedEnv({ log });
-  await checkGuard(guardedEnv({ log, fonts: true }));
+  await checkGuard(guardedEnv({ log, fonts: true, online: Boolean(online) }));
 
   const state = await tools.query(target, checks, 'state', STOPPED);
   await checkServer(target, state, tools, STOPPED);
@@ -138,13 +150,16 @@ export async function launch(target, argv, tools = TOOLS) {
   Guard log:      ${path.relative(ROOT, log)}
   Stop:           Ctrl+C
 `);
+  if (online) {
+    console.log(`  ONLINE: real sign-in, models and Paddle's sandbox. Calls to models are paid.\n${online.features.map(([name, on]) => `    ${on ? 'on ' : 'off'}  ${name}`).join('\n')}\n`);
+  }
   return tools.runTogether([
     {
       name: 'Next',
       /* The same host as APP_BASE_URL: with 127.0.0.1, middleware rewrites would go to another origin. */
       args: [next, 'dev', '-H', 'localhost', '-p', String(target.port), ...passed],
       cwd: ROOT,
-      env: guardedEnv({ log, fonts: true, ...appEnv(target, secrets, storage) }),
+      env: guardedEnv({ log, fonts: true, online: Boolean(online), ...appEnv(target, secrets, storage, online?.env) }),
     },
     {
       name: 'The sign-in page',

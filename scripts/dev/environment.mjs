@@ -73,13 +73,14 @@ export function guardOption(guard = GUARD) {
 }
 
 /** The environment of every process these commands start. */
-export function guardedEnv({ fonts = false, log, ...variables } = {}) {
+export function guardedEnv({ fonts = false, online = false, log, ...variables } = {}) {
   return {
     ...shellEnv(),
     NEXT_TELEMETRY_DISABLED: '1',
     ...variables,
     NODE_OPTIONS: guardOption(),
     ...(fonts ? { RE0_DEV_FONTS: '1' } : {}),
+    ...(online ? { RE0_DEV_ONLINE: '1' } : {}),
     ...(log ? { RE0_DEV_LOG: log } : {}),
   };
 }
@@ -96,12 +97,21 @@ export function databaseEnv(target) {
  */
 const NO_MODEL = 'http://127.0.0.1:9/v1';
 
-export function appEnv(target, secrets, storage) {
-  return {
+/**
+ * `online`: what onlineEnv() (online.mjs) chose, real keys and all, in place
+ * of the closed model addresses and dummy keys. It never holds the database,
+ * file store, site address or local secrets, which are set here.
+ */
+export function appEnv(target, secrets, storage, online = null) {
+  const fixed = {
     ...databaseEnv(target),
     ...storage,
     APP_BASE_URL: `http://localhost:${target.port}`,
     ...secrets,
+  };
+  if (online) return { ...online, ...fixed };
+  return {
+    ...fixed,
     LLM_BASE_URL: NO_MODEL,
     GENERATION_BASE_URL: NO_MODEL,
     EMBEDDING_BASE_URL: NO_MODEL,

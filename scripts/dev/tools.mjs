@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { queryDatabase, ROOT } from './environment.mjs';
 import { takeLock } from './lock.mjs';
+import { readEnvLocal } from './online.mjs';
 import { portBusy } from './ports.mjs';
 import { runTogether } from './processes.mjs';
 
@@ -19,6 +20,8 @@ export const TOOLS = Object.freeze({
   takeLock,
   portBusy,
   runTogether,
+  /* The listed names in this checkout's .env.local, for `npm run dev:online` only. */
+  envLocal: () => readEnvLocal(),
   flush: fs.fsyncSync,
   freeBytes: (dir) => {
     const { bavail, bsize } = fs.statfsSync(dir);
