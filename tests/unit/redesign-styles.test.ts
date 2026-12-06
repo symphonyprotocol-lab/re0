@@ -68,6 +68,8 @@ const NEW = [
   'components/ui/kit/list-pager.css',
   'components/ree-page/ree-page.css',
   'components/ui/kit/chip-choice.css',
+  'components/ui/kit/filter-bar.css',
+  'components/workspace/workspace-lists.css',
 ];
 
 /** Old names the frame talks about on purpose: the old page's column inside it. */
