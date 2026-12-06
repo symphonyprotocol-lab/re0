@@ -22,7 +22,7 @@ export default async function ReePreviewPage({ params, searchParams }: {
   if (!user) notFound();
   const ree = await reeForPreview(id, user.id);
   if (!ree) notFound();
-  const [mix, figures] = await Promise.all([reeSourceMix(ree.id), reePageFigures(ree)]);
+  const [mix, figures] = await Promise.all([reeSourceMix(ree.id), reePageFigures(ree, { knowledge: true })]);
   const draft = typeof query.draft === 'string' ? query.draft : undefined;
   return <ReePreview saved={ree} draftId={draft} tab={reeTabOf(query)} now={Date.now()} mix={mix} figures={figures} />;
 }

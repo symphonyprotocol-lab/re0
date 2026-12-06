@@ -20,6 +20,24 @@ export function reeReadiness({ sources, ready, processing, failed }: { sources: 
   return ready >= sources ? 'ready' : 'partial';
 }
 
+/** A Ree's live sources (not paused, not in the trash) by status (lib/services/ree-page.ts): the Ree page's 知识已就绪, for its owner only. */
+export interface KnowledgeState {
+  total: number;
+  ready: number;
+  processing: number;
+  failed: number;
+}
+
+export type KnowledgeReadiness = 'none' | 'ready' | 'processing' | 'failed';
+
+/** What the page says of its knowledge: a failure first, then work still running; 知识已就绪 only when every live source is ready. */
+export function knowledgeReadiness({ total, ready, processing, failed }: KnowledgeState): KnowledgeReadiness {
+  if (!total) return 'none';
+  if (failed) return 'failed';
+  if (processing || ready < total) return 'processing';
+  return 'ready';
+}
+
 /** How `/rees` writes a sort in its address. */
 export const REE_SORT_PARAMS: Record<ReeSort, { sort?: string; order?: string }> = {
   default: {},
