@@ -36,6 +36,9 @@ describeWithDb('the notices by group', () => {
     expect((await listNoticesIn(reader, 'money', 1)).items.map((item) => item.kind)).toEqual(['payout']);
     expect((await listNoticesIn(reader, 'account', 1)).items.map((item) => item.kind)).toEqual(['takedown']);
     expect(await listNoticesIn(reader, 'all', 2)).toEqual(await listNotices(reader, 2));
+    /* 50 a page: the whole group on one page; a size not offered is 20. */
+    expect(await listNoticesIn(reader, 'posts', 1, 50)).toMatchObject({ total, page: 1, size: 50, items: { length: total } });
+    expect((await listNoticesIn(reader, 'posts', 1, 7)).size).toBe(NOTICE_PAGE_SIZE);
 
     await markNoticesRead(reader, 'all');
     expect((await listNoticesIn(reader, 'money', 1)).unread).toBe(0);

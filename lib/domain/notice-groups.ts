@@ -1,4 +1,5 @@
 import type { NoticeKind } from '@/db/schema';
+import { NOTICE_PAGE_SIZE, NOTICE_PAGE_SIZES } from '@/lib/constants';
 
 /** The notifications page's filter (v45). `all` has no list of its own: it also holds any kind added later. */
 export const NOTICE_GROUPS = ['all', 'posts', 'money', 'account'] as const;
@@ -28,6 +29,12 @@ export function noticeGroup(value: unknown): NoticeGroup {
   return (NOTICE_GROUPS as readonly unknown[]).includes(value) ? (value as NoticeGroup) : 'all';
 }
 
+/** 每页 from the address (`?size=`): one of the sizes offered, else 20. */
+export function noticePageSize(value: unknown): number {
+  const size = Number(value);
+  return (NOTICE_PAGE_SIZES as readonly number[]).includes(size) ? size : NOTICE_PAGE_SIZE;
+}
+
 export function kindsIn(group: Exclude<NoticeGroup, 'all'>): NoticeKind[] {
   return (Object.keys(GROUP_OF) as NoticeKind[]).filter((kind) => GROUP_OF[kind] === group);
 }
@@ -37,10 +44,11 @@ export function groupOf(kind: string): Exclude<NoticeGroup, 'all'> | null {
   return Object.hasOwn(GROUP_OF, kind) ? GROUP_OF[kind as NoticeKind] : null;
 }
 
-/** The page's address: the first page of everything is plain `/notifications`. */
-export function noticesHref(group: NoticeGroup, page = 1): string {
+/** The page's address: the first page of everything, 20 a page, is plain `/notifications`. */
+export function noticesHref(group: NoticeGroup, page = 1, size: number = NOTICE_PAGE_SIZE): string {
   const query = new URLSearchParams();
   if (group !== 'all') query.set('type', group);
   if (page > 1) query.set('page', String(page));
+  if (size !== NOTICE_PAGE_SIZE) query.set('size', String(size));
   return query.size ? `/notifications?${query}` : '/notifications';
 }

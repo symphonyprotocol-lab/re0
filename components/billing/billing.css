@@ -51,17 +51,16 @@
   .bill-total > div > b { font-size: 28px; }
 }
 
-/* 收支明细 (v47 acLedger): the period's figures as tiles (.mcp-sum) and the round search (.srch). */
-.bill-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.bill-figures > li { display: grid; min-width: 0; padding: 10px 14px; border-radius: 18px; background: var(--color-re-card); box-shadow: var(--shadow-re-sm); }
-.bill-figures b { font-size: 18px; font-weight: 900; overflow-wrap: anywhere; }
-.bill-figures span { color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
+/* 收支明细 (v47 acLedger): the period's figures (StatTiles as .mcp-sum: four across whatever the count, smaller values) and the round search (.srch). */
+.acct-ledger .ui-stat-tiles.bill-figures { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.bill-figures .ui-stat-tile b { padding-right: 0; font-size: 18px; letter-spacing: 0; line-height: inherit; }
 .bill-search { display: inline-flex; flex: 1 1 220px; align-items: center; gap: 6px; max-width: 320px; height: 36px; min-width: 0; padding: 0 14px; border-radius: 999px; background: var(--color-re-card); box-shadow: var(--shadow-re-sm); }
 .bill-search svg { flex: none; width: 14px; height: 14px; color: var(--color-re-muted); }
 .bill-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--color-re-ink); font: 700 13px var(--font-re); }
 .bill-search:focus-within { box-shadow: var(--shadow-re-sm), 0 0 0 3px var(--color-re-coral-ring); }
 @media (max-width: 680px) {
-  .bill-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .acct-ledger .ui-stat-tiles.bill-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bill-figures .ui-stat-tile b { font-size: 18px; }
   .bill-search { max-width: none; }
 }
 .bill-search input::placeholder { color: var(--color-re-faint); }
