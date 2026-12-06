@@ -38,6 +38,8 @@
 .acct-acts.is-end { align-self: end; }
 .acct-acts .ui-btn { max-width: 100%; white-space: normal; }
 .acct-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+/* The time zone right after the period chips (v47 .rs-per). */
+.acct-bar.is-start { justify-content: flex-start; }
 .acct-chips { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .acct-inline { display: flex; flex-wrap: wrap; gap: 8px; }
 .acct-inline .ui-input { flex: 1 1 200px; width: auto; }

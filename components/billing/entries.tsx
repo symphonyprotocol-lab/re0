@@ -74,20 +74,25 @@ export function Entries({
   /*
    * The note as the reader reads it: the fixed English labels the ledger
    * stores ('post summary', 'post answer', 'visitor answer', 'ai answer',
-   * 'charged X of Y') in their language; a post answer, and a share-page
-   * visitor's question its owner paid for, keep the Ree's name, marked as one.
+   * 'charged X of Y') in their language. The Ree's name is in the row's
+   * title (`titleOf`), so a note that only named the Ree adds nothing.
    */
   const noteOf = (entry: EntryRow): string | null => {
     const raw = entry.note ?? '';
     const tail = /(?:^| · )charged (\d+) of (\d+)$/.exec(raw);
     const label = tail ? raw.slice(0, tail.index) : raw;
     const known = ({ post: b.notes.post, 'post answer': b.notes.postAnswer, 'visitor answer': b.notes.visitorAnswer, 'post summary': b.notes.postSummary, 'ai answer': b.notes.aiAnswer } as Record<string, string>)[label];
-    const head = entry.reeName ? (label === 'post answer' || label === 'visitor answer' ? `${entry.reeName} · ${known}` : entry.reeName) : (known ?? (label || null));
+    const head = entry.reeName ? (label === 'post answer' || label === 'visitor answer' ? known : null) : (known ?? (label || null));
     /* The charge of a question's or a knowledge run's settlement is shown apart (`charged`); any other keeps it in the note. */
     const shownApart = entry.reason === 'knowledge_settle' || entry.reason === 'query_base' || entry.reason === 'query_fee_paid';
     const charge = tail && !shownApart ? fill(b.notes.charged, { charged: formatNumber(Number(tail[1]), locale), held: formatNumber(Number(tail[2]), locale) }) : null;
     return [head, charge].filter(Boolean).join(' · ') || null;
   };
+
+  const sourceName = (source: string) => b.sources[source as keyof typeof b.sources] ?? source;
+
+  /* What the row was, and for which Ree (v47: 「提问 · 新加坡雇佣法问答」). */
+  const titleOf = (entry: EntryRow) => (entry.reeName ? `${b.reasons[entry.reason]} · ${entry.reeName}` : b.reasons[entry.reason]);
 
   const charged = (entry: EntryRow) => {
     const amount = entry.reason === 'knowledge_settle' || entry.reason === 'query_base' || entry.reason === 'query_fee_paid' ? chargedFromNote(entry.note) : null;
@@ -149,7 +154,7 @@ export function Entries({
                   className: 'acct-ledger-item',
                   content: (
                     <>
-                      <b>{b.reasons[entry.reason]}</b>
+                      <b>{titleOf(entry)}</b>
                       {charged(entry) && <small>{charged(entry)}</small>}
                       {noteOf(entry) && <small>{noteOf(entry)}</small>}
                     </>
@@ -158,10 +163,11 @@ export function Entries({
                 {
                   label: b.activity.sources,
                   content: (
-                    <span className="acct-sources">
+                    /* The kinds of credit the row moved, as badges (v47); how much of each stays in the tooltip. */
+                    <span className="acct-sources" title={entry.sources.map((source) => `${sourceName(source.source)} ${formatNumber(source.amount, locale)}`).join(' · ') || undefined}>
                       {entry.sources.map((source) => (
-                        <Badge key={source.source}>
-                          {b.sources[source.source as keyof typeof b.sources] ?? source.source} {formatNumber(source.amount, locale)}
+                        <Badge key={source.source} tone="mute">
+                          {sourceName(source.source)}
                         </Badge>
                       ))}
                     </span>
