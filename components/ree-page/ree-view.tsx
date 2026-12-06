@@ -258,11 +258,11 @@ export function ReeView({ ree, tab: asked, viewerId, now, related, author, comme
               <div className="reepg-name">
                 <h1>{ree.name}</h1>
                 <p>
-                  {x.byBefore && <span>{x.byBefore}</span>}
+                  {!preview && x.byBefore && <span>{x.byBefore}</span>}
                   <button type="button" onClick={() => choose('intro')}>
                     {ree.ownerName}
                   </button>
-                  {x.byAfter && <span>{x.byAfter}</span>}
+                  {!preview && x.byAfter && <span>{x.byAfter}</span>}
                   <RoleTag role={ree.role} />
                   <span className="reepg-dot" aria-hidden="true">
                     ·
