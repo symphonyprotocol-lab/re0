@@ -13,7 +13,7 @@ import { ReeAnswers, type AnsweredPosts } from '@/components/ree-page/answers';
 import { ReeAuthor } from '@/components/ree-page/author';
 import { ReeComments } from '@/components/ree-page/comments';
 import { OtherRees } from '@/components/ree-page/other-rees';
-import { knowledgeReadiness, reeTabAddress, reeTabOfHash, type KnowledgeState, type ReeTab } from '@/components/ree-page/rules';
+import { reeTabAddress, reeTabOfHash, type ReeTab } from '@/components/ree-page/rules';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon, type IconName } from '@/components/ui/icons';
 import { Tabs } from '@/components/ui/kit/choices';
@@ -24,7 +24,7 @@ import { useI18n } from '@/i18n/client';
 import { fill, formatNumber, formatRelative } from '@/i18n/format';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import { publicTags } from '@/lib/domain/explore';
-import type { ReeState } from '@/lib/domain/my-rees';
+import { knowledgeReadiness, type KnowledgeState, type ReeState } from '@/lib/domain/my-rees';
 import { askOption, REE_ASK_ANCHOR } from '@/lib/domain/post';
 import type { ReeCommentPage } from '@/lib/domain/ree-comment';
 import type { PublicList, PublicRee } from '@/lib/services/public-rees';
@@ -76,10 +76,10 @@ const STATE_BADGE: Record<ReeState, ['ok' | 'info' | 'mute' | 'err', IconName]> 
 
 /**
  * 知识已就绪 only when every live source is ready; otherwise how many are,
- * and what the rest are doing (design v47 我的 Ree's wording). Without
- * figures (none were asked for), what the ready count alone says.
+ * and what the rest are doing (design v47 我的 Ree's wording). Only the
+ * owner has those counts; anyone else gets what the ready count alone says.
  */
-function KnowledgeBadge({ knowledge, readySources }: { knowledge?: KnowledgeState; readySources: number }) {
+function KnowledgeBadge({ knowledge, readySources }: { knowledge?: KnowledgeState | null; readySources: number }) {
   const { t, locale } = useI18n();
   const x = t.reePage;
   const n = (value: number) => formatNumber(value, locale);
@@ -107,7 +107,7 @@ function KnowledgeBadge({ knowledge, readySources }: { knowledge?: KnowledgeStat
 }
 
 /** The preview card's heading: 「知识已就绪 · 12 个来源」, or the same line as the badge. */
-function KnowledgeHeading({ knowledge, readySources }: { knowledge?: KnowledgeState; readySources: number }) {
+function KnowledgeHeading({ knowledge, readySources }: { knowledge?: KnowledgeState | null; readySources: number }) {
   const { t, locale } = useI18n();
   const x = t.reePage;
   const n = (value: number) => formatNumber(value, locale);

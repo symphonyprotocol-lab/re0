@@ -369,6 +369,12 @@ describe('the Ree page', () => {
     expect(html).not.toContain('个人所得税法实施条例');
   });
 
+  it('tells a visitor only that it has ready sources', () => {
+    const html = wrap(createElement(ReeView, { ree, tab: 'qa', related: null, author: null, comments: null, posts: null, now: 0, figures: { ...previewFigures, state: 'published', knowledge: null } }));
+    expect(html).toContain('知识已就绪');
+    expect(html).not.toMatch(/就绪 · \d+ 个/);
+  });
+
   it('says 知识已就绪 only when every live source is ready', () => {
     const badge = (knowledge: { total: number; ready: number; processing: number; failed: number }) =>
       wrap(createElement(ReeView, { ree, tab: 'qa', related: null, author: null, comments: null, posts: null, now: 0, figures: { ...previewFigures, state: 'published', knowledge } }));

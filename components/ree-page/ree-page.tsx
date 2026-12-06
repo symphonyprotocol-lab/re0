@@ -19,7 +19,8 @@ export async function ReePage({ ree, query, viewerId, examples }: { ree: PublicR
     listReeComments(ree.id, undefined, viewerId),
     reeAnsweredPosts(ree.id, { viewerId }),
     reeSourceMix(ree.id),
-    reePageFigures(ree),
+    /* The detail behind 知识已就绪 is the owner's alone. */
+    reePageFigures(ree, { knowledge: Boolean(viewerId) && viewerId === ree.ownerId }),
   ]);
   /* It stopped being public since the page found it. */
   if (!comments) notFound();

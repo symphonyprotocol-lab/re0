@@ -167,7 +167,7 @@ describe('signing out', () => {
 
 describe('knowledgeReadiness', () => {
   it('is ready only when every live source is, a failure first', async () => {
-    const { knowledgeReadiness } = await import('@/components/ree-page/rules');
+    const { knowledgeReadiness } = await import('@/lib/domain/my-rees');
     expect(knowledgeReadiness({ total: 0, ready: 0, processing: 0, failed: 0 })).toBe('none');
     expect(knowledgeReadiness({ total: 2, ready: 2, processing: 0, failed: 0 })).toBe('ready');
     expect(knowledgeReadiness({ total: 2, ready: 1, processing: 1, failed: 0 })).toBe('processing');
