@@ -172,8 +172,11 @@ export const zh = {
       openRee: '打开 Ree',
       empty: '没有符合筛选条件的记录',
       emptyBody: '试试其他关键词、Ree 或时段。',
-      explanation: '成功回答按每个问题计一次，未作答不计入；只有仍留存正文的回答可逐条查看，清空试问后其使用记录仍计入汇总。',
+      explanation: '「成功回答」按每个 Ree 回答的每个问题计一次，包括试问、私密提问、MCP 提问，以及改版前没登录的访客得到的回答；没回答的不算。清空试问后数字不变。明细只列还公开的帖子里的回答，不会列出试问、私密提问或提问者。',
+      none: '尚无成功回答',
+      noneBody: '完善知识后，可以在 Ree 内测试回答效果。',
     },
+    search: '搜索',
   },
   dashboard: {
     sourcesHint: '{ready} 个已就绪 · 查看明细',
@@ -379,8 +382,11 @@ export const en: Shape<typeof zh> = {
       empty: 'No matching records',
       emptyBody: 'Try another query, Ree or period.',
       explanation:
-        'Each answered question counts once and unanswered questions are excluded; only answers whose text is still saved can be opened, and usage stays in the totals after test questions are cleared.',
+        'Answers count once for each question each Ree answers. They include tries, private questions, MCP asks, and answers visitors got without signing in before the redesign. Unanswered questions don’t count, and clearing tries doesn’t change the number. Records only list answers on posts that are still public. They never show tries, private questions or who asked.',
+      none: 'No successful answers yet',
+      noneBody: 'Add knowledge and test your Ree’s responses.',
     },
+    search: 'Search',
   },
   dashboard: {
     sourcesHint: '{ready} ready · details',
