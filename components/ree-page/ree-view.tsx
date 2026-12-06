@@ -13,15 +13,18 @@ import { ReeAnswers, type AnsweredPosts } from '@/components/ree-page/answers';
 import { ReeAuthor } from '@/components/ree-page/author';
 import { ReeComments } from '@/components/ree-page/comments';
 import { OtherRees } from '@/components/ree-page/other-rees';
-import { reeTabAddress, reeTabOfHash, type ReeTab } from '@/components/ree-page/rules';
+import { knowledgeReadiness, reeTabAddress, reeTabOfHash, type KnowledgeState, type ReeTab } from '@/components/ree-page/rules';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon, type IconName } from '@/components/ui/icons';
 import { Tabs } from '@/components/ui/kit/choices';
 import { Badge, Button, buttonClass, Note, ReeMarkAvatar } from '@/components/ui/kit/parts';
+import { Tag } from '@/components/ui/kit/showcase';
+import { StatTiles } from '@/components/ui/kit/stat-tiles';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber, formatRelative } from '@/i18n/format';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import { publicTags } from '@/lib/domain/explore';
+import type { ReeState } from '@/lib/domain/my-rees';
 import { askOption, REE_ASK_ANCHOR } from '@/lib/domain/post';
 import type { ReeCommentPage } from '@/lib/domain/ree-comment';
 import type { PublicList, PublicRee } from '@/lib/services/public-rees';
@@ -61,6 +64,66 @@ function builtDate(value: Date | string, locale: 'zh' | 'en'): string {
   const thisYear = part({ year: 'numeric' }) === new Intl.DateTimeFormat('en-GB', { timeZone: zone, year: 'numeric' }).format(new Date());
   if (locale === 'zh') return `${thisYear ? '' : `${part({ year: 'numeric' })} 年 `}${part({ month: 'numeric' })} 月 ${part({ day: 'numeric' })} 日`;
   return part(thisYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** Its state on the owner's preview, as 我的 Ree draws it (design v47 STATUS_IC). */
+const STATE_BADGE: Record<ReeState, ['ok' | 'info' | 'mute' | 'err', IconName]> = {
+  published: ['ok', 'globe'],
+  unpublished: ['info', 'lock'],
+  private: ['mute', 'lock'],
+  moderated: ['err', 'shield'],
+};
+
+/**
+ * 知识已就绪 only when every live source is ready; otherwise how many are,
+ * and what the rest are doing (design v47 我的 Ree's wording). Without
+ * figures (none were asked for), what the ready count alone says.
+ */
+function KnowledgeBadge({ knowledge, readySources }: { knowledge?: KnowledgeState; readySources: number }) {
+  const { t, locale } = useI18n();
+  const x = t.reePage;
+  const n = (value: number) => formatNumber(value, locale);
+  const state = knowledge ? knowledgeReadiness(knowledge) : readySources > 0 ? 'ready' : 'none';
+  if (state === 'none') {
+    return (
+      <Badge tone="warn" icon="clock">
+        {t.discover.public.preparing}
+      </Badge>
+    );
+  }
+  if (state === 'ready' || !knowledge) {
+    return (
+      <Badge tone="ok" icon="check">
+        {x.ready}
+      </Badge>
+    );
+  }
+  const text = fill(x.readiness[state], { ready: n(knowledge.ready), total: n(knowledge.total), n: n(state === 'failed' ? knowledge.failed : knowledge.total - knowledge.ready) });
+  return (
+    <Badge tone={state === 'failed' ? 'warn' : 'info'} icon={state === 'failed' ? 'alert' : 'loader'}>
+      {text}
+    </Badge>
+  );
+}
+
+/** The preview card's heading: 「知识已就绪 · 12 个来源」, or the same line as the badge. */
+function KnowledgeHeading({ knowledge, readySources }: { knowledge?: KnowledgeState; readySources: number }) {
+  const { t, locale } = useI18n();
+  const x = t.reePage;
+  const n = (value: number) => formatNumber(value, locale);
+  const state = knowledge ? knowledgeReadiness(knowledge) : readySources > 0 ? 'ready' : 'none';
+  const [icon, text]: [IconName, string] =
+    state === 'none'
+      ? ['clock', t.discover.public.preparing]
+      : state === 'ready' || !knowledge
+        ? ['check', fill(x.readyCount, { n: n(knowledge?.total ?? readySources) })]
+        : [state === 'failed' ? 'alert' : 'loader', fill(x.readiness[state], { ready: n(knowledge.ready), total: n(knowledge.total), n: n(state === 'failed' ? knowledge.failed : knowledge.total - knowledge.ready) })];
+  return (
+    <>
+      <Icon name={icon} className="" />
+      {text}
+    </>
+  );
 }
 
 /**
@@ -106,12 +169,16 @@ export function ReeView({ ree, tab: asked, viewerId, now, related, author, comme
     if (window.location.hash === `#${REE_ASK_ANCHOR}`) box.current?.scrollIntoView({ block: 'center' });
   }, []);
 
-  /* Only numbers that say something: "0 answers" makes a new Ree look empty. */
-  const stats: [string, string][] = [
-    ...(ree.answers > 0 ? [[n(ree.answers), x.figures.answers] as [string, string]] : []),
-    ...(ree.positiveRate !== null ? [[`${ree.positiveRate}%`, x.figures.helpful] as [string, string]] : []),
-    [n(ree.sources), x.figures.sources],
-    ...(figures && figures.askedThisWeek > 0 ? [[n(figures.askedThisWeek), x.figures.week] as [string, string]] : []),
+  /*
+   * Only numbers that say something: "0 answers" makes a new Ree look empty.
+   * The owner's preview shows all four, as the mock-up does: 0, and — for a rate with no votes yet.
+   */
+  const all = Boolean(preview);
+  const stats = [
+    ...(all || ree.answers > 0 ? [{ value: n(ree.answers), label: x.figures.answers }] : []),
+    ...(all || ree.positiveRate !== null ? [{ value: ree.positiveRate === null ? '—' : `${ree.positiveRate}%`, label: x.figures.helpful }] : []),
+    { value: n(ree.sources), label: x.figures.sources },
+    ...(all || (figures && figures.askedThisWeek > 0) ? [{ value: n(figures?.askedThisWeek ?? 0), label: x.figures.week }] : []),
   ];
   const total = mix.reduce((sum, entry) => sum + entry.count, 0);
   const samples = ree.sampleQuestions.slice(0, SAMPLES);
@@ -204,7 +271,13 @@ export function ReeView({ ree, tab: asked, viewerId, now, related, author, comme
                   <span className="reepg-dot" aria-hidden="true">
                     ·
                   </span>
-                  <span>{fill(x.updated, { time: updated })}</span>
+                  {preview && figures ? (
+                    <Badge tone={STATE_BADGE[figures.state][0]} icon={STATE_BADGE[figures.state][1]}>
+                      {x.states[figures.state]}
+                    </Badge>
+                  ) : (
+                    <span>{fill(x.updated, { time: updated })}</span>
+                  )}
                 </p>
               </div>
               {!preview && (
@@ -225,69 +298,60 @@ export function ReeView({ ree, tab: asked, viewerId, now, related, author, comme
             {ree.tags.length > 0 && (
               <ul className="reepg-tags">
                 {publicTags(ree.tags, category).map((tag) => (
-                  <li key={tag}>
-                    <Link href={`/explore?q=${encodeURIComponent(tag)}`}>{tag}</Link>
-                  </li>
+                  <li key={tag}>{preview ? <Tag>{tag}</Tag> : <Link href={`/explore?q=${encodeURIComponent(tag)}`}>{tag}</Link>}</li>
                 ))}
               </ul>
             )}
-            <dl className="reepg-figures">
-              {stats.map(([value, label]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
+            <StatTiles label={x.figuresLabel} items={stats} />
           </header>
 
-          <section ref={box} id={REE_ASK_ANCHOR} className="reepg-ask" aria-label={fill(t.posts.ask.heading, { name: ree.name })}>
-            {preview ? (
-              <Note>{q.previewNote}</Note>
-            ) : !ready ? (
-              <Note icon="clock">{p.anonymous.noSources}</Note>
-            ) : (
-              <>
-                {viewerId ? (
-                  <AskBox owner={viewerId} ree={{ id: ree.id, name: ree.name, option: askOption(ree, owner), takesPosts: ree.takesPosts }} draftKey={draftKey} loginHref={null} />
-                ) : (
-                  /* A visitor: no box to type in yet, only the way to one (design v47 box.out). */
-                  <div className="reepg-askout">
-                    <p>
-                      <Icon name="msg" className="" />
-                      <span>{fill(x.askOut, { name: ree.name })}</span>
-                    </p>
-                    <div>
-                      <span>{x.loginHint}</span>
-                      <Link rel="nofollow" href={login(`${self}#${REE_ASK_ANCHOR}`)} className={buttonClass('primary')}>
-                        <Icon name="door" className="" />
-                        {x.loginAsk}
-                      </Link>
-                    </div>
-                  </div>
-                )}
-                {owner && <p className="reepg-fine">{fill(x.ownNote, { base: QUERY_BASE_FEE })}</p>}
-                {samples.length > 0 && (
-                  <div className="reepg-samples">
-                    <span>{x.tryAsking}</span>
-                    {samples.map((question) =>
-                      viewerId ? (
-                        <button key={question} type="button" className="ui-chip" title={question} onClick={() => prefillAsk(draftKey, question)}>
-                          <Icon name="msg" className="" />
-                          <span>{question}</span>
-                        </button>
-                      ) : (
-                        <Link key={question} rel="nofollow" href={login(`${self}#${REE_ASK_ANCHOR}`)} className="ui-chip" title={question} onClick={() => prefillAsk(draftKey, question)}>
-                          <Icon name="msg" className="" />
-                          <span>{question}</span>
+          {!preview && (
+            <section ref={box} id={REE_ASK_ANCHOR} className="reepg-ask" aria-label={fill(t.posts.ask.heading, { name: ree.name })}>
+              {!ready ? (
+                <Note icon="clock">{p.anonymous.noSources}</Note>
+              ) : (
+                <>
+                  {viewerId ? (
+                    <AskBox owner={viewerId} ree={{ id: ree.id, name: ree.name, option: askOption(ree, owner), takesPosts: ree.takesPosts }} draftKey={draftKey} loginHref={null} />
+                  ) : (
+                    /* A visitor: no box to type in yet, only the way to one (design v47 box.out). */
+                    <div className="reepg-askout">
+                      <p>
+                        <Icon name="msg" className="" />
+                        <span>{fill(x.askOut, { name: ree.name })}</span>
+                      </p>
+                      <div>
+                        <span>{x.loginHint}</span>
+                        <Link rel="nofollow" href={login(`${self}#${REE_ASK_ANCHOR}`)} className={buttonClass('primary')}>
+                          <Icon name="door" className="" />
+                          {x.loginAsk}
                         </Link>
-                      ),
-                    )}
-                  </div>
-                )}
-              </>
-            )}
-          </section>
+                      </div>
+                    </div>
+                  )}
+                  {owner && <p className="reepg-fine">{fill(x.ownNote, { base: QUERY_BASE_FEE })}</p>}
+                  {samples.length > 0 && (
+                    <div className="reepg-samples">
+                      <span>{x.tryAsking}</span>
+                      {samples.map((question) =>
+                        viewerId ? (
+                          <button key={question} type="button" className="ui-chip" title={question} onClick={() => prefillAsk(draftKey, question)}>
+                            <Icon name="msg" className="" />
+                            <span>{question}</span>
+                          </button>
+                        ) : (
+                          <Link key={question} rel="nofollow" href={login(`${self}#${REE_ASK_ANCHOR}`)} className="ui-chip" title={question} onClick={() => prefillAsk(draftKey, question)}>
+                            <Icon name="msg" className="" />
+                            <span>{question}</span>
+                          </Link>
+                        ),
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+          )}
 
           {/* In the HTML whatever the tab, for crawlers; seen with 回答. */}
           {!owner && <div hidden={tab !== 'qa'}>{examples}</div>}
@@ -306,12 +370,18 @@ export function ReeView({ ree, tab: asked, viewerId, now, related, author, comme
             />
           </div>
           <div role="tabpanel" id="ree-panel" aria-labelledby={`ree-${tab}`}>
-            <div hidden={tab !== 'qa'}>{posts && <ReeAnswers key={ree.id} reeId={ree.id} initial={posts} signedIn={Boolean(viewerId)} owner={owner && !preview} now={now} />}</div>
+            <div hidden={tab !== 'qa'}>
+              {posts ? (
+                <ReeAnswers key={ree.id} reeId={ree.id} initial={posts} signedIn={Boolean(viewerId)} owner={owner && !preview} now={now} />
+              ) : (
+                preview && <Note icon="eye">{q.previewNote}</Note>
+              )}
+            </div>
             <div hidden={tab !== 'comments'}>
               {comments ? (
                 <ReeComments key={ree.id} reeId={ree.id} initial={comments} signedIn={Boolean(viewerId)} loginHref={login(`${self}#comments`)} now={now} />
               ) : (
-                <Note>{q.previewNote}</Note>
+                <Note icon="msg">{q.previewNote}</Note>
               )}
             </div>
             <div hidden={tab !== 'intro'} className="reepg-about">
@@ -353,29 +423,48 @@ export function ReeView({ ree, tab: asked, viewerId, now, related, author, comme
         </div>
 
         <aside className="reepg-side" aria-label={p.use}>
-          <section className="reepg-price" aria-labelledby="reepg-price">
-            <div className="reepg-price-h">
-              <h2 id="reepg-price">{x.perAnswer}</h2>
-              <p>
-                <b>{n(ree.price)}</b> <small>{x.perUnit}</small>
+          {preview ? (
+            /* The preview's one card (design v47 访客预览): what it knows, the fees, and the ask button it will have. */
+            <section className="reepg-price is-preview" aria-labelledby="reepg-price">
+              <h2 id="reepg-price">
+                <KnowledgeHeading knowledge={figures?.knowledge} readySources={ree.sources} />
+              </h2>
+              <dl>
+                <dt>{x.base}</dt>
+                <dd>{n(QUERY_BASE_FEE)}</dd>
+                <dt>{x.fee}</dt>
+                <dd>{n(ree.queryFee)}</dd>
+                <dt className="is-total">{x.perAnswer}</dt>
+                <dd className="is-total">{fill(x.total, { n: n(ree.price) })}</dd>
+              </dl>
+              <Button look="primary" icon="msg" disabled>
+                {t.posts.ask.jump}
+              </Button>
+              <p className="reepg-fine">{x.previewTrust}</p>
+            </section>
+          ) : (
+            <section className="reepg-price" aria-labelledby="reepg-price">
+              <div className="reepg-price-h">
+                <h2 id="reepg-price">{x.perAnswer}</h2>
+                <p>
+                  <b>{n(ree.price)}</b> <small>{x.perUnit}</small>
+                </p>
+              </div>
+              <dl>
+                <dt>{x.base}</dt>
+                <dd>{n(QUERY_BASE_FEE)}</dd>
+                <dt>{x.fee}</dt>
+                <dd>{ree.queryFee > 0 ? n(ree.queryFee) : x.noFee}</dd>
+              </dl>
+              <p className="reepg-trust">
+                <Icon name="shield" className="" />
+                {ready ? fill(x.trust, { n: n(ree.sources) }) : p.trustPreparing}
               </p>
-            </div>
-            <dl>
-              <dt>{x.base}</dt>
-              <dd>{n(QUERY_BASE_FEE)}</dd>
-              <dt>{x.fee}</dt>
-              <dd>{ree.queryFee > 0 ? n(ree.queryFee) : x.noFee}</dd>
-            </dl>
-            <p className="reepg-trust">
-              <Icon name="shield" className="" />
-              {ready ? fill(x.trust, { n: n(ree.sources) }) : p.trustPreparing}
-            </p>
-            <span>
-              <Badge tone={ready ? 'ok' : 'warn'} icon={ready ? 'check' : 'clock'}>
-                {ready ? x.ready : p.preparing}
-              </Badge>
-            </span>
-          </section>
+              <span>
+                <KnowledgeBadge knowledge={figures?.knowledge} readySources={ree.sources} />
+              </span>
+            </section>
+          )}
           {related && related.items.length > 0 && (
             <section className="reepg-rel" aria-labelledby="reepg-related">
               <h2 id="reepg-related">{x.related}</h2>

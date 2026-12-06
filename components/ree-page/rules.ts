@@ -28,3 +28,21 @@ export function reeTabAddress(pathname: string, search: string, tab: ReeTab): st
   if (now.has('compose')) for (const [key, value] of now) if (key !== 'tab' && key !== 'ap') next.append(key, value);
   return next.size ? `${pathname}?${next}` : pathname;
 }
+
+/** A Ree's live sources (not paused, not in the trash) by status (lib/services/ree-page.ts). */
+export interface KnowledgeState {
+  total: number;
+  ready: number;
+  processing: number;
+  failed: number;
+}
+
+export type KnowledgeReadiness = 'none' | 'ready' | 'processing' | 'failed';
+
+/** What the page says of its knowledge: a failure first, then work still running; 知识已就绪 only when every live source is ready. */
+export function knowledgeReadiness({ total, ready, processing, failed }: KnowledgeState): KnowledgeReadiness {
+  if (!total) return 'none';
+  if (failed) return 'failed';
+  if (processing || ready < total) return 'processing';
+  return 'ready';
+}

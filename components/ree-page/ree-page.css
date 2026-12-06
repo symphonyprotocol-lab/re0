@@ -31,12 +31,8 @@
 .reepg-intro, .reepg-prose { max-width: 70ch; font-size: 15px; font-weight: 600; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .reepg-intro { color: color-mix(in srgb, var(--color-re-ink) 82%, var(--color-re-muted)); }
 .reepg-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.reepg-tags a { display: inline-block; max-width: 100%; padding: 3px 11px; border-radius: var(--radius-re-pill); background: var(--color-re-card); box-shadow: var(--shadow-re-sm); color: var(--color-re-muted); font-size: 12px; font-weight: 800; overflow-wrap: anywhere; transition: color 0.15s; }
+.reepg-tags :is(a, .ui-tag) { display: inline-block; max-width: 100%; padding: 3px 11px; border-radius: var(--radius-re-pill); background: var(--color-re-card); box-shadow: var(--shadow-re-sm); color: var(--color-re-muted); font-size: 12px; font-weight: 800; overflow-wrap: anywhere; transition: color 0.15s; }
 .reepg-tags a:hover { color: var(--color-re-coral-600); }
-.reepg-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.reepg-figures > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 10px 14px; border-radius: var(--radius-re-action); background: var(--color-re-card); box-shadow: var(--shadow-re-sm); }
-.reepg-figures dt { color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
-.reepg-figures dd { font-size: 22px; font-weight: 900; line-height: 1.35; letter-spacing: -0.3px; }
 .reepg-ask { scroll-margin-top: calc(var(--top-bar, 56px) + 16px); }
 .reepg-samples { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .reepg-samples > span { margin-right: 2px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 800; }
@@ -143,8 +139,6 @@
   .reepg-name { flex-basis: 100%; order: 3; }
   .reepg-acts { margin-left: auto; }
   .reepg-name h1 { font-size: 23px; }
-  .reepg-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .reepg-figures dd { font-size: 19px; }
   .reepg-others ul { grid-template-columns: minmax(0, 1fr); }
   .reepg-owner-links > a { flex: 1 1 calc(50% - 8px); justify-content: center; }
   .reepg-tabs { padding: 6px 8px 8px; }
@@ -170,7 +164,6 @@
 .rpv-ban { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .rpv-ban .ui-note { flex: 1 1 300px; }
 /* What a preview cannot show (the box, the posts, the comments): a dashed space with the line under its icon. */
-.rpv-page .reepg-ask > .ui-note,
 .rpv-page #ree-panel .ui-note {
   display: grid;
   justify-items: center;
@@ -183,4 +176,17 @@
   font-size: 14px;
   font-weight: 700;
   text-align: center;
+}
+/* Beside it: one card, not sticky (design v47 .pv-g / .rs-card). */
+.rpv-page .reepg { grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; }
+.rpv-page .reepg-side { position: static; }
+.reepg-price.is-preview { gap: 8px; padding: 14px 16px; border-radius: 22px; }
+.reepg-price.is-preview h2 { display: flex; align-items: center; gap: 6px; font-size: 14.5px; font-weight: 900; overflow-wrap: anywhere; }
+.reepg-price.is-preview h2 svg { flex: none; width: 16px; height: 16px; color: var(--color-re-coral-500); }
+.reepg-price.is-preview dl { gap: 8px 10px; font-size: 13.5px; }
+.reepg-price.is-preview dt { color: inherit; }
+.reepg-price.is-preview .is-total { padding-top: 10px; border-top: 1px solid var(--color-re-line); font-size: 16px; font-weight: 900; }
+.reepg-price.is-preview .reepg-fine { font-size: 13.5px; font-weight: 700; }
+@media (max-width: 880px) {
+  .rpv-page .reepg { grid-template-columns: minmax(0, 1fr); }
 }

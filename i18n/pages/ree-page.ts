@@ -8,6 +8,7 @@ export const zh = {
   updated: '{time}更新',
   edit: '编辑',
   figures: { answers: '回答', helpful: '有帮助', sources: '知识来源', week: '本周提问' },
+  figuresLabel: '它的数字',
   tryAsking: '可以这样问',
   /* Tabs */
   answersTab: '回答',
@@ -28,6 +29,8 @@ export const zh = {
   noFee: '无查询费',
   trust: '只根据 {n} 个知识来源回答，每个回答都附出处。知识正文由作者管理，不公开。',
   ready: '知识已就绪',
+  /* Not all of it yet (design v47 我的 Ree's wording). */
+  readiness: { processing: '{ready} / {total} 就绪 · {n} 个处理中', failed: '{ready} / {total} 就绪 · {n} 个失败' },
   related: '相关的 Ree',
   official: '官方',
   /* The owner's bar */
@@ -46,6 +49,11 @@ export const zh = {
   price: '每次 {n} credits',
   ownPrice: '你的 Ree · 自己问只收 {n}',
   ownNote: '你问自己的 Ree 只收 {base} 基本费',
+  /* The owner's preview (design v47 访客预览) */
+  states: { published: '公开 · 已发布', unpublished: '公开 · 未发布', private: '仅自己', moderated: '已下架' },
+  readyCount: '知识已就绪 · {n} 个来源',
+  total: '{n} credits',
+  previewTrust: '只根据作者给的知识回答，每个回答都附出处。',
 };
 
 export const en: Shape<typeof zh> = {
@@ -54,6 +62,7 @@ export const en: Shape<typeof zh> = {
   updated: 'updated {time}',
   edit: 'Edit',
   figures: { answers: 'answers', helpful: 'helpful', sources: 'sources', week: 'asked this week' },
+  figuresLabel: 'Its figures',
   tryAsking: 'Try asking',
   answersTab: 'Answers',
   answeredCount: '{n} answered posts',
@@ -71,6 +80,7 @@ export const en: Shape<typeof zh> = {
   noFee: 'No creator fee',
   trust: 'Answers only from its {n} sources, with a citation on every answer. The creator manages the knowledge; the full text stays private.',
   ready: 'Knowledge ready',
+  readiness: { processing: '{ready} / {total} ready · {n} processing', failed: '{ready} / {total} ready · {n} failed' },
   related: 'Related Rees',
   official: 'Official',
   own: 'This is your Ree',
@@ -87,4 +97,8 @@ export const en: Shape<typeof zh> = {
   price: '{n} credits / answer',
   ownPrice: 'Your Ree · {n} to ask it yourself',
   ownNote: 'Asking your own Ree costs the {base} base fee only',
+  states: { published: 'Public · Published', unpublished: 'Public · Unpublished', private: 'Private', moderated: 'Taken down' },
+  readyCount: 'Knowledge ready · {n} sources',
+  total: '{n} credits',
+  previewTrust: 'Answers only from its creator’s knowledge, with a source on every answer.',
 };

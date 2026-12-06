@@ -335,7 +335,8 @@ describe('the Ree page', () => {
     expect(html).not.toContain(t.discover.public.rating);
     expect(html).not.toContain(`<dt>${t.discover.public.qa.count}</dt>`);
     expect(html).not.toMatch(/<small>0<\/small>/);
-    expect(html).toContain(`<dt>${t.discover.public.sources}</dt><dd>3</dd>`);
+    expect(html).toContain(`<b>3</b><span>${t.reePage.figures.sources}</span>`);
+    expect(html.match(/class="ui-stat-tile"/g)).toHaveLength(1);
     expect(html).toContain('aria-label="向 个税顾问 提问"');
   });
 
@@ -368,6 +369,18 @@ describe('the Ree page', () => {
     expect(html).not.toContain('个人所得税法实施条例');
   });
 
+  it('says 知识已就绪 only when every live source is ready', () => {
+    const badge = (knowledge: { total: number; ready: number; processing: number; failed: number }) =>
+      wrap(createElement(ReeView, { ree, tab: 'qa', related: null, author: null, comments: null, posts: null, now: 0, figures: { ...previewFigures, state: 'published', knowledge } }));
+    expect(badge({ total: 3, ready: 3, processing: 0, failed: 0 })).toContain('知识已就绪');
+    const busy = badge({ total: 3, ready: 1, processing: 2, failed: 0 });
+    expect(busy).not.toContain('知识已就绪');
+    expect(busy).toContain('1 / 3 就绪 · 2 个处理中');
+    const bad = badge({ total: 3, ready: 1, processing: 1, failed: 1 });
+    expect(bad).not.toContain('知识已就绪');
+    expect(bad).toContain('1 / 3 就绪 · 1 个失败');
+  });
+
   it('has nothing to press in the owner’s preview', () => {
     const html = wrap(createElement(ReeView, { ree, tab: 'qa', viewerId: ree.ownerId, related: null, author: null, comments: null, posts: null, now: 0, preview: { coverSrc: null } }));
     for (const part of ['thinbar', 'reepg-owner', 'reepg-acts', '<textarea', 'compose=']) expect(html, part).not.toContain(part);
@@ -375,10 +388,29 @@ describe('the Ree page', () => {
   });
 });
 
+const previewFigures = { askedThisWeek: 0, characters: 0, createdAt: new Date(0), knowledge: { total: 12, ready: 12, processing: 0, failed: 0 }, state: 'private' as const };
+
 describe('the owner’s preview', () => {
+  it('draws design v47 prev-saved: four figures, 仅自己, the note under the tabs and one side card with a dead ask button', async () => {
+    const { ReePreview } = await import('@/components/ree-page/ree-preview');
+    const html = wrap(createElement(ReePreview, { saved: { ...ree, answers: 0, positiveRate: null }, tab: 'qa', now: 0, mix: [], figures: previewFigures }));
+    expect(html.match(/class="ui-stat-tile"/g)).toHaveLength(4);
+    expect(html).toContain('<b>—</b><span>有帮助</span>');
+    expect(html).toContain('仅自己');
+    expect(html).not.toContain('reepg-ask');
+    expect(html.indexOf(t.discover.public.qa.previewNote)).toBeGreaterThan(html.indexOf('role="tablist"'));
+    const side = html.slice(html.indexOf('<aside'));
+    expect(side.match(/<section/g)).toHaveLength(1);
+    expect(side).toContain('知识已就绪 · 12 个来源');
+    expect(side.indexOf('知识已就绪')).toBeLessThan(side.indexOf('基本费'));
+    expect(side.indexOf('每次回答')).toBeLessThan(side.indexOf('向它提问'));
+    expect(side).toMatch(/<button[^>]*disabled[^>]*>.*向它提问/);
+    expect(side.indexOf('向它提问')).toBeLessThan(side.indexOf('只根据作者给的知识回答'));
+  });
+
   it('is the Ree page with nothing to press, under 「← name / 预览」 and what it shows', async () => {
     const { ReePreview } = await import('@/components/ree-page/ree-preview');
-    const html = wrap(createElement(ReePreview, { saved: ree, tab: 'qa', now: 0, mix: [], figures: { asked: 0, characters: 0, created: new Date(0).toISOString() } as never }));
+    const html = wrap(createElement(ReePreview, { saved: ree, tab: 'qa', now: 0, mix: [], figures: previewFigures }));
     const crumb = html.slice(html.indexOf('<p class="rpv-crumb">'));
     expect(crumb).toMatch(/^<p class="rpv-crumb"><a [^>]*href="\/rees\/[^"]+\/settings">/);
     expect(crumb).toMatch(/<\/svg>个税顾问<span class="workspace-link-progress"[^>]*><\/span><\/a><span aria-current="page"> \/ 预览<\/span><\/p>/);
@@ -390,7 +422,7 @@ describe('the owner’s preview', () => {
 
   it('shows only the note while the settings form is read', async () => {
     const { ReePreview } = await import('@/components/ree-page/ree-preview');
-    const html = wrap(createElement(ReePreview, { saved: ree, draftId: '00000000-0000-4000-8000-0000000000e1', tab: 'qa', now: 0, mix: [], figures: { asked: 0, characters: 0, created: new Date(0).toISOString() } as never }));
+    const html = wrap(createElement(ReePreview, { saved: ree, draftId: '00000000-0000-4000-8000-0000000000e1', tab: 'qa', now: 0, mix: [], figures: previewFigures }));
     expect(html).toContain(t.reeSetup.settings.draftPreviewLoading);
     expect(html).not.toContain(t.discover.public.qa.previewNote);
   });

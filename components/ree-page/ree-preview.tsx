@@ -7,7 +7,8 @@ import { useRouteLoading } from '@/components/shell/navigation-provider';
 import { ReeView } from '@/components/ree-page/ree-view';
 import type { ReeTab } from '@/components/ree-page/rules';
 import { Icon } from '@/components/ui/icons';
-import { Button, buttonClass, Note, SkeletonCard, StateCard } from '@/components/ui/kit/parts';
+import { TileSkeleton } from '@/components/ui/kit/discover';
+import { Button, buttonClass, Note, StateCard } from '@/components/ui/kit/parts';
 import { Page } from '@/components/ui/kit/page';
 import { useI18n } from '@/i18n/client';
 import { useReePreviewDraft } from '@/lib/client/ree-preview';
@@ -106,8 +107,9 @@ export function ReePreviewLoading() {
     <Frame busy>
       <Crumb id={id} />
       <h1 className="ui-sr">{t.reeSetup.settings.preview}</h1>
-      <SkeletonCard />
-      <SkeletonCard />
+      {/* The mock-up's two: a Ree's, then a post's. */}
+      <TileSkeleton />
+      <TileSkeleton post />
     </Frame>
   );
 }
