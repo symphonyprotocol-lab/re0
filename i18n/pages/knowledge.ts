@@ -109,6 +109,8 @@ export const zh = {
     newName: '新文件夹名称',
     current: '当前所在：{folders}',
     submit: '确认移动',
+    /** The preview's own 移动到文件夹 (mock-up `preview-move`): one source, just the folder. */
+    one: { title: '移动到文件夹', target: '目标文件夹', submit: '确认移动' },
   },
   rename: {
     title: '修改来源名称',
@@ -527,6 +529,7 @@ export const en: Shape<typeof zh> = {
     newName: 'New folder name',
     current: 'Currently in: {folders}',
     submit: 'Move sources',
+    one: { title: 'Move to folder', target: 'Folder', submit: 'Move' },
   },
   rename: {
     title: 'Rename source',

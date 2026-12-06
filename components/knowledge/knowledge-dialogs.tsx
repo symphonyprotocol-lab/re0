@@ -29,7 +29,8 @@ export interface ActionItem {
 export type BulkAction = 'pause' | 'resume' | 'trash' | 'reprocess' | 'restore';
 
 export type Dialog =
-  | { type: 'move'; items: ActionItem[] }
+  /** `one`: from the source's own page, which asks only for the folder (mock-up `preview-move`). */
+  | { type: 'move'; items: ActionItem[]; one?: boolean }
   | { type: 'rename'; item: ActionItem }
   | { type: 'confirm'; action: BulkAction; items: ActionItem[] };
 
@@ -210,18 +211,19 @@ export function KnowledgeDialogs({
   if (dialog.type === 'move') {
     const items = dialog.items;
     const current = [...new Set(items.map((item) => item.folderId ?? null))];
+    const one = dialog.one ? k.move.one : null;
     return (
       <Window
         open
         onClose={onClose}
         small
         icon="book"
-        title={fill(k.move.title, { n: items.length })}
+        title={one ? one.title : fill(k.move.title, { n: items.length })}
         footer={
           <>
             {cancel}
             <Button type="submit" form="knowledge-move-form" look="primary" busy={busy} disabled={foldersFailed}>
-              {k.move.submit}
+              {one ? one.submit : k.move.submit}
             </Button>
           </>
         }
@@ -247,10 +249,14 @@ export function KnowledgeDialogs({
               </button>
             </Note>
           )}
-          <p>{k.move.subtitle}</p>
-          <SelectionReview items={items} />
-          <p className="rkn-fine">{fill(k.move.current, { folders: current.map(folderName).join(locale === 'zh' ? '、' : ', ') })}</p>
-          <Field id="rkn-move-target" label={k.move.target}>
+          {!one && (
+            <>
+              <p>{k.move.subtitle}</p>
+              <SelectionReview items={items} />
+              <p className="rkn-fine">{fill(k.move.current, { folders: current.map(folderName).join(locale === 'zh' ? '、' : ', ') })}</p>
+            </>
+          )}
+          <Field id="rkn-move-target" label={one ? one.target : k.move.target}>
             <select id="rkn-move-target" className="ui-input" value={target} onChange={(event) => setTarget(event.target.value)}>
               <option value="unfiled">{k.folders.unfiled}</option>
               {known.map((folder) => (

@@ -16,7 +16,7 @@ import { latestRequest } from '@/lib/client/latest';
 import { api } from '@/lib/client/upload';
 import '@/components/knowledge/ree-knowledge.css';
 
-export type KnowledgeItem = ActionItem & { error: string | null; source: string | null };
+export type KnowledgeItem = ActionItem & { error: string | null; source: string | null; pages?: number | null };
 export type KnowledgeList = { items: KnowledgeItem[]; total: number; counts: { ready: number; processing: number; failed: number; all: number } };
 
 /**
@@ -60,10 +60,12 @@ export function KnowledgeStep({ reeId, knowledge }: { reeId: string; knowledge: 
   const [dialog, setDialog] = useState<Dialog | null>(null);
 
   const n = (value: number) => formatNumber(value, locale);
-  const source = ({ error: _error, source: _source, ...item }: KnowledgeItem): ActionItem => item;
+  const source = ({ error: _error, source: _source, pages: _pages, ...item }: KnowledgeItem): ActionItem => item;
   const kind = (item: KnowledgeItem) => w.kinds[item.kind];
+  /* Audio being processed is being transcribed (mock `.up.asr`); the list has no time estimate, so none is shown. */
+  const transcribing = (item: KnowledgeItem) => item.kind === 'audio' && item.status === 'processing';
   const status = (item: KnowledgeItem) =>
-    item.status === 'failed' ? failureLabel(t, item.error) : fill(item.status === 'ready' ? w.ready : item.status === 'pending' ? w.queued : w.busy, { kind: kind(item) });
+    item.status === 'failed' ? failureLabel(t, item.error) : transcribing(item) ? w.transcribing : fill(item.status === 'ready' ? w.ready : item.status === 'pending' ? w.queued : w.busy, { kind: item.status === 'ready' && item.pages ? fill(k.lib.pages, { n: n(item.pages) }) : kind(item) });
   const size = (item: KnowledgeItem) => (item.fileSize ? formatBytes(item.fileSize) : item.kind === 'text' && item.chars > 0 ? fill(w.chars, { count: n(item.chars) }) : undefined);
   const web = (item: KnowledgeItem) => item.kind === 'page' || item.kind === 'site' || item.kind === 'github';
 
@@ -103,7 +105,7 @@ export function KnowledgeStep({ reeId, knowledge }: { reeId: string; knowledge: 
                 {data.items.map((item) => (
                   <UploadRow
                     key={item.id}
-                    state={STATE[item.status] ?? 'proc'}
+                    state={transcribing(item) ? 'asr' : (STATE[item.status] ?? 'proc')}
                     icon={SOURCE_ICONS[item.kind]}
                     name={item.title}
                     size={size(item)}

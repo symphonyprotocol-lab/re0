@@ -158,3 +158,11 @@
   .rform-colors label { padding: 5px; }
   .rform-slider, .rform-act { min-height: 44px; }
 }
+
+/* 新建 Ree's example questions, one per row (mock `.sq` / `.sq-r`). */
+.rform-sq { display: grid; gap: 6px; }
+.rform-sq-r { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rform-sq-r > .ui-input { flex: 1; min-width: 0; }
+/* 新建 Ree's avatar (mock `.av-up`): the avatar, the toggle under it. */
+.rform-av-up { display: grid; justify-items: start; gap: 10px; }
+.rform-av-up .ui-avatar { font-size: 20px; }

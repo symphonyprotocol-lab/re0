@@ -24,7 +24,7 @@ export function UploadRows({ title, summary, tone, label, children }: { title: R
 /** up: uploading (`progress` 0–100); asr / proc: working; ok: ready; fail: failed; rej: never added. */
 export type UploadState = 'up' | 'asr' | 'proc' | 'ok' | 'fail' | 'rej';
 
-const STATUS_ICON: Partial<Record<UploadState, IconName>> = { ok: 'check', fail: 'info', rej: 'ban' };
+const STATUS_ICON: Partial<Record<UploadState, IconName>> = { ok: 'check', fail: 'alert', rej: 'ban' };
 
 export function UploadRow({ state, icon, name, size, url, actions, status, progress }: {
   state: UploadState;

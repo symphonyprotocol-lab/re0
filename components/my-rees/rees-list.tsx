@@ -5,6 +5,7 @@ import type { McpConnect } from '@/components/my-rees/mcp-dialog';
 import { McpButton } from '@/components/my-rees/mcp-dialog';
 import { DraftCard, McpCard, OwnerReeCard } from '@/components/my-rees/owner-card';
 import { ReesTabs } from '@/components/my-rees/rees-page-head';
+import { ReesTools } from '@/components/my-rees/rees-tools';
 import { ReeStateBadge } from '@/components/my-rees/state-badge';
 import { useStuck } from '@/components/my-rees/use-stuck';
 import { useNavigationRouter } from '@/components/shell/navigation-provider';
@@ -97,7 +98,6 @@ export function MyRees({ result, totals, figures, query, draft, favorites, conne
   const router = useNavigationRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
-  const [q, setQ] = useState(query.q);
   const [selected, setSelected] = useState<Selected>(() => new Map());
   const [capped, setCapped] = useState(false);
   const [review, setReview] = useState<{ isPublic: boolean; plan: VisibilityPlan } | null>(null);
@@ -106,7 +106,6 @@ export function MyRees({ result, totals, figures, query, draft, favorites, conne
   const [discarding, setDiscarding] = useState<'ask' | 'busy' | null>(null);
   const marker = useRef<HTMLDivElement>(null);
   const stuck = useStuck(marker);
-  useEffect(() => setQ(query.q), [query.q]);
   const n = (value: number) => formatNumber(value, locale);
   const list = query.view === 'list';
   const hrefFor = (changes: Partial<MyReesQuery>) => myReesHref({ ...query, ...changes });
@@ -374,46 +373,7 @@ export function MyRees({ result, totals, figures, query, draft, favorites, conne
         <div className="myr-bar-tabs">
           <ReesTabs t={t} created={totals.rees} favorites={favorites} current="created" />
         </div>
-        {totals.rees > 0 && (
-          <div className="myr-tools">
-            {/* TODO: Explore's ChipBar and SortPill when they land. */}
-            <div className="myr-chips" role="group" aria-label={r.filters.label}>
-              {MY_REE_FILTERS.map((value) => (
-                <button key={value} type="button" className="ui-chip" aria-pressed={query.visibility === value} onClick={() => go({ visibility: value, page: 1 })}>
-                  {r.filters[value]}
-                </button>
-              ))}
-            </div>
-            <form
-              className="myr-search"
-              role="search"
-              onSubmit={(event) => {
-                event.preventDefault();
-                go({ q: q.trim(), page: 1 });
-              }}
-            >
-              <Icon name="search" className="" />
-              <input type="search" name="q" value={q} maxLength={200} aria-label={my.searchLabel} placeholder={my.search} enterKeyHint="search" onChange={(event) => setQ(event.target.value)} />
-            </form>
-            <Select className="myr-hide-stuck" aria-label={r.sortAria} label={r.sortLabel} value={query.sort} onChange={(event) => go({ sort: event.target.value as ReeSort, page: 1 })}>
-              {(Object.keys(REE_SORT_PARAMS) as ReeSort[]).map((value) => (
-                <option key={value} value={value}>
-                  {r.sorts[value]}
-                </option>
-              ))}
-            </Select>
-            <div className="myr-views myr-hide-stuck" role="group" aria-label={r.views.label}>
-              {(['cards', 'list'] as const).map((view) => {
-                const label = view === 'cards' ? r.views.cardsLabel : r.views.listLabel;
-                return (
-                  <button key={view} type="button" aria-pressed={query.view === view} aria-label={label} title={label} onClick={() => go({ view })}>
-                    <Icon name={view === 'cards' ? 'grid' : 'list'} className="" />
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        {totals.rees > 0 && <ReesTools query={query} go={go} />}
       </section>
 
       {list && totals.rees > 0 && result.items.length > 0 && (

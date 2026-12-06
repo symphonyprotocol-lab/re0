@@ -36,7 +36,7 @@ export function useCoverSrc(value: File | string | null): string | null {
  * default cover.
  */
 export function CoverField({ id, value, name, color, disabled, onChange, page = false }: {
-  /** 设置 (mock `.cov-up`): 更换封面 always, 移除封面 as a text button, the hint underneath. */
+  /** 设置 (mock `.cov-up`): 更换封面 always. Without it, 新建 Ree's wizard: 上传封面 until there is one. Both: 移除封面 as a text button, the hint underneath. */
   page?: boolean;
   /** The Ree's own id: the default cover is drawn from it. */
   id: string;
@@ -62,7 +62,7 @@ export function CoverField({ id, value, name, color, disabled, onChange, page = 
   return (
     <div className="ui-field" role="group" aria-labelledby="ree-cover-label">
       <span className="ui-field-label" id="ree-cover-label">
-        {page ? t.reeSetup.page.cover : c.label} <small>16:9</small>
+        {t.reeSetup.page.cover} <small>16:9</small>
       </span>
       <div className="rform-cover">
         <CoverImage src={src} alt={c.label}>
@@ -91,21 +91,22 @@ export function CoverField({ id, value, name, color, disabled, onChange, page = 
         </div>
       ) : (
       <div className="rform-row">
-        <Button small icon="upload" disabled={disabled} onClick={() => input.current?.click()}>
+        <Button small icon="image" disabled={disabled} onClick={() => input.current?.click()}>
           {value ? c.replace : c.upload}
         </Button>
         {value && (
-          <Button
-            small
-            look="white"
+          <button
+            type="button"
+            className="rform-text-btn"
             disabled={disabled}
             onClick={() => {
               setError('');
               onChange(null);
             }}
           >
+            <Icon name="trash" className="" />
             {c.remove}
-          </Button>
+          </button>
         )}
       </div>
       )}
@@ -125,7 +126,7 @@ export function CoverField({ id, value, name, color, disabled, onChange, page = 
           {error}
         </p>
       )}
-      {page && <p className="ui-field-hint">{t.reeSetup.page.coverHint}</p>}
+      <p className="ui-field-hint">{page ? t.reeSetup.page.coverHint : t.reeCreate.wizard.coverHint}</p>
       <CoverCrop
         page={page}
         key={cropping ? `${cropping.name}-${cropping.lastModified}` : 'closed'}
