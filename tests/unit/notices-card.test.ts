@@ -37,8 +37,9 @@ describe('the notices card', () => {
   it('keeps the filter on every page of it, and an empty one leads back to all of them', () => {
     const html = render({ items: [notice('a', 'payout')], total: 45, page: 2, size: 20, unread: 0, group: 'money', now: NOW });
     expect(html).toMatch(/<a aria-current="page"[^>]*href="\/notifications\?type=money"/);
-    expect(html).toMatch(/<a rel="prev"[^>]*href="\/notifications\?type=money"/);
-    expect(html).toMatch(/<a rel="next"[^>]*href="\/notifications\?type=money&amp;page=3"/);
+    /* ListPager's steps: links that keep the type. */
+    const steps = Object.fromEntries([...html.matchAll(/<a [^>]*>/g)].map(([tag]) => [/aria-label="([^"]*)"/.exec(tag)?.[1], /href="([^"]*)"/.exec(tag)?.[1]]));
+    expect([steps[t.common.pager.previous], steps[t.common.pager.next]]).toEqual(['/notifications?type=money', '/notifications?type=money&amp;page=3']);
     expect(html).toContain('第 21–40 项，共 45 项');
     const none = render({ items: [], total: 0, page: 1, size: 20, unread: 0, group: 'posts', now: NOW });
     expect(none).toContain(t.account.notices.emptyGroup);

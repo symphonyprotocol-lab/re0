@@ -9,9 +9,10 @@ import type { Messages } from '@/i18n';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDateTime, formatNumber, formatRelative } from '@/i18n/format';
 import type { Locale } from '@/i18n/locale';
+import { NOTICE_PAGE_SIZES } from '@/lib/constants';
 import { groupOf, NOTICE_GROUPS, noticesHref, type NoticeGroup } from '@/lib/domain/notice-groups';
 import { Icon, type IconName } from '@/components/ui/icons';
-import { Pagination } from '@/components/ui/kit/choices';
+import { ListPager } from '@/components/ui/kit/list-pager';
 import { Button, buttonClass, StateCard } from '@/components/ui/kit/parts';
 
 export interface NoticeItem {
@@ -197,13 +198,12 @@ export function NoticesTab({ items, total, page, size, unread, group = 'all', id
     });
   }, [items]);
 
-  const pages = Math.max(1, Math.ceil(total / size));
   return (
     <>
       <div className="acct-notice-bar">
         <nav className="acct-chips" aria-label={words.filter}>
           {NOTICE_GROUPS.map((key) => (
-            <Link key={key} href={noticesHref(key)} className="ui-chip" aria-current={key === group ? 'page' : undefined} scroll={false}>
+            <Link key={key} href={noticesHref(key, 1, size)} className="ui-chip" aria-current={key === group ? 'page' : undefined} scroll={false}>
               {words.groups[key]}
             </Link>
           ))}
@@ -268,11 +268,16 @@ export function NoticesTab({ items, total, page, size, unread, group = 'all', id
           })}
         </ul>
       )}
-      {total > size && (
-        <div className="acct-pager">
-          <span>{fill(t.common.pager.range, { from: formatNumber((page - 1) * size + 1, locale), to: formatNumber(Math.min(page * size, total), locale), total: formatNumber(total, locale) })}</span>
-          <Pagination page={page} pages={pages} hrefs={{ previous: page > 1 ? noticesHref(group, page - 1) : null, next: page < pages ? noticesHref(group, page + 1) : null }} />
-        </div>
+      {items.length > 0 && (
+        <ListPager
+          page={page}
+          size={size}
+          total={total}
+          sizes={NOTICE_PAGE_SIZES}
+          sizeLabel={`${t.common.nav.notifications} · ${t.common.pager.perPage}`}
+          pageHref={(value) => noticesHref(group, value, size)}
+          onSize={(value) => router.push(noticesHref(group, 1, value), { scroll: false })}
+        />
       )}
     </>
   );

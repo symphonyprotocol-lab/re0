@@ -8,6 +8,7 @@ import { UserAvatar } from '@/components/ui/ree-avatar';
 import { Section } from '@/components/account/parts';
 import { CopyField } from '@/components/ui/kit/copy-field';
 import { Note, StateCard } from '@/components/ui/kit/parts';
+import { StatTiles } from '@/components/ui/kit/stat-tiles';
 import './settings-tabs.css';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 
@@ -57,14 +58,7 @@ export async function InviteTab({ panel, identityClosed }: { panel: InvitePanel;
         )}
         <CopyField label={p.code} value={panel.code} copyLabel={`${p.copy} · ${p.code}`} copied={p.copied} failed={p.copyFailed} />
         <CopyField label={p.link} value={link} copyLabel={p.copy} copied={p.copied} failed={p.copyFailed} />
-        <dl className="set-stats">
-          {stats.map((item) => (
-            <div key={item.label}>
-              <dt>{item.label}</dt>
-              <dd>{item.value}</dd>
-            </div>
-          ))}
-        </dl>
+        <StatTiles label={p.title} className="set-stats" items={stats} />
         {copy.progress && <p className="acct-fine">{fill(p.ownProgress, { used: n(Math.min(panel.ownWithdrawable, panel.ownCap)), cap: n(panel.ownCap) })}</p>}
       </Section>
 

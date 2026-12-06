@@ -93,20 +93,6 @@ export function Perks({ items }: { items: string[] }) {
   );
 }
 
-/** The figures of a list, side by side. */
-export function Figures({ items }: { items: { label: ReactNode; value: ReactNode }[] }) {
-  return (
-    <dl className="acct-figures">
-      {items.map((item, index) => (
-        <div key={index}>
-          <dt>{item.label}</dt>
-          <dd>{item.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 export interface AccountNavItem {
   href: string;
   label: string;

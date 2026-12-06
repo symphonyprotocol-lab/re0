@@ -1,7 +1,7 @@
 /** The account's pages: where the ledger's dates lead, the notices' groups, and the connection a client is shown. */
 import { describe, expect, it } from 'vitest';
 import { NOTICE_KINDS } from '@/db/schema';
-import { groupOf, kindsIn, noticeGroup, NOTICE_GROUPS, noticesHref } from '@/lib/domain/notice-groups';
+import { groupOf, kindsIn, noticeGroup, NOTICE_GROUPS, noticePageSize, noticesHref } from '@/lib/domain/notice-groups';
 import { periodFilter, periodParams, type Period, type PeriodFilter } from '@/lib/domain/statistics';
 import { choosePeriod, stepPeriod, typedDate, typedRange } from '@/components/account/ledger-dates';
 import { codexConfig, connectSnippets } from '@/components/settings/api-keys-tab';
@@ -68,6 +68,9 @@ describe('the notices’ groups', () => {
       expect([noticeGroup(url.searchParams.get('type')), url.searchParams.get('page')]).toEqual([group, '3']);
     }
     expect(noticesHref('all')).toBe('/notifications');
+    expect(noticesHref('all', 1, 20)).toBe('/notifications');
+    expect(noticesHref('posts', 2, 50)).toBe('/notifications?type=posts&page=2&size=50');
+    expect([20, 50, '50', '20', 10, 100, '', null, 'x'].map(noticePageSize)).toEqual([20, 50, 50, 20, 20, 20, 20, 20, 20]);
     for (const other of [undefined, null, '', 'bounty', ['posts'], 'toString']) expect(noticeGroup(other)).toBe('all');
   });
 });
