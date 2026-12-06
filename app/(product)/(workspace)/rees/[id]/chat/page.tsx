@@ -6,7 +6,8 @@ import { readiness } from '@/lib/services/knowledge';
 import { listReeTries } from '@/lib/services/ree-try';
 import { ownedRee } from '@/lib/services/rees';
 import { serverMessages } from '@/i18n/server';
-import { ReeTopbar } from '@/components/rees/ree-topbar';
+import { ReeHeader } from '@/components/my-rees/ree-header';
+import { UI_ROOT } from '@/components/ui/kit/root';
 import { ReeTry } from '@/components/rees/ree-try';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -25,9 +26,11 @@ export default async function ReeTryPage({ params }: { params: Promise<{ id: str
   if (!ree) notFound();
   const [counts, items] = await Promise.all([readiness(ree.id), listReeTries(user.id, ree.id)]);
   return (
-    <>
-      <ReeTopbar ree={ree} active="chat" />
-      <ReeTry ree={{ id: ree.id, name: ree.name, avatarBlob: ree.avatarBlob, color: ree.color, sampleQuestions: ree.sampleQuestions }} readiness={counts} initial={items ?? []} />
-    </>
+    <main className={`${UI_ROOT} ui-page`}>
+      <div className="ui-page-in">
+        <ReeHeader ree={ree} active="chat" />
+        <ReeTry ree={{ id: ree.id, name: ree.name, avatarBlob: ree.avatarBlob, color: ree.color, sampleQuestions: ree.sampleQuestions }} readiness={counts} initial={items ?? []} />
+      </div>
+    </main>
   );
 }

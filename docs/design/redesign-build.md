@@ -16,6 +16,9 @@
 | `/pricing`、`/about`、`/checkout`、`/legal/*`、全站找不到页面，以及 `(site)` 的加载状态 | 新，共用 `components/site/public-page.tsx` |
 | 分享页 `/s/[slug]`，和它的找不到、加载、出错状态 | 新（第 47 版；自己的框架 `components/share/share-frame.tsx`） |
 | `/settings`（全部标签）、`/settings/identity`、`/notifications`、`/activities` | 新 |
+| 新建 Ree `/rees/new` | 新，先创建再加知识（agent-first.md §3.1） |
+| 我的 Ree：`/rees`（含我的收藏）、知识库和来源预览、设置、统计、`/workspace/answers`、`/workspace/sources`，以及它们共用的 Ree 管理头 | 新 |
+| `/rees/[id]/chat`（试问） | 新（第 47 版） |
 | 其他用户页面 | 旧样式，在新框架里 |
 | 管理后台 `/admin/*`：登录、首次安装、激活邀请、恢复和全部后台页面 | 新（设计稿「管理后台」；「管理后台 · 悬赏」、MCP 连接、来源策略还没有页面，导航里是不能点的项） |
 

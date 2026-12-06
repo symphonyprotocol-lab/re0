@@ -33,6 +33,8 @@ export const zh = {
   previous: '上一页',
   next: '下一页',
   pageOf: '{page} / {pages}',
+  /** ListPager (kit/list-pager.tsx). */
+  listPager: { page: '第 {n} 页', perPage: '每页' },
 };
 
 export const en: Shape<typeof zh> = {
@@ -67,4 +69,5 @@ export const en: Shape<typeof zh> = {
   previous: 'Previous',
   next: 'Next',
   pageOf: '{page} / {pages}',
+  listPager: { page: 'Page {n}', perPage: 'Per page' },
 };

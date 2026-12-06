@@ -1,26 +1,26 @@
 import type { Metadata } from 'next';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
+import {
+  OwnerAnswerCell,
+  OwnerBack,
+  OwnerCitationCell,
+  OwnerEmpty,
+  OwnerFigures,
+  OwnerHeading,
+  OwnerPager,
+  OwnerTable,
+  OwnerTakenDown,
+} from '@/components/statistics/owner/detail';
+import { OwnerFilters } from '@/components/statistics/owner/filters';
+import { OwnerPeriod } from '@/components/statistics/owner/period';
+import { hrefFor } from '@/components/statistics/shared';
+import { UI_ROOT } from '@/components/ui/kit/root';
+import { formatDateTime, formatNumber } from '@/i18n/format';
+import { serverMessages } from '@/i18n/server';
 import { LIST_PAGE_SIZES } from '@/lib/constants';
 import { periodParams } from '@/lib/domain/statistics';
 import { currentUser } from '@/lib/http/session';
 import { ownedReeRows, workspaceAnswers, workspaceQuery } from '@/lib/services/statistics';
-import { serverMessages } from '@/i18n/server';
-import { fill, formatDateTime, formatNumber } from '@/i18n/format';
-import { Topbar } from '@/components/shell/topbar';
-import { hrefFor } from '@/components/statistics/shared';
-import { OwnerFilters } from '@/components/statistics/owner/filters';
-import { OwnerPeriod } from '@/components/statistics/owner/period';
-import {
-  OwnerAnswerCell,
-  OwnerCitationCell,
-  OwnerEmpty,
-  OwnerHeading,
-  OwnerPage,
-  OwnerPager,
-  OwnerSummary,
-  OwnerTable,
-  OwnerTakenDown,
-} from '@/components/statistics/owner/detail';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await serverMessages();
@@ -28,8 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * `/workspace/answers` (prototype workspace-details.js, its markup and
- * owner-statistics.css): successful answers across my Rees in a period, by
+ * `/workspace/answers`: successful answers across my Rees in a period, by
  * Ree or record by record.
  */
 export default async function WorkspaceAnswersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -57,21 +56,21 @@ export default async function WorkspaceAnswersPage({ searchParams }: { searchPar
   const answerLabel = ranged ? a.answersPeriod : a.answers;
   const list = data.records ?? data.summary!;
   const filtered = Boolean(query.q) || query.ree !== 'all' || ranged;
+  const statistics = (id: string) => `/rees/${id}/statistics`;
   return (
-    <>
-      <Topbar crumbs={[{ label: t.rees.title, href: '/rees' }, { label: a.title }]} />
-      <OwnerPage>
+    <main className={`${UI_ROOT} ui-page`}>
+      <div className="ui-page-in">
+        <OwnerBack t={t} />
         <OwnerHeading title={a.title} lede={a.lede} tag={w.mine} />
         <OwnerPeriod filter={{ period: query.period, date: query.date, start: query.start, end: query.end }} />
-        <OwnerSummary
-          locale={locale}
+        <OwnerFigures
           items={[
-            [answerLabel, data.totals.answers],
-            [a.saved, data.totals.saved],
+            { label: answerLabel, value: n(data.totals.answers) },
+            { label: a.saved, value: n(data.totals.saved) },
           ]}
         />
-        <p className="creator-detail-explanation">{a.explanation}</p>
-        <section className="card">
+        <p className="ui-small">{a.explanation}</p>
+        <section className="ui-card ostat-card" aria-label={a.title}>
           <OwnerFilters
             search={{ value: query.q, label: query.view === 'summary' ? a.searchSummary : a.searchRecords, placeholder: query.view === 'summary' ? a.searchSummary : a.searchRecords }}
             selects={[
@@ -86,8 +85,6 @@ export default async function WorkspaceAnswersPage({ searchParams }: { searchPar
                 ],
               },
             ]}
-            fixed={fill(a.fixed, { period: t.statistics.period.names[query.period] })}
-            fixedIcon
             size={query.size}
             resetKeys={['ree']}
           />
@@ -95,65 +92,57 @@ export default async function WorkspaceAnswersPage({ searchParams }: { searchPar
             <OwnerTable
               label={a.title}
               heads={[a.heads.qa, a.heads.answering, a.heads.source, a.heads.time]}
-              empty={<OwnerEmpty icon="search" title={a.empty} body={a.emptyBody} />}
-            >
-              {data.records.items.map((record) => (
-                <tr key={record.id}>
-                  <td>
-                    <OwnerAnswerCell question={record.question} answer={record.answer} t={t} />
-                  </td>
-                  <td>
-                    <Link href={`/rees/${record.reeId}/statistics`}>{record.reeName}</Link>
+              rows={data.records.items.map((record) => ({
+                key: record.id,
+                cells: [
+                  <OwnerAnswerCell key="qa" question={record.question} answer={record.answer} t={t} />,
+                  <span key="ree">
+                    <Link href={statistics(record.reeId)} className="ui-link">
+                      {record.reeName}
+                    </Link>
                     {moderated.has(record.reeId) && <OwnerTakenDown t={t} />}
-                  </td>
-                  <td>
-                    <OwnerCitationCell citation={record.citation} t={t} locale={locale} />
-                  </td>
-                  <td>{formatDateTime(record.createdAt, locale)}</td>
-                </tr>
-              ))}
-            </OwnerTable>
+                  </span>,
+                  <OwnerCitationCell key="source" citation={record.citation} t={t} locale={locale} />,
+                  formatDateTime(record.createdAt, locale),
+                ],
+              }))}
+              empty={<OwnerEmpty icon="search" title={a.empty} body={a.emptyBody} />}
+            />
           ) : (
             <OwnerTable
               label={a.title}
               heads={[a.heads.ree, answerLabel, a.heads.saved, a.heads.actions]}
-              empty={<OwnerEmpty icon="search" title={a.empty} body={filtered ? a.emptyBody : t.statistics.dashboard.ranking.empty} />}
-            >
-              {data.summary!.items.map((row) => (
-                <tr key={row.reeId}>
-                  <td>
-                    <Link href={`/rees/${row.reeId}/statistics`} className="text-link">
+              rows={data.summary!.items.map((row) => ({
+                key: row.reeId,
+                cells: [
+                  <span key="ree">
+                    <Link href={statistics(row.reeId)} className="ui-link">
                       {row.name}
                     </Link>
                     {moderated.has(row.reeId) && <OwnerTakenDown t={t} />}
-                  </td>
-                  <td>
-                    <strong className="mono">{n(row.answers)}</strong>
-                  </td>
-                  <td>
-                    <span className="mono">{n(row.saved)}</span>
-                  </td>
-                  <td>
-                    <div className="creator-detail-actions">
-                      {row.saved ? (
-                        <Link href={href({ ree: row.reeId, view: 'records', q: '', page: 1 })} className="text-link">
-                          {a.viewRecords}
-                        </Link>
-                      ) : (
-                        <span className="muted">{a.noRecords}</span>
-                      )}
-                      <Link href={`/rees/${row.reeId}/statistics`} className="text-link">
-                        {a.openRee}
+                  </span>,
+                  <b key="answers">{n(row.answers)}</b>,
+                  n(row.saved),
+                  <span key="actions" className="ostat-row">
+                    {row.saved ? (
+                      <Link href={href({ ree: row.reeId, view: 'records', q: '', page: 1 })} className="ui-link">
+                        {a.viewRecords}
                       </Link>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </OwnerTable>
+                    ) : (
+                      a.noRecords
+                    )}
+                    <Link href={statistics(row.reeId)} className="ui-link">
+                      {a.openRee}
+                    </Link>
+                  </span>,
+                ],
+              }))}
+              empty={<OwnerEmpty icon="search" title={a.empty} body={filtered ? a.emptyBody : t.statistics.dashboard.ranking.empty} />}
+            />
           )}
           <OwnerPager t={t} locale={locale} page={list.page} size={query.size} total={list.total} href={(page) => href({ page })} />
         </section>
-      </OwnerPage>
-    </>
+      </div>
+    </main>
   );
 }

@@ -1,18 +1,19 @@
 import type { Metadata } from 'next';
-import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { notFound } from 'next/navigation';
-import { currentUser } from '@/lib/http/session';
+import { SOURCE_ICONS } from '@/components/knowledge/kind-icons';
+import { KnowledgePreviewPage } from '@/components/knowledge/knowledge-preview-page';
+import { ReeHeader } from '@/components/my-rees/ree-header';
+import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
+import { Icon } from '@/components/ui/icons';
+import { buttonClass, StateCard } from '@/components/ui/kit/parts';
+import { UI_ROOT } from '@/components/ui/kit/root';
+import { serverMessages } from '@/i18n/server';
 import { knowledgeQuery } from '@/lib/http/knowledge';
+import { currentUser } from '@/lib/http/session';
 import { db } from '@/lib/infra/db';
 import { knowledgeHeader, matchingIds } from '@/lib/services/knowledge';
 import { ownedRee } from '@/lib/services/rees';
-import { serverMessages } from '@/i18n/server';
-import { fill } from '@/i18n/format';
-import { ReeTopbar } from '@/components/rees/ree-topbar';
-import { Icon } from '@/components/ui/icons';
-import { KnowledgePreviewPage } from '@/components/knowledge/knowledge-preview-page';
-import { SOURCE_ICONS } from '@/components/knowledge/kind-icons';
-import '@/components/knowledge/knowledge.css';
+import '@/components/knowledge/ree-knowledge.css';
 
 type Props = { params: Promise<{ id: string; kid: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -43,26 +44,25 @@ export default async function KnowledgeSourcePage({ params, searchParams }: Prop
   }
   const listHref = `/rees/${ree.id}/knowledge${filters.size ? `?${filters}` : ''}`;
   const sourceHref = (other: string) => `/rees/${ree.id}/knowledge/${other}${filters.size ? `?${filters}` : ''}`;
-  /* 工作台 › 我的 Ree › Ree › 知识管理 › the source (prototype app.js). */
-  const crumbs = [{ label: t.reeSetup.tabs.knowledge, href: listHref }, { label: header?.title || k.page.title }];
 
   if (!header) {
     return (
-      <>
-        <ReeTopbar ree={ree} active="knowledge" crumbs={crumbs} />
-        <main className="knowledge-ui">
-          <div className="page">
-            <div className="card empty">
-              <Icon name="file" />
-              <h2>{k.page.missingTitle}</h2>
-              <p>{k.page.missingBody}</p>
-              <Link href={listHref} className="btn secondary">
+      <main className={`${UI_ROOT} ui-page`}>
+        <div className="ui-page-in">
+          <ReeHeader ree={ree} active="knowledge" />
+          <h1 className="ui-sr">{k.page.title}</h1>
+          <StateCard
+            icon="file"
+            title={k.page.missingTitle}
+            body={k.page.missingBody}
+            actions={
+              <Link href={listHref} className={buttonClass('primary')}>
                 {k.page.back}
               </Link>
-            </div>
-          </div>
-        </main>
-      </>
+            }
+          />
+        </div>
+      </main>
     );
   }
 
@@ -73,59 +73,50 @@ export default async function KnowledgeSourcePage({ params, searchParams }: Prop
   const time = Number(typeof raw.t === 'string' ? raw.t : NaN);
   const child = Number(typeof raw.child === 'string' ? raw.child : 0);
 
+  const step = (href: string | null, label: string, icon: 'arrowLeft' | 'arrow') =>
+    href ? (
+      <Link href={href} className="rkn-ib" aria-label={label} title={label}>
+        <Icon name={icon} className="" />
+      </Link>
+    ) : (
+      <button type="button" className="rkn-ib" aria-label={label} title={label} disabled>
+        <Icon name={icon} className="" />
+      </button>
+    );
+
   return (
-    <>
-      <ReeTopbar
-        ree={ree}
-        active="knowledge"
-        crumbs={crumbs}
-        actions={
-          <div className="flex items-center gap-1">
-            <span className="hidden font-mono text-[11px] text-muted sm:inline">{index < 0 ? '—' : index + 1} / {ids.length}</span>
-            {previous ? (
-              <Link href={previous} className="icon-btn" aria-label={k.page.previous}>
-                <Icon name="chevronLeft" />
-              </Link>
-            ) : (
-              <span className="icon-btn opacity-40" aria-hidden="true">
-                <Icon name="chevronLeft" />
-              </span>
-            )}
-            {next ? (
-              <Link href={next} className="icon-btn" aria-label={k.page.next}>
-                <Icon name="chevronRight" />
-              </Link>
-            ) : (
-              <span className="icon-btn opacity-40" aria-hidden="true">
-                <Icon name="chevronRight" />
-              </span>
-            )}
-          </div>
-        }
-      />
-      <main className="knowledge-ui">
-        <div className="kp-page">
-          <div className="kp-page-head">
-            <span className="file-icon">
-              <Icon name={SOURCE_ICONS[header.kind]} />
+    <main className={`${UI_ROOT} ui-page`}>
+      <div className="ui-page-in">
+        <ReeHeader ree={ree} active="knowledge" />
+        <div className="rkn-pv">
+          <nav className="rkn-pv-h" aria-label={k.page.title}>
+            <Link href={listHref} className="rkn-back">
+              <Icon name="arrowLeft" className="" />
+              {k.pv.back}
+            </Link>
+            <span className="rkn-grow" />
+            <span className="rkn-fine">
+              {index < 0 ? '—' : index + 1} / {ids.length}
             </span>
-            <div>
-              <h1 title={header.title}>{header.title}</h1>
-              <p>{fill(k.page.subtitle, { ree: ree.name })}</p>
-            </div>
-          </div>
-          <div className="card kp-page-card">
-            <KnowledgePreviewPage
-              reeId={ree.id}
-              knowledgeId={kid}
-              initialTime={Number.isFinite(time) && time >= 0 ? time : null}
-              initialChild={Number.isInteger(child) && child >= 0 ? child : 0}
-              previousHref={previous}
-              nextHref={next}
-            />
-          </div>
+            {step(previous, k.pv.previous, 'arrowLeft')}
+            {step(next, k.pv.next, 'arrow')}
+          </nav>
+          <h1 className="rkn-h1">
+            <span>
+              <Icon name={SOURCE_ICONS[header.kind]} className="" />
+            </span>
+            {header.title}
+          </h1>
+          <KnowledgePreviewPage
+            reeId={ree.id}
+            knowledgeId={kid}
+            initialTime={Number.isFinite(time) && time >= 0 ? time : null}
+            initialChild={Number.isInteger(child) && child >= 0 ? child : 0}
+            previousHref={previous}
+            nextHref={next}
+          />
         </div>
-      </main>
-    </>
+      </div>
+    </main>
   );
 }

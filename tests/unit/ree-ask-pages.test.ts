@@ -437,10 +437,12 @@ describe('试问', () => {
     const { ReeTry } = await import('@/components/rees/ree-try');
     const tried: PostView = { ...post, visibility: 'private', author: { kind: 'user', name: '王税务', avatar: null, mine: true }, answers: [{ ...post.answers[0]!, cost: 20 }] };
     const html = wrap(createElement(ReeTry, { ree: { id: ree.id, name: ree.name, avatarBlob: null, color: 'default', sampleQuestions: ree.sampleQuestions }, readiness: { ready: 3, processing: 0 }, initial: [tried] }));
-    expect(html).toContain('试问 个税顾问');
-    expect(html).toContain('class="post-card ree-try-item"');
-    expect(html).toContain('class="post-answer"');
-    expect(html).toContain('<span class="answer-cost">20 credits</span>');
+    expect(html).toContain('试问「个税顾问」');
+    expect(html).toContain('class="rtry-i"');
+    /* The shared answer parts (components/content), with what it cost under the Ree's name. */
+    expect(html).toContain('class="ans"');
+    expect(html).toContain('class="ans-body');
+    expect(html).toContain('<small>20 credits</small>');
     expect(html).toContain(`href="/zh/p/${post.id}"`);
     expect(html).not.toContain('rounded-br-md');
     expect(html).not.toContain('message-head');

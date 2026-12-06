@@ -23,12 +23,18 @@ describe('Pending', () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.pending-dots i \{\s*animation: none;/);
   });
 
-  it('replaces the still spinners on the cards, the AI answer and 试问', () => {
-    for (const file of ['components/posts/post-card.tsx', 'components/posts/ai-answer.tsx', 'components/rees/ree-try.tsx']) {
+  it('replaces the still spinners on the cards and the AI answer', () => {
+    for (const file of ['components/posts/post-card.tsx', 'components/posts/ai-answer.tsx']) {
       const source = readFileSync(file, 'utf8');
       expect(source).toContain('<Pending label=');
       expect(source).not.toMatch(/is-gathering">\s*<i className="spinner" \/>/);
     }
+  });
+
+  it('shows 试问 waiting with the shared answer part (its dots)', () => {
+    const source = readFileSync('components/rees/ree-try.tsx', 'utf8');
+    expect(source).toContain('<WaitingAnswer ');
+    expect(source).not.toContain('className="spinner"');
   });
 
   it('has the same line on the new post page and its answers: three dots, then the words as a status', () => {

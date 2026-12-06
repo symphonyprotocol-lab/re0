@@ -1,0 +1,17 @@
+/* DataTable (data-table.tsx): the mock-up's `.adm-tbl` / `.adm-r`, at full size, and on a phone two columns of labelled cells. */
+.ui-table { overflow: hidden; border-radius: 16px; background: var(--color-re-card); box-shadow: var(--shadow-re-sm); }
+.ui-table-row { display: grid; grid-template-columns: var(--ui-table-cols); gap: 8px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--color-re-line); font-size: 12.5px; font-weight: 700; }
+.ui-table-row > span { min-width: 0; overflow-wrap: anywhere; }
+.ui-table-row.is-head { border-top: 0; background: var(--color-re-bg); color: var(--color-re-muted); font-size: 11.5px; font-weight: 800; }
+.ui-table-row.is-selected { background: var(--color-re-coral-50); }
+.ui-table-row.is-head button { display: inline-flex; align-items: center; gap: 4px; color: inherit; font: inherit; cursor: pointer; }
+.ui-table-row.is-head button svg { width: 12px; height: 12px; }
+.ui-table-row input[type='checkbox'] { width: 18px; height: 18px; margin: 0; accent-color: var(--color-re-coral-600); }
+
+@media (max-width: 880px) {
+  .ui-table-row.is-head { display: none; }
+  .ui-table-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 10px 12px; }
+  .ui-table-row > span[data-l]::before { content: attr(data-l); display: block; color: var(--color-re-muted); font-size: 11px; font-weight: 800; }
+  .ui-table-row > .is-wide { grid-column: 1 / -1; }
+  .ui-table-row > .is-wide::before { display: none !important; }
+}

@@ -2,22 +2,26 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { answerRee, AnswerHead, WaitingAnswer } from '@/components/content/answer';
+import { AnswerSources, AnswerText } from '@/components/content/answer-text';
+import { PostMeta } from '@/components/content/post-parts';
+import { SourcePanel } from '@/components/content/source-panel';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
+import { Icon, type IconName } from '@/components/ui/icons';
+import { Dialog } from '@/components/ui/kit/dialog';
+import { Button, buttonClass, Note, type ReeMark } from '@/components/ui/kit/parts';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import type { CitationSnapshot } from '@/lib/domain/answer';
-import { POST_QUESTION_MAX, type PostView } from '@/lib/domain/post';
+import { POST_QUESTION_MAX, type PostAnswerView, type PostView } from '@/lib/domain/post';
 import { isSendKey } from '@/lib/client/ime';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber, formatRelative } from '@/i18n/format';
-import { AnswerText, CitationChips, CitationDrawer } from '@/components/posts/answer-parts';
-import { Icon } from '@/components/ui/icons';
-import { ReeAvatar } from '@/components/ui/ree-avatar';
-import { useToast } from '@/components/ui/toast';
-import '@/components/posts/posts.css';
-import { Pending } from '@/components/posts/pending';
+import { fill, formatNumber } from '@/i18n/format';
+import './ree-try.css';
 
 /** How often the list is read again while a question is being answered. */
 const POLL_MS = 2_500;
+/** The list the page shows (lib/services/ree-try.ts `REE_TRY_LIST`). */
+const SHOWN = 30;
 
 interface TryRee {
   id: string;
@@ -27,37 +31,46 @@ interface TryRee {
   sampleQuestions: string[];
 }
 
+type Problem = { kind: 'credits'; needed: number; balance: number } | { kind: 'rate'; seconds: number } | { kind: 'failed' };
+
 /**
- * 试问 (`/rees/[id]/chat`, 稿 2 section 8): the owner asks their own Ree and
- * reads its answers as the post page shows answers -- no chat bubbles. Each
- * question is a private post of source `test` (A2's `/api/rees/[id]/try`):
- * only the owner sees it, it counts nowhere, and it costs the base fee when
- * the Ree answers. The list is read again while an answer is being written;
- * a question opens as its private post, where the owner may follow up.
- * 清空 deletes the finished ones.
+ * 试问 (`/rees/[id]/chat`, the mock-up's `tryPage`): the owner asks their own
+ * Ree and reads its answers as a post shows them. Each question is a private
+ * post of source `test` (`/api/rees/[id]/try`): only the owner sees it, it
+ * counts nowhere public, and it costs the base fee when the Ree answers. The
+ * list is read again while an answer is being written; a question opens as
+ * its private post, where the owner may follow up. 清空 deletes the finished
+ * ones after a confirmation. The answer is drawn with the shared answer parts
+ * (components/content), and a source number opens the shared source panel.
  */
 export function ReeTry({ ree, readiness, initial }: { ree: TryRee; readiness: { ready: number; processing: number }; initial: PostView[] }) {
   const { t, locale } = useI18n();
-  const a = t.posts.tryout;
+  const y = t.chat.tryPage;
   const router = useRouter();
-  const toast = useToast();
   const [items, setItems] = useState(initial);
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [lacking, setLacking] = useState(false);
-  const [confirmClear, setConfirmClear] = useState(false);
-  const [citation, setCitation] = useState<CitationSnapshot | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [clearing, setClearing] = useState<'ask' | 'busy' | null>(null);
+  const [cleared, setCleared] = useState<number | null>(null);
+  const [clearFailed, setClearFailed] = useState(false);
+  const [source, setSource] = useState<{ citation: CitationSnapshot; ree: ReeMark } | null>(null);
   const [token, setToken] = useState(() => crypto.randomUUID());
   const [now, setNow] = useState(() => Date.now());
   const ready = readiness.ready > 0;
   const answering = items.some((item) => item.answerState !== 'done');
+  const length = question.trim().length;
+  const tooLong = length > POST_QUESTION_MAX;
+  const n = (value: number) => formatNumber(value, locale);
+  const knowledgeHref = `/rees/${ree.id}/knowledge`;
 
   const reload = useCallback(async () => {
     const response = await fetch(`/api/rees/${ree.id}/try`, { headers: { accept: 'application/json' } }).catch(() => null);
-    if (!response?.ok) return;
-    setItems(((await response.json()) as { items: PostView[] }).items);
+    if (!response?.ok) return null;
+    const next = ((await response.json()) as { items: PostView[] }).items;
+    setItems(next);
     setNow(Date.now());
+    return next;
   }, [ree.id]);
 
   useEffect(() => {
@@ -75,164 +88,282 @@ export function ReeTry({ ree, readiness, initial }: { ree: TryRee; readiness: { 
 
   async function send() {
     const text = question.trim();
-    if (busy || !text || !ready) return;
+    if (busy || !text || !ready || tooLong) return;
     setBusy(true);
-    setError(null);
-    setLacking(false);
+    setProblem(null);
+    setCleared(null);
     try {
       const response = await fetch(`/api/rees/${ree.id}/try`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question: text, clientToken: token }) });
-      const body = (await response.json().catch(() => ({}))) as { id?: string; error?: string; balance?: number; needed?: number };
+      const body = (await response.json().catch(() => ({}))) as { id?: string; error?: string; balance?: number; needed?: number; retryAfter?: number };
       if (response.ok && body.id) {
         setQuestion('');
         setToken(crypto.randomUUID());
         await reload();
       } else if (body.error === 'insufficient_credits') {
-        setLacking(true);
-        setError(fill(a.insufficient, { needed: formatNumber(body.needed ?? 0, locale), balance: formatNumber(body.balance ?? 0, locale) }));
-      } else if (body.error === 'too_long') {
-        setError(fill(t.posts.composer.tooLong, { question: POST_QUESTION_MAX, detail: POST_QUESTION_MAX }));
+        setProblem({ kind: 'credits', needed: body.needed ?? QUERY_BASE_FEE, balance: body.balance ?? 0 });
+      } else if (response.status === 429) {
+        setProblem({ kind: 'rate', seconds: Number(body.retryAfter ?? response.headers.get('retry-after') ?? 60) || 60 });
       } else {
-        setError(body.error === 'empty' ? t.posts.composer.empty : t.posts.composer.failed);
+        setProblem({ kind: 'failed' });
       }
     } catch {
-      setError(t.posts.composer.failed);
+      setProblem({ kind: 'failed' });
     } finally {
       setBusy(false);
     }
   }
 
   async function clear() {
-    setConfirmClear(false);
+    setClearing('busy');
+    setClearFailed(false);
     const response = await fetch(`/api/rees/${ree.id}/try`, { method: 'DELETE' }).catch(() => null);
-    if (!response?.ok) return toast(t.common.errors.generic);
-    toast(a.cleared);
-    await reload();
+    setClearing(null);
+    if (!response?.ok) return setClearFailed(true);
+    setProblem(null);
+    const left = await reload();
+    setCleared(left?.length ?? 0);
   }
 
+  const note = !ready ? (
+    readiness.processing ? (
+      <Note tone="info" icon="loader" role="status">
+        <span className="rtry-grow">{fill(y.processing, { n: n(readiness.processing) })}</span>
+        <Link href={knowledgeHref} className={buttonClass('white', { small: true })}>
+          {y.toKnowledge}
+        </Link>
+      </Note>
+    ) : (
+      <Note tone="info" icon="book">
+        <span className="rtry-grow">{y.notReady}</span>
+        <Link href={knowledgeHref} className={buttonClass('white', { small: true })}>
+          {y.toKnowledge}
+        </Link>
+      </Note>
+    )
+  ) : tooLong ? (
+    <Note tone="err" role="alert">
+      {fill(y.tooLong, { max: POST_QUESTION_MAX })}
+    </Note>
+  ) : problem?.kind === 'credits' ? (
+    <Note tone="warn" icon="wallet" role="alert">
+      <span className="rtry-grow">{fill(y.insufficient, { needed: n(problem.needed), balance: n(problem.balance) })}</span>
+      <Link href="/settings?tab=balance" className={buttonClass('white', { small: true })}>
+        <Icon name="coins" className="" />
+        {y.topUp}
+      </Link>
+    </Note>
+  ) : problem?.kind === 'rate' ? (
+    <Note tone="warn" icon="clock" role="alert">
+      {fill(y.rate, { n: n(problem.seconds) })}
+    </Note>
+  ) : problem?.kind === 'failed' ? (
+    <Note tone="err" role="alert">
+      {y.sendFailed}
+    </Note>
+  ) : null;
+
   return (
-    <section className="mx-auto w-full max-w-[760px] px-4 pt-6 pb-16 sm:px-6" aria-label={fill(a.heading, { name: ree.name })}>
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <ReeAvatar avatar={ree.avatarBlob} color={ree.color} size="md" />
-          <div className="min-w-0">
-            <h1 className="text-[18px] font-bold">{fill(a.heading, { name: ree.name })}</h1>
-            <p className="mt-0.5 text-[12px] text-muted">{fill(a.body, { fee: QUERY_BASE_FEE })}</p>
+    <div className="rtry">
+      <div className="rtry-main">
+        <header className="rtry-h">
+          <div>
+            <h1>{fill(y.heading, { name: ree.name })}</h1>
+            <p>{y.lede}</p>
+          </div>
+          {items.length > 0 && (
+            <button type="button" className="rtry-text-btn" onClick={() => setClearing('ask')}>
+              <Icon name="trash" className="" />
+              {y.clear}
+            </button>
+          )}
+        </header>
+
+        {cleared !== null && (
+          <Note tone="ok" role="status">
+            {cleared ? fill(y.clearedSome, { n: n(cleared) }) : y.cleared}
+          </Note>
+        )}
+        {clearFailed && (
+          <Note tone="err" role="alert">
+            {y.clearDialog.failed}
+          </Note>
+        )}
+
+        <div className="rtry-c">
+          {note}
+          <div className={`rtry-box${ready ? '' : ' is-off'}`}>
+            <div className="rtry-row">
+              <Icon name="chat" className="" />
+              <textarea
+                id="rtry-q"
+                rows={1}
+                aria-label={fill(y.label, { name: ree.name })}
+                aria-describedby="rtry-cost rtry-count"
+                placeholder={y.placeholder}
+                value={question}
+                maxLength={POST_QUESTION_MAX + 50}
+                disabled={!ready || busy}
+                onChange={(event) => {
+                  setQuestion(event.target.value);
+                  if (problem?.kind !== 'rate') setProblem(null);
+                }}
+                onKeyDown={(event) => {
+                  if (isSendKey(event)) {
+                    event.preventDefault();
+                    void send();
+                  }
+                }}
+              />
+              <Button look="primary" className="rtry-go" icon="send" busy={busy} disabled={!ready || !length || tooLong} onClick={() => void send()}>
+                {busy ? y.sending : y.send}
+              </Button>
+            </div>
+            <div className="rtry-bar">
+              <span id="rtry-cost">{fill(y.cost, { fee: QUERY_BASE_FEE })}</span>
+              <span id="rtry-count" className={`rtry-count${tooLong ? ' is-over' : ''}${length <= POST_QUESTION_MAX - 50 ? ' is-low' : ''}`}>
+                {n(length)} / {n(POST_QUESTION_MAX)}
+              </span>
+            </div>
           </div>
         </div>
-        {items.length > 0 && (
-          confirmClear ? (
-            <span className="flex items-center gap-2 text-[12px]">
-              {a.clearConfirm}
-              <button type="button" className="text-red hover:underline" onClick={() => void clear()}>{a.clear}</button>
-              <button type="button" className="hover:text-blue" onClick={() => setConfirmClear(false)}>{t.common.actions.cancel}</button>
-            </span>
-          ) : (
-            <button type="button" className="icon-btn" onClick={() => setConfirmClear(true)}>
-              <Icon name="trash" className="" />
-              {a.clear}
-            </button>
-          )
-        )}
-      </header>
 
-      <div className="post-composer mt-5">
-        <span className="grid size-10 place-items-center rounded-full bg-soft text-blue">
-          <Icon name="chat" className="size-4" />
-        </span>
-        <div className="post-form">
-          <textarea
-            aria-label={fill(a.heading, { name: ree.name })}
-            placeholder={fill(a.placeholder, { name: ree.name })}
-            value={question}
-            maxLength={POST_QUESTION_MAX + 50}
-            disabled={!ready}
-            onChange={(event) => setQuestion(event.target.value)}
-            onKeyDown={(event) => {
-              if (isSendKey(event)) void send();
-            }}
-          />
-          {ready && ree.sampleQuestions.length > 0 && !question && (
-            <div className="ree-pick">
-              <span className="post-hint">{a.examples}</span>
-              {ree.sampleQuestions.slice(0, 3).map((sample) => (
-                <button key={sample} type="button" className="fu-chip ask-chip" onClick={() => setQuestion(sample)}>
-                  {sample}
-                </button>
+        {ready && ree.sampleQuestions.length > 0 && !question && (
+          <div className="rtry-ex">
+            <span>{y.examples}</span>
+            {ree.sampleQuestions.slice(0, 3).map((sample) => (
+              <button key={sample} type="button" className="rtry-chip" onClick={() => setQuestion(sample)}>
+                {sample}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {items.length === 0 ? (
+          <p className="rtry-none">{y.empty}</p>
+        ) : (
+          <>
+            <div className="rtry-list">
+              {items.map((item) => (
+                <TryItem key={item.id} item={item} now={now} onSource={(citation, answer) => setSource({ citation, ree: answerRee(answer) })} knowledgeHref={knowledgeHref} />
               ))}
             </div>
-          )}
-          {!ready && <p className="post-hint">{readiness.processing ? fill(a.processing, { n: readiness.processing }) : a.notReady}</p>}
-          {error && (
-            <p className="post-error" role="alert">
-              {error}
-            </p>
-          )}
-          {lacking && (
-            <p className="post-hint">
-              <Link href="/settings?tab=balance" className="text-blue hover:underline">
-                {a.topUp} →
-              </Link>
-            </p>
-          )}
-          <div className="post-composer-foot">
-            <small className="post-cost">{fill(t.posts.composer.privateCost, { total: formatNumber(QUERY_BASE_FEE, locale) })}</small>
-            <button type="button" className="btn btn-sm ml-auto" disabled={busy || !ready || !question.trim()} onClick={() => void send()}>
-              {busy ? <i className="spinner" /> : <Icon name="lock" className="size-3.5" />}
-              {busy ? a.sending : a.send}
-            </button>
-          </div>
-        </div>
+            {items.length > 1 && <p className="rtry-fine">{fill(y.footer, { n: SHOWN })}</p>}
+          </>
+        )}
       </div>
 
-      {items.length === 0 ? (
-        <p className="mt-8 text-center text-[12px] text-muted">{a.empty}</p>
-      ) : (
-        <div className="post-feed mt-4" aria-label={a.title}>
-          {items.map((item) => {
-            const answers = item.answers.filter((entry) => entry.state === 'answered');
-            return (
-              <article key={item.id} className="post-card ree-try-item" aria-label={item.question}>
-                <ReeAvatar avatar={ree.avatarBlob} color={ree.color} size="sm" className="size-10!" />
-                <div className="min-w-0">
-                  <div className="post-head">
-                    <strong>{t.posts.card.you}</strong>
-                    <span>· {formatRelative(item.createdAt, now, locale, t.discover.public.qa.justNow)}</span>
-                  </div>
-                  <p className="post-question">
-                    <Link href={`/p/${item.id}`}>{item.question}</Link>
-                  </p>
-                  {answers.map((entry) => (
-                    <div key={entry.id} className="post-answer">
-                      <div className="post-answer-head">
-                        <ReeAvatar avatar={entry.reeAvatar} color={entry.reeColor} size="sm" />
-                        <strong>{entry.reeName}</strong>
-                        {entry.cost !== null && entry.cost > 0 && <span className="answer-cost">{fill(t.posts.page.answerCost, { n: formatNumber(entry.cost, locale) })}</span>}
-                      </div>
-                      <div className="answer-text studio-conversation" style={{ background: 'transparent' }}>
-                        <AnswerText text={entry.text} citations={entry.citations} onCitation={setCitation} />
-                        <CitationChips citations={entry.citations} onCitation={setCitation} />
-                      </div>
-                    </div>
-                  ))}
-                  {item.answerState !== 'done' ? (
-                    <div className="post-state is-gathering">
-                      <Pending label={a.answering} />
-                    </div>
-                  ) : answers.length === 0 ? (
-                    <div className="post-state is-unmatched">{a.noAnswer}</div>
-                  ) : null}
-                  <div className="post-actions">
-                    <Link href={`/p/${item.id}`} className="post-open">
-                      {a.open}
-                    </Link>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+      <aside className="rtry-side">
+        <section className="rtry-card">
+          <h3>
+            <Icon name="lock" className="" />
+            {y.rules.title}
+          </h3>
+          <ul className="rtry-rules">
+            <Rule icon="eye">{y.rules.private}</Rule>
+            <Rule icon="coins">{fill(y.rules.fee, { fee: QUERY_BASE_FEE })}</Rule>
+            <Rule icon="chat">{y.rules.post}</Rule>
+          </ul>
+        </section>
+        <section className="rtry-card">
+          <h3>
+            <Icon name="search" className="" />
+            {y.differ.title}
+          </h3>
+          <div>
+            <b>
+              <Icon name="eye" className="" />
+              {y.differ.visitor}
+            </b>
+            <p className="rtry-fine">{y.differ.visitorBody}</p>
+          </div>
+        </section>
+      </aside>
+
+      <Dialog
+        open={clearing !== null}
+        onClose={() => clearing !== 'busy' && setClearing(null)}
+        title={y.clearDialog.title}
+        subtitle={y.clearDialog.body}
+        icon="trash"
+        danger
+        small
+        footer={
+          <>
+            <span className="rtry-grow" />
+            <Button look="secondary" disabled={clearing === 'busy'} onClick={() => setClearing(null)}>
+              {t.common.actions.cancel}
+            </Button>
+            <Button look="danger" className="rtry-danger" icon="trash" busy={clearing === 'busy'} onClick={() => void clear()}>
+              {y.clear}
+            </Button>
+          </>
+        }
+      >
+        <ul className="rtry-rules">
+          <Rule icon="trash">{y.clearDialog.followups}</Rule>
+          <Rule icon="clock">{y.clearDialog.keep}</Rule>
+          <Rule icon="coins">{y.clearDialog.ledger}</Rule>
+        </ul>
+      </Dialog>
+      <SourcePanel citation={source?.citation ?? null} ree={source?.ree ?? null} canOpen onClose={() => setSource(null)} />
+    </div>
+  );
+}
+
+function Rule({ icon, children }: { icon: IconName; children: string }) {
+  return (
+    <li>
+      <Icon name={icon} className="" />
+      <span>{children}</span>
+    </li>
+  );
+}
+
+/**
+ * One 试问: who asked and when, the question (opening its post), then the
+ * Ree's answer -- or that it is still being written, found nothing (no
+ * charge), or failed (no charge).
+ */
+function TryItem({ item, now, knowledgeHref, onSource }: { item: PostView; now: number; knowledgeHref: string; onSource: (citation: CitationSnapshot, answer: PostAnswerView) => void }) {
+  const { t, locale } = useI18n();
+  const y = t.chat.tryPage;
+  const answered = item.answers.filter((entry) => entry.state === 'answered');
+  const waiting = item.answerState !== 'done';
+  const failed = !waiting && !answered.length && item.answers.some((entry) => entry.state === 'failed');
+  const none = !waiting && !answered.length && !failed;
+  const first = item.answers[0];
+  return (
+    <article className="rtry-i" aria-label={item.question}>
+      <PostMeta post={item} now={now} avatar={30} />
+      <h2>
+        <Link href={`/p/${item.id}`}>{item.question}</Link>
+      </h2>
+      {answered.map((answer) => (
+        <div key={answer.id} className="ans">
+          <AnswerHead ree={answerRee(answer)} note={answer.cost ? fill(t.posts.page.answerCost, { n: formatNumber(answer.cost, locale) }) : undefined} />
+          <AnswerText text={answer.text} citations={answer.citations} onSource={(citation) => onSource(citation, answer)} />
+          <AnswerSources citations={answer.citations} onSource={(citation) => onSource(citation, answer)} />
         </div>
+      ))}
+      {waiting && first && <WaitingAnswer ree={answerRee(first)} label={y.answering} />}
+      {none && (
+        <Note tone="warn" icon="search">
+          {y.noAnswer}
+        </Note>
       )}
-      <CitationDrawer citation={citation} ree={ree} canOpen onClose={() => setCitation(null)} />
-    </section>
+      {failed && <Note tone="err">{y.failed}</Note>}
+      <div className="rtry-f">
+        <Link href={`/p/${item.id}`} className="rtry-text-btn">
+          <Icon name="chat" className="" />
+          {y.open}
+        </Link>
+        {none && (
+          <Link href={knowledgeHref} className={buttonClass('secondary', { small: true })}>
+            <Icon name="plus" className="" />
+            {y.addKnowledge}
+          </Link>
+        )}
+      </div>
+    </article>
   );
 }
