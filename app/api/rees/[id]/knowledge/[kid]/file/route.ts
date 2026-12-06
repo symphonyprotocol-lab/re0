@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server';
+import { withFrameHeaders } from '@/lib/http/file-frame';
 import { fail } from '@/lib/http/respond';
 import { apiUser } from '@/lib/http/session';
 import { storageFailure, storedBody } from '@/lib/http/storage';
@@ -10,9 +11,15 @@ import { ownedRee } from '@/lib/services/rees';
 /**
  * The uploaded file of a document or audio source, owner only, out of the
  * private store. Byte ranges pass through, so the preview's player can seek
- * to a transcript's timestamp without downloading 100 MB first.
+ * to a transcript's timestamp without downloading 100 MB first. A PDF may be
+ * framed by this site's source preview; every other answer may not be framed.
  */
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string; kid: string }> }) {
+  const inline = request.nextUrl.searchParams.get('download') !== '1';
+  return withFrameHeaders(await sourceFile(request, context), { inline });
+}
+
+async function sourceFile(request: NextRequest, context: { params: Promise<{ id: string; kid: string }> }): Promise<Response> {
   const user = await apiUser(request);
   if (user instanceof Response) return user;
   const { id, kid } = await context.params;
