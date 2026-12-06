@@ -15,7 +15,8 @@ import { ownedRee } from '@/lib/services/rees';
  * framed by this site's source preview; every other answer may not be framed.
  */
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string; kid: string }> }) {
-  return withFrameHeaders(await sourceFile(request, context));
+  const inline = request.nextUrl.searchParams.get('download') !== '1';
+  return withFrameHeaders(await sourceFile(request, context), { inline });
 }
 
 async function sourceFile(request: NextRequest, context: { params: Promise<{ id: string; kid: string }> }): Promise<Response> {
