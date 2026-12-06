@@ -1,1 +1,5 @@
-export { PageLoading as default } from '@/components/my-rees/page-loading';
+import { WorkspaceLoading } from '@/components/workspace/states';
+
+export default function Loading() {
+  return <WorkspaceLoading list="answers" />;
+}
