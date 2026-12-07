@@ -314,6 +314,8 @@ export const KNOWLEDGE_URL_MAX = 2_048;
 export const KNOWLEDGE_FOLDER_NAME_MAX = 40;
 /** A website crawl stops at this many pages (2.1). */
 export const SITE_MAX_PAGES = 500;
+/** A website's crawl writes its progress (「正在抓取：32 / 46 个页面」) at most this often. */
+export const CRAWL_PROGRESS_MS = 3_000;
 /** One fetched page, before conversion. */
 export const PAGE_MAX_BYTES = 5 * 1024 * 1024;
 /** A repository: files read per snapshot, the size of one file, and of all of them. */

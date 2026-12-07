@@ -269,7 +269,7 @@ export function KnowledgeManager({ reeId, initialFolders }: { reeId: string; ini
 
   const scale = (item: Item) => {
     if (item.status === 'failed') return '—';
-    const size = item.kind === 'site' ? fill(L.pages, { n: n(item.children) }) : item.kind === 'github' ? fill(L.files, { n: n(item.children) }) : item.kind === 'audio' && item.duration ? clock(item.duration) : item.pages ? fill(L.pages, { n: n(item.pages) }) : fill(L.chars, { n: n(item.chars) });
+    const size = item.progress ? fill(L.crawl, { done: n(item.progress.done), found: n(item.progress.found) }) : item.kind === 'site' ? fill(L.pages, { n: n(item.children) }) : item.kind === 'github' ? fill(L.files, { n: n(item.children) }) : item.kind === 'audio' && item.duration ? clock(item.duration) : item.pages ? fill(L.pages, { n: n(item.pages) }) : fill(L.chars, { n: n(item.chars) });
     /* A website still fetching has pages but no passages yet. */
     return item.chunks > 0 || item.kind !== 'site' ? `${size} · ${fill(L.chunks, { n: n(item.chunks) })}` : size;
   };

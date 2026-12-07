@@ -253,6 +253,8 @@
 @media (max-width: 680px) {
   .rkn-tabs2 { flex-wrap: wrap; }
   .rkn-cats { flex-basis: 100%; }
+  .rkn-h1 { font-size: 19px; }
+  .rkn-main { padding: 12px; border-radius: 22px; }
   .rkn-row { gap: 4px 10px; padding: 10px; }
 }
 @media (pointer: coarse) {
