@@ -2,7 +2,7 @@ import type { NoticeKind } from '@/db/schema';
 import { NOTICE_PAGE_SIZE, NOTICE_PAGE_SIZES } from '@/lib/constants';
 
 /** The notifications page's filter (v45). `all` has no list of its own: it also holds any kind added later. */
-export const NOTICE_GROUPS = ['all', 'posts', 'money', 'account'] as const;
+export const NOTICE_GROUPS = ['all', 'posts', 'bounty', 'money', 'account'] as const;
 export type NoticeGroup = (typeof NOTICE_GROUPS)[number];
 
 /** Every kind is in exactly one group; a new kind does not compile until it is given one. */
@@ -14,6 +14,13 @@ const GROUP_OF: Record<NoticeKind, Exclude<NoticeGroup, 'all'>> = {
   followup_answered: 'posts',
   post_ai_answer: 'posts',
   chats_removal: 'posts',
+  bounty_run_passed: 'bounty',
+  bounty_run_failed: 'bounty',
+  bounty_run_error: 'bounty',
+  bounty_awarded: 'bounty',
+  bounty_rejected: 'bounty',
+  bounty_appeal_decided: 'bounty',
+  bounty_cooldown_over: 'bounty',
   credits_adjust: 'money',
   payout: 'money',
   visitor_ask_paused: 'money',

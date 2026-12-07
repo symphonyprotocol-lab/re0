@@ -71,7 +71,8 @@ describe('the notices’ groups', () => {
     expect(noticesHref('all', 1, 20)).toBe('/notifications');
     expect(noticesHref('posts', 2, 50)).toBe('/notifications?type=posts&page=2&size=50');
     expect([20, 50, '50', '20', 10, 100, '', null, 'x'].map(noticePageSize)).toEqual([20, 50, 50, 20, 20, 20, 20, 20, 20]);
-    for (const other of [undefined, null, '', 'bounty', ['posts'], 'toString']) expect(noticeGroup(other)).toBe('all');
+    for (const other of [undefined, null, '', 'mcp', ['posts'], 'toString']) expect(noticeGroup(other)).toBe('all');
+    expect(noticesHref('bounty')).toBe('/notifications?type=bounty');
   });
 });
 

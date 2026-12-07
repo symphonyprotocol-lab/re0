@@ -61,7 +61,7 @@ import {
   type PaddleTransaction,
 } from '@/lib/infra/paddle';
 import { checkoutPrice, currentUnitCredits } from '@/lib/services/pricing';
-import { addGrant, expirePlanGrants, grantsOf, moveGrants, placeHold, releaseHold, restoreVoidedEarned, settleHold } from '@/lib/services/credits';
+import { addGrant, expirePlanGrants, grantsOf, moveGrants, placeHold, releaseHold, restoreVoidedEarned, settleHold, takeRemaining } from '@/lib/services/credits';
 import { earnedBalance, earnedSettings, type EarnedBalance } from '@/lib/services/earned';
 
 export class WebhookRejected extends Error {
@@ -982,7 +982,7 @@ async function returnDeduction(tx: Tx, purchase: typeof schema.purchase.$inferSe
     left -= give;
   }
   if (allocations.length > 0) {
-    await moveGrants(tx, allocations, 1);
+    await moveGrants(tx, allocations, 1, now);
     await tx.insert(schema.creditEntry).values({
       userId: purchase.userId,
       delta: amount - left,
@@ -1010,9 +1010,12 @@ async function returnDeduction(tx: Tx, purchase: typeof schema.purchase.$inferSe
         withdrawableAt: like ? like.withdrawableAt : new Date(now.getTime() + EARNED_MATURITY_DAYS * 86_400_000),
         fundingPurchaseId: like?.fundingPurchaseId ?? null,
         inviteFunded: like?.inviteFunded ?? false,
+        bountyFunded: like?.bountyFunded ?? false,
       },
       now,
     );
+    /* Like a bounty reward that was taken back: taken back too, never withdrawable again (docs/design/bounties.md §5.4). */
+    if (like?.clawedBackEntryId) await takeRemaining(tx, grantId, like.clawedBackEntryId, 'returned after the reward was taken back', now);
     /* `addGrant` paid open debts from it already, the oldest first; what it has left is what may pay this one. */
     const [fresh] = await tx.select({ remaining: schema.creditGrant.remaining }).from(schema.creditGrant).where(eq(schema.creditGrant.id, grantId));
     if ((fresh?.remaining ?? 0) > 0) back.push({ grantId, source: 'earned', amount: fresh!.remaining });
@@ -1147,7 +1150,7 @@ async function reverseChargeback(tx: Tx, purchase: typeof schema.purchase.$infer
     left -= give;
   }
   const back = allocations.reduce((sum, entry) => sum + entry.amount, 0);
-  await moveGrants(tx, allocations, 1);
+  await moveGrants(tx, allocations, 1, now);
   await tx.insert(schema.creditEntry).values({
     userId: purchase.userId,
     delta: back,
@@ -1493,7 +1496,7 @@ export async function listEntries(
   // Count actual charges at settlement time. Reservations and returns can
   // cross midnight and must never inflate a day's spending.
   const charged = sql`case
-    when ${schema.creditEntry.reason} in ('knowledge_settle', 'query_base', 'verify_settle', 'synthesis_settle', 'post_settle', 'ai_answer_settle', 'video_script', 'video_export')
+    when ${schema.creditEntry.reason} in ('knowledge_settle', 'query_base', 'verify_settle', 'synthesis_settle', 'post_settle', 'ai_answer_settle', 'bounty_run_fee', 'video_script', 'video_export')
       then coalesce(substring(${schema.creditEntry.note} from 'charged ([0-9]+) of [0-9]+$')::bigint, 0)
     when ${schema.creditEntry.reason} in ('query_fee_paid', 'storage_charge') then greatest(-${schema.creditEntry.delta}, 0)
     else 0 end`;
