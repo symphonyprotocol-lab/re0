@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { addOutcomeOf } from '@/components/ree-create/create';
+import { claimHandOver, peekHandOver, type Held } from '@/components/ree-create/first-add';
 import { FixLink } from '@/components/knowledge/fix-link';
 import { GithubRepositoryPicker, type GithubStatus } from '@/components/knowledge/github-repository-picker';
 import { loaded, verifiedDomains, type Loaded } from '@/components/knowledge/loaded';
@@ -30,8 +31,8 @@ type Upload = {
   id: number;
   file: File;
   kind: 'document' | 'audio';
-  /** wait: an audio file waiting for the agreement; up: uploading; add: being registered; ok: added; rej: refused here; fail: refused by the server; unsure: no clear answer. */
-  state: 'wait' | 'queued' | 'up' | 'add' | 'ok' | 'rej' | 'fail' | 'unsure';
+  /** held: waiting for its Ree to be made; wait: an audio file waiting for the agreement; up: uploading; add: being registered; ok: added; rej: refused here; fail: refused by the server; unsure: no clear answer. */
+  state: 'held' | 'wait' | 'queued' | 'up' | 'add' | 'ok' | 'rej' | 'fail' | 'unsure';
   progress: number;
   error?: { text: string; code?: string };
   /** The uploaded file, kept so "add again" registers without uploading twice is never done: it uploads again. */
@@ -59,8 +60,12 @@ export function AddKnowledgePanel({
   bare = false,
   after,
   tip,
+  onNeedRee,
+  heldRef,
+  carry = false,
 }: {
-  reeId: string;
+  /** Null before the Ree exists (新建 Ree): nothing is sent; what is added waits here and `onNeedRee` is called. */
+  reeId: string | null;
   /** Opened inside a folder: new sources land there. */
   folder?: { id: string; name: string } | null;
   /** Something was added; `count` sources this time. */
@@ -77,6 +82,12 @@ export function AddKnowledgePanel({
   after?: ReactNode;
   /** A line right above the MCP tip (新建 Ree's rights line); give it `className="rkn-tip"` for the same look. */
   tip?: ReactNode;
+  /** Something was added while `reeId` is null: the page asks for a name (first-add.ts). */
+  onNeedRee?: () => void;
+  /** Kept up to date with what waits for the Ree, for the page to hand over once it is made. */
+  heldRef?: MutableRefObject<Held>;
+  /** Sends what was picked before this Ree was made (first-add.ts), once. */
+  carry?: boolean;
 }) {
   const { t, locale } = useI18n();
   const P = t.knowledge.panel;
@@ -112,6 +123,11 @@ export function AddKnowledgePanel({
   /* One file at a time, in the order they came. */
   const queue = useRef(Promise.resolve());
   const send = (item: Upload) => {
+    if (!reeId) {
+      patch(item.id, { state: 'held', error: undefined });
+      onNeedRee?.();
+      return;
+    }
     patch(item.id, { state: 'queued', error: undefined });
     queue.current = queue.current.then(async () => {
       if (!uploadsRef.current.some((other) => other.id === item.id)) return;
@@ -138,7 +154,7 @@ export function AddKnowledgePanel({
     });
   };
 
-  const take = async (files: File[]) => {
+  const take = async (files: File[], agreed = consent) => {
     for (const file of files) {
       const kind: 'document' | 'audio' = audioFormat(file.name) ? 'audio' : 'document';
       let problem: 'invalid_document' | 'invalid_audio' | 'm4a_too_long' | 'audio_too_long' | null = kind === 'audio' ? audioProblem(file.name, file.size) : validDocument(file.name, file.size) ? null : 'invalid_document';
@@ -149,7 +165,7 @@ export function AddKnowledgePanel({
         if (seconds !== null && audioFormat(file.name) === 'm4a' && seconds > M4A_MAX_SECONDS) problem = 'm4a_too_long';
         else if (seconds !== null && seconds > AUDIO_MAX_SECONDS) problem = 'audio_too_long';
       }
-      const item: Upload = { id: nextId.current++, file, kind, seconds, progress: 0, state: problem ? 'rej' : kind === 'audio' && !consent ? 'wait' : 'queued', error: problem ? { text: t.knowledge.errors[problem], code: problem } : undefined };
+      const item: Upload = { id: nextId.current++, file, kind, seconds, progress: 0, state: problem ? 'rej' : kind === 'audio' && !agreed ? 'wait' : 'queued', error: problem ? { text: t.knowledge.errors[problem], code: problem } : undefined };
       setUploads((list) => [...list, item]);
       uploadsRef.current = [...uploadsRef.current, item];
       if (item.state === 'queued') send(item);
@@ -181,6 +197,9 @@ export function AddKnowledgePanel({
   const [paneBusy, setPaneBusy] = useState(false);
   /* The last one sent may have been added: what it was, so only 「再添加一次」 sends it again. */
   const [paneUnsure, setPaneUnsure] = useState<{ body: Record<string, unknown>; label: string } | null>(null);
+  /* 添加 was pressed before there was a Ree: it is sent once there is one. */
+  const [paneHeld, setPaneHeld] = useState(false);
+  const [autoSubmit, setAutoSubmit] = useState(false);
 
   const [githubStatus, setGithubStatus] = useState<GithubStatus>('checking');
   const [githubAccessUrl, setGithubAccessUrl] = useState('');
@@ -220,6 +239,13 @@ export function AddKnowledgePanel({
   const choose = (next: Pane | null) => {
     setPane(next);
     setPaneError(null);
+    setPaneHeld(false);
+  };
+
+  /* No Ree yet: the page asks for a name; nothing is sent. */
+  const hold = () => {
+    setPaneHeld(true);
+    onNeedRee?.();
   };
 
   /* Sends one body; says whether to go on with the next. */
@@ -243,6 +269,7 @@ export function AddKnowledgePanel({
       const lines = links.split('\n').map((line) => line.trim()).filter(Boolean);
       if (!lines.length || lines.some((line) => !parseWebUrl(line))) return setPaneError({ text: t.knowledge.errors.invalid_url });
       if (lines.length > MAX_LINKS) return setPaneError({ text: P.linksTooMany });
+      if (!reeId) return hold();
       setPaneBusy(true);
       let added = 0;
       for (const line of lines) {
@@ -270,6 +297,7 @@ export function AddKnowledgePanel({
       body = { kind: 'text', title, content };
       label = title.trim();
     }
+    if (!reeId) return hold();
     setPaneBusy(true);
     const ok = await sendOne(body, label);
     setPaneBusy(false);
@@ -292,6 +320,42 @@ export function AddKnowledgePanel({
     setPaneBusy(false);
     if (ok) onAdded(1);
   };
+
+  /* ---- Before the Ree, and right after it ------------------------------ */
+
+  if (heldRef) {
+    heldRef.current = {
+      files: uploads.filter((item) => item.state === 'held' || item.state === 'wait' || item.state === 'rej').map((item) => item.file),
+      consent,
+      pane: paneHeld && pane ? { kind: pane, links, site, repo, title, content } : null,
+    };
+  }
+
+  /* What was picked before this Ree was made goes on here, once. */
+  const [carried] = useState(() => (carry && reeId ? peekHandOver(reeId) : null));
+  useEffect(() => {
+    if (!carried || !reeId || !claimHandOver(reeId, carried)) return;
+    if (carried.consent) setConsent(true);
+    if (carried.pane) {
+      const { kind, ...values } = carried.pane;
+      setLinks(values.links);
+      setSite(values.site);
+      setRepo(values.repo);
+      setTitle(values.title);
+      setContent(values.content);
+      setPane(kind);
+      setAutoSubmit(true);
+    }
+    void take(carried.files, carried.consent);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only once, on the first load
+  }, [carried]);
+  /* Sent once the carried values are in the pane. */
+  useEffect(() => {
+    if (!autoSubmit || !pane) return;
+    setAutoSubmit(false);
+    void submitPane();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, after the values above are set
+  }, [autoSubmit, pane]);
 
   /* ---- The card ------------------------------------------------------- */
 
@@ -419,6 +483,7 @@ export function AddKnowledgePanel({
   }
 
   const status = (item: Upload): ReactNode => {
+    if (item.state === 'held') return P.held;
     if (item.state === 'wait') return P.waitingConsent;
     if (item.state === 'queued') return P.queued;
     if (item.state === 'up') return fill(P.uploading, { percent: item.progress });
@@ -457,6 +522,11 @@ export function AddKnowledgePanel({
         >
           {kindTabs}
           {paneBody}
+          {paneHeld && !reeId && (
+            <Note tone="info" icon="info" role="status">
+              {P.paneHeld}
+            </Note>
+          )}
           {paneUnsure && (
             <section className="rkn-unsure" role="alert" aria-labelledby="rkn-unsure-title">
               <h3 id="rkn-unsure-title" className="ui-h3">
@@ -548,14 +618,14 @@ export function AddKnowledgePanel({
               {working.map((item) => (
                 <UploadRow
                   key={item.id}
-                  state={item.state === 'up' ? 'up' : item.state === 'add' || item.state === 'queued' ? 'proc' : item.state === 'ok' ? 'ok' : item.state === 'wait' || item.state === 'rej' ? 'rej' : 'fail'}
+                  state={item.state === 'up' ? 'up' : item.state === 'add' || item.state === 'queued' ? 'proc' : item.state === 'ok' ? 'ok' : item.state === 'held' || item.state === 'wait' || item.state === 'rej' ? 'rej' : 'fail'}
                   icon={item.kind === 'audio' ? 'audio' : 'file'}
                   name={item.file.name}
                   size={[formatBytes(item.file.size), item.seconds ? clock(item.seconds) : ''].filter(Boolean).join(' · ')}
                   progress={item.progress}
                   status={status(item)}
                   actions={
-                    item.state === 'up' || item.state === 'wait' || item.state === 'queued' ? (
+                    item.state === 'up' || item.state === 'held' || item.state === 'wait' || item.state === 'queued' ? (
                       <IconButton icon="close" flat label={P.cancel} onClick={() => cancel(item)} />
                     ) : item.state === 'unsure' ? (
                       <>
