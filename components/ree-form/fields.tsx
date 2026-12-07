@@ -57,13 +57,13 @@ export function NameFields({ page = false, ...props }: Props & { page?: boolean 
   );
 }
 
-/** `counter={false}`: no "12 / 40" (新建 Ree's wizard, mock `#mine-info`); the limit still holds. */
-export function NameField({ value, onChange, label, counter = true }: Props & Words & { counter?: boolean }) {
+/** `counter={false}`: no "12 / 40" (新建 Ree's wizard, mock `#mine-info`); the limit still holds. `focus`: the first focus in a dialog. */
+export function NameField({ value, onChange, label, counter = true, focus = false }: Props & Words & { counter?: boolean; focus?: boolean }) {
   const { t } = useI18n();
   const f = t.reeSetup.fields;
   return (
     <Field id="ree-name" label={label ?? f.name} note={counter ? <Counter text={value.name} max={REE_LIMITS.name} /> : undefined}>
-      <Input id="ree-name" name="name" required autoComplete="off" maxLength={REE_LIMITS.name} value={value.name} placeholder={f.namePlaceholder} onChange={(event) => onChange({ name: event.target.value })} />
+      <Input id="ree-name" name="name" required autoComplete="off" maxLength={REE_LIMITS.name} value={value.name} placeholder={f.namePlaceholder} data-autofocus={focus || undefined} onChange={(event) => onChange({ name: event.target.value })} />
     </Field>
   );
 }

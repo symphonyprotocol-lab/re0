@@ -195,6 +195,11 @@ function Progress({ t, locale, payout }: { t: Awaited<ReturnType<typeof serverMe
   );
 }
 
+/** v47 history tones: paid ok, rejected err; a failed transfer (credits returned, try again) and anything still under way are warn. */
+export function payoutTone(status: PayoutRow['status']): 'ok' | 'err' | 'warn' {
+  return status === 'paid' ? 'ok' : status === 'rejected' ? 'err' : 'warn';
+}
+
 function PayoutStateTag({ status, label }: { status: PayoutRow['status']; label: string }) {
-  return <Badge tone={status === 'paid' ? 'ok' : status === 'failed' || status === 'rejected' ? 'err' : 'warn'}>{label}</Badge>;
+  return <Badge tone={payoutTone(status)}>{label}</Badge>;
 }
