@@ -256,6 +256,12 @@ describeWithDb('MCP bounty tools: reading', () => {
     expect((await ok(client, 'list_bounties', { query: ended.slug, status: 'ended' })).bounties.map((item: { id: string }) => item.id)).toEqual([ended.id]);
     expect((await ok(client, 'list_bounties', { query: draft.slug })).bounties).toEqual([]);
     expect((await ok(client, 'list_bounties', { query: row.slug, subject: 'law' })).bounties).toEqual([]);
+    /* Without a query: a page of open ones, each with its brief; the total counts them all. */
+    const page = await ok(client, 'list_bounties', { limit: 1 });
+    expect(page.bounties).toHaveLength(1);
+    expect(page.bounties[0]).toEqual(expect.objectContaining({ brief: expect.any(String), knowledge_points: expect.any(Array) }));
+    expect(['live', 'full']).toContain(page.bounties[0].status);
+    expect(page.total).toBeGreaterThanOrEqual(2);
 
     const bySlug = await ok(client, 'get_bounty', { bounty: row.slug });
     const byId = await ok(client, 'get_bounty', { bounty: row.id });

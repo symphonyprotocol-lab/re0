@@ -200,7 +200,8 @@ export async function listBountiesTool(caller: ApiKeyCaller, input: ListBounties
   const query = (input.query ?? '').trim().toLowerCase().slice(0, 200);
   const list = await listPublicBounties({ subject, sort });
   const cards = list.items.filter((card) => (status === 'open' ? card.status === 'live' || card.status === 'full' : card.status === status));
-  const details = (await Promise.all(cards.map((card) => publicBounty(card.slug)))).filter((item): item is PublicBounty => item !== null);
+  /* Only the page's own are read in full, unless a query needs every one's knowledge points. */
+  const details = (await Promise.all((query ? cards : cards.slice(0, limit)).map((card) => publicBounty(card.slug)))).filter((item): item is PublicBounty => item !== null);
   const matches = query
     ? details.filter((item) => [item.title, item.scope, ...item.knowledgePoints].some((text) => `${text.zh}\n${text.en}`.toLowerCase().includes(query)))
     : details;
@@ -209,7 +210,7 @@ export async function listBountiesTool(caller: ApiKeyCaller, input: ListBounties
     subject,
     query: query || null,
     sort,
-    total: matches.length,
+    total: query ? matches.length : cards.length,
     live: list.live,
     subjects: list.subjects,
     bounties: matches.slice(0, limit).map((item) => bountyOut(item, lang)),
