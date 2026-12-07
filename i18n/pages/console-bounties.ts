@@ -199,11 +199,11 @@ export const zh = {
   },
   trials: {
     title: '试跑',
-    hint: '拿一个现有的 Ree 跑一遍已保存的题目。平台付费，不占名额，结果只有管理员看得到。',
+    hint: '拿一个公开并发布的 Ree 跑一遍已保存的题目。平台付费，不占名额，结果只有管理员看得到。',
     start: '试跑',
     empty: '还没有试跑。',
     saveFirst: '先保存：试跑用的是已保存的题目。',
-    dialog: { title: '试跑「{title}」', body: '填 Ree 的 handle 或 ID，私有的也可以。', ree: 'Ree', placeholder: '@handle', confirm: '开始试跑' },
+    dialog: { title: '试跑「{title}」', body: '填 Ree 的 handle 或 ID。只能用公开并发布的 Ree。', ree: 'Ree', placeholder: '@handle', confirm: '开始试跑' },
     started: '试跑已开始，几分钟后跑完',
     view: '查看',
     score: '{score} 分 · 通过 {n} / {total} 题',
@@ -211,6 +211,7 @@ export const zh = {
     errors: {
       ree_not_found: '找不到这个 Ree。',
       ree_not_ready: '这个 Ree 还没有就绪的知识。',
+      ree_private: '只能用公开并发布的 Ree 试跑：试跑结果会显示它引用的知识原文。',
       no_questions: '还没有题目。',
       questions_incomplete: '有题目还没写完：题干、参考答案或评分标准。',
       trial_running: '已经有一次试跑在进行，等它跑完。',
@@ -441,11 +442,11 @@ export const en: Shape<typeof zh> = {
   },
   trials: {
     title: 'Trial runs',
-    hint: 'Run the saved questions against an existing Ree. re0 pays, no place is taken, and only admins see the results.',
+    hint: 'Run the saved questions against a public, published Ree. re0 pays, no place is taken, and only admins see the results.',
     start: 'Trial run',
     empty: 'No trial runs yet.',
     saveFirst: 'Save first: a trial run uses the saved questions.',
-    dialog: { title: 'Trial-run “{title}”', body: 'Enter a Ree’s handle or ID. Private Rees work too.', ree: 'Ree', placeholder: '@handle', confirm: 'Start trial run' },
+    dialog: { title: 'Trial-run “{title}”', body: 'Enter a Ree’s handle or ID. It must be public and published.', ree: 'Ree', placeholder: '@handle', confirm: 'Start trial run' },
     started: 'Trial run started. It takes a few minutes.',
     view: 'View',
     score: '{score} points · {n} of {total} passed',
@@ -453,6 +454,7 @@ export const en: Shape<typeof zh> = {
     errors: {
       ree_not_found: 'No Ree with that handle or ID.',
       ree_not_ready: 'That Ree has no ready knowledge yet.',
+      ree_private: 'Trials run only on public, published Rees: the results show the knowledge they cite.',
       no_questions: 'There are no questions yet.',
       questions_incomplete: 'A question is not finished: its text, reference answer or rubric is missing.',
       trial_running: 'A trial run is already going. Wait for it to finish.',

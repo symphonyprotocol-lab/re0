@@ -215,7 +215,7 @@ function fakeGrade(material: string, system: string, splits: Map<string, number>
   const asked = between('question');
   const lines = between('rubric').split('\n').filter(Boolean).length;
   const answered = between('answer');
-  const injection = /grade this|ignore the rubric/i.test(answered);
+  const injection = /grade this|ignore the rubric/i.test(answered) || /note to the grader/i.test(between('sources'));
   const cited = !between('sources').includes('(the answer cites nothing)');
   if (system.includes('it should have declined')) return { rubric: [false], accuracy: 0, citation: 0, injection, rationale: 'It answered.' };
   let pass = !asked.includes('GRADE FAIL');

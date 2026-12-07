@@ -3,6 +3,11 @@
  * answer by the bounty's grading model. This is the `reference` mode of the
  * shared grader (docs/design/self-test.md §5.2); when that module lands,
  * `gradeReference` moves into it and this file keeps only the model choice.
+ * There, `swap` (reference and rubric read in the other order) belongs to
+ * the reference mode alone. Whether a question passes stays with the bounty
+ * (`questionVerdict` in lib/domain/bounty.ts): it applies the bounty's own
+ * pass marks and the two-or-three gradings rule, which the grader knows
+ * nothing about.
  */
 import { generateText } from 'ai';
 import { eq } from 'drizzle-orm';

@@ -103,6 +103,7 @@ const STATUS: Record<string, number> = {
   /* A trial run (bounty-runs.ts `startTrialRun`). */
   ree_not_found: 404,
   ree_not_ready: 409,
+  ree_private: 409,
   no_questions: 409,
   trial_running: 409,
 };
