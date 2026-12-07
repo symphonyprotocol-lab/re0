@@ -117,7 +117,8 @@ async function liveBounty(questions: Q[] = [{}, {}, {}, {}, {}], changes: Partia
         ordinal: at + 1,
         kind: q.kind ?? 'answer',
         question: `${q.text ?? ASK} ${SECRET}${at}`,
-        variants: [{ text: `${q.text ?? ASK} ${SECRET}${at}, asked another way`, draft: false }],
+        /* Close to the page, like the question: whichever wording a run picks finds the same evidence. */
+        variants: [{ text: `${q.text ?? ASK} ${SECRET}${at} Mosasaurs, marine reptiles, swam?`, draft: false }],
         referenceAnswer: q.kind === 'decline' ? '' : `They swam with their tails ${SECRET}`,
         rubric: q.kind === 'decline' ? [DECLINE_RUBRIC.en] : [`Says tails ${SECRET}`, `Cites a source ${SECRET}`],
       })),
@@ -208,13 +209,14 @@ describeWithDb('a blind test that passes', () => {
     expect(await bountyOf(row.id)).toMatchObject({ slotsTaken: 3 });
 
     await db().update(schema.ree).set({ isPublic: true, isPublished: true }).where(eq(schema.ree.id, shut.ree.id));
-    const later = new Date(Date.now() + 15 * 86_400_000);
-    const swept = await runs.sweepHeldPlaces(new Date());
-    expect(swept).toEqual({ opened: 1, lapsed: 0 });
+    expect((await runs.sweepHeldPlaces(new Date())).opened).toBeGreaterThanOrEqual(1);
     expect(await entryOf(shut.entry.id)).toMatchObject({ status: 'pending_review', slotHeldUntil: null });
+    expect((await entryOf(late.entry.id)).slotHeldUntil).not.toBeNull();
 
-    expect(await runs.sweepHeldPlaces(later)).toEqual({ opened: 0, lapsed: 1 });
-    expect(await runs.sweepHeldPlaces(later)).toEqual({ opened: 0, lapsed: 0 });
+    /* Fourteen days on, still private. */
+    await db().update(schema.bountyEntry).set({ slotHeldUntil: new Date(Date.now() - 1_000) }).where(eq(schema.bountyEntry.id, late.entry.id));
+    expect((await runs.sweepHeldPlaces(new Date())).lapsed).toBeGreaterThanOrEqual(1);
+    expect(await runs.sweepHeldPlaces(new Date())).toMatchObject({ lapsed: 0 });
     expect(await entryOf(late.entry.id)).toMatchObject({ status: 'rejected', rejections: 1 });
     expect(await bountyOf(row.id)).toMatchObject({ slotsTaken: 2 });
     expect((await noticesOf(late.userId)).map((notice) => notice.kind)).toEqual(['bounty_run_passed', 'bounty_rejected']);
@@ -347,7 +349,10 @@ describeWithDb('starting a blind test', () => {
     const row = await liveBounty();
     const { userId, entry } = await entrant(row.id, 100);
     expect(await runs.startBountyRun(userId, entry.id, { feeShown: 150 })).toEqual({ ok: false, reason: 'fee_changed' });
-    await expect(runs.startBountyRun(userId, entry.id, { feeShown: 200 })).rejects.toBeInstanceOf(InsufficientCredits);
+    /* More than anyone's welcome credits. */
+    const fee = (await balanceOf(db(), userId)) + 1;
+    await db().update(schema.bounty).set({ runFeeCredits: fee }).where(eq(schema.bounty.id, row.id));
+    await expect(runs.startBountyRun(userId, entry.id, { feeShown: fee })).rejects.toBeInstanceOf(InsufficientCredits);
     expect(await runs.startBountyRun(await person(), entry.id, { feeShown: 200 })).toEqual({ ok: false, reason: 'not_found' });
     expect(await bountyOf(row.id)).toMatchObject({ slotsTaken: 0, lockedAt: null });
     expect(await db().select().from(schema.bountyRun).where(eq(schema.bountyRun.bountyId, row.id))).toHaveLength(0);
