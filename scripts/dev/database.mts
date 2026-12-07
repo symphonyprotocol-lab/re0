@@ -12,6 +12,7 @@ import pg from 'pg';
 import { directPgConnection, PG_CONNECT_TIMEOUT_MS } from '../../lib/infra/db-driver.js';
 import { inspect, planDeploy, type DeployPlan } from '../database-cutover.mjs';
 import { localMigrations, type LocalMigration } from '../migration-journal.mjs';
+import { KNOWN_HISTORY, type KnownHistory } from './known-history.mjs';
 
 export interface AppliedRow {
   hash: string;
@@ -49,7 +50,11 @@ export function newestApplied(applied: readonly AppliedRow[]): number | null {
   return Math.max(...applied.map((row) => row.createdAt ?? 0));
 }
 
-export function planMigrations(applied: readonly AppliedRow[], local: readonly LocalMigration[]): MigrationPlan {
+/**
+ * `known`: rows production recorded with an earlier text (known-history.mts).
+ * Only an exact tag, `when` and hash pairs; it then counts as that file.
+ */
+export function planMigrations(applied: readonly AppliedRow[], local: readonly LocalMigration[], known: readonly KnownHistory[] = KNOWN_HISTORY): MigrationPlan {
   const newest = newestApplied(applied);
   const run = local.filter((migration) => newest === null || newest < migration.when);
 
@@ -68,6 +73,7 @@ export function planMigrations(applied: readonly AppliedRow[], local: readonly L
     return found;
   };
   pair((row, migration) => row.hash === migration.hash && row.createdAt === migration.when);
+  pair((row, migration) => known.some((entry) => entry.tag === migration.tag && entry.when === migration.when && entry.when === row.createdAt && entry.hash === row.hash));
   const moved = pair((row, migration) => row.hash === migration.hash);
   const edited = pair((row, migration) => row.createdAt === migration.when);
 
