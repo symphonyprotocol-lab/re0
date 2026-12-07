@@ -3,6 +3,7 @@
 import { useOptimistic, useTransition } from 'react';
 import { useNavigationRouter as useRouter } from '@/components/shell/navigation-provider';
 import { useOneAtATime } from '@/components/content/one-at-a-time';
+import { favoriteRee } from '@/components/content/requests';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { buttonClass } from '@/components/ui/kit/parts';
@@ -55,17 +56,13 @@ export function FavoriteButton({ ree, favorite, returnTo, look = 'icon', onChang
 
   async function save(next: boolean) {
     setSelected(next);
-    try {
-      const response = await fetch(`/api/rees/${ree.id}/favorite`, { method: next ? 'PUT' : 'DELETE' });
-      if (response.status === 401) return router.push(loginHref);
-      if (response.status === 404) return toast(f.unavailable);
-      if (!response.ok) return toast(f.failed);
-      toast(next ? f.added : f.removed);
-      start(() => onChange?.(next));
-      router.refresh();
-    } catch {
-      toast(f.failed);
-    }
+    const result = await favoriteRee(ree.id, next);
+    /* Any but `done`: nothing has changed, and it goes back by itself. */
+    if (result === 'signIn') return router.push(loginHref);
+    if (result !== 'done') return toast(f[result]);
+    toast(next ? f.added : f.removed);
+    start(() => onChange?.(next));
+    router.refresh();
   }
 
   function toggle() {

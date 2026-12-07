@@ -5,6 +5,7 @@ import { AI_ANSWER_FEE, type AiAnswerView } from '@/lib/domain/post';
 import { AnswerText } from '@/components/content/answer-text';
 import { Action, ConfirmAction, Pending } from '@/components/content/bits';
 import { useOneAtATime } from '@/components/content/one-at-a-time';
+import { generateAiAnswer, reportAiAnswer, voteAiAnswer } from '@/components/content/requests';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon, type IconName } from '@/components/ui/icons';
 import { Badge, Button, Note } from '@/components/ui/kit/parts';
@@ -35,23 +36,13 @@ export function AiAnswerCard({ ai, onChange }: { ai: AiAnswerView; onChange: (ne
   const review = !ai.private && ai.mine && (ai.review === 'pending' || ai.review === 'rejected') ? ai.review : null;
 
   async function report() {
-    try {
-      const response = await fetch(`/api/posts/ai-answers/${ai.id}/report`, { method: 'POST' });
-      toast(response.ok ? t.posts.page.reported : t.common.errors.generic);
-    } catch {
-      toast(t.common.errors.generic);
-    }
+    toast((await reportAiAnswer(ai.id)) ? t.posts.page.reported : t.common.errors.generic);
   }
+  /** The design has 有帮助 only; pressing it again takes the vote back. */
   async function vote() {
-    const next = ai.vote === 'helpful' ? null : 'helpful';
-    try {
-      const response = await fetch(`/api/posts/ai-answers/${ai.id}/vote`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ vote: next }) });
-      if (!response.ok) throw new Error(String(response.status));
-      const body = (await response.json()) as { vote: AiAnswerView['vote'] };
-      onChange({ ...ai, vote: body.vote ?? null });
-    } catch {
-      toast(t.common.errors.generic);
-    }
+    const voted = await voteAiAnswer(ai, 'helpful');
+    if (voted.ok) onChange(voted.ai);
+    else toast(t.common.errors.generic);
   }
   return (
     <article id={ai.id ? `ai-${ai.id}` : undefined} className="ans" aria-label={a.title}>
@@ -106,21 +97,11 @@ export function AiRound({ ai, postId, followupId = null, note, onChange, onRefre
   const fee = formatNumber(AI_ANSWER_FEE, locale);
 
   async function generate() {
-    try {
-      const response = await fetch(`/api/posts/${postId}/ai-answer`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ followupId }) });
-      const body = (await response.json().catch(() => ({}))) as { error?: string; balance?: number; needed?: number };
-      if (response.ok) {
-        onChange({ ...ai, state: 'running', retry: false });
-        return onRefresh();
-      }
-      if (response.status === 402) {
-        return toast(fill(t.posts.composer.insufficient, { needed: formatNumber(Number(body.needed) || 0, locale), balance: formatNumber(Number(body.balance) || 0, locale) }));
-      }
-      if (body.error === 'already' || body.error === 'answered') return onRefresh();
-      throw new Error(String(response.status));
-    } catch {
-      toast(t.common.errors.generic);
-    }
+    const result = await generateAiAnswer(postId, followupId);
+    if (result.state === 'insufficient') return toast(fill(t.posts.composer.insufficient, { needed: formatNumber(result.needed, locale), balance: formatNumber(result.balance, locale) }));
+    if (result.state === 'failed') return toast(t.common.errors.generic);
+    if (result.state === 'started') onChange({ ...ai, state: 'running', retry: false });
+    onRefresh();
   }
 
   if (ai.state === 'running') return <Pending>{a.running}</Pending>;

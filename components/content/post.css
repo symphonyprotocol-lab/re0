@@ -9,8 +9,9 @@
 .post-person img { width: 100%; height: 100%; object-fit: cover; }
 .post-person svg { width: 55%; height: 55%; }
 
-.pcard-q { justify-self: start; max-width: 100%; border-radius: 18px 18px 18px 4px; background: var(--color-re-ink); color: #fff; font-size: 15.5px; font-weight: 800; line-height: 1.45; overflow-wrap: anywhere; text-wrap: wrap; }
-.pcard-q a { display: block; padding: 10px 14px; border-radius: inherit; line-height: 1.45; white-space: pre-line; }
+/* Two classes: kit.css gives every heading its own line height and wrapping. */
+.pcard .pcard-q { justify-self: start; max-width: 100%; border-radius: 18px 18px 18px 4px; background: var(--color-re-ink); color: #fff; font-size: 15.5px; font-weight: 800; line-height: 1.45; overflow-wrap: anywhere; text-wrap: wrap; }
+.pcard-q a { display: block; padding: 10px 14px; border-radius: inherit; white-space: pre-line; }
 .pcard-q a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .pcard-channels { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; }
 .post-tag { color: var(--color-re-info-text); font-weight: 800; overflow-wrap: anywhere; }
@@ -33,8 +34,6 @@
 .pcard-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .pcard-foot > .ui-link { font-size: 13px; }
 .pcard-acts { display: flex; flex-wrap: wrap; align-items: center; margin-left: auto; }
-.pcard-number { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 800; }
-.pcard-number svg { width: 16px; height: 16px; }
 
 .post-cat { margin-left: 4px; padding: 2px 9px; border-radius: var(--radius-re-pill); background: var(--color-re-bg); color: var(--color-re-muted); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
 .post-vis { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: var(--radius-re-pill); background: var(--color-re-info-bg); color: var(--color-re-info-text); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
