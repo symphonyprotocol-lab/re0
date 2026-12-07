@@ -1,5 +1,5 @@
 /* A Ree's page (components/ree-page), design v47 「Ree 页」 (`.rp`). */
-.ui-page-in.reepg-page { width: min(1120px, 100%); padding-top: 16px; }
+.ui-page-in.reepg-page { padding-top: 16px; }
 .reepg { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 24px; }
 .reepg-main, .reepg-hero, .reepg-ask, .reepg-about, .reepg-answers, .reepg-comments { display: grid; gap: 16px; min-width: 0; }
 .reepg-ask, .reepg-answers { gap: 10px; }
