@@ -763,7 +763,8 @@ function afterKey(sort: ExploreSort, key: ExploreKey): SQL {
 
 /**
  * `/explore` and `GET /api/explore`. A question: the two-level search's top
- * 10, re-sorted when "回答最多" or "查询费最低" is chosen (prototype), all in
+ * 10 (only the Rees it names, by name or tag, when the question cannot be
+ * embedded), re-sorted when "回答最多" or "查询费最低" is chosen (prototype), all in
  * the first batch, never pinned. No question: public Rees, under "推荐优先"
  * the pinned ones first, then the most active in 30 days, the role only
  * breaking ties (8.2, "explore 排序"), a batch at a time after
@@ -785,12 +786,14 @@ export async function explore(
     const named = timing.measure('names', () => namedRees(query.q, { category: query.category, exclude: [] }));
     /* Awaited inside searchRees; if the embedding fails first, its own failure must not go unhandled. */
     named.catch(() => {});
-    const vector = await timing.measure('embed', () => searchVector(query.q, timing));
-    const hits = await searchRees({ question: query.q, vector, category: query.category, named, timing });
-    let cards = await timing.measure('cards', () => reeCards(
-      hits.map((hit) => hit.reeId),
-      new Map(hits.map((hit) => [hit.reeId, hit.excerpt])),
-    ));
+    const vector = await timing.measure('embed', () => searchVector(query.q, timing)).catch((error: unknown) => {
+      console.error(`explore: embedding the question failed, matching names only (${error instanceof Error ? error.message : String(error)})`);
+      return null;
+    });
+    /* Without a vector (the embedding model down or too slow), the Rees the question names, strongest first; none is the empty result. */
+    const hits = vector ? await searchRees({ question: query.q, vector, category: query.category, named, timing }) : [];
+    const ids = vector ? hits.map((hit) => hit.reeId) : [...(await named).keys()].slice(0, EXPLORE_RESULTS);
+    let cards = await timing.measure('cards', () => reeCards(ids, new Map(hits.map((hit) => [hit.reeId, hit.excerpt]))));
     if (query.sort === 'answers') cards = [...cards].sort((a, b) => b.answers - a.answers);
     if (query.sort === 'free') cards = [...cards].sort((a, b) => a.queryFee - b.queryFee);
     return { mode: 'search', items: cards, total: cards.length, nextCursor: null };

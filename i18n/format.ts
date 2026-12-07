@@ -5,15 +5,13 @@ export function fill(template: string, values: Record<string, string | number>):
   );
 }
 
-/** A count's words: `one` for exactly 1, `other` otherwise. Chinese gives the same text for both. */
-export interface PluralForms {
-  one: string;
-  other: string;
-}
-
-/** The template for `count` («1 page», «18 pages»); fill it as usual. */
-export function plural(count: number, forms: PluralForms): string {
-  return count === 1 ? forms.one : forms.other;
+/**
+ * A count's words: `forms.one` for exactly 1, `forms.other` for anything else
+ * (0, 2, 1.5). Chinese strings carry the same text in both. The placeholders
+ * stay the caller's job: `fill(plural(n, t.x.pages), { n })`.
+ */
+export function plural(n: number, forms: { one: string; other: string }): string {
+  return n === 1 ? forms.one : forms.other;
 }
 
 export function formatNumber(value: number, locale: 'zh' | 'en'): string {
