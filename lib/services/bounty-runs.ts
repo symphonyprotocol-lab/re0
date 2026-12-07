@@ -38,12 +38,13 @@ import {
   type StoredGrade,
 } from '@/lib/domain/bounty';
 import { citedIndexes, type Passage } from '@/lib/domain/answer';
-import type { ReferenceGradeInput } from '@/lib/domain/bounty-grading';
+import type { ReferenceGradeInput } from '@/lib/domain/answer-grade';
 import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 import { audit } from '@/lib/services/admin';
 import { settleBan } from '@/lib/services/bounty-bans';
 import { chargeRunFee, holdRunFee, refundRunFee } from '@/lib/services/bounty-ledger';
-import { bountyModel, gradeReference, type BountyModel } from '@/lib/services/bounty-grader';
+import { gradeReference } from '@/lib/services/answer-grader';
+import { bountyModel, type BountyModel } from '@/lib/services/bounty-grader';
 import { questionsForRun, wordingOf, type RunQuestion } from '@/lib/services/bounty-questions';
 import { settleGoneRee } from '@/lib/services/bounty-keep-public';
 import { takeSnapshot, unchangedSources } from '@/lib/services/bounty-snapshot';

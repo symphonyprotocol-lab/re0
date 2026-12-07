@@ -1,4 +1,4 @@
--- 0108_bounty_overlap_threshold: the bounty 查重 setting (docs/design/bounties.md §11.2) on bounty_settings,
+-- 0109_bounty_overlap_threshold: the bounty 查重 setting (docs/design/bounties.md §11.2) on bounty_settings,
 -- `overlap_threshold_pct`, set in the console. Nullable with no default: until an administrator sets it,
 -- the review and appeal pages flag nothing by reference-answer similarity.
 --

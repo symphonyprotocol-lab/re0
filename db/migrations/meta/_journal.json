@@ -747,8 +747,15 @@
     {
       "idx": 107,
       "version": "7",
-      "when": 1796667214477,
-      "tag": "0108_bounty_overlap_threshold",
+      "when": 1796669847858,
+      "tag": "0108_self_test_unreadable",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1796676803686,
+      "tag": "0109_bounty_overlap_threshold",
       "breakpoints": true
     }
   ]

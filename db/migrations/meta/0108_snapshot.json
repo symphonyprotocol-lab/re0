@@ -1,5 +1,5 @@
 {
-  "id": "3e6daf90-6051-4d70-8d85-0d333e836d08",
+  "id": "b2bb03e2-cbbf-4396-ad4d-cd62cb285960",
   "prevId": "1b9d1bb5-476a-4350-a2e6-8897556baac2",
   "version": "7",
   "dialect": "postgresql",
@@ -2972,12 +2972,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "overlap_threshold_pct": {
-          "name": "overlap_threshold_pct",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
         "revision": {
           "name": "revision",
           "type": "integer",
@@ -3020,10 +3014,6 @@
         "bounty_settings_budget_check": {
           "name": "bounty_settings_budget_check",
           "value": "max_open_budget >= 0"
-        },
-        "bounty_settings_overlap_check": {
-          "name": "bounty_settings_overlap_check",
-          "value": "overlap_threshold_pct is null or overlap_threshold_pct between 1 and 100"
         }
       },
       "isRLSEnabled": false
@@ -12764,7 +12754,7 @@
         },
         "ree_self_test_error_check": {
           "name": "ree_self_test_error_check",
-          "value": "(error_code is null) = (status not in ('error', 'cancelled')) and (error_code is null or error_code in ('generation_failed', 'answer_failed', 'grade_failed', 'timeout', 'ree_gone'))"
+          "value": "(error_code is null) = (status not in ('error', 'cancelled')) and (error_code is null or error_code in ('generation_failed', 'questions_unreadable', 'answer_failed', 'grade_failed', 'grade_unreadable', 'timeout', 'ree_gone'))"
         },
         "ree_self_test_lang_check": {
           "name": "ree_self_test_lang_check",
