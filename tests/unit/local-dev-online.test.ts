@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-/* scripts/dev/online.mjs: what `npm run dev:online` takes from .env.local, and what it refuses. Every value is made up. */
+/* scripts/dev/online.mjs: what `npm run dev` takes from .env.local, and what it refuses. Every value is made up. */
 
 const load = () => import(/* @vite-ignore */ pathToFileURL(resolve('scripts/dev/online.mjs')).href);
 
@@ -79,13 +79,13 @@ describe('reading .env.local', () => {
     for (const [name, value] of Object.entries(found)) expect([name, env[name]]).toEqual([name, value]);
   });
 
-  it('reads the file, and says which names it reads when there is none', async () => {
+  it('reads the file, and gives nothing when there is none', async () => {
     const { readEnvLocal, ONLINE_VARIABLES } = await load();
     const file = join(dir, '.env.local');
     writeFileSync(file, TEXT);
     expect(Object.keys(readEnvLocal(file)).sort()).toEqual(['AI_GATEWAY_API_KEY', 'FIRECRAWL_API_KEY', 'GITHUB_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET', 'PADDLE_ENVIRONMENT']);
-    const message = stopped(() => readEnvLocal(join(dir, 'missing', '.env.local')));
-    for (const name of ONLINE_VARIABLES) expect(message).toContain(name);
+    expect(readEnvLocal(join(dir, 'missing', '.env.local'))).toEqual({});
+    expect(stopped(() => readEnvLocal(dir))).toContain('must be a file that belongs to you');
     for (const name of NEVER) expect(ONLINE_VARIABLES).not.toContain(name);
   });
 });
@@ -99,7 +99,7 @@ describe('the checks', () => {
       'Google sign-in': true,
       'GitHub sign-in': true,
       'GitHub repositories (GitHub App)': false,
-      'Models (AI Gateway)': true,
+      'Models (AI Gateway; calls are paid)': true,
       'Document parsing (Firecrawl)': true,
       'Payments (Paddle sandbox)': true,
     });
@@ -109,11 +109,17 @@ describe('the checks', () => {
     const { onlineEnv } = await load();
     const { env, features } = onlineEnv({ AI_GATEWAY_API_KEY: 'madeup-gateway-key', GOOGLE_OAUTH_CLIENT_ID: 'madeup-google-id' }, TARGET);
     expect(env).toEqual({ AI_GATEWAY_API_KEY: 'madeup-gateway-key', GOOGLE_OAUTH_CLIENT_ID: 'madeup-google-id' });
-    expect(features.filter(([, on]: [string, boolean]) => on).map(([name]: [string]) => name)).toEqual(['Models (AI Gateway)']);
+    expect(features.filter(([, on]: [string, boolean]) => on).map(([name]: [string]) => name)).toEqual(['Models (AI Gateway; calls are paid)']);
+  });
+
+  it('starts with no keys at all, every feature off', async () => {
+    const { onlineEnv } = await load();
+    const { env, features } = onlineEnv({}, TARGET);
+    expect(env).toEqual({});
+    expect(features.every(([, on]: [string, boolean]) => !on)).toBe(true);
   });
 
   it.each([
-    ['no gateway key', { AI_GATEWAY_API_KEY: ' ' }, 'AI_GATEWAY_API_KEY is not set'],
     ['another site address', { APP_BASE_URL: 'https://madeup.invalid' }, 'APP_BASE_URL in .env.local is not http://localhost:3000'],
     ['another port', { APP_BASE_URL: 'http://localhost:3001' }, 'APP_BASE_URL'],
     ['Paddle without an environment', { PADDLE_ENVIRONMENT: '' }, 'must be "sandbox"'],
