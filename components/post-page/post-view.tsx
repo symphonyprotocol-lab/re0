@@ -28,7 +28,7 @@ import { Menu } from '@/components/ui/kit/menu';
 import { Button, buttonClass, Note } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber, formatRelative, plural } from '@/i18n/format';
+import { fill, formatNumber, formatRelative } from '@/i18n/format';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import type { CitationSnapshot } from '@/lib/domain/answer';
 import { POST_TITLE_MAX, type FollowupView, type PaidRequestView, type PostAnswerView, type PostPage, type PostView as Post, type PrivateReeOption } from '@/lib/domain/post';
@@ -542,7 +542,7 @@ export function PostView({ initial, quoting, viewerId, now }: {
         (isPrivate ? (
           <p className="postpg-meta">
             <Icon name="users" className="" />
-            {fill(plural(chosen, locale, { one: w.chosenOne, other: w.chosen }), { n: n(chosen) })}
+            {fill(w.chosen, { n: n(chosen) })}
           </p>
         ) : generating ? (
           <p className="postpg-meta">

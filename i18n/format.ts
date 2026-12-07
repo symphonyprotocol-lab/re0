@@ -5,15 +5,6 @@ export function fill(template: string, values: Record<string, string | number>):
   );
 }
 
-/**
- * The one of two forms a count takes: `one` for a count the language says
- * in the singular ("1 Ree"), `other` otherwise ("2 Rees"). Chinese has one
- * form, so it always takes `other`.
- */
-export function plural<T>(count: number, locale: 'zh' | 'en', forms: { one: T; other: T }): T {
-  return new Intl.PluralRules(locale === 'zh' ? 'zh-CN' : 'en-US').select(count) === 'one' ? forms.one : forms.other;
-}
-
 export function formatNumber(value: number, locale: 'zh' | 'en'): string {
   return new Intl.NumberFormat(locale === 'zh' ? 'zh-CN' : 'en-US').format(value);
 }

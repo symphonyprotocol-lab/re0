@@ -11,7 +11,7 @@ import { reePostPicks } from '@/lib/services/posts';
 import { publicTags } from '@/lib/domain/explore';
 import { askOption, REE_ASK_ANCHOR, SHARE_POST_PICKS, type PostView } from '@/lib/domain/post';
 import { serverMessages } from '@/i18n/server';
-import { fill, formatNumber, plural } from '@/i18n/format';
+import { fill, formatNumber } from '@/i18n/format';
 import { Icon } from '@/components/ui/icons';
 import { Badge, buttonClass, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { CreatorContacts } from '@/components/ui/kit/contacts';
@@ -190,13 +190,13 @@ export default async function SharePage({ params }: Props) {
             </div>
             {ready && (
               <div>
-                <dt>{plural(ree.sources, locale, { one: s.facts.sourcesOne, other: s.facts.sources })}</dt>
+                <dt>{s.facts.sources}</dt>
                 <dd>{n(ree.sources)}</dd>
               </div>
             )}
             {ree.answers > 0 && (
               <div>
-                <dt>{plural(ree.answers, locale, { one: s.facts.answersOne, other: s.facts.answers })}</dt>
+                <dt>{s.facts.answers}</dt>
                 <dd>{n(ree.answers)}</dd>
               </div>
             )}
