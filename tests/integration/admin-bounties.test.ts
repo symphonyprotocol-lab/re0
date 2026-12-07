@@ -40,7 +40,9 @@ const featureRoute = await import('@/app/api/admin/bounties/[id]/feature/route')
 const paraphrasesRoute = await import('@/app/api/admin/bounties/paraphrases/route');
 
 let fake: FakeOpenAi;
+/* The terms gate's test needs no database; the rest skip without one, and so do these. */
 beforeAll(async () => {
+  if (!TEST_DATABASE_URL) return;
   fake = await startFakeOpenAi();
   pointModelsAt(fake.baseUrl);
   forgetModelCache();
@@ -52,6 +54,7 @@ afterEach(() => {
   session.token = null;
 });
 afterAll(async () => {
+  if (!TEST_DATABASE_URL) return;
   /* Later files delete administrators: take away every bounty this file's administrator made (questions and runs go with them). */
   const admin = await consoleAdministrator();
   const mine = (await db().select({ id: schema.bounty.id }).from(schema.bounty).where(eq(schema.bounty.createdBy, admin.id))).map((row) => row.id);
