@@ -474,7 +474,7 @@ function registerReeTools(server: Server) {
       title: 'Run a pre-publish self-test (spends credits)',
       description: [
         `Runs the self-test publishing needs: re0 writes ${SELF_TEST_ANSWERABLE} questions the Ree should answer from its sources and ${SELF_TEST_DECLINE} it should decline, asks the Ree, and grades each answer (answered, citations match, within the sources). It passes with at least ${SELF_TEST_PASS_ANSWERABLE} of ${SELF_TEST_ANSWERABLE} and ${SELF_TEST_DECLINE} of ${SELF_TEST_DECLINE}.`,
-        `THIS SPENDS CREDITS: ${SELF_TEST_FEE} credits a run, refunded in full when re0 cannot finish it. A run in flight, or a finished one that still holds, is returned instead for free; pass again: true to run a new one anyway. At most ${SELF_TEST_DAILY_LIMIT} a day per Ree, web and MCP together.`,
+        `THIS SPENDS CREDITS: ${SELF_TEST_FEE} credits a run, refunded in full when re0 cannot finish it. A run in flight, or a finished one that still holds, is returned instead for free (max_cost applies only to a new run); pass again: true to run a new one anyway. At most ${SELF_TEST_DAILY_LIMIT} a day per Ree, web and MCP together.`,
         `Waits up to ${SELF_TEST_WAIT_MS / 1000} seconds and returns the result, with progress notifications on the way; a run not done by then goes on, and check_ree shows it. Sources only a change to the knowledge clears (a site re0 does not allow, sources still processing, none ready) must be dealt with first. ${NEEDS_WRITE}`,
       ].join(' '),
       inputSchema: z.object({
@@ -494,7 +494,7 @@ function registerReeTools(server: Server) {
       description: [
         'Publishes one of your Rees for everyone (discovery, its page /r/<slug>, its share page) through the same pre-publish check as the web (check_ree shows it): it needs a finished self-test that still holds (run_self_test), and nothing else in the way.',
         'rights is a legal statement made for the owner: that they own the sources, or may use them for paid Q&A. ASK THE USER FIRST and pass only what they confirm: every upload’s id (rights_needed.uploads in check_ree) as rights.uploads, and each unverified domain as rights.domains. It is recorded with this API key.',
-        'A failed self-test is published only with despite_failed_test: true, which is also recorded: pass it only when the user agrees to publish anyway.',
+        'A failed self-test is published only with despite_failed_test: true and self_test set to that run’s id, which is also recorded: pass them only when the user agrees to publish that result anyway.',
         `published: false hides a published Ree again (it stays public in its settings). Free. ${NEEDS_WRITE}`,
       ].join(' '),
       inputSchema: z.object({
@@ -507,7 +507,7 @@ function registerReeTools(server: Server) {
             domains: z.array(z.string().max(255)).max(200).optional().describe('Each unverified domain the user confirms the right to use.'),
           })
           .optional(),
-        despite_failed_test: z.boolean().optional().describe('Publish although the self-test failed, when the user agrees.'),
+        despite_failed_test: z.boolean().optional().describe('Publish although the self-test failed, when the user agrees; needs self_test.'),
         seed_posts: z.boolean().optional().describe(`After publishing, post 2 of the sample questions publicly, mentioning the Ree: ordinary posts (the daily post limit and up to ${POST_MAX_ANSWERS * QUERY_BASE_FEE} credits each apply).`),
       }),
       annotations: WRITE,

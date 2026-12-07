@@ -28,6 +28,8 @@ const { newReeDraft } = await import('@/lib/domain/ree');
 const { forgetModelCache } = await import('@/lib/infra/ai/models');
 const { takeSnapshot } = await import('@/lib/services/bounty-snapshot');
 const { SELF_TEST_DAILY_LIMIT, SELF_TEST_FEE } = await import('@/lib/domain/self-test');
+const selfTests = await import('@/lib/services/self-test');
+const { USER_RATE_LIMITS } = await import('@/lib/constants');
 
 let fake: FakeOpenAi;
 beforeAll(async () => {
@@ -198,7 +200,8 @@ describeWithDb('MCP: run_self_test', () => {
     expect(row).toMatchObject({ via: 'mcp', apiKeyId: keyId, status: 'passed' });
     expect(await balanceOf(db(), userId)).toBe(before - SELF_TEST_FEE);
 
-    const again = await ok(client, 'run_self_test', { ree: reeId });
+    /* Handed back free, so max_cost (held against a new run only) does not refuse it. */
+    const again = await ok(client, 'run_self_test', { ree: reeId, max_cost: 0 });
     expect(again).toMatchObject({ started: false, charged: 0, self_test: { id: result.self_test.id } });
     expect(await balanceOf(db(), userId)).toBe(before - SELF_TEST_FEE);
 
@@ -206,6 +209,36 @@ describeWithDb('MCP: run_self_test', () => {
     expect(fresh).toMatchObject({ started: true, charged: SELF_TEST_FEE, self_test: { status: 'passed' } });
     expect(fresh.self_test.id).not.toBe(result.self_test.id);
     expect(await ok(client, 'check_ree', { ree: reeId })).toMatchObject({ self_test: { id: fresh.self_test.id }, ready_to_publish: true });
+    await drain();
+    await client.close();
+  });
+
+  it('joins a run the web started, for free, and finishes it', async () => {
+    const userId = await person();
+    const reeId = await testableRee(userId);
+    const web = await selfTests.startSelfTest(userId, reeId, { via: 'web', maxCost: SELF_TEST_FEE });
+    if (!web.ok) throw new Error(web.code);
+    const before = await balanceOf(db(), userId);
+    const { client } = await connect(userId);
+    const joined = await ok(client, 'run_self_test', { ree: reeId, max_cost: 0 });
+    expect(joined).toMatchObject({ started: false, charged: 0, self_test: { id: web.testId, status: 'passed' } });
+    expect(await balanceOf(db(), userId)).toBe(before);
+    const [row] = await db().select().from(schema.reeSelfTest).where(eq(schema.reeSelfTest.id, web.testId));
+    expect(row).toMatchObject({ via: 'web', apiKeyId: null });
+    await drain();
+    await client.close();
+  });
+
+  it('charges nothing for a run re0 could not finish', async () => {
+    const userId = await person();
+    /* The fake model never writes readable questions for this one. */
+    const reeId = await testableRee(userId, { description: 'Marine reptiles. WRITER BAD' });
+    const before = await balanceOf(db(), userId);
+    const { client } = await connect(userId);
+    const run = await ok(client, 'run_self_test', { ree: reeId });
+    expect(run).toMatchObject({ started: true, charged: 0, self_test: { status: 'error', error: 'questions_unreadable' } });
+    expect(run.next_step).toContain('refunded');
+    expect(await balanceOf(db(), userId)).toBe(before);
     await drain();
     await client.close();
   });
@@ -258,6 +291,8 @@ describeWithDb('MCP: publish_ree', () => {
     expect(asked).toMatchObject({ error: 'invalid_input', reason: 'rights_required', uploads: [{ id: upload, title: 'Handbook.pdf' }], domains: ['www.mcp-gate.test'] });
     expect(errorOf(await call(client, 'publish_ree', { ree: ree.id, rights: { uploads: [crypto.randomUUID()], domains: ['mcp-gate.test'] } }))).toMatchObject({ reason: 'rights_required', uploads: [{ id: upload }], domains: [] });
     expect(errorOf(await call(client, 'publish_ree', { ree: ree.id, rights: { uploads: [upload], domains: ['mcp-gate.test'] } }))).toMatchObject({ reason: 'self_test_failed' });
+    /* Publishing despite a failed test names the run the user agreed to. */
+    expect(errorOf(await call(client, 'publish_ree', { ree: ree.id, rights: { uploads: [upload], domains: ['mcp-gate.test'] }, despite_failed_test: true }))).toMatchObject({ reason: 'invalid_self_test' });
     expect(errorOf(await call(client, 'publish_ree', { ree: ree.id, self_test: 'QA-1', rights: { uploads: [upload], domains: ['mcp-gate.test'] } }))).toMatchObject({ reason: 'invalid_self_test' });
     expect(errorOf(await call(client, 'publish_ree', { ree: ree.id, self_test: crypto.randomUUID(), rights: { uploads: [upload], domains: ['mcp-gate.test'] }, despite_failed_test: true }))).toMatchObject({ reason: 'self_test_stale' });
     expect(await isPublished(ree.id)).toBe(false);
@@ -305,8 +340,10 @@ describeWithDb('MCP: publish_ree', () => {
     expect(stale?.next_step).toContain('run_self_test');
 
     const fresh = await finished(ree.id, userId, true);
-    const done = await ok(client, 'publish_ree', { ree: ree.id, rights: { uploads: [notes, added] } });
+    /* despite_failed_test on a passed run changes nothing: not recorded as forced. */
+    const done = await ok(client, 'publish_ree', { ree: ree.id, self_test: fresh.id, rights: { uploads: [notes, added] }, despite_failed_test: true });
     expect(done).toMatchObject({ is_published: true, publish_check: { self_test: fresh.id, self_test_passed: true, despite_failed_test: false } });
+    expect(await records(ree.id)).toMatchObject([{ selfTestId: fresh.id, selfTestPassed: true, forced: false }]);
 
     const hidden = await rowRee(userId, { isPublic: false });
     expect(errorOf(await call(client, 'publish_ree', { ree: hidden.id }))).toMatchObject({ error: 'invalid_input', reason: 'not_public' });
@@ -314,5 +351,44 @@ describeWithDb('MCP: publish_ree', () => {
     expect(errorOf(await call(client, 'publish_ree', { ree: takenDown.id }))).toMatchObject({ error: 'invalid_input', reason: 'moderated' });
     await drain();
     await client.close();
+  });
+
+  it('counts publishing against the web’s publish limit; unpublishing is not limited', async () => {
+    const userId = await person();
+    const ree = await rowRee(userId);
+    await source(ree.id, { kind: 'text', title: 'Notes' });
+    const { client } = await connect(userId);
+    const rule = USER_RATE_LIMITS.publish[0]!;
+    const windowMs = rule.windowSeconds * 1_000;
+    await db()
+      .insert(schema.rateBucket)
+      .values({ key: `publish:${rule.windowSeconds}:user:${userId}`, windowStart: new Date(Math.floor(Date.now() / windowMs) * windowMs), hits: rule.limit });
+    expect(errorOf(await call(client, 'publish_ree', { ree: ree.id }))).toMatchObject({ error: 'rate_limited' });
+    expect(await records(ree.id)).toHaveLength(0);
+    await db().update(schema.ree).set({ isPublished: true }).where(eq(schema.ree.id, ree.id));
+    expect(await ok(client, 'publish_ree', { ree: ree.id, published: false })).toMatchObject({ is_published: false });
+    await client.close();
+  });
+});
+
+describeWithDb('MCP: a revoked key', () => {
+  it('reaches none of the publishing tools', async () => {
+    const userId = await person();
+    const ree = await rowRee(userId);
+    await source(ree.id, { kind: 'text', title: 'Notes' });
+    const test = await finished(ree.id, userId, true);
+    const { client, keyId } = await connect(userId);
+    expect(await apiKeys.revokeApiKey(userId, keyId)).toBe(true);
+    for (const [name, args] of [
+      ['check_ree', { ree: ree.id }],
+      ['run_self_test', { ree: ree.id, again: true }],
+      ['publish_ree', { ree: ree.id, self_test: test.id, rights: { uploads: [] } }],
+    ] as const) {
+      await expect(call(client, name, args), name).rejects.toThrow();
+    }
+    expect(await db().select().from(schema.reeSelfTest).where(eq(schema.reeSelfTest.reeId, ree.id))).toHaveLength(1);
+    expect(await isPublished(ree.id)).toBe(false);
+    expect(await records(ree.id)).toHaveLength(0);
+    await client.close().catch(() => undefined);
   });
 });

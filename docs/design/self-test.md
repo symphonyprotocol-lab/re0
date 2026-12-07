@@ -337,20 +337,12 @@ check：`forced` 只在 `self_test_passed = false` 时为 `true`。
 | 工具 | 需要「允许修改」 | 说明 |
 | --- | --- | --- |
 | `check_ree {ree}`（新） | 否 | 静态检查（§2）加上最近一次自测：每题的问题、回答、三条检查、理由，以及是否还有效；`ready_to_publish`；`blockers`；`rights_needed`（`publish_ree` 的 `rights` 要写的：每一份上传资料的 id，每一个未核实的域名）；一句下一步建议（"先把 mas.gov.sg 的来源移到回收站""跑 run_self_test"）。免费，限流 `browse` |
-| `run_self_test {ree, max_cost?, again?}`（新） | 是 | 开始一次自测（§6.1）。`max_cost` 低于自测费时返回 `max_cost_exceeded`，什么都不扣；其他拒绝和网页一样：余额不够 `insufficient_credits`，每天的次数 `limit_reached`，`blocked`（`invalid_input`，带阻挡和下一步），`not_public`、`published`、`moderated`。等最多 100 秒：跑完就返回结果；没跑完返回 `status` 和"用 check_ree 查看"，剩下的在返回后接着跑（和网页的接口一样），cron 兜底。等的过程中发进度通知（和 `ask_ree` 一样）。有效的结果已经有了、又没传 `again` 时不收费，直接返回它；有一次正在跑（网页开始的也算）就等它。限流 `selfTest`，另外受 D16 的每天 5 次 |
-| `publish_ree {ree, published?, self_test?, rights?, despite_failed_test?, seed_posts?}`（改） | 是 | 发布时走和网页同一道关（§1.3，D5）：`rights = {uploads?: string[], domains?: string[]}` 是 agent 替主人做的确认。`uploads` 和网页一样是每一份上传资料的 id（`check_ree` 的 `rights_needed.uploads`），和现在的上传资料不完全一样就当没勾。确认记在 `ree_publish_check` 里，`via = 'mcp'`，标明 key。`self_test` 不传时用最近一次跑完的自测；传了就必须是它（否则 `self_test_stale`）。缺了哪一项就返回 `rights_required` 并列出要确认的内容；自测没跑、已失效或没通过却没带 `despite_failed_test` 时返回对应的错误码和 `check_ree` 的下一步。所有拒绝都是 `invalid_input`，`reason` 是网页的错误码，带 `next_step`。`seed_posts` 和网页一样。限流 `publish`。暂停发布（`published: false`）不变 |
+| `run_self_test {ree, max_cost?, again?}`（新） | 是 | 开始一次自测（§6.1）。`max_cost` 低于自测费时返回 `max_cost_exceeded`，什么都不扣；其他拒绝和网页一样：余额不够 `insufficient_credits`，每天的次数 `limit_reached`，`blocked`（`invalid_input`，带阻挡和下一步），`not_public`、`published`、`moderated`。等最多 100 秒：跑完就返回结果；没跑完返回 `status` 和"用 check_ree 查看"，剩下的在返回后接着跑（和网页的接口一样），cron 兜底。等的过程中发进度通知（和 `ask_ree` 一样）。有效的结果已经有了、又没传 `again` 时不收费，直接返回它；有一次正在跑（网页开始的也算）就等它，也不收费；这两种情况不看 `max_cost`，只有真要开始新的一次时才和自测费比。返回的 `charged` 是这次调用扣的钱：交还的、出错退款的（`error`、`cancelled`）都是 0。限流 `selfTest`，另外受 D16 的每天 5 次 |
+| `publish_ree {ree, published?, self_test?, rights?, despite_failed_test?, seed_posts?}`（改） | 是 | 发布时走和网页同一道关（§1.3，D5）：`rights = {uploads?: string[], domains?: string[]}` 是 agent 替主人做的确认。`uploads` 和网页一样是每一份上传资料的 id（`check_ree` 的 `rights_needed.uploads`），和现在的上传资料不完全一样就当没勾。确认记在 `ree_publish_check` 里，`via = 'mcp'`，标明 key。`self_test` 不传时用最近一次跑完的自测；传了就必须是它（否则 `self_test_stale`）；带 `despite_failed_test` 时必须传，指明主人同意的是哪一次没通过的自测（没传返回 `invalid_self_test`）。还没有跑完的自测时返回 `self_test_required`（和网页的阻挡同一个码；网页的 `check_required` 表示请求没带 `selfTestId`，MCP 自己取最近一次，所以不会出现）。缺了哪一项就返回 `rights_required` 并列出要确认的内容；自测没跑、已失效或没通过却没带 `despite_failed_test` 时返回对应的错误码和 `check_ree` 的下一步。所有拒绝都是 `invalid_input`，`reason` 是网页的错误码，带 `next_step`。`seed_posts` 和网页一样。限流 `publish`。暂停发布（`published: false`）不变 |
 
 - 工具描述里写明：确认「有权使用」是替主人做法律上的声明，agent 应该先问过用户；`despite_failed_test` 也只在用户同意后才传。
 - 不需要主人确认（用户 2026-12-07）。花费照常记进 MCP 的操作记录（草稿 PR #283 合并后）。
 
---- | --- | --- |
-| `check_ree {ree}`（新） | 否 | 静态检查（§2）加上最近一次自测：每题的问题、回答、三条检查、理由，以及是否还有效；`ready_to_publish`；一句下一步建议（"先把 mas.gov.sg 的来源移到回收站""跑 run_self_test"）。免费 |
-| `run_self_test {ree, max_cost, again?}`（新） | 是 | 开始一次自测（§6.1），错误码和网页一样。等最多 100 秒：跑完就返回结果，没跑完返回 `status` 和"用 check_ree 查看"；跑的过程中发进度通知（和 `ask_ree` 一样）。有效的结果已经有了、又没传 `again` 时不收费，直接返回它 |
-| `publish_ree {ree, published?, rights?, despite_failed_test?, seed_posts?}`（改） | 是 | 发布时走和网页同一道关（§1.3，D5）：`rights = {uploads?: true, domains?: string[]}` 是 agent 替主人做的确认，记在 `ree_publish_check` 里并标明 key；缺了哪一项就返回 `rights_required` 并列出要确认的内容。自测没跑、已失效或没通过却没带 `despite_failed_test` 时返回对应的错误码和 `check_ree` 的建议。暂停发布（`published: false`）不变 |
-
-- 工具描述里写明：确认「有权使用」是替主人做法律上的声明，agent 应该先问过用户。
-- 不需要主人确认（用户 2026-12-07）。花费照常记进 MCP 的操作记录（草稿 PR #283 合并后）。
-- `run_self_test` 走 `mcpWrite` 限流，另外受 D16 的每天 5 次。
 
 ---
 

@@ -118,7 +118,7 @@ export function nextStep(check: PublishCheck): string {
   }
   const test = restingTest(check);
   if (test?.passed === false) {
-    return `The self-test ${test.label} failed (${test.answerPassed ?? 0} of ${SELF_TEST_ANSWERABLE} answerable questions passed, ${test.declinePassed ?? 0} of ${SELF_TEST_DECLINE} should-decline ones). Improve the knowledge or the system prompt and run run_self_test again, or, only if the user agrees to publish it anyway, call publish_ree with despite_failed_test: true.${confirm}`;
+    return `The self-test ${test.label} failed (${test.answerPassed ?? 0} of ${SELF_TEST_ANSWERABLE} answerable questions passed, ${test.declinePassed ?? 0} of ${SELF_TEST_DECLINE} should-decline ones). Improve the knowledge or the system prompt and run run_self_test again, or, only if the user agrees to publish it anyway, call publish_ree with despite_failed_test: true and self_test: "${test.id}".${confirm}`;
   }
   return `Ready: call publish_ree.${confirm}`;
 }
@@ -208,10 +208,11 @@ export async function runSelfTestTool(caller: ApiKeyCaller, input: { ree: string
   requireWrite(caller);
   const ree = await ownReeOf(caller.user.id, input.ree);
   await routeLimit('selfTest', caller);
-  checkMaxCost(input.max_cost, SELF_TEST_FEE, 'A self-test');
+  /* max_cost is held against the fee only when a run starts: one in flight, or a result that still holds, comes back free whatever it is. */
   const result = await startSelfTest(caller.user.id, ree.id, { via: 'mcp', apiKeyId: caller.keyId, maxCost: input.max_cost ?? SELF_TEST_FEE, again: input.again === true });
   if (!result.ok) {
     if (result.code === 'insufficient_credits') throw insufficientCredits(result.available, result.needed);
+    if (result.code === 'fee_changed' && input.max_cost !== undefined) checkMaxCost(input.max_cost, SELF_TEST_FEE, 'A self-test');
     if (result.code === 'blocked') {
       const check = await checkOf(caller, ree.id, input.ree);
       throw invalidInput('blocked', `Something only a change to the knowledge clears stands in the way. ${nextStep(check)} Nothing was charged.`, { blockers: result.blockers, next_step: nextStep(check) });
@@ -224,7 +225,8 @@ export async function runSelfTestTool(caller: ApiKeyCaller, input: { ree: string
   const check = open ? null : await publishCheck(db(), caller.user.id, ree.id);
   return {
     started: result.started,
-    charged: result.started ? SELF_TEST_FEE : 0,
+    /* What this call took: nothing for a run handed back, nor for one re0 could not finish (refunded in full). */
+    charged: result.started && view.status !== 'error' && view.status !== 'cancelled' ? SELF_TEST_FEE : 0,
     self_test: selfTestOut(view),
     next_step: open
       ? 'Still running: call check_ree in a minute or two to read the result.'
@@ -289,7 +291,7 @@ function refusalError(refusal: PublishRefusal, check: PublishCheck): McpToolErro
     case 'self_test_stale':
       return invalidInput('self_test_stale', `That self-test no longer speaks for the Ree as it is now (or it is not the latest finished one). ${step}`, { next_step: step });
     case 'self_test_failed':
-      return invalidInput('self_test_failed', 'The self-test failed. Publish it anyway only if the user agrees, with despite_failed_test: true.', { next_step: step });
+      return invalidInput('self_test_failed', 'The self-test failed. Publish it anyway only if the user agrees, with despite_failed_test: true and self_test set to that run’s id.', { next_step: step });
     case 'rights_required':
       return invalidInput(
         'rights_required',
@@ -333,6 +335,10 @@ export async function publishReeTool(caller: ApiKeyCaller, input: PublishReeInpu
   if (current.moderatedAt) throw refusalError({ code: 'moderated' }, check);
   if (!current.isPublic) throw refusalError({ code: 'not_public' }, check);
   if (input.self_test !== undefined && !isUuid(input.self_test)) throw invalidInput('invalid_self_test', 'self_test is the id of a self-test, as check_ree or run_self_test gives it.');
+  /* Publishing despite a failed test names the run the user agreed to publish despite: a newer one is never published on that word. */
+  if (input.despite_failed_test === true && input.self_test === undefined) {
+    throw invalidInput('invalid_self_test', 'despite_failed_test needs self_test: the id of the failed self-test the user agreed to publish anyway (check_ree shows it).');
+  }
   const selfTestId = input.self_test ?? restingTest(check)?.id ?? null;
   if (!selfTestId) {
     /* No finished run yet: say what is first in the way, as the web's footer would. */
