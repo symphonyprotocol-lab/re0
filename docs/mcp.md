@@ -97,7 +97,7 @@ that does not exist, is `not_found` alike.
 | `mark_helpful {post? \| answer?, helpful?}` | 有帮助 on a post or an answer | Free |
 | `create_ree {name, category, intro?, tags?, system_prompt?, sample_questions?, query_fee?, is_public?, color?}` | A new Ree from the wizard's fields, validated as the wizard does; the web draft is left alone. At most 20 a day per account | Free |
 | `update_ree {ree, …fields, public_qa_enabled?, answers_posts?, share_style?}` | Your Ree's settings: only the fields passed change | Free |
-| `publish_ree {ree, published?}` | Publish (or unpublish) a public Ree | Free |
+| `publish_ree {ree, published?}` | Unpublish a Ree (`published: false`). Publishing runs the pre-publish check on the web for now: the tool returns `publish_on_web` with the page to do it | Free |
 | `delete_ree {ree}` | **Destructive**: deletes your Ree | Free |
 | `add_knowledge {ree, kind, title?, content?, url?, max_cost?}` | `text`, `page`, `site` (a verified domain) or `github`; processed after the call. With `max_cost`, processing stops (failed as `max_cost`) before a step that would take it past the cap | **Spends credits**: processing at what it actually costs, held as on the web |
 | `delete_knowledge {ree, knowledge}` | **Destructive**: a source to the trash (restorable on the web for 30 days) | Free |

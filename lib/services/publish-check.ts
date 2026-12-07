@@ -19,6 +19,10 @@ import {
   SELF_TEST_FEE,
   type CheckFindings,
   type PublishBlocker,
+  type PublishDomainRecord,
+  type PublishTicks,
+  type PublishUploadRecord,
+  type PublishVia,
   type SelfTestChecks,
   type SelfTestCitation,
   type SelfTestItemKind,
@@ -26,9 +30,10 @@ import {
   type SelfTestStatus,
   type SelfTestValidity,
 } from '@/lib/domain/self-test';
-import { schema, type Executor } from '@/lib/infra/db';
+import { isUuid } from '@/lib/domain/list';
+import { db, schema, type Executor } from '@/lib/infra/db';
 import { takeSnapshot } from '@/lib/services/bounty-snapshot';
-import { ownedRee } from '@/lib/services/rees';
+import { markPublished, ownedRee, type Ree } from '@/lib/services/rees';
 
 const k = schema.knowledge;
 
@@ -323,4 +328,117 @@ export async function publishCheck(executor: Executor, ownerId: string, reeId: s
     runsToday: runs?.n ?? 0,
     dailyLimit: SELF_TEST_DAILY_LIMIT,
   };
+}
+
+/* ---------------------------------------------------------------- publish */
+
+/** Why a publish was refused (§10); a blocker's own details come with it. */
+export type PublishRefusal =
+  | { code: 'not_found' | 'moderated' | 'not_public' | 'check_required' | 'self_test_required' | 'self_test_running' | 'self_test_stale' | 'self_test_failed' | 'no_ready_sources' }
+  | { code: 'rights_required'; uploads: boolean; domains: string[] }
+  | { code: 'denied_sources'; count: number }
+  | { code: 'attribution_missing'; names: string[] }
+  | { code: 'sources_processing'; count: number };
+
+export type PublishResult = { ok: true; ree: Ree; recordId: string | null } | ({ ok: false } & PublishRefusal);
+
+export interface PublishInput {
+  via: PublishVia;
+  apiKeyId?: string | null;
+  /** The self-test the owner saw: it must be the one the publish rests on now. */
+  selfTestId: string | null;
+  /** The owner's ticks, for this publish only. */
+  rights: PublishTicks;
+  /** Published although the self-test failed (the second confirmation); ignored when it passed. */
+  force?: boolean;
+  seedPosts?: boolean;
+}
+
+/** The refusal a standing blocker gives, ticks already applied. */
+function refusalOf(blockers: readonly PublishBlocker[]): PublishRefusal | null {
+  const ticks = blockers.filter((blocker) => blocker.code === 'upload_rights' || blocker.code === 'domain_rights');
+  for (const blocker of blockers) {
+    switch (blocker.code) {
+      case 'denied_sources':
+        return { code: 'denied_sources', count: blocker.count };
+      case 'upload_rights':
+      case 'domain_rights':
+        return { code: 'rights_required', uploads: ticks.some((one) => one.code === 'upload_rights'), domains: ticks.flatMap((one) => (one.code === 'domain_rights' ? one.domains : [])) };
+      case 'attribution_missing':
+        return { code: 'attribution_missing', names: blocker.names };
+      case 'sources_processing':
+        return { code: 'sources_processing', count: blocker.count };
+      case 'no_ready_sources':
+        return { code: 'no_ready_sources' };
+      case 'self_test_required':
+        return { code: 'self_test_required' };
+      case 'self_test_running':
+        return { code: 'self_test_running' };
+      case 'self_test_stale':
+        return { code: 'self_test_stale' };
+    }
+  }
+  return null;
+}
+
+/** What the owner vouched for, as it stood: every upload under the one tick, and each website's rule, credit and tick. */
+function publishRecord(check: PublishCheck, ticks: PublishTicks): { uploads: PublishUploadRecord[]; domains: PublishDomainRecord[] } {
+  const ticked = new Set((ticks.domains ?? []).map(policyDomain));
+  const ids = (group: DomainGroup) => group.items.map((item) => item.id);
+  return {
+    uploads: check.uploads.flatMap((group) => group.items.map((item) => ({ id: item.id, title: item.title, kind: item.kind, viaKey: group.by.kind === 'key' ? group.by.id : null }))),
+    domains: [
+      ...check.web.deny.map((group) => ({ domain: group.domain, rule: 'deny' as const, sources: ids(group) })),
+      ...check.web.attribution.map((group) => ({ domain: group.domain, rule: 'attribution' as const, credited: group.credited, sources: ids(group) })),
+      ...check.web.unverified.map((group) => ({ domain: group.domain, rule: 'unverified' as const, ticked: ticked.has(policyDomain(group.domain)), sources: ids(group) })),
+    ],
+  };
+}
+
+/**
+ * Publishes one of the owner's Rees through the publish check (§1.3): in
+ * one transaction, under the Ree's lock, the check is made again with the
+ * owner's ticks, the self-test the owner saw must be the one the publish
+ * rests on (finished, still valid; a failed one only with `force`), the
+ * publish is recorded (`ree_publish_check`) and the Ree goes public. An
+ * already published Ree is handed back as it is, recording nothing.
+ */
+export async function publishWithCheck(ownerId: string, reeId: string, input: PublishInput, now = new Date()): Promise<PublishResult> {
+  if (!isUuid(reeId)) return { ok: false, code: 'not_found' };
+  return db().transaction(async (tx): Promise<PublishResult> => {
+    const [target] = await tx.select().from(schema.ree).where(and(eq(schema.ree.id, reeId), eq(schema.ree.ownerId, ownerId), isNull(schema.ree.deletedAt))).for('update');
+    if (!target) return { ok: false, code: 'not_found' };
+    if (target.moderatedAt) return { ok: false, code: 'moderated' };
+    if (!target.isPublic) return { ok: false, code: 'not_public' };
+    if (target.isPublished) return { ok: true, ree: target, recordId: null };
+    if (!input.selfTestId || !isUuid(input.selfTestId)) return { ok: false, code: 'check_required' };
+    const check = await publishCheck(tx, ownerId, reeId, now);
+    if (!check) return { ok: false, code: 'not_found' };
+    const refused = refusalOf(publishBlockers(check.findings, input.rights));
+    if (refused) return { ok: false, ...refused };
+    /* The run the publish rests on: the latest finished one, still valid (the blockers above say so). */
+    const resting = check.usableSelfTest ?? check.selfTest;
+    if (!resting || resting.id !== input.selfTestId) return { ok: false, code: 'self_test_stale' };
+    const passed = resting.passed === true;
+    if (!passed && input.force !== true) return { ok: false, code: 'self_test_failed' };
+    const record = publishRecord(check, input.rights);
+    const [row] = await tx
+      .insert(schema.reePublishCheck)
+      .values({
+        reeId,
+        userId: ownerId,
+        via: input.via,
+        apiKeyId: input.via === 'mcp' ? (input.apiKeyId ?? null) : null,
+        selfTestId: resting.id,
+        selfTestPassed: passed,
+        forced: !passed,
+        uploadRights: record.uploads.length > 0 ? input.rights.uploads === true : null,
+        uploads: record.uploads,
+        domains: record.domains,
+        seedPosts: input.seedPosts === true,
+        createdAt: now,
+      })
+      .returning({ id: schema.reePublishCheck.id });
+    return { ok: true, ree: await markPublished(tx, ownerId, reeId, now), recordId: row!.id };
+  });
 }

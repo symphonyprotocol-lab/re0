@@ -11,6 +11,7 @@ import { and, eq } from 'drizzle-orm';
 import { freezeDateAtWindowStart, pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
+import { publishForTest } from '../fixtures/publish';
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
 
@@ -71,7 +72,7 @@ async function person() {
 async function reeOf(ownerId: string, options: { isPublic?: boolean; queryFee?: number; answersPosts?: boolean } = {}) {
   await rees.saveDraft(ownerId, { ...newReeDraft(), name: uniqueName('Ree').slice(0, 40), description: 'A companion for testing.', category: 'business', isPublic: options.isPublic ?? true, queryFee: options.queryFee ?? 0, step: 4, reached: 4 });
   const { ree } = await rees.createReeFromDraft(ownerId);
-  if (ree.isPublic) await rees.setReePublished(ownerId, ree.id, true);
+  if (ree.isPublic) await publishForTest(ownerId, ree.id);
   const id = await knowledge.addKnowledge(ownerId, ree, { kind: 'text', title: `${ree.name} notes`, content: passage(`w${Date.now().toString(36)}`) });
   await knowledge.processKnowledge(id, { profile: false });
   if (options.answersPosts !== undefined) await db().update(schema.ree).set({ answersPosts: options.answersPosts }).where(eq(schema.ree.id, ree.id));
@@ -201,9 +202,14 @@ describeWithDb('MCP tools: Rees', () => {
 
     expect(errorOf(await call(client, 'publish_ree', { ree: created.id }))).toMatchObject({ error: 'invalid_input', reason: 'not_public' });
     await ok(client, 'update_ree', { ree: created.id, is_public: true });
-    const published = await ok(client, 'publish_ree', { ree: created.id });
-    expect(published).toMatchObject({ is_public: true, is_published: true });
-    expect(published.url).toContain(`/r/${created.slug}`);
+    /* Publishing runs the pre-publish check, on the web for now: the tool names the page. */
+    const refused = errorOf(await call(client, 'publish_ree', { ree: created.id })) as { error: string; reason?: string; url?: string } | null;
+    expect(refused).toMatchObject({ error: 'invalid_input', reason: 'publish_on_web' });
+    expect(refused?.url).toContain(`/rees/new?ree=${created.id}&step=3`);
+    expect(await rees.ownedRee(db(), owner, created.id)).toMatchObject({ isPublished: false });
+    await publishForTest(owner, created.id);
+    /* One already published is reported as it is. */
+    expect(await ok(client, 'publish_ree', { ree: created.id })).toMatchObject({ is_public: true, is_published: true });
 
     const own = await ok(client, 'get_ree', { ree: created.id });
     expect(own.settings).toMatchObject({ is_published: true, query_fee: 5, system_prompt: 'Answer briefly.' });

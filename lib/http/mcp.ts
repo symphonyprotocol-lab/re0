@@ -447,7 +447,7 @@ function registerReeTools(server: Server) {
     'publish_ree',
     {
       title: 'Publish or unpublish a Ree',
-      description: `Shows one of your public Rees to everyone (discovery, its page /r/<slug>, its share page), or hides it again with published: false (it stays public in its settings). A private Ree cannot be published: set is_public with update_ree first. Free. ${NEEDS_WRITE}`,
+      description: `Hides one of your published Rees again with published: false (it stays public in its settings). Publishing a Ree for everyone (discovery, its page /r/<slug>, its share page) runs a pre-publish check -- a self-test and the owner confirming the right to use its sources -- that is on the web for now: without published: false this returns the page where the user publishes it. Free. ${NEEDS_WRITE}`,
       inputSchema: z.object({ ree: OWN_REE, published: z.boolean().optional().describe('false unpublishes. Default true.') }),
       annotations: IDEMPOTENT,
     },

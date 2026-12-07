@@ -201,6 +201,7 @@ export function ReeHeader({ t, locale, detail, answers, full }: { t: Messages; l
       {ree.name}
       {deleted ? <Badge>{r.deletedBadge}</Badge> : <Badge tone={VISIBILITY_TONES[visibility]}>{t.consoleRees.rees.visibility[visibility]}</Badge>}
       {full && ree.pinOrder !== null && <Badge tone="info">{fill(r.pinned, { n: ree.pinOrder })}</Badge>}
+      {detail.publishes.forced > 0 && <Badge tone="warn">{fill(r.forcedBadge, { n: n(detail.publishes.forced) })}</Badge>}
     </>
   );
   const actions =
@@ -299,6 +300,19 @@ export function ReeOverviewTab({ t, locale, detail, from, qa }: { t: Messages; l
               [r.identity.categoryTags, ree.tags.length ? `${category} · ${ree.tags.join(separator)}` : category],
               [r.identity.dates, `${formatDay(ree.createdAt)} · ${formatDay(ree.updatedAt)}`],
               [r.identity.knowledge, fill(r.identity.sources, { n: n(sources.total) })],
+              ...(detail.publishes.latest
+                ? [
+                    [
+                      r.identity.lastPublish,
+                      fill(r.identity.publishLine, {
+                        time: formatDateTime(detail.publishes.latest.createdAt, locale),
+                        label: detail.publishes.latest.label,
+                        result: detail.publishes.latest.forced ? r.identity.forced : r.identity.passed,
+                        via: r.identity.via[detail.publishes.latest.via],
+                      }),
+                    ] as const,
+                  ]
+                : []),
             ]}
           />
         </Panel>

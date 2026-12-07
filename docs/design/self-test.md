@@ -353,10 +353,10 @@ check：`forced` 只在 `self_test_passed = false` 时为 `true`。
 | GET | `/api/rees/[id]/publish-check` | 主人 | 静态检查（§2），带最近一次自测的摘要 |
 | POST | `/api/rees/[id]/self-tests` `{maxCost, again?}` | 主人 | 开始自测（§6.1）；返回 `{selfTest: {id, status, started}}`，新建的 201，交还的 200（`started: false`）。错误码：`not_public`、`published`、`blocked`（409，带阻挡）、`daily_limit`（429）、`fee_changed`（409）、`insufficient_credits`（402，带 `needed` 和 `balance`）、`moderated`（403）、`not_found`（404）、`invalid_self_test`（422）。限流 `selfTest` |
 | GET | `/api/rees/[id]/self-tests/[testId]` | 主人 | `{selfTest}`：状态、每题的进度和结果、有效性（引用只带编号和来源，不带段落原文）。前端每 2 秒轮询一次，跑完就停。限流 `browse` |
-| POST | `/api/rees/[id]/publication` `{isPublished: true, selfTestId, rights: {uploads?, domains?}, force?, seedPosts?}` | 主人 | 发布（§1.3）。新增错误码：`check_required`、`self_test_required`、`self_test_stale`、`self_test_failed`（没带 `force`）、`rights_required`、`denied_sources`、`attribution_missing`、`sources_processing`、`no_ready_sources`。`{isPublished: false}` 照旧 |
+| POST | `/api/rees/[id]/publication` `{isPublished: true, selfTestId, rights: {uploads?, domains?}, force?, seedPosts?}` | 主人 | 发布（§1.3）。新增错误码：`check_required`（422，没带 `selfTestId`）、`self_test_required`、`self_test_running`、`self_test_stale`（自测已失效，或不是现在发布依据的那一次）、`self_test_failed`（没带 `force`）、`rights_required`（带 `uploads` 和还没勾的 `domains`）、`denied_sources`（带 `count`）、`attribution_missing`（带 `names`）、`sources_processing`（带 `count`）、`no_ready_sources`，都是 409。已经发布的原样返回，不写记录。`{isPublished: false}` 照旧 |
 | GET | `/api/cron/self-tests` | cron | 接着做停下的自测、30 分钟超时 |
 
-服务端代码：`lib/domain/source-policy.ts`、`lib/domain/self-test.ts`（费用、通过标准、有效性、阻挡的顺序，都是纯函数）、`lib/services/publish-check.ts`（静态检查、发布的复核和记录）、`lib/services/self-test.ts`（开始、跑、结束、cron）、共用评分器（§5.2）。`setReePublished(…, true)` 不再被网页和 MCP 直接调用，改成 `publishWithCheck(…)`；`setReePublished` 只留给暂停发布和后台。
+服务端代码：`lib/domain/source-policy.ts`、`lib/domain/self-test.ts`（费用、通过标准、有效性、阻挡的顺序，都是纯函数）、`lib/services/publish-check.ts`（静态检查、发布的复核和记录）、`lib/services/self-test.ts`（开始、跑、结束、cron）、共用评分器（§5.2）。`setReePublished(…, true)` 不再被网页和 MCP 直接调用，改成 `publishWithCheck(…)`；`setReePublished` 只用来暂停发布，要它把没发布的 Ree 发布出去时返回 `check_required`。后台恢复被下架的 Ree 有自己的写法，不经过它。
 
 ---
 
@@ -429,7 +429,8 @@ check：`forced` 只在 `self_test_passed = false` 时为 `true`。
 
 第 3 期的其他约定：
 
-- **MCP 没有不设关的空档**：第 3 期起，MCP 的 `publish_ree {published: true}` 一律拒绝，返回「请在网页上发布」（带 Ree 的发布链接）；`published: false`（暂停发布）照旧。第 4 期合并后换成走同一道关（§9）。
+- **MCP 没有不设关的空档**：第 3 期起，MCP 的 `publish_ree {published: true}` 对没发布的 Ree 一律拒绝：`invalid_input`，`reason: 'publish_on_web'`，`url` 是这个 Ree 新建第 3 步的地址（`/rees/new?ree={id}&step=3`，那里点「发布…」打开发布框）；已经发布的原样返回；`published: false`（暂停发布）照旧。第 4 期合并后换成走同一道关（§9）。
+- **后台的标记**（D11）：Ree 详情页头部在有「QA 没通过仍发布」的记录时显示一个警告色徽标「QA 没通过仍发布 · {n} 次」；概览的基本信息多一行「上次发布」：时间 · 自测编号 · 自测通过 / QA 没通过，仍然发布 · 网页 / MCP。后台没有设计稿，用 kit 的 `Badge` 和 `KeyValues`。
 - **后台恢复被下架的 Ree** 不走这道关：它恢复的是平台自己做的下架，不是主人的「没发布 → 发布」；照旧用 `setReePublished`，写后台审计，不写 `ree_publish_check`。主人自己暂停后再发布走关（D4）。
 - 发布时的复核在事务里调用 `publishCheck`，它在事务里依次执行查询（§2）。
 

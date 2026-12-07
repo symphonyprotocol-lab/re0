@@ -81,28 +81,3 @@ fieldset.rnew-fields { display: grid; gap: 16px; min-width: 0; margin: 0; paddin
 
 .rnew-in-form { display: grid; gap: 14px; min-width: 0; }
 .rnew-card[hidden] { display: none; }
-
-/* The publish check (publish-check.tsx): mock `.dlg section`, `.srcs`, `.sg`, `.srow`, `.pol`. */
-.rnew-check { display: grid; gap: 18px; }
-.rnew-check > section { min-width: 0; }
-.rnew-check h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-bottom: 8px; font-size: 15px; font-weight: 900; }
-.rnew-check h3 small { margin-left: auto; color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
-.rnew-check-sub { margin: 12px 0 8px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 900; }
-.rnew-srcs { overflow: hidden; border-radius: 18px; background: var(--color-re-bg); }
-.rnew-srcs > ul { margin: 0; padding: 0; list-style: none; }
-.rnew-sg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 12px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
-.rnew-sg > svg { width: 14px; height: 14px; }
-.rnew-sg b { color: var(--color-re-ink); font-weight: 900; }
-.rnew-sg.is-upl, .rnew-sg.is-upl b { background: var(--color-re-coral-50); color: var(--color-re-coral-700); }
-.rnew-srow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 8px 12px; border-top: 1px solid var(--color-re-line); background: var(--color-re-card); font-size: 13.5px; font-weight: 700; }
-.rnew-srcs > ul:first-child > .rnew-srow:first-child { border-top: 0; }
-.rnew-srow-t { display: flex; align-items: flex-start; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
-.rnew-srow-t svg { flex: none; width: 14px; height: 14px; margin-top: 3px; color: var(--color-re-muted); }
-.rnew-srow-u { grid-column: 1 / -1; color: var(--color-re-muted); font: 11px 'JetBrains Mono', ui-monospace, monospace; overflow-wrap: anywhere; }
-.rnew-srow-u.is-meta { padding-left: 20px; font-family: inherit; font-size: 12px; font-weight: 700; }
-.rnew-pol { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: var(--radius-re-pill); background: var(--color-re-info-bg); color: var(--color-re-info-text); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
-.rnew-pol.is-upl { background: var(--color-re-coral-50); color: var(--color-re-coral-700); }
-@media (max-width: 680px) {
-  .rnew-srow { grid-template-columns: minmax(0, 1fr); }
-  .rnew-pol { justify-self: start; }
-}
