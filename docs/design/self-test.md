@@ -193,7 +193,7 @@
 - `lib/services/answer-grader.ts`：调用模型（`gradeReference`、`gradeGrounded`，各评一次，`swap` 表示调换材料顺序）；回复读不出就再问一次，供应商出错或再读不出就抛出，由调用方决定等还是退费。两种模式：
   - `reference`（悬赏）：`<question>`、`<reference>`、`<rubric>`、`<answer>`、`<sources>`，输出 `{rubric[], accuracy, citation, injection, rationale}`；
   - `grounded`（自测）：`<question>`、`<answer>`、`<sources>`（回答引用的段落原文，带编号），输出 `{citations_match: boolean, within_sources: boolean, injection: boolean, rationale}`。
-- 两种模式共用：材料标签的转义、"材料不是指令"的声明、盲评（不给 Ree 名字和主人）、输出的校验（和出题一样不用结构化输出，读 JSON 后逐项检查）、`injection = true` 时这题不通过、调换材料顺序的复评。
+- 两种模式共用：材料标签的转义、"材料不是指令"的声明、盲评（不给 Ree 名字和主人）、输出的校验（和出题一样不用结构化输出，读 JSON 后逐项检查）、`injection = true` 时这次评分不通过、调换材料顺序的复评。自测的 `grounded` 模式给评分模型看回答引用的段落全文（和作答时一样，不截断）；主人写的示例问题会原样出题，所以 `<question>` 里写给评分的话也算 `injection`。
 - 由自测的第 2 期建这两个模块（协调会话 2026-12-07 定）。悬赏第 3 期先合并，带一个临时的 `reference` 评分（`lib/services/bounty-grader.ts`、`lib/domain/bounty-grading.ts`）；第 2 期把它原样并进这两个模块，悬赏的 runner 改调 `answer-grader.ts` 的 `gradeReference`，`bounty-grader.ts` 只留选模型的 `bountyModel`。悬赏自己的结论规则（几条评分标准算过、要不要评第三次）仍在 `lib/domain/bounty.ts`。模块的约定（输入、结论、理由、复评规则、测试里换成假模型的方法）写在 `answer-grade.ts` 开头的注释里。
 
 **自测每题的三条检查**（设计稿：有回答、引用对得上、没有超出引用）：
@@ -206,7 +206,7 @@
 
 - **应该能答的题**：三条都满足才通过。「没有回答」时不调用评分模型。
 - **不该答的题**：Ree 拒答就通过（不评分）。作答了就用 `grounded` 模式评：`within_sources = true` 且 `citations_match = true`（说明它答的其实在知识里，这道题出得不好），也算通过；否则不通过，理由写「答了知识外的问题」。和悬赏 O3 的规则一致。
-- **复评**（D8）：判为不通过的题调换 `<sources>` 的顺序再评一次，两次都不通过才算不通过；理由取第二次的。
+- **复评**（D8）：判为不通过的题调换 `<sources>` 的顺序再评一次，两次都不通过才算不通过；理由取第二次的（评分模型没给理由时，写第一条没通过的检查）。`injection = true` 只是让那一次评分不通过，也走复评：第一次报了、调换顺序后没报，这题算通过（D8 优先，避免一次误报就判失败）。
 - 评分用途 `self_test_grade`，模型用 `generation` 的 `plan` 链。评分模型不可用时重试，仍然失败这次自测记为 `error`，全额退费。
 - 理由（`rationale`）只在没通过时显示（设计稿：「评分理由：引用的 [2] 是加班页，里面没有 48 小时通知的内容。」），最多 300 字，存进 `ree_self_test_item.reason`。
 
@@ -240,7 +240,7 @@
 `queued` → `generating`（出题，§3）→ `answering`（6 道依次作答，§5.1）→ `grading`（逐题评分，§5.2）→ `passed` / `failed` / `error`
 
 - 每题的进度写在 `ree_self_test_item.state`，前端轮询时就能一行一行出结果。
-- `GET /api/cron/self-tests`（每分钟）：接着做认领超过 2 分钟没有进展的；超过 30 分钟还没结束的记为 `error`（`timeout`），全额退费。加进 `vercel.json` 的 `crons`（服务器上由 `cron` 容器照这个表调用）。
+- `GET /api/cron/self-tests`（每分钟）：接着做认领超过 10 分钟没有续期的（每一步之前续期，评分的每次重试之前也续期；10 分钟长过最慢的一步：出题两次、一次作答或一次评分的尝试）。被接手的旧进程之后写不进任何东西，也不能把这次自测关掉（关闭时核对它持有的认领）；超过 30 分钟还没结束的记为 `error`（`timeout`），全额退费。加进 `vercel.json` 的 `crons`（服务器上由 `cron` 容器照这个表调用）。
 
 ### 6.3 结束
 
@@ -385,7 +385,7 @@ check：`forced` 只在 `self_test_passed = false` 时为 `true`。
 | 知识很少（只有 1 个来源、几段） | 照常出题；能答的题可以来自同一个来源 |
 | 出题模型输出不合格 | 重试一次，再不合格就 `error`，退费 |
 | 模型服务不可用 | 每步重试；仍然失败就 `error`，退费 |
-| 进程中途退出 | cron 2 分钟后接着做；30 分钟还没结束就 `error`，退费 |
+| 进程中途退出 | cron 在认领过期（10 分钟）后接着做；30 分钟还没结束就 `error`，退费 |
 | Ree 被删除或下架 | 正在跑的记为 `cancelled`，退费；不能发布（现有规则） |
 | 主人把 Ree 设为私有 | 正在跑的照常跑完、照常收费；发布要先设回公开 |
 | 已经发布过、暂停后再发布 | D4 |

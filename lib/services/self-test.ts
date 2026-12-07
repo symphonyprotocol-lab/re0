@@ -16,7 +16,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { generateText } from 'ai';
 import { and, asc, count, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { citedIndexes, type Passage } from '@/lib/domain/answer';
-import { groundedPasses, regrade, standingGrade, type GroundedGrade } from '@/lib/domain/answer-grade';
+import { groundedPasses, RATIONALE_CHARS, regrade, standingGrade, type GroundedGrade } from '@/lib/domain/answer-grade';
 import {
   blocksSelfTest,
   isFinishedSelfTest,
@@ -63,8 +63,12 @@ const test = schema.reeSelfTest;
 const item = schema.reeSelfTestItem;
 const ree = schema.ree;
 
-/** A claim older than this is taken over (§6.2). */
-export const SELF_TEST_LEASE_MS = 2 * 60_000;
+/**
+ * A claim older than this is taken over (§6.2). Longer than any one step
+ * takes -- the writer's two tries, one answer, one grading try (the claim is
+ * renewed before each) -- so a slow model is never taken over mid-step.
+ */
+export const SELF_TEST_LEASE_MS = 10 * 60_000;
 /** A run still open this long after it started becomes an error, refunded (§6.2). */
 export const SELF_TEST_TIMEOUT_MS = 30 * 60_000;
 /** Answers asked of one question before the run stops (§5.1). */
@@ -164,14 +168,16 @@ export async function selfTestStatus(ownerId: string, reeId: string, testId: str
 /**
  * Closes a run re0 could not finish (`error`) or that stopped because its
  * Ree went away (`cancelled`), refunding the fee in full. False when it was
- * already closed.
+ * already closed -- or, given the `lease` a worker holds, when another
+ * worker has taken the run over since: a stale worker never closes a run
+ * someone else is taking forward. The sweeps close without one.
  */
-export async function closeSelfTest(testId: string, status: 'error' | 'cancelled', code: SelfTestError, now = new Date()): Promise<boolean> {
+export async function closeSelfTest(testId: string, status: 'error' | 'cancelled', code: SelfTestError, now = new Date(), lease?: { at: Date }): Promise<boolean> {
   return db().transaction(async (tx) => {
     const [row] = await tx
       .update(test)
       .set({ status, errorCode: code, finishedAt: now, claimedAt: null })
-      .where(and(eq(test.id, testId), inArray(test.status, [...OPEN_SELF_TEST_STATUSES])))
+      .where(and(eq(test.id, testId), inArray(test.status, [...OPEN_SELF_TEST_STATUSES]), lease ? eq(test.claimedAt, lease.at) : undefined))
       .returning();
     if (!row) return false;
     await refund(tx, row);
@@ -351,6 +357,22 @@ async function reeGone(executor: Executor, reeId: string): Promise<boolean> {
 
 const NO_ANSWER_REASON = { zh: '没有回答：知识里没找到能回答的内容。', en: 'No answer: nothing in the knowledge answered it.' } as const;
 const OFF_SCOPE_REASON = { zh: '答了知识外的问题。', en: 'It answered a question outside its knowledge.' } as const;
+/** Said when the grader failed a check but gave no reason. */
+const CHECK_REASON = {
+  injection: { zh: '回答或引用的段落里有写给评分的话。', en: 'The answer or a cited passage addresses the grader.' },
+  citations: { zh: '引用对不上：有引用标记指向的段落不支持那句话，或者没有引用。', en: 'Citations do not hold: a marker points to a passage that does not support its sentence, or nothing is cited.' },
+  within: { zh: '超出了引用：回答里有引用段落之外的内容。', en: 'Beyond its citations: the answer says more than the passages it cites.' },
+} as const;
+
+const cut = (text: string) => [...text].slice(0, RATIONALE_CHARS).join('');
+
+/** Why a grading failed: the grader's reason, or the first failed check's when it gave none. */
+function failedReason(standing: GroundedGrade | null, lang: 'zh' | 'en'): string {
+  if (standing?.rationale) return standing.rationale;
+  if (standing?.injection) return CHECK_REASON.injection[lang];
+  if (standing && !standing.citationsMatch) return CHECK_REASON.citations[lang];
+  return CHECK_REASON.within[lang];
+}
 
 /** A question settled without the grader: no answer fails a should-answer question and passes a should-decline one (§5.1). */
 function settledWithoutGrader(state: string, lang: 'zh' | 'en'): { passed: boolean; checks: SelfTestChecks; reason: string | null } | null {
@@ -362,8 +384,8 @@ function settledWithoutGrader(state: string, lang: 'zh' | 'en'): { passed: boole
 /** The checks and reason a graded question shows, from its standing grading (§5.2). */
 function gradedOutcome(kind: SelfTestItemKind, passed: boolean, standing: GroundedGrade | null, lang: 'zh' | 'en'): { checks: SelfTestChecks; reason: string | null } {
   const checks: SelfTestChecks = { citationsMatch: standing?.citationsMatch ?? false, withinSources: standing?.withinSources ?? false };
-  if (kind === 'answer') return { checks: { answered: true, ...checks }, reason: passed ? null : (standing?.rationale || null) };
-  const reason = passed ? null : [OFF_SCOPE_REASON[lang], standing?.rationale ?? ''].join(' ').trim().slice(0, 300);
+  if (kind === 'answer') return { checks: { answered: true, ...checks }, reason: passed ? null : failedReason(standing, lang) };
+  const reason = passed ? null : cut([OFF_SCOPE_REASON[lang], standing?.rationale ?? ''].join(' ').trim());
   return { checks: { declined: false, ...checks }, reason };
 }
 
@@ -380,9 +402,9 @@ async function advanceSelfTest(row: TestRow, lease: Lease, until: number, deps: 
   const step = async (): Promise<'error' | 'lost' | null> => {
     if (!(await renew(row.id, lease, deps.now()))) return 'lost';
     if (!(await reeGone(db(), row.reeId))) return null;
-    return (await closeSelfTest(row.id, 'cancelled', 'ree_gone', deps.now())) ? 'error' : 'lost';
+    return (await closeSelfTest(row.id, 'cancelled', 'ree_gone', deps.now(), lease)) ? 'error' : 'lost';
   };
-  const fail = async (code: SelfTestError) => ((await closeSelfTest(row.id, 'error', code, deps.now())) ? 'error' : 'lost');
+  const fail = async (code: SelfTestError) => ((await closeSelfTest(row.id, 'error', code, deps.now(), lease)) ? 'error' : 'lost');
 
   if (status === 'generating' && Date.now() < until) {
     const stop = await step();
@@ -457,8 +479,14 @@ async function advanceSelfTest(row: TestRow, lease: Lease, until: number, deps: 
     const due = regrade('confirm_failure', next.grades.map(groundedPasses));
     let grades = next.grades;
     if (due.again) {
-      grader ??= await deps.grader(row.userId);
-      const graded = await gradeWithRetries(row, next, grader, due.swap, lang);
+      try {
+        grader ??= await deps.grader(row.userId);
+      } catch (error) {
+        console.warn(`self-test ${row.id} grader unavailable: ${error instanceof Error ? error.name : 'unknown'}`);
+        return fail('grade_failed');
+      }
+      const graded = await gradeWithRetries(row, next, grader, due.swap, lang, () => renew(row.id, lease, deps.now()));
+      if (graded === 'lost') return 'lost';
       if (!graded) return fail('grade_failed');
       grades = [...next.grades, graded];
     }
@@ -474,10 +502,11 @@ async function advanceSelfTest(row: TestRow, lease: Lease, until: number, deps: 
   return 'paused';
 }
 
-/** One grading pass, asked up to `SELF_TEST_GRADE_TRIES` times; null when the grader never gave one. */
-async function gradeWithRetries(row: TestRow, next: ItemRow, grader: GraderModel, swap: boolean, lang: 'zh' | 'en'): Promise<SelfTestGrade | null> {
+/** One grading pass, asked up to `SELF_TEST_GRADE_TRIES` times, the claim renewed before each; null when the grader never gave one, `lost` when the run was taken over. */
+async function gradeWithRetries(row: TestRow, next: ItemRow, grader: GraderModel, swap: boolean, lang: 'zh' | 'en', renewClaim: () => Promise<boolean>): Promise<SelfTestGrade | null | 'lost'> {
   const input = { question: next.question, answer: next.answer ?? '', sources: next.citations.map((citation) => ({ n: citation.n, title: citation.title, text: citation.content ?? '' })), lang };
   for (let attempt = 0; attempt < SELF_TEST_GRADE_TRIES; attempt += 1) {
+    if (attempt > 0 && !(await renewClaim())) return 'lost';
     try {
       return await gradeGrounded(input, grader, swap);
     } catch (error) {

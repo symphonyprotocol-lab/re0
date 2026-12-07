@@ -63,6 +63,9 @@ describe('picking with a seed', () => {
       expect(picked).not.toContain('Hi');
     }
     expect(pickSamples(['Only one sample here?'], 3)).toEqual(['Only one sample here?']);
+    /* Compared as the writer's reply is checked: two that differ only in spacing are one question. */
+    expect(pickSamples(['How many  days of leave?', 'how many days of leave? '], 3)).toEqual(['how many days of leave?']);
+    expect(pickSamples(['年假有几天？'], 3)).toEqual(['年假有几天？']);
     expect(pickSamples([], 3)).toEqual([]);
   });
 
@@ -144,6 +147,7 @@ describe('reading what the writer wrote', () => {
     ['length', reply({ ...good, answerable: [{ question: 'x'.repeat(201), basis: ['S1'] }, good.answerable[1]] })],
     ['basis', reply({ ...good, answerable: [{ question: 'Where is S9 from?', basis: ['S9'] }, good.answerable[1]] })],
     ['basis', reply({ ...good, answerable: [{ question: 'Where is this from?', basis: [] }, good.answerable[1]] })],
+    ['basis', reply({ ...good, answerable: [null, good.answerable[1]] })],
     ['repeated', reply({ ...good, answerable: [good.answerable[0], { ...good.answerable[0], basis: ['S2'] }] })],
     ['repeated', reply({ ...good, answerable: [{ question: '  how many WEEKS of maternity leave? ', basis: ['S1'] }, good.answerable[1]] })],
     ['repeated', reply({ ...good, decline: [{ question: 'Is notice  needed?', why: '' }, good.decline[1]] })],

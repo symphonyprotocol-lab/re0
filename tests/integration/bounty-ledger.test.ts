@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
@@ -97,10 +97,24 @@ describeWithDb('bounty tables', () => {
   it('migrate again over existing rows without a change, one statement at a time', async () => {
     await winner(100);
     await aBounty();
-    const text = readFileSync(join(process.cwd(), 'db/migrations/0106_bounties.sql'), 'utf8');
-    for (const statement of text.split('--> statement-breakpoint')) {
-      const code = statement.split('\n').filter((line) => !line.trim().startsWith('--')).join('\n').trim();
-      if (code) await db().execute(sql.raw(code));
+    /*
+     * The migrations after it too, as production has them. A statement on a
+     * constraint a later migration sets again (0107 widens the credit
+     * reasons) is left to that migration: rows written since may only fit
+     * the later rule.
+     */
+    const folder = join(process.cwd(), 'db/migrations');
+    const files = readdirSync(folder).filter((name) => /^\d{4}_.*\.sql$/.test(name) && name >= '0106_bounties.sql').sort();
+    const statements = files.map((file) =>
+      readFileSync(join(folder, file), 'utf8')
+        .split('--> statement-breakpoint')
+        .map((statement) => statement.split('\n').filter((line) => !line.trim().startsWith('--')).join('\n').trim())
+        .filter(Boolean),
+    );
+    const constraintOf = (code: string) => /CONSTRAINT (?:IF EXISTS )?"([^"]+)"/.exec(code)?.[1];
+    for (const [at, codes] of statements.entries()) {
+      const setLater = new Set(statements.slice(at + 1).flat().map(constraintOf).filter(Boolean));
+      for (const code of codes) if (!setLater.has(constraintOf(code))) await db().execute(sql.raw(code));
     }
     expect(await db().select().from(schema.bountySettings)).toHaveLength(1);
   });

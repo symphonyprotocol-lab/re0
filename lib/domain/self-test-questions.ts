@@ -46,9 +46,14 @@ export function testLanguage(samples: readonly string[], fallback: string): 'zh'
   return samples.filter(han).length * 2 >= samples.length ? 'zh' : 'en';
 }
 
-/** The sample questions asked as they are: up to two, picked by the seed, each once. */
+/** How two questions are compared: case, spacing and the ends ignored. */
+const normal = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+/** Within the length rule, in characters (code points). */
+const fits = (text: string) => [...text].length >= QUESTION_CHARS.min && [...text].length <= QUESTION_CHARS.max;
+
+/** The sample questions asked as they are: up to two, picked by the seed, each once (compared as `readQuestions` compares them). */
 export function pickSamples(samples: readonly string[], seed: number): string[] {
-  const unique = [...new Map(samples.map((sample) => [sample.trim().toLowerCase(), sample.trim()])).values()].filter((sample) => sample.length >= QUESTION_CHARS.min && sample.length <= QUESTION_CHARS.max);
+  const unique = [...new Map(samples.map((sample) => [normal(sample), sample.trim().replace(/\s+/g, ' ')])).values()].filter(fits);
   return shuffled(unique, seeded(seed ^ 0x5bd1e995)).slice(0, SAMPLES_ASKED);
 }
 
@@ -76,7 +81,7 @@ export interface Excerpt extends ExcerptPick {
  * sources in the seed's order, each one's opening chunk (its overview)
  * first, then more of its chunks picked by the seed, at most three a source
  * -- one round across the sources before the next. Picked from the chunks'
- * lengths, so a large site's text is never read to choose.
+ * lengths alone, so only the picked chunks' text is fetched for the writer.
  */
 export function pickExcerpts(chunks: readonly ExcerptChunk[], seed: number): ExcerptPick[] {
   const random = seeded(seed);
@@ -152,8 +157,6 @@ export class UnusableQuestions extends Error {
   }
 }
 
-const normal = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
-
 /**
  * The six questions: the samples asked, then the writer's answerable ones,
  * then its decline ones -- or `UnusableQuestions` when the reply is not
@@ -179,11 +182,11 @@ export function readQuestions(reply: string, input: { samples: readonly string[]
     const question = item && typeof item === 'object' ? (item as { question?: unknown }).question : null;
     if (typeof question !== 'string') throw new UnusableQuestions('question');
     const trimmed = question.trim().replace(/\s+/g, ' ');
-    if ([...trimmed].length < QUESTION_CHARS.min || [...trimmed].length > QUESTION_CHARS.max) throw new UnusableQuestions('length');
+    if (!fits(trimmed)) throw new UnusableQuestions('length');
     return trimmed;
   };
-  const answerable = value.answerable.map((item): PlannedQuestion => {
-    const basis = (item as { basis?: unknown }).basis;
+  const answerable = value.answerable.map((item: unknown): PlannedQuestion => {
+    const basis = item && typeof item === 'object' ? (item as { basis?: unknown }).basis : null;
     if (!Array.isArray(basis) || basis.length === 0 || basis.some((label) => typeof label !== 'string' || !byLabel.has(label))) throw new UnusableQuestions('basis');
     return { kind: 'answer', question: text(item), fromSample: false, basis: [...new Set(basis.map((label) => byLabel.get(label as string)!))] };
   });
