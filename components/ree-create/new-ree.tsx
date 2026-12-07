@@ -272,9 +272,10 @@ export function NewRee({ owner, initialDraft }: { owner: string; initialDraft: R
       >
         <form className="rnew-in-form" noValidate onSubmit={(event) => event.preventDefault()}>
           <fieldset className="rnew-fields" disabled={locked}>
-            <NameField focus value={draft} onChange={update} />
-            <CategoryField value={draft} onChange={update} />
-            <SamplesField value={draft} onChange={update} optional hint={b.samplesHint} />
+            {/* The wizard's own field looks, as on step 2 (mock `#mine-info`). */}
+            <NameField focus label={w.nameLabel} value={draft} onChange={update} />
+            <CategoryField chips label={w.categoryLabel} hint={null} value={draft} onChange={update} />
+            <SamplesField list hint={b.samplesHint} value={draft} onChange={update} />
             {shown.length > 0 && (
               <section className="rform-product" aria-labelledby="rnew-hidden-title">
                 <div>

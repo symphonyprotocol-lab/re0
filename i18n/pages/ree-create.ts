@@ -11,7 +11,7 @@ export const zh = {
   before: {
     heading: '先起个名字',
     lede: '创建后就能加知识。其他内容之后再填，也可以随时修改。',
-    samplesHint: '每行一个，最多 3 个。现在填好，第一份知识处理完后就不会自动生成建议问题，也就没有这笔费用；留空的话，按现在的规则可能会自动生成，并使用 credits。',
+    samplesHint: '选填。现在填好，就不会自动生成建议问题，也不收这笔费用。',
     carry: '资料存放在 Ree 里，所以要先创建它。创建后，你刚才选的资料会接着加进去。',
     create: '创建 Ree（不会发布）',
     creating: '正在创建…',
@@ -156,7 +156,7 @@ export const en: Shape<typeof zh> = {
   before: {
     heading: 'First, give it a name',
     lede: 'Once it is created you can add knowledge. Everything else can wait, and you can change it at any time.',
-    samplesHint: 'One per line, up to three. Filled in now, no questions are suggested automatically after your first source is ready, so there is no charge for that. Left empty, they may be suggested and use credits under today’s rules.',
+    samplesHint: 'Optional. Filled in now, none are suggested for you, so there is no charge for that.',
     carry: 'Material is kept inside a Ree, so it is created first. Then what you just picked is added to it.',
     create: 'Create Ree (does not publish)',
     creating: 'Creating…',
