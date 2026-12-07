@@ -38,7 +38,6 @@ describe('npm scripts', () => {
   it('start locally, and leave building, production migrations and drizzle-kit as they were', () => {
     expect(scripts).toMatchObject({
       dev: 'node scripts/dev/start.mjs',
-      'dev:online': 'node scripts/dev/start.mjs --online',
       'db:migrate': 'node scripts/dev/db-migrate.mjs',
       build: 'next build',
       start: 'next start',
@@ -46,6 +45,8 @@ describe('npm scripts', () => {
       'db:deploy': 'tsx scripts/database-cutover-cli.mts deploy',
     });
     expect(readFileSync('.gitignore', 'utf8')).toMatch(/^\/\.re0-dev\/$/m);
+    /* One command: no other start script, and no option that changes what it reaches. */
+    expect(Object.keys(scripts).filter((name) => name.startsWith('dev'))).toEqual(['dev']);
   });
 
   it('never reach the test launcher, which refuses any database that is not temporary', () => {
@@ -72,17 +73,16 @@ describe('npm scripts', () => {
 describe('options', () => {
   it('accepts what keeps the address, and passes on only what is safe', async () => {
     const { parseArgs } = await load('launch.mjs');
-    const none = { help: false, newKey: false, allowUnfinished: false, online: false, passed: [] };
+    const none = { help: false, newKey: false, allowUnfinished: false, passed: [] };
     expect(parseArgs([], 3000)).toEqual(none);
     expect(parseArgs(['--new-local-key', '--allow-unfinished-sources'], 3000)).toEqual({ ...none, newKey: true, allowUnfinished: true });
     expect(parseArgs(['-p', '3000', '--hostname=localhost', '--disable-source-maps'], 3000)).toEqual({ ...none, passed: ['--disable-source-maps'] });
     expect(parseArgs(['--help'], 3000)).toMatchObject({ help: true });
-    expect(parseArgs(['--online'], 3000)).toEqual({ ...none, online: true });
   });
 
   it.each([
     [['-H', '0.0.0.0']], [['-H', '127.0.0.1']], [['--hostname=::']], [['-H']], [['-H0.0.0.0']], [['-p', '3001']], [['--port=0']],
-    [['--turbo']], [['--turbopack']], [['--experimental-https']], [['--experimental-upload-trace', 'https://trace.invalid']], [['--inspect=0.0.0.0']], [['--new-local-key=1']], [['--online=1']], [['--offline']], [['..']],
+    [['--turbo']], [['--turbopack']], [['--experimental-https']], [['--experimental-upload-trace', 'https://trace.invalid']], [['--inspect=0.0.0.0']], [['--new-local-key=1']], [['--online']], [['--online=1']], [['--offline']], [['..']],
   ])('refuses %j', async (argv) => {
     const { parseArgs } = await load('launch.mjs');
     expect(await stopped(() => parseArgs(argv, 3000))).toMatchObject({ exitCode: 2, message: expect.stringContaining('Not started') });
@@ -376,12 +376,13 @@ describe('a start, with stand-ins for everything outside it', () => {
   const keyMade = () => existsSync(join(home, 'home'));
   const warned = () => vi.mocked(console.warn).mock.calls.flat().join('\n');
 
-  async function start(config: Partial<FakeConfig> = {}, argv: string[] = []): Promise<{ code: number; message: string }> {
+  /** `online`: as `npm run dev` itself (start.mjs) starts it; tests and the test launcher do not. */
+  async function start(config: Partial<FakeConfig> = {}, argv: string[] = [], online = false): Promise<{ code: number; message: string }> {
     writeFakes(home, { ...READY, ...config });
     const { launch } = await load('launch.mjs');
     const { target, tools } = fakes(home);
     try {
-      return { code: await launch(target, argv, tools), message: '' };
+      return { code: await launch(target, argv, tools, { online }), message: '' };
     } catch (error) {
       const { message, exitCode } = error as { message: string; exitCode?: number };
       if (exitCode === undefined) throw error;
@@ -440,7 +441,7 @@ describe('a start, with stand-ins for everything outside it', () => {
   };
 
   it('online, gives Next the keys from .env.local and opens the guard, after the same checks', async () => {
-    expect(await start({ envLocal: ONLINE_KEYS }, ['--online'])).toEqual({ code: 0, message: '' });
+    expect(await start({ envLocal: ONLINE_KEYS }, [], true)).toEqual({ code: 0, message: '' });
     const [next, login] = JSON.parse(readFileSync(join(home, 'started.json'), 'utf8')) as { env: Record<string, string> }[];
     expect(next!.env).toMatchObject({
       ...ONLINE_KEYS, RE0_DEV_ONLINE: '1', RE0_DEV_FONTS: '1', APP_BASE_URL: 'http://localhost:1',
@@ -454,7 +455,17 @@ describe('a start, with stand-ins for everything outside it', () => {
     expect(calls).toEqual(['env.local', 'port', 'port', 'query state', 'query unfinished', 'query sealed', 'query state', 'start']);
     const printed = vi.mocked(console.log).mock.calls.flat().join('\n');
     for (const value of Object.values(ONLINE_KEYS).filter((value) => value !== 'sandbox')) expect(printed).not.toContain(value);
-    expect(printed).toMatch(/on +Google sign-in[\s\S]*off +GitHub sign-in[\s\S]*on +Payments \(Paddle sandbox\)/);
+    expect(printed).toMatch(/on +Google sign-in[\s\S]*off +GitHub sign-in[\s\S]*on +Models[\s\S]*on +Payments \(Paddle sandbox\)/);
+  });
+
+  it.each([
+    ['no .env.local', {}],
+    ['no gateway key', { ...ONLINE_KEYS, AI_GATEWAY_API_KEY: '' }],
+  ])('online, starts with %s, models closed, and says what is off', async (_name, envLocal) => {
+    expect(await start({ envLocal }, [], true)).toEqual({ code: 0, message: '' });
+    const [next] = JSON.parse(readFileSync(join(home, 'started.json'), 'utf8')) as { env: Record<string, string> }[];
+    expect(next!.env).toMatchObject({ RE0_DEV_ONLINE: '1', LLM_BASE_URL: 'http://127.0.0.1:9/v1', AI_GATEWAY_API_KEY: 'local-only', LLM_API_KEY: 'local-only' });
+    expect(vi.mocked(console.log).mock.calls.flat().join('\n')).toMatch(/off +Models \(AI Gateway; calls are paid\)/);
   });
 
   it('online, never lets .env.local choose the database, file store, site or local key', async () => {
@@ -468,19 +479,19 @@ describe('a start, with stand-ins for everything outside it', () => {
   });
 
   it.each([
-    ['there is no gateway key', { ...ONLINE_KEYS, AI_GATEWAY_API_KEY: '' }, 'AI_GATEWAY_API_KEY is not set'],
+    ['a value has a $', { ...ONLINE_KEYS, GOOGLE_OAUTH_CLIENT_SECRET: 'made-up$OTHER' }, 'has a "$"'],
     ['Paddle is not the sandbox', { ...ONLINE_KEYS, PADDLE_ENVIRONMENT: 'production' }, 'must be "sandbox"'],
     ['the Paddle key is live', { ...ONLINE_KEYS, PADDLE_API_KEY: 'pdl_live_apikey_madeup' }, 'not a sandbox key'],
     ['the site address is another', { ...ONLINE_KEYS, APP_BASE_URL: 'https://made-up.invalid' }, 'APP_BASE_URL in .env.local is not http://localhost:1'],
   ])('online, stops before anything else when %s, and never prints a value', async (_name, envLocal, message) => {
-    const result = await start({ envLocal }, ['--online']);
+    const result = await start({ envLocal }, [], true);
     expect(result).toMatchObject({ code: 1, message: expect.stringContaining(message) });
     expect(result.message).not.toMatch(/made-up|madeup/);
     expect(readFileSync(join(home, 'calls.log'), 'utf8').trim()).toBe('env.local');
     expect([started(), keyMade()]).toEqual([false, false]);
   });
 
-  it('reads .env.local only when online', async () => {
+  it('reads .env.local only when npm run dev itself starts it; tests and the test launcher stay closed', async () => {
     expect((await start({ envLocal: ONLINE_KEYS })).code).toBe(0);
     expect(readFileSync(join(home, 'calls.log'), 'utf8')).not.toContain('env.local');
     const [next] = JSON.parse(readFileSync(join(home, 'started.json'), 'utf8')) as { env: Record<string, string> }[];

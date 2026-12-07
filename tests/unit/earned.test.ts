@@ -58,6 +58,21 @@ describe('earned credits are not spent', () => {
   });
 });
 
+describe('spend order is total', () => {
+  const at = new Date(now.getTime() - 60_000);
+  it('orders grants equal on source, expiry and age by id, whatever order they came in', () => {
+    const packs = ['c', 'a', 'b'].map((id) => grant(id, 'pack', 100, { createdAt: at }));
+    for (const input of [packs, [...packs].reverse()]) expect(spendOrder(input, now).map((entry) => entry.id)).toEqual(['a', 'b', 'c']);
+    const earned = ['y', 'x'].map((id) => grant(id, 'earned', 100, { createdAt: at, withdrawableAt: at }));
+    for (const input of [earned, [...earned].reverse()]) expect(spendOrder(input, now, ['earned']).map((entry) => entry.id)).toEqual(['x', 'y']);
+  });
+
+  it('still puts age before id', () => {
+    const older = grant('z', 'pack', 100, { createdAt: new Date(at.getTime() - 1000) });
+    expect(spendOrder([grant('a', 'pack', 100, { createdAt: at }), older], now).map((entry) => entry.id)).toEqual(['z', 'a']);
+  });
+});
+
 describe('conversion', () => {
   it('rounds down, and the paid part never gains from rounding', () => {
     expect(convertedCredits(5_000, 10_000)).toBe(5_000);

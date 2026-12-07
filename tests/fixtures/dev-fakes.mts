@@ -14,7 +14,7 @@ import { planMigrations, type AppliedRow } from '../../scripts/dev/database.mjs'
 import type { LocalMigration } from '../../scripts/migration-journal.mjs';
 
 export interface FakeConfig {
-  /** What `.env.local` gives `npm run dev:online`: listed names only, as online.mjs reads them. */
+  /** What `.env.local` gives `npm run dev`: listed names only, as online.mjs reads them. */
   envLocal?: Record<string, string>;
   local: LocalMigration[];
   applied: AppliedRow[];

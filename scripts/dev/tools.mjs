@@ -20,7 +20,7 @@ export const TOOLS = Object.freeze({
   takeLock,
   portBusy,
   runTogether,
-  /* The listed names in this checkout's .env.local, for `npm run dev:online` only. */
+  /* The listed names in this checkout's .env.local, read only when `npm run dev` itself starts online. */
   envLocal: () => readEnvLocal(),
   flush: fs.fsyncSync,
   freeBytes: (dir) => {
