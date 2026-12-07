@@ -9,14 +9,22 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { and, eq, inArray } from 'drizzle-orm';
+import { NextRequest } from 'next/server';
 import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
 import { consoleAdministrator } from '../fixtures/console-administrator';
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
 
+let token: string | undefined;
+vi.mock('next/headers', () => ({
+  cookies: async () => ({ get: (name: string) => (name === 're0_session' && token ? { value: token } : undefined) }),
+  headers: async () => new Headers(),
+}));
+
 const { db, schema } = await import('@/lib/infra/db');
-const { createSession } = await import('@/lib/services/auth');
+const { createSession, sessionTokenHash } = await import('@/lib/services/auth');
+const { POST: startRoute } = await import('@/app/api/bounties/entries/[id]/runs/route');
 const knowledge = await import('@/lib/services/knowledge');
 const rees = await import('@/lib/services/rees');
 const runs = await import('@/lib/services/bounty-runs');
@@ -372,6 +380,50 @@ describeWithDb('starting a blind test', () => {
     const answers = await answersOf(runId);
     expect(answers.every((answer) => answer.state === 'no_answer')).toBe(true);
     expect((await runOf(runId)).status).toBe('failed');
+  });
+});
+
+describeWithDb('two crons at once', () => {
+  it('take a run forward once: one answer and two gradings a question, one charge, one place', async () => {
+    const row = await liveBounty();
+    const { userId, entry } = await entrant(row.id);
+    const runId = await started(row.id, userId, entry.id);
+    const calls = fake.grades.calls;
+    await Promise.all([tick(), tick(), tick()]);
+    expect(await runOf(runId)).toMatchObject({ status: 'passed', slotState: 'kept' });
+    expect(fake.grades.calls - calls).toBe(10);
+    expect((await answersOf(runId)).every((answer) => answer.attempts === 1 && answer.grades.length === 2)).toBe(true);
+    expect((await ledgerOf(runId)).map((line) => line.reason).sort()).toEqual(['bounty_run_fee', 'bounty_run_hold']);
+    expect(await bountyOf(row.id)).toMatchObject({ slotsTaken: 1 });
+    expect((await noticesOf(userId)).map((notice) => notice.kind)).toEqual(['bounty_run_passed']);
+  });
+});
+
+describeWithDb('the start route', () => {
+  it('wants a session, the fee the page showed and enough credits', async () => {
+    const row = await liveBounty();
+    const { userId, entry } = await entrant(row.id, 0);
+    const call = (fee: unknown, id = entry.id) =>
+      startRoute(new NextRequest(`http://localhost:3000/api/bounties/entries/${id}/runs`, { method: 'POST', body: JSON.stringify({ fee }), headers: { 'content-type': 'application/json', origin: 'http://localhost:3000', host: 'localhost:3000' } }), { params: Promise.resolve({ id }) });
+    token = undefined;
+    expect((await call(200)).status).toBe(401);
+    token = crypto.randomUUID();
+    await db().insert(schema.session).values({ id: await sessionTokenHash(token), userId, expiresAt: new Date(Date.now() + 60_000) });
+    expect((await call('x')).status).toBe(400);
+    expect((await call(200, 'nope')).status).toBe(404);
+    const changed = await call(150);
+    expect(changed.status).toBe(409);
+    expect(await changed.json()).toMatchObject({ error: 'fee_changed' });
+    const fee = (await balanceOf(db(), userId)) + 1;
+    await db().update(schema.bounty).set({ runFeeCredits: fee }).where(eq(schema.bounty.id, row.id));
+    const short = await call(fee);
+    expect(short.status).toBe(402);
+    expect(await short.json()).toMatchObject({ error: 'insufficient_credits' });
+    await db().update(schema.bounty).set({ runFeeCredits: 0 }).where(eq(schema.bounty.id, row.id));
+    const ok = await call(0);
+    expect(ok.status).toBe(201);
+    expect((await ok.json()).runId).toMatch(/^[0-9a-f-]{36}$/);
+    token = undefined;
   });
 });
 
