@@ -21,16 +21,16 @@ export const zh = {
   revoked: 'Key 已吊销',
   access: { read: '只读 + 提问', write: '允许修改' },
   form: {
-    title: '创建 API Key',
+    title: '新建 API key',
     subtitle: '给 Claude Code、Codex 这类客户端用。',
-    name: '名称',
+    name: '名字',
     nameNote: '最多 60 字',
     namePlaceholder: '例如：我的笔记本 · Claude Code',
     expiry: '有效期',
     expiryOptions: { never: '永不过期', d30: '30 天', d90: '90 天', d365: '1 年' },
     write: '允许修改',
-    writeHint: '可以发帖、追问、创建和删除 Ree、管理知识库与评论。不开启时只能搜索、查看和提问。创建后不能更改，需要时请新建 Key。',
-    submit: '创建',
+    writeHint: '能发帖和追问、建 Ree、加知识、改资料、发布、评论、删除。不勾时只能搜索、查看和提问。建好后不能改。',
+    submit: '新建',
   },
   created: {
     title: '复制你的 API Key',
@@ -45,8 +45,7 @@ export const zh = {
     body: '每个客户端都用 API key 连接，放在 Authorization 头里。claude.ai 和 ChatGPT 网页版的连接器不支持。',
     url: 'MCP 地址',
     claude: 'Claude Code',
-    json: '其他客户端（JSON 配置）',
-    tools: '所有 Key 可用：search_rees、get_ree、list_my_rees、list_favorite_rees、list_posts、get_post、list_knowledge、list_ree_comments、get_share_link、ree_statistics，以及 ask_ree（提问，会扣 credits）。「允许修改」的 Key 还可以：create_post、add_followup（会扣 credits）、publish_post、update_post、trash_post、delete_followup、save_post、mark_helpful、respond_paid_request、create_ree、update_ree、publish_ree、delete_ree、add_knowledge（会扣 credits）、delete_knowledge、add_ree_comment、delete_ree_comment、favorite_ree。',
+    tools: '工具：问 Ree、发帖和追问、建 Ree、加知识、改资料、发布、评论和收藏、删除。',
     copy: '复制',
   },
   errors: {
@@ -84,7 +83,7 @@ export const en: Shape<typeof zh> = {
   revoked: 'Key revoked',
   access: { read: 'Read + ask', write: 'Can make changes' },
   form: {
-    title: 'Create an API key',
+    title: 'New API key',
     subtitle: 'For clients like Claude Code and Codex.',
     name: 'Name',
     nameNote: 'up to 60',
@@ -92,7 +91,7 @@ export const en: Shape<typeof zh> = {
     expiry: 'Expiry',
     expiryOptions: { never: 'Never', d30: '30 days', d90: '90 days', d365: '1 year' },
     write: 'Allow changes',
-    writeHint: 'Post, follow up, create and delete Rees, manage knowledge and comments. Without it the key can only search, read and ask. This cannot be changed later; create a new key when you need it.',
+    writeHint: 'Can post and follow up, create Rees, add knowledge, edit details, publish, comment and delete. Without it the key can only search, read and ask. Fixed once created.',
     submit: 'Create',
   },
   created: {
@@ -108,8 +107,7 @@ export const en: Shape<typeof zh> = {
     body: 'Every client connects with an API key in the Authorization header. The web connectors in claude.ai and ChatGPT aren’t supported.',
     url: 'MCP endpoint',
     claude: 'Claude Code',
-    json: 'Other clients (JSON config)',
-    tools: 'Every key: search_rees, get_ree, list_my_rees, list_favorite_rees, list_posts, get_post, list_knowledge, list_ree_comments, get_share_link, ree_statistics, and ask_ree (spends credits). Keys that may make changes also: create_post, add_followup (spend credits), publish_post, update_post, trash_post, delete_followup, save_post, mark_helpful, respond_paid_request, create_ree, update_ree, publish_ree, delete_ree, add_knowledge (spends credits), delete_knowledge, add_ree_comment, delete_ree_comment, favorite_ree.',
+    tools: 'Tools: ask, post and follow up, create Rees, add knowledge, edit details, publish, comment and save, delete.',
     copy: 'Copy',
   },
   errors: {

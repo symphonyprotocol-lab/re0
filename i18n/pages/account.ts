@@ -5,6 +5,8 @@ export const zh = {
   title: '账户',
   lede: '资料、余额、收入和 API key。',
   nav: { ledger: '收支明细', redeem: '兑换码', payouts: '收入和提现', api: 'API key 和 MCP' },
+  /** The identity page's way back: the nav's short label is too terse on its own. */
+  payoutsBack: '收入和提现',
   failed: { title: '这一页没能打开', body: '出了点问题，请稍后再试。' },
   earned: '收入明细',
   ledger: { previous: '上一段', next: '下一段', apply: '应用', clear: '清除搜索', search: '搜索' },
@@ -20,7 +22,6 @@ export const zh = {
   api: {
     clients: '客户端',
     codex: 'Codex',
-    other: '其他客户端',
     codexNote: '写进 ~/.codex/config.toml，并把 Key 放进环境变量 RE0_API_KEY。',
   },
   invite: { title: '邀请朋友加入 re0' },
@@ -30,6 +31,7 @@ export const en: Shape<typeof zh> = {
   title: 'Account',
   lede: 'Profile, balance, earnings and API keys.',
   nav: { ledger: 'Activity', redeem: 'Redeem', payouts: 'Payouts', api: 'API keys & MCP' },
+  payoutsBack: 'Earnings and payouts',
   failed: { title: 'This page could not load', body: 'Something went wrong. Please try again.' },
   earned: 'Earned breakdown',
   ledger: { previous: 'Previous period', next: 'Next period', apply: 'Apply', clear: 'Clear search', search: 'Search' },
@@ -45,7 +47,6 @@ export const en: Shape<typeof zh> = {
   api: {
     clients: 'Client',
     codex: 'Codex',
-    other: 'Other clients',
     codexNote: 'Put this in ~/.codex/config.toml and the key in the RE0_API_KEY environment variable.',
   },
   invite: { title: 'Invite friends to re0' },

@@ -27,7 +27,7 @@ export default async function IdentityPage() {
   return (
     <main className={`${UI_ROOT} ui-page`}>
       <div className="ui-page-in is-wide acct-page">
-        <BackLink href="/settings?tab=payouts" label={t.account.nav.payouts} />
+        <BackLink href="/settings?tab=payouts" label={t.account.payoutsBack} />
         {official ? (
           <>
             <h1 className="ui-sr">{f.title}</h1>

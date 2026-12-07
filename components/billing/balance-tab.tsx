@@ -146,9 +146,10 @@ export async function BalanceTab({ userId, query }: { userId: string; query: Rec
         <Section
           className="bill-product"
           title={
-            <>
+            /* One span: the heading is a flex row, and its gap would split the price from its period. */
+            <span>
               Plan · <ProductPrice price={prices.plan} kind="plan" locale="en" labels={t.site.prices} /> / {b.plan.per}
-            </>
+            </span>
           }
         >
           <p className="bill-tag">
@@ -180,9 +181,9 @@ export async function BalanceTab({ userId, query }: { userId: string; query: Rec
         <Section
           className="bill-product"
           title={
-            <>
+            <span>
               Pack · <ProductPrice price={prices.pack} kind="pack" locale="en" labels={t.site.prices} />
-            </>
+            </span>
           }
         >
           <p className="bill-tag">

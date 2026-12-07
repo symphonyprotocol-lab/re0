@@ -10,8 +10,8 @@ import { fill, formatDate, formatDateTime, formatNumber, formatShortDate } from 
 import { PaypalButton, RequestPayoutButton } from '@/components/payouts/payout-dialogs';
 import { OfficialNotice } from '@/components/settings/role-tab';
 import { Row, Section } from '@/components/account/parts';
-import { Icon } from '@/components/ui/icons';
-import { Badge, Button, buttonClass, Note } from '@/components/ui/kit/parts';
+import { Icon, type IconName } from '@/components/ui/icons';
+import { Badge, Button, buttonClass, Note, StateCard } from '@/components/ui/kit/parts';
 import '@/components/billing/billing.css';
 
 /**
@@ -45,33 +45,38 @@ export async function PayoutCard({ userId }: { userId: string }) {
             : '';
   const feedback = record?.reason && (kyc === 'rejected' || kyc === 'reset') ? record.reason : null;
 
+  /* The two steps as v47 draws them (acPayout `step`): a coral icon, done or not, and the step's one action. */
+  const identityAction = verified ? (
+    <Link href="/settings/identity" className={buttonClass('secondary', { small: true })}>
+      {c.view}
+    </Link>
+  ) : closed ? (
+    kyc === 'none' ? (
+      <Badge>{c.closedTag}</Badge>
+    ) : (
+      <Link href="/settings/identity" className={buttonClass('secondary', { small: true })}>
+        {c.viewStatus}
+      </Link>
+    )
+  ) : kyc === 'pending' ? (
+    <Button look="white" small disabled>
+      {c.pending}
+    </Button>
+  ) : (
+    <Link href="/settings/identity" className={buttonClass('primary', { small: true })}>
+      {kyc === 'rejected' || kyc === 'reset' ? c.resubmit : c.submit}
+    </Link>
+  );
+
   return (
     <>
-      <Section title={c.title} aside={<Badge tone="info">{c.tag}</Badge>}>
-        <p>
-          {fill(c.lede, { min: n(overview.minimum), usd: usd(overview.minimum) })}
-          {overview.minimumOverride && ` ${c.ownMinimum}`}
-        </p>
+      <Section title={c.title} className="acct-payout">
+        <Badge tone="info">{c.tag}</Badge>
+        {overview.minimumOverride && <p className="acct-fine">{`${fill(c.lede, { min: n(overview.minimum), usd: usd(overview.minimum) })} ${c.ownMinimum}`}</p>}
 
         <div>
-          <Step done={verified} index="1" title={c.identity} body={detail}>
-            {verified ? (
-              <Badge tone="ok" icon="check">
-                {c.verified}
-              </Badge>
-            ) : closed ? (
-              kyc === 'none' ? (
-                <Badge>{c.closedTag}</Badge>
-              ) : (
-                <Link href="/settings/identity" className={buttonClass('secondary', { small: true })}>
-                  {c.viewStatus}
-                </Link>
-              )
-            ) : (
-              <Link href="/settings/identity" className={buttonClass('secondary', { small: true })}>
-                {kyc === 'pending' ? c.view : kyc === 'rejected' || kyc === 'reset' ? c.resubmit : c.submit}
-              </Link>
-            )}
+          <Step icon={verified ? 'check' : 'shield'} title={c.identity} body={detail}>
+            {identityAction}
           </Step>
           {feedback && (
             <div className="acct-quote">
@@ -89,8 +94,8 @@ export async function PayoutCard({ userId }: { userId: string }) {
             </p>
           )}
 
-          <Step done={Boolean(overview.paypalEmail) && verified} index="2" title={c.paypal} body={overview.paypalEmail ?? c.paypalHint}>
-            <PaypalButton email={overview.paypalEmail} disabled={!verified} />
+          <Step icon={overview.paypalEmail ? 'check' : 'wallet'} title={c.paypal} body={overview.paypalEmail ?? c.paypalHint}>
+            {verified && <PaypalButton email={overview.paypalEmail} disabled={false} />}
           </Step>
         </div>
 
@@ -105,17 +110,15 @@ export async function PayoutCard({ userId }: { userId: string }) {
             <RequestPayoutButton withdrawable={overview.withdrawable} minimum={overview.minimum} email={overview.paypalEmail} enabled={stage === 'eligible'} />
           ) : closed ? (
             <Button look="white" disabled>{c.closedTag}</Button>
-          ) : kyc === 'pending' ? (
-            <Button look="white" disabled>{c.pending}</Button>
           ) : (
-            <Link href="/settings/identity" className={buttonClass('primary')}>
-              {c.verify}
-            </Link>
+            <Button look="primary" icon="wallet" disabled>
+              {c.request}
+            </Button>
           )}
         </div>
         {closed && <Note tone="warn">{kyc === 'none' ? t.payouts.identity.closed.none : t.payouts.identity.closed.resubmit}</Note>}
         {(overview.maturing > 0 || overview.locked > 0) && (
-          <p className="ui-small">
+          <p className="acct-fine">
             {overview.maturing > 0 && overview.nextMaturesAt && (
               <>
                 {fill(c.maturing, { amount: usd(overview.maturing), days: String(EARNED_MATURITY_DAYS), next: usd(overview.nextMaturing), date: formatShortDate(overview.nextMaturesAt, Date.now(), locale) })}
@@ -127,39 +130,41 @@ export async function PayoutCard({ userId }: { userId: string }) {
         )}
         {blocked && verified && <Note tone="warn" icon="clock">{blocked}</Note>}
         {open && <Progress t={t} locale={locale} payout={open} />}
-        <p className="ui-small">{c.flow}</p>
+        <p className="acct-fine">{c.flow}</p>
       </Section>
 
       <Section title={c.historyTitle}>
         {overview.history.length === 0 ? (
-          <div className="acct-none">
-            <strong>{c.historyEmpty}</strong>
-            <p>{closed ? c.historyEmptyClosed : c.historyEmptyBody}</p>
-          </div>
+          <StateCard icon="wallet" title={c.historyEmpty} body={closed ? c.historyEmptyClosed : c.historyEmptyBody} />
         ) : (
+          /* Each payout in one line (v47 dz-row): the amount, then its day and what happened to it. */
           <div>
-            {overview.history.map((payout) => (
-              <Row
-                key={payout.id}
-                title={<strong>{usd(payout.credits)}</strong>}
-                note={
-                  <>
-                    <p>{payout.paypalEmail}</p>
-                    <p>{fill(c.requestedAt, { time: formatDateTime(payout.createdAt, locale) })}</p>
-                    {(payout.status === 'rejected' ? payout.reviewNote : payout.failureReason) && <p>{payout.status === 'rejected' ? payout.reviewNote : payout.failureReason}</p>}
-                    {payout.status === 'paid' && payout.paidCents !== null && (
-                      <p>
-                        {fill(c.net, { paid: formatCentsUsd(payout.paidCents), fee: usd(payout.feeCredits ?? 0) })}
-                        <br />
-                        {fill(c.transfer, { id: payout.transferId ?? '—' })}
-                      </p>
-                    )}
-                  </>
-                }
-              >
-                <PayoutStateTag status={payout.status} label={c.status[payout.status]} />
-              </Row>
-            ))}
+            {overview.history.map((payout) => {
+              const outcome =
+                payout.status === 'paid' && payout.paidCents !== null
+                  ? `${fill(c.net, { paid: formatCentsUsd(payout.paidCents), fee: usd(payout.feeCredits ?? 0) })} · ${fill(c.transfer, { id: payout.transferId ?? '—' })}`
+                  : payout.status === 'rejected'
+                    ? payout.reviewNote
+                    : payout.status === 'failed'
+                      ? payout.failureReason
+                      : null;
+              return (
+                <Row
+                  key={payout.id}
+                  title={<strong>{usd(payout.credits)}</strong>}
+                  note={
+                    <p>
+                      <time dateTime={new Date(payout.createdAt).toISOString()} title={formatDateTime(payout.createdAt, locale)}>
+                        {formatShortDate(payout.createdAt, Date.now(), locale)}
+                      </time>
+                      {outcome && ` · ${outcome}`}
+                    </p>
+                  }
+                >
+                  <PayoutStateTag status={payout.status} label={c.status[payout.status]} />
+                </Row>
+              );
+            })}
           </div>
         )}
       </Section>
@@ -167,9 +172,9 @@ export async function PayoutCard({ userId }: { userId: string }) {
   );
 }
 
-function Step({ done, index, title, body, children }: { done: boolean; index: string; title: string; body: string; children: ReactNode }) {
+function Step({ icon, title, body, children }: { icon: IconName; title: string; body: string; children: ReactNode }) {
   return (
-    <Row done={done} icon={done ? <Icon name="check" className="" /> : index} title={<strong>{title}</strong>} note={<p>{body}</p>}>
+    <Row coral icon={<Icon name={icon} className="" />} title={<strong>{title}</strong>} note={<p>{body}</p>}>
       {children}
     </Row>
   );

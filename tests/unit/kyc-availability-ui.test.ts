@@ -119,7 +119,9 @@ describe('the payout card', () => {
   it('is unchanged when open, and for those verified or under review', async () => {
     for (const state of ['none', 'rejected', 'reset'] as const) {
       const html = await card(true, state);
-      expect(html).toContain(t.card.verify);
+      /* v47: the way to the form is the identity step's own button. */
+      expect(html).toContain('href="/settings/identity"');
+      expect(html).toMatch(new RegExp(`>${state === 'none' ? t.card.submit : t.card.resubmit}<`));
       expect(html).not.toContain(t.identity.closed.title);
     }
     for (const state of ['pending', 'verified'] as const) expect(await card(false, state)).toBe(await card(true, state));
