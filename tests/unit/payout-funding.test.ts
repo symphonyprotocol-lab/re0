@@ -26,7 +26,7 @@ const payer = (id: string, credits: number, extra: Partial<FundingPayerRow> = {}
   activeElsewhere: true,
   ...extra,
 });
-const sources = { invite: 0, paid: 1_000, welcome: 0, redeemed: 0, console: 0, earnedFree: 0, refunded: 0 };
+const sources = { invite: 0, bounty: 0, paid: 1_000, welcome: 0, redeemed: 0, console: 0, earnedFree: 0, refunded: 0 };
 
 describe('payout funding signals (review H2)', () => {
   it('compares e-mails lower-cased with the +tag dropped', () => {

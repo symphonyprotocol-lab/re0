@@ -193,7 +193,7 @@ describeWithDb('the payout review page shows where the money came from (review H
     expect(s.fresh).toEqual({ payers: 1, share: 450_000 / drawn });
     expect(s.exclusive).toEqual({ payers: 1, share: 450_000 / drawn });
     expect(s.maxFee).toEqual({ questions: 45, share: 45 / 61 });
-    expect(s.sources).toEqual({ paid: drawn, invite: 0, welcome: 2_000, redeemed: 0, console: 0, earnedFree: 0, refunded: 10_000 });
+    expect(s.sources).toEqual({ paid: drawn, invite: 0, bounty: 0, welcome: 2_000, redeemed: 0, console: 0, earnedFree: 0, refunded: 10_000 });
     expect(s.flags.sort()).toEqual(['exclusive_payers', 'fresh_payers', 'max_fee', 'refunded', 'shared_identity', 'top_payer']);
 
     const [top, ...rest] = s.ranked;

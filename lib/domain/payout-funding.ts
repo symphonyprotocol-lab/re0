@@ -31,6 +31,8 @@ export interface FundingSources {
   paid: number;
   /** Withdrawable earned credits that began as an invitation reward (directly or through earlier query fees). */
   invite: number;
+  /** Withdrawable earned credits that began as a bounty reward re0 paid (directly or through earlier query fees). */
+  bounty: number;
   welcome: number;
   /** Redeem codes. */
   redeemed: number;

@@ -320,6 +320,7 @@ export const zh = {
     sources: {
       paid: '充值（Plan、Pack）',
       invite: '邀请奖励',
+      bounty: '悬赏奖励（re0 出资）',
       refunded: '已退款的充值',
       welcome: '赠送（注册、任务、打卡、超额的邀请奖励）',
       redeemed: '兑换码',
@@ -690,6 +691,7 @@ export const en: Shape<typeof zh> = {
     sources: {
       paid: 'Purchases (Plan, Pack)',
       invite: 'Invitation rewards',
+      bounty: 'Bounty rewards (paid by re0)',
       refunded: 'Refunded purchases',
       welcome: 'Gifts (sign-up, tasks, check-ins, invitation rewards past the limits)',
       redeemed: 'Redeem codes',
