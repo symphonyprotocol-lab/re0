@@ -45,6 +45,8 @@ function usable(grant: SpendableGrant, now: Date): boolean {
  * when a caller names it: a payout, a conversion, a deduction, a refund's
  * take-back); within a source, soonest to expire, then oldest. Earned
  * credits are never in the default: using the product does not spend them.
+ * Grants equal on all of that (two bought in the same instant) go by id, so
+ * the order never depends on how the database happened to return them.
  */
 export function spendOrder(grants: readonly SpendableGrant[], now: Date, sources: readonly GrantSource[] = SPENDABLE_SOURCES): SpendableGrant[] {
   return grants
@@ -61,7 +63,9 @@ export function spendOrder(grants: readonly SpendableGrant[], now: Date, sources
       const aEnd = a.expiresAt?.getTime() ?? Number.POSITIVE_INFINITY;
       const bEnd = b.expiresAt?.getTime() ?? Number.POSITIVE_INFINITY;
       if (aEnd !== bEnd) return aEnd - bEnd;
-      return a.createdAt.getTime() - b.createdAt.getTime();
+      const byAge = a.createdAt.getTime() - b.createdAt.getTime();
+      if (byAge !== 0) return byAge;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
     });
 }
 

@@ -40,7 +40,7 @@ vi.mock('@/lib/services/payouts', () => ({
 vi.mock('@/components/ui/toast', () => ({ useToast: () => () => {} }));
 
 const { IdentityForm } = await import('@/components/payouts/identity-form');
-const { PayoutCard, maskEmail } = await import('@/components/payouts/payout-card');
+const { PayoutCard, maskEmail, payoutTone } = await import('@/components/payouts/payout-card');
 const { NoticesTab } = await import('@/components/settings/notices-tab');
 const { KycAvailabilityCard } = await import('@/components/admin/kyc-availability-card');
 
@@ -135,6 +135,12 @@ describe('the payout card', () => {
     expect(html).toContain('pay•••@example.test');
     expect(html).not.toContain('payee@example.test');
     for (const value of [record.legalName, record.documentLast4]) expect(html).not.toContain(value);
+  });
+
+  it('colours the history as v47 does: paid ok, rejected err, failed and open ones warn', () => {
+    expect(payoutTone('paid')).toBe('ok');
+    expect(payoutTone('rejected')).toBe('err');
+    for (const status of ['failed', 'pending', 'approved'] as const) expect(payoutTone(status)).toBe('warn');
   });
 
   it('masks an address down to its first letters and its domain', () => {

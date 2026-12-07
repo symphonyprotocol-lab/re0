@@ -74,6 +74,7 @@ export function KnowledgeStep({ reeId, knowledge }: { reeId: string; knowledge: 
       <AddKnowledgePanel
         reeId={reeId}
         bare
+        carry
         onAdded={() => {
           toast(k.addModal.added);
           void load();

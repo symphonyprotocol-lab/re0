@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addOutcomeOf, attemptCreate, createPress, createRee, draftSaved, hiddenFieldFor, inOneTab, outcomeOf, type Answer, type LockManagerLike } from '@/components/ree-create/create';
 import { clearMarker, forgetMarker, hasMarker, writeMarker } from '@/components/ree-create/marker';
+import { afterCreate, claimHandOver, handOver, holdsAny, NOTHING_HELD, peekHandOver, type Held } from '@/components/ree-create/first-add';
 import { changedFields, MAIN_FIELDS, mainFormOf, mergeForSave, saveRee, stepIn, stepOf, type SaveAnswer } from '@/components/ree-create/save';
 import { coerceDraft, newReeDraft } from '@/lib/domain/ree';
 import type { Ree } from '@/lib/services/rees';
@@ -361,5 +362,116 @@ describe('saving a step', () => {
   it('reads the step in the browser as the server would', () => {
     const steps = { '': 1, 'step=1': 1, 'step=2': 2, 'step=3': 3, 'step=4': 1, 'step=': 1, 'step=2&step=3': 1, 'ree=x&step=3': 3 };
     for (const [query, step] of Object.entries(steps)) expect(stepIn(new URLSearchParams(query)), query).toBe(step);
+  });
+});
+
+/*
+ * The first add before there is a Ree (first-add.ts, new-ree.tsx): what was
+ * picked waits in the page and the name window opens; only 创建 makes the
+ * Ree, once; then what was picked goes to it, once.
+ */
+describe('adding before the Ree exists', () => {
+  const pdf = () => new File(['%PDF'], 'handbook.pdf', { type: 'application/pdf' });
+  const link: Held['pane'] = { kind: 'page', links: 'https://example.com/a', site: '', repo: '', title: '', content: '' };
+
+  /** The page as new-ree.tsx runs it: the window, what is held, and every request it sends. */
+  function page(post: () => Promise<Answer> = async () => answer(201, { id: ID })) {
+    const sent: string[] = [];
+    const press = createPress();
+    const state = { asking: null as 1 | 2 | null, held: NOTHING_HELD, url: null as string | null };
+    const request = {
+      save: async () => {
+        sent.push('PUT');
+        return answer(200, { draft: coerceDraft(oldDraft) });
+      },
+      post: async () => {
+        sent.push('POST');
+        return post();
+      },
+    };
+    return {
+      sent,
+      state,
+      /** The panel holds what was picked and asks for a name. */
+      add(held: Held) {
+        state.held = held;
+        state.asking = 1;
+      },
+      cancel() {
+        state.asking = null;
+      },
+      async create() {
+        const result = await press(() => attemptCreate(me, oldDraft, request, undefined));
+        if (result !== 'pressed' && result.kind === 'created') {
+          handOver(result.id, state.held);
+          state.url = afterCreate(result.id, state.asking ?? 1, state.held);
+          state.asking = null;
+        }
+        if (result !== 'pressed' && result.kind === 'unknown') state.asking = null;
+        return result;
+      },
+    };
+  }
+  afterEach(() => {
+    const left = peekHandOver(ID);
+    if (left) claimHandOver(ID, left);
+  });
+
+  it('holds the first add and asks for a name, sending nothing', () => {
+    const p = page();
+    p.add({ files: [pdf()], consent: false, pane: null });
+    expect(p.state.asking).toBe(1);
+    expect(holdsAny(p.state.held)).toBe(true);
+    expect(p.sent).toEqual([]);
+  });
+
+  it('keeps what was picked when the window is closed, and makes nothing', () => {
+    const p = page();
+    const file = pdf();
+    p.add({ files: [file], consent: true, pane: link });
+    p.cancel();
+    expect(p.state.asking).toBe(null);
+    expect(p.state.held.files).toEqual([file]);
+    expect(p.state.held.pane).toEqual(link);
+    expect(p.sent).toEqual([]);
+    expect(peekHandOver(ID)).toBe(null);
+  });
+
+  it('makes one Ree from 创建, then hands what was picked to its step 1, once', async () => {
+    const p = page();
+    const held: Held = { files: [pdf()], consent: true, pane: link };
+    p.add(held);
+    p.cancel();
+    p.add(held);
+    expect(await Promise.all([p.create(), p.create()])).toEqual([{ kind: 'created', id: ID }, 'pressed']);
+    expect(p.sent).toEqual(['PUT', 'POST']);
+    expect(p.state.url).toBe(`/rees/new?ree=${ID}&step=1`);
+    /* The next page's panel, drawn and run twice as React does in development: it sends once. */
+    const seen = peekHandOver(ID);
+    expect(seen).toBe(held);
+    expect(peekHandOver(ID)).toBe(held);
+    expect(claimHandOver(ID, seen!)).toBe(true);
+    expect(claimHandOver(ID, seen!)).toBe(false);
+    expect(peekHandOver(ID)).toBe(null);
+  });
+
+  it('goes to step 2 from 下一步 only when nothing waits to be added', () => {
+    expect(afterCreate(ID, 2, NOTHING_HELD)).toBe(`/rees/new?ree=${ID}&step=2`);
+    expect(afterCreate(ID, 2, { files: [pdf()], consent: false, pane: null })).toBe(`/rees/new?ree=${ID}&step=1`);
+    expect(afterCreate(ID, 1, NOTHING_HELD)).toBe(`/rees/new?ree=${ID}&step=1`);
+    handOver(ID, NOTHING_HELD);
+    expect(peekHandOver(ID)).toBe(null);
+  });
+
+  it('hands nothing over and sends nothing more when the answer is lost', async () => {
+    const p = page(async () => answer(0, { error: 'network' }));
+    const held: Held = { files: [pdf()], consent: false, pane: null };
+    p.add(held);
+    expect(await p.create()).toEqual({ kind: 'unknown' });
+    expect(await p.create()).toEqual({ kind: 'unknown' });
+    expect(p.sent).toEqual(['PUT', 'POST']);
+    expect(p.state.held).toBe(held);
+    expect(peekHandOver(ID)).toBe(null);
+    forgetMarker();
   });
 });
