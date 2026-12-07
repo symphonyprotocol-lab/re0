@@ -121,18 +121,18 @@ export function CheckoutSummary(props: CheckoutSummaryProps) {
             <LegalLinks text={kind === 'plan' ? c.consentPlan : c.consentPack} terms={c.terms} privacy={c.privacy} />
           </Checkbox>
           {!paymentsOn && signedIn && (
-            <Note tone="err" icon="info" role="alert">
+            <Note tone="err" icon="alert" role="alert">
               {c.errors.payments_unavailable}
             </Note>
           )}
           {error && (
-            <Note tone="err" icon="info" role="alert">
+            <Note tone="err" icon="alert" role="alert">
               {error}{' '}
               {error === c.errors.renewal_pending && <Link href="/settings?tab=balance">{names.balance}</Link>}
             </Note>
           )}
           {phase === 'closed' && (
-            <Note tone="warn" icon="info" role="status">
+            <Note tone="warn" icon="alert" role="status">
               {c.closed}
             </Note>
           )}

@@ -81,8 +81,9 @@ export function OwnerReeStatistics({ t, locale, data, basePath, sourcesHref, sho
             { content: day(record.createdAt), label: heads[2] },
           ],
         }));
-  const showShare = data.share.visits > 0 || data.share.conversations > 0 || (data.share.shareable && data.answers > 0);
-  const showChecks = data.checks.answers > 0;
+  /* As the mock-up: citation checks and the share page only for a period with answers; the checks only once some were checked. */
+  const showShare = data.answers > 0;
+  const showChecks = showShare && data.checks.answers > 0;
 
   return (
     <div className="ostat">

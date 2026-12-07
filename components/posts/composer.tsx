@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
-import { POST_DETAIL_MAX, POST_MAX_ANSWERS, POST_QUESTION_MAX, PRIVATE_POST_MAX_REES, PRIVATE_POST_SUGGESTIONS, type PostQuote, type PostView, type PrivateReeOption } from '@/lib/domain/post';
+import { POST_DETAIL_MAX, POST_MAX_ANSWERS, POST_QUESTION_MAX, PRIVATE_POST_MAX_REES, PRIVATE_POST_SUGGESTIONS, quotedAnswerIn, type PostQuote, type PostView, type PrivateReeOption } from '@/lib/domain/post';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import { shouldLookUp, suggestRequest } from '@/components/ask/flow';
 import { askRefusalText, askTextProblem, privateMaxCost, privatePostBody, publicPostBody, publishedPostHref, withPrices, type AskRefusal, type Mention } from '@/components/ask/rules';
@@ -105,7 +105,7 @@ export function PublicPostForm({ mention: initialMention = null, quote = null, a
       .then((response) => (response.ok ? (response.json() as Promise<PostView>) : null))
       .then((view) => {
         if (!live) return;
-        const shown = quote.answerId ? view?.answers.find((entry) => entry.id === quote.answerId && entry.state === 'answered') : null;
+        const shown = quote.answerId && view ? quotedAnswerIn(view, quote.answerId) : null;
         if (!view || view.status !== 'published' || view.deleted || (quote.answerId && !shown)) return setQuoted('gone');
         setQuoted({
           kind: shown ? 'answer' : 'post',

@@ -112,7 +112,7 @@ describe('a price that changed', () => {
 
 describe('a quote', () => {
   const answer = { id: 'a', reeId: 'r', reeName: '解答者', reeSlug: 's', reeAvatar: null, reeColor: 'sage', state: 'answered', text: '七天 [1]。' };
-  const view = (over = {}) => ({ id: 'p', visibility: 'public', status: 'published', deleted: false, question: '年假？', author: { kind: 'visitor' }, createdAt: '2026-12-01T00:00:00Z', answers: [answer], ...over }) as unknown as PostView;
+  const view = (over = {}) => ({ id: 'p', visibility: 'public', status: 'published', deleted: false, question: '年假？', author: { kind: 'visitor' }, createdAt: '2026-12-01T00:00:00Z', answers: [answer], followups: [], ...over }) as unknown as PostView;
   const ready = (quote: QuoteState | null, visibility: AskVisibility = 'public') => canSend({ form: { visibility, question: '问题' }, imagesReady: true, quote, finding: false, low: false, busy: false });
 
   it('stops a public post while it loads, and when it is known to be gone', () => {
@@ -136,6 +136,10 @@ describe('a quote', () => {
     expect(shown).toMatchObject({ state: 'shown', quote: { kind: 'answer', answer: { reeId: 'r', text: '七天。' } }, mention: { id: 'r', name: '解答者' } });
     expect(quoteFrom(200, view(), null)).toMatchObject({ state: 'shown', quote: { kind: 'post', answer: null }, mention: null });
     expect(ready(shown)).toBe(true);
+    /* An answer of a follow-up round may be quoted too, while its round is published; the card stays the post's. */
+    const round = (status: string) => view({ followups: [{ status, answers: [{ ...answer, id: 'f' }] }] });
+    expect(quoteFrom(200, round('published'), 'f')).toMatchObject({ state: 'shown', quote: { kind: 'answer', question: '年假？', answer: { id: 'f' } } });
+    expect(quoteFrom(200, round('hidden'), 'f')).toEqual({ state: 'gone' });
   });
 
   it('the rest stops either kind', () => {

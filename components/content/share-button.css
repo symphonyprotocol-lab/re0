@@ -1,10 +1,17 @@
-/* The share window (components/content/share-button.tsx). */
+/* The share window (components/content/share-button.tsx): v47 shareDlg, `.ep`, `.shp-dq`, `.cn-qr`. */
 .ui-icon-btn.sharebtn-raised { background: var(--color-re-card); box-shadow: var(--shadow-re-sm); }
-.sharebox { display: grid; gap: 16px; }
-.sharebox-link { display: flex; flex-wrap: wrap; gap: 8px; }
-.sharebox-link .ui-input { flex: 1 1 220px; width: auto; }
-.sharebox-qr { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 14px; border-radius: var(--radius-re-card); background: var(--color-re-bg); }
-.sharebox-qr > div { display: grid; flex: 1 1 180px; justify-items: start; gap: 6px; min-width: 0; }
-.sharebox-code { display: grid; flex: none; place-items: center; width: 132px; height: 132px; border-radius: var(--radius-re-action); background: var(--color-re-card); color: var(--color-re-faint); }
-.sharebox-code img { width: 120px; height: 120px; }
+.sharebox { display: grid; gap: 14px; }
+/* The code to scan, its words beside it; one column, centred, on a phone. */
+.sharebox-qr { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; align-items: center; }
+.sharebox-qr > div { display: grid; justify-items: start; gap: 4px; min-width: 0; }
+.sharebox-qr b { font-size: 13px; font-weight: 900; }
+.sharebox-qr p { margin: 0; color: var(--color-re-muted); font-size: 12px; font-weight: 600; line-height: 1.55; }
+.sharebox-qr .ui-act { margin-left: -10px; }
+.sharebox-code { display: grid; place-items: center; width: 112px; height: 112px; padding: 8px; border-radius: 10px; background: var(--color-re-card); box-shadow: var(--shadow-re-sm); color: var(--color-re-faint); }
+.sharebox-code img { width: 96px; height: 96px; }
 .sharebox-code svg { width: 32px; height: 32px; }
+/* 更多分享方式 at the start of the buttons, 打开分享页 at the end (v47 `.dlg-f .sp`). */
+.sharebox-gap { flex: 1; }
+@media (max-width: 880px) {
+  .sharebox-qr { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+}

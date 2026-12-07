@@ -101,6 +101,22 @@ for (const locale of ['zh', 'en'] as const) {
 }
 
 it('keeps checkout’s note that Paddle is the merchant of record', () => {
-  expect(messages('zh').site.checkout.paddleNote).toBe('结账由 Paddle 托管，Paddle 作为经销商处理付款、税费与发票。RE0 不接触你的银行卡信息。');
-  expect(messages('en').site.checkout.paddleNote).toBe('Checkout is hosted by Paddle, our merchant of record, which handles payment, tax, and invoices. RE0 never sees your card details.');
+  expect(messages('zh').site.checkout.paddleNote).toBe('结账由 Paddle 托管，Paddle 作为经销商处理付款、税费与发票。re0 不接触你的银行卡信息。');
+  expect(messages('en').site.checkout.paddleNote).toBe('Checkout is hosted by Paddle, our merchant of record, which handles payment, tax, and invoices. re0 never sees your card details.');
+});
+
+it('names the legal tabs shortly in English and reads 关于’s heading as one sentence in either language', async () => {
+  state.locale = 'en';
+  Object.assign(state, { user: null, pathname: '/legal/terms' });
+  const terms = render('en', await TermsPage());
+  expect(terms).toMatch(/class="[^"]*ui-tab" href="\/en\/legal\/terms">Terms</);
+  expect(terms).toMatch(/class="[^"]*ui-tab" href="\/en\/legal\/privacy">Privacy</);
+  expect(terms).toContain('<h1');
+  Object.assign(state, { pathname: '/about' });
+  const about = render('en', await AboutPage());
+  const heading = about.slice(about.indexOf('<h1'), about.indexOf('</h1>'));
+  expect(heading.replace(/<[^>]+>/g, '')).toBe(messages('en').publicPages.about.headline.join(' '));
+  state.locale = 'zh';
+  const zh = render('zh', await AboutPage());
+  expect(zh.slice(zh.indexOf('<h1'), zh.indexOf('</h1>')).replace(/<[^>]+>/g, '')).toBe(messages('zh').publicPages.about.headline.join(''));
 });
