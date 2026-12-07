@@ -8,7 +8,7 @@
  * nothing logged carries a question.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
 import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
@@ -432,6 +432,8 @@ describeWithDb('the sweeps', () => {
     const row = await liveBounty();
     const { userId, entry } = await entrant(row.id);
     const runId = await started(row.id, userId, entry.id);
+    /* Earlier files may have left one featured: one at a time. */
+    await db().update(schema.bounty).set({ featuredAt: null }).where(isNotNull(schema.bounty.featuredAt));
     await db().update(schema.bounty).set({ deadlineAt: new Date(Date.now() - 1_000), featuredAt: new Date() }).where(eq(schema.bounty.id, row.id));
     await tick();
     expect(await bountyOf(row.id)).toMatchObject({ status: 'ended', featuredAt: null });
