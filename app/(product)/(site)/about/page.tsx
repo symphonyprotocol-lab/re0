@@ -14,6 +14,7 @@ import { Icon, type IconName } from '@/components/ui/icons';
 import { Badge, buttonClass, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { AnswerDemo, DemoButton } from '@/components/site/answer-demo';
 import { Faq } from '@/components/site/faq';
+import { HeroLines } from '@/components/site/hero-lines';
 import { PublicPage } from '@/components/site/public-page';
 import { SaveRee } from '@/components/site/save-ree';
 import { publicPage, SITE_NAME } from '@/lib/seo';
@@ -28,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const FAQ = ['q1', 'q2', 'q8', 'q3', 'q4'] as const;
 
-const SOURCES = ['file', 'text', 'audio', 'code', 'globe', 'pen'] as const satisfies readonly IconName[];
+const SOURCES = ['file', 'text', 'mic', 'code', 'globe', 'pen'] as const satisfies readonly IconName[];
 const FEATURES = ['book', 'shield', 'users'] as const satisfies readonly IconName[];
 
 /**
@@ -50,9 +51,7 @@ export default async function AboutPage() {
       <header className="pub-hero">
         <span className="pub-pill">{a.pill}</span>
         <h1>
-          {a.headline.map((line) => (
-            <span key={line}>{line}</span>
-          ))}
+          <HeroLines lines={a.headline} locale={locale} />
         </h1>
         <p>{a.lede}</p>
         <div className="pub-actions">

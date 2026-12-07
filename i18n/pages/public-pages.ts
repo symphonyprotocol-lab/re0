@@ -9,6 +9,7 @@ import type { Shape } from '@/i18n/format';
 export const zh = {
   loading: '页面加载中…',
   legalPages: '条款和政策',
+  legalTabs: { terms: '服务条款', privacy: '隐私政策' },
   legalEyebrow: { terms: 're0 / 条款', privacy: 're0 / 隐私' },
   login: {
     hello: '你好，新的知识伙伴',
@@ -43,7 +44,7 @@ export const zh = {
       { activity: '公开帖子的每个回答', cost: '{baseFee} credits / 次，每帖最多 {postMaxAnswers} 个、{postMaxAutoCost} credits' },
       { activity: '圆桌总结', cost: '{postSummaryFee} credits / 次' },
       { activity: '没有 Ree 能回答时的 AI 通用回答', cost: '{baseFee} credits' },
-      { activity: '处理知识', cost: '按第三方实际成本' },
+      { activity: '处理知识', cost: '按第三方实际成本（先预留 {knowledgeHold} credit）' },
       { activity: '音频转写', cost: '按转写模型实际成本' },
     ],
     bountyCost: { activity: '悬赏盲测', cost: '每次由悬赏写明，开始时扣，没过不退' },
@@ -115,6 +116,7 @@ export const zh = {
 export const en: Shape<typeof zh> = {
   loading: 'Loading the page…',
   legalPages: 'Terms and policies',
+  legalTabs: { terms: 'Terms', privacy: 'Privacy' },
   legalEyebrow: { terms: 're0 / TERMS', privacy: 're0 / PRIVACY' },
   login: {
     hello: 'Hello, knowledge companion',
@@ -149,7 +151,7 @@ export const en: Shape<typeof zh> = {
       { activity: 'Each answer on a public post', cost: '{baseFee} credits, at most {postMaxAnswers} per post ({postMaxAutoCost} credits)' },
       { activity: 'Round-table summary', cost: '{postSummaryFee} credits each' },
       { activity: 'General AI answer when no Ree can', cost: '{baseFee} credits' },
-      { activity: 'Process knowledge', cost: 'Actual third-party cost' },
+      { activity: 'Process knowledge', cost: 'Actual third-party cost ({knowledgeHold} credit reserved first)' },
       { activity: 'Audio transcription', cost: 'Actual transcription model cost' },
     ],
     bountyCost: { activity: 'Bounty blind test', cost: 'Set by each bounty, charged at the start, not refunded on a fail' },

@@ -15,6 +15,7 @@ import { Icon } from '@/components/ui/icons';
 import { Badge, buttonClass, Note } from '@/components/ui/kit/parts';
 import { UserAvatar } from '@/components/ui/ree-avatar';
 import { CheckoutPanel } from '@/components/checkout/checkout-panel';
+import { HeroLines } from '@/components/site/hero-lines';
 import { PublicPage } from '@/components/site/public-page';
 import '@/components/site/pricing.css';
 import '@/components/checkout/checkout.css';
@@ -31,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function CheckoutPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const query = await searchParams;
-  const [user, { t }, prices] = await Promise.all([currentUser(), serverMessages(), currentPricing()]);
+  const [user, { t, locale }, prices] = await Promise.all([currentUser(), serverMessages(), currentPricing()]);
   const linked = typeof query._ptxn === 'string' ? query._ptxn : null;
   const pending = linked && /^txn_[a-z0-9]{10,64}$/.test(linked) ? linked : null;
   const previous = user && pending ? await pendingCheckoutPricing(user.id, pending) : null;
@@ -75,7 +76,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
       <div className="buy">
         <div className="buy-about">
           <h1>
-            <span>{c.headline1}</span> <span>{c.headline2}</span>
+            <HeroLines lines={[c.headline1, c.headline2]} locale={locale} />
           </h1>
           <section className="pub-section">
             <div className="buy-account-head">

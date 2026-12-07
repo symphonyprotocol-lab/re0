@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n/client';
 import { messages } from '@/i18n';
-import { EARNED_MATURITY_DAYS, QUERY_BASE_FEE, QUERY_FEE } from '@/lib/constants';
+import { EARNED_MATURITY_DAYS, KNOWLEDGE_INITIAL_HOLD, QUERY_BASE_FEE, QUERY_FEE } from '@/lib/constants';
 import { POST_DAILY_LIMIT, POST_MAX_ANSWERS, POST_SUMMARY_FEE } from '@/lib/domain/post';
 import { defaultPrice } from '@/lib/domain/pricing';
 
@@ -57,6 +57,7 @@ describe('价格', () => {
     expect(html).toContain(`公开发帖</dt><dd>免费，每天最多 ${POST_DAILY_LIMIT} 条`);
     expect(html).toContain(`公开帖子的每个回答</dt><dd>${QUERY_BASE_FEE} credits / 次，每帖最多 ${POST_MAX_ANSWERS} 个、${POST_MAX_ANSWERS * QUERY_BASE_FEE} credits`);
     expect(html).toContain(`圆桌总结</dt><dd>${POST_SUMMARY_FEE} credits / 次`);
+    expect(html).toContain(`处理知识</dt><dd>按第三方实际成本（先预留 ${KNOWLEDGE_INITIAL_HOLD} credit）`);
     expect(html).toContain('公开帖子怎么收费？');
     expect(html).toMatch(/<main class="[^"]*\bui-page\b/);
     expect(html.match(/<h1\b/g)).toHaveLength(1);
