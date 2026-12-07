@@ -706,15 +706,17 @@ export async function creditQueryFee(
  * caller's to release first. Returns what it took; again, it takes nothing.
  */
 export async function clawBackGrant(tx: Tx, grantId: string, entryId: string, note: string | null = null, now = new Date()): Promise<number> {
+  /* Grant before entry, the order `moveGrants` → `takeRemaining` locks them in, so a clawback and a release into the same grant never deadlock. */
+  const [grant] = await tx
+    .select({ userId: schema.creditGrant.userId, bountyFunded: schema.creditGrant.bountyFunded, source: schema.creditGrant.source })
+    .from(schema.creditGrant)
+    .where(eq(schema.creditGrant.id, grantId))
+    .for('update');
   const [entry] = await tx
     .select({ userId: schema.bountyEntry.userId, grantId: schema.bountyEntry.awardGrantId })
     .from(schema.bountyEntry)
     .where(eq(schema.bountyEntry.id, entryId))
     .for('update');
-  const [grant] = await tx
-    .select({ userId: schema.creditGrant.userId, bountyFunded: schema.creditGrant.bountyFunded, source: schema.creditGrant.source })
-    .from(schema.creditGrant)
-    .where(eq(schema.creditGrant.id, grantId));
   if (!entry || entry.grantId !== grantId || !grant || !grant.bountyFunded || grant.source !== 'earned' || grant.userId !== entry.userId) {
     throw new Error('clawBackGrant: not this entry’s bounty reward');
   }

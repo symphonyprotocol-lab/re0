@@ -5,9 +5,14 @@
 -- hold kind, the seven bounty notice kinds, one reward per entry and one fee hold per run.
 --
 -- The version already running is not affected: it writes none of the new values, and the new columns
--- have defaults. The widened checks are added NOT VALID and then validated, so writes go on while the
--- rows are read. The two partial unique indexes are built under a brief write lock on credit_entry and
--- credit_hold. Every statement can run again, in one transaction or one at a time.
+-- have defaults. On existing tables, ADD COLUMN and DROP/ADD CONSTRAINT take an exclusive lock (no reads
+-- or writes) on credit_grant, credit_entry, credit_hold and notice; the checks are added NOT VALID and
+-- then validated, and the two partial unique indexes are built under a write lock on credit_entry and
+-- credit_hold. Run one statement at a time (CI, the integration tests), each lock ends with its
+-- statement: the exclusive ones are brief, and VALIDATE lets reads and writes go on while it scans. Run
+-- in one transaction (`db:deploy`), every lock is held until the commit, so reads and writes on those
+-- four tables wait for the whole migration. Every statement can run again, in one transaction or one
+-- at a time.
 CREATE TABLE IF NOT EXISTS "bounty" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"slug" text NOT NULL,

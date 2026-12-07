@@ -3083,7 +3083,11 @@ export const bountyRunAnswer = pgTable(
     runId: uuid('run_id')
       .notNull()
       .references(() => bountyRun.id, { onDelete: 'cascade' }),
-    /* A question goes only while its bounty is a draft (Q24), taking its trial runs' answers with it. */
+    /*
+     * A question goes only while its bounty is an unlocked draft (Q24,
+     * `deleteBountyQuestion` refuses any other), taking its trial runs'
+     * answers with it; graded answers of a person's run never go this way.
+     */
     questionId: uuid('question_id')
       .notNull()
       .references(() => bountyQuestion.id, { onDelete: 'cascade' }),

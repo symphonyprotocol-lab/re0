@@ -332,7 +332,7 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 - check：用户的盲测有 `entry_id`、`user_id`，`slot_state` 不是 `none`；试跑没有 `entry_id`、`user_id`、`hold_id`、`api_key_id`，费用为 0，`slot_state = 'none'`。
 - 索引 `(status, claimed_at) where status in ('queued', 'running', 'grading')`、`(entry_id, created_at desc)`、`(bounty_id, user_id, created_at desc)`、`(finished_at) where cooldown_notice = 'pending'`。
 
-**`bounty_run_answer`**（不公开）：主键 `(run_id, question_id)`（`question_id` cascade）、`position`、`variant`（用的是第几个说法，0 是原题）、`state`（`queued` `answering` `answered` `no_answer` `failed`）、`text`、`citations` jsonb、`grades` jsonb（`[{rubric, accuracy, citation, injection, rationale, model}]`）、`passed`、`override` jsonb（申诉改判：`{passed, by, note, at}`）、`attempts`。
+**`bounty_run_answer`**（不公开）：主键 `(run_id, question_id)`（`question_id` cascade，只为草稿的试跑：`deleteBountyQuestion` 只删还没锁定的草稿里的题，悬赏有人报名或已经发布后拒绝，所以评过的回答不会跟着题一起没了）、`position`、`variant`（用的是第几个说法，0 是原题）、`state`（`queued` `answering` `answered` `no_answer` `failed`）、`text`、`citations` jsonb、`grades` jsonb（`[{rubric, accuracy, citation, injection, rationale, model}]`）、`passed`、`override` jsonb（申诉改判：`{passed, by, note, at}`）、`attempts`。
 
 **`bounty_appeal`**：`id`、`bounty_id`、`entry_id`、`run_id`（驳回的申诉为空）、`user_id`、`kind`（`run` / `rejection`）、`note`、`status`（`open` `upheld` `overturned` `partial`）、`decided_by`、`decision_note`、`created_at`、`decided_at`、`rejection_no`（驳回的申诉才有，§2.4）。部分唯一 `(run_id) where kind = 'run'`、`(entry_id, rejection_no) where kind = 'rejection'`：每次只能申诉一次。
 

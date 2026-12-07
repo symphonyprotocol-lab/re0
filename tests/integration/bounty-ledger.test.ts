@@ -16,6 +16,7 @@ import { db, schema } from '@/lib/infra/db';
 import { createSession } from '@/lib/services/auth';
 import { addGrant, balanceOf, clawBackGrant, creditQueryFee, InsufficientCredits, placeHold, releaseHold, settleHold } from '@/lib/services/credits';
 import { chargeRunFee, clawBackReward, grantReward, holdRunFee, refundRunFee } from '@/lib/services/bounty-ledger';
+import { deleteBountyQuestion } from '@/lib/services/bounty-questions';
 import { listEntries } from '@/lib/services/billing';
 import { convertEarned } from '@/lib/services/earned';
 import { withdrawable } from '@/lib/services/payouts';
@@ -190,8 +191,54 @@ describeWithDb('bounty tables', () => {
     await expect(run({ trialBy: admin.id, slotState: 'none', userId: owner })).rejects.toThrow();
     await expect(run({ slotState: 'held' })).rejects.toThrow();
     await expect(run({ trialBy: admin.id, slotState: 'none', seed: -1 })).rejects.toThrow();
+    /* Deleting the draft takes its trial runs, their answers and its questions together. */
     await db().delete(schema.bounty).where(eq(schema.bounty.id, bounty.id));
     expect(await db().select().from(schema.bountyRun).where(eq(schema.bountyRun.id, trial!.id))).toHaveLength(0);
+    expect(await db().select().from(schema.bountyRunAnswer).where(eq(schema.bountyRunAnswer.runId, trial!.id))).toHaveLength(0);
+    expect(await db().select().from(schema.bountyQuestion).where(eq(schema.bountyQuestion.bountyId, bounty.id))).toHaveLength(0);
+  });
+
+  it('deletes a question, with its trial answers, only from a draft nobody has entered and no person has run', async () => {
+    const admin = await consoleAdministrator();
+    const userId = await person();
+    const ree = await reeOf(userId);
+    const snapshot = { asOf: new Date().toISOString(), systemPromptDigest: '', knowledge: [] };
+    const answered = async (bountyId: string, run: Partial<typeof schema.bountyRun.$inferInsert>) => {
+      const [question] = await db().insert(schema.bountyQuestion).values({ bountyId, ordinal: 1, question: 'Q?', rubric: ['x'] }).returning();
+      const [made] = await db().insert(schema.bountyRun).values({ bountyId, reeId: ree.id, feeCredits: 0, seed: 7, snapshot, totalCount: 1, ...run }).returning();
+      await db().insert(schema.bountyRunAnswer).values({ runId: made!.id, questionId: question!.id, position: 0, state: 'answered', text: 'An answer.', passed: true });
+      return { questionId: question!.id, runId: made!.id };
+    };
+    const remove = (questionId: string) => db().transaction((tx) => deleteBountyQuestion(tx, questionId));
+    const answersOf = async (runId: string) => db().select().from(schema.bountyRunAnswer).where(eq(schema.bountyRunAnswer.runId, runId));
+    const trial = { trialBy: admin.id, slotState: 'none' as const };
+
+    /* A draft: the question goes, and its trial answer with it. */
+    const draft = await aBounty({ status: 'draft' });
+    const open = await answered(draft.id, trial);
+    expect(await remove(open.questionId)).toEqual({ ok: true });
+    expect(await answersOf(open.runId)).toHaveLength(0);
+    expect(await remove(open.questionId)).toEqual({ ok: false, reason: 'not_found' });
+
+    /* Published, or locked by an entry, or used by a person's run: refused, the graded answer kept. */
+    const live = await aBounty();
+    const [entry] = await db().insert(schema.bountyEntry).values({ bountyId: live.id, reeId: ree.id, userId }).returning();
+    const graded = await answered(live.id, { entryId: entry!.id, userId, slotState: 'kept', status: 'passed' });
+    expect(await remove(graded.questionId)).toEqual({ ok: false, reason: 'locked' });
+    const locked = await aBounty({ status: 'draft', lockedAt: new Date() });
+    const lockedTrial = await answered(locked.id, trial);
+    expect(await remove(lockedTrial.questionId)).toEqual({ ok: false, reason: 'locked' });
+    const odd = await aBounty({ status: 'draft' });
+    const otherRee = await reeOf(userId);
+    const [personEntry] = await db().insert(schema.bountyEntry).values({ bountyId: odd.id, reeId: otherRee.id, userId: await person() }).returning();
+    const personRun = await answered(odd.id, { entryId: personEntry!.id, userId: personEntry!.userId, slotState: 'released', status: 'failed' });
+    expect(await remove(personRun.questionId)).toEqual({ ok: false, reason: 'locked' });
+    expect(await answersOf(graded.runId)).toHaveLength(1);
+    expect(await answersOf(lockedTrial.runId)).toHaveLength(1);
+    expect(await answersOf(personRun.runId)).toHaveLength(1);
+    /* The drafts go, with their trial runs: other files delete every administrator. */
+    await db().delete(schema.bounty).where(inArray(schema.bounty.id, [draft.id, locked.id]));
+    expect(await db().select().from(schema.bountyRun).where(eq(schema.bountyRun.trialBy, admin.id))).toHaveLength(0);
   });
 
   it('refuses a bounty mark on credits that are not withdrawable earnings, and a clawback mark without one', async () => {
@@ -414,6 +461,59 @@ describeWithDb('taking a reward back', () => {
     expect(await withdrawable(db(), userId)).toBe(0);
     expect((await entryOf(entryId)).clawedBackCredits).toBe(20_000);
     expect((await entriesFor(entryId)).filter((row) => row.reason === 'bounty_reward_clawback').map((row) => row.delta)).toEqual([-20_000]);
+  });
+
+  it('a clawback and a payout release into the same reward, at once, wait for each other and never deadlock', async () => {
+    const { userId, entryId, grantId } = await winner(20_000);
+    const payoutHold = await db().transaction((tx) => placeHold(tx, { userId, kind: 'payout', amount: 20_000, refId: randomUUID(), sources: ['earned'], withdrawableOnly: true }));
+    expect(await db().transaction((tx) => clawBackReward(tx, entryId, 'copied knowledge'))).toBe(0);
+    /*
+     * The entry is held by a third transaction while a second clawback and the
+     * release both start: the clawback takes the grant and waits for the entry,
+     * the release waits for the grant. Were the clawback to take the entry
+     * first, the release would take the grant and both would then want what
+     * the other holds.
+     */
+    const blocked = async (count: number) => {
+      for (let tries = 0; tries < 400; tries += 1) {
+        const { rows } = await db().execute(sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`);
+        if (Number((rows[0] as { n: number }).n) >= count) return;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      throw new Error(`fewer than ${count} transactions waited`);
+    };
+    let locked!: () => void;
+    let release!: () => void;
+    const hasLock = new Promise<void>((resolve) => (locked = resolve));
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const holder = db().transaction(async (tx) => {
+      await tx.select({ id: schema.bountyEntry.id }).from(schema.bountyEntry).where(eq(schema.bountyEntry.id, entryId)).for('update');
+      locked();
+      await gate;
+    });
+    await hasLock;
+    const again = db().transaction((tx) => clawBackReward(tx, entryId, 'again'));
+    const settledAgain = again.then(
+      (value) => ({ ok: true as const, value }),
+      (error: unknown) => ({ ok: false as const, error: String(error) }),
+    );
+    await blocked(1);
+    const released = db().transaction((tx) => releaseHold(tx, payoutHold, { note: 'rejected' }));
+    const settledRelease = released.then(
+      (value) => ({ ok: true as const, value }),
+      (error: unknown) => ({ ok: false as const, error: String(error) }),
+    );
+    await blocked(2);
+    release();
+    await holder;
+    expect(await Promise.all([settledAgain, settledRelease])).toEqual([
+      { ok: true, value: 0 },
+      { ok: true, value: 20_000 },
+    ]);
+    /* The release put 20,000 back into the reward; they were taken back at once. */
+    expect((await grantOf(grantId)).remaining).toBe(0);
+    expect((await entryOf(entryId)).clawedBackCredits).toBe(20_000);
+    expect(await withdrawable(db(), userId)).toBe(0);
   });
 
   it('takes nothing from an entry with no reward, and refuses a grant that is not the entry’s reward', async () => {
