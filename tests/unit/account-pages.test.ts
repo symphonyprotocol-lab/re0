@@ -83,9 +83,9 @@ describe('connecting a client', () => {
     expect(codexConfig(url)).not.toContain('re0_sk_');
   });
 
-  it('keeps the other two as they were', () => {
+  it('keeps the Claude Code line as it was', () => {
     const snippets = connectSnippets('https://re0.example/api/mcp', 're0_sk_…');
     expect(snippets.claude).toBe('claude mcp add --transport http re0 https://re0.example/api/mcp --header "Authorization: Bearer re0_sk_…"');
-    expect(JSON.parse(snippets.json)).toEqual({ mcpServers: { re0: { type: 'http', url: 'https://re0.example/api/mcp', headers: { Authorization: 'Bearer re0_sk_…' } } } });
+    expect(snippets).not.toHaveProperty('json');
   });
 });

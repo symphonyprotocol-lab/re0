@@ -102,7 +102,7 @@ export const zh = {
     buy: '购买 Pack · {price}',
     locked: '先订阅 Plan，即可购买',
   },
-  info: '1 credit = $0.0001。每个成功作答的 Ree 收取 20 credits 基本使用费；他人的 Ree 另加其设定的查询费。知识处理按 Firecrawl、embedding 和转写的实际第三方费用合计换算为 credits，最后统一向上取整；预留额度不是总价上限。',
+  info: '每个成功作答的 Ree 收 20 credits 基本使用费，他人的 Ree 另加它设定的查询费；没回答不收费。知识处理按 Firecrawl、embedding 和转写的实际第三方费用换算成 credits，最后统一向上取整；预留额度不是总价上限。Paddle 作为经销商处理付款、税费与发票。',
   activity: {
     title: '收支明细',
     hint: '先扣 Plan，再扣赠送与 Pack；收入不会被自动消耗',
@@ -329,7 +329,7 @@ export const en: Shape<typeof zh> = {
     buy: 'Buy a pack · {price}',
     locked: 'Subscribe to Plan to unlock',
   },
-  info: '1 credit = $0.0001. Each answering Ree costs 20 credits plus its owner’s query fee. Knowledge processing totals actual Firecrawl, embedding and transcription costs, then converts to credits, rounding up once. Reservations are not price caps.',
+  info: 'Each Ree that answers costs a 20-credit base fee, plus the owner’s query fee on someone else’s Ree; no answer, no charge. Knowledge processing converts the actual Firecrawl, embedding and transcription costs to credits, rounding up once. Reservations are not price caps. Paddle handles payment, tax and invoices as the merchant of record.',
   activity: {
     title: 'Credit activity',
     hint: 'Plan first, then Gift and Pack; earned credits are never spent automatically',

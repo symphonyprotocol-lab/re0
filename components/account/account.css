@@ -74,6 +74,9 @@
   font-weight: 900;
 }
 .acct-row-icon.is-done { background: var(--color-re-ok-bg); color: var(--color-re-ok-text); }
+.acct-row-icon.is-coral { border-radius: 14px 14px 14px 4px; background: var(--color-re-coral-50); color: var(--color-re-coral-500); }
+/* 收入提现 (v47 acPayout): the tag under the title, on the left. */
+.acct-payout > .ui-badge { justify-self: start; align-self: start; }
 .acct-row-icon svg { width: 18px; height: 18px; }
 .acct-row-text { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
 .acct-row-text > strong { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14.5px; font-weight: 900; }
@@ -311,6 +314,13 @@
 
 /* 通知 (v47 .nbar / .nrow): the filter chips at the design's size, and an administrator's words in a quiet box after 说明. */
 .acct-notice-bar .acct-chips .ui-chip { padding: 7px 14px; }
+/* One line at any width (v47 .nbar scrolls sideways on a phone rather than wrapping). */
+.acct-notice-bar .acct-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -4px; padding: 4px; }
+.acct-notice-bar .acct-chips::-webkit-scrollbar { display: none; }
+.acct-notice-bar .acct-chips .ui-chip { flex: none; white-space: nowrap; }
+@media (max-width: 680px) {
+  .acct-notice-bar .acct-chips { flex: 1 1 100%; }
+}
 .acct-notice-note { padding: 5px 10px; border-radius: 10px; background: var(--color-re-bg); color: #3d4058; font-size: 12.5px; font-weight: 600; }
 .acct-notice-note b { margin-right: 4px; color: var(--color-re-muted); }
 .acct-notice-meta > time { font-size: 12px; font-weight: 700; }

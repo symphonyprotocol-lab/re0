@@ -40,7 +40,7 @@ vi.mock('@/lib/services/payouts', () => ({
 vi.mock('@/components/ui/toast', () => ({ useToast: () => () => {} }));
 
 const { IdentityForm } = await import('@/components/payouts/identity-form');
-const { PayoutCard } = await import('@/components/payouts/payout-card');
+const { PayoutCard, maskEmail } = await import('@/components/payouts/payout-card');
 const { NoticesTab } = await import('@/components/settings/notices-tab');
 const { KycAvailabilityCard } = await import('@/components/admin/kyc-availability-card');
 
@@ -119,11 +119,29 @@ describe('the payout card', () => {
   it('is unchanged when open, and for those verified or under review', async () => {
     for (const state of ['none', 'rejected', 'reset'] as const) {
       const html = await card(true, state);
-      expect(html).toContain(t.card.verify);
+      /* v47: the way to the form is the identity step's own button. */
+      expect(html).toContain('href="/settings/identity"');
+      expect(html).toMatch(new RegExp(`>${state === 'none' ? t.card.submit : t.card.resubmit}<`));
       expect(html).not.toContain(t.identity.closed.title);
     }
     for (const state of ['pending', 'verified'] as const) expect(await card(false, state)).toBe(await card(true, state));
     expect(await card(false, 'verified')).toContain(t.card.request);
+  });
+
+  it('shows where identity stands and a masked PayPal address, not the record (v47)', async () => {
+    const html = await card(true, 'verified');
+    expect(html).toContain(`>${t.card.identityStep}<`);
+    expect(html).toContain(`>${t.kyc.status.verified}<`);
+    expect(html).toContain('pay•••@example.test');
+    expect(html).not.toContain('payee@example.test');
+    for (const value of [record.legalName, record.documentLast4]) expect(html).not.toContain(value);
+  });
+
+  it('masks an address down to its first letters and its domain', () => {
+    expect(maskEmail('lin.wei@example.com')).toBe('lin•••@example.com');
+    expect(maskEmail('ab@example.com')).toBe('a•••@example.com');
+    expect(maskEmail('a@example.com')).toBe('a•••@example.com');
+    expect(maskEmail('nobody')).toBe('•••');
   });
 });
 

@@ -7,7 +7,7 @@ import { api } from '@/lib/client/upload';
 import { formatCentsUsd, formatCreditsUsd } from '@/lib/domain/payouts';
 import type { Messages } from '@/i18n';
 import { useI18n } from '@/i18n/client';
-import { fill, formatDateTime, formatNumber, formatRelative } from '@/i18n/format';
+import { fill, formatDateTime, formatNumber, formatRelative, plural } from '@/i18n/format';
 import type { Locale } from '@/i18n/locale';
 import { NOTICE_PAGE_SIZES } from '@/lib/constants';
 import { groupOf, NOTICE_GROUPS, noticesHref, type NoticeGroup } from '@/lib/domain/notice-groups';
@@ -94,7 +94,7 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClose
     case 'post_answered':
       /* v5: Rees answered one of the reader's public posts. */
       return {
-        line: fill(l.postAnswered, { question: String(p.question ?? ''), n: formatNumber(Number(p.answers) || 0, locale) }),
+        line: fill(plural(Number(p.answers) || 0, l.postAnswered), { question: String(p.question ?? ''), n: formatNumber(Number(p.answers) || 0, locale) }),
         icon: 'chat',
         href: notice.refId ? `/p/${notice.refId}` : null,
         action: o.post,
@@ -106,7 +106,7 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClose
     case 'post_paid_requests':
       /* Paid Rees wait for the reader to agree before answering their post (2026-11-19), or their follow-up (追问, `followup` set). */
       return {
-        line: fill(p.followup ? l.followupPaidRequests : l.postPaidRequests, { question: String(p.question ?? ''), n: formatNumber(Number(p.n) || 0, locale) }),
+        line: fill(plural(Number(p.n) || 0, p.followup ? l.followupPaidRequests : l.postPaidRequests), { question: String(p.question ?? ''), n: formatNumber(Number(p.n) || 0, locale) }),
         icon: 'chat',
         href: notice.refId ? `/p/${notice.refId}${p.followup ? `#f-${String(p.followup)}` : ''}` : null,
         action: o.post,
@@ -124,7 +124,7 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClose
     case 'followup_answered':
       /* Rees answered the reader's follow-up. */
       return {
-        line: fill(l.followupAnswered, { question: String(p.question ?? ''), n: formatNumber(Number(p.answers) || 0, locale) }),
+        line: fill(plural(Number(p.answers) || 0, l.followupAnswered), { question: String(p.question ?? ''), n: formatNumber(Number(p.answers) || 0, locale) }),
         icon: 'chat',
         href: notice.refId ? `/p/${notice.refId}${p.followup ? `#f-${String(p.followup)}` : ''}` : null,
         action: o.post,
