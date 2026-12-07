@@ -199,6 +199,8 @@ export const zh = {
     'bounty.settings': '修改悬赏设置',
     'bounty.questions.view': '查看悬赏题目',
     'bounty.variants': '起草题目改写',
+    'bounty.trial': '试跑悬赏',
+    'bounty.run.view': '查看盲测逐题结果',
   },
   footer: 'RE0 CONSOLE · 所有时间为 UTC+8',
   administrators: {
@@ -423,6 +425,8 @@ export const en: Shape<typeof zh> = {
     'bounty.settings': 'Update bounty settings',
     'bounty.questions.view': 'View bounty questions',
     'bounty.variants': 'Draft question paraphrases',
+    'bounty.trial': 'Trial-run a bounty',
+    'bounty.run.view': 'View a blind test’s answers',
   },
   footer: 'RE0 CONSOLE · All times are UTC+8',
   administrators: {

@@ -3,8 +3,8 @@
  * guard (docs/design/bounties.md §0.2, Q24). Phase 2's question editor builds
  * on these.
  */
-import { and, eq, isNull } from 'drizzle-orm';
-import { schema, type Tx } from '@/lib/infra/db';
+import { and, asc, eq, isNull } from 'drizzle-orm';
+import { schema, type Executor, type Tx } from '@/lib/infra/db';
 
 export type QuestionDeleteRefusal = 'not_found' | 'locked';
 
@@ -35,4 +35,33 @@ export async function deleteBountyQuestion(tx: Tx, questionId: string): Promise<
     .where(and(eq(schema.bountyQuestion.id, questionId), eq(schema.bountyQuestion.bountyId, question.bountyId)))
     .returning({ id: schema.bountyQuestion.id });
   return deleted.length > 0 ? { ok: true } : { ok: false, reason: 'not_found' };
+}
+
+/** One hidden question as a run asks and grades it. */
+export interface RunQuestion {
+  id: string;
+  ordinal: number;
+  kind: 'answer' | 'decline';
+  question: string;
+  variants: { text: string; draft: boolean }[];
+  referenceAnswer: string;
+  rubric: string[];
+}
+
+/**
+ * A bounty's hidden questions for the blind test's runner and grader
+ * (§3.6: one of the three readers of these columns), in order.
+ */
+export async function questionsForRun(executor: Executor, bountyId: string): Promise<RunQuestion[]> {
+  const q = schema.bountyQuestion;
+  return executor
+    .select({ id: q.id, ordinal: q.ordinal, kind: q.kind, question: q.question, variants: q.variants, referenceAnswer: q.referenceAnswer, rubric: q.rubric })
+    .from(q)
+    .where(eq(q.bountyId, bountyId))
+    .orderBy(asc(q.ordinal));
+}
+
+/** The wording a run asks: the question as written (0), or its paraphrase numbered from 1; the question itself when that paraphrase is gone. */
+export function wordingOf(question: Pick<RunQuestion, 'question' | 'variants'>, variant: number): string {
+  return (variant > 0 && question.variants[variant - 1]?.text.trim()) || question.question;
 }

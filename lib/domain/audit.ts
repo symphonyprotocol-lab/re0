@@ -95,6 +95,8 @@ export const AUDIT_ACTIONS = [
   'bounty.settings',
   'bounty.questions.view',
   'bounty.variants',
+  'bounty.trial',
+  'bounty.run.view',
 ] as const;
 
 /** The steps of an administrator recovery; the console shows each for a week. */
