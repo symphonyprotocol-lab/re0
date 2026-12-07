@@ -33,10 +33,11 @@ const state = vi.hoisted(() => ({
   asked: [] as unknown[],
   list: { items: [] as unknown[], live: 0, subjects: [] as string[] },
   bounty: null as unknown,
+  slugOf: null as string | null,
   terms: { confirmed: false, keepPublicDays: 90 },
 }));
 
-vi.mock('next/navigation', () => ({ usePathname: () => `/${state.locale}/bounties`, useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {}, prefetch: () => {} }), useSearchParams: () => new URLSearchParams(), notFound: () => { throw new Error('NEXT_NOT_FOUND'); } }));
+vi.mock('next/navigation', () => ({ usePathname: () => `/${state.locale}/bounties`, useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {}, prefetch: () => {} }), useSearchParams: () => new URLSearchParams(), notFound: () => { throw new Error('NEXT_NOT_FOUND'); }, redirect: (to: string) => { throw new Error(`NEXT_REDIRECT ${to}`); } }));
 vi.mock('@/lib/http/session', () => ({ currentUser: async () => state.user }));
 vi.mock('@/i18n/server', async () => {
   const { messages: all } = await import('@/i18n');
@@ -51,6 +52,7 @@ vi.mock('@/lib/services/bounties', async () => {
       return state.list;
     },
     publicBounty: async () => state.bounty,
+    bountySlugOf: async () => state.slugOf,
     viewerState: async () => null,
     bountyTerms: async () => state.terms,
   };
@@ -69,6 +71,7 @@ beforeEach(() => {
   state.asked = [];
   state.list = { items: [card(1), card(2, { status: 'full', placesLeft: 0, subject: 'law' }), card(3, { status: 'ended', placesLeft: 0, subject: 'history' })], live: 1, subjects: ['paleo', 'law', 'history'] };
   state.terms = { confirmed: false, keepPublicDays: 90 };
+  state.slugOf = null;
 });
 
 describe('/bounties', () => {
@@ -162,6 +165,12 @@ describe('/bounties/[slug]', () => {
   it('has no page for an unknown bounty', async () => {
     state.bounty = null;
     await expect(detail.default({ params: Promise.resolve({ slug: 'nope' }) })).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+
+  it('sends a bounty’s id, as notices link it, on to its slug', async () => {
+    state.bounty = null;
+    state.slugOf = 'bounty-1';
+    await expect(detail.default({ params: Promise.resolve({ slug: '6f1c2b8e-0000-4000-8000-000000000001' }) })).rejects.toThrow('NEXT_REDIRECT /bounties/bounty-1');
   });
 });
 
