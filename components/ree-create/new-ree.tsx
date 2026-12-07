@@ -272,7 +272,7 @@ export function NewRee({ owner, initialDraft }: { owner: string; initialDraft: R
       >
         <form className="rnew-in-form" noValidate onSubmit={(event) => event.preventDefault()}>
           <fieldset className="rnew-fields" disabled={locked}>
-            <NameField value={draft} onChange={update} />
+            <NameField focus value={draft} onChange={update} />
             <CategoryField value={draft} onChange={update} />
             <SamplesField value={draft} onChange={update} optional hint={b.samplesHint} />
             {shown.length > 0 && (
