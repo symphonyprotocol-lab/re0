@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -250,6 +250,14 @@ exit "\${PSQL_STATUS:-0}"
 `);
     });
     afterAll(() => rmSync(bin, { recursive: true, force: true }));
+    /** A folder with all three passwords, under the test's own folder. */
+    let folders = 0;
+    function secretsFolder() {
+      const folder = join(secrets, `set-${++folders}`);
+      mkdirSync(folder);
+      for (const name of ['SUPERUSER', 'OWNER', 'APP']) writeFileSync(join(folder, `${name}_PASSWORD`), `${SECRET} ${name} $x'"\\`);
+      return folder;
+    }
     beforeEach(() => {
       secrets = mkdtempSync(join(tmpdir(), 're0-postgres-'));
       for (const name of ['SUPERUSER', 'OWNER', 'APP']) writeFileSync(join(secrets, `${name}_PASSWORD`), `${SECRET} ${name} $x'"\\`);
@@ -260,6 +268,19 @@ exit "\${PSQL_STATUS:-0}"
       const all = { PATH: `${bin}:${process.env.PATH}`, RE0_POSTGRES_SECRETS_PATH: secrets, ...env };
       const result = spawnSync('/bin/bash', [SCRIPT], { env: all as unknown as NodeJS.ProcessEnv, encoding: 'utf8' });
       return { status: result.status, output: result.stdout + result.stderr };
+    }
+    /** As run, without blocking, so that a test's runs go at the same time. */
+    function runAsync(env: Record<string, string> = {}): Promise<{ status: number | null; output: string }> {
+      const all = { PATH: `${bin}:${process.env.PATH}`, RE0_POSTGRES_SECRETS_PATH: secrets, ...env };
+      return new Promise((resolve, reject) => {
+        const child = spawn('/bin/bash', [SCRIPT], { env: all as unknown as NodeJS.ProcessEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+        let stdout = '';
+        let stderr = '';
+        child.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk));
+        child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk));
+        child.on('error', reject);
+        child.on('close', (status) => resolve({ status, output: stdout + stderr }));
+      });
     }
 
     it('makes everything in one transaction, with the passwords exactly as they are and in no command line', () => {
@@ -280,31 +301,30 @@ exit "\${PSQL_STATUS:-0}"
       expect(run({ PSQL_STATUS: '3' }).status).toBe(3);
     });
 
-    it.each(['SUPERUSER', 'OWNER', 'APP'])('never starts psql unless the %s password can be passed on exactly', (name) => {
-      const path = join(secrets, `${name}_PASSWORD`);
-      const refused = (reason: RegExp) => {
-        const { status, output } = run();
+    it.each(['SUPERUSER', 'OWNER', 'APP'])('never starts psql unless the %s password can be passed on exactly', async (name) => {
+      /* Each case in a folder of its own, all run at the same time. */
+      const cases: [RegExp, (path: string) => void][] = [
+        ...['\n', '\n\n', '\r\n', '\t', 'é', '\x7f'].map((end): [RegExp, (path: string) => void] => [/printable ASCII/, (path) => writeFileSync(path, `${SECRET}${end}`)]),
+        [/printable ASCII/, (path) => writeFileSync(path, `${SECRET}\nsecond`)],
+        [/has a NUL/, (path) => writeFileSync(path, `${SECRET}\0`)],
+        [/is empty/, (path) => writeFileSync(path, '')],
+        [/unreadable/, (path) => (writeFileSync(path, SECRET), chmodSync(path, 0o000))],
+        [/is missing/, (path) => rmSync(path)],
+      ];
+      const folders = cases.map(([, make]) => {
+        const folder = secretsFolder();
+        make(join(folder, `${name}_PASSWORD`));
+        return folder;
+      });
+      const results = await Promise.all(folders.map((folder) => runAsync({ RE0_POSTGRES_SECRETS_PATH: folder })));
+      for (const [at, [reason]] of cases.entries()) {
+        const { status, output } = results[at]!;
         expect(output).toMatch(reason);
         expect(output).not.toContain(SECRET);
         expect(output).not.toContain('args:');
         expect(status).toBe(1);
-      };
-      for (const end of ['\n', '\n\n', '\r\n', '\t', 'é', '\x7f']) {
-        writeFileSync(path, `${SECRET}${end}`);
-        refused(/printable ASCII/);
       }
-      writeFileSync(path, `${SECRET}\nsecond`);
-      refused(/printable ASCII/);
-      writeFileSync(path, `${SECRET}\0`);
-      refused(/has a NUL/);
-      writeFileSync(path, '');
-      refused(/is empty/);
-      writeFileSync(path, SECRET);
-      chmodSync(path, 0o000);
-      refused(/unreadable/);
-      chmodSync(path, 0o600);
-      rmSync(path);
-      refused(/is missing/);
+      chmodSync(join(folders[cases.length - 2]!, `${name}_PASSWORD`), 0o600);
     });
   });
 });
