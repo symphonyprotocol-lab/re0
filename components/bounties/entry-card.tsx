@@ -245,7 +245,29 @@ export function EntryCard({ item, viewer, now, onAppeal }: EntryCardProps) {
   if (entry.status === 'pending_review' || entry.status === 'approved' || entry.status === 'awarded') {
     const passing = viewer.runs.find((run) => run.status === 'passed') ?? latest;
     const reward = n(item.rewardCredits);
+    /* Approved by an appeal against its rejection: the appeal's answer stays on top until the reward is paid. */
+    const overturned = entry.status === 'approved' ? viewer.appeals.find((one) => one.kind === 'rejection' && one.entryId === entry.id && one.status === 'overturned') : undefined;
+    if (overturned) return <AppealCard appeal={overturned} reason={null} line={passing ? snap(passing) : reeLine} viewer={viewer} now={now} reward={reward} entry={entry} passedAt={passing?.finishedAt ?? null} />;
     const stage = entry.status === 'awarded' ? 'paid' : entry.status === 'approved' ? 'approved' : entry.reePublic ? 'review' : 'pass';
+    /* The admin asked for more (§2.2 「要求补充」): the place is kept until `slotHeldUntil`. */
+    const more = entry.status === 'pending_review' && entry.reviewNote !== null && entry.slotHeldUntil !== null;
+    if (more) {
+      return (
+        <Frame tone="warn" badge={<Badge tone="ok" icon="trophy">{c.pass.badge}</Badge>} line={passing ? snap(passing) : reeLine}>
+          {passing && <ScoreBlock tone="ok" value={`${passing.passedCount ?? passing.totalCount} / ${passing.totalCount}`} note={fill(c.pass.scoreNote, { score: passing.score ?? 100, n: ordinal(passing) })} />}
+          <h2>{c.pass.more}</h2>
+          <Reason label={c.pass.moreNote}>{entry.reviewNote}</Reason>
+          <PassSteps entryAt={entry} passedAt={passing?.finishedAt ?? null} stage={entry.reePublic ? 'review' : 'pass'} now={now} />
+          <div className="bt-run-f">
+            <Link href={`/rees/${entry.reeId}/settings`} className={buttonClass('primary')}>
+              <Icon name="pen" className="" />
+              {c.pass.moreEdit}
+            </Link>
+            <span className="bt-fine">{fill(c.pass.moreFine, { date: formatShortDate(entry.slotHeldUntil!, now, locale) })}</span>
+          </div>
+        </Frame>
+      );
+    }
     return (
       <Frame tone="ok" badge={<Badge tone="ok" icon="trophy">{c.pass.badge}</Badge>} line={passing ? snap(passing) : reeLine}>
         {passing && <ScoreBlock tone="ok" value={`${passing.passedCount ?? passing.totalCount} / ${passing.totalCount}`} note={fill(c.pass.scoreNote, { score: passing.score ?? 100, n: ordinal(passing) })} />}
@@ -281,7 +303,9 @@ export function EntryCard({ item, viewer, now, onAppeal }: EntryCardProps) {
   if (entry.status === 'rejected') {
     const appeal = viewer.appeals.find((one) => one.kind === 'rejection' && one.entryId === entry.id && (one.rejectionNo ?? entry.rejections) === entry.rejections);
     const run = viewer.runs.find((one) => one.status === 'passed') ?? latest;
-    const reason = entry.reviewNote ? <Reason label={c.rejected.note}>{entry.reviewNote}</Reason> : null;
+    /* An admin's rejection shows their note; one re0 applied (a deadline, a deleted Ree, the account) says which. */
+    const auto = entry.rejectReason && entry.rejectReason !== 'review' ? entry.rejectReason : null;
+    const reason = auto ? <p>{c.rejected.why[auto]}</p> : entry.reviewNote ? <Reason label={c.rejected.note}>{entry.reviewNote}</Reason> : null;
     if (appeal) return <AppealCard appeal={appeal} reason={reason} line={run ? snap(run) : reeLine} viewer={viewer} now={now} reward={n(item.rewardCredits)} />;
     const until = entry.reviewedAt ? new Date(new Date(entry.reviewedAt).getTime() + BOUNTY_LIMITS.appealDays * DAY).toISOString() : null;
     const canAppeal = until !== null && new Date(until).getTime() > now && viewer.appealsLeft > 0;
@@ -391,7 +415,7 @@ function PassSteps({ entryAt, passedAt, stage, now }: { entryAt: NonNullable<Vie
 }
 
 /** A rejection's appeal: sent, upheld or overturned (v47 `appeal-sent`, `appeal-no`, `appeal-ok`). */
-function AppealCard({ appeal, reason, line, viewer, now, reward }: { appeal: ViewerAppeal; reason: ReactNode; line: ReactNode; viewer: ViewerState; now: number; reward: string }) {
+function AppealCard({ appeal, reason, line, viewer, now, reward, entry, passedAt = null }: { appeal: ViewerAppeal; reason: ReactNode; line: ReactNode; viewer: ViewerState; now: number; reward: string; entry?: NonNullable<ViewerState['entry']>; passedAt?: string | null }) {
   const { t, locale } = useI18n();
   const c = t.bounties.card;
   if (appeal.status === 'open') {
@@ -413,6 +437,7 @@ function AppealCard({ appeal, reason, line, viewer, now, reward }: { appeal: Vie
             {appeal.decisionNote}
           </Reason>
         )}
+        {entry && <PassSteps entryAt={entry} passedAt={passedAt} stage="approved" now={now} />}
       </Frame>
     );
   }

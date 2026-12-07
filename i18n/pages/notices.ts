@@ -38,6 +38,17 @@ export const zh = {
     followupAiAnswer: '没有 Ree 能回答你的追问「{question}」，AI 先给了你一个通用回答。',
     chatsRemoval: '旧的私密对话已随改版删除，私密提问现在是私密帖子。',
     visitorAskPaused: '今天有访客没能在分享页向你的 Ree「{ree}」免登录提问：你的余额不够支付一个回答 {fee} credits 的基本使用费。充值后访客可以继续提问。',
+    /* Bounties (docs/design/bounties.md §10.1). */
+    bountyAwarded: '悬赏「{bounty}」的奖励 {reward} credits 已到账，可以提现。累计达到 {minimum} credits 就能申请提现（提现前要完成身份验证），也可以在余额页换成 Pack credits。',
+    bountyRejected: '「{ree}」没有通过悬赏「{bounty}」的审核：{reason}。你可以在 14 天内申诉一次。',
+    bountyRejectedWhy: {
+      review: '管理员没有通过',
+      more_lapsed: '没有在期限内补充管理员要求的内容',
+      not_public: '没有在期限内公开并发布',
+      ree_deleted: '这个 Ree 被删除了',
+      account_disabled: '你的账号被停用了',
+      banned: '你的账号不能再参加悬赏',
+    },
   },
   open: {
     ree: '查看 Ree',
@@ -47,6 +58,7 @@ export const zh = {
     privatePosts: '查看私密帖子',
     topUp: '去充值',
     visitorAsks: '免登录提问设置',
+    bounty: '查看悬赏',
   },
 };
 
@@ -87,6 +99,16 @@ export const en: Shape<typeof zh> = {
     chatsRemoval: 'Your old private conversations were deleted with the redesign; private questions are now private posts.',
 
     visitorAskPaused: 'Visitors could not ask your Ree “{ree}” on its share page today: your balance cannot cover the {fee}-credit base fee of one answer. Top up and visitors can ask again.',
+    bountyAwarded: 'The {reward} credits for “{bounty}” are in your balance and withdrawable. You can request a payout once you have {minimum} credits (identity verification is required first), or convert them to Pack credits on the balance page.',
+    bountyRejected: '“{ree}” was not approved for “{bounty}”: {reason}. You can appeal once within 14 days.',
+    bountyRejectedWhy: {
+      review: 'an admin did not approve it',
+      more_lapsed: 'what the admin asked for was not added in time',
+      not_public: 'it was not made public and published in time',
+      ree_deleted: 'the Ree was deleted',
+      account_disabled: 'your account was disabled',
+      banned: 'your account can no longer enter bounties',
+    },
   },
   open: {
     ree: 'View Ree',
@@ -97,5 +119,6 @@ export const en: Shape<typeof zh> = {
 
     topUp: 'Top up',
     visitorAsks: 'Visitor question settings',
+    bounty: 'View bounty',
   },
 };

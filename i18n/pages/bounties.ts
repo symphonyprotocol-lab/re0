@@ -190,6 +190,10 @@ export const zh = {
       passFine: '奖励 {reward} credits 先给你留着名额，留到 {date}。公开后进审核；领奖后至少保持公开 {days} 天。',
       reviewFine: '审核看的是过关那一次的快照、回答和出处，7 天内处理，通过后会通知你。提现要先完成身份验证（KYC）。',
       approvedFine: '审核已通过，奖励在发放，到账后会通知你。提现要先完成身份验证（KYC）。',
+      more: '管理员要你补充一些内容',
+      moreNote: '管理员的说明',
+      moreFine: '按说明改好介绍或示例问题，{date}前补好就会继续审核；到期没补好会自动驳回，名额放回。',
+      moreEdit: '去改 Ree',
       withdraw: '去提现',
       paidFine: '马上可以提现，要先完成身份验证（KYC）。这个 Ree 要保持公开到 {date}；提前转私有或删除不追回奖励，但以后不能再参加悬赏。',
       steps: {
@@ -243,6 +247,14 @@ export const zh = {
       until: '{date}前可以申诉一次',
       closed: '申诉期已经过了',
       noneLeft: '这个悬赏你已经申诉了 3 次，不能再申诉',
+      /** Why it was rejected, when re0 did it rather than an admin's review (the `bounty_rejected` notice's `reason`). */
+      why: {
+        more_lapsed: '管理员要求补充的内容没有在期限内补好，名额已经放回。',
+        not_public: '这个 Ree 没有在期限内公开并发布，名额已经放回。',
+        ree_deleted: '这个 Ree 被删除了，名额已经放回。',
+        account_disabled: '你的账号被停用了，名额已经放回。',
+        banned: '你的账号不能再参加悬赏，名额已经放回。',
+      },
     },
     appealSent: {
       badge: '申诉已提交',
@@ -272,6 +284,7 @@ export const zh = {
       already_appealed: '这次已经申诉过了。',
       too_late: '已经过了 14 天的申诉期。',
       too_many: '这个悬赏你已经申诉了 3 次，不能再申诉。',
+      not_appealable: '这个结果不能申诉。',
       not_found: '找不到这次结果，刷新页面再试。',
       invalid_note: '请写理由，最多 1,000 字。',
       failed: '没能提交，请再试一次。',
@@ -512,6 +525,10 @@ export const en: Shape<typeof zh> = {
       passFine: 'Your place and the {reward}-credit reward are held until {date}. Once public it goes to review; keep it public for at least {days} days after payout.',
       reviewFine: 'The review checks the passing run’s snapshot, answers and citations within 7 days; you’ll be notified. Withdrawing needs identity verification (KYC).',
       approvedFine: 'The review passed and the reward is being paid; you’ll be notified when it arrives. Withdrawing needs identity verification (KYC).',
+      more: 'The admin needs a bit more from you',
+      moreNote: 'Note from the admin',
+      moreFine: 'Update the Ree’s description or sample questions as the note asks by {date}, and the review carries on. If it isn’t done by then, the pass is rejected and the place released.',
+      moreEdit: 'Edit the Ree',
       withdraw: 'Withdraw',
       paidFine: 'Withdrawable now; KYC first. Keep this Ree public until {date}. Making it private or deleting it sooner doesn’t claw back the reward, but you can’t enter bounties again.',
       steps: {
@@ -565,6 +582,13 @@ export const en: Shape<typeof zh> = {
       until: 'One appeal, until {date}',
       closed: 'The appeal period is over',
       noneLeft: 'You have appealed 3 times in this bounty; no more appeals',
+      why: {
+        more_lapsed: 'What the admin asked for wasn’t added in time, so the place was released.',
+        not_public: 'The Ree wasn’t made public and published in time, so the place was released.',
+        ree_deleted: 'The Ree was deleted, so the place was released.',
+        account_disabled: 'Your account was disabled, so the place was released.',
+        banned: 'Your account can no longer enter bounties, so the place was released.',
+      },
     },
     appealSent: {
       badge: 'Appeal sent',
@@ -594,6 +618,7 @@ export const en: Shape<typeof zh> = {
       already_appealed: 'This has already been appealed.',
       too_late: 'The 14-day appeal period is over.',
       too_many: 'You have appealed 3 times in this bounty; no more appeals.',
+      not_appealable: 'This result can’t be appealed.',
       not_found: 'We couldn’t find this result. Refresh the page and try again.',
       invalid_note: 'Write a reason, up to 1,000 characters.',
       failed: 'Couldn’t send it. Please try again.',

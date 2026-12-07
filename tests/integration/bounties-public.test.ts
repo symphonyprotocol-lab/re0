@@ -28,6 +28,7 @@ const entriesRoute = await import('@/app/api/bounties/[slug]/entries/route');
 const entryRoute = await import('@/app/api/bounties/entries/[id]/route');
 const runRoute = await import('@/app/api/bounties/runs/[id]/route');
 const startRoute = await import('@/app/api/bounties/entries/[id]/runs/route');
+const appealsRoute = await import('@/app/api/bounties/appeals/route');
 const listPage = await import('@/app/(product)/(site)/bounties/page');
 const detailPage = await import('@/app/(product)/(site)/bounties/[slug]/page');
 const knowledge = await import('@/lib/services/knowledge');
@@ -59,6 +60,7 @@ afterAll(async () => {
   const made = (await db().select({ id: schema.bounty.id }).from(schema.bounty).where(inArray(schema.bounty.id, created))).map((row) => row.id);
   if (made.length) {
     await db().delete(schema.bountyBan).where(inArray(schema.bountyBan.userId, people));
+    await db().delete(schema.bountyAppeal).where(inArray(schema.bountyAppeal.bountyId, made));
     await db().update(schema.bountyEntry).set({ passingRunId: null }).where(inArray(schema.bountyEntry.bountyId, made));
     await db().delete(schema.bountyRun).where(inArray(schema.bountyRun.bountyId, made));
     await db().delete(schema.bountyEntry).where(inArray(schema.bountyEntry.bountyId, made));
@@ -426,5 +428,47 @@ describeWithDb('starting a run and withdrawing', () => {
       expect((await late.json()).error).toBe('not_entered');
     }
     expect((await withdraw(crypto.randomUUID())).status).toBe(404);
+  });
+});
+
+describeWithDb('a rejected pass', () => {
+  it('says why re0 rejected it, from its notice, and takes the page’s appeal once', async () => {
+    const row = await liveBounty();
+    const userId = await person();
+    const ree = await reeOf(userId);
+    const entered = await bounties.enterBounty(userId, row.slug, ree.id);
+    if (!entered.ok) throw new Error(entered.reason);
+    const reviewedAt = new Date(Date.now() - 86_400_000);
+    await db().update(schema.bountyEntry).set({ status: 'rejected', rejections: 1, reviewNote: 'Add sources, please.', reviewedAt }).where(eq(schema.bountyEntry.id, entered.entryId));
+    const item = (await bounties.publicBounty(row.slug))!;
+    /* No notice (yet): the page falls back to the admin's note. */
+    expect((await bounties.viewerState(userId, item)).entry?.rejectReason).toBeNull();
+    for (const reason of ['more_lapsed', 'not_public', 'review'] as const) {
+      await db().insert(schema.notice).values({ userId, kind: 'bounty_rejected', refId: entered.entryId, params: { bounty: row.id, titleZh: 't', titleEn: 't', ree: 'r', reason }, createdAt: new Date() });
+      expect((await bounties.viewerState(userId, item)).entry?.rejectReason).toBe(reason);
+    }
+
+    /* The appeal dialog's request: `{ entryId, note }`. */
+    await signIn(userId);
+    const appeal = (body: unknown) => appealsRoute.POST(request('/api/bounties/appeals', { method: 'POST', body }));
+    expect((await (await appeal({ entryId: entered.entryId, note: '' })).json()).error).toBe('invalid_note');
+    expect((await appeal({ entryId: entered.entryId, note: 'They are my own notes.' })).status).toBe(201);
+    const again = await appeal({ entryId: entered.entryId, note: 'Again.' });
+    expect(again.status).toBe(409);
+    expect((await again.json()).error).toBe('already_appealed');
+    const state = await bounties.viewerState(userId, item);
+    expect(state.appeals.map((one) => [one.kind, one.status, one.note])).toEqual([['rejection', 'open', 'They are my own notes.']]);
+    expect(state.appealsLeft).toBe(2);
+    await signIn(await person());
+    expect((await appeal({ entryId: entered.entryId, note: 'Not mine.' })).status).toBe(404);
+    await db().delete(schema.notice).where(eq(schema.notice.userId, userId));
+  });
+
+  it('finds a bounty’s slug from its id, as notices link to it, but not a draft’s', async () => {
+    const row = await liveBounty();
+    expect(await bounties.bountySlugOf(row.id)).toBe(row.slug);
+    expect(await bounties.bountySlugOf('not-an-id')).toBeNull();
+    const draft = await liveBounty({ status: 'draft', publishedAt: null });
+    expect(await bounties.bountySlugOf(draft.id)).toBeNull();
   });
 });

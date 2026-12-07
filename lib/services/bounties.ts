@@ -33,6 +33,7 @@ import {
 import { allocate, availableOf, InsufficientCredits, type SpendableGrant } from '@/lib/domain/credits';
 import type { GrantSource } from '@/lib/constants';
 import { db, schema, type Executor } from '@/lib/infra/db';
+import { lockEntry } from '@/lib/services/bounty-places';
 import { grantsOf } from '@/lib/services/credits';
 import { publicRee } from '@/lib/services/explore';
 import { answerable } from '@/lib/services/retrieval';
@@ -210,6 +211,19 @@ export async function publicBounty(slug: string): Promise<PublicBounty | null> {
   };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A visible bounty's slug from its id (notices carry the id), else null. */
+export async function bountySlugOf(id: string): Promise<string | null> {
+  if (!UUID.test(id)) return null;
+  const [row] = await db()
+    .select({ slug: bounty.slug })
+    .from(bounty)
+    .where(and(eq(bounty.id, id), inArray(bounty.status, [...VISIBLE_STATUSES])))
+    .limit(1);
+  return row?.slug ?? null;
+}
+
 /* ------------------------------------------------------------- the viewer */
 
 export interface ViewerEntry {
@@ -229,6 +243,8 @@ export interface ViewerEntry {
   awardedAt: string | null;
   keepPublicUntil: string | null;
   rejections: number;
+  /** Why it was last rejected, from its `bounty_rejected` notice: `review` (an admin's, `reviewNote` says why) or one re0 applied; null if not known. */
+  rejectReason: RejectReason | null;
 }
 
 export interface ViewerRun {
@@ -252,6 +268,11 @@ export interface ViewerRun {
 }
 
 /** The early ends a person is told about (phase 3): their Ree deleted or taken down mid-run, or a run left queued too long. */
+/** The `bounty_rejected` notice's reasons (§10.1, §11.3). */
+export const REJECT_REASONS = ['review', 'more_lapsed', 'not_public', 'ree_deleted', 'account_disabled', 'banned'] as const;
+export type RejectReason = (typeof REJECT_REASONS)[number];
+const rejectReasonOf = (value: unknown): RejectReason | null => ((REJECT_REASONS as readonly unknown[]).includes(value) ? (value as RejectReason) : null);
+
 export const RUN_END_CODES = ['ree_gone', 'ree_taken_down', 'queue_timeout'] as const;
 export type RunEndCode = (typeof RUN_END_CODES)[number];
 const runEndCode = (code: string | null): RunEndCode | null => ((RUN_END_CODES as readonly string[]).includes(code ?? '') ? (code as RunEndCode) : null);
@@ -393,6 +414,15 @@ export async function viewerState(userId: string, item: ViewerBounty, now = new 
       runRows = lastRuns;
     }
   }
+  const [rejectedNotice] =
+    shown?.status === 'rejected'
+      ? await executor
+          .select({ params: schema.notice.params })
+          .from(schema.notice)
+          .where(and(eq(schema.notice.userId, userId), eq(schema.notice.kind, 'bounty_rejected'), eq(schema.notice.refId, shown.id)))
+          .orderBy(desc(schema.notice.createdAt))
+          .limit(1)
+      : [];
   const holdIds = runRows.flatMap((run) => (run.holdId ? [run.holdId] : []));
   const holds = holdIds.length ? await executor.select({ id: schema.creditHold.id, allocations: schema.creditHold.allocations }).from(schema.creditHold).where(inArray(schema.creditHold.id, holdIds)) : [];
   const paidFrom = (holdId: string | null) => {
@@ -482,6 +512,7 @@ export async function viewerState(userId: string, item: ViewerBounty, now = new 
           awardedAt: isoOrNull(shown.awardedAt),
           keepPublicUntil: isoOrNull(shown.keepPublicUntil),
           rejections: shown.rejections,
+          rejectReason: rejectReasonOf(rejectedNotice?.params.reason),
         }
       : null,
     runs: runRows.map(({ holdId, ...run }) => ({
@@ -582,11 +613,9 @@ export type WithdrawResult = { ok: true } | { ok: false; reason: 'not_found' | '
  * may enter another Ree (O10).
  */
 export async function withdrawEntry(userId: string, entryId: string, now = new Date()): Promise<WithdrawResult> {
-  const [head] = await db().select({ bountyId: bountyEntry.bountyId }).from(bountyEntry).where(eq(bountyEntry.id, entryId)).limit(1);
-  if (!head) return { ok: false, reason: 'not_found' };
   return db().transaction(async (tx) => {
-    await tx.select({ id: bounty.id }).from(bounty).where(eq(bounty.id, head.bountyId)).for('update');
-    const [entry] = await tx.select({ userId: bountyEntry.userId, status: bountyEntry.status }).from(bountyEntry).where(eq(bountyEntry.id, entryId)).for('update');
+    /* Bounty, then Ree, then entry, as everywhere else (§2.2). */
+    const entry = (await lockEntry(tx, entryId))?.entry;
     if (!entry || entry.userId !== userId) return { ok: false, reason: 'not_found' } as const;
     if (entry.status !== 'entered') return { ok: false, reason: 'not_entered' } as const;
     const [open] = await tx
