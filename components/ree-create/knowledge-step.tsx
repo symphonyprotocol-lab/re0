@@ -11,7 +11,7 @@ import { IconButton, Loading, Note } from '@/components/ui/kit/parts';
 import { UploadRow, UploadRows, type UploadState } from '@/components/ui/kit/upload-rows';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
-import { fill, formatBytes, formatNumber } from '@/i18n/format';
+import { fill, formatBytes, formatNumber, plural } from '@/i18n/format';
 import { latestRequest } from '@/lib/client/latest';
 import { api } from '@/lib/client/upload';
 import '@/components/knowledge/ree-knowledge.css';
@@ -65,7 +65,7 @@ export function KnowledgeStep({ reeId, knowledge }: { reeId: string; knowledge: 
   /* Audio being processed is being transcribed (mock `.up.asr`); the list has no time estimate, so none is shown. */
   const transcribing = (item: KnowledgeItem) => item.kind === 'audio' && item.status === 'processing';
   const status = (item: KnowledgeItem) =>
-    item.status === 'failed' ? failureLabel(t, item.error) : transcribing(item) ? w.transcribing : fill(item.status === 'ready' ? w.ready : item.status === 'pending' ? w.queued : w.busy, { kind: item.status === 'ready' && item.pages ? fill(k.lib.pages, { n: n(item.pages) }) : kind(item) });
+    item.status === 'failed' ? failureLabel(t, item.error) : transcribing(item) ? w.transcribing : fill(item.status === 'ready' ? w.ready : item.status === 'pending' ? w.queued : w.busy, { kind: item.status === 'ready' && item.pages ? fill(plural(item.pages, k.lib.pages), { n: n(item.pages) }) : kind(item) });
   const size = (item: KnowledgeItem) => (item.fileSize ? formatBytes(item.fileSize) : item.kind === 'text' && item.chars > 0 ? fill(w.chars, { count: n(item.chars) }) : undefined);
   const web = (item: KnowledgeItem) => item.kind === 'page' || item.kind === 'site' || item.kind === 'github';
 

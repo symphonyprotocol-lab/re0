@@ -114,7 +114,7 @@ describe('the language', () => {
 
 describe('the current place', () => {
   it('is marked whatever language the address is in', () => {
-    expect(['/en/explore', '/zh/r/x', '/rees/1/settings', '/workspace/answers', '/en/pricing', '/about', '/en', '/settings'].map(currentPlace)).toEqual(['rees', 'rees', 'mine', 'mine', 'pricing', 'about', null, null]);
+    expect(['/en/explore', '/zh/r/x', '/rees/1/settings', '/workspace/answers', '/en/pricing', '/about', '/en', '/settings'].map(currentPlace)).toEqual(['rees', null, 'mine', 'mine', 'pricing', 'about', null, null]);
     pathname = '/zh/explore';
     expect(signedIn('zh')).toMatch(/aria-current="page" class="workspace-link site-place" href="\/zh\/explore"/);
   });

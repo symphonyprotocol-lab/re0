@@ -147,7 +147,8 @@
   justify-content: center;
   gap: 6px;
   color: var(--color-re-muted);
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 400;
 }
 .buy-secure svg {
   flex: none;
@@ -164,6 +165,13 @@
   }
 }
 @media (pointer: coarse) {
+  /* The box stays by the first line of a long consent, as on a wide screen. */
+  .buy-consent.ui-check {
+    align-items: flex-start;
+  }
+  .buy-consent.ui-check input {
+    margin-top: 3px;
+  }
   .buy-consent .ui-link {
     padding-block: 6px;
   }

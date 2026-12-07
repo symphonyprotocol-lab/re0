@@ -71,10 +71,10 @@ export function SiteFrame({ user, children }: { user: ShellUser | null; children
   );
 }
 
-/** Which of the header's places the current page belongs to (`/en/explore` is Explore too). */
+/** Which of the header's places the current page belongs to (`/en/explore` is Explore too). A Ree's own page (`/r/…`) is none of them, as in the mock-up. */
 export function currentPlace(path: string): 'rees' | 'bounty' | 'mine' | 'pricing' | 'about' | null {
   const pathname = stripLocale(path);
-  if (pathname === '/explore' || pathname.startsWith('/r/')) return 'rees';
+  if (pathname === '/explore') return 'rees';
   if (pathname === '/bounties' || pathname.startsWith('/bounties/')) return 'bounty';
   if (pathname.startsWith('/rees') || pathname.startsWith('/workspace')) return 'mine';
   if (pathname === '/pricing') return 'pricing';
@@ -297,7 +297,7 @@ function VisitorMenu() {
 
 /** Every page's last line. The site's content pages still end with their own small print, which has these links and more (content-page.tsx), so this one steps aside there (site-frame.css). */
 /**
- * The mock-up's small print (`.h-foot`): 隐私 · 条款 in a pill. A visitor's
+ * The mock-up's small print (`.ex .h-foot`): 隐私 · 条款 as plain text. A visitor's
  * phone header has no places, so on phones the footer also lists them
  * (Rees, 悬赏, 价格, 关于); a signed-in phone has them in the account menu.
  * 首页 has its own small print over the wall (`legal` false), so there the

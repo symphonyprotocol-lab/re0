@@ -7,7 +7,7 @@ import { crawlProgress, documentPages, type KnowledgeActivity, type KnowledgeChi
 import { api } from '@/lib/client/upload';
 import { latestRequest } from '@/lib/client/latest';
 import { useI18n } from '@/i18n/client';
-import { fill, formatBytes, formatNumber } from '@/i18n/format';
+import { fill, formatBytes, formatNumber, plural } from '@/i18n/format';
 import { Icon, type IconName } from '@/components/ui/icons';
 import { Tabs } from '@/components/ui/kit/choices';
 import { Button, Note, StateCard, Switch } from '@/components/ui/kit/parts';
@@ -296,7 +296,7 @@ export function KnowledgePreview({
             <Icon name="file" className="" />
             <span>
               {detail.fileName}
-              {pages !== null && ` · ${fill(k.lib.pages, { n: n(pages) })}`}
+              {pages !== null && ` · ${fill(plural(pages, k.lib.pages), { n: n(pages) })}`}
             </span>
             <span className="rkn-grow" />
             <a className="ui-link" href={`${fileUrl}?download=1`}>
@@ -352,7 +352,7 @@ export function KnowledgePreview({
               }}
             />
           </label>
-          <p className="rkn-fine">{fill(detail.kind === 'site' ? k.children.pages : k.children.files, { n: n(detail.children.length) })}</p>
+          <p className="rkn-fine">{fill(plural(detail.children.length, detail.kind === 'site' ? k.children.pages : k.children.files), { n: n(detail.children.length) })}</p>
           {filteredChildren.slice((page - 1) * PREVIEW_CHILDREN_PAGE_SIZE, page * PREVIEW_CHILDREN_PAGE_SIZE).map((entry) => (
             <button
               key={entry.index}

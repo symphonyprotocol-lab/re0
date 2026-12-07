@@ -98,9 +98,13 @@
   }
 }
 @media (pointer: coarse) {
+  /* One row each, as in the mock-up, and still 24px high to press: the rows themselves keep them apart. */
+  .law-contents ol {
+    gap: 0;
+  }
   .law-contents a {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: 24px;
   }
 }
