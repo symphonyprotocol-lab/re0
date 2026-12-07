@@ -594,8 +594,9 @@ describe('ports and the database', () => {
 });
 
 /**
- * Waits while `pid` has ended but its new parent has not collected it yet
- * (`kill(pid, 0)` still answers then), and fails at once if it is running.
+ * Waits while `pid` is ending (ps: E) or has ended but its new parent has not
+ * collected it yet (Z): `kill(pid, 0)` still answers then. Fails at once if it
+ * is running.
  */
 async function reaped(pid: number) {
   for (;;) {
@@ -605,7 +606,7 @@ async function reaped(pid: number) {
       return;
     }
     const state = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim();
-    if (state !== '') expect(state, `process ${pid} is still running`).toMatch(/^Z/);
+    if (state !== '') expect(state, `process ${pid} is still running`).toMatch(/^Z|E/);
     await new Promise((next) => setTimeout(next, 25));
   }
 }
