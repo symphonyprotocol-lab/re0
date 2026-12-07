@@ -531,7 +531,7 @@ describe('local Word parsing', () => {
   });
 
   it('refuses a zip that inflates past the size cap, whatever its headers declare', async () => {
-    const bomb = await deflatedZip('word/document.xml', 210 * 1024 * 1024);
+    const bomb = deflatedZip('word/document.xml', 210 * 1024 * 1024);
     expect(bomb.length).toBeLessThan(1024 * 1024);
     await expect(documentSections(bomb, 'bomb.docx')).rejects.toMatchObject({ code: 'source_too_large' });
   });
