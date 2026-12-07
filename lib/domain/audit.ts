@@ -83,6 +83,20 @@ export const AUDIT_ACTIONS = [
   'redeem.code.reveal',
   'redeem.code.disable',
   'redeem.code.enable',
+  'bounty.create',
+  'bounty.update',
+  'bounty.publish',
+  'bounty.pause',
+  'bounty.resume',
+  'bounty.end',
+  'bounty.cancel',
+  'bounty.delete',
+  'bounty.feature',
+  'bounty.settings',
+  'bounty.questions.view',
+  'bounty.variants',
+  'bounty.trial',
+  'bounty.run.view',
 ] as const;
 
 /** The steps of an administrator recovery; the console shows each for a week. */

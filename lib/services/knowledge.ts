@@ -294,7 +294,7 @@ function costCap(log: readonly KnowledgeActivity[]): { max: number; spent: Provi
 }
 
 /** Writes the row and reserves its cost. Throws `InsufficientCredits` from the ledger. `maxCredits`: the most its processing may cost (`CostCapReached`). */
-export async function createKnowledgeInTx(tx: Tx, ownerId: string, ree: { id: string }, input: CheckedKnowledge, now = new Date(), options: { maxCredits?: number } = {}): Promise<string> {
+export async function createKnowledgeInTx(tx: Tx, ownerId: string, ree: { id: string }, input: CheckedKnowledge, now = new Date(), options: { maxCredits?: number; viaKeyId?: string } = {}): Promise<string> {
   const folderId = await folderBelongs(tx, ree.id, input.folderId);
   let values: Omit<typeof schema.knowledge.$inferInsert, 'reeId'>;
   let hold: number;
@@ -334,14 +334,15 @@ export async function createKnowledgeInTx(tx: Tx, ownerId: string, ree: { id: st
   }
   const [row] = await tx
     .insert(schema.knowledge)
-    .values({ ...values, reeId: ree.id, folderId, status: 'pending', activity: [activity('added', { credits: hold, ...(options.maxCredits === undefined ? {} : { maxCredits: options.maxCredits }) }, now)], createdAt: now, updatedAt: now })
+    .values({ ...values, reeId: ree.id, folderId, addedViaKey: options.viaKeyId ?? null, status: 'pending', activity: [activity('added', { credits: hold, ...(options.maxCredits === undefined ? {} : { maxCredits: options.maxCredits }) }, now)], createdAt: now, updatedAt: now })
     .returning({ id: schema.knowledge.id });
   const holdId = await placeHold(tx, { userId: ownerId, kind: 'knowledge', amount: hold, refId: row!.id, reeId: ree.id, note: values.title }, now);
   await snapshotCostRun(tx, holdId, row!.id, now);
   return row!.id;
 }
 
-export async function addKnowledge(ownerId: string, ree: { id: string }, input: NewKnowledge, options: { maxCredits?: number } = {}): Promise<string> {
+/** `viaKeyId`: the API key an MCP client added it with (docs/design/self-test.md D13). */
+export async function addKnowledge(ownerId: string, ree: { id: string }, input: NewKnowledge, options: { maxCredits?: number; viaKeyId?: string } = {}): Promise<string> {
   const checked = await checkKnowledge(ownerId, input);
   return db().transaction((tx) => createKnowledgeInTx(tx, ownerId, ree, checked, new Date(), options));
 }

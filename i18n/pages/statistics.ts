@@ -130,6 +130,12 @@ export const zh = {
     next: '下一段',
     checks: { title: '引用核对', answers: '核对过的回答', unsupported: '引用不支持', partial: '部分支持', uncited: '没有引用' },
     share: { title: '分享页', visits: '访问', visitors: '访客', conversations: '提问', rate: '转化', anonymous: '免登录回答' },
+    tops: {
+      questions: '问得最多的问题',
+      sources: '被引用最多的来源',
+      noQuestions: '这段时间没有公开帖子里的提问。试问和私密提问不列在这里。',
+      noSources: '这段时间留存的回答没有引用来源。',
+    },
   },
   workspace: {
     crumb: '工作台',
@@ -339,6 +345,12 @@ export const en: Shape<typeof zh> = {
     next: 'Next period',
     checks: { title: 'Citation checks', answers: 'Answers checked', unsupported: 'Not supported', partial: 'Partly supported', uncited: 'No citation' },
     share: { title: 'Share page', visits: 'Visits', visitors: 'Visitors', conversations: 'Questions', rate: 'Conversion', anonymous: 'Answers without sign-in' },
+    tops: {
+      questions: 'Most-asked questions',
+      sources: 'Most-cited sources',
+      noQuestions: 'No questions from public posts in this period. Tries and private questions aren’t listed here.',
+      noSources: 'No saved answer in this period cited a source.',
+    },
   },
   workspace: {
     crumb: 'Dashboard',

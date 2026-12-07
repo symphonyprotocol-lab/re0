@@ -26,7 +26,7 @@
 | D8 | **评分评几次** | 每题评一次；判为不通过的题再评一次（调换材料顺序），两次都不通过才算不通过。通过的题不复评 | 和悬赏一样每题评两次，不一致评第三次（评分费更高，自测不需要这么严） |
 | D9 | **通过标准** | 设计稿的标准：应该能答的至少 3 / 4 通过，不该答的 2 / 2 通过。写成 `lib/domain/self-test.ts` 的常量，这一期不做后台设置 | 放进后台设置 |
 | D10 | **来源策略表的编辑页、法律页「来源策略」** | 不在本文范围。迁移建 `source_policy` 表并写入两条初始规则（`mas.gov.sg` 禁止，`sso.agc.gov.sg` 需要署名，§4.2）；后台的编辑页和法律页另开任务（设计稿标「待法务确认」） | 本文一起做后台页 |
-| D11 | **「记进这个 Ree 的操作记录」** | 现在没有 Ree 的操作记录页。发布记录写进 `ree_publish_check`（§8.3）；后台 Ree 详情和概览显示「QA 没通过仍发布」的标记和次数。主人能看的操作记录不在本文范围 | 本文加一个主人能看的 Ree 操作记录 |
+| D11 | **「记进这个 Ree 的操作记录」** | 现在没有 Ree 的操作记录页。发布记录写进 `ree_publish_check`（§8.2）；后台 Ree 详情和概览显示「QA 没通过仍发布」的标记和次数。主人能看的操作记录不在本文范围 | 本文加一个主人能看的 Ree 操作记录 |
 | D12 | **设计稿没画的状态** | 正在自测、自测出错（没扣费）、余额不够、结果已失效，用设计稿已有的部件拼（`.qat` 行加转圈图标、`.note`、`.blk`），文字见附录 A；交给评审对照 | 先补画设计稿 |
 | D13 | **「Claude Code 替你上传的」** | `knowledge` 加一列 `added_via_key`（→ `api_key.id`），MCP 加知识时写入；分组标题用 key 的名字：「{key 名} 替你上传的」。这一列上线前用 MCP 加的知识归进「你上传的」 | 不区分，全写「你上传的」 |
 | D14 | **「发布后挑 2 个示例问题发帖」** | 做：默认不勾；勾了就在发布成功后用 `publishPost` 发 2 条公开帖并提到这个 Ree，照常占每天的发帖额度、照常收费；发帖失败不影响发布 | 这一期不做这个勾选项 |
@@ -92,25 +92,33 @@
 
 ```ts
 {
-  ree: { id, name, queryFee, description },
-  uploads: { by: { kind: 'you' } | { kind: 'key', name }, items: Source[] }[],  // 按上传方式分组
+  ree: { id, name, queryFee, isPublic, isPublished, description },
+  uploads: { by: { kind: 'you' } | { kind: 'key', id, name, revoked }, items: Source[] }[],  // 按上传方式分组
   web: {
-    deny: Source[],                                   // 禁止：必须先移到回收站
-    attribution: { domain, credits: string[], credited: boolean, items: Source[] }[],
-    unverified: { domain, items: Source[] }[],        // 按域名
+    deny: { domain, reason, items: Source[] }[],      // 禁止，按域名分组：组里的来源都要先移到回收站
+    attribution: { domain, reason, creditNames: string[], credited: boolean, items: Source[] }[],
+    unverified: { domain, reason, items: Source[] }[],  // 按域名
+    allowed: number,                                  // allow 的来源只计数，不列出
   },
   readiness: { total, ready, processing, failed, paused, sampleQuestions, hasIntro },
-  blockers: Blocker[],                                // 顺序见 §1.2
-  selfTest: SelfTestSummary | null,                   // 最近一次，以及它是否还有效（§6.4）
-  readyToPublish: boolean,                            // 没有阻挡，且有一次有效、跑完的自测
+  findings: CheckFindings,                            // 阻挡的原始数据，前端加上勾选后自己算阻挡
+  blockers: Blocker[],                                // 还没勾选时的阻挡，顺序见 §1.2
+  readyToPublish: boolean,                            // 除了主人在发布时交的勾选，没有别的阻挡，并且有一次有效、跑完的自测（没通过的还要 force）
+  selfTest: SelfTestView | null,                      // 最近一次（任何状态），以及它是否还有效（§6.4）
+  usableSelfTest: SelfTestView | null,                // 最近一次跑完的（passed / failed），在它不是最近一次时（之后有出错或取消的）
+  fee, runsToday, dailyLimit,
 }
 ```
 
 - **列哪些来源**：这个 Ree 没进回收站的全部来源（含暂停、失败、处理中的）。进回收站的不列、不算。
-- **上传的**：`kind in ('document', 'audio', 'text')`。按 `added_via_key` 分组（D13）：空的是「你上传的」，否则是「{key 名} 替你上传的」。key 已经删除的归回「你上传的」。整组只有一个勾选「这 n 份资料是我的，或者我有权用它们做付费问答」。
-- **网上抓的**：`kind in ('page', 'site', 'github')`，取 `source` 网址的主机名（小写，保留 `www.`，和设计稿一样显示）。`github` 的主机名是 `github.com`。按 `source_policy` 匹配（§4.2）分成三组。
+- **上传的**：`kind in ('document', 'audio', 'text')`。按 `added_via_key`（key 的 id，不是名字）分组（D13）：空的是「你上传的」，否则是「{key 名} 替你上传的」；两个 key 同名也分开成两组。key 只会被吊销、不会被删除：吊销了的 key 仍按它的名字列出，标「已吊销」（`revoked`）。只有 key 整行没了（`on delete set null`，例如账号删除）时才归回「你上传的」。整组只有一个勾选「这 n 份资料是我的，或者我有权用它们做付费问答」。
+- **网上抓的**：`kind in ('page', 'site', 'github')`。一个来源的主机名是**它涉及的每一个主机**：加入时的网址，加上它的每一页最终是从哪里读到的（跟随跳转之后；从段落定位里记的网址取，所以短链接、跳转、网站入口跳到别的主机都算上）。主机名小写、去掉结尾的点，显示时保留 `www.`（和设计稿一样）；分组和比对勾选时按 `source_policy` 的写法（去掉 `www.`），所以勾 `www.mom.gov.sg` 和 `mom.gov.sg` 是同一个。`github` 的主机名是 `github.com`。每个主机按 `source_policy` 匹配（§4.3）：
+  - 任何一个主机是 `deny`：整个来源算禁止，列在禁止的域名下；
+  - 否则每个 `attribution` 主机都要署名，每个没有规则的主机都要勾「有权使用」，来源列在每一个这样的域名下；
+  - 所有主机都是 `allow` 才算可以使用。
+  - IP 地址、转载或代理别的网站的主机（例如 `web.archive.org/…/mas.gov.sg`）按它自己的主机名判断：表里没有它就是未核实，要主人勾选；re0 不去解析它代理的是谁。
 - **署名**：`attribution` 规则带 `credit_names`（例如 `Singapore Statutes Online`、`sso.agc.gov.sg`），简介（`ree.description`）里出现其中任何一个（不分大小写）就算「已署名」。
-- 静态检查不写数据库，不收费；限流用现有的 `read` 桶。
+- 静态检查不写数据库，不收费；它要读每个来源的正文（算摘要），所以开始做任何事之前先走现有的 `browse` 限流桶（和浏览列表一样）。在事务里调用时（发布的复核）各个查询依次执行，不并发。
 
 ---
 
@@ -145,7 +153,7 @@
 
 | 列 | 类型 | 说明 |
 | --- | --- | --- |
-| `domain` | text pk | 小写主机名，不带 `www.`；匹配它自己和所有子域 |
+| `domain` | text pk | 小写主机名，不带 `www.`，不以点开头或结尾、没有连续的点（check）；匹配它自己和所有子域 |
 | `rule` | text | `deny` / `attribution` / `allow`，check |
 | `credit_names` | text[] | `attribution` 的署名写法，至少一条（check） |
 | `reason` | text | 给主人看的一句话（设计稿："mas.gov.sg 的使用条款禁止转载。"） |
@@ -281,30 +289,30 @@
 | 列 | 说明 |
 | --- | --- |
 | `id` uuid pk | |
-| `number` bigint generated always as identity | 显示成 `QA-0412`（不足 4 位补 0） |
+| `number` integer generated always as identity | 显示成 `QA-0412`（不足 4 位补 0） |
 | `ree_id`、`user_id` | 主人 |
-| `via` | `web` / `mcp`；`api_key_id`（MCP 才有） |
+| `via` | `web` / `mcp`；`api_key_id`（MCP 才有，check：`via = 'mcp' or api_key_id is null`） |
 | `status` | `queued` `generating` `answering` `grading` `passed` `failed` `error` `cancelled`，check |
 | `error_code` | `generation_failed` `answer_failed` `grade_failed` `timeout` `ree_gone` |
 | `seed` int、`lang` text | |
-| `snapshot` jsonb | `RunSnapshot`（`takeSnapshot`） |
-| `system_prompt_digest` | sha256 |
+| `snapshot` jsonb | `RunSnapshot`（`takeSnapshot`），system prompt 的 sha256 摘要也在里面（`snapshot.systemPromptDigest`），不单独成列 |
 | `fee_credits`、`hold_id` | |
 | `answer_passed`、`decline_passed`、`passed` | 跑完才有 |
+| `attempts` | 被认领的次数（cron 接着做时加一） |
 | `claimed_at`、`started_at`、`finished_at`、`created_at` | |
 
 - 部分唯一 `(ree_id) where status in ('queued', 'generating', 'answering', 'grading')`：一个 Ree 同一时间一次。
 - 部分唯一 `credit_hold (ref_id) where kind = 'self_test'`：一次自测一个 hold。
 - 索引 `(ree_id, created_at desc)`、`(status, claimed_at) where status in (进行中的四种)`。
 
-**`ree_self_test_item`**：主键 `(test_id, position)`；`kind`（`answer` / `decline`）；`question`（≤ 300 字）；`from_sample` boolean；`basis` text[]（出题依据的来源 id）；`state`（`queued` `answering` `answered` `no_answer` `declined` `graded` `failed`）；`answer` text；`citations` jsonb（来源 id、段落定位，和帖子回答的格式一样）；`checks` jsonb（`{answered, citations_match, within_sources}` 或 `{declined}`）；`passed`；`reason`；`grades` jsonb（每次评分的原始输出和模型 id）；`attempts`。
+**`ree_self_test_item`**：主键 `(test_id, position)`；`kind`（`answer` / `decline`）；`question`（≤ 300 字）；`from_sample` boolean；`basis` uuid[]（出题依据的来源 id）；`state`（`queued` `answering` `answered` `no_answer` `declined` `graded` `failed`）；`answer` text；`citations` jsonb（来源 id、段落定位，和帖子回答的格式一样）；`checks` jsonb（`{answered, citations_match, within_sources}` 或 `{declined}`）；`passed`；`reason`；`grades` jsonb（每次评分的原始输出和模型 id）；`attempts`。
 
 **`ree_publish_check`**（发布记录，每次发布一行）
 
 | 列 | 说明 |
 | --- | --- |
 | `id`、`ree_id`、`user_id`、`created_at` | |
-| `via`、`api_key_id` | `web` / `mcp` |
+| `via`、`api_key_id` | `web` / `mcp`；同样的 check：只有 `mcp` 才有 key |
 | `self_test_id` | → `ree_self_test.id` |
 | `self_test_passed` | 发布时的结论 |
 | `forced` | 没通过仍然发布（D11 的后台统计就数它） |
@@ -416,7 +424,13 @@ check：`forced` 只在 `self_test_passed = false` 时为 `true`。
 | **3. 发布框和发布关卡** | `PublishDialog`（kit 的 `Dialog`）的全部状态；「我的 Ree」的发布按钮；新建第 3 步（等 option A 合并）；`publishWithCheck` 和新的错误码；`ree_publish_check`；「发 2 个帖子」；后台 Ree 详情和概览的「QA 没通过仍发布」标记 | 第 2 期；option A |
 | **4. MCP** | `check_ree`、`run_self_test`、`publish_ree` 的新参数；`docs/mcp.md` | 第 3 期（同一道关） |
 
-第 3 期上线后，网页上没有自测就不能发布；所以关卡和发布框在同一个 PR 里。第 4 期之前，MCP 的 `publish_ree` 照旧直接发布（第 3 期的 PR 里写明），第 4 期合并后补上这道关。
+第 3 期上线后，网页上没有自测就不能发布；所以关卡和发布框在同一个 PR 里。
+
+第 3 期的其他约定：
+
+- **MCP 没有不设关的空档**：第 3 期起，MCP 的 `publish_ree {published: true}` 一律拒绝，返回「请在网页上发布」（带 Ree 的发布链接）；`published: false`（暂停发布）照旧。第 4 期合并后换成走同一道关（§9）。
+- **后台恢复被下架的 Ree** 不走这道关：它恢复的是平台自己做的下架，不是主人的「没发布 → 发布」；照旧用 `setReePublished`，写后台审计，不写 `ree_publish_check`。主人自己暂停后再发布走关（D4）。
+- 发布时的复核在事务里调用 `publishCheck`，它在事务里依次执行查询（§2）。
 
 ---
 

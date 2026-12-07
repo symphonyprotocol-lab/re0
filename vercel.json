@@ -50,6 +50,10 @@
       "schedule": "50 3 * * *"
     },
     {
+      "path": "/api/cron/bounties",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/cron/posts",
       "schedule": "*/5 * * * *"
     },

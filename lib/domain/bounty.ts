@@ -511,4 +511,6 @@ export interface BountyCitation {
   chunkId: string;
   knowledgeId: string;
   title: string;
+  /** The passage's text as the Ree read it: what the grader checks the answer against, and what review shows. */
+  content?: string;
 }

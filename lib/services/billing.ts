@@ -1138,8 +1138,8 @@ async function reverseChargeback(tx: Tx, purchase: typeof schema.purchase.$infer
   for (const row of takenRows) for (const entry of row.allocations) owed.set(entry.grantId, (owed.get(entry.grantId) ?? 0) + (row.reason === 'chargeback' ? entry.amount : -entry.amount));
   const ids = [...owed].filter(([, amount]) => amount > 0).map(([grantId]) => grantId);
   const grants = ids.length ? await tx.select().from(schema.creditGrant).where(inArray(schema.creditGrant.id, ids)).for('update') : [];
-  /* The purchase's own grant first, then the others; a grant that can no longer be spent (an ended Plan period) is not revived. */
-  grants.sort((x, y) => Number(y.purchaseId === purchase.id) - Number(x.purchaseId === purchase.id));
+  /* The purchase's own grant first, then the others oldest first (id breaks a tie); a grant that can no longer be spent (an ended Plan period) is not revived. */
+  grants.sort((x, y) => Number(y.purchaseId === purchase.id) - Number(x.purchaseId === purchase.id) || x.createdAt.getTime() - y.createdAt.getTime() || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
   const allocations: Allocation[] = [];
   for (const grant of grants) {
     if (left === 0) break;
@@ -1496,7 +1496,7 @@ export async function listEntries(
   // Count actual charges at settlement time. Reservations and returns can
   // cross midnight and must never inflate a day's spending.
   const charged = sql`case
-    when ${schema.creditEntry.reason} in ('knowledge_settle', 'query_base', 'verify_settle', 'synthesis_settle', 'post_settle', 'ai_answer_settle', 'bounty_run_fee', 'video_script', 'video_export')
+    when ${schema.creditEntry.reason} in ('knowledge_settle', 'query_base', 'verify_settle', 'synthesis_settle', 'post_settle', 'ai_answer_settle', 'bounty_run_fee', 'self_test_fee', 'video_script', 'video_export')
       then coalesce(substring(${schema.creditEntry.note} from 'charged ([0-9]+) of [0-9]+$')::bigint, 0)
     when ${schema.creditEntry.reason} in ('query_fee_paid', 'storage_charge') then greatest(-${schema.creditEntry.delta}, 0)
     else 0 end`;

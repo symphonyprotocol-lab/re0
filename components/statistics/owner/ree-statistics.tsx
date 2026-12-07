@@ -19,8 +19,9 @@ const COLUMNS = 'minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 0.8fr)';
 
 /**
  * `/rees/[id]/statistics` (the mock-up's `rsStats`): the period, the
- * figures, the trend, the list behind them -- saved answers or query income
- * -- then citation checks and the share page. What each figure means is in
+ * figures, the trend, the most-asked questions and most-cited sources, the
+ * list behind them -- saved answers or query income -- then citation checks
+ * and the share page. What each figure means is in
  * lib/services/statistics.ts. The console shows the same data its own way
  * (components/admin). An invalid custom range hides everything under the
  * period (owner-stats.css).
@@ -81,7 +82,7 @@ export function OwnerReeStatistics({ t, locale, data, basePath, sourcesHref, sho
             { content: day(record.createdAt), label: heads[2] },
           ],
         }));
-  /* As the mock-up: citation checks and the share page only for a period with answers; the checks only once some were checked. */
+  /* As the mock-up: the top lists, citation checks and the share page only for a period with answers; the checks only once some were checked. */
   const showShare = data.answers > 0;
   const showChecks = showShare && data.checks.answers > 0;
 
@@ -108,6 +109,13 @@ export function OwnerReeStatistics({ t, locale, data, basePath, sourcesHref, sho
         />
 
         {data.trend && <Trend t={t} locale={locale} trend={data.trend} period={query.period} income={view === 'income'} />}
+
+        {showShare && (
+          <div className="ostat-grid2 ostat-tops">
+            <TopList id="top-questions" title={o.tops.questions} empty={o.tops.noQuestions} locale={locale} items={data.tops.questions.map((top) => ({ key: top.question, label: top.question, count: top.count }))} />
+            <TopList id="top-sources" title={o.tops.sources} empty={o.tops.noSources} locale={locale} items={data.tops.sources.map((top) => ({ key: top.knowledgeId, label: top.title || d.noSource, count: top.count }))} />
+          </div>
+        )}
 
         <section className="ostat-sec" aria-labelledby="ostat-detail">
           <div className="ostat-th">
@@ -138,6 +146,31 @@ export function OwnerReeStatistics({ t, locale, data, basePath, sourcesHref, sho
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * One of the period's top lists (mock-up v47 `rs-tops`): ranked, each with
+ * its count. Empty when the answers were all tries or private questions, or
+ * cited nothing.
+ */
+function TopList({ id, title, empty, locale, items }: { id: string; title: string; empty: string; locale: Locale; items: { key: string; label: string; count: number }[] }) {
+  return (
+    <section className="ostat-sec" aria-labelledby={`ostat-${id}`}>
+      <h2 id={`ostat-${id}`}>{title}</h2>
+      {items.length ? (
+        <ol className="ostat-top">
+          {items.map((item) => (
+            <li key={item.key}>
+              <span>{item.label}</span>
+              <b>{formatNumber(item.count, locale)}</b>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="ostat-fine">{empty}</p>
+      )}
+    </section>
   );
 }
 

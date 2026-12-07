@@ -282,7 +282,7 @@ export async function addKnowledgeTool(caller: ApiKeyCaller, input: AddKnowledge
   checkMaxCost(input.max_cost, holdFor(input.kind, input.content), 'Adding this source');
   let id: string;
   try {
-    id = await addKnowledge(caller.user.id, ree, source, input.max_cost === undefined ? {} : { maxCredits: input.max_cost });
+    id = await addKnowledge(caller.user.id, ree, source, { viaKeyId: caller.keyId, ...(input.max_cost === undefined ? {} : { maxCredits: input.max_cost }) });
   } catch (error) {
     knowledgeRefusal(error);
   }
