@@ -4,9 +4,9 @@
  * check passes with the owner's ticks and a finished self-test that still
  * holds, a failed one only with the second confirmation; the publish is
  * recorded with what the owner vouched for. Unpublishing is not gated, an
- * already published Ree is left as it is, MCP sends the owner to the web,
- * and the console shows the forced publishes. No model is called: the
- * self-tests here are rows.
+ * already published Ree is left as it is, and the console shows the forced
+ * publishes. No model is called: the self-tests here are rows. MCP's tools
+ * for the same gate: mcp-publish.test.ts.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
@@ -35,7 +35,6 @@ const { POST: publicationRoute } = await import('@/app/api/rees/[id]/publication
 const { publishWithCheck } = await import('@/lib/services/publish-check');
 const { seedPublishPosts } = await import('@/lib/services/publish-seed');
 const { setReePublished } = await import('@/lib/services/rees');
-const { publishReeTool } = await import('@/lib/services/mcp-rees');
 const { adminRee } = await import('@/lib/services/admin-rees');
 const { adminOverview } = await import('@/lib/services/admin-overview');
 const { takeSnapshot } = await import('@/lib/services/bounty-snapshot');
@@ -377,16 +376,6 @@ describeWithDb('publishing through the publish check', () => {
     await db().update(schema.ree).set({ isPublished: true }).where(eq(schema.ree.id, ree.id));
     expect(await setReePublished(userId, ree.id, true)).toMatchObject({ isPublished: true });
     expect(await setReePublished(userId, ree.id, false)).toMatchObject({ isPublished: false });
-  });
-
-  it('sends an MCP client to the web to publish, and still unpublishes', async () => {
-    const owner = await person();
-    const ree = await reeOf(owner.userId);
-    const caller = { user: { id: owner.userId }, keyId: crypto.randomUUID(), canWrite: true } as unknown as Parameters<typeof publishReeTool>[0];
-    await expect(publishReeTool(caller, { ree: ree.id })).rejects.toMatchObject({ code: 'invalid_input', details: { reason: 'publish_on_web', url: expect.stringContaining(`/rees/new?ree=${ree.id}&step=3`) } });
-    expect(await published(ree.id)).toBe(false);
-    await db().update(schema.ree).set({ isPublished: true }).where(eq(schema.ree.id, ree.id));
-    expect(await publishReeTool(caller, { ree: ree.id, published: false })).toMatchObject({ is_published: false });
   });
 
   it('posts two of the sample questions when asked, skipping repeats', async () => {

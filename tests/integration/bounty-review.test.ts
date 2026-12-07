@@ -50,7 +50,8 @@ const { settleLeftovers } = await import('@/lib/services/bounty-runs');
 const { takeSnapshot } = await import('@/lib/services/bounty-snapshot');
 const { addGrant, placeHold, settleHold } = await import('@/lib/services/credits');
 const apiKeys = await import('@/lib/services/api-keys');
-const { publishReeTool, deleteReeTool, updateReeTool } = await import('@/lib/services/mcp-rees');
+const { deleteReeTool, updateReeTool } = await import('@/lib/services/mcp-rees');
+const { publishReeTool } = await import('@/lib/services/mcp-publish');
 const { newReeDraft } = await import('@/lib/domain/ree');
 const { forgetModelCache } = await import('@/lib/infra/ai/models');
 const { BOUNTY_DEFAULTS, budgetOf, deadlineFor } = await import('@/lib/domain/bounty');
@@ -472,9 +473,10 @@ describeWithDb('保持公开期', () => {
       () => deleteReeTool(caller, { ree: winner.reeId }, defer),
       () => updateReeTool(caller, { ree: winner.reeId, is_public: false }, defer),
     ]) {
-      const error = (await call().then(() => null, (caught: unknown) => caught)) as { code?: string; details?: { until?: string } } | null;
+      const error = (await call().then(() => null, (caught: unknown) => caught)) as { code?: string; details?: { until?: string; days_left?: number } } | null;
       expect(error?.code).toBe('bounty_keep_public');
       expect(error?.details?.until).toBe(winner.keepPublicUntil!.toISOString());
+      expect(error?.details?.days_left).toBeGreaterThan(0);
     }
     expect(await banOf(winner.userId)).toBeNull();
     expect((await db().select().from(schema.ree).where(eq(schema.ree.id, winner.reeId)))[0]).toMatchObject({ isPublished: true, deletedAt: null });

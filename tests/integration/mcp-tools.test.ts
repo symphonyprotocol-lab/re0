@@ -122,6 +122,7 @@ const WRITE_TOOLS = [
   'create_ree',
   'update_ree',
   'publish_ree',
+  'run_self_test',
   'delete_ree',
   'add_knowledge',
   'delete_knowledge',
@@ -135,10 +136,10 @@ describeWithDb('MCP tools: permissions', () => {
     const { client } = await connect(await person(), false);
     const { tools } = await client.listTools();
     const names = tools.map((tool) => tool.name);
-    for (const name of [...WRITE_TOOLS, 'search_rees', 'get_ree', 'list_my_rees', 'ask_ree', 'list_posts', 'get_post', 'list_knowledge', 'list_ree_comments', 'list_favorite_rees', 'get_share_link', 'ree_statistics']) expect(names).toContain(name);
+    for (const name of [...WRITE_TOOLS, 'search_rees', 'get_ree', 'list_my_rees', 'ask_ree', 'list_posts', 'get_post', 'list_knowledge', 'list_ree_comments', 'list_favorite_rees', 'get_share_link', 'ree_statistics', 'check_ree']) expect(names).toContain(name);
     const destructive = tools.filter((tool) => tool.annotations?.destructiveHint).map((tool) => tool.name).sort();
     expect(destructive).toEqual(['delete_followup', 'delete_knowledge', 'delete_ree', 'delete_ree_comment', 'trash_post']);
-    for (const name of ['ask_ree', 'create_post', 'add_followup', 'add_knowledge', 'respond_paid_request']) expect(tools.find((tool) => tool.name === name)!.description).toContain('SPENDS CREDITS');
+    for (const name of ['ask_ree', 'create_post', 'add_followup', 'add_knowledge', 'respond_paid_request', 'run_self_test']) expect(tools.find((tool) => tool.name === name)!.description).toContain('SPENDS CREDITS');
     for (const tool of tools.filter((entry) => entry.annotations?.readOnlyHint)) expect(WRITE_TOOLS).not.toContain(tool.name);
     await client.close();
   });
@@ -166,6 +167,7 @@ describeWithDb('MCP tools: permissions', () => {
       create_ree: { name: 'Nope', category: 'business' },
       update_ree: { ree: ree.id, name: 'Renamed' },
       publish_ree: { ree: ree.id },
+      run_self_test: { ree: ree.id },
       delete_ree: { ree: ree.id },
       add_knowledge: { ree: ree.id, kind: 'text', title: 't', content: 'c' },
       delete_knowledge: { ree: ree.id, knowledge: ree.id },
@@ -202,10 +204,10 @@ describeWithDb('MCP tools: Rees', () => {
 
     expect(errorOf(await call(client, 'publish_ree', { ree: created.id }))).toMatchObject({ error: 'invalid_input', reason: 'not_public' });
     await ok(client, 'update_ree', { ree: created.id, is_public: true });
-    /* Publishing runs the pre-publish check, on the web for now: the tool names the page. */
-    const refused = errorOf(await call(client, 'publish_ree', { ree: created.id })) as { error: string; reason?: string; url?: string } | null;
-    expect(refused).toMatchObject({ error: 'invalid_input', reason: 'publish_on_web' });
-    expect(refused?.url).toContain(`/rees/new?ree=${created.id}&step=3`);
+    /* Publishing runs the pre-publish check (mcp-publish.test.ts): with no source yet, that is what it says first. */
+    const refused = errorOf(await call(client, 'publish_ree', { ree: created.id })) as { error: string; reason?: string; next_step?: string } | null;
+    expect(refused).toMatchObject({ error: 'invalid_input', reason: 'no_ready_sources' });
+    expect(refused?.next_step).toContain('add_knowledge');
     expect(await rees.ownedRee(db(), owner, created.id)).toMatchObject({ isPublished: false });
     await publishForTest(owner, created.id);
     /* One already published is reported as it is. */
@@ -268,6 +270,9 @@ describeWithDb('MCP tools: Rees', () => {
     for (const [name, args] of [
       ['update_ree', { ree: ree.id, name: 'Mine now' }],
       ['publish_ree', { ree: ree.slug, published: false }],
+      ['publish_ree', { ree: ree.id }],
+      ['check_ree', { ree: ree.id }],
+      ['run_self_test', { ree: ree.id }],
       ['delete_ree', { ree: ree.id }],
       ['add_knowledge', { ree: ree.id, kind: 'text', title: 't', content: 'c' }],
       ['delete_knowledge', { ree: ree.id, knowledge: source!.id }],
