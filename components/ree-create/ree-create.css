@@ -40,11 +40,6 @@ fieldset.rnew-fields { display: grid; gap: 16px; min-width: 0; margin: 0; paddin
 .rnew-media { display: grid; grid-template-columns: 180px minmax(0, 1fr); align-items: start; gap: 16px; }
 
 /* Before the Ree exists: the knowledge it cannot take yet (the mock's drop zone, closed). */
-.rnew-locked { display: grid; justify-items: center; gap: 8px; padding: 22px 16px; border: 2px dashed var(--color-re-line); border-radius: 22px; background: var(--color-re-bg); color: var(--color-re-muted); text-align: center; }
-.rnew-locked > b { color: var(--color-re-ink); font-size: 16px; font-weight: 900; }
-.rnew-locked > p { max-width: 520px; font-size: 13px; font-weight: 700; }
-.rnew-locked-ic { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 18px 18px 18px 6px; background: var(--color-re-card); color: var(--color-re-muted); }
-.rnew-locked-ic svg { width: 22px; height: 22px; }
 
 .rnew-unknown { display: grid; gap: 10px; padding: 16px 18px; border: 2px solid var(--color-re-coral-600); border-radius: var(--radius-re-card); background: var(--color-re-card); }
 .rnew-unknown h2 { font-size: 16px; font-weight: 900; }
@@ -74,7 +69,6 @@ fieldset.rnew-fields { display: grid; gap: 16px; min-width: 0; margin: 0; paddin
   .rnew-h { font-size: 24px; }
   .rnew-card { padding: 16px 14px 18px; border-radius: 22px; }
   .rnew-media { grid-template-columns: minmax(0, 1fr); }
-  .rnew-locked { padding: 18px 12px; }
   .rnew-foot { padding: 8px; border-radius: 22px; }
   .rnew-foot > small, .rnew-foot > .rnew-sp { display: none; }
   .rnew-foot > .ui-btn.is-primary { margin-left: auto; }
