@@ -70,6 +70,43 @@ import { PUBLIC_QA_ANSWER_MAX_CHARS, PUBLIC_QA_HIDERS, PUBLIC_QA_SOURCES, PUBLIC
 import { CHAIN_AUDIENCES, COOLING_REASONS, type ChainAudience, type SwitchingClass } from '@/lib/domain/model-failover';
 import { STORED_MODEL_KINDS, type StoredModelKind } from '@/lib/constants';
 import { VIDEO_EXPORT_TEMPLATES, VIDEO_TEMPLATES, type VideoScenes } from '@/lib/domain/legacy-video';
+import {
+  ACTIVE_ENTRY_STATUSES,
+  APPEAL_KINDS,
+  APPEAL_STATUSES,
+  BAN_REASONS,
+  BOUNTY_ANSWER_STATES,
+  BOUNTY_DEFAULTS,
+  BOUNTY_LIMITS,
+  BOUNTY_STATUSES,
+  BOUNTY_SUBJECTS,
+  COOLDOWN_NOTICE_STATES,
+  ENTRY_STATUSES,
+  OPEN_RUN_STATUSES,
+  QUESTION_KINDS,
+  RUN_SOURCES,
+  RUN_STATUSES,
+  SLOT_STATES,
+  type AnswerOverride,
+  type AppealKind,
+  type AppealStatus,
+  type BanReason,
+  type BountyAnswerState,
+  type BountyCitation,
+  type BountyStatus,
+  type BountySubject,
+  type BountyText,
+  type CooldownNoticeState,
+  type EntryStatus,
+  type PassRule,
+  type QuestionKind,
+  type QuestionVariant,
+  type RunSnapshot,
+  type RunSource,
+  type RunStatus,
+  type SlotState,
+  type StoredGrade,
+} from '@/lib/domain/bounty';
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 const timestampTz = (name: string) => timestamp(name, { withTimezone: true });
@@ -490,6 +527,14 @@ export const creditGrant = pgTable(
      */
     inviteFunded: boolean('invite_funded').notNull().default(false),
     /**
+     * An earned grant that originates from a bounty reward (docs/design/bounties.md
+     * §5.2): the reward itself, paid by re0, or earnings from query fees paid
+     * out of such credits (carried through every hop by `paidShare`, as
+     * `invite_funded` is). Read by the payout funding review only; never both
+     * marks on one grant.
+     */
+    bountyFunded: boolean('bounty_funded').notNull().default(false),
+    /**
      * A Pack grant converted from earned credits that a payout could have
      * drawn on (paid for by askers): it counts as paid, like a bought Pack,
      * so the query fees it pays reach owners as withdrawable earnings. It
@@ -512,6 +557,7 @@ export const creditGrant = pgTable(
     check('credit_grant_converted_check', sql`(not converted or source = 'pack') and (not converted_paid or converted) and (void_until is null or converted_paid)`),
     check('credit_grant_withdrawable_check', sql`withdrawable_at is null or source = 'earned'`),
     check('credit_grant_invite_funded_check', sql`not invite_funded or (source = 'earned' and withdrawable_at is not null) or (source = 'pack' and converted_paid)`),
+    check('credit_grant_bounty_funded_check', sql`not bounty_funded or (not invite_funded and ((source = 'earned' and withdrawable_at is not null) or (source = 'pack' and converted_paid)))`),
     index('credit_grant_funding_idx').on(t.fundingPurchaseId).where(sql`funding_purchase_id is not null`),
     uniqueIndex('credit_grant_purchase_key').on(t.purchaseId).where(sql`purchase_id is not null`),
     uniqueIndex('credit_grant_redemption_key').on(t.redemptionId, t.redemptionPeriod).where(sql`redemption_id is not null`),
@@ -595,6 +641,13 @@ export const CREDIT_ENTRY_REASONS = [
   'deduction_release',
   /* A refund or chargeback of such a purchase gives the earned credits back in proportion. */
   'deduction_return',
+  /* A bounty's blind test run (docs/design/bounties.md §5.1): held when it starts, to the platform when it finishes, given back when re0 could not run it. */
+  'bounty_run_hold',
+  'bounty_run_fee',
+  'bounty_run_refund',
+  /* A bounty's reward, paid by re0 as withdrawable earned credits (§5.2), and what of it is taken back after a takedown for a violation or a second win (§5.4). */
+  'bounty_reward',
+  'bounty_reward_clawback',
 ] as const;
 export type CreditEntryReason = (typeof CREDIT_ENTRY_REASONS)[number];
 
@@ -630,7 +683,7 @@ export const creditHold = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => user.id),
-    kind: text('kind').$type<'chat' | 'knowledge' | 'video' | 'payout' | 'post' | 'deduction'>().notNull(),
+    kind: text('kind').$type<'chat' | 'knowledge' | 'video' | 'payout' | 'post' | 'deduction' | 'bounty_run'>().notNull(),
     amount: bigint('amount', { mode: 'number' }).notNull(),
     allocations: jsonb('allocations').$type<Allocation[]>().notNull(),
     status: text('status').$type<'held' | 'settled' | 'released'>().notNull().default('held'),
@@ -646,7 +699,7 @@ export const creditHold = pgTable(
     index('credit_hold_user_idx').on(t.userId, t.status),
     index('credit_hold_ref_idx').on(t.refId),
     index('credit_hold_open_idx').on(t.kind, t.createdAt).where(sql`status = 'held'`),
-    check('credit_hold_kind_check', oneOf('kind', ['chat', 'knowledge', 'video', 'payout', 'post', 'deduction'])),
+    check('credit_hold_kind_check', oneOf('kind', ['chat', 'knowledge', 'video', 'payout', 'post', 'deduction', 'bounty_run'])),
     check('credit_hold_status_check', oneOf('status', ['held', 'settled', 'released'])),
   ],
 );
@@ -1972,7 +2025,7 @@ export const verificationRequest = pgTable(
   ],
 );
 
-export const NOTICE_KINDS = ['takedown', 'restore', 'credits_adjust', 'kyc', 'payout', 'role', 'verification', 'post_answered', 'post_quoted', 'post_paid_requests', 'post_followup', 'followup_answered', 'chats_removal', 'post_ai_answer', 'visitor_ask_paused'] as const;
+export const NOTICE_KINDS = ['takedown', 'restore', 'credits_adjust', 'kyc', 'payout', 'role', 'verification', 'post_answered', 'post_quoted', 'post_paid_requests', 'post_followup', 'followup_answered', 'chats_removal', 'post_ai_answer', 'visitor_ask_paused', 'bounty_run_passed', 'bounty_run_failed', 'bounty_run_error', 'bounty_awarded', 'bounty_rejected', 'bounty_appeal_decided', 'bounty_cooldown_over'] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
 /**
@@ -2791,3 +2844,311 @@ export const removedWorkspace = pgTable('removed_workspace', {
   workspaceId: uuid('workspace_id').primaryKey(),
   removedAt: timestampTz('removed_at').notNull().defaultNow(),
 });
+
+/* ------------------------------------------------------------------ bounties */
+
+/**
+ * A bounty (悬赏, docs/design/bounties.md): an admin's call for a Ree on one
+ * subject, with hidden questions (`bounty_question`), paid for by re0. Its
+ * budget is the reward times the places; nothing is set aside in the ledger
+ * until a reward is paid (§5.3). `slots_taken` counts the places held by
+ * open runs, passes waiting for review or payout, and winners (§5.4).
+ */
+export const bounty = pgTable(
+  'bounty',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    slug: text('slug').notNull(),
+    status: text('status').$type<BountyStatus>().notNull().default('draft'),
+    subject: text('subject').$type<BountySubject>().notNull(),
+    title: jsonb('title').$type<BountyText>().notNull(),
+    scope: jsonb('scope').$type<BountyText>().notNull(),
+    /** The brief, Markdown, public. */
+    brief: jsonb('brief').$type<BountyText>().notNull(),
+    knowledgePoints: jsonb('knowledge_points').$type<BountyText[]>().notNull().default([]),
+    /** The language the questions are written in. */
+    lang: text('lang').$type<'zh' | 'en'>().notNull(),
+    rewardCredits: bigint('reward_credits', { mode: 'number' }).notNull(),
+    maxWinners: integer('max_winners').notNull(),
+    budgetCredits: bigint('budget_credits', { mode: 'number' }).notNull(),
+    awardedCredits: bigint('awarded_credits', { mode: 'number' }).notNull().default(0),
+    slotsTaken: integer('slots_taken').notNull().default(0),
+    runFeeCredits: integer('run_fee_credits').notNull(),
+    maxRunsPerUser: integer('max_runs_per_user').notNull(),
+    runCooldownMinutes: integer('run_cooldown_minutes').notNull(),
+    keepPublicDays: integer('keep_public_days').notNull(),
+    passRule: jsonb('pass_rule').$type<PassRule>().notNull(),
+    /** The models answers and gradings use, fixed when it is published (§3.4). */
+    answerModel: uuid('answer_model').references(() => modelConfig.id),
+    gradeModel: uuid('grade_model').references(() => modelConfig.id),
+    /** When the first person entered: from then on the questions do not change (Q24). */
+    lockedAt: timestampTz('locked_at'),
+    /** Shown on the home page (O13); one at a time. */
+    featuredAt: timestampTz('featured_at'),
+    deadlineAt: timestampTz('deadline_at').notNull(),
+    publishedAt: timestampTz('published_at'),
+    pausedAt: timestampTz('paused_at'),
+    endedAt: timestampTz('ended_at'),
+    cancelledAt: timestampTz('cancelled_at'),
+    cancelReason: text('cancel_reason'),
+    createdBy: uuid('created_by').references(() => administrator.id),
+    publishedBy: uuid('published_by').references(() => administrator.id),
+    revision: integer('revision').notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: timestampTz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('bounty_slug_key').on(t.slug),
+    index('bounty_status_idx').on(t.status, t.deadlineAt),
+    index('bounty_subject_idx').on(t.subject, t.status),
+    uniqueIndex('bounty_featured_key').on(sql`(true)`).where(sql`featured_at is not null`),
+    check('bounty_status_check', oneOf('status', BOUNTY_STATUSES)),
+    check('bounty_subject_check', oneOf('subject', BOUNTY_SUBJECTS)),
+    check('bounty_lang_check', oneOf('lang', ['zh', 'en'])),
+    check('bounty_places_check', sql`max_winners >= 1 and slots_taken between 0 and max_winners`),
+    check('bounty_budget_check', sql`reward_credits > 0 and budget_credits = reward_credits * max_winners and awarded_credits between 0 and budget_credits`),
+    check('bounty_rules_check', sql`run_fee_credits >= 0 and max_runs_per_user >= 1 and run_cooldown_minutes >= 0 and keep_public_days >= 0`),
+  ],
+);
+
+/**
+ * A bounty's hidden question (§3.6): read only by the console's question,
+ * review and appeal pages and by the runner, through lib/services/bounties.ts.
+ * A `decline` question is out of scope on purpose and has no reference answer (O3).
+ */
+export const bountyQuestion = pgTable(
+  'bounty_question',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bountyId: uuid('bounty_id')
+      .notNull()
+      .references(() => bounty.id, { onDelete: 'cascade' }),
+    ordinal: integer('ordinal').notNull(),
+    kind: text('kind').$type<QuestionKind>().notNull().default('answer'),
+    question: text('question').notNull(),
+    variants: jsonb('variants').$type<QuestionVariant[]>().notNull().default([]),
+    referenceAnswer: text('reference_answer').notNull().default(''),
+    rubric: text('rubric').array().notNull().default(sql`'{}'::text[]`),
+    createdAt: createdAt(),
+    updatedAt: timestampTz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('bounty_question_ordinal_key').on(t.bountyId, t.ordinal),
+    check('bounty_question_kind_check', oneOf('kind', QUESTION_KINDS)),
+    check('bounty_question_ordinal_check', sql`ordinal between 1 and ${sql.raw(String(BOUNTY_LIMITS.questions.max))}`),
+    check('bounty_question_length_check', sql`char_length(question) between 1 and ${sql.raw(String(BOUNTY_LIMITS.questionChars))} and char_length(reference_answer) <= ${sql.raw(String(BOUNTY_LIMITS.referenceChars))} and cardinality(rubric) <= ${sql.raw(String(BOUNTY_LIMITS.rubricLines.max))}`),
+  ],
+);
+
+/**
+ * A Ree entered in a bounty (§2.2). A Ree enters a bounty once; a person has
+ * one active entry per bounty, and so wins it at most once (O10); a Ree is
+ * in one bounty at a time until it is decided.
+ */
+export const bountyEntry = pgTable(
+  'bounty_entry',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bountyId: uuid('bounty_id')
+      .notNull()
+      .references(() => bounty.id),
+    reeId: uuid('ree_id')
+      .notNull()
+      .references(() => ree.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => user.id),
+    status: text('status').$type<EntryStatus>().notNull().default('entered'),
+    /** The run that passed. */
+    passingRunId: uuid('passing_run_id'),
+    /** A pass whose Ree is still private, or that was asked for more: its place is kept until then (§2.2). */
+    slotHeldUntil: timestampTz('slot_held_until'),
+    /** The review is due by then: 7 days from when the Ree was public. */
+    reviewDueAt: timestampTz('review_due_at'),
+    reviewNote: text('review_note'),
+    reviewedBy: uuid('reviewed_by').references(() => administrator.id),
+    reviewedAt: timestampTz('reviewed_at'),
+    approvedBy: uuid('approved_by').references(() => administrator.id),
+    approvedAt: timestampTz('approved_at'),
+    /** Why the payout step is on hold (暂缓), if it is. */
+    payoutHoldNote: text('payout_hold_note'),
+    awardedBy: uuid('awarded_by').references(() => administrator.id),
+    awardedAt: timestampTz('awarded_at'),
+    awardGrantId: uuid('award_grant_id').references(() => creditGrant.id),
+    /** The end of the keep-public period (Q17), set when the reward is paid. */
+    keepPublicUntil: timestampTz('keep_public_until'),
+    /** When the owner made it private, unpublished or deleted it inside that period. */
+    keepPublicBrokenAt: timestampTz('keep_public_broken_at'),
+    /** What a takedown for a violation took back of the reward (§5.4). */
+    clawedBackCredits: bigint('clawed_back_credits', { mode: 'number' }).notNull().default(0),
+    createdAt: createdAt(),
+    withdrawnAt: timestampTz('withdrawn_at'),
+  },
+  (t) => [
+    uniqueIndex('bounty_entry_ree_key').on(t.bountyId, t.reeId),
+    uniqueIndex('bounty_entry_user_key').on(t.bountyId, t.userId).where(sql`status in (${sql.raw(ACTIVE_ENTRY_STATUSES.map((s) => `'${s}'`).join(', '))})`),
+    uniqueIndex('bounty_entry_ree_open_key').on(t.reeId).where(sql`status in ('entered', 'pending_review', 'approved')`),
+    index('bounty_entry_review_idx').on(t.status, t.reviewDueAt),
+    index('bounty_entry_user_idx').on(t.userId, t.createdAt),
+    index('bounty_entry_ree_idx').on(t.reeId, t.status),
+    check('bounty_entry_status_check', oneOf('status', ENTRY_STATUSES)),
+    check('bounty_entry_award_check', sql`(status = 'awarded') = (award_grant_id is not null)`),
+    check('bounty_entry_clawback_check', sql`clawed_back_credits >= 0`),
+  ],
+);
+
+/**
+ * One paid blind test run (§3). Its fee is held by `hold_id`; its answers
+ * are in `bounty_run_answer`. A person has one open run per bounty.
+ */
+export const bountyRun = pgTable(
+  'bounty_run',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bountyId: uuid('bounty_id')
+      .notNull()
+      .references(() => bounty.id),
+    entryId: uuid('entry_id')
+      .notNull()
+      .references(() => bountyEntry.id),
+    reeId: uuid('ree_id')
+      .notNull()
+      .references(() => ree.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => user.id),
+    status: text('status').$type<RunStatus>().notNull().default('queued'),
+    slotState: text('slot_state').$type<SlotState>().notNull().default('held'),
+    feeCredits: integer('fee_credits').notNull(),
+    holdId: uuid('hold_id').references(() => creditHold.id),
+    /** Orders the questions and picks each wording (`runPlan`). */
+    seed: integer('seed').notNull(),
+    snapshot: jsonb('snapshot').$type<RunSnapshot>().notNull(),
+    /** The Ree's persona when the run started (§3.2). */
+    systemPrompt: text('system_prompt').notNull().default(''),
+    passedCount: integer('passed_count'),
+    totalCount: integer('total_count').notNull(),
+    score: integer('score'),
+    via: text('via').$type<RunSource>().notNull().default('web'),
+    apiKeyId: uuid('api_key_id').references(() => apiKey.id, { onDelete: 'set null' }),
+    errorCode: text('error_code'),
+    attempts: integer('attempts').notNull().default(0),
+    claimedAt: timestampTz('claimed_at'),
+    startedAt: timestampTz('started_at'),
+    finishedAt: timestampTz('finished_at'),
+    /** A failed run's cooldown notice (§10.2), and when the sweep first saw its cooldown over. */
+    cooldownNotice: text('cooldown_notice').$type<CooldownNoticeState>(),
+    cooldownOverAt: timestampTz('cooldown_over_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('bounty_run_open_key').on(t.bountyId, t.userId).where(sql`status in (${sql.raw(OPEN_RUN_STATUSES.map((s) => `'${s}'`).join(', '))})`),
+    index('bounty_run_claim_idx').on(t.status, t.claimedAt).where(sql`status in (${sql.raw(OPEN_RUN_STATUSES.map((s) => `'${s}'`).join(', '))})`),
+    index('bounty_run_entry_idx').on(t.entryId, t.createdAt.desc()),
+    index('bounty_run_user_idx').on(t.bountyId, t.userId, t.createdAt.desc()),
+    index('bounty_run_cooldown_idx').on(t.finishedAt).where(sql`cooldown_notice = 'pending'`),
+    check('bounty_run_status_check', oneOf('status', RUN_STATUSES)),
+    check('bounty_run_slot_check', oneOf('slot_state', SLOT_STATES)),
+    check('bounty_run_via_check', oneOf('via', RUN_SOURCES)),
+    check('bounty_run_cooldown_check', sql`cooldown_notice is null or (status = 'failed' and cooldown_notice in (${sql.raw(COOLDOWN_NOTICE_STATES.map((s) => `'${s}'`).join(', '))}))`),
+    check('bounty_run_counts_check', sql`fee_credits >= 0 and total_count >= 0 and (passed_count is null or passed_count between 0 and total_count) and (score is null or score between 0 and 100)`),
+  ],
+);
+
+/** One question of one run (§3.3, hidden like the question): the answer, its citations and its gradings. */
+export const bountyRunAnswer = pgTable(
+  'bounty_run_answer',
+  {
+    runId: uuid('run_id')
+      .notNull()
+      .references(() => bountyRun.id, { onDelete: 'cascade' }),
+    questionId: uuid('question_id')
+      .notNull()
+      .references(() => bountyQuestion.id),
+    position: integer('position').notNull(),
+    /** 0: the question as written; 1–3: that paraphrase. */
+    variant: integer('variant').notNull().default(0),
+    state: text('state').$type<BountyAnswerState>().notNull().default('queued'),
+    text: text('text'),
+    citations: jsonb('citations').$type<BountyCitation[]>().notNull().default([]),
+    grades: jsonb('grades').$type<StoredGrade[]>().notNull().default([]),
+    passed: boolean('passed'),
+    override: jsonb('override').$type<AnswerOverride>(),
+    attempts: integer('attempts').notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.runId, t.questionId] }),
+    uniqueIndex('bounty_run_answer_position_key').on(t.runId, t.position),
+    check('bounty_run_answer_state_check', oneOf('state', BOUNTY_ANSWER_STATES)),
+  ],
+);
+
+/** An appeal of a failed run or of a rejection (§4): one each, within 14 days. */
+export const bountyAppeal = pgTable(
+  'bounty_appeal',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bountyId: uuid('bounty_id')
+      .notNull()
+      .references(() => bounty.id),
+    entryId: uuid('entry_id')
+      .notNull()
+      .references(() => bountyEntry.id),
+    runId: uuid('run_id').references(() => bountyRun.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => user.id),
+    kind: text('kind').$type<AppealKind>().notNull(),
+    note: text('note').notNull(),
+    status: text('status').$type<AppealStatus>().notNull().default('open'),
+    decidedBy: uuid('decided_by').references(() => administrator.id),
+    decisionNote: text('decision_note'),
+    createdAt: createdAt(),
+    decidedAt: timestampTz('decided_at'),
+  },
+  (t) => [
+    uniqueIndex('bounty_appeal_run_key').on(t.runId).where(sql`kind = 'run'`),
+    uniqueIndex('bounty_appeal_rejection_key').on(t.entryId).where(sql`kind = 'rejection'`),
+    index('bounty_appeal_open_idx').on(t.status, t.createdAt),
+    index('bounty_appeal_user_idx').on(t.bountyId, t.userId),
+    check('bounty_appeal_kind_check', oneOf('kind', APPEAL_KINDS)),
+    check('bounty_appeal_status_check', oneOf('status', APPEAL_STATUSES)),
+    check('bounty_appeal_run_check', sql`(kind = 'run') = (run_id is not null)`),
+    check('bounty_appeal_note_check', sql`char_length(note) between 1 and ${sql.raw(String(BOUNTY_LIMITS.appealChars))}`),
+  ],
+);
+
+/** An account that may no longer enter bounties (§11.1). An admin may lift it; the row goes. */
+export const bountyBan = pgTable(
+  'bounty_ban',
+  {
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    reason: text('reason').$type<BanReason>().notNull(),
+    entryId: uuid('entry_id').references(() => bountyEntry.id),
+    /** The admin who barred it; null when the owner's own action did (`keep_public`). */
+    createdBy: uuid('created_by').references(() => administrator.id),
+    createdAt: createdAt(),
+  },
+  (t) => [check('bounty_ban_reason_check', oneOf('reason', BAN_REASONS))],
+);
+
+/** The console's bounty settings: one row (`id = 1`), created with the defaults. */
+export const bountySettings = pgTable(
+  'bounty_settings',
+  {
+    id: smallint('id').primaryKey().default(1),
+    maxOpenBudget: bigint('max_open_budget', { mode: 'number' }).notNull().default(BOUNTY_DEFAULTS.maxOpenBudget),
+    defaultRunFee: integer('default_run_fee').notNull().default(BOUNTY_DEFAULTS.runFeeCredits),
+    defaultMaxRuns: integer('default_max_runs').notNull().default(BOUNTY_DEFAULTS.maxRunsPerUser),
+    defaultCooldownMinutes: integer('default_cooldown_minutes').notNull().default(BOUNTY_DEFAULTS.runCooldownMinutes),
+    defaultKeepPublicDays: integer('default_keep_public_days').notNull().default(BOUNTY_DEFAULTS.keepPublicDays),
+    /** When the bounty terms were confirmed; until then no bounty may be published in production (O1). */
+    termsConfirmedAt: timestampTz('terms_confirmed_at'),
+    termsConfirmedBy: uuid('terms_confirmed_by').references(() => administrator.id),
+    revision: integer('revision').notNull().default(0),
+    updatedAt: timestampTz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [check('bounty_settings_one_row_check', sql`id = 1`), check('bounty_settings_budget_check', sql`max_open_budget >= 0`)],
+);

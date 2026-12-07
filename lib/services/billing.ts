@@ -1010,6 +1010,7 @@ async function returnDeduction(tx: Tx, purchase: typeof schema.purchase.$inferSe
         withdrawableAt: like ? like.withdrawableAt : new Date(now.getTime() + EARNED_MATURITY_DAYS * 86_400_000),
         fundingPurchaseId: like?.fundingPurchaseId ?? null,
         inviteFunded: like?.inviteFunded ?? false,
+        bountyFunded: like?.bountyFunded ?? false,
       },
       now,
     );

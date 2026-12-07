@@ -729,6 +729,13 @@
       "when": 1796046297947,
       "tag": "0105_admin_recovery",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1796640495783,
+      "tag": "0106_bounties",
+      "breakpoints": true
     }
   ]
 }

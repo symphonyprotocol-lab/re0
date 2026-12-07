@@ -11,7 +11,7 @@ export const zh = {
   notices: {
     lede: '和你有关的事都会通知到这里，不另发邮件。',
     filter: '通知分类',
-    groups: { all: '全部', posts: '帖子和回答', money: '收入和提现', account: '账号' },
+    groups: { all: '全部', posts: '帖子和回答', bounty: '悬赏', money: '收入和提现', account: '账号' },
     emptyGroup: '这里还没有通知',
     emptyGroupBody: '可以换个分类看看。',
     showAll: '看全部通知',
@@ -36,7 +36,7 @@ export const en: Shape<typeof zh> = {
   notices: {
     lede: 'Everything that concerns you shows up here. No email is sent.',
     filter: 'Notification type',
-    groups: { all: 'All', posts: 'Posts and answers', money: 'Money', account: 'Account' },
+    groups: { all: 'All', posts: 'Posts and answers', bounty: 'Bounties', money: 'Money', account: 'Account' },
     emptyGroup: 'Nothing here yet',
     emptyGroupBody: 'Try another type.',
     showAll: 'Show all notifications',
