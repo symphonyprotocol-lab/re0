@@ -22,6 +22,7 @@ export const zh = {
     uploadToken: '上传凭证',
     domainVerify: '域名验证',
     browse: '浏览',
+    selfTest: '发布前自测',
   },
   /** What each limit counts, on hover over its name. */
   about: {
@@ -33,6 +34,7 @@ export const zh = {
     uploadToken: '上传凭证（头像、封面、文件）',
     domainVerify: '域名验证',
     browse: '浏览 Explore（不带问题）、帖子信息流和私密提问的 Ree 推荐',
+    selfTest: '开始发布前自测（网页和 MCP）',
   },
   modelCost: '调用模型，花钱',
   ceilingsTitle: '每日和每分钟上限',
@@ -89,6 +91,7 @@ export const en: Shape<typeof zh> = {
     uploadToken: 'Upload token',
     domainVerify: 'Domain verify',
     browse: 'Browse',
+    selfTest: 'Self-test',
   },
   about: {
     ask: 'Private questions, follow-ups on private posts, and owner tests (试问)',
@@ -99,6 +102,7 @@ export const en: Shape<typeof zh> = {
     uploadToken: 'Upload tokens (avatars, covers, files)',
     domainVerify: 'Domain verification',
     browse: 'Browsing Explore (without a question), the posts feed, and Ree suggestions for a private question',
+    selfTest: 'Starting a pre-publish self-test (web and MCP)',
   },
   modelCost: 'Calls models, costs money',
   ceilingsTitle: 'Daily and per-minute ceilings',

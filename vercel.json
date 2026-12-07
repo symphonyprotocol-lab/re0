@@ -54,6 +54,10 @@
       "schedule": "* * * * *"
     },
     {
+      "path": "/api/cron/self-tests",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/cron/posts",
       "schedule": "*/5 * * * *"
     },

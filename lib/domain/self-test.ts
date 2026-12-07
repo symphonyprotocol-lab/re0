@@ -18,7 +18,7 @@ export const SELF_TEST_GRADING_FEE = 100;
 export const SELF_TEST_FEE = SELF_TEST_QUESTIONS * QUERY_BASE_FEE + SELF_TEST_GRADING_FEE;
 /** The bar (D9): at least this many should-answer questions pass, and every should-decline one. */
 export const SELF_TEST_PASS_ANSWERABLE = 3;
-/** Self-tests one Ree may start in a day, the web and MCP together (D16). */
+/** Self-tests one Ree may start in a day, the web and MCP together (D16): open and finished ones, and those that stopped on an unreadable reply (`COUNTED_SELF_TEST_ERRORS`). */
 export const SELF_TEST_DAILY_LIMIT = 5;
 
 export const SELF_TEST_STATUSES = ['queued', 'generating', 'answering', 'grading', 'passed', 'failed', 'error', 'cancelled'] as const;
@@ -27,9 +27,17 @@ export type SelfTestStatus = (typeof SELF_TEST_STATUSES)[number];
 export const OPEN_SELF_TEST_STATUSES = ['queued', 'generating', 'answering', 'grading'] as const satisfies readonly SelfTestStatus[];
 /** Graded to the end: charged, and what a publish may rest on. */
 export const FINISHED_SELF_TEST_STATUSES = ['passed', 'failed'] as const satisfies readonly SelfTestStatus[];
-/** Why re0 could not finish one (`error`), or why it stopped (`cancelled`, `ree_gone`); every one of these is refunded. */
-export const SELF_TEST_ERRORS = ['generation_failed', 'answer_failed', 'grade_failed', 'timeout', 'ree_gone'] as const;
+/**
+ * Why re0 could not finish one (`error`), or why it stopped (`cancelled`,
+ * `ree_gone`); every one of these is refunded. `questions_unreadable` and
+ * `grade_unreadable`: the model replied, but not in a form that could be
+ * read, every time it was asked (a provider error or a timeout is
+ * `generation_failed` / `grade_failed`).
+ */
+export const SELF_TEST_ERRORS = ['generation_failed', 'questions_unreadable', 'answer_failed', 'grade_failed', 'grade_unreadable', 'timeout', 'ree_gone'] as const;
 export type SelfTestError = (typeof SELF_TEST_ERRORS)[number];
+/** Refunded, yet counted toward the daily limit (D16): the run reached the models and they replied. */
+export const COUNTED_SELF_TEST_ERRORS = ['questions_unreadable', 'grade_unreadable'] as const satisfies readonly SelfTestError[];
 
 export const SELF_TEST_ITEM_KINDS = ['answer', 'decline'] as const;
 export type SelfTestItemKind = (typeof SELF_TEST_ITEM_KINDS)[number];
@@ -54,6 +62,8 @@ export interface SelfTestCitation {
   chunkId: string;
   knowledgeId: string;
   title: string;
+  /** The passage's text as the answer saw it, for the grader; never sent to the page. */
+  content?: string;
 }
 
 /** One grading pass as stored: the grader's two judgements, whether it saw an injection, its reason and which model gave it. */
