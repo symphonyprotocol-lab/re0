@@ -5,6 +5,15 @@ export function fill(template: string, values: Record<string, string | number>):
   );
 }
 
+/**
+ * The one of two forms a count takes: `one` for a count the language says
+ * in the singular ("1 Ree"), `other` otherwise ("2 Rees"). Chinese has one
+ * form, so it always takes `other`.
+ */
+export function plural<T>(count: number, locale: 'zh' | 'en', forms: { one: T; other: T }): T {
+  return new Intl.PluralRules(locale === 'zh' ? 'zh-CN' : 'en-US').select(count) === 'one' ? forms.one : forms.other;
+}
+
 export function formatNumber(value: number, locale: 'zh' | 'en'): string {
   return new Intl.NumberFormat(locale === 'zh' ? 'zh-CN' : 'en-US').format(value);
 }
@@ -61,6 +70,15 @@ export function formatRelative(value: Date | string, now: number, locale: 'zh' |
   if (days === 1) return zh ? '昨天' : 'yesterday';
   if (days < 7) return zh ? `${days} 天前` : `${days} days ago`;
   return formatShortDate(value, now, locale);
+}
+
+/** 「今天 14:02」/ "today 14:02" for a time today (UTC+8), else the short date (v47 ws sources). */
+export function formatTodayOrDate(value: Date | string, now: number, locale: 'zh' | 'en'): string {
+  const day = (date: Date | number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuching', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+  const date = new Date(value);
+  if (day(date) !== day(now)) return formatShortDate(date, now, locale);
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuching', hour: '2-digit', minute: '2-digit', hour12: false }).format(date);
+  return locale === 'zh' ? `今天 ${time}` : `today ${time}`;
 }
 
 /** 「11 月 27 日」/ "27 Nov" this year, 「2025 年 11 月 27 日」/ "27 Nov 2025" otherwise (v47). */

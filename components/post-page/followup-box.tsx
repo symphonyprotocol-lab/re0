@@ -11,7 +11,7 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { buttonClass, Note, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber } from '@/i18n/format';
+import { fill, formatNumber, plural } from '@/i18n/format';
 
 export interface FollowupBoxHandle {
   /** 继续问 X: @ that Ree, and go to the box. */
@@ -144,7 +144,7 @@ export const FollowupBox = forwardRef<FollowupBoxHandle, {
         : fill(w.costPrivate, { n: sum(candidates) })
       : picked.length > 0
         ? [fill(w.costNamed, { names: names(picked), fee: QUERY_BASE_FEE }), ...(paid.length > 0 ? [fill(f.costPaid, { names: names(paid) })] : [])].join(' · ')
-        : fill(w.costAll, { n: n(candidates.length), fee: QUERY_BASE_FEE });
+        : fill(plural(candidates.length, locale, { one: w.costAllOne, other: w.costAll }), { n: n(candidates.length), fee: QUERY_BASE_FEE });
   const short = balance !== null && balance < QUERY_BASE_FEE;
   const full = candidates.length + added.length >= PRIVATE_POST_MAX_REES;
 

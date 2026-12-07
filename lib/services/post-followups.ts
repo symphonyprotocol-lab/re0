@@ -574,8 +574,9 @@ export async function threadFor(row: PostRow, viewerId: string | undefined): Pro
   const readable = rows.filter((entry) => entry.followup.status === 'published' || entry.followup.userId === viewerId).map((entry) => entry.followup.id);
   const answers = await answersFor([], readable);
   const voted = await votedBy(viewerId, answers.map((entry) => entry.id));
-  /* Only the author ever reads a private thread: their "没帮助" marks and what each answer cost. */
-  const own = row.visibility === 'private' && viewerId === row.userId ? { unvoted: await unvotedBy(viewerId, answers.map((entry) => entry.id)) } : null;
+  /* The viewer's own "没帮助" marks; only the author ever reads a private thread, with its counts and what each answer cost. */
+  const unvoted = await unvotedBy(viewerId, answers.map((entry) => entry.id));
+  const own = row.visibility === 'private' && viewerId === row.userId ? { unvoted } : null;
   const mentionIds = [...new Set(rows.flatMap((entry) => entry.followup.mentionReeIds))];
   const named = mentionIds.length ? await db().select({ id: ree.id, name: ree.name }).from(ree).where(inArray(ree.id, mentionIds)) : [];
   const mine = rows.filter((entry) => entry.followup.userId === viewerId);
@@ -620,7 +621,7 @@ export async function threadFor(row: PostRow, viewerId: string | undefined): Pro
         candidates: entry.candidates,
         skipped: entry.skipped,
         createdAt: (entry.publishedAt ?? entry.createdAt).toISOString(),
-        answers: hiddenToViewer ? [] : answers.filter((other) => other.followupId === entry.id && (other.shown || entry.answerState !== 'done')).map((other) => answerView(other, voted, true, own, viewerId)),
+        answers: hiddenToViewer ? [] : answers.filter((other) => other.followupId === entry.id && (other.shown || entry.answerState !== 'done')).map((other) => answerView(other, voted, true, own, viewerId, unvoted)),
         awaiting: hiddenToViewer ? 0 : (waitingRows.find((other) => other.followupId === entry.id)?.n ?? 0),
         /* A private thread has no requests: its author paid for every Ree when asking. */
         paidRequests: asker && entry.status === 'published' && row.visibility === 'public' ? (requests.find(([key]) => key === entry.id)?.[1] ?? []) : [],

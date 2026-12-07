@@ -35,8 +35,10 @@ export const zh = {
     facts: {
       label: '{name} 的数据',
       answers: '次成功回答',
+      answersOne: '次成功回答',
       helpful: '好评率',
       sources: '个知识来源',
+      sourcesOne: '个知识来源',
       price: 'credits / 每次回答',
     },
     proof: {
@@ -134,8 +136,10 @@ export const en: Shape<typeof zh> = {
     facts: {
       label: 'About {name} in numbers',
       answers: 'successful answers',
+      answersOne: 'successful answer',
       helpful: 'positive ratings',
       sources: 'knowledge sources',
+      sourcesOne: 'knowledge source',
       price: 'credits per answer',
     },
     proof: {
