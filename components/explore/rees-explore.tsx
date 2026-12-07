@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useTransition, type MouseEvent } from 'react';
-import { REE_CATEGORIES } from '@/lib/constants';
+import { REE_CATEGORIES, type ReeCategory } from '@/lib/constants';
 import { explorePath, type ExploreQuery, type ExploreSort } from '@/lib/domain/explore';
 import { AI_ANSWER_FEE, PRIVATE_POST_SUGGESTIONS } from '@/lib/domain/post';
 import type { ExploreResult, ReeCard as Card } from '@/lib/services/explore';
@@ -16,16 +16,23 @@ import { ExploreHead } from '@/components/explore/explore-head';
 import { SavedStrip, type ChipRee } from '@/components/explore/saved-strip';
 import { useNavigationRouter as useRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
-import { Pagination } from '@/components/ui/kit/choices';
 import { ArtEmpty, ChipBar, SortPill, TileGrid, TileSkeleton } from '@/components/ui/kit/discover';
 import { buttonClass, StateCard } from '@/components/ui/kit/parts';
 import { Icon } from '@/components/ui/icons';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
+import { localePath } from '@/i18n/paths';
 import './explore.css';
 
 /** What the list had when a card was opened, so coming back shows the same cards at the same place. It lasts as long as this tab's app. */
 let kept: { path: string; scrollY: number; items: Card[]; next: string | null; favorites: string[] } | null = null;
+
+/**
+ * The category chips v47 draws. A Ree of another category is still listed
+ * under 全部, and its category's page still works (a link, the sitemap):
+ * there, its chip is shown too.
+ */
+const CHIPS: readonly ReeCategory[] = REE_CATEGORIES.filter((category) => category !== 'travel' && category !== 'literature');
 
 /** The skeletons while another list loads. */
 const LOADING_CARDS = 6;
@@ -55,8 +62,8 @@ function shortQuestion(q: string, en: boolean): string {
 /**
  * Explore's Rees (v47). The search, the category and the order are the
  * address, so they can be shared, gone back to and crawled; the list loads
- * more as it scrolls, and each batch is also a numbered page with plain
- * links.
+ * more as it scrolls, and each batch is also a numbered page (`?page=N`)
+ * whose 加载更多 links to the next.
  */
 export function ReesExplore(props: ReesExploreProps) {
   const { query, result, page, limited, viewerId, total, saved, heading } = props;
@@ -91,12 +98,13 @@ export function ReesExplore(props: ReesExploreProps) {
   const list = [current, result.mode, limited].join(' ');
   const searched = result.mode === 'search' && !limited;
   const status: BoxStatus = !searched ? { kind: 'idle' } : result.items.length > 0 ? { kind: 'found', n: n(result.items.length) } : { kind: 'none' };
-  const loginHref = `/login?returnTo=${encodeURIComponent(current)}`;
+  /* Signing in comes back to this list in this language. */
+  const loginHref = `/login?returnTo=${encodeURIComponent(localePath(locale, current))}`;
 
   const filters = searched || limited ? undefined : (
     <>
       <ChipBar label={x.categories}>
-        {[null, ...REE_CATEGORIES].map((category) => (
+        {[null, ...CHIPS, ...(query.category && !CHIPS.includes(query.category) ? [query.category] : [])].map((category) => (
           <Link
             key={category ?? 'all'}
             href={explorePath({ category })}
@@ -326,18 +334,20 @@ function Results({ query, result, page, limited, favoriteIds, viewerId, current 
 
   const saved = new Set(favorites);
   const pages = searched ? 1 : explorePageCount(result.total);
+  /* Once the list has grown it is no longer this one page. */
+  const next = !foot.grew && page < pages ? explorePagePath(query, page + 1) : null;
   return (
     <div ref={top} className="xpl-list" onClickCapture={keep}>
       {searched ? (
         <div id="explore-results" className="xpl-mlist" role="group" aria-label={t.discover.explore.list} aria-busy={foot.loading || undefined}>
           {list.items.map((ree, index) => (
-            <MatchCard key={ree.id} ree={ree} best={index === 0} returnTo={current} favorite={favoriteIds && saved.has(ree.id)} onFavorite={marked(ree.id)} viewerId={viewerId} />
+            <MatchCard key={ree.id} ree={ree} best={index === 0} returnTo={localePath(locale, current)} favorite={favoriteIds && saved.has(ree.id)} onFavorite={marked(ree.id)} viewerId={viewerId} />
           ))}
         </div>
       ) : (
         <TileGrid id="explore-results" label={t.discover.explore.list} busy={foot.loading}>
           {list.items.map((ree) => (
-            <ExploreReeCard key={ree.id} ree={ree} returnTo={current} favorite={favoriteIds && saved.has(ree.id)} onFavorite={marked(ree.id)} viewerId={viewerId} />
+            <ExploreReeCard key={ree.id} ree={ree} returnTo={localePath(locale, current)} favorite={favoriteIds && saved.has(ree.id)} onFavorite={marked(ree.id)} viewerId={viewerId} />
           ))}
         </TileGrid>
       )}
@@ -360,20 +370,30 @@ function Results({ query, result, page, limited, favoriteIds, viewerId, current 
                 <TileSkeleton />
               </TileGrid>
               <p role="status">{foot.loading ? x.loadingMore : fill(x.shown, { n: n(list.items.length) })}</p>
-              <button type="button" className={buttonClass('secondary', { small: true })} disabled={foot.loading} onClick={foot.onMore}>
-                {x.loadMore}
-              </button>
+              {next ? (
+                /* Still this one page: 加载更多 is also the link to the next, for whoever does not run the script (a crawler). */
+                <Link
+                  rel="next"
+                  href={next}
+                  scroll={false}
+                  className={buttonClass('secondary', { small: true })}
+                  aria-disabled={foot.loading || undefined}
+                  onClick={(event) => {
+                    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    if (!foot.loading) foot.onMore();
+                  }}
+                >
+                  {x.loadMore}
+                </Link>
+              ) : (
+                <button type="button" className={buttonClass('secondary', { small: true })} disabled={foot.loading} onClick={foot.onMore}>
+                  {x.loadMore}
+                </button>
+              )}
             </>
           )}
         </div>
-      )}
-      {/* For whoever does not scroll (a crawler). Once the list has grown it is no longer this one page. */}
-      {!foot.grew && (
-        <Pagination
-          page={page}
-          pages={pages}
-          hrefs={{ previous: page > 1 ? explorePagePath(query, page - 1) : null, next: page < pages ? explorePagePath(query, page + 1) : null }}
-        />
       )}
     </div>
   );

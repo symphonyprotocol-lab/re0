@@ -71,10 +71,10 @@ export function SiteFrame({ user, children }: { user: ShellUser | null; children
   );
 }
 
-/** Which of the header's places the current page belongs to (`/en/explore` is Explore too). */
+/** Which of the header's places the current page belongs to (`/en/explore` is Explore too). A Ree's own page (`/r/…`) is none of them, as in the mock-up. */
 export function currentPlace(path: string): 'rees' | 'bounty' | 'mine' | 'pricing' | 'about' | null {
   const pathname = stripLocale(path);
-  if (pathname === '/explore' || pathname.startsWith('/r/')) return 'rees';
+  if (pathname === '/explore') return 'rees';
   if (pathname === '/bounties' || pathname.startsWith('/bounties/')) return 'bounty';
   if (pathname.startsWith('/rees') || pathname.startsWith('/workspace')) return 'mine';
   if (pathname === '/pricing') return 'pricing';
