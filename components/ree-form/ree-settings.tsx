@@ -28,6 +28,7 @@ import { sampleQuestionList, validateReeFields, type ReeFieldError } from '@/lib
 import { isShareStyle, parseProductSheet, productSheetOf } from '@/lib/domain/share-style';
 import { parseVisitorAskSettings } from '@/lib/domain/visitor-ask';
 import type { Ree } from '@/lib/services/rees';
+import { useKeepPublic } from '@/components/my-rees/keep-public-dialog';
 import './ree-form.css';
 
 /** Undefined: as saved. Null: removed. Otherwise a new file, with its pathname once it has been uploaded. */
@@ -86,6 +87,8 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const keepPrivate = useKeepPublic('private');
+  const keepDelete = useKeepPublic('delete');
   const [cropping, setCropping] = useState(false);
   const [typed, setTyped] = useState('');
   useUnsavedChanges(changes > 0 && !deleting, s.leaveUnsaved);
@@ -137,7 +140,7 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
     );
   }
 
-  async function save() {
+  async function save(confirmKeepPublic = false) {
     if (saving) return;
     /* An open avatar crop is used or cancelled first. */
     if (cropping) return setError(t.reeSetup.messages.crop);
@@ -163,7 +166,9 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
         /* Uploaded once: saving again after an error uses it. */
         setCoverEdit({ file, pathname: coverBlob });
       }
-      const result = await api<{ error?: ReeFieldError | 'invalid_cover' }>(`/api/rees/${ree.id}`, { method: 'PATCH', json: { ...form, coverBlob, visitorAskSettings, productSheet } });
+      const result = await api<{ error?: ReeFieldError | 'invalid_cover' }>(`/api/rees/${ree.id}`, { method: 'PATCH', json: { ...form, coverBlob, visitorAskSettings, productSheet, ...(confirmKeepPublic ? { confirmKeepPublic } : {}) } });
+      /* A bounty winner made private inside its keep-public period: warn first (bounties.md §11). */
+      if (keepPrivate.check(result, () => save(true))) return;
       if (!result.ok) {
         const code = result.data.error;
         return setError(code === 'invalid_cover' ? s.cover.failed : code && code in t.reeSetup.messages ? t.reeSetup.messages[code] : t.common.errors.generic);
@@ -182,9 +187,14 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
     }
   }
 
-  async function remove() {
+  async function remove(confirmKeepPublic = false) {
     setDeleting(true);
-    const result = await api(`/api/rees/${ree.id}`, { method: 'DELETE' });
+    const result = await api(`/api/rees/${ree.id}`, { method: 'DELETE', ...(confirmKeepPublic ? { json: { confirmKeepPublic } } : {}) });
+    if (keepDelete.check(result, () => remove(true))) {
+      setDeleting(false);
+      setConfirming(false);
+      return;
+    }
     if (!result.ok) {
       setDeleting(false);
       setConfirming(false);
@@ -388,6 +398,8 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
           <Input id="ree-delete-name" autoComplete="off" placeholder={ree.name} value={typed} onChange={(event) => setTyped(event.target.value)} />
         </Field>
       </Dialog>
+      {keepPrivate.dialog}
+      {keepDelete.dialog}
     </>
   );
 }

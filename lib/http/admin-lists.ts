@@ -106,6 +106,16 @@ const STATUS: Record<string, number> = {
   ree_private: 409,
   no_questions: 409,
   trial_running: 409,
+  /* Review, appeals, payouts and takedowns (docs/design/bounties.md §4, §5, §9). */
+  ree_not_public: 409,
+  banned: 409,
+  places_full: 409,
+  entry_closed: 409,
+  person_has_other_entry: 409,
+  ree_in_other_bounty: 409,
+  ree_gone: 409,
+  category_required: 422,
+  confirm_required: 422,
 };
 
 /** An `AdminInputError` as the response the console expects; anything else is rethrown. */

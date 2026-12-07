@@ -12,6 +12,7 @@ import { KeyValues, Panel } from '@/components/ui/kit/records';
 import { Badge } from '@/components/ui/kit/parts';
 import { ChartTotal, shortTime, TrendBars } from '@/components/admin/traffic';
 import '@/components/admin/cn-platform.css';
+import { reviewCounts } from '@/lib/services/bounty-review';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,7 +43,7 @@ export default async function OverviewPage() {
   const administrator = await requireAdministrator();
   const { t, locale } = await serverMessages();
   const o = t.consoleRees.overview;
-  const data = await adminOverview(administrator);
+  const [data, bounties] = await Promise.all([adminOverview(administrator), reviewCounts()]);
   const n = (value: number) => formatNumber(value, locale);
   const answers = data.trend.reduce((sum, day) => sum + day.answers, 0);
   const anonymous = data.trend.reduce((sum, day) => sum + day.anonymous, 0);
@@ -97,6 +98,14 @@ export default async function OverviewPage() {
                     </Link>,
                   ] as const,
               ),
+              [
+                <>
+                  <CI name="trophy" /> {t.consoleBountyReview.attention}
+                </>,
+                <Link key="bounties" href="/admin/bounties/review">
+                  {n(bounties.review)} · {n(bounties.appeals)} <CI name="arrow" />
+                </Link>,
+              ] as const,
               [
                 <>
                   <CI name="wallet" /> {o.income.earned}

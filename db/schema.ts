@@ -3202,10 +3202,16 @@ export const bountySettings = pgTable(
     /** When the bounty terms were confirmed; until then no bounty may be published in production (O1). */
     termsConfirmedAt: timestampTz('terms_confirmed_at'),
     termsConfirmedBy: uuid('terms_confirmed_by').references(() => administrator.id),
+    /** 查重 (§11.2): the reference-answer similarity, in percent, from which a source is flagged; null: not set, nothing is flagged by it. */
+    overlapThresholdPct: smallint('overlap_threshold_pct'),
     revision: integer('revision').notNull().default(0),
     updatedAt: timestampTz('updated_at').notNull().defaultNow(),
   },
-  (t) => [check('bounty_settings_one_row_check', sql`id = 1`), check('bounty_settings_budget_check', sql`max_open_budget >= 0`)],
+  (t) => [
+    check('bounty_settings_one_row_check', sql`id = 1`),
+    check('bounty_settings_budget_check', sql`max_open_budget >= 0`),
+    check('bounty_settings_overlap_check', sql`overlap_threshold_pct is null or overlap_threshold_pct between 1 and 100`),
+  ],
 );
 
 /* ------------------------------------------------- publish check and self-test (docs/design/self-test.md) */

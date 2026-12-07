@@ -5,8 +5,9 @@ import { adminRee, adminReeSources, reeAudit, sourceFilter } from '@/lib/service
 import { reeStatistics, statisticsQuery } from '@/lib/services/statistics';
 import { consoleReeAnswers } from '@/lib/services/ree-counts';
 import { adminPublicQa } from '@/lib/services/public-qa';
+import { takedownContext } from '@/lib/services/bounty-takedown';
 import { serverMessages } from '@/i18n/server';
-import { formatDateTime } from '@/i18n/format';
+import { formatDateTime, formatShortDate } from '@/i18n/format';
 import { StateCard } from '@/components/ui/kit/parts';
 import { BackLink } from '@/components/ui/kit/records';
 import { ConsolePage } from '@/components/admin/console-topbar';
@@ -104,10 +105,19 @@ export default async function ReeDetailPage({ params, searchParams }: Props) {
     answers = counts.get(id) ?? answers;
     body = <ReeOverviewTab t={t} locale={locale} detail={detail} from={from} qa={qa} />;
   }
+  const won = tab === 'overview' ? await takedownContext(administrator, id) : null;
+  const winner = won && {
+    bounty: won.title[locale] || won.title[locale === 'zh' ? 'en' : 'zh'],
+    reward: won.standing.reward,
+    until: won.keepPublicUntil ? formatShortDate(won.keepPublicUntil, Date.now(), locale) : '—',
+    reclaim: won.standing.reclaim,
+    kept: won.standing.reward - won.standing.clawedBack - won.standing.reclaim,
+    inPayouts: won.standing.inPayouts,
+  };
   return (
     <ConsolePage>
       {backLink}
-      <ReeHeader t={t} locale={locale} detail={detail} answers={answers} full={tab === 'overview'} />
+      <ReeHeader t={t} locale={locale} detail={detail} answers={answers} full={tab === 'overview'} winner={winner} />
       <ReeTabsNav t={t} id={id} from={from} active={tab} />
       {body}
     </ConsolePage>

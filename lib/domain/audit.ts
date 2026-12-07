@@ -97,6 +97,18 @@ export const AUDIT_ACTIONS = [
   'bounty.variants',
   'bounty.trial',
   'bounty.run.view',
+  'bounty.approve',
+  'bounty.reject',
+  'bounty.request_more',
+  'bounty.appeal.uphold',
+  'bounty.appeal.overturn',
+  'bounty.slot.add',
+  'bounty.award',
+  'bounty.payout_hold',
+  'bounty.takedown_clawback',
+  'bounty.takedown_keep',
+  'bounty.duplicate_clawback',
+  'bounty.unban',
 ] as const;
 
 /** The steps of an administrator recovery; the console shows each for a week. */

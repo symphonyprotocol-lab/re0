@@ -108,7 +108,8 @@ async function openPayout(executor: Executor, userId: string): Promise<PayoutRow
 
 async function standing(executor: Executor, userId: string, now: Date, lock = false) {
   const query = executor.select().from(schema.user).where(eq(schema.user.id, userId));
-  const [account] = lock ? await query.for('update') : await query.limit(1);
+  /* `no key update`: it keeps other writers of the account out without blocking rows that only refer to it (a notice, a credit entry), which a bounty takedown writes while it holds the reward's grant. */
+  const [account] = lock ? await query.for('no key update') : await query.limit(1);
   if (!account) throw new PayoutRefused('not_found');
   const latest = await latestKyc(executor, userId);
   const open = await openPayout(executor, userId);
@@ -200,6 +201,15 @@ export async function setPaypalEmail(userId: string, raw: unknown, now = new Dat
   });
 }
 
+/** Accounts barred from bounties for a violation or a second account (§5.4) request no payouts. */
+async function barredFromPayouts(executor: Executor, userId: string): Promise<boolean> {
+  const [ban] = await executor
+    .select({ userId: schema.bountyBan.userId })
+    .from(schema.bountyBan)
+    .where(and(eq(schema.bountyBan.userId, userId), inArray(schema.bountyBan.reason, ['violation', 'multi_account'])));
+  return Boolean(ban);
+}
+
 /**
  * Requests a payout of `credits` (default: all withdrawable). Every gate is
  * checked again here under a per-user lock: not official, identity
@@ -215,6 +225,8 @@ export async function requestPayout(userId: string, rawCredits: unknown, now = n
       const { account, latest, available, stage, minimum } = await standing(tx, userId, now, true);
       if (stage !== 'eligible' && stage !== 'threshold') throw new PayoutRefused(STAGE_REFUSALS[stage]);
       if (account.disabledAt) throw new PayoutRefused('disabled');
+      /* Read after the grants are locked, so a takedown that held the reward's grant is committed by now (§5.4). */
+      if (await barredFromPayouts(tx, userId)) throw new PayoutRefused('bounty_banned');
       /* A refund that found the credits spent is owed first; it is not paid out of the platform's pocket (review M10). */
       if ((await openDebt(tx, userId)) > 0) throw new PayoutRefused('debt_open');
       const credits = parsePayoutCredits(rawCredits, available, minimum.credits);

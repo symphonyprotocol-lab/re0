@@ -16,6 +16,9 @@ import type { ReesView, ReeVisibility } from '@/lib/domain/admin-lists';
 import { clampPage, likePattern, param, type ListResult } from '@/lib/domain/list';
 import { db, schema } from '@/lib/infra/db';
 import { AdminInputError, audit, assertConsole, type Administrator } from '@/lib/services/admin';
+import { settleBan } from '@/lib/services/bounty-bans';
+import { settleGoneRee } from '@/lib/services/bounty-keep-public';
+import { TAKEDOWN_CATEGORIES, takedownWinner, wonEntryOf, type TakedownCategory } from '@/lib/services/bounty-takedown';
 import { notify } from '@/lib/services/notices';
 import { refreshProfile } from '@/lib/services/profile';
 import { sourceState, sourceSummary } from '@/lib/services/statistics';
@@ -257,13 +260,29 @@ async function refreshDiscovery(reeId: string): Promise<void> {
   }
 }
 
-export async function takeDownRee(administratorId: string, reeId: string, rawReason: unknown, now = new Date()) {
+/**
+ * A Ree that won a bounty needs a reason category first (docs/design/
+ * bounties.md §5.4 A): `violation` takes back what is left of the reward and
+ * bars the account, and needs `confirm`; `other` takes nothing. Its bounty
+ * is locked before the Ree, as every bounty change does. Open bounty
+ * entries of the Ree are disqualified once it commits.
+ */
+export async function takeDownRee(administratorId: string, reeId: string, rawReason: unknown, now = new Date(), options: { category?: unknown; confirm?: unknown } = {}) {
   const reason = parseAdminReason(rawReason);
   if (!reason) throw new AdminInputError('reason');
+  const won = await wonEntryOf(db(), reeId);
+  const category = (TAKEDOWN_CATEGORIES as readonly unknown[]).includes(options.category) ? (options.category as TakedownCategory) : null;
+  if (won && !category) throw new AdminInputError('category_required');
+  if (won && category === 'violation' && options.confirm !== true) throw new AdminInputError('confirm_required');
+  let banned: string | null = null;
   await db().transaction(async (tx) => {
+    if (won) await tx.select({ id: schema.bounty.id }).from(schema.bounty).where(eq(schema.bounty.id, won.bountyId)).for('update');
     const [ree] = await tx.select().from(schema.ree).where(eq(schema.ree.id, reeId)).for('update');
     if (!ree) throw new AdminInputError('not_found');
     if (ree.deletedAt || ree.moderatedAt || !ree.isPublic) throw new AdminInputError('stale');
+    /* Read again under the Ree's lock: an award or a takeback since the first read changes what the dialog asked for, and the bounty locked above. */
+    const current = await wonEntryOf(tx, reeId);
+    if ((current?.entryId ?? null) !== (won?.entryId ?? null)) throw new AdminInputError(current ? 'category_required' : 'stale');
     await tx
       .update(schema.ree)
       .set({ isPublic: false, isPublished: false, moderatedAt: now, moderatedBy: administratorId, moderatedReason: reason, updatedAt: now })
@@ -275,8 +294,12 @@ export async function takeDownRee(administratorId: string, reeId: string, rawRea
       before: { visibility: ree.isPublished ? 'public' : 'unpublished', name: ree.name },
       after: { visibility: 'moderated', reason },
     });
-    await notify(tx, { userId: ree.ownerId, kind: 'takedown', text: reason, params: { ree: ree.name, reeId }, refId: reeId });
+    const bounty = won && category ? await takedownWinner(tx, administratorId, won, category, reason, now) : null;
+    banned = bounty?.banned ?? null;
+    await notify(tx, { userId: ree.ownerId, kind: 'takedown', text: reason, params: { ree: ree.name, reeId, ...bounty?.params }, refId: reeId });
   });
+  if (banned) await settleBan(banned, now);
+  await settleGoneRee(reeId, 'taken_down', now);
   await refreshDiscovery(reeId);
 }
 
