@@ -2,12 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type Ref } from 'react';
 import { canRead } from '@/components/knowledge/can-read';
+import { AudioPlayer } from '@/components/ui/kit/audio-player';
 import { Button, Loading, Note, StateCard } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
 import './ree-knowledge.css';
 
-/** A source's recording. When it cannot be played that is said, and may be tried again; its transcript is not affected. */
-export function SourceAudio({ ref, onError, ...rest }: ComponentProps<'audio'> & { ref?: Ref<HTMLAudioElement> }) {
+/**
+ * A source's recording, in the kit's player. When it cannot be played that is
+ * said, and may be tried again; its transcript is not affected.
+ */
+export function SourceAudio({ ref, onError, label, ...rest }: Omit<ComponentProps<'audio'>, 'controls'> & { ref?: Ref<HTMLAudioElement>; label: string }) {
   const { t } = useI18n();
   const f = t.myRees.knowledge.file;
   const own = useRef<HTMLAudioElement | null>(null);
@@ -24,9 +28,8 @@ export function SourceAudio({ ref, onError, ...rest }: ComponentProps<'audio'> &
   );
   return (
     <>
-      <audio
-        controls
-        className="rkn-player"
+      <AudioPlayer
+        label={label}
         {...rest}
         ref={attach}
         onError={(event) => {

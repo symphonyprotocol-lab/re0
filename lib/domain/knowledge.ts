@@ -66,6 +66,16 @@ export function activity(code: KnowledgeActivity['code'], detail?: KnowledgeActi
 }
 
 /**
+ * A document's page count, as its last reading found it: the newest `parsed`
+ * entry that counted pages. The list's `pages` says the same, in SQL.
+ */
+export function documentPages(log: readonly KnowledgeActivity[]): number | null {
+  const last = [...log].reverse().find((entry) => entry.code === 'parsed' && entry.detail?.pages !== undefined);
+  const pages = Number(last?.detail?.pages);
+  return Number.isInteger(pages) && pages > 0 ? pages : null;
+}
+
+/**
  * One part of a multi-part source, as a slice of the row's `content`: a
  * website's page, a repository's file, an audio transcript's segment. The
  * preview lists them; the text itself is stored once.

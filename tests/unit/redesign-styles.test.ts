@@ -66,6 +66,7 @@ const NEW = [
   'components/ui/kit/stat-tiles.css',
   'components/ui/kit/data-table.css',
   'components/ui/kit/list-pager.css',
+  'components/ui/kit/audio-player.css',
   'components/ree-page/ree-page.css',
   'components/ui/kit/chip-choice.css',
   'components/ui/kit/filter-bar.css',

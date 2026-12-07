@@ -195,8 +195,6 @@
 .rkn-dir > button[aria-pressed='true'] { background: var(--color-re-coral-50); color: var(--color-re-coral-700); }
 .rkn-pgr { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; color: var(--color-re-muted); font-size: 12px; font-weight: 800; }
 .rkn-audio { display: grid; gap: 8px; }
-.rkn-plr { padding: 8px 10px; border-radius: 16px; background: var(--color-re-bg); }
-.rkn-player { display: block; width: 100%; }
 .rkn-seg { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; padding: 6px 8px; border-radius: 12px; font-size: 14px; font-weight: 600; line-height: 1.7; overflow-wrap: anywhere; }
 .rkn-seg.is-on { background: #fff8e5; }
 .rkn-seg .ui-link { align-self: start; font: 700 12.5px var(--font-mono), ui-monospace, monospace; }

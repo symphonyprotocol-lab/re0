@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PREVIEW_CHILDREN_PAGE_SIZE, PREVIEW_CHUNKS_MAX, TRASH_RETENTION_DAYS } from '@/lib/constants';
 import { locatorLabel, type Locator } from '@/lib/domain/answer';
-import type { KnowledgeActivity, KnowledgeChild, KnowledgeKind } from '@/lib/domain/knowledge';
+import { documentPages, type KnowledgeActivity, type KnowledgeChild, type KnowledgeKind } from '@/lib/domain/knowledge';
 import { api } from '@/lib/client/upload';
 import { latestRequest } from '@/lib/client/latest';
 import { useI18n } from '@/i18n/client';
@@ -254,6 +254,8 @@ export function KnowledgePreview({
   /* Find-in-content is for one text (mock-up: the parsed document only); a site, a repository and a transcript have their own lists. */
   const findable = tab === 'chunks' || (tab === 'content' && !perChild && detail.kind !== 'audio' && !busy && detail.status !== 'failed');
   const ext = detail.fileName?.match(/\.([a-z0-9]+)$/i)?.[1]?.toUpperCase();
+  /* A document's page count, as the list gives it, over its file (mock-up: 「Russell-1967-notes.pdf · 1 / 18」; a frame cannot say which page is showing). */
+  const pages = detail.kind === 'document' ? documentPages(detail.activity) : null;
 
   let body: ReactNode;
   if (detail.deletedAt && tab === 'content' && detail.kind !== 'document' && detail.kind !== 'text') {
@@ -285,14 +287,15 @@ export function KnowledgePreview({
   } else if (tab === 'original') {
     body =
       detail.kind === 'audio' ? (
-        <div className="rkn-plr">
-          <SourceAudio key={fileUrl} src={fileUrl} aria-label={k.audio.player} />
-        </div>
+        <SourceAudio key={fileUrl} preload="metadata" src={fileUrl} label={k.audio.player} />
       ) : (
         <div className="rkn-pdfw">
           <div className="rkn-pdf-bar">
             <Icon name="file" className="" />
-            <span>{detail.fileName}</span>
+            <span>
+              {detail.fileName}
+              {pages !== null && ` · ${fill(k.lib.pages, { n: n(pages) })}`}
+            </span>
             <span className="rkn-grow" />
             <a className="ui-link" href={`${fileUrl}?download=1`}>
               <Icon name="arrow" className="" /> {V.acts.downloadOriginal}
@@ -417,21 +420,19 @@ export function KnowledgePreview({
     const current = activeTime === null ? null : segmentAt(detail.children, activeTime);
     body = (
       <div className="rkn-audio">
-        <div className="rkn-plr">
-          <SourceAudio
-            key={fileUrl}
-            ref={audioRef}
-            preload="metadata"
-            src={fileUrl}
-            aria-label={k.audio.player}
-            onTimeUpdate={(event) => setActiveTime(event.currentTarget.currentTime)}
-            onLoadedMetadata={(event) => {
-              if (pendingSeek.current === null) return;
-              event.currentTarget.currentTime = pendingSeek.current;
-              pendingSeek.current = null;
-            }}
-          />
-        </div>
+        <SourceAudio
+          key={fileUrl}
+          ref={audioRef}
+          preload="metadata"
+          src={fileUrl}
+          label={k.audio.player}
+          onTimeUpdate={(event) => setActiveTime(event.currentTarget.currentTime)}
+          onLoadedMetadata={(event) => {
+            if (pendingSeek.current === null) return;
+            event.currentTarget.currentTime = pendingSeek.current;
+            pendingSeek.current = null;
+          }}
+        />
         <p className="rkn-fine">{V.transcriptHint}</p>
         {detail.children.map((segment) => (
           <p key={segment.offset} data-time={segment.time} className={`rkn-seg${current === segment.time ? ' is-on' : ''}`}>
