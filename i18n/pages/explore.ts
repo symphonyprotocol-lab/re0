@@ -98,7 +98,7 @@ export const en: Shape<typeof zh> = {
   browseNote: '{n} Rees · most active this month first',
   categoryNote: '{category} · {n} Rees',
   savedAll: 'All saved',
-  answers: '{n} answer|{n} answers',
+  answers: '{n} answers',
   helpful: '{n}% helpful',
   week: '{n} asked this week',
   price: '{n} credits / answer',

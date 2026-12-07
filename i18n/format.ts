@@ -9,18 +9,6 @@ export function formatNumber(value: number, locale: 'zh' | 'en'): string {
   return new Intl.NumberFormat(locale === 'zh' ? 'zh-CN' : 'en-US').format(value);
 }
 
-/**
- * `fill` for a template that counts `{n}`: "{n} answer|{n} answers" is the
- * first form for one and the second for any other number, as
- * `Intl.PluralRules` has it; a template without "|" (Chinese) is used as it
- * is. `{n}` is the number as `formatNumber` writes it.
- */
-export function plural(template: string, n: number, locale: 'zh' | 'en', values: Record<string, string | number> = {}): string {
-  const [one, other = one] = template.split('|') as [string, string?];
-  const form = new Intl.PluralRules(locale === 'zh' ? 'zh-CN' : 'en-US').select(n) === 'one' ? one : other;
-  return fill(form, { ...values, n: formatNumber(n, locale) });
-}
-
 /** Times are shown in UTC+8 (rebuild-proposal.md 8.2, "用户侧统计"). */
 export function formatDateTime(value: Date | string, locale: 'zh' | 'en'): string {
   const date = typeof value === 'string' ? new Date(value) : value;
