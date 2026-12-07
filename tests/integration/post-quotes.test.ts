@@ -140,7 +140,11 @@ describeWithDb('quoting a post or an answer', () => {
     expect(notices.map((notice) => notice.refId)).toEqual([posted.id]);
 
     const view = (await posts.getPost(posted.id))!;
-    expect(view.quote).toMatchObject({ kind: 'answer', available: true, postId: original.postId, answer: { id: original.answerId } });
+    expect(view.quote).toMatchObject({ kind: 'answer', available: true, postId: original.postId });
+    /* The quoted answer's Ree is named by its real id, with the same colour as on the answer itself. */
+    const quotedAnswer = (await posts.getPost(original.postId))!.answers[0]!;
+    const quoted = view.quote!.available ? view.quote!.answer! : null;
+    expect(quoted).toEqual({ id: original.answerId, reeId: original.reeId, reeName: quotedAnswer.reeName, reeSlug: quotedAnswer.reeSlug, reeAvatar: quotedAnswer.reeAvatar, reeColor: quotedAnswer.reeColor, text: 'Within 14 days.' });
     expect((await posts.getPost(original.postId))!.quotes).toBe(1);
     expect((await posts.listFeed('latest', { quotesOf: original.postId })).items.map((item) => item.id)).toEqual([posted.id]);
 

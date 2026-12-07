@@ -146,7 +146,7 @@ export function quoteFrom(status: number | null, view: PostView | null, answerId
       question: view.question,
       author: view.author,
       createdAt: view.createdAt,
-      answer: answer ? { id: answer.id, reeName: answer.reeName, reeSlug: answer.reeSlug, reeAvatar: answer.reeAvatar, reeColor: answer.reeColor, text: answer.text.replace(/ ?\[\d{1,2}\]/g, '').slice(0, 160) } : null,
+      answer: answer ? { id: answer.id, reeId: answer.reeId, reeName: answer.reeName, reeSlug: answer.reeSlug, reeAvatar: answer.reeAvatar, reeColor: answer.reeColor, text: answer.text.replace(/ ?\[\d{1,2}\]/g, '').slice(0, 160) } : null,
     },
     mention: answer ? { id: answer.reeId, name: answer.reeName } : null,
   };

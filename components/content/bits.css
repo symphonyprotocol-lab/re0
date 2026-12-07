@@ -23,7 +23,7 @@
 .content-act.is-off { cursor: default; }
 .content-act.is-off:hover { background: none; color: var(--color-re-muted); }
 .content-act.is-danger { background: var(--color-re-err-bg); color: var(--color-re-err-text); }
-.content-act:disabled { opacity: 0.5; cursor: not-allowed; }
+.content-act:is(:disabled, [aria-disabled='true']) { opacity: 0.5; cursor: not-allowed; }
 .content-act svg { flex: none; width: 16px; height: 16px; }
 
 .content-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-left: 10px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }

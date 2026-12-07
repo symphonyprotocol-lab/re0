@@ -14,9 +14,17 @@ export type AnswerBlock =
 /** A bubble holds at most this many paragraphs. */
 export const BUBBLE_PARAGRAPHS = 3;
 
+/**
+ * The most a table is drawn with: its columns, and the cells (its head's
+ * too, all of them as wide as its widest row) of all the tables in one
+ * answer. A table past either is shown as it was written.
+ */
+export const TABLE_COLUMNS = 20;
+export const TABLE_CELLS = 1_000;
+
 const FENCE = /^\s*```/;
-const HEADING = /^(#{1,4})\s+(.*)$/;
-const ITEM = /^\s*(?:[-*]|(\d+)[.)])\s+(.*)$/;
+const HEADING = /^(#{1,4})\s+(\S.*|)$/;
+const ITEM = /^\s*(?:[-*]|(\d+)[.)])\s+(\S.*|)$/;
 const ROW = /^\s*\|.*\|\s*$/;
 const RULE = /^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/;
 
@@ -29,10 +37,19 @@ function cells(line: string): string[] {
     .map((cell) => cell.trim().replace(/\\\|/g, '|'));
 }
 
+/** How many cells `cells` would make, without making them. */
+function cellCount(line: string): number {
+  const row = line.trim();
+  let count = 1;
+  for (let at = 1; at < row.length - 1; at += 1) if (row[at] === '|' && row[at - 1] !== '\\') count += 1;
+  return count;
+}
+
 export function answerBlocks(text: string): AnswerBlock[] {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   const blocks: AnswerBlock[] = [];
-  const isTable = (at: number) => ROW.test(lines[at] ?? '') && RULE.test(lines[at + 1] ?? '') && cells(lines[at]!).length === cells(lines[at + 1]!).length;
+  const isTable = (at: number) => ROW.test(lines[at] ?? '') && RULE.test(lines[at + 1] ?? '') && cellCount(lines[at]!) === cellCount(lines[at + 1]!);
+  let cellsLeft = TABLE_CELLS;
   let at = 0;
   while (at < lines.length) {
     const line = lines[at]!;
@@ -66,14 +83,23 @@ export function answerBlocks(text: string): AnswerBlock[] {
       continue;
     }
     if (isTable(at)) {
-      const head = cells(line);
-      const rows: string[][] = [];
-      at += 2;
-      while (ROW.test(lines[at] ?? '')) {
-        const row = cells(lines[at++]!);
-        rows.push(head.map((_, index) => row[index] ?? ''));
+      /* Its size, before any of it is made: as wide as its widest row. The rule under the head is not a row. */
+      let columns = cellCount(line);
+      let end = at + 2;
+      while (ROW.test(lines[end] ?? '')) columns = Math.max(columns, cellCount(lines[end++]!));
+      const size = columns * (end - at - 1);
+      if (columns > TABLE_COLUMNS || size > cellsLeft) {
+        /* All of it at once: each of its rows may look like the start of a table too. */
+        blocks.push({ kind: 'code', text: lines.slice(at, end).join('\n') });
+      } else {
+        cellsLeft -= size;
+        const filled = (entry: string) => {
+          const row = cells(entry);
+          return [...row, ...Array<string>(columns - row.length).fill('')];
+        };
+        blocks.push({ kind: 'table', head: filled(line), rows: lines.slice(at + 2, end).map(filled) });
       }
-      blocks.push({ kind: 'table', head, rows });
+      at = end;
       continue;
     }
     const paragraph = [line];
@@ -97,7 +123,8 @@ export type InlineToken =
   | { kind: 'source'; marker: string };
 
 const TOKENS = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*|\[\d{1,2}\])/g;
-const TOKENS_WITH_SOURCES = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*|\[\d{1,2}\]|\[[A-E]\d{0,2}\])/g;
+/* Not a link's text: `[1](https://…)` and `[A](https://…)` are left as they are, as `cleanSynthesis` leaves them. */
+const TOKENS_WITH_SOURCES = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*|\[\d{1,2}\](?!\()|\[[A-E]\d{0,2}\](?!\())/g;
 
 /** One line's text. Only a summary has `sources`: elsewhere `[A]` is text. */
 export function inlineTokens(text: string, sources = false): InlineToken[] {
