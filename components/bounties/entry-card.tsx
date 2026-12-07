@@ -65,9 +65,9 @@ function Snap({ icon = 'camera', children }: { icon?: 'camera' | 'book'; childre
   );
 }
 
-function Reason({ label, ok = false, children }: { label: string; ok?: boolean; children: ReactNode }) {
+function Reason({ label, ok = false, warn = false, children }: { label: string; ok?: boolean; warn?: boolean; children: ReactNode }) {
   return (
-    <blockquote className={`bt-reason${ok ? ' is-ok' : ''}`}>
+    <blockquote className={`bt-reason${ok ? ' is-ok' : warn ? ' is-warn' : ''}`}>
       <b>{label}</b>
       {children}
     </blockquote>
@@ -256,7 +256,7 @@ export function EntryCard({ item, viewer, now, onAppeal }: EntryCardProps) {
         <Frame tone="warn" badge={<Badge tone="ok" icon="trophy">{c.pass.badge}</Badge>} line={passing ? snap(passing) : reeLine}>
           {passing && <ScoreBlock tone="ok" value={`${passing.passedCount ?? passing.totalCount} / ${passing.totalCount}`} note={fill(c.pass.scoreNote, { score: passing.score ?? 100, n: ordinal(passing) })} />}
           <h2>{c.pass.more}</h2>
-          <Reason label={c.pass.moreNote}>{entry.reviewNote}</Reason>
+          <Reason warn label={c.pass.moreNote}>{entry.reviewNote}</Reason>
           <PassSteps entryAt={entry} passedAt={passing?.finishedAt ?? null} stage={entry.reePublic ? 'review' : 'pass'} now={now} />
           <div className="bt-run-f">
             <Link href={`/rees/${entry.reeId}/settings`} className={buttonClass('primary')}>

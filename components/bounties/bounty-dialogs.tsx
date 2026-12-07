@@ -138,7 +138,7 @@ export function EnterDialog({ open, onClose, item, viewer }: { open: boolean; on
             label={e.pick}
             value={picked}
             onChange={setPicked}
-            items={viewer.rees.map((one) => ({
+            items={[...eligible, ...viewer.rees.filter((one) => one.refusal !== null)].map((one) => ({
               value: one.id,
               lead: <ReeMarkAvatar ree={one} size={34} />,
               label: one.name,

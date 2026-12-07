@@ -6,7 +6,7 @@ import { ACTIVE_ENTRY_STATUSES, OPEN_RUN_STATUSES, isPastDeadline, type EntrySta
 import { StatusBadge } from '@/components/bounties/bounty-list';
 import { AppealDialog, EnterDialog, type AppealTarget } from '@/components/bounties/bounty-dialogs';
 import { EntryCard } from '@/components/bounties/entry-card';
-import { creditsWords, gapWords, placesWords, textIn } from '@/components/bounties/words';
+import { creditsWords, deadlineWords, gapWords, placesWords, textIn } from '@/components/bounties/words';
 import { ReeCover } from '@/components/content/ree-card';
 import { useNavigationRouter as useRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
@@ -125,6 +125,12 @@ export function BountyDetail({ item, viewer, now }: { item: PublicBounty; viewer
   } else {
     action = (
       <>
+        {/* An entry that ended (rejected, withdrawn): still say which Ree it was, as v47's appeal states do. */}
+        {entry && (
+          <Note tone="info" icon="check">
+            {fill(s.enteredBefore, { ree: entry.reeName })}
+          </Note>
+        )}
         <Button look="primary" icon="trophy" className="bt-full" onClick={() => setEntering(true)}>
           {s.enter}
         </Button>
@@ -244,7 +250,7 @@ export function BountyDetail({ item, viewer, now }: { item: PublicBounty; viewer
                 <dt>{b.places}</dt>
                 <dd>{placesValue}</dd>
                 <dt>{b.ends}</dt>
-                <dd>{formatShortDate(item.deadlineAt, now, locale)}</dd>
+                <dd>{deadlineWords(item.deadlineAt, now, locale)}</dd>
                 <dt>{s.runsEach}</dt>
                 <dd>{fill(s.runsValue, { n: item.maxRunsPerUser })}</dd>
                 <dt>{s.entrants}</dt>

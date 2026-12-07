@@ -85,6 +85,8 @@
 .bt-reason b { color: var(--color-re-err-text); font-size: 12px; font-weight: 900; }
 .bt-reason.is-ok { background: var(--color-re-ok-bg); color: #0d4b38; }
 .bt-reason.is-ok b { color: var(--color-re-ok-text); }
+.bt-reason.is-warn { background: var(--color-re-warn-bg); color: #4d3300; }
+.bt-reason.is-warn b { color: var(--color-re-warn-text); }
 
 /* ---- the dialogs ---- */
 .bt-dlg { display: grid; gap: 14px; }
@@ -92,7 +94,7 @@
 .bt-opt { display: grid; gap: 6px; padding: 14px 16px; border-radius: 20px; background: var(--color-re-card); box-shadow: var(--shadow-re-md); color: var(--color-re-muted); font-size: 13px; font-weight: 600; text-align: left; transition: transform 0.15s; }
 .bt-opt:hover { transform: translateY(-2px); }
 .bt-opt b { display: flex; align-items: center; gap: 8px; color: var(--color-re-ink); font-size: 15px; font-weight: 800; }
-.bt-opt b > svg { width: 18px; height: 18px; }
+.bt-opt b > svg { width: 18px; height: 18px; color: var(--color-re-coral-500); }
 .bt-tip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: -6px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
 .bt-tip > svg { flex: none; width: 14px; height: 14px; color: var(--color-re-ok); }
 .bt-tip .bt-textlink { font-size: 12.5px; }
@@ -108,6 +110,7 @@
 @media (max-width: 680px) {
   .bt-grid, .bt-how ol, .bt-opts { grid-template-columns: minmax(0, 1fr); }
   .bt-fbar { flex-wrap: wrap; }
+  .bt-fbar > .ui-chipbar { flex-basis: 100%; }
   .bt-hero { padding: 18px 16px; border-radius: var(--radius-re-card); }
   .bt-hero h1 { font-size: 24px; }
   .bt-sec, .bt-run { padding: 14px; border-radius: 22px; }
