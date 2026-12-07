@@ -58,4 +58,23 @@ describe('the notices card', () => {
       expect(html).toMatch(new RegExp(`href="[^"]*/rees/${reeId}/settings#visitor-asks"[^>]*>${m.notices.open.visitorAsks}`));
     }
   });
+
+  it('says a bounty reward arrived, and why a pass was not approved, in each reason, with a link to the bounty', () => {
+    const bounty = '00000000-0000-4000-8000-0000000000c1';
+    const head = { bounty, titleZh: '白垩纪海洋爬行动物', titleEn: 'Cretaceous marine reptiles', ree: '海洋笔记' };
+    const at = '2026-11-24T08:00:00.000Z';
+    const awarded = { id: '00000000-0000-4000-8000-0000000000f2', kind: 'bounty_awarded', text: '', params: { ...head, reward: 20000, minimum: 5000 }, refId: null, readAt: null, createdAt: at };
+    const rejected = (reason: string, text = '') => ({ id: crypto.randomUUID(), kind: 'bounty_rejected', text, params: { ...head, reason }, refId: null, readAt: null, createdAt: at });
+    const reasons = ['more_lapsed', 'not_public', 'ree_deleted', 'account_disabled', 'banned'] as const;
+    for (const locale of ['zh', 'en'] as const) {
+      const m = messages(locale);
+      const items = [awarded, rejected('review', '来源是一份答题卡。'), ...reasons.map((reason) => rejected(reason))];
+      const html = renderToStaticMarkup(createElement(I18nProvider, { locale, t: m, children: createElement(NoticesTab, { items, total: items.length, page: 1, size: 20, unread: 0, now: NOW }) }));
+      expect(html).toContain(locale === 'zh' ? '悬赏「白垩纪海洋爬行动物」的奖励 20,000 credits 已到账，可以提现。累计达到 5,000 credits' : 'The 20,000 credits for “Cretaceous marine reptiles” are in your balance and withdrawable. You can request a payout once you have 5,000 credits');
+      expect(html).toContain(locale === 'zh' ? '「海洋笔记」没有通过悬赏「白垩纪海洋爬行动物」的审核：来源是一份答题卡。你可以' : '“海洋笔记” was not approved for “Cretaceous marine reptiles”: 来源是一份答题卡. You can');
+      for (const reason of reasons) expect(html).toContain(m.notices.lines.bountyRejectedWhy[reason]);
+      expect(html.match(new RegExp(`href="[^"]*/bounties/${bounty}"[^>]*>${m.notices.open.bounty}`, 'g'))).toHaveLength(items.length);
+      expect(html).not.toContain(m.notices.lines.other);
+    }
+  });
 });

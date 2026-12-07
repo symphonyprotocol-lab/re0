@@ -419,6 +419,8 @@ export interface Pick {
   disabled?: boolean;
   /** Why it cannot be picked, in the warning colour. */
   why?: ReactNode;
+  /** Before the words: an avatar (the mock-up's `.pick.col .pk .av`). */
+  lead?: ReactNode;
 }
 
 /**
@@ -448,7 +450,7 @@ export function ChoiceCards({
   return (
     <div className={cx('ui-picks', column && 'is-col', className)} role="radiogroup" aria-label={label}>
       {items.map((item) => (
-        <label key={item.value} className={cx('ui-pick', item.disabled && 'is-off')}>
+        <label key={item.value} className={cx('ui-pick', item.disabled && 'is-off', item.lead !== undefined && 'has-lead')}>
           <input
             type="radio"
             name={name}
@@ -456,6 +458,7 @@ export function ChoiceCards({
             disabled={item.disabled}
             {...(value !== undefined ? { checked: value === item.value, onChange: () => onChange?.(item.value) } : { defaultChecked: defaultValue === item.value })}
           />
+          {item.lead}
           <span>
             <b>{item.label}</b>
             {item.note && <small>{item.note}</small>}

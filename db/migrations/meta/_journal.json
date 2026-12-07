@@ -757,6 +757,13 @@
       "when": 1796676803686,
       "tag": "0109_bounty_overlap_threshold",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1796683992000,
+      "tag": "0110_bounty_brief_updated",
+      "breakpoints": true
     }
   ]
 }

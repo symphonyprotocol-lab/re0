@@ -19,14 +19,14 @@ const rewrittenTo = (response: Response) => response.headers.get('x-middleware-r
 
 describe('language URLs (i18n/paths.ts)', () => {
   it('covers the public, indexable pages only', () => {
-    for (const path of ['/', '/pricing', '/explore', '/legal/terms', '/legal/privacy', '/r/some-ree']) expect(isLocalizedPath(path)).toBe(true);
-    for (const path of ['/s/some-ree', '/r/some-ree/opengraph-image-abc', '/login', '/checkout', '/dashboard', '/rees', '/admin/users', '/api/explore', '/legal', '/sitemap.xml']) {
+    for (const path of ['/', '/pricing', '/explore', '/legal/terms', '/legal/privacy', '/legal/bounties', '/r/some-ree', '/bounties', '/bounties/mosa']) expect(isLocalizedPath(path)).toBe(true);
+    for (const path of ['/s/some-ree', '/r/some-ree/opengraph-image-abc', '/login', '/checkout', '/dashboard', '/rees', '/admin/users', '/api/explore', '/api/bounties/mosa', '/bounties/mosa/x', '/legal', '/sitemap.xml']) {
       expect(isLocalizedPath(path)).toBe(false);
     }
   });
 
   it('localizes every page the sitemap lists from the same list', () => {
-    expect(PUBLIC_PAGES.map((page) => page.path)).toEqual(['/', '/explore', '/about', '/pricing', '/bounties', '/legal/terms', '/legal/privacy']);
+    expect(PUBLIC_PAGES.map((page) => page.path)).toEqual(['/', '/explore', '/about', '/pricing', '/bounties', '/legal/terms', '/legal/privacy', '/legal/bounties']);
     for (const { path } of PUBLIC_PAGES) expect(isLocalizedPath(path)).toBe(true);
   });
 

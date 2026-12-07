@@ -11,7 +11,7 @@ import { I18nProvider } from '@/i18n/client';
 import { messages } from '@/i18n';
 import type { WallItem } from '@/lib/domain/home';
 
-const state = vi.hoisted(() => ({ user: null as { id: string; lang: string } | null, wall: [] as unknown[], counts: { official: 1_204, shared: 31, total: 1_235 } as unknown, feed: [] as unknown[], feeds: [] as unknown[], payoutMin: 500_000 as number | null }));
+const state = vi.hoisted(() => ({ user: null as { id: string; lang: string } | null, wall: [] as unknown[], counts: { official: 1_204, shared: 31, total: 1_235 } as unknown, feed: [] as unknown[], feeds: [] as unknown[], payoutMin: 500_000 as number | null, bounty: null as unknown }));
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/zh', useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {}, prefetch: () => {} }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('@/lib/http/session', () => ({ currentUser: async () => state.user }));
@@ -32,6 +32,12 @@ vi.mock('@/lib/services/payout-minimum', () => ({
   sitePayoutMinimum: async () => {
     if (state.payoutMin === null) throw new Error('unreadable');
     return { credits: state.payoutMin, revision: 'default' };
+  },
+}));
+vi.mock('@/lib/services/bounties', () => ({
+  homeBounty: async () => {
+    if (state.bounty === 'unreadable') throw new Error('unreadable');
+    return state.bounty;
   },
 }));
 vi.mock('@/lib/services/channels', () => ({ listChannels: async () => ({ items: [], next: null }) }));
@@ -67,7 +73,7 @@ async function front(params: Params = {}): Promise<string> {
 const item = (n: number): WallItem => ({ postId: `post-${n}`, question: `第 ${n} 个问题怎么办？`, ree: { id: `ree-${n}`, slug: `answering-${n}`, name: `解答者 ${n}`, avatar: null, color: 'default' }, answer: `第 ${n} 个回答。`, source: { index: 3, title: `资料 ${n}` } });
 
 beforeEach(() => {
-  Object.assign(state, { user: null, wall: Array.from({ length: 8 }, (_, n) => item(n + 1)), counts: { official: 1_204, shared: 31, total: 1_235 }, feed: [], feeds: [], payoutMin: 500_000 });
+  Object.assign(state, { user: null, wall: Array.from({ length: 8 }, (_, n) => item(n + 1)), counts: { official: 1_204, shared: 31, total: 1_235 }, feed: [], feeds: [], payoutMin: 500_000, bounty: { live: 0, featured: null } });
 });
 
 describe('首页', () => {
@@ -101,17 +107,31 @@ describe('首页', () => {
     for (const params of [{ compose: 'private' }, { compose: 'public', ree: 'x' }, { tab: 'elsewhere' }, { q: '   ' }] as Params[]) expect(await front(params)).toContain('front-box');
   });
 
-  it('shows two ways to earn: bounties coming soon, which leads to how they will work, and the fee card with the code’s rules', async () => {
+  it('shows two ways to earn: the live bounties and the one it names, and the fee card with the code’s rules', async () => {
+    state.bounty = {
+      live: 4,
+      featured: { id: 'b1', slug: 'mosa', status: 'live', subject: 'paleo', title: { zh: '白垩纪海洋爬行动物', en: 'Cretaceous marine reptiles' }, scope: { zh: '', en: '' }, rewardCredits: 20_000, runFeeCredits: 200, maxWinners: 5, placesLeft: 3, deadlineAt: '2026-12-31T15:59:59.000Z', questionCount: 8, maxRunsPerUser: 3 },
+    };
     const html = await front();
     const earn = html.slice(html.indexOf('<section class="front-earn"'), html.indexOf('</section>', html.indexOf('<section class="front-earn"')));
     expect(earn).toContain('<h2 id="front-earn-title" class="ui-section-title">');
     expect(earn).toContain('在 re0 上赚钱的两种方式');
-    /* Bounties: the rule, 即将上线 and the coming-soon page; no count and no featured bounty. */
+    /* Bounties: the rule, how many are live, the one it names, and the list. */
     const bounty = earn.slice(earn.indexOf('class="ui-feature"'), earn.lastIndexOf('class="ui-feature"'));
-    expect(bounty).toContain('即将上线');
+    expect(bounty).toContain('4 个进行中');
     expect(bounty).toContain('盲测全部答对，拿可提现的奖励');
-    expect(bounty).toMatch(/<a [^>]*href="\/zh\/bounties"[^>]*>看悬赏怎么玩/);
-    expect(bounty.replace(/<svg[\s\S]*?<\/svg>|<[^>]+>/g, '')).not.toMatch(/\d/);
+    expect(bounty).toContain('<b>白垩纪海洋爬行动物</b> · 20,000 可提现 credits / 人 · 剩 3 个名额 · 12 月 31 日截止');
+    expect(bounty).toMatch(/<a [^>]*href="\/zh\/bounties"[^>]*>看全部悬赏/);
+    expect(bounty).not.toContain('即将上线');
+    /* None live, or none readable: neither a count nor a name. */
+    for (const none of [{ live: 0, featured: null }, 'unreadable']) {
+      state.bounty = none;
+      const quiet = await front();
+      const card = quiet.slice(quiet.indexOf('class="ui-feature"'), quiet.lastIndexOf('class="ui-feature"'));
+      expect(card.replace(/<svg[\s\S]*?<\/svg>|<[^>]+>/g, '')).not.toMatch(/\d/);
+      expect(card).toMatch(/<a [^>]*href="\/zh\/bounties"[^>]*>看全部悬赏/);
+    }
+    state.bounty = { live: 0, featured: null };
     /* The fee card: the fee range, the days and the console's minimum; a visitor goes to the pricing page's answer. */
     expect(earn).toContain('设一个查询费（0–10,000 credits）');
     expect(earn).toContain('30 天后可以提现到 PayPal（满 $50.00 可申请，先完成身份验证和税务声明）');

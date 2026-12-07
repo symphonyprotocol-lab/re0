@@ -42,6 +42,7 @@ import type { ReferenceGradeInput } from '@/lib/domain/answer-grade';
 import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 import { audit } from '@/lib/services/admin';
 import { settleBan } from '@/lib/services/bounty-bans';
+import { isBountyStaff } from '@/lib/services/bounty-places';
 import { chargeRunFee, holdRunFee, refundRunFee } from '@/lib/services/bounty-ledger';
 import { gradeReference } from '@/lib/services/answer-grader';
 import { bountyModel, type BountyModel } from '@/lib/services/bounty-grader';
@@ -124,6 +125,7 @@ export async function startBountyRun(
     if (!row || !entry || entry.userId !== userId || !target || entry.reeId !== target.id) return { ok: false, reason: 'not_found' } as const;
     const [ready] = await tx.select({ n: count() }).from(knowledge).where(and(eq(knowledge.reeId, target.id), ...answerable()));
     const [banned] = await tx.select({ userId: bountyBan.userId }).from(bountyBan).where(eq(bountyBan.userId, userId)).limit(1);
+    const staff = await isBountyStaff(tx, userId);
     const mine = and(eq(bountyRun.bountyId, row.id), eq(bountyRun.userId, userId));
     const [used] = await tx.select({ n: count() }).from(bountyRun).where(and(mine, inArray(bountyRun.status, [...COUNTED_RUN_STATUSES])));
     const [open] = await tx.select({ id: bountyRun.id }).from(bountyRun).where(and(mine, inArray(bountyRun.status, [...OPEN_RUN_STATUSES]))).limit(1);
@@ -133,6 +135,7 @@ export async function startBountyRun(
         bounty: row,
         entry,
         ree: { ...target, readySources: ready?.n ?? 0 },
+        staff,
         banned: Boolean(banned),
         runsUsed: used?.n ?? 0,
         hasOpenRun: Boolean(open),
@@ -500,7 +503,8 @@ export async function sweepHeldPlaces(now = new Date(), limit = 50): Promise<{ o
         isNotNull(bountyEntry.slotHeldUntil),
         isNull(bountyEntry.reviewNote),
         sql`${bountyEntry.slotHeldUntil} >= ${now}`,
-        sql`exists (select 1 from ${ree} where ${ree.id} = ${bountyEntry.reeId} and ${publicRee()})`,
+        /* A typed subquery: its columns are named with their table, so none can resolve to the entry's by accident. */
+        inArray(bountyEntry.reeId, db().select({ id: ree.id }).from(ree).where(publicRee())),
       ),
     )
     .returning({ id: bountyEntry.id });

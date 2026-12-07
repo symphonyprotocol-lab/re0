@@ -78,7 +78,7 @@ export function StatPills({ label, items }: { label: string; items: readonly Sta
 
 export type TagTone = 'mute' | 'ok' | 'coral';
 
-/** A small rounded label: 官方, 你的, 即将上线, 你定价. */
+/** A small rounded label: 官方, 你的, 4 个进行中, 你定价. */
 export function Tag({ tone = 'mute', children }: { tone?: TagTone; children: ReactNode }) {
   return <span className={`ui-tag is-${tone}`}>{children}</span>;
 }

@@ -4,7 +4,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { useNavigationRouter as useRouter } from '@/components/shell/navigation-provider';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDate } from '@/i18n/format';
-import { Button, Checkbox, Field, Input, Note } from '@/components/ui/kit/parts';
+import { Button, Checkbox, Field, Input, Note, Textarea } from '@/components/ui/kit/parts';
 import { Fine, InlineFields, MiniInput, Panel } from '@/components/ui/kit/records';
 import { FieldPair } from '@/components/ui/kit/editor';
 import { useToast } from '@/components/ui/toast';
@@ -19,6 +19,7 @@ export interface BountySettingsInitial {
   defaultKeepPublicDays: number;
   termsConfirmedAt: string | null;
   overlapThresholdPct: number | null;
+  excludedUsers: { id: string; name: string; email: string | null }[];
   revision: number;
   committed: number;
   termsRequired: boolean;
@@ -35,6 +36,8 @@ const percent = (value: string) => {
   if (plain === '') return null;
   return /^\d+$/.test(plain) && Number(plain) >= 1 && Number(plain) <= 100 ? Number(plain) : undefined;
 };
+/** The may-not-enter list as typed: one email or account id per line (commas and spaces split too). */
+const accountsOf = (value: string) => value.split(/[\s,，;；]+/).map((one) => one.trim()).filter(Boolean);
 const minutes = (value: string) => (/^\d+(\.\d+)?$/.test(value.trim()) ? Math.round(Number(value.trim()) * 60) : null);
 
 /** The bounty settings (lib/services/admin-bounties.ts `saveBountySettings`): the cap, the defaults, the terms. */
@@ -52,6 +55,7 @@ export function BountySettingsForm({ initial }: { initial: BountySettingsInitial
     cooldown: String(Number((initial.defaultCooldownMinutes / 60).toFixed(2))),
     keep: String(initial.defaultKeepPublicDays),
     overlap: initial.overlapThresholdPct === null ? '' : String(initial.overlapThresholdPct),
+    excluded: initial.excludedUsers.map((one) => one.email ?? one.id).join('\n'),
   });
   const [terms, setTerms] = useState(initial.termsConfirmedAt !== null);
   const [busy, setBusy] = useState(false);
@@ -74,11 +78,12 @@ export function BountySettingsForm({ initial }: { initial: BountySettingsInitial
     }
     setBusy(true);
     setError(null);
-    const result = await sendBountyAction('/api/admin/bounty-settings', 'PUT', { ...payload, overlapThresholdPct, termsConfirmed: terms, revision });
+    const result = await sendBountyAction('/api/admin/bounty-settings', 'PUT', { ...payload, overlapThresholdPct, excludedAccounts: accountsOf(values.excluded), termsConfirmed: terms, revision });
     setBusy(false);
     if (!result.ok) {
       const errors = s.errors as Record<string, string>;
-      setError(errors[result.code] ?? (result.code === 'network' ? t.common.errors.network : t.common.errors.generic));
+      const accounts = Array.isArray(result.data.accounts) ? result.data.accounts.join(locale === 'zh' ? '、' : ', ') : '';
+      setError(errors[result.code] ? fill(errors[result.code]!, { accounts }) : result.code === 'network' ? t.common.errors.network : t.common.errors.generic);
       return;
     }
     setRevision(Number(result.data.revision));
@@ -129,6 +134,12 @@ export function BountySettingsForm({ initial }: { initial: BountySettingsInitial
         <p id={`${id}-overlap-hint`} className="ui-fine">
           <b>{s.overlapField}</b> · {s.overlapHint}
         </p>
+      </Panel>
+      <Panel title={s.excluded}>
+        <Field id={`${id}-excluded`} label={s.excludedField} hint={s.excludedHint}>
+          <Textarea id={`${id}-excluded`} rows={4} autoComplete="off" spellCheck={false} placeholder="name@example.com" value={values.excluded} onChange={(event) => set('excluded', event.target.value)} />
+        </Field>
+        <Fine>{initial.excludedUsers.length ? fill(s.excludedNow, { names: initial.excludedUsers.map((one) => one.name).join(locale === 'zh' ? '、' : ', ') }) : s.excludedNone}</Fine>
       </Panel>
       <Panel title={s.terms}>
         <Checkbox checked={terms} onChange={(event) => setTerms(event.target.checked)} note={s.termsHint}>

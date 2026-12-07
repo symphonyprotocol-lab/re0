@@ -18,7 +18,7 @@ import { kycState, type KycState } from '@/lib/domain/kyc';
 import { db, schema } from '@/lib/infra/db';
 import { AdminInputError, assertConsole, audit, type Administrator } from '@/lib/services/admin';
 import { grantReward } from '@/lib/services/bounty-ledger';
-import { actingAdministrator, bountyTitle, isBanned, lockEntry, noticeHead, reeIsPublic } from '@/lib/services/bounty-places';
+import { actingAdministrator, bountyTitle, isBanned, isBountyStaff, lockEntry, noticeHead, reeIsPublic } from '@/lib/services/bounty-places';
 import { latestKyc } from '@/lib/services/kyc';
 import { notify } from '@/lib/services/notices';
 import { effectivePayoutMinimum } from '@/lib/services/payout-minimum';
@@ -117,7 +117,8 @@ export async function payoutBoard(admin: Administrator): Promise<PayoutBoard> {
 /**
  * 批准发放 (§5.2): pays a confirmed entry its reward. Refuses with `stale`
  * when it is no longer confirmed (paid, rejected meanwhile), `banned`,
- * `disabled`, `ree_not_public` and `over_budget` when the reward would not
+ * `disabled`, `staff` (an account made official or listed since, O7),
+ * `ree_not_public` and `over_budget` when the reward would not
  * fit what is left of the pool (an admin who lowered the places adds one
  * first). The bounty ends once every place is paid.
  */
@@ -129,6 +130,7 @@ export async function awardEntry(administratorId: string, entryId: string, now =
     const { row, entry } = locked;
     if (entry.status !== 'approved') throw new AdminInputError('stale');
     if (await isBanned(tx, entry.userId)) throw new AdminInputError('banned');
+    if (await isBountyStaff(tx, entry.userId)) throw new AdminInputError('staff');
     const [account] = await tx.select({ disabledAt: user.disabledAt, payoutMinCredits: user.payoutMinCredits }).from(user).where(eq(user.id, entry.userId));
     if (!account || account.disabledAt) throw new AdminInputError('disabled');
     if (!reeIsPublic(locked.ree)) throw new AdminInputError('ree_not_public');

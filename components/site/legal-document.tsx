@@ -3,7 +3,17 @@ import { LinkTabs } from '@/components/ui/kit/choices';
 import type { Messages } from '@/i18n';
 import './legal-document.css';
 
-const PAGES = { terms: '/legal/terms', privacy: '/legal/privacy' } as const;
+const PAGES = { terms: '/legal/terms', privacy: '/legal/privacy', bounty: '/legal/bounties' } as const;
+type LegalPage = keyof typeof PAGES;
+
+/** 服务条款 / 隐私政策 / 悬赏条款, as addresses. */
+export function LegalTabs({ t, current }: { t: Messages; current: LegalPage }) {
+  return (
+    <div className="law-tabs">
+      <LinkTabs toTop label={t.publicPages.legalPages} items={(Object.keys(PAGES) as LegalPage[]).map((key) => ({ href: PAGES[key], label: t.publicPages.legalTabs[key], current: key === current }))} />
+    </div>
+  );
+}
 
 /**
  * A legal page: its contents beside its numbered sections. Only the layout
@@ -11,13 +21,11 @@ const PAGES = { terms: '/legal/terms', privacy: '/legal/privacy' } as const;
  * (tests/unit/legal-layout.test.ts). Blank lines in a body start new
  * paragraphs; `id` is the anchor people link to.
  */
-export function LegalDocument({ t, kind, sections }: { t: Messages; kind: keyof typeof PAGES; sections: { id: string; title: string; body: string }[] }) {
+export function LegalDocument({ t, kind, sections }: { t: Messages; kind: 'terms' | 'privacy'; sections: { id: string; title: string; body: string }[] }) {
   const { title, lede } = t.legal[kind];
   return (
     <PublicPage>
-      <div className="law-tabs">
-        <LinkTabs toTop label={t.publicPages.legalPages} items={(['terms', 'privacy'] as const).map((key) => ({ href: PAGES[key], label: t.publicPages.legalTabs[key], current: key === kind }))} />
-      </div>
+      <LegalTabs t={t} current={kind} />
       <article className="law">
         <nav aria-label={t.legal.contents} className="law-contents">
           <p>{t.legal.contents}</p>

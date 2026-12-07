@@ -7,7 +7,7 @@ import { useI18n } from '@/i18n/client';
 import { postsHref } from '@/lib/domain/posts-view';
 import './explore.css';
 
-/** Where 悬赏 lives. Until bounties exist it is a page that says they are coming. */
+/** Where 悬赏 lives (docs/design/bounties.md §7.1). */
 export const BOUNTIES_HREF = '/bounties';
 
 /**

@@ -40,6 +40,7 @@ import {
   type QuestionInput,
 } from '@/lib/domain/bounty-authoring';
 import type { AuditAction } from '@/lib/domain/audit';
+import { isUuid } from '@/lib/domain/list';
 import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 import { chainFor, modelFor } from '@/lib/infra/ai/models';
 import { AdminInputError, assertConsole, audit, type Administrator } from '@/lib/services/admin';
@@ -388,9 +389,11 @@ export async function saveBounty(administratorId: string, id: string, raw: Recor
     }
     const before = fieldsOf(row);
     const status = statusForPlaces(row.status, { maxWinners: fields.maxWinners, slotsTaken: row.slotsTaken });
+    /* A published bounty's brief that changes is dated on its public page (§11.3); a draft's is not. */
+    const briefChanged = row.status !== 'draft' && canonical(row.brief) !== canonical(fields.brief);
     const [next] = await tx
       .update(bounty)
-      .set({ ...columnsOf(fields), status, revision: row.revision + 1, updatedAt: now })
+      .set({ ...columnsOf(fields), status, revision: row.revision + 1, updatedAt: now, ...(briefChanged ? { briefUpdatedAt: now } : {}) })
       .where(eq(bounty.id, id))
       .returning();
     if (questionsChanged) await writeQuestions(tx, id, stored, questions!, fields.lang, now);
@@ -519,6 +522,7 @@ async function readSettings(executor: Executor): Promise<SettingsRow> {
       termsConfirmedAt: null,
       termsConfirmedBy: null,
       overlapThresholdPct: null,
+      excludedUserIds: [],
       revision: 0,
       updatedAt: new Date(0),
     }
@@ -534,6 +538,8 @@ export interface BountySettingsView {
   termsConfirmedAt: Date | null;
   /** 查重 (§11.2): the reference-answer similarity threshold, in percent; null when not set. */
   overlapThresholdPct: number | null;
+  /** Site accounts that may not enter bounties (O7), as the console lists them. */
+  excludedUsers: { id: string; name: string; email: string | null }[];
   revision: number;
   /** What open bounties have reserved and not paid (§5.3). */
   committed: number;
@@ -547,6 +553,9 @@ export async function readBountySettings(administrator: Administrator): Promise<
     .select({ n: sql<number>`coalesce(sum(${bounty.budgetCredits} - ${bounty.awardedCredits}), 0)::bigint` })
     .from(bounty)
     .where(inArray(bounty.status, [...OPEN_BUDGET_STATUSES]));
+  const excluded = row.excludedUserIds.length
+    ? await db().select({ id: schema.user.id, name: schema.user.name, email: schema.user.email }).from(schema.user).where(inArray(schema.user.id, row.excludedUserIds))
+    : [];
   return {
     maxOpenBudget: row.maxOpenBudget,
     defaultRunFee: row.defaultRunFee,
@@ -555,6 +564,7 @@ export async function readBountySettings(administrator: Administrator): Promise<
     defaultKeepPublicDays: row.defaultKeepPublicDays,
     termsConfirmedAt: row.termsConfirmedAt,
     overlapThresholdPct: row.overlapThresholdPct,
+    excludedUsers: row.excludedUserIds.flatMap((userId) => excluded.filter((one) => one.id === userId)),
     revision: row.revision,
     committed: Number(committed?.n ?? 0),
     termsRequired: termsRequired(),
@@ -566,10 +576,52 @@ const settingsNumber = (value: unknown, min: number, max: number) => {
   return value;
 };
 
+/** At most this many accounts on the may-not-enter list. */
+export const MAX_EXCLUDED_ACCOUNTS = 200;
+
+/** Accounts the settings could not take: none has that email or id, or several share the email. */
+export class ExcludedAccountsError extends AdminInputError {
+  constructor(
+    code: 'unknown_accounts' | 'ambiguous_accounts',
+    readonly accounts: string[],
+  ) {
+    super(code);
+  }
+}
+
+/**
+ * The may-not-enter list (O7) as the console typed it, emails or account
+ * ids, resolved to ids in the order given, each once. An email several
+ * accounts share takes the one already listed, if exactly one is; else it is
+ * refused, as is anything no account has.
+ */
+async function resolveExcluded(tx: Tx, raw: unknown, listed: readonly string[]): Promise<string[]> {
+  if (!Array.isArray(raw) || raw.some((one) => typeof one !== 'string')) throw new AdminInputError('invalid_settings');
+  const wanted = [...new Set((raw as string[]).map((one) => one.trim()).filter(Boolean))];
+  if (wanted.length > MAX_EXCLUDED_ACCOUNTS) throw new AdminInputError('too_many_accounts');
+  const ids: string[] = [];
+  const unknown: string[] = [];
+  const ambiguous: string[] = [];
+  for (const one of wanted) {
+    const lower = one.toLowerCase();
+    const accounts = isUuid(lower)
+      ? await tx.select({ id: schema.user.id }).from(schema.user).where(eq(schema.user.id, lower))
+      : await tx.select({ id: schema.user.id }).from(schema.user).where(sql`lower(${schema.user.email}) = ${lower}`);
+    const kept = accounts.length > 1 ? accounts.filter((account) => listed.includes(account.id)) : accounts;
+    if (accounts.length === 0) unknown.push(one);
+    else if (kept.length !== 1) ambiguous.push(one);
+    else if (!ids.includes(kept[0]!.id)) ids.push(kept[0]!.id);
+  }
+  if (unknown.length) throw new ExcludedAccountsError('unknown_accounts', unknown);
+  if (ambiguous.length) throw new ExcludedAccountsError('ambiguous_accounts', ambiguous);
+  return ids;
+}
+
 /**
  * The settings page's save: the cap, the new-bounty defaults, the 查重
- * threshold (§11.2: 1–100, null clears it, left out keeps it) and the terms
- * (O1, O9), against the revision it was loaded with.
+ * threshold (§11.2: 1–100, null clears it, left out keeps it), the
+ * may-not-enter list (O7: emails or account ids, left out keeps it) and the
+ * terms (O1, O9), against the revision it was loaded with.
  */
 export async function saveBountySettings(administratorId: string, raw: Record<string, unknown>, now = new Date()): Promise<{ revision: number }> {
   const next = {
@@ -587,7 +639,8 @@ export async function saveBountySettings(administratorId: string, raw: Record<st
     await tx.insert(bountySettings).values({ id: 1 }).onConflictDoNothing();
     const [row] = await tx.select().from(bountySettings).where(eq(bountySettings.id, 1)).for('update');
     if (raw.revision !== row!.revision) throw new AdminInputError('stale');
-    const saved = { ...next, overlapThresholdPct: threshold === undefined ? row!.overlapThresholdPct : threshold };
+    const excludedUserIds = raw.excludedAccounts === undefined ? row!.excludedUserIds : await resolveExcluded(tx, raw.excludedAccounts, row!.excludedUserIds);
+    const saved = { ...next, overlapThresholdPct: threshold === undefined ? row!.overlapThresholdPct : threshold, excludedUserIds };
     const before = { ...saved, termsConfirmed: row!.termsConfirmedAt !== null };
     for (const key of Object.keys(saved) as (keyof typeof saved)[]) (before as Record<string, unknown>)[key] = row![key];
     const terms = termsConfirmed === (row!.termsConfirmedAt !== null) ? {} : termsConfirmed ? { termsConfirmedAt: now, termsConfirmedBy: administratorId } : { termsConfirmedAt: null, termsConfirmedBy: null };

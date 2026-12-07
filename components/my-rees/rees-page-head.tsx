@@ -33,7 +33,7 @@ export function ReesHead({ t, connect }: { t: Messages; connect: McpConnect | nu
 
 /**
  * 我创建的 / 我的收藏 / 我的悬赏. Each is an address; 我的悬赏 is the bounties
- * page until a list of one's own bounties exists.
+ * page until the list of one's own bounties exists (bounties.md §7.2, phase 6).
  */
 export function ReesTabs({ t, created, favorites, current }: { t: Messages; created?: number; favorites?: number; current: 'created' | 'favorites' }) {
   return (

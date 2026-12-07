@@ -1,6 +1,7 @@
 import { currentUser } from '@/lib/http/session';
 import { homeCounts, homeWall } from '@/lib/services/home';
 import { sitePayoutMinimum } from '@/lib/services/payout-minimum';
+import { homeBounty, type PublicBountyCard } from '@/lib/services/bounties';
 import { formatCreditsUsd } from '@/lib/domain/payouts';
 import { sampleQuestions } from '@/lib/domain/home';
 import { homeMetadata } from '@/lib/home-metadata';
@@ -20,16 +21,16 @@ export const generateMetadata = homeMetadata;
  * go there (`movedPostsPath`, in the middleware).
  *
  * The whole page is in the first response: its reads are a kept count,
- * a look-up by id and the payout minimum's one row.
+ * a look-up by id, the payout minimum's one row and the bounty card's two.
  */
 export default async function Page() {
-  const [user, { t, locale }, counts, payoutMin] = await Promise.all([currentUser(), serverMessages(), homeCounts(), payoutMinimum()]);
+  const [user, { t, locale }, counts, payoutMin, bounty] = await Promise.all([currentUser(), serverMessages(), homeCounts(), payoutMinimum(), bountyCard()]);
   const wall = await homeWall(locale);
   return (
     <>
       <JsonLd data={siteJsonLd(t.site.seo.description)} />
       <main className={`${UI_ROOT} ui-page`}>
-        <HomeHero counts={counts} wall={wall} samples={sampleQuestions(wall)} owner={user?.id ?? null} payoutMin={payoutMin} />
+        <HomeHero counts={counts} wall={wall} samples={sampleQuestions(wall)} owner={user?.id ?? null} payoutMin={payoutMin} bounty={bounty} now={Date.now()} />
       </main>
     </>
   );
@@ -41,6 +42,16 @@ async function payoutMinimum(): Promise<string | null> {
     return formatCreditsUsd((await sitePayoutMinimum()).credits);
   } catch (error) {
     console.error('home: payout minimum could not be read', error instanceof Error ? error.message : '');
+    return null;
+  }
+}
+
+/** 首页's bounty card (O13): how many are live and the one it names. Without them the card names none. */
+async function bountyCard(): Promise<{ live: number; featured: PublicBountyCard | null } | null> {
+  try {
+    return await homeBounty();
+  } catch (error) {
+    console.error('home: bounties could not be read', error instanceof Error ? error.message : '');
     return null;
   }
 }
