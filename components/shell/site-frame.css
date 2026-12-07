@@ -276,8 +276,6 @@ html:has(.site-top.is-sticky) {
   box-sizing: border-box;
   margin-inline: auto;
   padding: 6px 16px;
-  border-radius: var(--radius-re-pill);
-  background: rgb(255 255 255 / 0.85);
   color: var(--color-re-muted);
   font-size: 12px;
   font-weight: 700;

@@ -3,6 +3,7 @@ import { welcomeCredits } from '@/lib/services/signup-reward';
 import { fill, formatNumber } from '@/i18n/format';
 import { pricingFaqValues } from '@/components/site/product-price';
 import type { Metadata } from 'next';
+import { Fragment } from 'react';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { HOME_EXAMPLE_REES } from '@/lib/constants';
 import { PRIVATE_POST_MAX_REES } from '@/lib/domain/post';
@@ -28,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const FAQ = ['q1', 'q2', 'q8', 'q3', 'q4'] as const;
 
-const SOURCES = ['file', 'text', 'audio', 'code', 'globe', 'pen'] as const satisfies readonly IconName[];
+const SOURCES = ['file', 'text', 'mic', 'code', 'globe', 'pen'] as const satisfies readonly IconName[];
 const FEATURES = ['book', 'shield', 'users'] as const satisfies readonly IconName[];
 
 /**
@@ -50,8 +51,12 @@ export default async function AboutPage() {
       <header className="pub-hero">
         <span className="pub-pill">{a.pill}</span>
         <h1>
-          {a.headline.map((line) => (
-            <span key={line}>{line}</span>
+          {/* A space between the lines, so the heading reads as one sentence. */}
+          {a.headline.map((line, index) => (
+            <Fragment key={line}>
+              {index > 0 && ' '}
+              <span>{line}</span>
+            </Fragment>
           ))}
         </h1>
         <p>{a.lede}</p>
