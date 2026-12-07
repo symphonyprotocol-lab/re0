@@ -17,6 +17,7 @@ import { Estimator } from '@/components/site/estimator';
 import { Faq } from '@/components/site/faq';
 import { JsonLd } from '@/components/site/json-ld';
 import { Price, Promotion } from '@/components/site/price';
+import { HeroLines } from '@/components/site/hero-lines';
 import { PublicPage } from '@/components/site/public-page';
 import { publicPage } from '@/lib/seo';
 import { pricingJsonLd } from '@/lib/jsonld';
@@ -61,7 +62,7 @@ export default async function PricingPage() {
       <header className="pub-hero">
         <p className="pub-eyebrow">{c.eyebrow}</p>
         <h1>
-          <span>{c.headline[0]}</span> <span>{c.headline[1]}</span>
+          <HeroLines lines={c.headline} locale={locale} />
         </h1>
         <p className="pub-lede">{c.lede}</p>
         <span className="pub-pill">1 credit = ${CREDIT_USD}</span>

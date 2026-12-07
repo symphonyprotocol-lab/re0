@@ -3,7 +3,6 @@ import { welcomeCredits } from '@/lib/services/signup-reward';
 import { fill, formatNumber } from '@/i18n/format';
 import { pricingFaqValues } from '@/components/site/product-price';
 import type { Metadata } from 'next';
-import { Fragment } from 'react';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { HOME_EXAMPLE_REES } from '@/lib/constants';
 import { PRIVATE_POST_MAX_REES } from '@/lib/domain/post';
@@ -15,6 +14,7 @@ import { Icon, type IconName } from '@/components/ui/icons';
 import { Badge, buttonClass, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { AnswerDemo, DemoButton } from '@/components/site/answer-demo';
 import { Faq } from '@/components/site/faq';
+import { HeroLines } from '@/components/site/hero-lines';
 import { PublicPage } from '@/components/site/public-page';
 import { SaveRee } from '@/components/site/save-ree';
 import { publicPage, SITE_NAME } from '@/lib/seo';
@@ -51,13 +51,7 @@ export default async function AboutPage() {
       <header className="pub-hero">
         <span className="pub-pill">{a.pill}</span>
         <h1>
-          {/* A space between the lines, so the heading reads as one sentence. */}
-          {a.headline.map((line, index) => (
-            <Fragment key={line}>
-              {index > 0 && ' '}
-              <span>{line}</span>
-            </Fragment>
-          ))}
+          <HeroLines lines={a.headline} locale={locale} />
         </h1>
         <p>{a.lede}</p>
         <div className="pub-actions">
