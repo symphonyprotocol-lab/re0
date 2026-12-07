@@ -5,6 +5,15 @@ export function fill(template: string, values: Record<string, string | number>):
   );
 }
 
+/**
+ * A count's words: `forms.one` for exactly 1, `forms.other` for anything else
+ * (0, 2, 1.5). Chinese strings carry the same text in both. The placeholders
+ * stay the caller's job: `fill(plural(n, t.x.pages), { n })`.
+ */
+export function plural(n: number, forms: { one: string; other: string }): string {
+  return n === 1 ? forms.one : forms.other;
+}
+
 export function formatNumber(value: number, locale: 'zh' | 'en'): string {
   return new Intl.NumberFormat(locale === 'zh' ? 'zh-CN' : 'en-US').format(value);
 }
