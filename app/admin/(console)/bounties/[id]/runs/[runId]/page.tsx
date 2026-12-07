@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { requireAdministrator } from '@/lib/http/admin';
 import { openBountyRun } from '@/lib/services/admin-bounty-runs';
 import { serverMessages } from '@/i18n/server';
-import { fill } from '@/i18n/format';
+import { fill, plural } from '@/i18n/format';
 import { ConsolePage } from '@/components/admin/console-topbar';
 import { BountyTabs, RUN_STATUS_TONES } from '@/components/admin/bounty-kit';
 import { Badge, Note } from '@/components/ui/kit/parts';
@@ -50,7 +50,7 @@ export default async function BountyRunPage({ params }: Props) {
         lede={
           <span className="cn-run-figures">
             {run.score !== null && <span>{fill(r.summary, { score: run.score, n: run.passedCount ?? 0, total: run.totalCount })}</span>}
-            <span>{fill(r.sources, { n: run.sources })}</span>
+            <span>{fill(plural(run.sources, r.sources), { n: run.sources })}</span>
           </span>
         }
       />
