@@ -1,5 +1,5 @@
 {
-  "id": "57e51c70-0a8d-403f-a6ad-9008b1ada4a6",
+  "id": "1b9d1bb5-476a-4350-a2e6-8897556baac2",
   "prevId": "dbc60de1-fe39-4d72-99a5-4ac55719f616",
   "version": "7",
   "dialect": "postgresql",
@@ -1245,12 +1245,6 @@
         },
         "locked_at": {
           "name": "locked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "brief_updated_at": {
-          "name": "brief_updated_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -3881,7 +3875,7 @@
       "checkConstraints": {
         "credit_entry_reason_check": {
           "name": "credit_entry_reason_check",
-          "value": "reason in ('welcome', 'knowledge_hold', 'knowledge_settle', 'knowledge_refund', 'query_hold', 'query_base', 'query_refund', 'query_fee_paid', 'query_fee_earned', 'purchase', 'refund', 'chargeback', 'debt_offset', 'expire', 'payout_hold', 'payout_release', 'payout_paid', 'video_script', 'video_export', 'admin_adjust', 'video_refund', 'verify_hold', 'verify_settle', 'verify_refund', 'synthesis_hold', 'synthesis_settle', 'synthesis_refund', 'storage_charge', 'redeem', 'chargeback_reverse', 'earned_void', 'earned_restore', 'invite_reward', 'invite_reward_gift', 'task_first_ree', 'task_first_question', 'task_first_comment', 'task_first_post', 'task_first_helpful', 'check_in', 'post_hold', 'post_settle', 'post_refund', 'ai_answer_hold', 'ai_answer_settle', 'ai_answer_refund', 'earned_convert', 'earned_converted', 'deduction_hold', 'deduction_paid', 'deduction_release', 'deduction_return', 'bounty_run_hold', 'bounty_run_fee', 'bounty_run_refund', 'bounty_reward', 'bounty_reward_clawback')"
+          "value": "reason in ('welcome', 'knowledge_hold', 'knowledge_settle', 'knowledge_refund', 'query_hold', 'query_base', 'query_refund', 'query_fee_paid', 'query_fee_earned', 'purchase', 'refund', 'chargeback', 'debt_offset', 'expire', 'payout_hold', 'payout_release', 'payout_paid', 'video_script', 'video_export', 'admin_adjust', 'video_refund', 'verify_hold', 'verify_settle', 'verify_refund', 'synthesis_hold', 'synthesis_settle', 'synthesis_refund', 'storage_charge', 'redeem', 'chargeback_reverse', 'earned_void', 'earned_restore', 'invite_reward', 'invite_reward_gift', 'task_first_ree', 'task_first_question', 'task_first_comment', 'task_first_post', 'task_first_helpful', 'check_in', 'post_hold', 'post_settle', 'post_refund', 'ai_answer_hold', 'ai_answer_settle', 'ai_answer_refund', 'earned_convert', 'earned_converted', 'deduction_hold', 'deduction_paid', 'deduction_release', 'deduction_return', 'bounty_run_hold', 'bounty_run_fee', 'bounty_run_refund', 'bounty_reward', 'bounty_reward_clawback', 'self_test_hold', 'self_test_fee', 'self_test_refund')"
         }
       },
       "isRLSEnabled": false
@@ -4326,6 +4320,22 @@
           "method": "btree",
           "with": {}
         },
+        "credit_hold_self_test_key": {
+          "name": "credit_hold_self_test_key",
+          "columns": [
+            {
+              "expression": "ref_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "kind = 'self_test'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "credit_hold_open_idx": {
           "name": "credit_hold_open_idx",
           "columns": [
@@ -4370,7 +4380,7 @@
       "checkConstraints": {
         "credit_hold_kind_check": {
           "name": "credit_hold_kind_check",
-          "value": "kind in ('chat', 'knowledge', 'video', 'payout', 'post', 'deduction', 'bounty_run')"
+          "value": "kind in ('chat', 'knowledge', 'video', 'payout', 'post', 'deduction', 'bounty_run', 'self_test')"
         },
         "credit_hold_status_check": {
           "name": "credit_hold_status_check",
@@ -5325,6 +5335,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "added_via_key": {
+          "name": "added_via_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -5401,6 +5417,19 @@
           "tableTo": "knowledge_folder",
           "columnsFrom": [
             "folder_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "knowledge_added_via_key_api_key_id_fk": {
+          "name": "knowledge_added_via_key_api_key_id_fk",
+          "tableFrom": "knowledge",
+          "tableTo": "api_key",
+          "columnsFrom": [
+            "added_via_key"
           ],
           "columnsTo": [
             "id"
@@ -12224,6 +12253,659 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.ree_publish_check": {
+      "name": "ree_publish_check",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "ree_id": {
+          "name": "ree_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "via": {
+          "name": "via",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'web'"
+        },
+        "api_key_id": {
+          "name": "api_key_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "self_test_id": {
+          "name": "self_test_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "self_test_passed": {
+          "name": "self_test_passed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "forced": {
+          "name": "forced",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "upload_rights": {
+          "name": "upload_rights",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "uploads": {
+          "name": "uploads",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "domains": {
+          "name": "domains",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "seed_posts": {
+          "name": "seed_posts",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ree_publish_check_ree_idx": {
+          "name": "ree_publish_check_ree_idx",
+          "columns": [
+            {
+              "expression": "ree_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ree_publish_check_forced_idx": {
+          "name": "ree_publish_check_forced_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "forced",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ree_publish_check_ree_id_ree_id_fk": {
+          "name": "ree_publish_check_ree_id_ree_id_fk",
+          "tableFrom": "ree_publish_check",
+          "tableTo": "ree",
+          "columnsFrom": [
+            "ree_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ree_publish_check_user_id_user_id_fk": {
+          "name": "ree_publish_check_user_id_user_id_fk",
+          "tableFrom": "ree_publish_check",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ree_publish_check_api_key_id_api_key_id_fk": {
+          "name": "ree_publish_check_api_key_id_api_key_id_fk",
+          "tableFrom": "ree_publish_check",
+          "tableTo": "api_key",
+          "columnsFrom": [
+            "api_key_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "ree_publish_check_self_test_id_ree_self_test_id_fk": {
+          "name": "ree_publish_check_self_test_id_ree_self_test_id_fk",
+          "tableFrom": "ree_publish_check",
+          "tableTo": "ree_self_test",
+          "columnsFrom": [
+            "self_test_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ree_publish_check_via_check": {
+          "name": "ree_publish_check_via_check",
+          "value": "via in ('web', 'mcp')"
+        },
+        "ree_publish_check_key_check": {
+          "name": "ree_publish_check_key_check",
+          "value": "via = 'mcp' or api_key_id is null"
+        },
+        "ree_publish_check_forced_check": {
+          "name": "ree_publish_check_forced_check",
+          "value": "not forced or not self_test_passed"
+        },
+        "ree_publish_check_uploads_check": {
+          "name": "ree_publish_check_uploads_check",
+          "value": "(upload_rights is null) = (jsonb_array_length(uploads) = 0) and (upload_rights is null or upload_rights)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ree_self_test": {
+      "name": "ree_self_test",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "ree_self_test_number_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "ree_id": {
+          "name": "ree_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "via": {
+          "name": "via",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'web'"
+        },
+        "api_key_id": {
+          "name": "api_key_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'queued'"
+        },
+        "error_code": {
+          "name": "error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "seed": {
+          "name": "seed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lang": {
+          "name": "lang",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "snapshot": {
+          "name": "snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fee_credits": {
+          "name": "fee_credits",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hold_id": {
+          "name": "hold_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "answer_passed": {
+          "name": "answer_passed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decline_passed": {
+          "name": "decline_passed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "passed": {
+          "name": "passed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "claimed_at": {
+          "name": "claimed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ree_self_test_number_key": {
+          "name": "ree_self_test_number_key",
+          "columns": [
+            {
+              "expression": "number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ree_self_test_open_key": {
+          "name": "ree_self_test_open_key",
+          "columns": [
+            {
+              "expression": "ree_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "status in ('queued', 'generating', 'answering', 'grading')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ree_self_test_ree_idx": {
+          "name": "ree_self_test_ree_idx",
+          "columns": [
+            {
+              "expression": "ree_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ree_self_test_claim_idx": {
+          "name": "ree_self_test_claim_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "claimed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "status in ('queued', 'generating', 'answering', 'grading')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ree_self_test_ree_id_ree_id_fk": {
+          "name": "ree_self_test_ree_id_ree_id_fk",
+          "tableFrom": "ree_self_test",
+          "tableTo": "ree",
+          "columnsFrom": [
+            "ree_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ree_self_test_user_id_user_id_fk": {
+          "name": "ree_self_test_user_id_user_id_fk",
+          "tableFrom": "ree_self_test",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ree_self_test_api_key_id_api_key_id_fk": {
+          "name": "ree_self_test_api_key_id_api_key_id_fk",
+          "tableFrom": "ree_self_test",
+          "tableTo": "api_key",
+          "columnsFrom": [
+            "api_key_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "ree_self_test_hold_id_credit_hold_id_fk": {
+          "name": "ree_self_test_hold_id_credit_hold_id_fk",
+          "tableFrom": "ree_self_test",
+          "tableTo": "credit_hold",
+          "columnsFrom": [
+            "hold_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ree_self_test_status_check": {
+          "name": "ree_self_test_status_check",
+          "value": "status in ('queued', 'generating', 'answering', 'grading', 'passed', 'failed', 'error', 'cancelled')"
+        },
+        "ree_self_test_via_check": {
+          "name": "ree_self_test_via_check",
+          "value": "via in ('web', 'mcp')"
+        },
+        "ree_self_test_key_check": {
+          "name": "ree_self_test_key_check",
+          "value": "via = 'mcp' or api_key_id is null"
+        },
+        "ree_self_test_error_check": {
+          "name": "ree_self_test_error_check",
+          "value": "(error_code is null) = (status not in ('error', 'cancelled')) and (error_code is null or error_code in ('generation_failed', 'answer_failed', 'grade_failed', 'timeout', 'ree_gone'))"
+        },
+        "ree_self_test_lang_check": {
+          "name": "ree_self_test_lang_check",
+          "value": "lang in ('zh', 'en')"
+        },
+        "ree_self_test_result_check": {
+          "name": "ree_self_test_result_check",
+          "value": "seed >= 0 and fee_credits >= 0 and (passed is null) = (status not in ('passed', 'failed')) and (passed is null or passed = (status = 'passed'))"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ree_self_test_item": {
+      "name": "ree_self_test_item",
+      "schema": "",
+      "columns": {
+        "test_id": {
+          "name": "test_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "question": {
+          "name": "question",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_sample": {
+          "name": "from_sample",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "basis": {
+          "name": "basis",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::uuid[]"
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'queued'"
+        },
+        "answer": {
+          "name": "answer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "citations": {
+          "name": "citations",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "checks": {
+          "name": "checks",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "passed": {
+          "name": "passed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "grades": {
+          "name": "grades",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ree_self_test_item_test_id_ree_self_test_id_fk": {
+          "name": "ree_self_test_item_test_id_ree_self_test_id_fk",
+          "tableFrom": "ree_self_test_item",
+          "tableTo": "ree_self_test",
+          "columnsFrom": [
+            "test_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ree_self_test_item_test_id_position_pk": {
+          "name": "ree_self_test_item_test_id_position_pk",
+          "columns": [
+            "test_id",
+            "position"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ree_self_test_item_kind_check": {
+          "name": "ree_self_test_item_kind_check",
+          "value": "kind in ('answer', 'decline')"
+        },
+        "ree_self_test_item_state_check": {
+          "name": "ree_self_test_item_state_check",
+          "value": "state in ('queued', 'answering', 'answered', 'no_answer', 'declined', 'graded', 'failed')"
+        },
+        "ree_self_test_item_text_check": {
+          "name": "ree_self_test_item_text_check",
+          "value": "position between 1 and 10 and char_length(question) between 1 and 300 and (reason is null or char_length(reason) <= 300)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.ree_share_event": {
       "name": "ree_share_event",
       "schema": "",
@@ -13285,6 +13967,85 @@
         "site_view_source_check": {
           "name": "site_view_source_check",
           "value": "char_length(source) between 1 and 100"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.source_policy": {
+      "name": "source_policy",
+      "schema": "",
+      "columns": {
+        "domain": {
+          "name": "domain",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "rule": {
+          "name": "rule",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credit_names": {
+          "name": "credit_names",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "source_policy_updated_by_administrator_id_fk": {
+          "name": "source_policy_updated_by_administrator_id_fk",
+          "tableFrom": "source_policy",
+          "tableTo": "administrator",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "source_policy_rule_check": {
+          "name": "source_policy_rule_check",
+          "value": "rule in ('deny', 'attribution', 'allow')"
+        },
+        "source_policy_domain_check": {
+          "name": "source_policy_domain_check",
+          "value": "domain = lower(domain) and domain !~ '^www[.]' and domain ~ '^[a-z0-9-]+([.][a-z0-9-]+)*$'"
+        },
+        "source_policy_credit_check": {
+          "name": "source_policy_credit_check",
+          "value": "rule <> 'attribution' or (cardinality(credit_names) >= 1 and array_position(credit_names, null) is null)"
         }
       },
       "isRLSEnabled": false

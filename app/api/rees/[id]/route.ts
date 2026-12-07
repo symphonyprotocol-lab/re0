@@ -6,6 +6,7 @@ import { body, fail, json } from '@/lib/http/respond';
 import { apiUser } from '@/lib/http/session';
 import { db } from '@/lib/infra/db';
 import { refreshProfile } from '@/lib/services/profile';
+import { keepPublicMode, keepPublicRefusal } from '@/lib/http/keep-public';
 import { deleteRee, ownedRee, ReeInputError, updateRee } from '@/lib/services/rees';
 
 type Context = { params: Promise<{ id: string }> };
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest, context: Context) {
   return ree ? json({ ree }) : fail('not_found', 404);
 }
 
-/** Settings: identity, knowledge & personality, publishing & pricing, validated as one form. */
+/** Settings: identity, knowledge & personality, publishing & pricing, validated as one form. Going private inside a bounty winner's keep-public period needs `confirmKeepPublic` (lib/http/keep-public.ts). */
 export async function PATCH(request: NextRequest, context: Context) {
   const user = await apiUser(request);
   if (user instanceof Response) return user;
@@ -49,7 +50,7 @@ export async function PATCH(request: NextRequest, context: Context) {
       visitorAskSettings,
       shareStyle: isShareStyle(input.shareStyle) ? input.shareStyle : undefined,
       productSheet,
-    });
+    }, keepPublicMode(input));
     /* What the profile is made of may have changed: a public Ree's is rebuilt, free (2.4). */
     if (ree?.isPublished) after(() => refreshProfile(ree.id).catch(() => undefined));
     /* A paid Ree gone private, off posts or free closes the requests waiting on it, so their posts' fees settle now (2026-11-19). */
@@ -57,16 +58,24 @@ export async function PATCH(request: NextRequest, context: Context) {
     return ree ? json({ ree }) : fail('not_found', 404);
   } catch (error) {
     if (error instanceof ReeInputError) return fail(error.field, 422);
+    const refused = keepPublicRefusal(error);
+    if (refused) return refused;
     throw error;
   }
 }
 
-/** Soft delete. */
+/** Soft delete; `{ confirmKeepPublic }` as for PATCH. */
 export async function DELETE(request: NextRequest, context: Context) {
   const user = await apiUser(request);
   if (user instanceof Response) return user;
   const id = (await context.params).id;
-  if (!(await deleteRee(user.id, id))) return fail('not_found', 404);
+  try {
+    if (!(await deleteRee(user.id, id, keepPublicMode(await body(request))))) return fail('not_found', 404);
+  } catch (error) {
+    const refused = keepPublicRefusal(error);
+    if (refused) return refused;
+    throw error;
+  }
   after(() => closeUnavailableRequests(id).then(() => undefined, () => undefined));
   return json({ deleted: true });
 }

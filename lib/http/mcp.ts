@@ -153,7 +153,7 @@ const REE_FIELDS = {
   system_prompt: z.string().max(REE_LIMITS.systemPrompt * 2).optional().describe(`How it should answer (personality, tone, rules); at most ${REE_LIMITS.systemPrompt} characters.`),
   sample_questions: z.array(z.string().max(REE_LIMITS.sampleQuestion * 2)).max(10).optional().describe(`Up to ${REE_LIMITS.sampleQuestions} example questions shown to askers.`),
   query_fee: z.number().int().min(0).optional().describe('Credits you earn per answer to someone else, on top of the base fee they pay; 0 for a free Ree.'),
-  is_public: z.boolean().optional().describe('Public Rees can be published (publish_ree) for everyone to find and ask; private ones only you can ask.'),
+  is_public: z.boolean().optional().describe('Public Rees can be published for everyone to find and ask (on the web, through the pre-publish check); private ones only you can ask.'),
   color: z.string().max(20).optional(),
 };
 
@@ -419,7 +419,7 @@ function registerReeTools(server: Server) {
     'create_ree',
     {
       title: 'Create a Ree',
-      description: `Creates one of your Rees from the same fields as the web’s setup wizard (name and category are required). It starts empty: add knowledge with add_knowledge. A public Ree is shown to others only after publish_ree. Free; at most ${MCP_REE_CREATE_PER_DAY} a day through MCP. ${NEEDS_WRITE}`,
+      description: `Creates one of your Rees from the same fields as the web’s setup wizard (name and category are required). It starts empty: add knowledge with add_knowledge. A public Ree is shown to others only once it is published, which the owner does on the web through the pre-publish check. Free; at most ${MCP_REE_CREATE_PER_DAY} a day through MCP. ${NEEDS_WRITE}`,
       inputSchema: z.object({ ...REE_FIELDS, name: REE_FIELDS.name.unwrap(), category: z.enum(REE_CATEGORIES) }),
       annotations: WRITE,
     },
@@ -447,7 +447,7 @@ function registerReeTools(server: Server) {
     'publish_ree',
     {
       title: 'Publish or unpublish a Ree',
-      description: `Shows one of your public Rees to everyone (discovery, its page /r/<slug>, its share page), or hides it again with published: false (it stays public in its settings). A private Ree cannot be published: set is_public with update_ree first. Free. ${NEEDS_WRITE}`,
+      description: `Hides one of your published Rees again with published: false (it stays public in its settings). Publishing a Ree for everyone (discovery, its page /r/<slug>, its share page) runs a pre-publish check -- a self-test and the owner confirming the right to use its sources -- that is on the web for now: without published: false this returns the page where the user publishes it. Free. ${NEEDS_WRITE}`,
       inputSchema: z.object({ ree: OWN_REE, published: z.boolean().optional().describe('false unpublishes. Default true.') }),
       annotations: IDEMPOTENT,
     },

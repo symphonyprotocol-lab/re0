@@ -14,6 +14,8 @@ export const TOOLS = Object.freeze({
   docker: 'docker',
   /* The PATH docker is run with; null: the shell's. */
   dockerPath: null,
+  /* Runs docker for server.mjs's read-only checks; null: tools.docker as a program. */
+  runDocker: null,
   /* `npm run db:deploy`, run with node and tsx instead of through npm: what the server's migrate container runs. */
   migrator: ['--import', 'tsx', path.join(ROOT, 'scripts', 'database-cutover-cli.mts'), 'deploy'],
   query: queryDatabase,

@@ -5,7 +5,7 @@
  * at all. Grants are locked `FOR UPDATE` so two holds cannot spend the same
  * credit.
  */
-import { and, asc, eq, gt, inArray, isNotNull, lt, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { CreditEntryReason } from '@/db/schema';
 import { EARNED_MATURITY_DAYS, PAYING_GRANT_SOURCES, SPENDABLE_SOURCES, type GrantSource } from '@/lib/constants';
 import { offsetDebts } from '@/lib/domain/billing';
@@ -27,7 +27,7 @@ import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 export { InsufficientCredits } from '@/lib/domain/credits';
 
 /* `chat` holds (the conversations' questions): nothing places one since migration 0070; `releaseLegacyChatHolds` gives back any the release left open. */
-type HoldKind = 'knowledge' | 'video' | 'payout' | 'post' | 'deduction' | 'bounty_run';
+type HoldKind = 'knowledge' | 'video' | 'payout' | 'post' | 'deduction' | 'bounty_run' | 'self_test';
 
 /**
  * The reasons each hold kind writes when it is taken, settled and released.
@@ -36,7 +36,7 @@ type HoldKind = 'knowledge' | 'video' | 'payout' | 'post' | 'deduction' | 'bount
  * first wrote it), so the ledger shows the two as `query_base` and
  * `query_fee_paid` (2.3).
  */
-const REASONS: Record<'knowledge' | 'chat' | 'chat_fee' | 'chat_verify' | 'chat_synthesis' | 'payout' | 'deduction' | 'post' | 'post_summary' | 'post_answer' | 'ai_answer' | 'bounty_run' | VideoLedger, { hold: CreditEntryReason; settle: CreditEntryReason; release: CreditEntryReason }> = {
+const REASONS: Record<'knowledge' | 'chat' | 'chat_fee' | 'chat_verify' | 'chat_synthesis' | 'payout' | 'deduction' | 'post' | 'post_summary' | 'post_answer' | 'ai_answer' | 'bounty_run' | 'self_test' | VideoLedger, { hold: CreditEntryReason; settle: CreditEntryReason; release: CreditEntryReason }> = {
   /* The conversations' own holds: only ever released now, by `releaseLegacyChatHolds`. */
   chat: { hold: 'query_hold', settle: 'query_base', release: 'query_refund' },
   chat_verify: { hold: 'verify_hold', settle: 'verify_settle', release: 'verify_refund' },
@@ -57,6 +57,8 @@ const REASONS: Record<'knowledge' | 'chat' | 'chat_fee' | 'chat_verify' | 'chat_
   deduction: { hold: 'deduction_hold', settle: 'deduction_paid', release: 'deduction_release' },
   /* A bounty's blind test (docs/design/bounties.md §5.1): held when it starts, settled in full when it is graded, released only when re0 failed it. */
   bounty_run: { hold: 'bounty_run_hold', settle: 'bounty_run_fee', release: 'bounty_run_refund' },
+  /* The pre-publish self-test (docs/design/self-test.md §7): held when it starts, settled in full when it is graded, released only when re0 could not finish it. */
+  self_test: { hold: 'self_test_hold', settle: 'self_test_fee', release: 'self_test_refund' },
   /* Step 7: a `video` hold is a script or an export; both are given back as `video_refund`. */
   video_script: { hold: 'video_script', settle: 'video_script', release: 'video_refund' },
   video_export: { hold: 'video_export', settle: 'video_export', release: 'video_refund' },
@@ -170,7 +172,7 @@ export async function addGrant(
     .select({ id: schema.creditDebt.id, remaining: schema.creditDebt.remaining, purchaseId: schema.creditDebt.purchaseId })
     .from(schema.creditDebt)
     .where(and(eq(schema.creditDebt.userId, input.userId), gt(schema.creditDebt.remaining, 0), input.source === 'earned' ? isNotNull(schema.creditDebt.purchaseId) : undefined))
-    .orderBy(asc(schema.creditDebt.createdAt))
+    .orderBy(asc(schema.creditDebt.createdAt), asc(schema.creditDebt.id))
     .for('update');
   const offsets = offsetDebts(debts, input.amount);
   const offset = offsets.reduce((sum, entry) => sum + entry.amount, 0);
@@ -251,11 +253,7 @@ export async function restoreVoidedEarned(tx: Tx, purchaseId: string, now = new 
   }
   let budget = target - restored;
   if (budget <= 0 || owed.size === 0) return 0;
-  const grants = await tx
-    .select({ id: schema.creditGrant.id, userId: schema.creditGrant.userId, source: schema.creditGrant.source })
-    .from(schema.creditGrant)
-    .where(inArray(schema.creditGrant.id, [...owed.keys()]))
-    .for('update');
+  const grants = await lockGrants(tx, [...owed.keys()]);
   const byOwner = new Map<string, Allocation[]>();
   for (const [grantId, outstanding] of owed) {
     if (budget === 0) break;
@@ -324,21 +322,56 @@ export async function expirePlanGrants(
   return due.length;
 }
 
+const grantFields = () => ({
+  id: schema.creditGrant.id,
+  source: schema.creditGrant.source,
+  remaining: schema.creditGrant.remaining,
+  expiresAt: schema.creditGrant.expiresAt,
+  createdAt: schema.creditGrant.createdAt,
+  withdrawableAt: schema.creditGrant.withdrawableAt,
+});
+
+/**
+ * The order every lock on grants takes them in: oldest first, id breaking a
+ * tie, as one statement. A transaction that locks all the grants it touches
+ * on a user's earned credits in one such pass (`grantsOf`, `lockUserGrants`,
+ * `lockGrants`) never deadlocks with another that does the same.
+ */
+const grantLockOrder = () => [asc(schema.creditGrant.createdAt), asc(schema.creditGrant.id)] as const;
+
 export async function grantsOf(executor: Executor, userId: string, lock: boolean): Promise<SpendableGrant[]> {
   const query = executor
-    .select({
-      id: schema.creditGrant.id,
-      source: schema.creditGrant.source,
-      remaining: schema.creditGrant.remaining,
-      expiresAt: schema.creditGrant.expiresAt,
-      createdAt: schema.creditGrant.createdAt,
-      withdrawableAt: schema.creditGrant.withdrawableAt,
-    })
+    .select(grantFields())
     .from(schema.creditGrant)
     .where(and(eq(schema.creditGrant.userId, userId), sql`${schema.creditGrant.remaining} > 0`))
     /* A stable order: spendOrder settles ties by id, and callers that walk the rows see the same sequence every time. */
-    .orderBy(asc(schema.creditGrant.createdAt), asc(schema.creditGrant.id));
+    .orderBy(...grantLockOrder());
   return lock ? query.for('update') : query;
+}
+
+/**
+ * `grantsOf` locked, together with `extra` of the user's grants that may be
+ * empty now (those a hold about to be released or given back draws on), in
+ * one pass in the lock order. Returns the grants with credits left, as
+ * `grantsOf` does.
+ */
+export async function lockUserGrants(tx: Tx, userId: string, extra: readonly string[]): Promise<SpendableGrant[]> {
+  const ids = [...new Set(extra)];
+  if (ids.length === 0) return grantsOf(tx, userId, true);
+  const rows = await tx
+    .select(grantFields())
+    .from(schema.creditGrant)
+    .where(and(eq(schema.creditGrant.userId, userId), or(gt(schema.creditGrant.remaining, 0), inArray(schema.creditGrant.id, ids))))
+    .orderBy(...grantLockOrder())
+    .for('update');
+  return rows.filter((grant) => grant.remaining > 0);
+}
+
+/** These grants, of any owners, locked in one pass in the lock order. */
+export async function lockGrants(tx: Tx, grantIds: readonly string[]) {
+  const ids = [...new Set(grantIds)];
+  if (ids.length === 0) return [];
+  return tx.select().from(schema.creditGrant).where(inArray(schema.creditGrant.id, ids)).orderBy(...grantLockOrder()).for('update');
 }
 
 export async function balanceOf(executor: Executor, userId: string, now = new Date()): Promise<number> {
@@ -353,6 +386,8 @@ export async function balanceOf(executor: Executor, userId: string, now = new Da
  * makes a clawed-back reward spendable or withdrawable again.
  */
 export async function moveGrants(tx: Tx, allocations: readonly Allocation[], direction: -1 | 1, now = new Date()): Promise<void> {
+  /* Several grants: locked first in the lock order, not in the order they were spent in. */
+  if (new Set(allocations.map((entry) => entry.grantId)).size > 1) await lockGrants(tx, allocations.map((entry) => entry.grantId));
   for (const entry of allocations) {
     if (entry.amount === 0) continue;
     await tx

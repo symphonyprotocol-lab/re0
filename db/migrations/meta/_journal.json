@@ -740,8 +740,29 @@
     {
       "idx": 106,
       "version": "7",
-      "when": 1796662055496,
-      "tag": "0107_bounty_brief_updated",
+      "when": 1796653799312,
+      "tag": "0107_self_test",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1796669847858,
+      "tag": "0108_self_test_unreadable",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1796676803686,
+      "tag": "0109_bounty_overlap_threshold",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1796681637239,
+      "tag": "0110_bounty_brief_updated",
       "breakpoints": true
     }
   ]

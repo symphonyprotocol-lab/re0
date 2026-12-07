@@ -20,6 +20,7 @@ import { ConsoleTabs } from '@/components/admin/console-topbar';
 import { LinkPager, OpenLink, RecordsTable } from '@/components/admin/list-kit';
 import { SourceFilters } from '@/components/admin/ree-source-filters';
 import { ReasonAction } from '@/components/admin/list-client';
+import { WinnerTakedownAction, type WinnerTakedown } from '@/components/admin/bounty-takedown-action';
 import { ReePublicQaTable } from '@/components/admin/ree-public-qa';
 import '@/components/admin/cn-rees.css';
 
@@ -83,11 +84,13 @@ export function reeSourceHref(id: string, kid: string, from: string | null, para
 /* ------------------------------------------------------------- actions */
 
 /** 下架 (public, or public but not yet published) or 恢复 (taken down), behind its dialog: a text action in a row, a button on the record. */
-function ModerateAction({ t, ree, head = false }: { t: Messages; ree: { id: string; visibility: ReeVisibility }; head?: boolean }) {
+function ModerateAction({ t, ree, head = false, winner }: { t: Messages; ree: { id: string; visibility: ReeVisibility }; head?: boolean; winner?: WinnerTakedown | null }) {
   const r = t.consoleRees.ree;
+  if ((ree.visibility === 'public' || ree.visibility === 'unpublished') && head && winner) return <WinnerTakedownAction reeId={ree.id} winner={winner} label={r.takedown.label} />;
   if (ree.visibility === 'public' || ree.visibility === 'unpublished')
     return (
       <ReasonAction
+        errors={{ category_required: t.consoleBountyReview.takedown.fromDetail }}
         endpoint={`/api/admin/rees/${ree.id}/takedown`}
         label={head ? r.takedown.label : t.consoleRees.rees.takedown}
         look={head ? 'danger' : 'text'}
@@ -190,7 +193,7 @@ export function ReeRowActions({
  * public page, pin, unpin and takedown or restore; a note when it is taken
  * down or deleted; on the overview the four figures.
  */
-export function ReeHeader({ t, locale, detail, answers, full }: { t: Messages; locale: Locale; detail: AdminReeDetail; answers: { others: number; own: number }; full: boolean }) {
+export function ReeHeader({ t, locale, detail, answers, full, winner }: { t: Messages; locale: Locale; detail: AdminReeDetail; answers: { others: number; own: number }; full: boolean; winner?: WinnerTakedown | null }) {
   const r = t.consoleRees.ree;
   const { ree, visibility, sources } = detail;
   const n = (value: number) => formatNumber(value, locale);
@@ -201,6 +204,7 @@ export function ReeHeader({ t, locale, detail, answers, full }: { t: Messages; l
       {ree.name}
       {deleted ? <Badge>{r.deletedBadge}</Badge> : <Badge tone={VISIBILITY_TONES[visibility]}>{t.consoleRees.rees.visibility[visibility]}</Badge>}
       {full && ree.pinOrder !== null && <Badge tone="info">{fill(r.pinned, { n: ree.pinOrder })}</Badge>}
+      {detail.publishes.forced > 0 && <Badge tone="warn">{fill(r.forcedBadge, { n: n(detail.publishes.forced) })}</Badge>}
     </>
   );
   const actions =
@@ -213,12 +217,12 @@ export function ReeHeader({ t, locale, detail, answers, full }: { t: Messages; l
           </Link>
         )}
         <PinActions t={t} ree={{ id: ree.id, pinOrder: ree.pinOrder }} />
-        <ModerateAction t={t} ree={{ id: ree.id, visibility }} head />
+        <ModerateAction t={t} ree={{ id: ree.id, visibility }} head winner={winner} />
       </>
     ) : undefined;
   return (
     <>
-      <PageHead title={title} lede={full && !deleted && visibility !== 'moderated' && ree.slug ? `${detail.ownerName} · ${ree.slug}` : detail.ownerName} actions={actions} />
+      <PageHead title={title} lede={[full && !deleted && visibility !== 'moderated' && ree.slug ? `${detail.ownerName} · ${ree.slug}` : detail.ownerName, winner && !deleted && visibility !== 'moderated' ? fill(t.consoleBountyReview.takedown.winnerLede, { date: winner.until }) : null].filter(Boolean).join(' · ')} actions={actions} />
       {deleted && (
         <Note tone="warn" avatar={<CI name="trash" />}>
           {fill(r.deleted, { date: formatDay(ree.deletedAt!) })}
@@ -299,6 +303,19 @@ export function ReeOverviewTab({ t, locale, detail, from, qa }: { t: Messages; l
               [r.identity.categoryTags, ree.tags.length ? `${category} · ${ree.tags.join(separator)}` : category],
               [r.identity.dates, `${formatDay(ree.createdAt)} · ${formatDay(ree.updatedAt)}`],
               [r.identity.knowledge, fill(r.identity.sources, { n: n(sources.total) })],
+              ...(detail.publishes.latest
+                ? [
+                    [
+                      r.identity.lastPublish,
+                      fill(r.identity.publishLine, {
+                        time: formatDateTime(detail.publishes.latest.createdAt, locale),
+                        label: detail.publishes.latest.label,
+                        result: detail.publishes.latest.forced ? r.identity.forced : r.identity.passed,
+                        via: r.identity.via[detail.publishes.latest.via],
+                      }),
+                    ] as const,
+                  ]
+                : []),
             ]}
           />
         </Panel>

@@ -14,6 +14,7 @@ import { handbookPages, makePdf } from '../fixtures/pdf';
 import { startFakeFirecrawl } from '../fixtures/fake-firecrawl';
 import type { FakeWeb } from '../fixtures/fake-web';
 import { EARNED_MATURITY_DAYS, QUERY_BASE_FEE } from '@/lib/constants';
+import { publishForTest } from '../fixtures/publish';
 
 const blobs = vi.hoisted(() => new Map<string, Uint8Array>());
 vi.mock('@/lib/infra/blob', () => ({
@@ -434,7 +435,7 @@ describeWithDb('starter task rewards and invite-funded fees through the real que
     expect(held).toHaveLength(0);
     /* The owner's own Ree, published (unpublished first: `setUp` made it public to be asked): paid once. A comment on it pays nothing (its task is retired). */
     await db().update(schema.ree).set({ isPublic: true, isPublished: false }).where(eq(schema.ree.id, ree.id));
-    await rees.setReePublished(ownerId, ree.id, true);
+    await publishForTest(ownerId, ree.id);
     const { addReeComment } = await import('@/lib/services/ree-comments');
     await addReeComment(ree.id, { id: askerId, name: 'Asker', avatarBlob: null }, { id: randomUUID(), content: 'Helpful' });
     await addReeComment(ree.id, { id: askerId, name: 'Asker', avatarBlob: null }, { id: randomUUID(), content: 'Again' });

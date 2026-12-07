@@ -5,6 +5,7 @@
  * cooldown, the keep-public period and the deadline. The services hold the
  * locks and write the rows; every rule they apply is here.
  */
+import { regrade } from '@/lib/domain/answer-grade';
 
 /* ------------------------------------------------------------ statuses */
 
@@ -362,16 +363,13 @@ export function needsThirdGrading(grades: readonly Grade[], kind: QuestionKind, 
 }
 
 /**
- * The question's verdict from its gradings: the majority of two or three.
- * Null while it is still undecided (fewer than two, or two that disagree).
+ * The question's verdict from its gradings: the majority of two or three
+ * (answer-grade.ts's `regrade('majority')`, the shared grader's rule). Null
+ * while it is still undecided (fewer than two, or two that disagree).
  */
 export function questionVerdict(grades: readonly Grade[], kind: QuestionKind, rule: PassRule, rubricLines: number): boolean | null {
-  const passes = grades.slice(0, 3).map((grade) => gradePasses(grade, kind, rule, rubricLines));
-  const yes = passes.filter(Boolean).length;
-  const no = passes.length - yes;
-  if (yes >= 2) return true;
-  if (no >= 2) return false;
-  return null;
+  const verdict = regrade('majority', grades.slice(0, 3).map((grade) => gradePasses(grade, kind, rule, rubricLines)));
+  return verdict.again ? null : verdict.passed;
 }
 
 /** One question of a finished run, as the score and the pass read it. */

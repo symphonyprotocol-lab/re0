@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
+import { publishForTest } from '../fixtures/publish';
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
 
@@ -46,7 +47,7 @@ async function owned() {
   const { userId } = await createSession({ provider: 'github', subject, handle: subject, email: `${subject}@example.test`, displayName: subject, avatarUrl: null }, 'en', '/');
   await rees.saveDraft(userId, { ...newReeDraft(), name: uniqueName('DW200 Device Manual').slice(0, 40), description: 'DW200 is an access control device.', category: 'technology', isPublic: true, step: 4, reached: 4 });
   const { ree } = await rees.createReeFromDraft(userId);
-  await rees.setReePublished(userId, ree.id, true);
+  await publishForTest(userId, ree.id);
   token = crypto.randomUUID();
   await db().insert(schema.session).values({ id: await sessionTokenHash(token), userId, expiresAt: new Date(Date.now() + 60_000) });
   return ree;

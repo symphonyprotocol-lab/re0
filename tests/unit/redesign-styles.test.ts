@@ -59,6 +59,7 @@ const NEW = [
   'components/knowledge/add-knowledge-panel.css',
   'components/my-rees/my-rees.css',
   'components/ree-create/ree-create.css',
+  'components/ree-create/publish-dialog.css',
   'components/ui/kit/upload-rows.css',
   'components/ree-form/ree-form.css',
   'components/statistics/owner/owner-stats.css',
@@ -73,6 +74,7 @@ const NEW = [
   'components/ui/kit/chip-choice.css',
   'components/ui/kit/filter-bar.css',
   'components/ui/kit/editor.css',
+  'components/ui/kit/review-queue.css',
   'components/workspace/workspace-lists.css',
 ];
 

@@ -12,6 +12,7 @@ import { KeyValues, Panel } from '@/components/ui/kit/records';
 import { Badge } from '@/components/ui/kit/parts';
 import { ChartTotal, shortTime, TrendBars } from '@/components/admin/traffic';
 import '@/components/admin/cn-platform.css';
+import { reviewCounts } from '@/lib/services/bounty-review';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,7 +43,7 @@ export default async function OverviewPage() {
   const administrator = await requireAdministrator();
   const { t, locale } = await serverMessages();
   const o = t.consoleRees.overview;
-  const data = await adminOverview(administrator);
+  const [data, bounties] = await Promise.all([adminOverview(administrator), reviewCounts()]);
   const n = (value: number) => formatNumber(value, locale);
   const answers = data.trend.reduce((sum, day) => sum + day.answers, 0);
   const anonymous = data.trend.reduce((sum, day) => sum + day.anonymous, 0);
@@ -61,7 +62,7 @@ export default async function OverviewPage() {
       <Stats
         items={[
           { label: o.cards.users, value: n(data.users.total), note: fill(o.cards.usersNote, { n: n(data.users.disabled) }) },
-          { label: o.cards.rees, value: n(data.rees.total), note: fill(o.cards.reesNote, { public: n(data.rees.public), unpublished: n(data.rees.unpublished), private: n(data.rees.private), moderated: n(data.rees.moderated) }) },
+          { label: o.cards.rees, value: n(data.rees.total), note: fill(o.cards.reesNote, { public: n(data.rees.public), unpublished: n(data.rees.unpublished), private: n(data.rees.private), moderated: n(data.rees.moderated), forced: n(data.forcedPublishes30) }) },
           { label: o.cards.sources, value: n(data.sources.total), note: fill(o.cards.sourcesNote, { ready: n(data.sources.ready) }) },
           { label: o.cards.questions, value: n(data.questions30), note: fill(o.cards.questionsNote, { posts: n(data.questions.posts), followups: n(data.questions.followups), tests: n(data.questions.tests) }) },
         ]}
@@ -97,6 +98,14 @@ export default async function OverviewPage() {
                     </Link>,
                   ] as const,
               ),
+              [
+                <>
+                  <CI name="trophy" /> {t.consoleBountyReview.attention}
+                </>,
+                <Link key="bounties" href="/admin/bounties/review">
+                  {n(bounties.review)} · {n(bounties.appeals)} <CI name="arrow" />
+                </Link>,
+              ] as const,
               [
                 <>
                   <CI name="wallet" /> {o.income.earned}

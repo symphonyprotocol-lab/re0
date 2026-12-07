@@ -8,8 +8,9 @@
  *   node --import tsx tests/fixtures/dev-fakes.mts <folder>
  */
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { planMigrations, type AppliedRow } from '../../scripts/dev/database.mjs';
 import type { LocalMigration } from '../../scripts/migration-journal.mjs';
 
@@ -56,35 +57,37 @@ export const PORTS = {
   're0-dev-storage': { running: true, ports: { '9000/tcp': [{ HostIp: '127.0.0.1', HostPort: '9000' }] } },
 };
 
-const DOCKER = `
+const SHARED = fileURLToPath(new URL('./dev-docker.cjs', import.meta.url));
+const { readOnly, record } = createRequire(import.meta.url)(SHARED) as {
+  readOnly: (dir: string, args: string[]) => { code: number; stdout?: string } | null;
+  record: (dir: string, args: string[], env: Record<string, string>) => void;
+};
+
+/**
+ * The stand-in docker's read-only answers without starting it: what server.mjs
+ * asks before a start. Anything else is refused, as `npm run dev` never asks it.
+ */
+export function dockerHere(dir: string) {
+  return async (args: string[], { env }: { env: Record<string, string> }) => {
+    record(dir, args, env);
+    const known = readOnly(dir, args);
+    if (!known) throw new Error(`the stand-in docker answers only read-only calls here: ${args.join(' ')}`);
+    return { code: known.code, stdout: known.stdout ?? '', stderr: '' };
+  };
+}
+
+const DOCKER = (shared: string) => `
 const fs = require('node:fs'), path = require('node:path');
-const at = (name) => path.join(__dirname, '..', name);
+const { readOnly, record, TABLES } = require(${JSON.stringify(shared)});
+const dir = path.join(__dirname, '..');
+const at = (name) => path.join(dir, name);
 const config = JSON.parse(fs.readFileSync(at('config.json'), 'utf8'));
-let args = process.argv.slice(2);
-fs.appendFileSync(at('calls.log'), 'docker ' + JSON.stringify(args) + '\\n');
-fs.writeFileSync(at('docker-env.json'), JSON.stringify(process.env));
+const args = process.argv.slice(2);
+record(dir, args, process.env);
 const answer = (text, code = 0) => { fs.writeSync(1, text + '\\n'); process.exit(code); };
-const count = (name) => { const n = (fs.existsSync(at(name)) ? Number(fs.readFileSync(at(name), 'utf8')) : 0) + 1; fs.writeFileSync(at(name), String(n)); return n; };
-const TABLES = ['public one', 'public two', 'drizzle __drizzle_migrations'];
-if (args[0] === 'context') answer(config.dockerHost ?? 'unix:///made/up.sock');
-if (args[0] !== '--host' || args[1] !== 'unix:///made/up.sock') process.exit(90);
-args = args.slice(2);
-if (args[0] === 'inspect') {
-  const found = config.containers[args.at(-1)];
-  if (!found) process.exit(1);
-  answer(JSON.stringify(found));
-}
-if (args[0] !== 'exec' || !args.includes('re0-dev-pg')) process.exit(91);
+const known = readOnly(dir, args);
+if (known) { if (known.stdout !== undefined) fs.writeSync(1, known.stdout); process.exit(known.code); }
 const label = args.find((arg) => arg.startsWith('PGAPPNAME='));
-const text = args.at(-1);
-if (args.includes('psql')) {
-  if (text.includes('pg_postmaster_start_time')) answer(config.containerIdentity?.[count('identities')] ?? config.containerReal);
-  if (text.includes('pg_database_size')) answer(config.size ?? '1000');
-  if (text.includes('pg_terminate_backend')) { if (config.dump !== 'ignores-end') fs.writeFileSync(at('ended'), text); answer('t'); }
-  if (text.startsWith('select count(*) from pg_stat_activity')) answer(config.dump === 'ignores-end' ? '1' : '0');
-  if (text.includes('pg_class')) answer(TABLES.join('\\n'));
-  process.exit(92);
-}
 if (args.includes('pg_dump')) {
   if (!label) process.exit(93);
   fs.writeFileSync(at('dump-label'), label);
@@ -130,7 +133,7 @@ if (config.kit === 'hangs') {
 export function writeFakes(dir: string, config: FakeConfig) {
   mkdirSync(join(dir, 'bin'), { recursive: true });
   writeFileSync(join(dir, 'config.json'), JSON.stringify({ containers: PORTS, containerReal: IDENTITY, ...config }));
-  writeFileSync(join(dir, 'bin', 'docker.cjs'), DOCKER);
+  writeFileSync(join(dir, 'bin', 'docker.cjs'), DOCKER(SHARED));
   /* The only program in the only folder on its PATH. */
   writeFileSync(join(dir, 'bin', 'docker'), `#!/bin/sh\nexec "${process.execPath}" "${join(dir, 'bin', 'docker.cjs')}" "$@"\n`, { mode: 0o755 });
   writeFileSync(join(dir, 'kit.cjs'), KIT);

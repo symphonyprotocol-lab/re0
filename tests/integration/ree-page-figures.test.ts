@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
+import { publishForTest } from '../fixtures/publish';
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
 
@@ -67,7 +68,7 @@ describeWithDb('the Ree page figures', () => {
     const ownerId = await person();
     const reeId = await ree(ownerId, true);
     expect((await reePageFigures({ id: reeId, ownerId })).state).toBe('unpublished');
-    await rees.setReePublished(ownerId, reeId, true);
+    await publishForTest(ownerId, reeId);
     expect((await reePageFigures({ id: reeId, ownerId })).state).toBe('published');
   });
 });

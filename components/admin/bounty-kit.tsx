@@ -36,21 +36,26 @@ export function deadlineLabel(day: string, locale: 'zh' | 'en', now = Date.now()
 }
 
 /**
- * The tabs over the console's 悬赏 pages (the mockup's adm-tabs). Only the
- * list is built; 盲测审核, 申诉 and 奖励发放 come in later phases and show
- * greyed until then.
+ * The tabs over the console's 悬赏 pages (the mockup's adm-tabs): the list,
+ * 盲测审核, 申诉 and 奖励发放, the last three with how many wait there when
+ * the page passes `counts`.
  */
-export function BountyTabs({ t }: { t: Messages }) {
+export function BountyTabs({ t, active = 'list', counts }: { t: Messages; active?: 'list' | 'review' | 'appeals' | 'payouts'; counts?: { review: number; appeals: number; payouts: number } }) {
   const b = t.consoleBounties;
   return (
     <ConsoleTabs
       label={b.tabsLabel}
       tabs={[
-        { href: '/admin/bounties', label: b.tabs.list, active: true },
-        { href: '/admin/bounties/review', label: b.tabs.review, active: false, disabled: true, title: b.tabSoon },
-        { href: '/admin/bounties/appeals', label: b.tabs.appeals, active: false, disabled: true, title: b.tabSoon },
-        { href: '/admin/bounties/payouts', label: b.tabs.payouts, active: false, disabled: true, title: b.tabSoon },
+        { href: '/admin/bounties', label: b.tabs.list, active: active === 'list' },
+        { href: '/admin/bounties/review', label: b.tabs.review, active: active === 'review', count: counts?.review },
+        { href: '/admin/bounties/appeals', label: b.tabs.appeals, active: active === 'appeals', count: counts?.appeals },
+        { href: '/admin/bounties/payouts', label: b.tabs.payouts, active: active === 'payouts', count: counts?.payouts },
       ]}
     />
   );
+}
+
+/** A bounty's title in this language, else the other one. */
+export function bountyTitle(title: { zh: string; en: string }, locale: 'zh' | 'en'): string {
+  return title[locale] || title[locale === 'zh' ? 'en' : 'zh'];
 }

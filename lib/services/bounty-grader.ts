@@ -1,21 +1,19 @@
 /**
- * The blind test's grader (docs/design/bounties.md §3.4): one grading of one
- * answer by the bounty's grading model. This is the `reference` mode of the
- * shared grader (docs/design/self-test.md §5.2); when that module lands,
- * `gradeReference` moves into it and this file keeps only the model choice.
+ * The model a bounty answers and grades with (docs/design/bounties.md
+ * §3.4). The grading itself is the shared grader's `reference` mode
+ * (`gradeReference`, lib/services/answer-grader.ts); whether a question
+ * passes stays with the bounty (`questionVerdict` in lib/domain/bounty.ts),
+ * which applies the bounty's own pass marks and the two-or-three gradings
+ * rule.
  */
-import { generateText } from 'ai';
 import { eq } from 'drizzle-orm';
-import { gradeInstructions, gradeMaterial, readGrade, UnreadableGrade, type ReadGrade, type ReferenceGradeInput } from '@/lib/domain/bounty-grading';
 import type { CallPurpose } from '@/lib/domain/model-calls';
 import { db, schema } from '@/lib/infra/db';
-import { consoleEndpoint, languageModel, modelFor, type ModelEndpoint } from '@/lib/infra/ai/models';
-import type { LanguageModel } from 'ai';
+import { consoleEndpoint, languageModel, modelFor } from '@/lib/infra/ai/models';
+import type { GraderModel } from '@/lib/services/answer-grader';
 
-export interface BountyModel {
-  model: LanguageModel;
-  endpoint: ModelEndpoint;
-}
+/** A bounty's model: the shared grader's `GraderModel`. */
+export type BountyModel = GraderModel;
 
 /**
  * The model a bounty answers or grades with: the console entry fixed when it
@@ -33,30 +31,4 @@ export async function bountyModel(configId: string | null, purpose: CallPurpose,
     }
   }
   return modelFor('generation', 'free', context);
-}
-
-/** Reads asked of the grader before it counts as unavailable: a reply that is not a grading is asked again. */
-const READS = 2;
-
-/** One grading. Throws when the model fails or never writes a grading; the run then waits for the grader (§3.4). */
-export async function gradeReference(input: ReferenceGradeInput, grader: BountyModel, swap: boolean): Promise<ReadGrade & { model: string }> {
-  let last: unknown = null;
-  for (let read = 0; read < READS; read += 1) {
-    const { text, response } = await generateText({
-      model: grader.model,
-      instructions: gradeInstructions(input.kind, input.lang),
-      prompt: gradeMaterial(input, swap),
-      maxOutputTokens: 800,
-      temperature: 0,
-      maxRetries: 1,
-      abortSignal: AbortSignal.timeout(Math.max(grader.endpoint.timeoutMs, 30_000) * 2),
-    });
-    try {
-      return { ...readGrade(text), model: response.modelId || grader.endpoint.model };
-    } catch (error) {
-      if (!(error instanceof UnreadableGrade)) throw error;
-      last = error;
-    }
-  }
-  throw last;
 }

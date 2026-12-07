@@ -4,8 +4,7 @@
  * document, its styles (heading names) and numbering (bullets). `deflatedZip`
  * builds a zip bomb.
  */
-import { Readable } from 'node:stream';
-import { crc32, createDeflateRaw } from 'node:zlib';
+import { constants, crc32, deflateRawSync } from 'node:zlib';
 
 interface ZipEntry {
   name: string;
@@ -73,16 +72,20 @@ export function makeZip(files: Record<string, string>): Uint8Array {
 
 /**
  * A zip bomb: one entry of `bytes` zeros, deflated to a sliver, whose headers
- * claim it inflates to 1 KB. Built as a stream, so the zeros never sit in memory.
+ * claim it inflates to 1 KB. A megabyte of zeros is deflated once, ending in a
+ * full flush: byte-aligned, and with nothing it refers back to before it, so
+ * the same bytes repeated inflate to that many megabytes. The zeros are never
+ * deflated, or held, in full.
  */
-export async function deflatedZip(name: string, bytes: number): Promise<Uint8Array> {
-  const zeros = Buffer.alloc(1024 * 1024);
-  const chunks: Buffer[] = [];
-  const source = Readable.from((function* () {
-    for (let left = bytes; left > 0; left -= zeros.length) yield left >= zeros.length ? zeros : zeros.subarray(0, left);
-  })());
-  for await (const chunk of source.pipe(createDeflateRaw({ level: 9 }))) chunks.push(chunk as Buffer);
-  return zip([{ name, data: new Uint8Array(Buffer.concat(chunks)), deflated: true, size: 1024, crc: 0 }]);
+export function deflatedZip(name: string, bytes: number): Uint8Array {
+  const MB = 1024 * 1024;
+  const block = (length: number) => deflateRawSync(Buffer.alloc(length), { level: 9, finishFlush: constants.Z_FULL_FLUSH });
+  const whole = block(MB);
+  const parts: Buffer[] = Array.from({ length: Math.floor(bytes / MB) }, () => whole);
+  if (bytes % MB > 0) parts.push(block(bytes % MB));
+  /* The last block: empty, and marked final. */
+  parts.push(deflateRawSync(Buffer.alloc(0)));
+  return zip([{ name, data: new Uint8Array(Buffer.concat(parts)), deflated: true, size: 1024, crc: 0 }]);
 }
 
 const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';

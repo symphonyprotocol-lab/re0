@@ -19,8 +19,8 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
  * `/bounties` (悬赏, docs/design/bounties.md §7.1): live, full and ended
  * bounties, one subject's when `?subject=` names one, in `?sort=` order.
  */
-export default async function BountiesPage({ searchParams }: { searchParams?: Search } = {}) {
-  const search = (await searchParams) ?? {};
+export default async function BountiesPage({ searchParams }: { searchParams: Search }) {
+  const search = await searchParams;
   const asked = one(search.subject);
   const subject = (BOUNTY_SUBJECTS as readonly string[]).includes(asked ?? '') ? (asked as BountySubject) : null;
   const sort = parseBountySort(one(search.sort));

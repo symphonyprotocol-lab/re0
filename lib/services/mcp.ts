@@ -47,6 +47,8 @@ export type McpErrorCode =
   | 'limit_reached'
   | 'price_changed'
   | 'conflict'
+  /* A bounty winner inside its keep-public period: going private, unpublishing or deleting it is the owner's call on the web (docs/design/bounties.md O11). */
+  | 'bounty_keep_public'
   | 'internal_error';
 
 export class McpToolError extends Error {

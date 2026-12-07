@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
+import { publishForTest } from '../fixtures/publish';
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
 
@@ -36,7 +37,7 @@ async function reeOf(ownerId: string, isPublic = true) {
   await rees.saveDraft(ownerId, { ...newReeDraft(), name: uniqueName('Share').slice(0, 40), description: 'A companion for sharing.', category: 'business', isPublic, step: 4, reached: 4 });
   const { ree } = await rees.createReeFromDraft(ownerId);
   // A share page needs a published Ree; publication is its own step.
-  if (isPublic) await rees.setReePublished(ownerId, ree.id, true);
+  if (isPublic) await publishForTest(ownerId, ree.id);
   const [row] = await db().select().from(schema.ree).where(eq(schema.ree.id, ree.id));
   return row!;
 }

@@ -5,7 +5,8 @@
  * queued runs nobody can finish any more, places a pass holds too long, and
  * runs stuck past the six hours a grader may take.
  *
- * Locks are always taken bounty first, then the run or the entry. Money
+ * Locks are always taken bounty first, then the Ree (starting a run), then
+ * the run, then the entry. Money
  * moves in the same transaction as the run's status: a run's fee is held
  * when it starts, charged when it is graded, refunded when re0 could not
  * finish it. A run's place moves from `held` once, so a sweep that runs
@@ -14,7 +15,7 @@
  * The questions never leave this module except to the models: logs carry the
  * run id, the question's position and an error name, nothing else (§3.6).
  */
-import { and, asc, count, eq, inArray, isNotNull, isNull, lt, max, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNotNull, isNull, lt, max, or, sql } from 'drizzle-orm';
 import {
   BOUNTY_LIMITS,
   COUNTED_RUN_STATUSES,
@@ -37,12 +38,15 @@ import {
   type StoredGrade,
 } from '@/lib/domain/bounty';
 import { citedIndexes, type Passage } from '@/lib/domain/answer';
-import type { ReferenceGradeInput } from '@/lib/domain/bounty-grading';
-import { db, schema, type Tx } from '@/lib/infra/db';
+import type { ReferenceGradeInput } from '@/lib/domain/answer-grade';
+import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 import { audit } from '@/lib/services/admin';
+import { settleBan } from '@/lib/services/bounty-bans';
 import { chargeRunFee, holdRunFee, refundRunFee } from '@/lib/services/bounty-ledger';
-import { bountyModel, gradeReference, type BountyModel } from '@/lib/services/bounty-grader';
+import { gradeReference } from '@/lib/services/answer-grader';
+import { bountyModel, type BountyModel } from '@/lib/services/bounty-grader';
 import { questionsForRun, wordingOf, type RunQuestion } from '@/lib/services/bounty-questions';
+import { settleGoneRee } from '@/lib/services/bounty-keep-public';
 import { takeSnapshot, unchangedSources } from '@/lib/services/bounty-snapshot';
 import { publicRee } from '@/lib/services/explore';
 import { streamGroundedAnswer } from '@/lib/services/grounded-answer';
@@ -62,13 +66,32 @@ function titleOf(row: Pick<BountyRow, 'title' | 'lang'>): string {
   return row.title[row.lang] || row.title[row.lang === 'zh' ? 'en' : 'zh'];
 }
 
-/** One place back: the run's place held, now released. Callers have locked the bounty. */
-async function givePlaceBack(tx: Tx, row: Pick<BountyRow, 'id' | 'status' | 'maxWinners' | 'slotsTaken'>, now: Date): Promise<void> {
+/** One place back: the run's place held, now released. Callers have locked the bounty; it is read again, so several in one transaction count right. */
+async function givePlaceBack(tx: Tx, bountyId: string, now: Date): Promise<void> {
+  const [row] = await tx.select({ status: bounty.status, maxWinners: bounty.maxWinners, slotsTaken: bounty.slotsTaken }).from(bounty).where(eq(bounty.id, bountyId));
+  if (!row) return;
   const slotsTaken = Math.max(0, row.slotsTaken - 1);
   await tx
     .update(bounty)
     .set({ slotsTaken, status: statusForPlaces(row.status, { maxWinners: row.maxWinners, slotsTaken }), updatedAt: now })
-    .where(eq(bounty.id, row.id));
+    .where(eq(bounty.id, bountyId));
+}
+
+/** Why a run's Ree can no longer answer: deleted by its owner, or taken down by re0 (§11.3). Null while it can. */
+type ReeGone = 'ree_gone' | 'ree_taken_down';
+async function reeGone(executor: Executor, reeId: string): Promise<ReeGone | null> {
+  const [row] = await executor.select({ deletedAt: ree.deletedAt, moderatedAt: ree.moderatedAt }).from(ree).where(eq(ree.id, reeId));
+  if (!row || row.deletedAt) return 'ree_gone';
+  return row.moderatedAt ? 'ree_taken_down' : null;
+}
+
+/** The entry a run belonged to, out of the bounty: withdrawn (its Ree deleted) or disqualified (taken down). Only while still `entered`. */
+async function leaveEntry(tx: Tx, entryId: string | null, to: 'withdrawn' | 'disqualified', now: Date): Promise<void> {
+  if (!entryId) return;
+  await tx
+    .update(bountyEntry)
+    .set(to === 'withdrawn' ? { status: 'withdrawn', withdrawnAt: now } : { status: 'disqualified' })
+    .where(and(eq(bountyEntry.id, entryId), eq(bountyEntry.status, 'entered')));
 }
 
 const lockBounty = async (tx: Tx, id: string) => (await tx.select().from(bounty).where(eq(bounty.id, id)).for('update'))[0] ?? null;
@@ -91,14 +114,14 @@ export async function startBountyRun(
   input: { feeShown: number; via?: RunSource; apiKeyId?: string | null },
   now = new Date(),
 ): Promise<StartRunResult> {
-  const [found] = await db().select({ bountyId: bountyEntry.bountyId }).from(bountyEntry).where(eq(bountyEntry.id, entryId)).limit(1);
+  const [found] = await db().select({ bountyId: bountyEntry.bountyId, reeId: bountyEntry.reeId }).from(bountyEntry).where(eq(bountyEntry.id, entryId)).limit(1);
   if (!found) return { ok: false, reason: 'not_found' };
   return db().transaction(async (tx) => {
+    /* Bounty, Ree, entry: the order entering and awarding take too, so deleting or taking down the Ree waits for this. */
     const row = await lockBounty(tx, found.bountyId);
+    const [target] = await tx.select({ id: ree.id, deletedAt: ree.deletedAt, moderatedAt: ree.moderatedAt, systemPrompt: ree.systemPrompt }).from(ree).where(eq(ree.id, found.reeId)).for('update');
     const [entry] = await tx.select().from(bountyEntry).where(eq(bountyEntry.id, entryId)).for('update');
-    if (!row || !entry || entry.userId !== userId) return { ok: false, reason: 'not_found' } as const;
-    const [target] = await tx.select({ id: ree.id, deletedAt: ree.deletedAt, moderatedAt: ree.moderatedAt, systemPrompt: ree.systemPrompt }).from(ree).where(eq(ree.id, entry.reeId));
-    if (!target) return { ok: false, reason: 'not_found' } as const;
+    if (!row || !entry || entry.userId !== userId || !target || entry.reeId !== target.id) return { ok: false, reason: 'not_found' } as const;
     const [ready] = await tx.select({ n: count() }).from(knowledge).where(and(eq(knowledge.reeId, target.id), ...answerable()));
     const [banned] = await tx.select({ userId: bountyBan.userId }).from(bountyBan).where(eq(bountyBan.userId, userId)).limit(1);
     const mine = and(eq(bountyRun.bountyId, row.id), eq(bountyRun.userId, userId));
@@ -172,12 +195,14 @@ async function writeRun(
   return run!.id;
 }
 
-export type TrialRefusal = 'not_found' | 'closed' | 'ree_not_found' | 'ree_not_ready' | 'no_questions' | 'questions_incomplete' | 'trial_running';
+export type TrialRefusal = 'not_found' | 'closed' | 'ree_not_found' | 'ree_private' | 'ree_not_ready' | 'no_questions' | 'questions_incomplete' | 'trial_running';
 
 /**
- * An administrator's trial run (§2.3, §9): any Ree, against a draft or a
- * published bounty, paid by re0 -- no entry, no place, no fee. Only one at a
- * time per bounty. Its answers are for the console alone.
+ * An administrator's trial run (§2.3, §9): a public, published Ree, against
+ * a draft or a published bounty, paid by re0 -- no entry, no place, no fee.
+ * Only one at a time per bounty. Its answers, with the passages they cite,
+ * are for the console alone; a private Ree is refused so a trial never shows
+ * knowledge its owner kept to themselves.
  */
 export async function startTrialRun(administratorId: string, bountyId: string, reeRef: string, now = new Date()): Promise<{ ok: true; runId: string } | { ok: false; reason: TrialRefusal }> {
   const ref = reeRef.trim();
@@ -193,6 +218,7 @@ export async function startTrialRun(administratorId: string, bountyId: string, r
       .where(and(byId ? eq(ree.id, ref) : eq(ree.slug, ref.replace(/^@/, '')), isNull(ree.deletedAt)))
       .limit(1);
     if (!target) return { ok: false, reason: 'ree_not_found' } as const;
+    if (!(await isPublicRee(tx, target.id))) return { ok: false, reason: 'ree_private' } as const;
     const [ready] = await tx.select({ n: count() }).from(knowledge).where(and(eq(knowledge.reeId, target.id), ...answerable()));
     if (!ready?.n) return { ok: false, reason: 'ree_not_ready' } as const;
     const questions = await questionsForRun(tx, row.id);
@@ -214,31 +240,80 @@ export async function startTrialRun(administratorId: string, bountyId: string, r
 
 /* --------------------------------------------------------------- endings */
 
+const isOpen = (run: Pick<RunRow, 'status'>) => (OPEN_RUN_STATUSES as readonly string[]).includes(run.status);
+
 /**
  * A run re0 could not finish (`error`), or one that never started and no
- * longer can (`cancelled`): the fee back, the place back, not counted.
- * Does nothing to a run already over.
+ * longer can (`cancelled`): the fee back, the place back, not counted; with
+ * `entryTo`, the entry leaves the bounty too. Does nothing to a run already
+ * over. Callers have locked the bounty, then the run.
  */
-export async function abandonRun(runId: string, status: 'error' | 'cancelled', code: string, now = new Date()): Promise<boolean> {
+async function closeRun(tx: Tx, row: BountyRow, run: RunRow, status: 'error' | 'cancelled', code: string, now: Date, entryTo?: 'withdrawn' | 'disqualified'): Promise<boolean> {
+  if (!isOpen(run) || (status === 'cancelled' && run.status !== 'queued')) return false;
+  if (run.holdId) await refundRunFee(tx, { holdId: run.holdId, runId: run.id, reeId: run.reeId, bountyTitle: titleOf(row) }, now);
+  const held = run.slotState === 'held';
+  await tx
+    .update(bountyRun)
+    .set({ status, errorCode: code, slotState: held ? 'released' : run.slotState, claimedAt: null, finishedAt: now })
+    .where(eq(bountyRun.id, run.id));
+  if (held) await givePlaceBack(tx, row.id, now);
+  if (entryTo) await leaveEntry(tx, run.entryId, entryTo, now);
+  if (run.userId && status === 'error') {
+    await notify(tx, { userId: run.userId, kind: 'bounty_run_error', refId: run.id, params: { bounty: row.id, titleZh: row.title.zh, titleEn: row.title.en, fee: run.feeCredits } });
+  }
+  return true;
+}
+
+export async function abandonRun(runId: string, status: 'error' | 'cancelled', code: string, now = new Date(), entryTo?: 'withdrawn' | 'disqualified'): Promise<boolean> {
   const [head] = await db().select({ bountyId: bountyRun.bountyId }).from(bountyRun).where(eq(bountyRun.id, runId)).limit(1);
   if (!head) return false;
   return db().transaction(async (tx) => {
     const row = await lockBounty(tx, head.bountyId);
     const run = await lockRun(tx, runId);
-    if (!row || !run || !(OPEN_RUN_STATUSES as readonly string[]).includes(run.status)) return false;
-    if (status === 'cancelled' && run.status !== 'queued') return false;
-    const hold = run.holdId ? { holdId: run.holdId, runId: run.id, reeId: run.reeId, bountyTitle: titleOf(row) } : null;
-    if (hold) await refundRunFee(tx, hold, now);
-    const held = run.slotState === 'held';
-    await tx
-      .update(bountyRun)
-      .set({ status, errorCode: code, slotState: held ? 'released' : run.slotState, claimedAt: null, finishedAt: now })
-      .where(eq(bountyRun.id, run.id));
-    if (held) await givePlaceBack(tx, row, now);
-    if (run.userId && status === 'error') {
-      await notify(tx, { userId: run.userId, kind: 'bounty_run_error', refId: run.id, params: { bounty: row.id, titleZh: row.title.zh, titleEn: row.title.en, fee: run.feeCredits } });
-    }
-    return true;
+    if (!row || !run) return false;
+    return closeRun(tx, row, run, status, code, now, entryTo);
+  });
+}
+
+/** Cancelling a bounty (§2.1): its queued runs are cancelled and refunded in the same transaction. The bounty is locked. */
+export async function cancelQueuedRuns(tx: Tx, bountyId: string, now: Date): Promise<number> {
+  const [row] = await tx.select().from(bounty).where(eq(bounty.id, bountyId));
+  if (!row) return 0;
+  const queued = await tx.select().from(bountyRun).where(and(eq(bountyRun.bountyId, bountyId), eq(bountyRun.status, 'queued'))).orderBy(asc(bountyRun.createdAt)).for('update');
+  let done = 0;
+  for (const run of queued) if (await closeRun(tx, row, run, 'cancelled', 'cancelled', now)) done += 1;
+  return done;
+}
+
+/**
+ * A started run whose Ree went away (§11.3). Deleted by its owner: the run
+ * fails (`ree_gone`), the fee is kept, the place goes back and the entry is
+ * withdrawn. Taken down by re0: an error, refunded, the place back, the
+ * entry disqualified. Callers have locked the bounty, then the run.
+ */
+async function endForRee(tx: Tx, row: BountyRow, run: RunRow, gone: ReeGone, now: Date): Promise<boolean> {
+  if (!isOpen(run)) return false;
+  if (gone === 'ree_taken_down') return closeRun(tx, row, run, 'error', gone, now, 'disqualified');
+  if (run.holdId) await chargeRunFee(tx, { holdId: run.holdId, runId: run.id, reeId: run.reeId, bountyTitle: titleOf(row) }, now);
+  const held = run.slotState === 'held';
+  await tx
+    .update(bountyRun)
+    .set({ status: 'failed', errorCode: gone, slotState: held ? 'released' : run.slotState, claimedAt: null, finishedAt: now })
+    .where(eq(bountyRun.id, run.id));
+  if (held) await givePlaceBack(tx, row.id, now);
+  await leaveEntry(tx, run.entryId, 'withdrawn', now);
+  return true;
+}
+
+async function endRunForRee(runId: string, now: Date): Promise<boolean> {
+  const [head] = await db().select({ bountyId: bountyRun.bountyId }).from(bountyRun).where(eq(bountyRun.id, runId)).limit(1);
+  if (!head) return false;
+  return db().transaction(async (tx) => {
+    const row = await lockBounty(tx, head.bountyId);
+    const run = await lockRun(tx, runId);
+    if (!row || !run) return false;
+    const gone = await reeGone(tx, run.reeId);
+    return gone ? endForRee(tx, row, run, gone, now) : false;
   });
 }
 
@@ -260,6 +335,9 @@ async function finishRun(runId: string, now: Date): Promise<boolean> {
     const row = await lockBounty(tx, head.bountyId);
     const run = await lockRun(tx, runId);
     if (!row || !run || run.status !== 'grading') return false;
+    /* Read again under the lock: a Ree deleted or taken down while it was graded neither passes nor keeps a place. */
+    const gone = await reeGone(tx, run.reeId);
+    if (gone) return endForRee(tx, row, run, gone, now);
     const answers = await tx
       .select({ passed: bountyRunAnswer.passed, grades: bountyRunAnswer.grades, kind: schema.bountyQuestion.kind })
       .from(bountyRunAnswer)
@@ -299,7 +377,7 @@ async function finishRun(runId: string, now: Date): Promise<boolean> {
       .update(bountyRun)
       .set({ ...counts, status: passed ? 'passed' : 'failed', slotState: 'released', cooldownNotice: failedRun && row.runCooldownMinutes > 0 ? 'pending' : null })
       .where(eq(bountyRun.id, run.id));
-    await givePlaceBack(tx, row, now);
+    await givePlaceBack(tx, row.id, now);
     if (failedRun) {
       const [used] = await tx
         .select({ n: count() })
@@ -325,31 +403,85 @@ export async function endPastDeadlines(now = new Date()): Promise<number> {
   return ended.length;
 }
 
-/** Queued runs that can no longer run: their bounty was cancelled, or their Ree deleted or taken down (§2.3). Refunded. */
+/**
+ * Queued runs that can no longer run: their bounty was cancelled, or their
+ * Ree deleted or taken down (§2.3). Refunded; an entry whose Ree went away
+ * leaves the bounty as a started run's would (withdrawn, or disqualified).
+ */
 export async function cancelStrandedRuns(now = new Date(), limit = 50): Promise<number> {
   const rows = await db()
-    .select({ id: bountyRun.id })
+    .select({ id: bountyRun.id, deletedAt: ree.deletedAt, moderatedAt: ree.moderatedAt })
     .from(bountyRun)
     .innerJoin(bounty, eq(bounty.id, bountyRun.bountyId))
     .innerJoin(ree, eq(ree.id, bountyRun.reeId))
     .where(and(eq(bountyRun.status, 'queued'), sql`(${bounty.status} = 'cancelled' or ${ree.deletedAt} is not null or ${ree.moderatedAt} is not null)`))
     .limit(limit);
   let done = 0;
-  for (const row of rows) if (await abandonRun(row.id, 'cancelled', 'cancelled', now)) done += 1;
+  for (const row of rows) {
+    const entryTo = row.deletedAt ? 'withdrawn' : row.moderatedAt ? 'disqualified' : undefined;
+    if (await abandonRun(row.id, 'cancelled', 'cancelled', now, entryTo)) done += 1;
+  }
   return done;
 }
 
-/** Runs past the six hours answering and grading may take (§2.3, §3.4): an error, refunded. */
-export async function failStaleRuns(now = new Date(), limit = 50): Promise<number> {
-  const before = new Date(now.getTime() - BOUNTY_LIMITS.gradingWaitHours * 3_600_000);
+/** Started runs whose Ree was deleted or taken down (§11.3); the runner also checks before each step. */
+export async function endRunsForGoneRees(now = new Date(), limit = 50): Promise<number> {
   const rows = await db()
     .select({ id: bountyRun.id })
     .from(bountyRun)
-    .where(and(inArray(bountyRun.status, ['running', 'grading']), lt(bountyRun.startedAt, before)))
+    .innerJoin(ree, eq(ree.id, bountyRun.reeId))
+    .where(and(inArray(bountyRun.status, ['running', 'grading']), sql`(${ree.deletedAt} is not null or ${ree.moderatedAt} is not null)`))
     .limit(limit);
   let done = 0;
-  for (const row of rows) if (await abandonRun(row.id, 'error', 'timeout', now)) done += 1;
+  for (const row of rows) if (await endRunForRee(row.id, now)) done += 1;
   return done;
+}
+
+/**
+ * Runs past the six hours answering and grading may take (§2.3, §3.4), and
+ * runs still queued six hours after they were started (a cron that stopped
+ * must not hold fees and places for ever): an error, refunded.
+ */
+export async function failStaleRuns(now = new Date(), limit = 50): Promise<number> {
+  const before = new Date(now.getTime() - BOUNTY_LIMITS.gradingWaitHours * 3_600_000);
+  const rows = await db()
+    .select({ id: bountyRun.id, status: bountyRun.status })
+    .from(bountyRun)
+    .where(or(and(inArray(bountyRun.status, ['running', 'grading']), lt(bountyRun.startedAt, before)), and(eq(bountyRun.status, 'queued'), lt(bountyRun.createdAt, before))))
+    .limit(limit);
+  let done = 0;
+  for (const row of rows) if (await abandonRun(row.id, 'error', row.status === 'queued' ? 'queue_timeout' : 'timeout', now)) done += 1;
+  return done;
+}
+
+/**
+ * A backstop for what a ban or a Ree going away settles once it commits
+ * (`settleBan`, `settleGoneRee`, each in transactions of its own): open
+ * entries still standing for a barred account, or for a Ree deleted or
+ * taken down, are settled here, should the process have stopped in between.
+ * Both are idempotent; a ban lifted meanwhile settles nothing.
+ */
+export async function settleLeftovers(now = new Date(), limit = 50): Promise<number> {
+  const open = inArray(bountyEntry.status, ['entered', 'pending_review', 'approved']);
+  const barred = await db()
+    .selectDistinct({ userId: bountyEntry.userId })
+    .from(bountyEntry)
+    .innerJoin(schema.bountyBan, eq(schema.bountyBan.userId, bountyEntry.userId))
+    .where(open)
+    .limit(limit);
+  const gone = await db()
+    .selectDistinct({ reeId: bountyEntry.reeId, deletedAt: ree.deletedAt })
+    .from(bountyEntry)
+    .innerJoin(ree, eq(ree.id, bountyEntry.reeId))
+    .where(and(open, or(isNotNull(ree.deletedAt), isNotNull(ree.moderatedAt))))
+    .limit(limit);
+  let settled = 0;
+  for (const { userId } of barred) {
+    const done = await settleBan(userId, now);
+    settled += done.disqualified + done.rejected;
+  }
+  for (const item of gone) settled += await settleGoneRee(item.reeId, item.deletedAt ? 'deleted' : 'taken_down', now);
+  return settled;
 }
 
 /**
@@ -388,7 +520,7 @@ export async function sweepHeldPlaces(now = new Date(), limit = 50): Promise<{ o
         .update(bountyEntry)
         .set({ status: 'rejected', rejections: entry.rejections + 1, slotHeldUntil: null, reviewDueAt: null, reviewedAt: now })
         .where(eq(bountyEntry.id, entry.id));
-      await givePlaceBack(tx, row, now);
+      await givePlaceBack(tx, row.id, now);
       const [target] = await tx.select({ name: ree.name }).from(ree).where(eq(ree.id, entry.reeId));
       await notify(tx, { userId: entry.userId, kind: 'bounty_rejected', refId: entry.id, params: { bounty: row.id, titleZh: row.title.zh, titleEn: row.title.en, ree: target?.name ?? '', reason: entry.reviewNote ? 'more_lapsed' : 'not_public' } });
       return true;
@@ -434,7 +566,12 @@ export interface RunnerDeps {
 /** Thrown inside a run's step when the grader is not there: the run waits in `grading`, up to six hours. */
 class GraderAway extends Error {}
 
-/** Claims one open run nobody holds (or whose runner's lease ran out); a queued one starts running. */
+/**
+ * Claims one open run nobody holds (or whose runner's lease ran out); a
+ * queued one starts running. Never one the sweeps are about to close: a
+ * queued run of a cancelled bounty, or any run whose Ree was deleted or
+ * taken down. (A started run of a cancelled bounty finishes, §11.3.)
+ */
 async function claimRun(now: Date): Promise<RunRow | null> {
   const stale = new Date(now.getTime() - RUN_LEASE_MS);
   const rows = await db().execute<{ id: string }>(sql`
@@ -445,10 +582,14 @@ async function claimRun(now: Date): Promise<RunRow | null> {
       attempts = ${bountyRun.attempts} + 1
     where ${bountyRun.id} = (
       select r.id from ${bountyRun} r
+      join ${bounty} b on b.id = r.bounty_id
+      join ${ree} e on e.id = r.ree_id
       where r.status in ('queued', 'running', 'grading') and (r.claimed_at is null or r.claimed_at < ${stale})
+        and not (r.status = 'queued' and b.status = 'cancelled')
+        and e.deleted_at is null and e.moderated_at is null
       order by r.created_at
       limit 1
-      for update skip locked
+      for update of r skip locked
     )
     returning ${bountyRun.id} as id`);
   const id = rows.rows[0]?.id;
@@ -457,12 +598,36 @@ async function claimRun(now: Date): Promise<RunRow | null> {
   return run ?? null;
 }
 
+/** The claim a worker holds on a run: its `claimed_at`, renewed before every step. */
+interface Lease {
+  at: Date;
+}
+
+/**
+ * Renews the claim for one more step, if it is still this worker's and the
+ * run still open. False when the lease ran out and another worker took the
+ * run, or the run was closed meanwhile: then this worker stops.
+ */
+async function renew(runId: string, lease: Lease, at: Date): Promise<boolean> {
+  const renewed = await db()
+    .update(bountyRun)
+    .set({ claimedAt: at })
+    .where(and(eq(bountyRun.id, runId), eq(bountyRun.claimedAt, lease.at), inArray(bountyRun.status, ['running', 'grading'])))
+    .returning({ id: bountyRun.id });
+  if (renewed.length === 0) return false;
+  lease.at = at;
+  return true;
+}
+
 /**
  * Takes one claimed run as far as it goes before `until`: answers its
  * questions one at a time, then grades them, then ends it. Every step is
  * written before the next, so a run cut off goes on from there next time.
+ * Before each step the claim is renewed and the Ree read again; each write
+ * only lands on the state it was computed from, so two workers that both
+ * think they hold the run never both answer or both grade.
  */
-async function advanceRun(run: RunRow, until: number, deps: Required<RunnerDeps>): Promise<'finished' | 'paused' | 'error'> {
+async function advanceRun(run: RunRow, lease: Lease, until: number, deps: Required<RunnerDeps>): Promise<'finished' | 'paused' | 'error' | 'lost'> {
   const [row] = await db().select().from(bounty).where(eq(bounty.id, run.bountyId));
   const [target] = await db().select({ name: ree.name }).from(ree).where(eq(ree.id, run.reeId));
   if (!row || !target) {
@@ -473,8 +638,16 @@ async function advanceRun(run: RunRow, until: number, deps: Required<RunnerDeps>
   let status = run.status;
   let answerModel: BountyModel | null = null;
   let gradeModel: BountyModel | null = null;
+  /* Null to go on; otherwise why this worker stops here. */
+  const step = async (): Promise<'error' | 'lost' | null> => {
+    if (!(await renew(run.id, lease, deps.now()))) return 'lost';
+    if (!(await reeGone(db(), run.reeId))) return null;
+    return (await endRunForRee(run.id, deps.now())) ? 'error' : 'lost';
+  };
   try {
     while (status === 'running' && Date.now() < until) {
+      const stop = await step();
+      if (stop) return stop;
       const [next] = await db()
         .select()
         .from(bountyRunAnswer)
@@ -493,7 +666,14 @@ async function advanceRun(run: RunRow, until: number, deps: Required<RunnerDeps>
         return 'error';
       }
       const where = and(eq(bountyRunAnswer.runId, run.id), eq(bountyRunAnswer.questionId, next.questionId));
-      await db().update(bountyRunAnswer).set({ state: 'answering', attempts: next.attempts + 1 }).where(where);
+      /* This attempt is ours only if nobody moved the row since it was read. */
+      const taken = await db()
+        .update(bountyRunAnswer)
+        .set({ state: 'answering', attempts: next.attempts + 1 })
+        .where(and(where, eq(bountyRunAnswer.state, next.state), eq(bountyRunAnswer.attempts, next.attempts)))
+        .returning({ id: bountyRunAnswer.questionId });
+      if (taken.length === 0) return 'lost';
+      const ours = and(where, eq(bountyRunAnswer.state, 'answering'), eq(bountyRunAnswer.attempts, next.attempts + 1));
       try {
         answerModel ??= await bountyModel(row.answerModel, 'bounty_answer', run.userId);
         const sources = await unchangedSources(db(), run.reeId, run.snapshot);
@@ -501,13 +681,15 @@ async function advanceRun(run: RunRow, until: number, deps: Required<RunnerDeps>
         await db()
           .update(bountyRunAnswer)
           .set(result.state === 'answered' ? { state: 'answered', text: result.text, citations: result.citations } : { state: 'no_answer', text: null, citations: [] })
-          .where(where);
+          .where(ours);
       } catch (error) {
         console.warn(`bounty run ${run.id} q${next.position} answer failed: ${error instanceof Error ? error.name : 'unknown'}`);
-        await db().update(bountyRunAnswer).set({ state: 'queued' }).where(where);
+        await db().update(bountyRunAnswer).set({ state: 'queued' }).where(ours);
       }
     }
     while (status === 'grading' && Date.now() < until) {
+      const stop = await step();
+      if (stop) return stop;
       const pending = await db()
         .select()
         .from(bountyRunAnswer)
@@ -524,7 +706,13 @@ async function advanceRun(run: RunRow, until: number, deps: Required<RunnerDeps>
         await abandonRun(run.id, 'error', 'question_missing', deps.now());
         return 'error';
       }
-      const where = and(eq(bountyRunAnswer.runId, run.id), eq(bountyRunAnswer.questionId, next.questionId));
+      /* Lands only on the gradings it was computed from: a second worker's write makes this one a no-op. */
+      const where = and(
+        eq(bountyRunAnswer.runId, run.id),
+        eq(bountyRunAnswer.questionId, next.questionId),
+        isNull(bountyRunAnswer.passed),
+        sql`jsonb_array_length(${bountyRunAnswer.grades}) = ${next.grades.length}`,
+      );
       const settled = settledWithoutGrader(question, next.state);
       if (settled !== null) {
         await db().update(bountyRunAnswer).set({ passed: settled }).where(where);
@@ -583,6 +771,8 @@ function verdictOf(question: RunQuestion, grades: readonly StoredGrade[], rule: 
 export interface RunnerSummary {
   ended: number;
   cancelled: number;
+  reeGone: number;
+  settled: number;
   timedOut: number;
   opened: number;
   lapsed: number;
@@ -601,35 +791,42 @@ export async function processBountyRuns(options: { budgetMs: number; concurrency
   const full: Required<RunnerDeps> = { answer: deps.answer ?? answerQuestion, grade: deps.grade ?? gradeAnswer, now: deps.now ?? (() => new Date()) };
   const started = Date.now();
   const until = started + options.budgetMs;
-  const summary: RunnerSummary = { ended: 0, cancelled: 0, timedOut: 0, opened: 0, lapsed: 0, finished: 0, errors: 0, paused: 0 };
+  const summary: RunnerSummary = { ended: 0, cancelled: 0, reeGone: 0, settled: 0, timedOut: 0, opened: 0, lapsed: 0, finished: 0, errors: 0, paused: 0 };
   summary.ended = await endPastDeadlines(full.now());
   summary.cancelled = await cancelStrandedRuns(full.now());
+  summary.reeGone = await endRunsForGoneRees(full.now());
   summary.timedOut = await failStaleRuns(full.now());
+  summary.settled = await settleLeftovers(full.now());
   const held = await sweepHeldPlaces(full.now());
   summary.opened = held.opened;
   summary.lapsed = held.lapsed;
   /* A run left waiting (for the grader, or out of time) keeps its claim until every worker stops, so nobody takes it again this tick. */
-  const waiting: string[] = [];
+  const waiting: { id: string; lease: Lease }[] = [];
   const worker = async () => {
     while (Date.now() < until) {
       const run = await claimRun(full.now());
       if (!run) return;
-      let outcome: 'finished' | 'paused' | 'error' = 'paused';
+      const lease: Lease = { at: run.claimedAt! };
+      let outcome: 'finished' | 'paused' | 'error' | 'lost' = 'paused';
       try {
-        outcome = await advanceRun(run, until, full);
+        outcome = await advanceRun(run, lease, until, full);
       } catch (error) {
         console.error(`bounty run ${run.id} step failed: ${error instanceof Error ? error.name : 'unknown'}`);
       }
+      /* A lost run is another worker's now (or closed): counted as waiting, and its claim left alone. */
       summary[outcome === 'finished' ? 'finished' : outcome === 'error' ? 'errors' : 'paused'] += 1;
-      if (outcome === 'paused') waiting.push(run.id);
+      if (outcome === 'paused') waiting.push({ id: run.id, lease });
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, options.concurrency) }, worker));
-  for (const id of waiting) await release(id);
+  for (const { id, lease } of waiting) await release(id, lease);
   return summary;
 }
 
-/** Lets a run's claim go, so the next tick may take it again. */
-async function release(runId: string): Promise<void> {
-  await db().update(bountyRun).set({ claimedAt: null }).where(and(eq(bountyRun.id, runId), inArray(bountyRun.status, [...OPEN_RUN_STATUSES])));
+/** Lets a run's claim go, if it is still this worker's, so the next tick may take it again. */
+async function release(runId: string, lease: Lease): Promise<void> {
+  await db()
+    .update(bountyRun)
+    .set({ claimedAt: null })
+    .where(and(eq(bountyRun.id, runId), eq(bountyRun.claimedAt, lease.at), inArray(bountyRun.status, [...OPEN_RUN_STATUSES])));
 }
