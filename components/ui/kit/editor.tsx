@@ -59,7 +59,7 @@ export function TagInput({ values, onAdd, onRemove, placeholder, inputLabel, rem
   return (
     <div className={cx('ui-tagin', disabled && 'is-off')}>
       {values.map((value, index) => (
-        <span key={`${index}-${value.text}`} className={cx('ui-tag', value.muted && 'is-muted')}>
+        <span key={`${index}-${value.text}`} className={cx('ui-tg', value.muted && 'is-muted')}>
           {value.text}
           <button type="button" aria-label={removeLabel(value.text)} title={removeLabel(value.text)} disabled={disabled} onClick={() => onRemove(index)}>
             <Icon name="close" className="" />

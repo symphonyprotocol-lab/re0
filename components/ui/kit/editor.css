@@ -14,11 +14,11 @@
 .ui-tagin { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px; border: 2px solid var(--color-re-line); border-radius: 12px; background: var(--color-re-card); }
 .ui-tagin:focus-within { border-color: var(--color-re-coral-ring); box-shadow: 0 0 0 4px rgb(255 90 60 / 0.12); }
 .ui-tagin.is-off { opacity: 0.6; }
-.ui-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 2px 10px; border-radius: var(--radius-re-pill); background: var(--color-re-bg); font-size: 12px; font-weight: 800; overflow-wrap: anywhere; }
-.ui-tag.is-muted { outline: 1.5px dashed var(--color-re-line); outline-offset: -1.5px; background: transparent; color: var(--color-re-muted); font-weight: 700; }
-.ui-tag button { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: var(--color-re-muted); cursor: pointer; }
-.ui-tag button:hover:not(:disabled) { background: var(--color-re-line); color: var(--color-re-ink); }
-.ui-tag svg { width: 12px; height: 12px; }
+.ui-tg { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 2px 10px; border-radius: var(--radius-re-pill); background: var(--color-re-bg); font-size: 12px; font-weight: 800; overflow-wrap: anywhere; }
+.ui-tg.is-muted { outline: 1.5px dashed var(--color-re-line); outline-offset: -1.5px; background: transparent; color: var(--color-re-muted); font-weight: 700; }
+.ui-tg button { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: var(--color-re-muted); cursor: pointer; }
+.ui-tg button:hover:not(:disabled) { background: var(--color-re-line); color: var(--color-re-ink); }
+.ui-tg svg { width: 12px; height: 12px; }
 .ui-tagin input { flex: 1; min-width: 120px; border: 0; outline: 0; background: transparent; color: var(--color-re-ink); font: 700 12.5px var(--font-re); }
 .ui-tagin input::placeholder { color: var(--color-re-faint); }
 
@@ -59,5 +59,5 @@
 }
 @media (pointer: coarse) {
   .ui-edtb button { width: 44px; height: 44px; }
-  .ui-tag button { width: 28px; height: 28px; }
+  .ui-tg button { width: 28px; height: 28px; }
 }
