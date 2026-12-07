@@ -37,3 +37,21 @@ button.cn-aq-h { width: 100%; cursor: pointer; }
 
 .cn-bt-settings { display: grid; gap: 12px; max-width: 720px; }
 .cn-bt-wide.ui-mini { width: 160px; }
+
+/* Trial runs in the editor's right column. */
+.cn-bt-trials { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cn-bt-trials > li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12.5px; }
+.cn-bt-trial-ree { min-width: 0; font-weight: 800; overflow-wrap: anywhere; }
+.cn-bt-trials > li > .ui-act { margin-left: auto; }
+
+/* A run, question by question. */
+.cn-run-figures { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; font-weight: 700; }
+.cn-run-list { display: grid; gap: 12px; }
+.cn-run-q { display: grid; gap: 8px; }
+.cn-run-label { color: var(--color-re-muted); font-size: 11.5px; font-weight: 800; }
+.cn-run-text { margin: 0; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cn-run-cites { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.cn-run-grades { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cn-run-grades > li { display: grid; gap: 4px; padding: 8px 10px; border-radius: 12px; background: var(--color-re-bg); font-size: 12.5px; }
+.cn-run-marks { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 0; list-style: none; }
+.cn-run-marks > li.is-no { color: var(--color-re-err-text); }

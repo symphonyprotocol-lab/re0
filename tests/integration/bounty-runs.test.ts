@@ -20,6 +20,8 @@ const { createSession } = await import('@/lib/services/auth');
 const knowledge = await import('@/lib/services/knowledge');
 const rees = await import('@/lib/services/rees');
 const runs = await import('@/lib/services/bounty-runs');
+const consoleRuns = await import('@/lib/services/admin-bounty-runs');
+const { AdminInputError } = await import('@/lib/services/admin');
 const { addGrant, balanceOf, InsufficientCredits } = await import('@/lib/services/credits');
 const { newReeDraft } = await import('@/lib/domain/ree');
 const { forgetModelCache } = await import('@/lib/infra/ai/models');
@@ -118,7 +120,7 @@ async function liveBounty(questions: Q[] = [{}, {}, {}, {}, {}], changes: Partia
         kind: q.kind ?? 'answer',
         question: `${q.text ?? ASK} ${SECRET}${at}`,
         /* Close to the page, like the question: whichever wording a run picks finds the same evidence. */
-        variants: [{ text: `${q.text ?? ASK} ${SECRET}${at} Mosasaurs, marine reptiles, swam?`, draft: false }],
+        variants: [{ text: `${q.text ?? ASK} ${SECRET}${at}${(q.text ?? ASK).includes('mosasaurs') ? ' Mosasaurs, marine reptiles, swam?' : ' again?'}`, draft: false }],
         referenceAnswer: q.kind === 'decline' ? '' : `They swam with their tails ${SECRET}`,
         rubric: q.kind === 'decline' ? [DECLINE_RUBRIC.en] : [`Says tails ${SECRET}`, `Cites a source ${SECRET}`],
       })),
@@ -405,6 +407,19 @@ describeWithDb('a trial run', () => {
     const [entry] = await db().select().from(schema.adminAudit).where(and(eq(schema.adminAudit.target, row.id), eq(schema.adminAudit.action, 'bounty.trial')));
     expect(entry?.after).toMatchObject({ run: runId, questions: 5 });
     expect(JSON.stringify(entry)).not.toContain(SECRET);
+
+    /* In the console: the list, a refusal as its code, and the run question by question, audited without the questions. */
+    expect((await consoleRuns.listTrialRuns(admin, row.id)).map((trial) => [trial.id, trial.status, trial.score])).toEqual([[runId, 'passed', 80]]);
+    const refused = await consoleRuns.trialBounty(admin, row.id, { ree: 'nobody-here' }).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(AdminInputError);
+    expect((refused as InstanceType<typeof AdminInputError>).code).toBe('ree_not_found');
+    const view = await consoleRuns.openBountyRun(admin, row.id, runId);
+    expect(view).toMatchObject({ trial: true, status: 'passed', passedCount: 5, sources: 1 });
+    expect(view!.answers).toHaveLength(5);
+    expect(view!.answers.every((answer) => answer.asked.includes(SECRET) && answer.grades.length === 2 && answer.passed)).toBe(true);
+    expect(await consoleRuns.openBountyRun(admin, crypto.randomUUID(), runId)).toBeNull();
+    const [viewed] = await db().select().from(schema.adminAudit).where(and(eq(schema.adminAudit.target, row.id), eq(schema.adminAudit.action, 'bounty.run.view')));
+    expect(viewed?.after).toEqual({ run: runId, answers: 5 });
   });
 });
 
