@@ -3,7 +3,7 @@ import { pricingFaqValues } from '@/components/site/product-price';
 import type { Metadata } from 'next';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import type { ReactNode } from 'react';
-import { CREDIT_USD, EARNED_MATURITY_DAYS, QUERY_BASE_FEE, QUERY_FEE } from '@/lib/constants';
+import { CREDIT_USD, EARNED_MATURITY_DAYS, KNOWLEDGE_INITIAL_HOLD, QUERY_BASE_FEE, QUERY_FEE } from '@/lib/constants';
 import { welcomeCredits } from '@/lib/services/signup-reward';
 import { publicCopyValues } from '@/lib/services/public-copy';
 import { currentUser } from '@/lib/http/session';
@@ -17,6 +17,7 @@ import { Estimator } from '@/components/site/estimator';
 import { Faq } from '@/components/site/faq';
 import { JsonLd } from '@/components/site/json-ld';
 import { Price, Promotion } from '@/components/site/price';
+import { HeroLines } from '@/components/site/hero-lines';
 import { PublicPage } from '@/components/site/public-page';
 import { publicPage } from '@/lib/seo';
 import { pricingJsonLd } from '@/lib/jsonld';
@@ -48,7 +49,7 @@ export default async function PricingPage() {
   const n = (value: number) => formatNumber(value, locale);
   const planActive = user ? await hasActivePlan(db(), user.id) : false;
   const packLocked = Boolean(user) && !planActive;
-  const values = { ...publicValues, ...pricingFaqValues(prices, locale, t.site.prices), baseFee: n(QUERY_BASE_FEE), feeMin: n(QUERY_FEE.min), feeMax: n(QUERY_FEE.max), days: n(EARNED_MATURITY_DAYS) };
+  const values = { ...publicValues, ...pricingFaqValues(prices, locale, t.site.prices), baseFee: n(QUERY_BASE_FEE), feeMin: n(QUERY_FEE.min), feeMax: n(QUERY_FEE.max), days: n(EARNED_MATURITY_DAYS), knowledgeHold: n(KNOWLEDGE_INITIAL_HOLD) };
   const soon = (
     <Link href="/bounties" className="ui-link price-soon">
       {c.soon}
@@ -61,7 +62,7 @@ export default async function PricingPage() {
       <header className="pub-hero">
         <p className="pub-eyebrow">{c.eyebrow}</p>
         <h1>
-          <span>{c.headline[0]}</span> <span>{c.headline[1]}</span>
+          <HeroLines lines={c.headline} locale={locale} />
         </h1>
         <p className="pub-lede">{c.lede}</p>
         <span className="pub-pill">1 credit = ${CREDIT_USD}</span>
