@@ -129,6 +129,8 @@ async function rowsOf(tx: Tx, reeId: string, ids: string[], trash: boolean) {
         trash ? isNotNull(schema.knowledge.deletedAt) : isNull(schema.knowledge.deletedAt),
       ),
     )
+    /* In id order, as a publish locks a Ree's knowledge: two batches over the same rows wait instead of deadlocking. */
+    .orderBy(schema.knowledge.id)
     .for('update');
   /* "部分来源已不在知识库中，请重新选择": a stale selection is refused, not half-applied. */
   if (rows.length !== ids.length) throw new KnowledgeInputError('not_found');

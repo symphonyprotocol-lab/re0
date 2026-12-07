@@ -37,6 +37,7 @@ const { seedPublishPosts } = await import('@/lib/services/publish-seed');
 const { setReePublished } = await import('@/lib/services/rees');
 const { publishReeTool } = await import('@/lib/services/mcp-rees');
 const { adminRee } = await import('@/lib/services/admin-rees');
+const { adminOverview } = await import('@/lib/services/admin-overview');
 const { takeSnapshot } = await import('@/lib/services/bounty-snapshot');
 const { SELF_TEST_FEE } = await import('@/lib/domain/self-test');
 const { publishPost } = await import('@/lib/services/posts');
@@ -98,15 +99,15 @@ describeWithDb('publishing through the publish check', () => {
     const page = await source(ree.id, { kind: 'page', source: 'https://www.gate-unverified.test/leave' });
 
     expect(await publishWithCheck(userId, ree.id, { ...web, selfTestId: null, rights: {} })).toEqual({ ok: false, code: 'check_required' });
-    expect(await publishWithCheck(userId, ree.id, { ...web, selfTestId: crypto.randomUUID(), rights: { uploads: true, domains: ['gate-unverified.test'] } })).toEqual({ ok: false, code: 'self_test_required' });
+    expect(await publishWithCheck(userId, ree.id, { ...web, selfTestId: crypto.randomUUID(), rights: { uploads: [upload], domains: ['gate-unverified.test'] } })).toEqual({ ok: false, code: 'self_test_required' });
 
     const test = await finished(ree.id, userId, true);
     /* Each tick is asked for, uploads and every unverified domain alike; `www.` or not is one domain. */
     expect(await publishWithCheck(userId, ree.id, { ...web, selfTestId: test.id, rights: {} })).toEqual({ ok: false, code: 'rights_required', uploads: true, domains: ['www.gate-unverified.test'] });
-    expect(await publishWithCheck(userId, ree.id, { ...web, selfTestId: test.id, rights: { uploads: true } })).toEqual({ ok: false, code: 'rights_required', uploads: false, domains: ['www.gate-unverified.test'] });
+    expect(await publishWithCheck(userId, ree.id, { ...web, selfTestId: test.id, rights: { uploads: [upload] } })).toEqual({ ok: false, code: 'rights_required', uploads: false, domains: ['www.gate-unverified.test'] });
     expect(await published(ree.id)).toBe(false);
 
-    const done = await publishWithCheck(userId, ree.id, { ...web, selfTestId: test.id, rights: { uploads: true, domains: ['gate-unverified.test'] }, seedPosts: true });
+    const done = await publishWithCheck(userId, ree.id, { ...web, selfTestId: test.id, rights: { uploads: [upload], domains: ['gate-unverified.test'] }, seedPosts: true });
     expect(done).toMatchObject({ ok: true, ree: { id: ree.id, isPublished: true } });
     expect(await published(ree.id)).toBe(true);
     const [record, ...more] = await records(ree.id);
@@ -128,6 +129,27 @@ describeWithDb('publishing through the publish check', () => {
     /* Published already: handed back, nothing recorded. */
     expect(await publishWithCheck(userId, ree.id, { ...web, selfTestId: null, rights: {} })).toMatchObject({ ok: true, recordId: null });
     expect(await records(ree.id)).toHaveLength(1);
+  });
+
+  it('holds the upload tick to the uploads the owner saw: one added since asks for it again', async () => {
+    const { userId } = await person();
+    const ree = await reeOf(userId);
+    const seen = await source(ree.id, { kind: 'document', title: 'Seen.pdf' });
+    await source(ree.id, { kind: 'page', source: 'https://uploads.gate.test/a' });
+    const test = await finished(ree.id, userId, true);
+    /* Added after the dialog was read, paused and failed: the self-test still holds, the tick does not. */
+    const paused = await source(ree.id, { kind: 'document', title: 'Paused.pdf', enabled: false });
+    const failed = await source(ree.id, { kind: 'text', title: 'Failed note', status: 'failed', content: null });
+    const domains = ['uploads.gate.test'];
+    expect(await publishWithCheck(userId, ree.id, { ...web, selfTestId: test.id, rights: { uploads: [seen], domains } })).toEqual({ ok: false, code: 'rights_required', uploads: true, domains: [] });
+    /* Naming one that is not there is no tick either. */
+    expect(await publishWithCheck(userId, ree.id, { ...web, selfTestId: test.id, rights: { uploads: [seen, paused, failed, crypto.randomUUID()], domains } })).toMatchObject({ ok: false, code: 'rights_required', uploads: true });
+    expect(await published(ree.id)).toBe(false);
+
+    expect(await publishWithCheck(userId, ree.id, { ...web, selfTestId: test.id, rights: { uploads: [failed, seen, paused], domains } })).toMatchObject({ ok: true });
+    const [record] = await records(ree.id);
+    expect(record!.uploadRights).toBe(true);
+    expect(record!.uploads.map((upload) => upload.id).sort()).toEqual([seen, paused, failed].sort());
   });
 
   it('publishes a failed self-test only on the second confirmation, and records it as forced', async () => {
@@ -226,6 +248,34 @@ describeWithDb('publishing through the publish check', () => {
     expect(await published(ree.id)).toBe(false);
   });
 
+  it('holds the knowledge still while it publishes: a new source already being added goes first', async () => {
+    const { userId } = await person();
+    const ree = await reeOf(userId);
+    await source(ree.id, { kind: 'page', source: 'https://insert.gate.test/a' });
+    const test = await finished(ree.id, userId, true);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let inserted!: () => void;
+    const inserting = new Promise<void>((resolve) => (inserted = resolve));
+    /* A source being added (another tab, MCP), not yet committed when the publish starts. */
+    const writer = db().transaction(async (tx) => {
+      await tx.insert(schema.knowledge).values({ reeId: ree.id, kind: 'page', title: 'Added meanwhile', originalTitle: 'Added meanwhile', status: 'ready', content: 'New text.', source: 'https://insert.gate.test/b' });
+      inserted();
+      await held;
+    });
+    await inserting;
+    let settled = false;
+    const publishing = publishWithCheck(userId, ree.id, { ...web, selfTestId: test.id, rights: { domains: ['insert.gate.test'] } }).finally(() => {
+      settled = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(settled).toBe(false);
+    release();
+    await writer;
+    expect(await publishing).toEqual({ ok: false, code: 'self_test_stale' });
+    expect(await published(ree.id)).toBe(false);
+  });
+
   it('refuses while a self-test runs, and on what only the knowledge can change', async () => {
     const { userId } = await person();
     const ree = await reeOf(userId);
@@ -242,9 +292,9 @@ describeWithDb('publishing through the publish check', () => {
     expect(await publishWithCheck(userId, denied.id, { ...web, selfTestId: deniedTest.id, rights: { domains: ['mas.gov.sg'] } })).toEqual({ ok: false, code: 'denied_sources', count: 1 });
 
     const busy = await reeOf(userId);
-    await source(busy.id, { kind: 'text', status: 'processing' });
+    const busyText = await source(busy.id, { kind: 'text', status: 'processing' });
     const busyTest = await finished(busy.id, userId, true);
-    expect(await publishWithCheck(userId, busy.id, { ...web, selfTestId: busyTest.id, rights: { uploads: true } })).toEqual({ ok: false, code: 'sources_processing', count: 1 });
+    expect(await publishWithCheck(userId, busy.id, { ...web, selfTestId: busyTest.id, rights: { uploads: [busyText] } })).toEqual({ ok: false, code: 'sources_processing', count: 1 });
 
     const empty = await reeOf(userId);
     const emptyTest = await finished(empty.id, userId, true);
@@ -279,6 +329,16 @@ describeWithDb('publishing through the publish check', () => {
     let answer = await publishRoute(ree.id, { isPublished: true });
     expect(answer.status).toBe(422);
     expect(await answer.json()).toEqual({ error: 'check_required' });
+    answer = await publishRoute(ree.id, { isPublished: true, selfTestId: 'not-a-uuid', rights: { domains: ['route.gate.test'] } });
+    expect(answer.status).toBe(422);
+    expect(await answer.json()).toEqual({ error: 'check_required' });
+    /* Ticks in any other shape are no ticks: a string, values that are not strings, no object at all. */
+    for (const rights of [{ domains: 'route.gate.test' }, { domains: [true, null] }, 'route.gate.test', null]) {
+      answer = await publishRoute(ree.id, { isPublished: true, selfTestId: test.id, rights });
+      expect(answer.status).toBe(409);
+      expect(await answer.json()).toEqual({ error: 'rights_required', uploads: false, domains: ['route.gate.test'] });
+    }
+    expect((await publishRoute(ree.id, { isPublished: 'yes' })).status).toBe(422);
     answer = await publishRoute(ree.id, { isPublished: true, selfTestId: test.id, rights: { domains: [] } });
     expect(answer.status).toBe(409);
     expect(await answer.json()).toEqual({ error: 'rights_required', uploads: false, domains: ['route.gate.test'] });
@@ -357,13 +417,17 @@ describeWithDb('publishing through the publish check', () => {
     await source(ree.id, { kind: 'page', source: 'https://console.gate.test/a' });
     const failed = await finished(ree.id, userId, false);
     const rights = { domains: ['console.gate.test'] };
-    expect(await publishWithCheck(userId, ree.id, { ...web, selfTestId: failed.id, rights, force: true })).toMatchObject({ ok: true });
     const administrator = await consoleAdministrator();
+    const before = (await adminOverview(administrator)).forcedPublishes30;
+    expect(await publishWithCheck(userId, ree.id, { ...web, selfTestId: failed.id, rights, force: true })).toMatchObject({ ok: true });
+    /* The overview counts it among the forced publishes of 30 days. */
+    expect((await adminOverview(administrator)).forcedPublishes30 - before).toBe(1);
     expect((await adminRee(administrator, ree.id))?.publishes).toMatchObject({ forced: 1, latest: { via: 'web', forced: true, passed: false, label: expect.stringMatching(/^QA-\d{4,}$/) } });
     await setReePublished(userId, ree.id, false);
     const passed = await finished(ree.id, userId, true);
     expect(await publishWithCheck(userId, ree.id, { ...web, selfTestId: passed.id, rights })).toMatchObject({ ok: true });
     expect((await adminRee(administrator, ree.id))?.publishes).toMatchObject({ forced: 1, latest: { forced: false, passed: true } });
+    expect((await adminOverview(administrator)).forcedPublishes30 - before).toBe(1);
     expect((await adminRee(administrator, (await reeOf(userId)).id))?.publishes).toEqual({ forced: 0, latest: null });
   });
 });

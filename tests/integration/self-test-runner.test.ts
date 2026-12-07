@@ -568,7 +568,15 @@ describeWithDb('starting a self-test', () => {
     token = sessionToken;
     const hidden = await reeOf(userId);
     await db().update(schema.ree).set({ isPublic: false }).where(eq(schema.ree.id, hidden));
-    expect(await (await start(hidden)).json()).toMatchObject({ error: 'not_public' });
+    const refusedHidden = await start(hidden);
+    /* 422, as publishing answers the same two. */
+    expect(refusedHidden.status).toBe(422);
+    expect(await refusedHidden.json()).toMatchObject({ error: 'not_public' });
+    const takenDown = await reeOf(userId);
+    await db().update(schema.ree).set({ moderatedAt: new Date(), isPublic: false }).where(eq(schema.ree.id, takenDown));
+    const refusedDown = await start(takenDown);
+    expect(refusedDown.status).toBe(422);
+    expect(await refusedDown.json()).toMatchObject({ error: 'moderated' });
     const live = await reeOf(userId);
     await db().update(schema.ree).set({ isPublished: true }).where(eq(schema.ree.id, live));
     expect(await (await start(live)).json()).toMatchObject({ error: 'published' });

@@ -1,5 +1,6 @@
 import { after, type NextRequest } from 'next/server';
 import { body, fail, json } from '@/lib/http/respond';
+import { rateLimited } from '@/lib/http/rate-limit';
 import { apiUser } from '@/lib/http/session';
 import { publishWithCheck, type PublishRefusal } from '@/lib/services/publish-check';
 import { seedPublishPosts } from '@/lib/services/publish-seed';
@@ -46,12 +47,18 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
       throw error;
     }
   }
+  /* Publishing reads every source again under the Ree's lock: its own bucket. Unpublishing is not limited. */
+  const limited = await rateLimited('publish', { userId: user.id, headers: request.headers });
+  if (limited) return limited;
   const rights = typeof input.rights === 'object' && input.rights !== null ? (input.rights as Record<string, unknown>) : {};
-  const domains = Array.isArray(rights.domains) ? rights.domains.filter((domain): domain is string => typeof domain === 'string').slice(0, 200) : [];
+  const strings = (value: unknown) => (Array.isArray(value) ? value.filter((one): one is string => typeof one === 'string').slice(0, 500) : []);
+  const domains = strings(rights.domains);
+  /* The uploads the owner saw under the tick, by id (§10). */
+  const uploads = strings(rights.uploads);
   const result = await publishWithCheck(user.id, id, {
     via: 'web',
     selfTestId: typeof input.selfTestId === 'string' ? input.selfTestId : null,
-    rights: { uploads: rights.uploads === true, domains },
+    rights: { uploads, domains },
     force: input.force === true,
     seedPosts: input.seedPosts === true,
   });

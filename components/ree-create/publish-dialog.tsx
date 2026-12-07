@@ -202,7 +202,8 @@ export function PublishDialog({ open, reeId, name, onClose, onPublished }: {
     setProblem(null);
     const answer = await api<{ error?: string; ree?: { isPublished?: boolean } }>(`/api/rees/${reeId}/publication`, {
       method: 'POST',
-      json: { isPublished: true, selfTestId: result.id, rights: { uploads: uploadsTicked, domains: [...domainsTicked] }, force: failed && force, seedPosts },
+      /* The uploads by id, as listed: the tick vouches for these and no others. */
+      json: { isPublished: true, selfTestId: result.id, rights: { uploads: uploadsTicked && check ? check.uploads.flatMap((group) => group.items.map((item) => item.id)) : [], domains: [...domainsTicked] }, force: failed && force, seedPosts },
     });
     if (mine !== session.current) return;
     setPublishing(false);

@@ -576,6 +576,8 @@ export const USER_RATE_LIMITS = {
   browse: [{ windowSeconds: 60, limit: 120 }, { windowSeconds: 3_600, limit: 2_000 }],
   /* Starting a pre-publish self-test (six answers and their grading); a Ree's daily ceiling is SELF_TEST_DAILY_LIMIT. */
   selfTest: [{ windowSeconds: 60, limit: 5 }, { windowSeconds: 3_600, limit: 30 }],
+  /* Publishing through the publish check: each one reads every source again under the Ree's lock. */
+  publish: [{ windowSeconds: 60, limit: 20 }, { windowSeconds: 3_600, limit: 120 }],
 } as const satisfies Record<string, readonly { windowSeconds: number; limit: number }[]>;
 /** What a console exemption from `USER_RATE_LIMITS` covers unless the administrator picks otherwise: no model-cost routes. */
 export const RATE_LIMIT_EXEMPT_DEFAULT = ['uploadToken', 'browse'] as const satisfies readonly (keyof typeof USER_RATE_LIMITS)[];

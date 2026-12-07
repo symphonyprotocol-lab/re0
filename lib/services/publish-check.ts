@@ -367,13 +367,31 @@ export type PublishRefusal =
 
 export type PublishResult = { ok: true; ree: Ree; recordId: string | null } | ({ ok: false } & PublishRefusal);
 
+/**
+ * What the owner vouched for. `uploads` names every upload the owner saw
+ * under the one tick: the tick holds only if that is still every upload,
+ * so one added since (paused or failed, which leaves the self-test valid)
+ * asks for the tick again. `domains` as `PublishTicks`.
+ */
+export interface PublishRights {
+  uploads?: readonly string[];
+  domains?: readonly string[];
+}
+
+/** The owner's upload tick holds: it named exactly the uploads there are now. */
+function uploadsVouched(check: PublishCheck, shown: readonly string[] = []): boolean {
+  const now = check.uploads.flatMap((group) => group.items.map((item) => item.id));
+  const named = new Set(shown);
+  return now.length > 0 && named.size === now.length && now.every((id) => named.has(id));
+}
+
 export interface PublishInput {
   via: PublishVia;
   apiKeyId?: string | null;
   /** The self-test the owner saw: it must be the one the publish rests on now. */
   selfTestId: string | null;
   /** The owner's ticks, for this publish only. */
-  rights: PublishTicks;
+  rights: PublishRights;
   /** Published although the self-test failed (the second confirmation); ignored when it passed. */
   force?: boolean;
   seedPosts?: boolean;
@@ -447,14 +465,16 @@ export async function publishWithCheck(ownerId: string, reeId: string, input: Pu
     await tx.select({ id: schema.knowledge.id }).from(schema.knowledge).where(eq(schema.knowledge.reeId, reeId)).orderBy(schema.knowledge.id).for('update');
     const check = await publishCheck(tx, ownerId, reeId, now);
     if (!check) return { ok: false, code: 'not_found' };
-    const refused = refusalOf(publishBlockers(check.findings, input.rights));
+    const ticks: PublishTicks = { uploads: uploadsVouched(check, input.rights.uploads), domains: input.rights.domains ?? [] };
+    const refused = refusalOf(publishBlockers(check.findings, ticks));
     if (refused) return { ok: false, ...refused };
     /* The run the publish rests on: the latest finished one, still valid (the blockers above say so). */
     const resting = check.usableSelfTest ?? check.selfTest;
     if (!resting || resting.id !== input.selfTestId) return { ok: false, code: 'self_test_stale' };
     const passed = resting.passed === true;
     if (!passed && input.force !== true) return { ok: false, code: 'self_test_failed' };
-    const record = publishRecord(check, input.rights);
+    /* The uploads recorded are the ones the owner named: the tick held, so they are every upload there is. */
+    const record = publishRecord(check, ticks);
     const [row] = await tx
       .insert(schema.reePublishCheck)
       .values({
@@ -465,7 +485,7 @@ export async function publishWithCheck(ownerId: string, reeId: string, input: Pu
         selfTestId: resting.id,
         selfTestPassed: passed,
         forced: !passed,
-        uploadRights: record.uploads.length > 0 ? input.rights.uploads === true : null,
+        uploadRights: record.uploads.length > 0 ? ticks.uploads === true : null,
         uploads: record.uploads,
         domains: record.domains,
         seedPosts: input.seedPosts === true,
