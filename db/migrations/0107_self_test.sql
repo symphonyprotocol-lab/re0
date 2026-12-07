@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS "source_policy" (
 	"updated_by" uuid,
 	CONSTRAINT "source_policy_updated_by_administrator_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."administrator"("id") ON DELETE no action ON UPDATE no action,
 	CONSTRAINT "source_policy_rule_check" CHECK (rule in ('deny', 'attribution', 'allow')),
-	CONSTRAINT "source_policy_domain_check" CHECK (domain = lower(domain) and domain !~ '^www[.]' and domain ~ '^[a-z0-9.-]+$'),
+	CONSTRAINT "source_policy_domain_check" CHECK (domain = lower(domain) and domain !~ '^www[.]' and domain ~ '^[a-z0-9-]+([.][a-z0-9-]+)*$'),
 	CONSTRAINT "source_policy_credit_check" CHECK (rule <> 'attribution' or (cardinality(credit_names) >= 1 and array_position(credit_names, null) is null))
 );
 --> statement-breakpoint
@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS "ree_self_test" (
 	CONSTRAINT "ree_self_test_hold_id_credit_hold_id_fk" FOREIGN KEY ("hold_id") REFERENCES "public"."credit_hold"("id") ON DELETE no action ON UPDATE no action,
 	CONSTRAINT "ree_self_test_status_check" CHECK (status in ('queued', 'generating', 'answering', 'grading', 'passed', 'failed', 'error', 'cancelled')),
 	CONSTRAINT "ree_self_test_via_check" CHECK (via in ('web', 'mcp')),
+	CONSTRAINT "ree_self_test_key_check" CHECK (via = 'mcp' or api_key_id is null),
 	CONSTRAINT "ree_self_test_error_check" CHECK ((error_code is null) = (status not in ('error', 'cancelled')) and (error_code is null or error_code in ('generation_failed', 'answer_failed', 'grade_failed', 'timeout', 'ree_gone'))),
 	CONSTRAINT "ree_self_test_lang_check" CHECK (lang in ('zh', 'en')),
 	CONSTRAINT "ree_self_test_result_check" CHECK (seed >= 0 and fee_credits >= 0 and (passed is null) = (status not in ('passed', 'failed')) and (passed is null or passed = (status = 'passed')))
@@ -97,6 +98,7 @@ CREATE TABLE IF NOT EXISTS "ree_publish_check" (
 	CONSTRAINT "ree_publish_check_api_key_id_api_key_id_fk" FOREIGN KEY ("api_key_id") REFERENCES "public"."api_key"("id") ON DELETE set null ON UPDATE no action,
 	CONSTRAINT "ree_publish_check_self_test_id_ree_self_test_id_fk" FOREIGN KEY ("self_test_id") REFERENCES "public"."ree_self_test"("id") ON DELETE no action ON UPDATE no action,
 	CONSTRAINT "ree_publish_check_via_check" CHECK (via in ('web', 'mcp')),
+	CONSTRAINT "ree_publish_check_key_check" CHECK (via = 'mcp' or api_key_id is null),
 	CONSTRAINT "ree_publish_check_forced_check" CHECK (not forced or not self_test_passed),
 	CONSTRAINT "ree_publish_check_uploads_check" CHECK ((upload_rights is null) = (jsonb_array_length(uploads) = 0) and (upload_rights is null or upload_rights))
 );

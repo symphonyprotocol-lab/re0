@@ -12444,6 +12444,10 @@
           "name": "ree_publish_check_via_check",
           "value": "via in ('web', 'mcp')"
         },
+        "ree_publish_check_key_check": {
+          "name": "ree_publish_check_key_check",
+          "value": "via = 'mcp' or api_key_id is null"
+        },
         "ree_publish_check_forced_check": {
           "name": "ree_publish_check_forced_check",
           "value": "not forced or not self_test_passed"
@@ -12743,6 +12747,10 @@
         "ree_self_test_via_check": {
           "name": "ree_self_test_via_check",
           "value": "via in ('web', 'mcp')"
+        },
+        "ree_self_test_key_check": {
+          "name": "ree_self_test_key_check",
+          "value": "via = 'mcp' or api_key_id is null"
         },
         "ree_self_test_error_check": {
           "name": "ree_self_test_error_check",
@@ -14033,7 +14041,7 @@
         },
         "source_policy_domain_check": {
           "name": "source_policy_domain_check",
-          "value": "domain = lower(domain) and domain !~ '^www[.]' and domain ~ '^[a-z0-9.-]+$'"
+          "value": "domain = lower(domain) and domain !~ '^www[.]' and domain ~ '^[a-z0-9-]+([.][a-z0-9-]+)*$'"
         },
         "source_policy_credit_check": {
           "name": "source_policy_credit_check",

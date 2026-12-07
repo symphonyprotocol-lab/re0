@@ -3229,7 +3229,7 @@ export const sourcePolicy = pgTable(
   },
   (t) => [
     check('source_policy_rule_check', oneOf('rule', SOURCE_RULES)),
-    check('source_policy_domain_check', sql`domain = lower(domain) and domain !~ '^www[.]' and domain ~ '^[a-z0-9.-]+$'`),
+    check('source_policy_domain_check', sql`domain = lower(domain) and domain !~ '^www[.]' and domain ~ '^[a-z0-9-]+([.][a-z0-9-]+)*$'`),
     check('source_policy_credit_check', sql`rule <> 'attribution' or (cardinality(credit_names) >= 1 and array_position(credit_names, null) is null)`),
   ],
 );
@@ -3275,6 +3275,7 @@ export const reeSelfTest = pgTable(
     index('ree_self_test_claim_idx').on(t.status, t.claimedAt).where(sql`status in (${sql.raw(OPEN_SELF_TEST_STATUSES.map((s) => `'${s}'`).join(', '))})`),
     check('ree_self_test_status_check', oneOf('status', SELF_TEST_STATUSES)),
     check('ree_self_test_via_check', oneOf('via', PUBLISH_VIA)),
+    check('ree_self_test_key_check', sql`via = 'mcp' or api_key_id is null`),
     check('ree_self_test_error_check', sql`(error_code is null) = (status not in ('error', 'cancelled')) and (error_code is null or error_code in (${sql.raw(SELF_TEST_ERRORS.map((s) => `'${s}'`).join(', '))}))`),
     check('ree_self_test_lang_check', oneOf('lang', ['zh', 'en'])),
     check('ree_self_test_result_check', sql`seed >= 0 and fee_credits >= 0 and (passed is null) = (status not in ('passed', 'failed')) and (passed is null or passed = (status = 'passed'))`),
@@ -3348,6 +3349,7 @@ export const reePublishCheck = pgTable(
     index('ree_publish_check_ree_idx').on(t.reeId, t.createdAt.desc()),
     index('ree_publish_check_forced_idx').on(t.createdAt).where(sql`forced`),
     check('ree_publish_check_via_check', oneOf('via', PUBLISH_VIA)),
+    check('ree_publish_check_key_check', sql`via = 'mcp' or api_key_id is null`),
     check('ree_publish_check_forced_check', sql`not forced or not self_test_passed`),
     check('ree_publish_check_uploads_check', sql`(upload_rights is null) = (jsonb_array_length(uploads) = 0) and (upload_rights is null or upload_rights)`),
   ],

@@ -4,7 +4,7 @@
  * validity, and the order of what blocks a publish.
  */
 import { describe, expect, it } from 'vitest';
-import { credits, isFetchedKind, policyDomain, policyFor, sourceHost, type SourcePolicyRow } from '@/lib/domain/source-policy';
+import { classifySource, credits, isFetchedKind, policyDomain, policyFor, sourceHost, sourceHosts, type SourcePolicyRow } from '@/lib/domain/source-policy';
 import {
   blocksSelfTest,
   isFinishedSelfTest,
@@ -44,6 +44,43 @@ describe('the source policy', () => {
     expect(sourceHost('not a url')).toBeNull();
     expect(sourceHost(null)).toBeNull();
     expect(policyDomain('WWW.Mom.gov.sg.')).toBe('mom.gov.sg');
+  });
+
+  it('reads one host from every spelling of an address', () => {
+    expect(sourceHost('http://mas.gov.sg/a')).toBe('mas.gov.sg');
+    expect(sourceHost('https://MAS.gov.sg:8443/a')).toBe('mas.gov.sg');
+    expect(sourceHost('https://mas%2Egov.sg/a')).toBe('mas.gov.sg');
+    expect(sourceHost('https://sso.agc.gov.sg../Act')).toBe('sso.agc.gov.sg');
+    expect(sourceHost('https://bücher.example/')).toBe('xn--bcher-kva.example');
+    expect(sourceHost('http://203.0.113.5/x')).toBe('203.0.113.5');
+    expect(sourceHost('http://[2001:db8::1]:8080/')).toBe('[2001:db8::1]');
+    for (const url of ['http://mas.gov.sg/a', 'https://MAS.gov.sg:8443/a', 'https://mas%2Egov.sg/a', 'https://www.mas.gov.sg./a']) expect(policyFor(sourceHost(url)!, rows)?.rule).toBe('deny');
+  });
+
+  it('takes every host a source was read from, once each', () => {
+    expect(sourceHosts('https://short.example/x', ['https://www.mas.gov.sg', 'https://mas.gov.sg'])).toEqual(['short.example', 'www.mas.gov.sg']);
+    expect(sourceHosts('https://www.mom.gov.sg/a', ['https://www.mom.gov.sg'])).toEqual(['www.mom.gov.sg']);
+    expect(sourceHosts('not a url')).toEqual(['not a url']);
+    expect(sourceHosts('not a url', ['https://a.example'])).toEqual(['a.example']);
+    expect(sourceHosts(null)).toEqual([]);
+  });
+
+  it('judges a source by its strictest host', () => {
+    /* A short link or redirect that landed on a denied site is denied. */
+    const redirected = classifySource(['short.example', 'www.mas.gov.sg'], rows);
+    expect(redirected.deny.map((entry) => entry.host)).toEqual(['www.mas.gov.sg']);
+    expect(redirected.unverified).toEqual([]);
+    expect(redirected.allowed).toBe(false);
+    /* Otherwise each credited host is credited and each unknown one ticked. */
+    const both = classifySource(['www.sso.agc.gov.sg', 'a.example'], rows);
+    expect(both.attribution.map((entry) => entry.host)).toEqual(['www.sso.agc.gov.sg']);
+    expect(both.unverified).toEqual(['a.example']);
+    expect(classifySource(['localhost'], rows)).toEqual({ deny: [], attribution: [], unverified: [], allowed: true });
+    expect(classifySource(['localhost', 'a.example'], rows).allowed).toBe(false);
+    expect(classifySource([], rows).allowed).toBe(false);
+    /* An archive or an IP address is judged as itself, not as the site behind it. */
+    expect(classifySource([sourceHost('https://web.archive.org/web/2024/https://www.mas.gov.sg/')!], rows).unverified).toEqual(['web.archive.org']);
+    expect(classifySource(['203.0.113.5'], rows).unverified).toEqual(['203.0.113.5']);
   });
 
   it('tells fetched sources from uploads', () => {
@@ -129,6 +166,10 @@ describe('what blocks a publish', () => {
     expect(publishBlockers(clear)).toEqual([]);
     expect(publishBlockers({ ...clear, selfTest: 'failed' })).toEqual([]);
     expect(publishBlockers({ ...clear, uploads: 4, unverifiedDomains: ['www.mom.gov.sg'] }, { uploads: true, domains: ['www.mom.gov.sg'] })).toEqual([]);
+    /* A tick matches the domain with or without www. and a trailing dot. */
+    expect(publishBlockers({ ...clear, unverifiedDomains: ['www.mom.gov.sg'] }, { domains: ['mom.gov.sg'] })).toEqual([]);
+    expect(publishBlockers({ ...clear, unverifiedDomains: ['mom.gov.sg'] }, { domains: ['WWW.mom.gov.sg.'] })).toEqual([]);
+    expect(publishBlockers({ ...clear, unverifiedDomains: ['mom.gov.sg'] }, { domains: ['gov.sg'] })).toEqual([{ code: 'domain_rights', domains: ['mom.gov.sg'] }]);
   });
 
   it('lists everything, in the order the footer names it', () => {

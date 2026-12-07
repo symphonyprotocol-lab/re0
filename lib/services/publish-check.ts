@@ -7,10 +7,9 @@
  */
 import { and, count, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import type { RunSnapshot } from '@/lib/domain/bounty';
-import { credits, isFetchedKind, policyFor, sourceHost, type SourcePolicyRow } from '@/lib/domain/source-policy';
+import { classifySource, credits, isFetchedKind, policyDomain, sourceHosts, type SourcePolicyRow } from '@/lib/domain/source-policy';
 import {
   FINISHED_SELF_TEST_STATUSES,
-  isFinishedSelfTest,
   isOpenSelfTest,
   OPEN_SELF_TEST_STATUSES,
   publishBlockers,
@@ -46,11 +45,21 @@ export interface CheckSource {
 }
 
 export interface UploadGroup {
-  /** `you`: added on the web (or before MCP uploads were recorded); `key`: added over MCP with this key. */
-  by: { kind: 'you' } | { kind: 'key'; name: string };
+  /**
+   * `you`: added on the web (or before MCP uploads were recorded); `key`:
+   * added over MCP with this key -- one group per key, even when two share
+   * a name, and still listed under it once the key is revoked.
+   */
+  by: { kind: 'you' } | { kind: 'key'; id: string; name: string; revoked: boolean };
   items: CheckSource[];
 }
 
+/**
+ * The web sources one domain governs, under the host first shown for it
+ * (`www.mom.gov.sg`; ticks match as the policy table spells it, without
+ * `www.`). A source read from several hosts -- it redirected, or a site's
+ * entry did -- is listed under each one whose rule applies (§2).
+ */
 export interface DomainGroup {
   domain: string;
   /** The policy row's sentence, for a denied or credited domain. */
@@ -90,6 +99,7 @@ export interface PublishCheck {
   ree: { id: string; name: string; queryFee: number; isPublic: boolean; isPublished: boolean; description: string };
   uploads: UploadGroup[];
   web: {
+    /** Grouped by domain like the others; every source in them must go to the trash first. */
     deny: DomainGroup[];
     attribution: (DomainGroup & { creditNames: string[]; credited: boolean })[];
     unverified: DomainGroup[];
@@ -100,9 +110,15 @@ export interface PublishCheck {
   findings: CheckFindings;
   /** Before any tick: the dialog recomputes them with its ticks (`publishBlockers`). */
   blockers: PublishBlocker[];
+  /**
+   * Nothing stands in the way but the owner's ticks, which come with the
+   * publish itself, and a finished self-test still holds. A failed one
+   * still needs the second confirmation (`force`).
+   */
+  readyToPublish: boolean;
   /** The latest self-test, of any status. */
   selfTest: SelfTestView | null;
-  /** The latest finished one, when it is not the latest (one errored since): what a publish may rest on. */
+  /** The latest finished one, when it is not the latest (one errored or was cancelled since): what a publish may rest on. */
   usableSelfTest: SelfTestView | null;
   fee: number;
   runsToday: number;
@@ -146,45 +162,76 @@ async function testView(executor: Executor, test: TestRow, now: Pick<RunSnapshot
   };
 }
 
+/** Runs the reads side by side, or one after another (a transaction's connection takes one query at a time). */
+async function readAll<T extends readonly (() => PromiseLike<unknown>)[]>(sequential: boolean, reads: T): Promise<{ -readonly [I in keyof T]: Awaited<ReturnType<T[I]>> }> {
+  if (!sequential) return (await Promise.all(reads.map((read) => read()))) as { -readonly [I in keyof T]: Awaited<ReturnType<T[I]>> };
+  const done: unknown[] = [];
+  for (const read of reads) done.push(await read());
+  return done as { -readonly [I in keyof T]: Awaited<ReturnType<T[I]>> };
+}
+
 function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
   const groups = new Map<string, T[]>();
   for (const item of items) groups.set(key(item), [...(groups.get(key(item)) ?? []), item]);
   return groups;
 }
 
+/** Blockers the owner clears with a tick on the publish itself. */
+const TICK_BLOCKERS: readonly PublishBlocker['code'][] = ['upload_rights', 'domain_rights'];
+
 /**
  * The publish check of one of the owner's Rees, or null for anyone else's
  * or a deleted one. Sources in the trash are left out; paused, failed and
  * processing ones are listed (they are the Ree's, shown on its page).
+ * Inside a transaction (the publish's own check) the reads run one after
+ * another, as a transaction's connection takes one query at a time.
  */
 export async function publishCheck(executor: Executor, ownerId: string, reeId: string, now = new Date()): Promise<PublishCheck | null> {
   const ree = await ownedRee(executor, ownerId, reeId);
   if (!ree) return null;
-  const [rows, policies, snapshot, tests, [runs]] = await Promise.all([
-    executor
-      .select({
-        id: k.id,
-        kind: k.kind,
-        title: k.title,
-        source: k.source,
-        fileSize: k.fileSize,
-        chars: sql<number>`char_length(coalesce(${k.content}, ''))`,
-        status: k.status,
-        enabled: k.enabled,
-        keyName: schema.apiKey.name,
-      })
-      .from(k)
-      .leftJoin(schema.apiKey, eq(schema.apiKey.id, k.addedViaKey))
-      .where(and(eq(k.reeId, ree.id), isNull(k.deletedAt)))
-      .orderBy(k.createdAt, k.id),
-    sourcePolicies(executor),
-    takeSnapshot(executor, ree.id, ree.systemPrompt, now),
-    executor.select().from(schema.reeSelfTest).where(eq(schema.reeSelfTest.reeId, ree.id)).orderBy(desc(schema.reeSelfTest.createdAt)).limit(10),
-    executor
-      .select({ n: count() })
-      .from(schema.reeSelfTest)
-      .where(and(eq(schema.reeSelfTest.reeId, ree.id), gte(schema.reeSelfTest.createdAt, new Date(now.getTime() - 24 * 3_600_000)), inArray(schema.reeSelfTest.status, [...OPEN_SELF_TEST_STATUSES, ...FINISHED_SELF_TEST_STATUSES]))),
-  ]);
+  const [rows, origins, policies, snapshot, [latestRow], [finishedRow], [runs]] = await readAll('rollback' in executor, [
+    () =>
+      executor
+        .select({
+          id: k.id,
+          kind: k.kind,
+          title: k.title,
+          source: k.source,
+          fileSize: k.fileSize,
+          chars: sql<number>`char_length(coalesce(${k.content}, ''))`,
+          status: k.status,
+          enabled: k.enabled,
+          keyId: k.addedViaKey,
+          keyName: schema.apiKey.name,
+          keyRevokedAt: schema.apiKey.revokedAt,
+        })
+        .from(k)
+        .leftJoin(schema.apiKey, eq(schema.apiKey.id, k.addedViaKey))
+        .where(and(eq(k.reeId, ree.id), isNull(k.deletedAt)))
+        .orderBy(k.createdAt, k.id),
+    /* Where each fetched page was finally read from: the origin of every chunk's address, once per source. */
+    () =>
+      executor
+        .selectDistinct({ knowledgeId: schema.chunk.knowledgeId, origin: sql<string | null>`substring(${schema.chunk.locator} ->> 'url' from '^[A-Za-z][A-Za-z0-9+.-]*://[^/?#]+')` })
+        .from(schema.chunk)
+        .where(and(eq(schema.chunk.reeId, ree.id), sql`${schema.chunk.locator} ? 'url'`)),
+    () => sourcePolicies(executor),
+    () => takeSnapshot(executor, ree.id, ree.systemPrompt, now),
+    () => executor.select().from(schema.reeSelfTest).where(eq(schema.reeSelfTest.reeId, ree.id)).orderBy(desc(schema.reeSelfTest.createdAt), desc(schema.reeSelfTest.number)).limit(1),
+    /* Asked for on its own, so any number of errored runs since cannot hide it. */
+    () =>
+      executor
+        .select()
+        .from(schema.reeSelfTest)
+        .where(and(eq(schema.reeSelfTest.reeId, ree.id), inArray(schema.reeSelfTest.status, [...FINISHED_SELF_TEST_STATUSES])))
+        .orderBy(desc(schema.reeSelfTest.createdAt), desc(schema.reeSelfTest.number))
+        .limit(1),
+    () =>
+      executor
+        .select({ n: count() })
+        .from(schema.reeSelfTest)
+        .where(and(eq(schema.reeSelfTest.reeId, ree.id), gte(schema.reeSelfTest.createdAt, new Date(now.getTime() - 24 * 3_600_000)), inArray(schema.reeSelfTest.status, [...OPEN_SELF_TEST_STATUSES, ...FINISHED_SELF_TEST_STATUSES]))),
+  ] as const);
 
   const sources = rows.map((row) => ({ ...row, chars: Number(row.chars) }));
   const view = (row: (typeof sources)[number]): CheckSource => ({
@@ -198,23 +245,42 @@ export async function publishCheck(executor: Executor, ownerId: string, reeId: s
     enabled: row.enabled,
   });
 
-  /* Uploads: one group per way they came in, the web's first. */
+  /* Uploads: one group per way they came in, the web's first, then each key in the order it first added one. */
   const uploaded = sources.filter((row) => !isFetchedKind(row.kind));
-  const uploads: UploadGroup[] = [...groupBy(uploaded, (row) => row.keyName ?? '').entries()]
-    .sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)))
-    .map(([name, items]) => ({ by: name === '' ? { kind: 'you' as const } : { kind: 'key' as const, name }, items: items.map(view) }));
+  const uploads: UploadGroup[] = [...groupBy(uploaded, (row) => row.keyId ?? '').entries()]
+    .sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : 0))
+    .map(([keyId, items]) => ({
+      by: keyId === '' ? { kind: 'you' as const } : { kind: 'key' as const, id: keyId, name: items[0]!.keyName ?? '', revoked: items[0]!.keyRevokedAt !== null },
+      items: items.map(view),
+    }));
 
-  /* The web: by host, then by the rule that governs it. A source whose address does not parse is unverified under its raw text. */
+  /* The web: every source by each host its text came from, under the strictest rule that applies (§2). */
+  const fetchedBy = new Map<string, string[]>();
+  for (const { knowledgeId, origin } of origins) if (origin) fetchedBy.set(knowledgeId, [...(fetchedBy.get(knowledgeId) ?? []), origin]);
   const fetched = sources.filter((row) => isFetchedKind(row.kind));
-  const web: PublishCheck['web'] = { deny: [], attribution: [], unverified: [], allowed: 0 };
-  for (const [host, items] of groupBy(fetched, (row) => sourceHost(row.source) ?? row.source ?? '')) {
-    const policy = policyFor(host, policies);
-    const group = { domain: host, reason: policy?.reason ?? '', items: items.map(view) };
-    if (!policy) web.unverified.push(group);
-    else if (policy.rule === 'deny') web.deny.push(group);
-    else if (policy.rule === 'attribution') web.attribution.push({ ...group, creditNames: [...policy.creditNames], credited: credits(ree.description, policy.creditNames) });
-    else web.allowed += items.length;
+  const groups = { deny: new Map<string, DomainGroup>(), attribution: new Map<string, DomainGroup & { creditNames: string[] }>(), unverified: new Map<string, DomainGroup>() };
+  const file = <G extends DomainGroup>(into: Map<string, G>, host: string, make: () => G, row: (typeof sources)[number]) => {
+    const key = policyDomain(host);
+    const group = into.get(key) ?? make();
+    into.set(key, group);
+    if (!group.items.some((item) => item.id === row.id)) group.items.push(view(row));
+  };
+  let allowed = 0;
+  let deniedSources = 0;
+  for (const row of fetched) {
+    const verdict = classifySource(sourceHosts(row.source, fetchedBy.get(row.id) ?? []), policies);
+    if (verdict.allowed) allowed += 1;
+    if (verdict.deny.length) deniedSources += 1;
+    for (const { host, row: policy } of verdict.deny) file(groups.deny, host, () => ({ domain: host, reason: policy.reason, items: [] }), row);
+    for (const { host, row: policy } of verdict.attribution) file(groups.attribution, host, () => ({ domain: host, reason: policy.reason, creditNames: [...policy.creditNames], items: [] }), row);
+    for (const host of verdict.unverified) file(groups.unverified, host, () => ({ domain: host, reason: '', items: [] }), row);
   }
+  const web: PublishCheck['web'] = {
+    deny: [...groups.deny.values()],
+    attribution: [...groups.attribution.values()].map((group) => ({ ...group, credited: credits(ree.description, group.creditNames) })),
+    unverified: [...groups.unverified.values()],
+    allowed,
+  };
 
   const readiness = {
     total: sources.length,
@@ -226,13 +292,12 @@ export async function publishCheck(executor: Executor, ownerId: string, reeId: s
     hasIntro: ree.description.trim() !== '',
   };
 
-  const latest = tests[0] ? await testView(executor, tests[0], snapshot) : null;
-  const finished = tests.find((test) => isFinishedSelfTest(test.status));
-  const usable = !finished ? null : finished.id === latest?.id ? latest : await testView(executor, finished, snapshot);
+  const latest = latestRow ? await testView(executor, latestRow, snapshot) : null;
+  const usable = !finishedRow ? null : finishedRow.id === latest?.id ? latest : await testView(executor, finishedRow, snapshot);
   const selfTest: CheckFindings['selfTest'] = latest && isOpenSelfTest(latest.status) ? 'running' : !usable ? 'none' : usable.validity !== 'valid' ? 'stale' : usable.passed ? 'passed' : 'failed';
 
   const findings: CheckFindings = {
-    deniedSources: web.deny.reduce((sum, group) => sum + group.items.length, 0),
+    deniedSources,
     uploads: uploaded.length,
     unverifiedDomains: web.unverified.map((group) => group.domain),
     uncredited: web.attribution.filter((group) => !group.credited).flatMap((group) => group.creditNames.slice(0, 1)),
@@ -241,6 +306,7 @@ export async function publishCheck(executor: Executor, ownerId: string, reeId: s
     ready: snapshot.knowledge.length,
     selfTest,
   };
+  const blockers = publishBlockers(findings);
 
   return {
     ree: { id: ree.id, name: ree.name, queryFee: ree.queryFee, isPublic: ree.isPublic, isPublished: ree.isPublished, description: ree.description },
@@ -248,7 +314,8 @@ export async function publishCheck(executor: Executor, ownerId: string, reeId: s
     web,
     readiness,
     findings,
-    blockers: publishBlockers(findings),
+    blockers,
+    readyToPublish: (selfTest === 'passed' || selfTest === 'failed') && blockers.every((blocker) => TICK_BLOCKERS.includes(blocker.code)),
     selfTest: latest,
     usableSelfTest: usable && usable.id !== latest?.id ? usable : null,
     fee: SELF_TEST_FEE,

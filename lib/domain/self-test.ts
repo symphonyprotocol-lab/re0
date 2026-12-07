@@ -6,6 +6,7 @@
  */
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import type { RunSnapshot } from '@/lib/domain/bounty';
+import { policyDomain } from '@/lib/domain/source-policy';
 
 /** Four questions it should answer and two it should decline (§3.2). */
 export const SELF_TEST_ANSWERABLE = 4;
@@ -152,6 +153,7 @@ export interface CheckFindings {
   selfTest: 'none' | 'running' | 'stale' | 'passed' | 'failed';
 }
 
+/** The owner's ticks for one publish. A domain is matched as the policy table spells it: `www.mom.gov.sg` and `mom.gov.sg` are one tick. */
 export interface PublishTicks {
   uploads?: boolean;
   domains?: readonly string[];
@@ -173,8 +175,8 @@ export function publishBlockers(findings: CheckFindings, ticks: PublishTicks = {
   const blockers: PublishBlocker[] = [];
   if (findings.deniedSources > 0) blockers.push({ code: 'denied_sources', count: findings.deniedSources });
   if (findings.uploads > 0 && ticks.uploads !== true) blockers.push({ code: 'upload_rights' });
-  const ticked = new Set(ticks.domains ?? []);
-  const unticked = findings.unverifiedDomains.filter((domain) => !ticked.has(domain));
+  const ticked = new Set((ticks.domains ?? []).map(policyDomain));
+  const unticked = findings.unverifiedDomains.filter((domain) => !ticked.has(policyDomain(domain)));
   if (unticked.length > 0) blockers.push({ code: 'domain_rights', domains: [...unticked] });
   if (findings.uncredited.length > 0) blockers.push({ code: 'attribution_missing', names: [...findings.uncredited] });
   if (findings.processing > 0) blockers.push({ code: 'sources_processing', count: findings.processing });

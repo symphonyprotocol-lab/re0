@@ -30,16 +30,54 @@ export function isFetchedKind(kind: string): kind is (typeof FETCHED_KINDS)[numb
 export function sourceHost(url: string | null | undefined): string | null {
   if (!url) return null;
   try {
-    const host = new URL(url).hostname.toLowerCase().replace(/\.$/, '');
+    const host = new URL(url).hostname.toLowerCase().replace(/\.+$/, '');
     return host || null;
   } catch {
     return null;
   }
 }
 
+/**
+ * The hosts a fetched source's text came from: the address it was added
+ * with and the address every page it holds was finally read from (after
+ * redirects; `fetched` are those pages' addresses, from the chunk
+ * locators). Unique as the policy table spells them, each kept as first
+ * shown. An address that does not parse is kept as its raw text when
+ * nothing else names the source.
+ */
+export function sourceHosts(source: string | null, fetched: readonly string[] = []): string[] {
+  const hosts = new Map<string, string>();
+  for (const url of [source, ...fetched]) {
+    const host = sourceHost(url);
+    if (host && !hosts.has(policyDomain(host))) hosts.set(policyDomain(host), host);
+  }
+  if (hosts.size === 0 && source) hosts.set(source, source);
+  return [...hosts.values()];
+}
+
+/**
+ * What governs a source read from these hosts. A denied host makes the
+ * whole source denied; otherwise every attribution host must be credited
+ * and every unverified one ticked. `allowed` only when every host is
+ * `allow`. A host that only proxies or archives another site
+ * (web.archive.org/…/mas.gov.sg) and an IP address are judged as
+ * themselves: unverified unless the table names them.
+ */
+export function classifySource<T extends Pick<SourcePolicyRow, 'domain' | 'rule'>>(
+  hosts: readonly string[],
+  rows: ReadonlyMap<string, T>,
+): { deny: { host: string; row: T }[]; attribution: { host: string; row: T }[]; unverified: string[]; allowed: boolean } {
+  const ruled = hosts.map((host) => ({ host, row: policyFor(host, rows) }));
+  const deny = ruled.filter((entry): entry is { host: string; row: T } => entry.row?.rule === 'deny');
+  if (deny.length) return { deny, attribution: [], unverified: [], allowed: false };
+  const attribution = ruled.filter((entry): entry is { host: string; row: T } => entry.row?.rule === 'attribution');
+  const unverified = ruled.filter((entry) => !entry.row).map((entry) => entry.host);
+  return { deny: [], attribution, unverified, allowed: hosts.length > 0 && !attribution.length && !unverified.length };
+}
+
 /** How the policy table spells a host: lower-case, without `www.` and a trailing dot. */
 export function policyDomain(host: string): string {
-  return host.trim().toLowerCase().replace(/\.$/, '').replace(/^www\./, '');
+  return host.trim().toLowerCase().replace(/\.+$/, '').replace(/^www\./, '');
 }
 
 /**
