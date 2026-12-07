@@ -100,17 +100,15 @@ export async function PayoutCard({ userId }: { userId: string }) {
           )}
         </div>
         {closed && <Note tone="warn">{kyc === 'none' ? t.payouts.identity.closed.none : t.payouts.identity.closed.resubmit}</Note>}
-        {(overview.maturing > 0 || overview.locked > 0 || overview.withheld > 0) && (
+        {(overview.maturing > 0 || overview.locked > 0) && (
           <p className="acct-fine">
             {overview.maturing > 0 && overview.nextMaturesAt && (
               <>
                 {fill(c.maturing, { amount: usd(overview.maturing), days: String(EARNED_MATURITY_DAYS), next: usd(overview.nextMaturing), date: formatShortDate(overview.nextMaturesAt, Date.now(), locale) })}
-                {(overview.locked > 0 || overview.withheld > 0) && <br />}
+                {overview.locked > 0 && <br />}
               </>
             )}
             {overview.locked > 0 && fill(c.locked, { amount: usd(overview.locked) })}
-            {overview.locked > 0 && overview.withheld > 0 && <br />}
-            {overview.withheld > 0 && fill(c.withheld, { amount: usd(overview.withheld) })}
           </p>
         )}
         {blocked && verified && <Note tone="warn" icon="clock">{blocked}</Note>}

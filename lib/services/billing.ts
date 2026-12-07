@@ -408,6 +408,38 @@ async function holdGrantIds(executor: Executor, holdIds: readonly (string | null
   return holds.flatMap((hold) => hold.allocations.map((entry) => entry.grantId));
 }
 
+/**
+ * Every grant a refund, chargeback or reversal of `purchase` may touch, in
+ * one pass in the grant lock order (credits.ts): its own grant, the buyer's
+ * grants with credits left, those its earned deduction drew on, the owners'
+ * earnings it paid for (and Packs converted from them), and every grant its
+ * ledger lines moved (voids, restores, chargebacks, returns). The
+ * purchase's debts go first, oldest first, as a new grant paying debts
+ * (`addGrant`) takes them before the grants it restores. What the
+ * adjustment locks afterwards is already held, so two adjustments of
+ * purchases whose buyers paid each other wait for each other without
+ * crossing. Returns the locked grants.
+ */
+async function lockAdjustmentGrants(tx: Tx, purchase: typeof schema.purchase.$inferSelect) {
+  await tx.select({ id: schema.creditDebt.id }).from(schema.creditDebt).where(eq(schema.creditDebt.purchaseId, purchase.id)).orderBy(asc(schema.creditDebt.createdAt), asc(schema.creditDebt.id)).for('update');
+  const lines = await tx.select({ allocations: schema.creditEntry.allocations }).from(schema.creditEntry).where(eq(schema.creditEntry.refId, purchase.id));
+  const ids = [...new Set([...lines.flatMap((line) => (line.allocations ?? []).map((entry) => entry.grantId)), ...(await holdGrantIds(tx, [purchase.earnedHoldId]))])];
+  const { creditGrant } = schema;
+  return tx
+    .select()
+    .from(creditGrant)
+    .where(
+      or(
+        eq(creditGrant.purchaseId, purchase.id),
+        eq(creditGrant.fundingPurchaseId, purchase.id),
+        and(eq(creditGrant.userId, purchase.userId), gt(creditGrant.remaining, 0)),
+        ...(ids.length > 0 ? [inArray(creditGrant.id, ids)] : []),
+      ),
+    )
+    .orderBy(asc(creditGrant.createdAt), asc(creditGrant.id))
+    .for('update');
+}
+
 /** The user's checkouts not yet replaced whose earned hold is still held. */
 async function openEarnedCheckouts(executor: Executor, userId: string): Promise<CheckoutRow[]> {
   const rows = await executor
@@ -900,8 +932,9 @@ async function applyAdjustment(tx: Tx, adjustment: PaddleAdjustment, now: Date):
   const credits = reversalCredits(purchase, minorUnits(adjustment.totals?.total));
   const chargeback = adjustment.action === 'chargeback';
   let debtId: string | null = null;
+  const locked = await lockAdjustmentGrants(tx, purchase);
   if (credits > 0) {
-    const [own] = await tx.select().from(schema.creditGrant).where(eq(schema.creditGrant.purchaseId, purchase.id)).for('update');
+    const own = locked.find((grant) => grant.purchaseId === purchase.id);
     /* A Plan period that ended: what expired unused (or is left but no longer spendable) was never spent, so it is not owed. */
     let due = credits;
     if (own && own.source === 'plan' && own.expiresAt && own.expiresAt.getTime() <= now.getTime()) {
@@ -910,8 +943,8 @@ async function applyAdjustment(tx: Tx, adjustment: PaddleAdjustment, now: Date):
     }
     const unowed = credits - due;
     /* The purchase's own grant first (an ended Plan's is not spendable, so it is skipped), then the rest: Plan → welcome → Pack → earned (a take-back reaches earned credits, using the product never does). */
-    /* With the grants a returned deduction goes back to, in one pass (credits.ts `lockUserGrants`). */
-    const { allocations, shortfall } = due > 0 ? takeBack(await lockUserGrants(tx, purchase.userId, await holdGrantIds(tx, [purchase.earnedHoldId])), own?.id ?? null, due, now) : { allocations: [], shortfall: 0 };
+    const buyers = locked.filter((grant) => grant.userId === purchase.userId && grant.remaining > 0);
+    const { allocations, shortfall } = due > 0 ? takeBack(buyers, own?.id ?? null, due, now) : { allocations: [], shortfall: 0 };
     await moveGrants(tx, allocations, -1);
     const taken = due - shortfall;
     const fromOwn = allocations.filter((entry) => entry.grantId === own?.id).reduce((sum, entry) => sum + entry.amount, 0);
@@ -1123,12 +1156,13 @@ async function reverseChargeback(tx: Tx, purchase: typeof schema.purchase.$infer
     : purchase.reversedCredits;
   const restore = Math.min(purchase.reversedCredits, Math.max(0, share));
   let left = restore;
+  await lockAdjustmentGrants(tx, purchase);
+  /* Newest first; locked above, oldest first. */
   const debts = await tx
     .select()
     .from(schema.creditDebt)
     .where(and(eq(schema.creditDebt.purchaseId, purchase.id), gt(schema.creditDebt.remaining, 0)))
-    .orderBy(desc(schema.creditDebt.createdAt))
-    .for('update');
+    .orderBy(desc(schema.creditDebt.createdAt));
   let cancelled = 0;
   for (const debt of debts) {
     if (left === 0) break;
@@ -1152,8 +1186,6 @@ async function reverseChargeback(tx: Tx, purchase: typeof schema.purchase.$infer
   const ids = [...owed].filter(([, amount]) => amount > 0).map(([grantId]) => grantId);
   /* The earned credits the chargeback gave back are paid again, in the same share; what is no longer there is owed. */
   const retake = purchase.earnedReturned === 0 || purchase.reversedCredits === 0 ? 0 : restore === purchase.reversedCredits ? purchase.earnedReturned : Math.min(purchase.earnedReturned, Math.round((purchase.earnedReturned * restore) / purchase.reversedCredits));
-  /* Taking them again reads the account's grants: those and the ones given back here, locked in one pass (credits.ts `lockUserGrants`). */
-  if (retake > 0) await lockUserGrants(tx, purchase.userId, [...ids, ...(await holdGrantIds(tx, [purchase.earnedHoldId]))]);
   const grants = await lockGrants(tx, ids);
   /* The purchase's own grant first, then the others oldest first (id breaks a tie); a grant that can no longer be spent (an ended Plan period) is not revived. */
   grants.sort((x, y) => Number(y.purchaseId === purchase.id) - Number(x.purchaseId === purchase.id) || x.createdAt.getTime() - y.createdAt.getTime() || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));

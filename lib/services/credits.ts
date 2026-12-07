@@ -172,7 +172,7 @@ export async function addGrant(
     .select({ id: schema.creditDebt.id, remaining: schema.creditDebt.remaining, purchaseId: schema.creditDebt.purchaseId })
     .from(schema.creditDebt)
     .where(and(eq(schema.creditDebt.userId, input.userId), gt(schema.creditDebt.remaining, 0), input.source === 'earned' ? isNotNull(schema.creditDebt.purchaseId) : undefined))
-    .orderBy(asc(schema.creditDebt.createdAt))
+    .orderBy(asc(schema.creditDebt.createdAt), asc(schema.creditDebt.id))
     .for('update');
   const offsets = offsetDebts(debts, input.amount);
   const offset = offsets.reduce((sum, entry) => sum + entry.amount, 0);
@@ -329,7 +329,6 @@ const grantFields = () => ({
   expiresAt: schema.creditGrant.expiresAt,
   createdAt: schema.creditGrant.createdAt,
   withdrawableAt: schema.creditGrant.withdrawableAt,
-  bountyFunded: schema.creditGrant.bountyFunded,
 });
 
 /**
@@ -448,8 +447,6 @@ export interface HoldInput {
   sources?: readonly GrantSource[];
   /** Only withdrawable earned grants may pay: paid for and matured (a payout, review H2). */
   withdrawableOnly?: boolean;
-  /** Bounty rewards may not pay (a payout from an account barred for a violation or a second account, docs/design/bounties.md §5.4). */
-  withoutBountyFunded?: boolean;
   /** Only earned grants a payout could draw on may pay (a Plan or Pack deduction, review B1). */
   deductibleOnly?: boolean;
 }
@@ -462,7 +459,7 @@ export interface HoldInput {
 export async function placeHold(tx: Tx, input: HoldInput, now = new Date()): Promise<string> {
   const sources = input.sources ?? SPENDABLE_SOURCES;
   const grants = (await grantsOf(tx, input.userId, true)).filter(
-    (grant) => (!input.withdrawableOnly || isWithdrawable(grant, now)) && (!input.deductibleOnly || isDeductible(grant, now)) && !(input.withoutBountyFunded && grant.bountyFunded),
+    (grant) => (!input.withdrawableOnly || isWithdrawable(grant, now)) && (!input.deductibleOnly || isDeductible(grant, now)),
   );
   const allocations = allocate(grants, input.amount, now, sources);
   await moveGrants(tx, allocations, -1);

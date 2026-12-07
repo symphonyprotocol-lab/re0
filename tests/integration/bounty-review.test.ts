@@ -44,6 +44,7 @@ const { takeDownRee } = await import('@/lib/services/admin-rees');
 const { setUserDisabled } = await import('@/lib/services/admin-users');
 const adminBounties = await import('@/lib/services/admin-bounties');
 const payouts = await import('@/lib/services/payouts');
+const { earnedBalance } = await import('@/lib/services/earned');
 const adminUsers = await import('@/lib/services/admin-users');
 const { settleLeftovers } = await import('@/lib/services/bounty-runs');
 const { takeSnapshot } = await import('@/lib/services/bounty-snapshot');
@@ -847,6 +848,18 @@ async function rewardFullyTakenBack(winner: { id: string; userId: string; awardG
   expect(held).toEqual([]);
 }
 
+/** The reward taken back to nothing, with its clawback line, and no payout still open holding any of it. */
+async function rewardClawed(winner: { id: string; userId: string; awardGrantId: string | null }) {
+  expect(await grantRow(winner.awardGrantId!)).toMatchObject({ remaining: 0, clawedBackEntryId: winner.id });
+  const lines = await db()
+    .select()
+    .from(schema.creditEntry)
+    .where(and(eq(schema.creditEntry.userId, winner.userId), eq(schema.creditEntry.reason, 'bounty_reward_clawback'), eq(schema.creditEntry.refId, winner.id)));
+  expect(lines).toHaveLength(1);
+  const held = await db().select().from(schema.creditHold).where(and(eq(schema.creditHold.userId, winner.userId), eq(schema.creditHold.kind, 'payout'), eq(schema.creditHold.status, 'held')));
+  for (const hold of held) expect(hold.allocations.map((part) => part.grantId)).not.toContain(winner.awardGrantId);
+}
+
 describeWithDb('提现和违规下架同时发生', () => {
   it('a payout request that got the grants first is seen and rejected by the takedown', async () => {
     const admin = await consoleAdministrator();
@@ -895,47 +908,65 @@ describeWithDb('提现和违规下架同时发生', () => {
     await rewardFullyTakenBack(winner, b.rewardCredits);
   });
 
-  it('an account barred for a violation or a second account withdraws its other earnings, never its bounty rewards; a keep-public bar withholds nothing', async () => {
-    for (const reason of ['violation', 'multi_account', 'keep_public'] as const) {
+  it('with other earnings, a payout request and a violation takedown in either order: the reward is taken back whole, no open payout draws on it', async () => {
+    for (const order of ['request first', 'takedown first'] as const) {
+      const admin = await consoleAdministrator();
       const b = await liveBounty();
       const winner = await entryIn(b, 'awarded');
-      await payable(winner.userId);
-      const other = await earned(winner.userId, 5_000);
-      await db().insert(schema.bountyBan).values({ userId: winner.userId, reason, entryId: winner.id });
-      const overview = await payouts.payoutOverview(winner.userId);
-      if (reason === 'keep_public') {
-        expect(overview).toMatchObject({ withdrawable: b.rewardCredits + 5_000, withheld: 0 });
-        /* Both together, the reward included. */
-        expect(await settle(payouts.requestPayout(winner.userId, b.rewardCredits + 5_000))).toMatchObject({ ok: true, value: { status: 'pending' } });
+      const kycId = await payable(winner.userId);
+      const others = [await earned(winner.userId, 5_000), await earned(winner.userId, 7_000, true)];
+      const ask = () => payouts.requestPayout(winner.userId, 10_000);
+      const take = () => takeDownRee(admin.id, winner.reeId, 'Copied from a book', new Date(), violation);
+      let asked: Settled<Awaited<ReturnType<typeof ask>>>;
+      let taken: Settled<Awaited<ReturnType<typeof take>>>;
+      if (order === 'request first') {
+        /* The request stops at the payout row with its hold placed; the takedown waits for its payout lock. */
+        [asked, taken] = await inTurn((tx) => tx.select({ id: schema.kycRecord.id }).from(schema.kycRecord).where(eq(schema.kycRecord.id, kycId)).for('update'), ask, take);
+      } else {
+        /* The takedown stops at its first ledger line with the payout lock and the reward held; the request waits for it. */
+        [taken, asked] = await inTurn((tx) => tx.execute(sql`lock table ${schema.creditEntry} in share mode`), take, ask);
+      }
+      expect(taken.ok).toBe(true);
+      await rewardClawed(winner);
+      if (!asked.ok) {
+        /* Refused only for want of balance. */
+        expect(codeOf(asked)).toBe('over_balance');
         continue;
       }
-      expect(overview).toMatchObject({ withdrawable: 5_000, withheld: b.rewardCredits, stage: 'eligible' });
-      /* More than the other earnings, coverable only with the reward (alone, or mixed with them): refused, saying why. */
-      expect(codeOf(await settle(payouts.requestPayout(winner.userId, 6_000)))).toBe('bounty_banned');
-      expect(codeOf(await settle(payouts.requestPayout(winner.userId, b.rewardCredits)))).toBe('bounty_banned');
-      expect(codeOf(await settle(payouts.requestPayout(winner.userId, b.rewardCredits + 5_001)))).toBe('over_balance');
-      /* All that may be withdrawn: the other earnings, from their own grant only. */
-      const asked = await settle(payouts.requestPayout(winner.userId, undefined));
-      expect(asked).toMatchObject({ ok: true, value: { status: 'pending', credits: 5_000 } });
-      const [hold] = await db().select().from(schema.creditHold).where(eq(schema.creditHold.id, (asked as { value: { holdId: string } }).value.holdId));
-      expect(hold!.allocations.map((entry) => entry.grantId)).toEqual([other]);
-      expect((await grantRow(winner.awardGrantId!)).remaining).toBe(b.rewardCredits);
+      const row = (await payoutsOf(winner.userId)).find((payout) => payout.id === asked.value.id)!;
+      /* Released by the takedown, or placed on the other earnings only. */
+      if (row.status === 'rejected') continue;
+      expect(row.status).toBe('pending');
+      const [hold] = await db().select().from(schema.creditHold).where(eq(schema.creditHold.id, row.holdId!));
+      for (const part of hold!.allocations) expect(others).toContain(part.grantId);
     }
   });
 
-  it('a violation takedown raises a keep-public ban, so bounty rewards stop being withdrawable; a later keep-public break does not lower it', async () => {
+  it('an account barred for a violation still withdraws its other earnings, another bounty’s reward included', async () => {
     const admin = await consoleAdministrator();
     const b = await liveBounty();
     const winner = await entryIn(b, 'awarded');
     await payable(winner.userId);
-    /* Another bounty's reward, not taken back by this takedown. */
-    await earned(winner.userId, 7_000, true);
+    const others = [await earned(winner.userId, 5_000), await earned(winner.userId, 7_000, true)];
+    expect((await settle(takeDownRee(admin.id, winner.reeId, 'Copied from a book', new Date(), violation))).ok).toBe(true);
+    expect(await banOf(winner.userId)).toMatchObject({ reason: 'violation' });
+    const overview = await payouts.payoutOverview(winner.userId);
+    expect(overview).toMatchObject({ withdrawable: 12_000, stage: 'eligible' });
+    /* The balance page and the payout card show the same figure. */
+    expect((await earnedBalance(db(), winner.userId)).withdrawable).toBe(overview.withdrawable);
+    const asked = await settle(payouts.requestPayout(winner.userId, undefined));
+    expect(asked).toMatchObject({ ok: true, value: { status: 'pending', credits: 12_000 } });
+    const [hold] = await db().select().from(schema.creditHold).where(eq(schema.creditHold.id, (asked as { value: { holdId: string } }).value.holdId));
+    expect(hold!.allocations.map((part) => part.grantId).sort()).toEqual([...others].sort());
+  });
+
+  it('a violation takedown raises a keep-public ban; a later keep-public break does not lower it', async () => {
+    const admin = await consoleAdministrator();
+    const b = await liveBounty();
+    const winner = await entryIn(b, 'awarded');
     await db().insert(schema.bountyBan).values({ userId: winner.userId, reason: 'keep_public', entryId: winner.id });
-    expect(await payouts.payoutOverview(winner.userId)).toMatchObject({ withdrawable: b.rewardCredits + 7_000, withheld: 0 });
     expect((await settle(takeDownRee(admin.id, winner.reeId, 'Copied from a book', new Date(), violation))).ok).toBe(true);
     expect(await banOf(winner.userId)).toMatchObject({ reason: 'violation', entryId: winner.id, createdBy: admin.id });
-    expect(await payouts.payoutOverview(winner.userId)).toMatchObject({ withdrawable: 0, withheld: 7_000 });
-    expect(codeOf(await settle(payouts.requestPayout(winner.userId, 5_000)))).toBe('bounty_banned');
     await db().transaction((tx) => bans.writeBan(tx, { userId: winner.userId, reason: 'keep_public', entryId: winner.id, createdBy: null }, new Date()));
     expect(await banOf(winner.userId)).toMatchObject({ reason: 'violation' });
   });
@@ -991,18 +1022,20 @@ describeWithDb('违规下架和其他动用 credits 的改动同时发生', () =
     await rewardFullyTakenBack(winner, b.rewardCredits);
   });
 
-  it('a query-fee hold at the same moment as the takedown: both done, the reward taken back whole', async () => {
-    const admin = await consoleAdministrator();
-    const b = await liveBounty();
-    const winner = await entryIn(b, 'awarded');
-    await db().transaction((tx) => addGrant(tx, { userId: winner.userId, source: 'pack', amount: 5_000, reason: 'admin_adjust', refId: winner.userId }));
-    const [held, taken] = await Promise.all([
-      settle(db().transaction((tx) => placeHold(tx, { userId: winner.userId, kind: 'post', ledger: 'chat_fee', amount: 300, refId: crypto.randomUUID(), note: 'post answer' }))),
-      settle(takeDownRee(admin.id, winner.reeId, 'Copied from a book', new Date(), violation)),
-    ]);
-    expect(held.ok).toBe(true);
-    expect(taken.ok).toBe(true);
-    await rewardFullyTakenBack(winner, b.rewardCredits);
+  it('a query-fee hold and a takedown, in either order: both done, the reward taken back whole', async () => {
+    for (const order of ['hold first', 'takedown first'] as const) {
+      const admin = await consoleAdministrator();
+      const b = await liveBounty();
+      const winner = await entryIn(b, 'awarded');
+      await db().transaction((tx) => addGrant(tx, { userId: winner.userId, source: 'pack', amount: 5_000, reason: 'admin_adjust', refId: winner.userId }));
+      const hold = (): Promise<unknown> => db().transaction((tx) => placeHold(tx, { userId: winner.userId, kind: 'post', ledger: 'chat_fee', amount: 300, refId: crypto.randomUUID(), note: 'post answer' }));
+      const take = (): Promise<unknown> => takeDownRee(admin.id, winner.reeId, 'Copied from a book', new Date(), violation);
+      /* The stand-in holds the ledger: the first stops at its first ledger line with the account's grants (or the reward) held, the second waits for them. */
+      const [first, second] = await inTurn((tx) => tx.execute(sql`lock table ${schema.creditEntry} in share mode`), order === 'hold first' ? hold : take, order === 'hold first' ? take : hold);
+      expect(first.ok).toBe(true);
+      expect(second.ok).toBe(true);
+      await rewardFullyTakenBack(winner, b.rewardCredits);
+    }
   });
 });
 

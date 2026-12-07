@@ -274,8 +274,8 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
   4. `admin_audit`（`bounty.takedown_clawback`），用现有的 `takedown` 通知写明扣回了多少（§10.1）。
 - 选其他理由：照常下架，不扣回，不禁止参加悬赏，`admin_audit`（`bounty.takedown_keep`）。
 - 已经打款（`paid`）的、换成 Pack 的（O18）、在 re0 里花掉的都不追，也不扣用户的其他收入。
-- 扣回先拿这个账号的提现锁（申请提现也是先拿它），再锁提现申请，再一次锁上奖励 grant 和这些申请冻结的 credits。所以和申请提现同时发生时一个等另一个：申请先到，下架会看到它并按第 1 步拒绝；下架先到，申请看到的是扣完的 grant 和禁止记录。
-- 因为 `violation` 或 `multi_account` 写进 `bounty_ban` 的账号，悬赏奖励（`bounty_funded` 的 credits）不能提现：可提现余额不算它们，申请提现也不从它们里扣；要的数只有算上它们才够时，返回 `bounty_banned`。其他收入照常可以提现。禁止之前提交的申请照常审核。解除禁止后恢复。
+- 扣回先拿这个账号的提现锁（申请提现也是先拿它），再锁提现申请，再一次锁上奖励 grant 和这些申请冻结的 credits。所以和申请提现同时发生时一个等另一个：申请先到，下架会看到它并按第 1 步拒绝；下架先到，申请看到的是已经扣回的奖励 grant，只能从其他收入里提。
+- 违规下架只扣回这笔奖励还没提现的部分，并禁止这个账号参加悬赏。其他收入，包括其他悬赏的奖励，都不动，照常可以提现；已经提交的其他提现申请照常审核。
 
 **B. 同一个人用多个账号在同一个悬赏里领了不止一笔**（§11.2）：提现审核时发现，只保留最早的一笔。其余的那笔提现申请拒绝、冻结放回，再照 A 的第 2 步扣回（`bounty_reward_clawback`，`admin_audit` 记 `bounty.duplicate_clawback`），这些账号写进 `bounty_ban`（`reason = 'multi_account'`）。核对的办法不写进本文。
 
@@ -522,7 +522,7 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 
 ### 11.1 禁止参加悬赏（`bounty_ban`）
 
-三种情况会写进去：保持公开期内主人自己转私有、暂停发布或删除（`keep_public`）；违规下架（`violation`）；一人多账号重复领奖（`multi_account`）。一个账号只有一行：已经因为 `keep_public` 写过的，再因为 `violation` 或 `multi_account` 写时改成后者（之后悬赏奖励不能提现，§5.4）；反过来不会降回 `keep_public`。写进去之后不能参加、不能开始盲测；已经 `entered` 的参赛变 `disqualified`；`pending_review` 和 `approved` 的自动驳回，理由写明。管理员可以在用户详情里看到，也可以解除（写理由，`bounty.unban`）。这些参赛在写禁止记录的事务提交之后逐个处理；cron 每分钟也扫一遍，补上中途没处理完的。Ree 删除、下架之后它的参赛也一样。
+三种情况会写进去：保持公开期内主人自己转私有、暂停发布或删除（`keep_public`）；违规下架（`violation`）；一人多账号重复领奖（`multi_account`）。一个账号只有一行：已经因为 `keep_public` 写过的，再因为 `violation` 或 `multi_account` 写时改成后者；反过来不会降回 `keep_public`。写进去之后不能参加、不能开始盲测；已经 `entered` 的参赛变 `disqualified`；`pending_review` 和 `approved` 的自动驳回，理由写明。管理员可以在用户详情里看到，也可以解除（写理由，`bounty.unban`）。这些参赛在写禁止记录的事务提交之后逐个处理；cron 每分钟也扫一遍，补上中途没处理完的。Ree 删除、下架之后它的参赛也一样。
 
 ### 11.2 防作弊
 

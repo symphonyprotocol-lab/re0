@@ -57,30 +57,11 @@ export class PayoutRefused extends Error {
 /**
  * Earned credits not yet spent or held that a payout may draw on: paid for
  * by the askers (not from free credits) and past `EARNED_MATURITY_DAYS`
- * (review H2). The most a payout may ask for. An account barred from
- * bounties for a violation or a second account may not withdraw bounty
- * rewards (docs/design/bounties.md §5.4): those are `withheld`, its other
- * earnings stay withdrawable. The bar is read after the grants, so with
- * `lock` a change that held them has committed by then.
+ * (review H2). The most a payout may ask for.
  */
-export async function payoutFunds(executor: Executor, userId: string, lock = false, now = new Date()): Promise<{ available: number; withheld: number }> {
-  const grants = (await grantsOf(executor, userId, lock)).filter((grant) => isWithdrawable(grant, now));
-  const barred = await barredFromRewards(executor, userId);
-  const withheld = barred ? grants.filter((grant) => grant.bountyFunded).reduce((sum, grant) => sum + grant.remaining, 0) : 0;
-  return { available: grants.reduce((sum, grant) => sum + grant.remaining, 0) - withheld, withheld };
-}
-
 export async function withdrawable(executor: Executor, userId: string, lock = false, now = new Date()): Promise<number> {
-  return (await payoutFunds(executor, userId, lock, now)).available;
-}
-
-/** Accounts barred from bounties for a violation or a second account (§5.4): their bounty rewards are not withdrawn. */
-async function barredFromRewards(executor: Executor, userId: string): Promise<boolean> {
-  const [ban] = await executor
-    .select({ userId: schema.bountyBan.userId })
-    .from(schema.bountyBan)
-    .where(and(eq(schema.bountyBan.userId, userId), inArray(schema.bountyBan.reason, ['violation', 'multi_account'])));
-  return Boolean(ban);
+  const grants = await grantsOf(executor, userId, lock);
+  return grants.filter((grant) => isWithdrawable(grant, now)).reduce((sum, grant) => sum + grant.remaining, 0);
 }
 
 /**
@@ -141,7 +122,7 @@ async function standing(executor: Executor, userId: string, now: Date, lock = fa
   if (!account) throw new PayoutRefused('not_found');
   const latest = await latestKyc(executor, userId);
   const open = await openPayout(executor, userId);
-  const { available, withheld } = await payoutFunds(executor, userId, lock, now);
+  const available = await withdrawable(executor, userId, lock, now);
   const minimum = await effectivePayoutMinimum(executor, account.payoutMinCredits);
   const kyc = kycState(latest);
   const stage = payoutStage({
@@ -154,7 +135,7 @@ async function standing(executor: Executor, userId: string, now: Date, lock = fa
     minimum: minimum.credits,
     now,
   });
-  return { account, latest, kyc, open, available, withheld, stage, minimum };
+  return { account, latest, kyc, open, available, stage, minimum };
 }
 
 /* ------------------------------------------------------------- the user */
@@ -181,8 +162,6 @@ export interface PayoutOverview {
   nextMaturing: number;
   /** Earnings paid from askers' free credits: spendable, never withdrawable. */
   locked: number;
-  /** Bounty rewards of an account barred for a violation or a second account: not withdrawable (§5.4). */
-  withheld: number;
   open: PayoutRow | null;
   history: PayoutRow[];
 }
@@ -190,7 +169,7 @@ export interface PayoutOverview {
 /** The billing card, the dashboard guide and `GET /api/billing/payouts`. */
 export async function payoutOverview(userId: string, now = new Date()): Promise<PayoutOverview> {
   const database = db();
-  const { account, kyc, open, available, withheld, stage, minimum } = await standing(database, userId, now);
+  const { account, kyc, open, available, stage, minimum } = await standing(database, userId, now);
   const history = await database.select().from(schema.payout).where(eq(schema.payout.userId, userId)).orderBy(desc(schema.payout.createdAt)).limit(50);
   const holdUntil = paypalHoldUntil(account.paypalEmailChangedAt);
   const earned = await earnedBreakdown(database, userId, now);
@@ -202,7 +181,6 @@ export async function payoutOverview(userId: string, now = new Date()): Promise<
     paypalEmail: account.paypalEmail,
     paypalHoldUntil: holdUntil && holdUntil.getTime() > now.getTime() ? holdUntil : null,
     withdrawable: available,
-    withheld,
     minimum: minimum.credits,
     minimumOverride: minimum.override,
     open,
@@ -244,23 +222,15 @@ export async function requestPayout(userId: string, rawCredits: unknown, now = n
     return await db().transaction(async (tx) => {
       await lockPayoutsOf(tx, userId);
       /* The minimum is read here, in the request's own transaction: a change applies to the next request. */
-      const { account, latest, available, withheld, stage, minimum } = await standing(tx, userId, now, true);
+      const { account, latest, available, stage, minimum } = await standing(tx, userId, now, true);
       if (stage !== 'eligible' && stage !== 'threshold') throw new PayoutRefused(STAGE_REFUSALS[stage]);
       if (account.disabledAt) throw new PayoutRefused('disabled');
       /* A refund that found the credits spent is owed first; it is not paid out of the platform's pocket (review M10). */
       if ((await openDebt(tx, userId)) > 0) throw new PayoutRefused('debt_open');
       const credits = parsePayoutCredits(rawCredits, available, minimum.credits);
-      if (typeof credits !== 'number') {
-        /* More than the other earnings, within them and the withheld bounty rewards: say why (§5.4). */
-        const withRewards = withheld > 0 && credits.error === 'over_balance' ? parsePayoutCredits(rawCredits, available + withheld, minimum.credits) : null;
-        throw new PayoutRefused(typeof withRewards === 'number' ? 'bounty_banned' : credits.error);
-      }
+      if (typeof credits !== 'number') throw new PayoutRefused(credits.error);
       const id = crypto.randomUUID();
-      const holdId = await placeHold(
-        tx,
-        { userId, kind: 'payout', amount: credits, refId: id, note: `PayPal ${account.paypalEmail}`, sources: ['earned'], withdrawableOnly: true, withoutBountyFunded: withheld > 0 },
-        now,
-      );
+      const holdId = await placeHold(tx, { userId, kind: 'payout', amount: credits, refId: id, note: `PayPal ${account.paypalEmail}`, sources: ['earned'], withdrawableOnly: true }, now);
       const [row] = await tx
         .insert(schema.payout)
         .values({ id, userId, credits, paypalEmail: account.paypalEmail!, holdId, kycRecordId: latest!.id, createdAt: now })
