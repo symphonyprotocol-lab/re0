@@ -19,17 +19,18 @@ const IDENTITY = "select oid::text || ' ' || extract(epoch from pg_postmaster_st
 /** Docker on this computer, whatever DOCKER_HOST, DOCKER_CONTEXT, DOCKER_CONFIG or HOME say in the shell. */
 export async function connectDocker(target, tools, stopped) {
   const env = { ...shellEnv(), HOME, PATH: tools.dockerPath ?? process.env.PATH ?? '' };
-  const context = await collect(tools.docker, ['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}'], { env });
+  const run = tools.runDocker ?? ((args, options) => collect(tools.docker, args, options));
+  const context = await run(['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}'], { env });
   if (context.code !== 0) throw new StopError(`${stopped}: Docker did not answer. Open Docker and try again.`);
   const host = context.stdout.trim();
   if (!/^unix:\/\/\/[^\s]+$/.test(host)) throw new StopError(`${stopped}: the current Docker context is not on this computer.`);
   const command = (args) => ['--host', host, ...args];
-  const exec = (args, options = {}) => collect(tools.docker, command(['exec', ...(options.input !== undefined ? ['-i'] : []), POSTGRES, ...args]), { env, ...options });
+  const exec = (args, options = {}) => run(command(['exec', ...(options.input !== undefined ? ['-i'] : []), POSTGRES, ...args]), { env, ...options });
   return {
     env,
     command,
     exec,
-    inspect: (name, format) => collect(tools.docker, command(['inspect', '--type', 'container', '--format', format, name]), { env }),
+    inspect: (name, format) => run(command(['inspect', '--type', 'container', '--format', format, name]), { env }),
     psql: (query, options) => exec(['psql', '-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1', '-U', target.user, '-d', target.database, '-c', query], options),
   };
 }

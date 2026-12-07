@@ -47,10 +47,11 @@ describe('the cover and the avatar', () => {
         for (const name of names) {
           const ree = { id, name, color };
           const token = `var(--color-re-${avatarColor(ree)})`;
-          expect(cover(ree)).toContain(`--cover:${token}`);
-          expect(avatar(ree)).toContain(`--c:${token}`);
-          expect(letters(cover(ree))).toBe(letters(avatar(ree)));
-          expect(letters(cover(ree))).toBe(reeInitials(name));
+          const [coverHtml, avatarHtml] = [cover(ree), avatar(ree)];
+          expect(coverHtml).toContain(`--cover:${token}`);
+          expect(avatarHtml).toContain(`--c:${token}`);
+          expect(letters(coverHtml)).toBe(letters(avatarHtml));
+          expect(letters(coverHtml)).toBe(reeInitials(name));
         }
       }
     }
