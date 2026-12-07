@@ -13,7 +13,5 @@
 /* 更多分享方式 at the start of the buttons, 打开分享页 at the end (v47 `.dlg-f .sp`). */
 .sharebox-gap { flex: 1; }
 @media (max-width: 880px) {
-  .sharebox-qr { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
-  .sharebox-qr > div { justify-items: center; }
-  .sharebox-qr .ui-act { margin-left: 0; }
+  .sharebox-qr { grid-template-columns: minmax(0, 1fr); justify-items: center; }
 }
