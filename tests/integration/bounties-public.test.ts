@@ -668,10 +668,12 @@ describeWithDb('the enter dialog’s Rees', () => {
 
 describeWithDb('the home page’s bounty', () => {
   it('names a featured bounty only while its deadline is ahead', async () => {
+    /* One bounty is featured at a time (`bounty_featured_key`). */
     const past = await liveBounty({ featuredAt: new Date(), deadlineAt: new Date(Date.now() - 60_000) });
     expect((await bounties.homeBounty()).featured?.id).not.toBe(past.id);
+    await db().update(schema.bounty).set({ featuredAt: null }).where(eq(schema.bounty.id, past.id));
     const ahead = await liveBounty({ featuredAt: new Date() });
     expect((await bounties.homeBounty()).featured?.id).toBe(ahead.id);
-    await db().update(schema.bounty).set({ featuredAt: null }).where(inArray(schema.bounty.id, [past.id, ahead.id]));
+    await db().update(schema.bounty).set({ featuredAt: null }).where(eq(schema.bounty.id, ahead.id));
   });
 });

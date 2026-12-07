@@ -728,7 +728,6 @@ export async function homeBounty(now = new Date()): Promise<{ live: number; feat
     .select(cardColumns)
     .from(bounty)
     .where(and(inArray(bounty.status, ['live', 'full']), sql`${bounty.featuredAt} is not null`, sql`${bounty.deadlineAt} > ${now}`))
-    .orderBy(desc(bounty.featuredAt))
     .limit(1);
   const [soonest] = featured
     ? [featured]
