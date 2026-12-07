@@ -15,6 +15,7 @@ import { useToast } from '@/components/ui/toast';
 import { CI } from '@/components/admin/console-icon';
 import { ConfirmModal, Modal } from '@/components/admin/console-modal';
 import { sendBountyAction, useBountyError } from '@/components/admin/bounty-actions';
+import { BountyTrials, type TrialItem } from '@/components/admin/bounty-trials';
 
 type Lang = 'zh' | 'en';
 
@@ -109,7 +110,7 @@ function complete(question: DraftQuestion): boolean {
  * points are written in both languages, one at a time; the questions in
  * the bounty's one language. Nothing is kept until 存草稿 / 保存.
  */
-export function BountyEditor({ initial, termsBlocked }: { initial: BountyEditorInitial; termsBlocked: boolean }) {
+export function BountyEditor({ initial, termsBlocked, trials = [] }: { initial: BountyEditorInitial; termsBlocked: boolean; trials?: TrialItem[] }) {
   const { t, locale } = useI18n();
   const b = t.consoleBounties;
   const e = b.editor;
@@ -575,6 +576,7 @@ export function BountyEditor({ initial, termsBlocked }: { initial: BountyEditorI
           <>
             {rules}
             {status}
+            {record.id && !closed && <BountyTrials bountyId={record.id} title={title} trials={trials} blocked={dirty ? t.consoleBounties.trials.saveFirst : null} />}
           </>
         }
       />

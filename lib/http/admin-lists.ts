@@ -100,6 +100,12 @@ const STATUS: Record<string, number> = {
   language_changed: 409,
   deadline_past: 409,
   variants_unavailable: 502,
+  /* A trial run (bounty-runs.ts `startTrialRun`). */
+  ree_not_found: 404,
+  ree_not_ready: 409,
+  ree_private: 409,
+  no_questions: 409,
+  trial_running: 409,
 };
 
 /** An `AdminInputError` as the response the console expects; anything else is rethrown. */

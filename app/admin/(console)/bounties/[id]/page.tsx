@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { requireAdministrator } from '@/lib/http/admin';
 import { openBountyEditor, readBountySettings } from '@/lib/services/admin-bounties';
+import { listTrialRuns } from '@/lib/services/admin-bounty-runs';
 import { serverMessages } from '@/i18n/server';
 import { ConsolePage } from '@/components/admin/console-topbar';
 import { BountyTabs } from '@/components/admin/bounty-kit';
@@ -25,7 +26,7 @@ export default async function BountyEditorPage({ params }: Props) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const { t } = await serverMessages();
-  const [view, settings] = await Promise.all([openBountyEditor(administrator, id), readBountySettings(administrator)]);
+  const [view, settings, trials] = await Promise.all([openBountyEditor(administrator, id), readBountySettings(administrator), listTrialRuns(administrator, id)]);
   if (!view) notFound();
   return (
     <ConsolePage>
@@ -43,6 +44,7 @@ export default async function BountyEditorPage({ params }: Props) {
           cancelReason: view.cancelReason,
         }}
         termsBlocked={settings.termsRequired && !settings.termsConfirmedAt}
+        trials={trials.map(({ createdAt: _, ...trial }) => trial)}
       />
     </ConsolePage>
   );

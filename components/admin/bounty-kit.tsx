@@ -1,7 +1,7 @@
 import type { Messages } from '@/i18n';
 import { formatShortDate } from '@/i18n/format';
 import { ConsoleTabs } from '@/components/admin/console-topbar';
-import type { BountyStatus } from '@/lib/domain/bounty';
+import type { BountyStatus, RunStatus } from '@/lib/domain/bounty';
 import './cn-bounties.css';
 
 /** The badge of each bounty status (the mockup's admin-list). */
@@ -11,6 +11,17 @@ export const BOUNTY_STATUS_TONES: Record<BountyStatus, 'ok' | 'warn' | 'mute' | 
   paused: 'warn',
   full: 'warn',
   ended: 'mute',
+  cancelled: 'mute',
+};
+
+/** The badge of each blind-test status. */
+export const RUN_STATUS_TONES: Record<RunStatus, 'ok' | 'warn' | 'mute' | 'err' | 'info'> = {
+  queued: 'mute',
+  running: 'info',
+  grading: 'info',
+  passed: 'ok',
+  failed: 'warn',
+  error: 'err',
   cancelled: 'mute',
 };
 

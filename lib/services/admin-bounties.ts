@@ -44,6 +44,7 @@ import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 import { chainFor, modelFor } from '@/lib/infra/ai/models';
 import { AdminInputError, assertConsole, audit, type Administrator } from '@/lib/services/admin';
 import { deleteBountyQuestion } from '@/lib/services/bounty-questions';
+import { cancelQueuedRuns } from '@/lib/services/bounty-runs';
 
 const { bounty, bountyQuestion, bountyEntry, bountyRun, bountySettings } = schema;
 
@@ -443,7 +444,8 @@ const MOVE_ACTIONS: Record<BountyMove, AuditAction> = { pause: 'bounty.pause', r
 /**
  * Pause (no new entries or runs; entries kept), resume (live, or full when
  * its places are taken), end, or cancel with a reason. Pausing, ending or
- * cancelling takes it off the home page; resuming does not put it back. Runs already going finish (phase 3's runner).
+ * cancelling takes it off the home page; resuming does not put it back.
+ * Cancelling also cancels and refunds its queued runs. Runs already going finish (phase 3's runner).
  */
 export async function moveBounty(administratorId: string, id: string, raw: Record<string, unknown>, now = new Date()): Promise<{ status: BountyStatus; revision: number }> {
   const move = raw.move;
@@ -462,7 +464,9 @@ export async function moveBounty(administratorId: string, id: string, raw: Recor
       : move === 'end' ? { endedAt: now, featuredAt: null }
       : { cancelledAt: now, cancelReason: reason, featuredAt: null };
     await tx.update(bounty).set({ ...changes, status: to, revision: row.revision + 1, updatedAt: now }).where(eq(bounty.id, id));
-    await audit(tx, { administratorId, action: MOVE_ACTIONS[move], target: id, before: { status: row.status }, after: { status: to, ...(reason ? { reason } : {}) } });
+    /* Runs not started yet never will be: refunded now, their places back. Started ones finish (§11.3). */
+    const cancelledRuns = move === 'cancel' ? await cancelQueuedRuns(tx, id, now) : 0;
+    await audit(tx, { administratorId, action: MOVE_ACTIONS[move], target: id, before: { status: row.status }, after: { status: to, ...(reason ? { reason } : {}), ...(cancelledRuns ? { cancelledRuns } : {}) } });
     return { status: to, revision: row.revision + 1 };
   });
 }
