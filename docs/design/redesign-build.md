@@ -109,10 +109,11 @@ import { UI_ROOT } from '@/components/ui/kit/root';
 | 组件 | 参数 | 用在 |
 | --- | --- | --- |
 | `TileGrid` | `id?`、`label?`（读屏名字）、`busy?`、`children` | Ree 卡片的网格：三列，1100px 以下两列，手机一列 |
-| `ReeTile` | `label`、`href`、`cover`、`corner?`（封面右上角，比如收藏）、`coverBadges?`（封面左上角的状态，比如草稿、公开）、`avatar`、`name`、`owner?`、`intro?`、`question?`、`meta?: { key, icon?, hot?, label }[]`、`foot?` | 设计稿的 `.rcard`。只排版，不查数据；Explore 的 `foot` 是分类、价格和「问它」，主人的页面可以换成知识库、统计和设置 |
+| `ReeTile` | `label`、`href`、`cover`、`corner?`（封面右上角，比如收藏）、`coverBadges?`（封面左上角的状态，比如草稿、公开）、`avatar`、`name`、`owner?`、`intro?`、`question?`、`meta?: { key, icon?, hot?, label }[]`、`foot?`、`variant?: 'owner'`、`children?`（数字和页脚之间自己的几行） | 设计稿的 `.rcard`。只排版，不查数据；Explore 的 `foot` 是分类、价格和「问它」。`variant="owner"` 是我的 Ree 的 `.rcard.ocard`：间距更紧，页脚菜单向上打开；我的 Ree 在 `children` 里放来源状态和三个数字，`foot` 是知识库、统计、设置和更多 |
 | `TileSkeleton` | `post?` | 卡片或帖子加载时的形状，只是外观；「正在加载」由列表说一次 |
-| `ChipBar` | `label`、`children` | 一行能横向滑动的筛选，里面放 `.ui-chip` 的链接或按钮；数字用 `<small>` |
-| `SortPill` | `label`、`value`、`options: { key, label }[]`、`onChange` | 列表的排序 |
+| `ChipBar` | `label`、`group?`、`children` | 一行能横向滑动的筛选，里面放 `.ui-chip` 的链接或按钮；数字用 `<small>`。链接时是 `nav`，`group` 时是一组切换按钮（我的 Ree） |
+| `SortPill` | `label`、`value`、`options: { key, label }[]`、`onChange`、`className?` | 列表的排序 |
+| `TileNote` | `icon`、`title`、`body`、`coral?`、`children`（按钮） | 网格里的虚线卡片（设计稿 `.ocard.draft`）：我的 Ree 未完成的新 Ree，以及 `coral` 的「用 Claude / Codex 创建」 |
 | `ArtEmpty` | `question`、`title`、`body?`、`actions?` | 没人能回答这个问题：问题的气泡、还没来的回答、说明和下一步 |
 
 页签用 `choices.tsx` 的 `LinkTabs`（数字用 `count`），卡片大小的空状态和「太频繁」用 `StateCard`，药丸按钮用 `buttonClass('primary' | 'secondary', { small })`。

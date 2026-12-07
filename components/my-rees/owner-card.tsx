@@ -1,6 +1,5 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import { McpButton, type McpConnect } from '@/components/my-rees/mcp-dialog';
 import { PublishButton } from '@/components/my-rees/publish-button';
 import { ReeStateBadge } from '@/components/my-rees/state-badge';
@@ -8,6 +7,7 @@ import { CoverImage } from '@/components/ree-form/cover-image';
 import { DefaultCover } from '@/components/rees/default-cover';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
+import { ReeTile, TileNote } from '@/components/ui/kit/discover';
 import { Menu } from '@/components/ui/kit/menu';
 import { Button, buttonClass, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
@@ -18,20 +18,16 @@ import type { ReeFigures } from '@/lib/services/my-rees';
 import type { ReeListItem } from '@/lib/services/rees';
 
 /*
- * The owner's variant of a Ree card (mock-up `.rcard.ocard`). The cover
- * badges (`OwnerCoverBadges`) and the foot (`OwnerCardFoot`) are their own
- * parts so they can go into the kit's ReeTile `coverBadges` / `foot` slots
- * when it lands (Explore session); the rest of the card is ReeTile's.
+ * The owner's Ree card (mock-up `.rcard.ocard`): the kit's ReeTile in its
+ * owner variant, filled with the cover badges, the status line, the figures
+ * and the owner's buttons. The draft and 用 Claude / Codex 创建 cards are the
+ * kit's TileNote.
  */
 
 /** On the cover: who can see it. (来自 MCP · client: no record of which client made a Ree yet.) */
 export function OwnerCoverBadges({ ree }: { ree: ReeListItem }) {
   const { t } = useI18n();
-  return (
-    <span className="myr-cov-tags">
-      <ReeStateBadge state={reeState(ree)} t={t} />
-    </span>
-  );
+  return <ReeStateBadge state={reeState(ree)} t={t} />;
 }
 
 /** The one line about its sources, or that it was taken down. */
@@ -89,7 +85,7 @@ function OwnerFigures({ ree, figures }: { ree: ReeListItem; figures: ReeFigures 
   );
 }
 
-/** The card's buttons: 发布 for a public Ree not yet published, 知识库, 统计, settings and the rest in 更多. */
+/** The card's buttons (ReeTile's `foot`): 发布 for a public Ree not yet published, 知识库, 统计, settings and the rest in 更多. */
 export function OwnerCardFoot({ ree }: { ree: ReeListItem }) {
   const { t } = useI18n();
   const c = t.myRees.card;
@@ -102,7 +98,7 @@ export function OwnerCardFoot({ ree }: { ree: ReeListItem }) {
     </Link>
   );
   return (
-    <div className="myr-card-foot">
+    <>
       {state === 'unpublished' ? (
         <PublishButton ree={ree} look="primary" />
       ) : null}
@@ -117,7 +113,7 @@ export function OwnerCardFoot({ ree }: { ree: ReeListItem }) {
       <Link href={`${base}/settings`} className="ui-icon-btn is-flat" aria-label={fill(c.settingsOf, { name: ree.name })} title={fill(c.settingsOf, { name: ree.name })}>
         <Icon name="pen" className="" />
       </Link>
-      <Menu label={fill(c.more, { name: ree.name })} trigger={<Icon name="dots" className="" />} triggerClassName="ui-icon-btn is-flat" className="myr-card-menu">
+      <Menu label={fill(c.more, { name: ree.name })} trigger={<Icon name="dots" className="" />} triggerClassName="ui-icon-btn is-flat">
         <Link role="menuitem" className="ui-menu-item" href={`${base}/chat`}>
           <Icon name="chat" className="" />
           <span>{c.tryIt}</span>
@@ -139,57 +135,39 @@ export function OwnerCardFoot({ ree }: { ree: ReeListItem }) {
           </Link>
         )}
       </Menu>
-    </div>
+    </>
   );
 }
 
-/** A Ree of the owner's, in the grid. */
+/** A Ree of the owner's, in the grid. The cover and the name open its settings. */
 export function OwnerReeCard({ ree, figures }: { ree: ReeListItem; figures: ReeFigures }) {
   const { t, locale } = useI18n();
   const category = t.common.categories[ree.category as keyof typeof t.common.categories] ?? ree.category;
   return (
-    <article className="ui-card is-link myr-card" aria-label={ree.name}>
-      <Link href={`/rees/${ree.id}/settings`} className="myr-cover" aria-label={fill(t.rees.openLabel, { name: ree.name })}>
+    <ReeTile
+      variant="owner"
+      label={ree.name}
+      href={`/rees/${ree.id}/settings`}
+      cover={
         <CoverImage src={ree.coverBlob ? `/media/${ree.coverBlob}` : null} lazy>
           <DefaultCover id={ree.id} name={ree.name} color={ree.color} />
         </CoverImage>
-      </Link>
-      <OwnerCoverBadges ree={ree} />
-      <div className="myr-card-body">
-        <div className="myr-card-id">
-          <ReeMarkAvatar ree={{ id: ree.id, name: ree.name, avatar: ree.avatarBlob, color: ree.color }} size={44} />
-          <div>
-            <h2>{ree.name}</h2>
-            <p>
-              <span>{category}</span>
-              <span aria-hidden="true">·</span>
-              <span>{fill(t.myRees.card.price, { n: formatNumber(QUERY_BASE_FEE + ree.queryFee, locale) })}</span>
-            </p>
-          </div>
-        </div>
-        <OwnerStatusLine ree={ree} figures={figures} />
-        <OwnerFigures ree={ree} figures={figures} />
-        <OwnerCardFoot ree={ree} />
-      </div>
-    </article>
-  );
-}
-
-/** A dashed card in the grid: an icon, what it is, and its buttons. */
-function GridNote({ icon, title, body, coral = false, children }: { icon: 'pen' | 'term'; title: string; body: string; coral?: boolean; children: ReactNode }) {
-  return (
-    <section className={`myr-gnote${coral ? ' is-coral' : ''}`}>
-      <div className="myr-gnote-h">
-        <span className="myr-gnote-ic">
-          <Icon name={icon} className="" />
-        </span>
-        <div>
-          <h2>{title}</h2>
-          <p>{body}</p>
-        </div>
-      </div>
-      <div className="myr-gnote-foot">{children}</div>
-    </section>
+      }
+      coverBadges={<OwnerCoverBadges ree={ree} />}
+      avatar={<ReeMarkAvatar ree={{ id: ree.id, name: ree.name, avatar: ree.avatarBlob, color: ree.color }} size={44} />}
+      name={<span title={fill(t.rees.openLabel, { name: ree.name })}>{ree.name}</span>}
+      owner={
+        <>
+          <span>{category}</span>
+          <span aria-hidden="true">·</span>
+          <span>{fill(t.myRees.card.price, { n: formatNumber(QUERY_BASE_FEE + ree.queryFee, locale) })}</span>
+        </>
+      }
+      foot={<OwnerCardFoot ree={ree} />}
+    >
+      <OwnerStatusLine ree={ree} figures={figures} />
+      <OwnerFigures ree={ree} figures={figures} />
+    </ReeTile>
   );
 }
 
@@ -198,15 +176,15 @@ export function DraftCard({ draft, onDiscard }: { draft: { name: string; step: n
   const { t } = useI18n();
   const d = t.myRees.draft;
   return (
-    <GridNote icon="pen" title={d.title} body={fill(draft.name ? d.named : d.step, { step: draft.step, name: draft.name })}>
+    <TileNote icon="pen" title={d.title} body={fill(draft.name ? d.named : d.step, { step: draft.step, name: draft.name })}>
       <Link href="/rees/new" className={buttonClass('secondary', { small: true })}>
         <Icon name="arrow" className="" />
         {d.resume}
       </Link>
-      <Button small look="secondary" icon="trash" className="myr-flat" onClick={onDiscard}>
+      <Button small look="secondary" icon="trash" className="ui-tile-note-flat" onClick={onDiscard}>
         {d.discard}
       </Button>
-    </GridNote>
+    </TileNote>
   );
 }
 
@@ -215,11 +193,11 @@ export function McpCard({ connect }: { connect: McpConnect | null }) {
   const { t } = useI18n();
   const m = t.myRees.mcpCard;
   return (
-    <GridNote icon="term" title={m.title} body={m.body} coral>
+    <TileNote icon="term" title={m.title} body={m.body} coral>
       <McpButton connect={connect} className={buttonClass('secondary', { small: true })}>
         <Icon name="plug" className="" />
         {m.go}
       </McpButton>
-    </GridNote>
+    </TileNote>
   );
 }

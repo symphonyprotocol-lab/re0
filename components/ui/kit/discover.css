@@ -16,7 +16,9 @@
 .ui-tile-corner { position: absolute; top: 10px; right: 10px; }
 .ui-tile-corner .ui-icon-btn { background: rgb(255 255 255 / 0.92); box-shadow: var(--shadow-re-sm); }
 .ui-tile-corner .ui-icon-btn[aria-pressed='true'] { background: #fff; }
-.ui-tile-badges { position: absolute; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+.ui-tile-badges { position: absolute; top: 10px; right: 10px; left: 10px; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
+.ui-tile-badges .ui-badge { box-shadow: var(--shadow-re-sm); }
+.ui-tile-badges .ui-badge:not([class*='is-']) { background: var(--color-re-card); }
 .ui-tile-body { display: flex; flex: 1; flex-direction: column; gap: 10px; padding: 0 16px 16px; }
 .ui-tile-top { display: flex; align-items: flex-end; gap: 10px; min-width: 0; }
 .ui-tile-av { position: relative; flex: none; margin-top: -22px; border-radius: 50%; box-shadow: 0 0 0 3px var(--color-re-card); }
@@ -32,6 +34,32 @@
 .ui-tile-meta svg { width: 13px; height: 13px; }
 .ui-tile-meta .is-hot { color: var(--color-re-coral-700); }
 .ui-tile-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--color-re-line); }
+
+/* An owner's tile (`.rcard.ocard`). A raised tile makes its own layer, and its open menu must cover the tile after it. */
+.ui-tile.is-owner:focus-within { z-index: 2; overflow: visible; }
+.ui-tile.is-owner .ui-tile-cov { overflow: hidden; border-radius: var(--radius-re-card) var(--radius-re-card) 0 0; }
+.ui-tile.is-owner .ui-tile-cov > img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.ui-tile.is-owner .ui-tile-id small { gap: 4px 6px; }
+.ui-tile.is-owner .ui-tile-foot { gap: 6px; }
+.ui-tile.is-owner .ui-tile-foot .ui-btn.is-sm { min-height: 34px; padding: 6px 13px; }
+.ui-tile.is-owner .ui-tile-foot .ui-btn svg { width: 15px; height: 15px; }
+/* At the bottom of the tile, so it opens upwards. */
+.ui-tile.is-owner .ui-tile-foot .ui-menu-panel { top: auto; bottom: calc(100% + 6px); }
+
+/* ---- TileNote (`.ocard.draft`, `.mcpc`) ------------------------------- */
+.ui-tile-note { display: flex; flex-direction: column; justify-content: start; gap: 12px; min-width: 0; padding: 16px; border: 2px dashed #cfd3e3; border-radius: var(--radius-re-card); background: rgb(255 255 255 / 0.5); }
+.ui-tile-note.is-coral { border-color: #ffd2c7; }
+.ui-tile-note-h { display: flex; align-items: flex-start; gap: 12px; }
+.ui-tile-note-h > div { min-width: 0; overflow-wrap: anywhere; }
+.ui-tile-note-ic { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 14px 14px 14px 4px; background: var(--color-re-bg); color: var(--color-re-muted); }
+.ui-tile-note.is-coral .ui-tile-note-ic { background: var(--color-re-coral-50); color: var(--color-re-coral-500); }
+.ui-tile-note-ic svg { width: 20px; height: 20px; }
+.ui-tile-note h2 { font-size: 15.5px; font-weight: 800; line-height: 1.35; }
+.ui-tile-note p { margin-top: 2px; color: var(--color-re-muted); font-size: 13px; font-weight: 600; }
+.ui-tile-note-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ui-tile-note-foot .ui-btn.is-sm { min-height: 34px; padding: 6px 13px; }
+.ui-tile-note-foot .ui-tile-note-flat { height: 32px; min-height: 32px; padding: 0 10px; background: transparent; color: var(--color-re-muted); font-size: 12.5px; }
+.ui-tile-note-foot .ui-tile-note-flat:hover { background: var(--color-re-bg); color: var(--color-re-ink); }
 
 /* ---- TileSkeleton ------------------------------------------------------- */
 .ui-tile-skel { display: grid; gap: 10px; padding: 16px; border-radius: var(--radius-re-card); background: var(--color-re-card); box-shadow: var(--shadow-re-md); }
@@ -77,6 +105,10 @@
 }
 @media (max-width: 680px) {
   .ui-tiles { grid-template-columns: minmax(0, 1fr); }
+}
+@media (pointer: coarse) {
+  /* So the buttons' touch areas do not overlap. */
+  .ui-tile.is-owner .ui-tile-foot { gap: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ui-tile { transition: none; }
