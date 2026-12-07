@@ -5,7 +5,7 @@
  * at all. Grants are locked `FOR UPDATE` so two holds cannot spend the same
  * credit.
  */
-import { and, asc, eq, gt, inArray, isNotNull, lt, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { CreditEntryReason } from '@/db/schema';
 import { EARNED_MATURITY_DAYS, PAYING_GRANT_SOURCES, SPENDABLE_SOURCES, type GrantSource } from '@/lib/constants';
 import { offsetDebts } from '@/lib/domain/billing';
@@ -253,11 +253,7 @@ export async function restoreVoidedEarned(tx: Tx, purchaseId: string, now = new 
   }
   let budget = target - restored;
   if (budget <= 0 || owed.size === 0) return 0;
-  const grants = await tx
-    .select({ id: schema.creditGrant.id, userId: schema.creditGrant.userId, source: schema.creditGrant.source })
-    .from(schema.creditGrant)
-    .where(inArray(schema.creditGrant.id, [...owed.keys()]))
-    .for('update');
+  const grants = await lockGrants(tx, [...owed.keys()]);
   const byOwner = new Map<string, Allocation[]>();
   for (const [grantId, outstanding] of owed) {
     if (budget === 0) break;
@@ -326,21 +322,57 @@ export async function expirePlanGrants(
   return due.length;
 }
 
+const grantFields = () => ({
+  id: schema.creditGrant.id,
+  source: schema.creditGrant.source,
+  remaining: schema.creditGrant.remaining,
+  expiresAt: schema.creditGrant.expiresAt,
+  createdAt: schema.creditGrant.createdAt,
+  withdrawableAt: schema.creditGrant.withdrawableAt,
+  bountyFunded: schema.creditGrant.bountyFunded,
+});
+
+/**
+ * The order every lock on grants takes them in: oldest first, id breaking a
+ * tie, as one statement. A transaction that locks all the grants it touches
+ * on a user's earned credits in one such pass (`grantsOf`, `lockUserGrants`,
+ * `lockGrants`) never deadlocks with another that does the same.
+ */
+const grantLockOrder = () => [asc(schema.creditGrant.createdAt), asc(schema.creditGrant.id)] as const;
+
 export async function grantsOf(executor: Executor, userId: string, lock: boolean): Promise<SpendableGrant[]> {
   const query = executor
-    .select({
-      id: schema.creditGrant.id,
-      source: schema.creditGrant.source,
-      remaining: schema.creditGrant.remaining,
-      expiresAt: schema.creditGrant.expiresAt,
-      createdAt: schema.creditGrant.createdAt,
-      withdrawableAt: schema.creditGrant.withdrawableAt,
-    })
+    .select(grantFields())
     .from(schema.creditGrant)
     .where(and(eq(schema.creditGrant.userId, userId), sql`${schema.creditGrant.remaining} > 0`))
     /* A stable order: spendOrder settles ties by id, and callers that walk the rows see the same sequence every time. */
-    .orderBy(asc(schema.creditGrant.createdAt), asc(schema.creditGrant.id));
+    .orderBy(...grantLockOrder());
   return lock ? query.for('update') : query;
+}
+
+/**
+ * `grantsOf` locked, together with `extra` of the user's grants that may be
+ * empty now (those a hold about to be released or given back draws on), in
+ * one pass in the lock order. Returns the grants with credits left, as
+ * `grantsOf` does.
+ */
+export async function lockUserGrants(tx: Tx, userId: string, extra: readonly string[]): Promise<SpendableGrant[]> {
+  const ids = [...new Set(extra)];
+  if (ids.length === 0) return grantsOf(tx, userId, true);
+  const rows = await tx
+    .select(grantFields())
+    .from(schema.creditGrant)
+    .where(and(eq(schema.creditGrant.userId, userId), or(gt(schema.creditGrant.remaining, 0), inArray(schema.creditGrant.id, ids))))
+    .orderBy(...grantLockOrder())
+    .for('update');
+  return rows.filter((grant) => grant.remaining > 0);
+}
+
+/** These grants, of any owners, locked in one pass in the lock order. */
+export async function lockGrants(tx: Tx, grantIds: readonly string[]) {
+  const ids = [...new Set(grantIds)];
+  if (ids.length === 0) return [];
+  return tx.select().from(schema.creditGrant).where(inArray(schema.creditGrant.id, ids)).orderBy(...grantLockOrder()).for('update');
 }
 
 export async function balanceOf(executor: Executor, userId: string, now = new Date()): Promise<number> {
@@ -355,6 +387,8 @@ export async function balanceOf(executor: Executor, userId: string, now = new Da
  * makes a clawed-back reward spendable or withdrawable again.
  */
 export async function moveGrants(tx: Tx, allocations: readonly Allocation[], direction: -1 | 1, now = new Date()): Promise<void> {
+  /* Several grants: locked first in the lock order, not in the order they were spent in. */
+  if (new Set(allocations.map((entry) => entry.grantId)).size > 1) await lockGrants(tx, allocations.map((entry) => entry.grantId));
   for (const entry of allocations) {
     if (entry.amount === 0) continue;
     await tx
@@ -414,6 +448,8 @@ export interface HoldInput {
   sources?: readonly GrantSource[];
   /** Only withdrawable earned grants may pay: paid for and matured (a payout, review H2). */
   withdrawableOnly?: boolean;
+  /** Bounty rewards may not pay (a payout from an account barred for a violation or a second account, docs/design/bounties.md §5.4). */
+  withoutBountyFunded?: boolean;
   /** Only earned grants a payout could draw on may pay (a Plan or Pack deduction, review B1). */
   deductibleOnly?: boolean;
 }
@@ -426,7 +462,7 @@ export interface HoldInput {
 export async function placeHold(tx: Tx, input: HoldInput, now = new Date()): Promise<string> {
   const sources = input.sources ?? SPENDABLE_SOURCES;
   const grants = (await grantsOf(tx, input.userId, true)).filter(
-    (grant) => (!input.withdrawableOnly || isWithdrawable(grant, now)) && (!input.deductibleOnly || isDeductible(grant, now)),
+    (grant) => (!input.withdrawableOnly || isWithdrawable(grant, now)) && (!input.deductibleOnly || isDeductible(grant, now)) && !(input.withoutBountyFunded && grant.bountyFunded),
   );
   const allocations = allocate(grants, input.amount, now, sources);
   await moveGrants(tx, allocations, -1);

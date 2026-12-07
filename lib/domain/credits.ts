@@ -24,6 +24,8 @@ export interface SpendableGrant {
   createdAt: Date;
   /** Earned grants only: when a payout may draw on it; null, never (review H2). */
   withdrawableAt?: Date | null;
+  /** A bounty reward (docs/design/bounties.md §5.2). */
+  bountyFunded?: boolean;
 }
 
 export class InsufficientCredits extends Error {

@@ -260,7 +260,8 @@ export async function adjustCredits(administratorId: string, id: string, raw: Re
   const refId = typeof raw.requestId === 'string' && isUuid(raw.requestId) ? raw.requestId.toLowerCase() : null;
   if (!refId) throw new AdminInputError('request_id');
   return db().transaction(async (tx) => {
-    const [account] = await tx.select({ id: schema.user.id }).from(schema.user).where(eq(schema.user.id, id)).for('update');
+    /* `no key update` orders two adjustments without blocking the ledger lines other changes write for the account while they hold its grants. */
+    const [account] = await tx.select({ id: schema.user.id }).from(schema.user).where(eq(schema.user.id, id)).for('no key update');
     if (!account) throw new AdminInputError('not_found');
     const [done] = await tx
       .select({ after: schema.adminAudit.after })

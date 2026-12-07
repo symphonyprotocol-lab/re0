@@ -21,8 +21,8 @@ const { bounty, bountyBan, bountyEntry, ree } = schema;
 /**
  * Bars the account. An account already barred keeps its first reason, except
  * that a `keep_public` ban becomes the graver `violation` or `multi_account`
- * one, which also stops payout requests (§5.4). True when this wrote or
- * raised the row.
+ * one, which also keeps the account's bounty rewards from being withdrawn
+ * (§5.4). True when this wrote or raised the row.
  */
 export async function writeBan(tx: Tx, input: { userId: string; reason: BanReason; entryId: string | null; createdBy: string | null }, now: Date): Promise<boolean> {
   const values = { userId: input.userId, reason: input.reason, entryId: input.entryId, createdBy: input.createdBy, createdAt: now };

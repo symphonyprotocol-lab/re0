@@ -5,25 +5,33 @@
  * when every place is taken, inside the site-wide budget cap.
  *
  * The lock orders, as the code takes them (§2.2):
- * - review, award, request more, appeals, a duplicate's takeback: bounty →
- *   Ree → entry (`lockEntry`), then the appeal, the run, or the owner's
- *   grants and the payouts drawing on the reward;
- * - an administrator's takedown: the won entry's bounty → Ree → entry → the
- *   owner's grants with credits left, oldest first, → the reward's grant →
- *   the payouts on it;
- * - starting a run: bounty → Ree → entry; the runner's steps and sweeps:
- *   bounty → run → entry; a ban or a Ree gone, settled after it commits:
- *   bounty → (Ree →) entry, one entry per transaction;
+ * - review, award, request more, appeals: bounty → Ree → entry
+ *   (`lockEntry`), then the appeal or the run;
+ * - taking a reward back (a violation takedown, a second reward): the won
+ *   entry's bounty → Ree → entry → the account's payout lock
+ *   (payouts.ts `lockPayoutsOf`) → the open payouts on the reward → in one
+ *   pass, the reward's grant and the grants their holds give back to. A
+ *   reward taken back already is not locked again;
+ * - starting a run: bounty → Ree → entry → the fee's grants; the runner's
+ *   steps and sweeps: bounty → run → entry; a ban or a Ree gone, settled
+ *   after it commits: bounty → (Ree →) entry, one entry per transaction;
  * - the owner making a winning Ree private, unpublished or deleted: Ree →
  *   its awarded entry (no bounty);
  * - disabling an account: the user row (`no key update`) → per entry as
  *   `lockEntry`, bounties in id order;
- * - a payout request: a per-account advisory lock → the user row (`no key
- *   update`) → the account's grants with credits left, oldest first.
+ * - a payout request: the account's payout lock → the user row (`no key
+ *   update`) → its grants with credits left; deciding, paying or failing
+ *   one: the payout → its hold → its grants.
  * Every path that takes a bounty takes it first, so what follows it is
- * serialised by it; the paths that skip it take Ree before entry and grants
- * in one order. Rows that only refer to an account (notices, ledger lines,
- * bans) take a key-share lock on it, which `no key update` lets through.
+ * serialised by it; the paths that skip it take Ree before entry. A payout
+ * request and a takeback meet at the payout lock, a payout decision and a
+ * takeback at the payout row, both before any grant. Every other change to
+ * an account's earned credits (holds, refunds, checkouts, conversions,
+ * adjustments) locks all the grants it touches in one pass in the grant
+ * lock order (credits.ts), as the takeback does, so the two wait for each
+ * other without crossing. Rows that only refer to an account (notices,
+ * ledger lines, bans) take a key-share lock on it, which the `no key update`
+ * locks on it let through.
  */
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { BOUNTY_DEFAULTS, budgetOf, statusForPlaces, type BountyStatus } from '@/lib/domain/bounty';

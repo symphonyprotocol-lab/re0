@@ -11,7 +11,7 @@
  *
  * Takedowns for any other reason take nothing back and bar nobody.
  */
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { parseAdminReason } from '@/lib/domain/adjustments';
 import { isUuid } from '@/lib/domain/list';
 import type { BountyText } from '@/lib/domain/bounty';
@@ -20,7 +20,8 @@ import { AdminInputError, assertConsole, audit, type Administrator } from '@/lib
 import { writeBan, settleBan } from '@/lib/services/bounty-bans';
 import { clawBackReward } from '@/lib/services/bounty-ledger';
 import { actingAdministrator, lockEntry, noticeHead } from '@/lib/services/bounty-places';
-import { grantsOf, releaseHold } from '@/lib/services/credits';
+import { lockGrants, releaseHold } from '@/lib/services/credits';
+import { lockPayoutsOf, type PayoutRow } from '@/lib/services/payouts';
 import { notify } from '@/lib/services/notices';
 
 const { bounty, bountyEntry, creditGrant, creditHold, creditEntry, payout } = schema;
@@ -125,17 +126,14 @@ export async function rewardStanding(executor: Executor, entryId: string): Promi
 }
 
 /**
- * Rejects (pending) or fails (approved) every payout request not paid yet
- * whose hold draws on this grant, releasing the whole hold back to the
- * grants it came from; each is audited and its owner told why. Returns how
- * many there were.
+ * Rejects (pending) or fails (approved) these payout requests, locked by the
+ * caller, releasing each whole hold back to the grants it came from; each is
+ * audited and its owner told why. Returns how many there were.
  */
-async function releasePayoutsOn(tx: Tx, administratorId: string, grantId: string, reason: string, now: Date): Promise<number> {
-  const open = await openPayoutsOn(tx, grantId);
+async function releasePayouts(tx: Tx, administratorId: string, rows: PayoutRow[], reason: string, now: Date): Promise<number> {
   let released = 0;
-  for (const item of open) {
-    const [row] = await tx.select().from(payout).where(eq(payout.id, item.id)).for('update');
-    if (!row || (row.status !== 'pending' && row.status !== 'approved') || !row.holdId) continue;
+  for (const row of rows) {
+    if ((row.status !== 'pending' && row.status !== 'approved') || !row.holdId) continue;
     await releaseHold(tx, row.holdId, { note: `${row.status === 'pending' ? 'rejected' : 'failed'} · ${reason}` }, now);
     const status = row.status === 'pending' ? ('rejected' as const) : ('failed' as const);
     await tx
@@ -155,27 +153,37 @@ async function releasePayoutsOn(tx: Tx, administratorId: string, grantId: string
   return released;
 }
 
-/**
- * Locks the owner's grants before anything reads the payouts drawing on the
- * reward: first those with credits left, in the order a payout request locks
- * them (`grantsOf`), then the reward's own grant. A request and a takeback
- * so run one after the other: a request that got there first is seen here
- * and released; one that waits finds the reward emptied and the account
- * barred. Returns whether the reward was taken back already.
- */
-async function lockRewardGrant(tx: Tx, userId: string, grantId: string): Promise<boolean> {
-  await grantsOf(tx, userId, true);
-  const [grant] = await tx.select({ clawedBackEntryId: creditGrant.clawedBackEntryId }).from(creditGrant).where(eq(creditGrant.id, grantId)).for('update');
+/** Whether the reward was taken back already. Stable while the caller holds the entry's lock: both takebacks take it first. */
+async function takenBack(executor: Executor, grantId: string): Promise<boolean> {
+  const [grant] = await executor.select({ clawedBackEntryId: creditGrant.clawedBackEntryId }).from(creditGrant).where(eq(creditGrant.id, grantId));
   return Boolean(grant?.clawedBackEntryId);
 }
 
-/** Locks the reward's grant, releases the payouts holding it, takes back what is left, bars the account. The caller holds the entry's lock. */
+/**
+ * Releases the payouts holding the reward, takes back what is left, bars the
+ * account. The caller holds the entry's lock. The account's payout lock is
+ * taken first, so a payout request runs wholly before or after this one; then
+ * the open payouts on the reward, then, in one pass, the reward's grant and
+ * every grant their holds give back to (credits.ts `lockGrants`). A reward
+ * taken back already has nothing left to take: only the bar is written.
+ */
 async function takeBack(tx: Tx, administratorId: string, won: Pick<WonEntry, 'entryId' | 'userId' | 'grantId'>, why: 'violation' | 'multi_account', reason: string, now: Date) {
-  await lockRewardGrant(tx, won.userId, won.grantId);
+  const ban = { userId: won.userId, reason: why, entryId: won.entryId, createdBy: administratorId };
+  if (await takenBack(tx, won.grantId)) {
+    const before = await rewardStanding(tx, won.entryId);
+    await writeBan(tx, ban, now);
+    return { reclaimed: 0, payoutsReleased: 0, paidOut: before?.paidOut ?? 0, converted: before?.converted ?? 0 };
+  }
+  await lockPayoutsOf(tx, won.userId);
+  const open = await openPayoutsOn(tx, won.grantId);
+  const rows = open.length ? await tx.select().from(payout).where(inArray(payout.id, open.map((item) => item.id))).orderBy(asc(payout.id)).for('update') : [];
+  const holdIds = rows.map((row) => row.holdId).filter((id): id is string => id !== null);
+  const holds = holdIds.length ? await tx.select({ allocations: creditHold.allocations }).from(creditHold).where(inArray(creditHold.id, holdIds)) : [];
+  await lockGrants(tx, [won.grantId, ...holds.flatMap((hold) => hold.allocations.map((entry) => entry.grantId))]);
   const before = await rewardStanding(tx, won.entryId);
-  const payoutsReleased = await releasePayoutsOn(tx, administratorId, won.grantId, reason, now);
+  const payoutsReleased = await releasePayouts(tx, administratorId, rows, reason, now);
   const reclaimed = await clawBackReward(tx, won.entryId, why === 'violation' ? 'taken down for a violation' : 'a second reward in one bounty', now);
-  await writeBan(tx, { userId: won.userId, reason: why, entryId: won.entryId, createdBy: administratorId }, now);
+  await writeBan(tx, ban, now);
   return { reclaimed, payoutsReleased, paidOut: before?.paidOut ?? 0, converted: before?.converted ?? 0 };
 }
 
@@ -246,7 +254,7 @@ export async function clawBackDuplicate(administratorId: string, entryId: string
     if (!locked) throw new AdminInputError('not_found');
     const { entry, row } = locked;
     if (entry.status !== 'awarded' || !entry.awardGrantId) throw new AdminInputError('stale');
-    if (await lockRewardGrant(tx, entry.userId, entry.awardGrantId)) throw new AdminInputError('stale');
+    if (await takenBack(tx, entry.awardGrantId)) throw new AdminInputError('stale');
     const done = await takeBack(tx, administratorId, { entryId: entry.id, userId: entry.userId, grantId: entry.awardGrantId }, 'multi_account', reason, now);
     await audit(tx, { administratorId, action: 'bounty.duplicate_clawback', target: row.id, before: { entry: entry.id, user: entry.userId, paidOut: done.paidOut }, after: { reason, reclaimed: done.reclaimed, payoutsReleased: done.payoutsReleased } });
     return { reclaimed: done.reclaimed, payoutsReleased: done.payoutsReleased, userId: entry.userId };
