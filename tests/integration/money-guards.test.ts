@@ -191,9 +191,10 @@ function adjustment(transactionId: string, action: string, total = '1000') {
   };
 }
 
-async function boughtPack(userId: string) {
+/** A Pack bought at `at`; a second one bought later is the newer one, spent after the first (equal times leave the order to the database). */
+async function boughtPack(userId: string, at = during) {
   const transactionId = await checkout(userId, 'pack');
-  await billing.applyPaddleEvent(transaction(userId, { kind: 'pack', transactionId }), PRICES, during);
+  await billing.applyPaddleEvent(transaction(userId, { kind: 'pack', transactionId }), PRICES, at);
   return transactionId;
 }
 
@@ -215,7 +216,7 @@ describeWithDb('a refund takes back from the purchase, then the other balances, 
   it('recovers what the purchase no longer holds from the other balances, with no debt', async () => {
     const userId = await newUser();
     const transactionId = await boughtPack(userId);
-    const second = await boughtPack(userId);
+    const second = await boughtPack(userId, new Date(during.getTime() + 1000));
     /* Welcome (100,000) is spent first, then 60,000 of the older Pack. */
     await spend(userId, 160_000);
     expect(await balanceOf(db(), userId, during)).toBe(140_000);
@@ -295,7 +296,7 @@ describeWithDb('a refund takes back from the purchase, then the other balances, 
   it('a chargeback and its reversal: taken from the purchase and another Pack, given back to both', async () => {
     const userId = await newUser();
     const transactionId = await boughtPack(userId);
-    const second = await boughtPack(userId);
+    const second = await boughtPack(userId, new Date(during.getTime() + 1000));
     await spend(userId, 130_000);
     expect(await billing.applyPaddleEvent(adjustment(transactionId, 'chargeback'), PRICES, during)).toBe('charged_back');
     expect(await balanceOf(db(), userId, during)).toBe(70_000);
@@ -333,7 +334,7 @@ describeWithDb('a refund takes back from the purchase, then the other balances, 
   it('a refund delivered again, under the same or a new event id, is applied once', async () => {
     const userId = await newUser();
     const transactionId = await boughtPack(userId);
-    await boughtPack(userId);
+    await boughtPack(userId, new Date(during.getTime() + 1000));
     await spend(userId, 160_000);
     const refund = adjustment(transactionId, 'refund');
     expect(await billing.applyPaddleEvent(refund, PRICES, during)).toBe('refunded');
