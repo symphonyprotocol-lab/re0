@@ -50,6 +50,7 @@ const NEW = [
   'components/admin/cn-users.css',
   'components/admin/cn-govern.css',
   'components/admin/cn-platform.css',
+  'components/admin/cn-bounties.css',
   'components/content/thread-card.css',
   'components/content/top-bar.css',
   'components/post-page/post-page.css',
@@ -70,6 +71,7 @@ const NEW = [
   'components/ree-page/ree-page.css',
   'components/ui/kit/chip-choice.css',
   'components/ui/kit/filter-bar.css',
+  'components/ui/kit/editor.css',
   'components/workspace/workspace-lists.css',
 ];
 

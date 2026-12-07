@@ -18,11 +18,14 @@ export interface ConsoleTab {
   label: ReactNode;
   href: string;
   active: boolean;
+  /** A page not built yet: greyed, not a link; `title` says why. */
+  disabled?: boolean;
+  title?: string;
 }
 
 /** A record's tabs, as addresses (the mockup's adm-tabs). */
 export function ConsoleTabs({ tabs, label }: { tabs: ConsoleTab[]; label: string }) {
-  return <LinkTabs label={label} items={tabs.map((tab) => ({ href: tab.href, label: tab.label, current: tab.active }))} />;
+  return <LinkTabs label={label} items={tabs.map((tab) => ({ href: tab.href, label: tab.label, current: tab.active, disabled: tab.disabled, title: tab.title }))} />;
 }
 
 /**

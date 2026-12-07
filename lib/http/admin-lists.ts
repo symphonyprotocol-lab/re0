@@ -83,6 +83,23 @@ const STATUS: Record<string, number> = {
   /* Redeem codes. */
   custom_code_taken: 409,
   sealed: 409,
+  /* Bounties: the bounty's state forbids it now (docs/design/bounties.md §9, Q24). */
+  unauthorized: 401,
+  wrong_status: 409,
+  bounty_closed: 409,
+  questions_locked: 409,
+  questions_incomplete: 409,
+  over_budget: 409,
+  places_below_taken: 409,
+  reward_lowered: 409,
+  fee_lowered: 409,
+  deadline_earlier: 409,
+  runs_tightened: 409,
+  pass_rule_changed: 409,
+  keep_public_changed: 409,
+  language_changed: 409,
+  deadline_past: 409,
+  variants_unavailable: 502,
 };
 
 /** An `AdminInputError` as the response the console expects; anything else is rethrown. */

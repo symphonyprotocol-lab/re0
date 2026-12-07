@@ -19,9 +19,9 @@ import './console.css';
 
 export type ConsoleEnvironment = 'production' | 'preview' | 'development';
 
-type NavKey = 'overview' | 'traffic' | 'models' | 'firecrawl' | 'rate-limits' | 'pricing' | 'redeem-codes' | 'invites' | 'users' | 'verifications' | 'model-calls' | 'knowledge-costs' | 'kyc' | 'purchases' | 'payouts' | 'payout-history' | 'rees' | 'posts' | 'audit' | 'administrators';
+type NavKey = 'overview' | 'traffic' | 'models' | 'firecrawl' | 'rate-limits' | 'pricing' | 'redeem-codes' | 'invites' | 'users' | 'verifications' | 'model-calls' | 'knowledge-costs' | 'kyc' | 'purchases' | 'payouts' | 'payout-history' | 'rees' | 'posts' | 'bounties' | 'audit' | 'administrators';
 /** In the mockup's navigation, not built yet: shown, never a link. */
-type SoonKey = 'bounties' | 'mcp' | 'policy';
+type SoonKey = 'mcp' | 'policy';
 type NavItem = { key: NavKey; icon: ConsoleIconName } | { key: SoonKey; icon: ConsoleIconName; soon: true; tag?: 'new' };
 
 /* The mockup's groups, order and glyphs (CN_NAV). */
@@ -56,7 +56,7 @@ const NAV: { group: 'platform' | 'usageCosts' | 'trust' | 'governance'; items: N
     items: [
       { key: 'rees', icon: 'book' },
       { key: 'posts', icon: 'msg' },
-      { key: 'bounties', icon: 'trophy', soon: true },
+      { key: 'bounties', icon: 'trophy' },
       { key: 'mcp', icon: 'plug', soon: true, tag: 'new' },
       { key: 'policy', icon: 'shield', soon: true, tag: 'new' },
       { key: 'audit', icon: 'list' },
