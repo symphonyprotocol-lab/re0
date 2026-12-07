@@ -14,6 +14,8 @@
  * that does not exist -- or a server error while `checks.fail` is set.
  * `LONG THEN SENTINEL` gets a full cited answer that ends on the sentinel;
  * `STREAM ERROR` streams the start of an answer, then a provider error.
+ * A bounty paraphrase request (the console's 生成改写) gets four numbered,
+ * quoted or bulleted lines, one of them the question itself.
  * A synthesis request (Ree 圆桌) gets four sections with good, grouped and
  * bogus markers; nothing but bogus ones when the question has
  * `SYNTH_EMPTY`; a server error while `synthesis.fail` is set.
@@ -297,6 +299,8 @@ export async function startFakeOpenAi(port = 0, options: { delayMs?: number } = 
         ? JSON.stringify(checkVerdicts(typeof last?.content === 'string' ? last.content : ((last?.content ?? []) as { text?: string }[]).map((part) => part.text ?? '').join('')))
         : system.includes('You describe the images attached to a question')
         ? question.includes('IMAGES UNREADABLE') ? '' : 'Image 1: A receipt that reads "REFUND ISSUED 14 DAYS". It shows a card payment.'
+        : system.includes('You paraphrase a quiz question')
+        ? `1. Put another way: ${question}\n2. "In other words, ${question}"\n- ${question}\nAsked once more: ${question}`
         : system.includes('Suggest three example questions')
         ? 'When are refunds issued?\nHow long does a refund take?\nWhere does the refund go?'
         : system.includes('continuous 15-second English product demonstration')
