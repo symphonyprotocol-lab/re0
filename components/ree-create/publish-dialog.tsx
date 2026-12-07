@@ -248,17 +248,17 @@ export function PublishDialog({ open, reeId, name, onClose, onPublished }: {
             </span>
           )}
           {check && canRerun && (
-            <Button look="white" icon="refresh" disabled={busy} onClick={() => void start(true, check.fee, false)}>
+            <Button look="secondary" icon="refresh" disabled={busy} onClick={() => void start(true, check.fee, false)}>
               {c.rerun}
             </Button>
           )}
           {check && canStart && (
-            <Button look="white" icon="refresh" disabled={busy} onClick={() => void start(false, check.fee, state.kind === 'stale')}>
+            <Button look="secondary" icon="refresh" disabled={busy} onClick={() => void start(false, check.fee, state.kind === 'stale')}>
               {c.start}
             </Button>
           )}
           <span className="pubck-sp" />
-          <Button look="white" data-autofocus="" disabled={publishing} onClick={close}>
+          <Button look="secondary" data-autofocus="" disabled={publishing} onClick={close}>
             {c.notNow}
           </Button>
           {check && primary}
@@ -399,7 +399,16 @@ function Sources({ check, c, n, uploadsTicked, onUploads, domainsTicked, onDomai
   const { deny, attribution, unverified } = check.web;
   const web = deny.length + attribution.length + unverified.length > 0;
   const status = (item: CheckSource) => (!item.enabled ? c.paused : item.status !== 'ready' ? t.common.status[item.status] : null);
-  const uploadMeta = (item: CheckSource) => [item.fileSize ? formatBytes(item.fileSize) : null, item.chars > 0 ? fill(t.reeCreate.wizard.chars, { count: n(item.chars) }) : null, status(item)].filter(Boolean).join(' · ');
+  /* Like the mock-up: an audio file's text is its transcript, a text source is pasted text. */
+  const uploadMeta = (item: CheckSource) =>
+    [
+      item.kind === 'text' ? c.pasted : null,
+      item.fileSize ? formatBytes(item.fileSize) : null,
+      item.chars > 0 ? fill(item.kind === 'audio' ? c.transcript : t.reeCreate.wizard.chars, { count: n(item.chars) }) : null,
+      status(item),
+    ]
+      .filter(Boolean)
+      .join(' · ');
   const webMeta = (item: CheckSource) => [item.url?.replace(/^https?:\/\//, '') ?? t.common.kinds[item.kind as keyof typeof t.common.kinds] ?? item.kind, status(item)].filter(Boolean).join(' · ');
   const description = check.ree.description.toLowerCase();
   return (
@@ -463,7 +472,7 @@ function Sources({ check, c, n, uploadsTicked, onUploads, domainsTicked, onDomai
                   <div className="pubck-sg">
                     <Icon name="file" className="" />
                     <b>{fill(c.attributionHead, { count: n(group.items.length) })}</b>
-                    <span>{group.credited && credit ? fill(c.credited, { domain: group.domain, name: credit }) : fill(c.uncredited, { domain: group.domain, names: group.creditNames.join(c.nameJoin) })}</span>
+                    <span>{group.credited && credit ? fill(c.credited, { domain: group.domain, name: credit, quote: creditClause(check.ree.description, credit) }) : fill(c.uncredited, { domain: group.domain, names: group.creditNames.join(c.nameJoin) })}</span>
                     {group.credited ? (
                       <span className="pubck-pol is-ok">
                         <Icon name="check" className="" />
@@ -617,6 +626,28 @@ function SelfTestSection({ state, c, n, check, restartedStale, startProblem, kno
   return state.kind === 'stale' ? <Note tone="info">{c.staleIdle}</Note> : <Note tone="info">{fill(c.blockedRun, { fee: n(check.fee) })}</Note>;
 }
 
+/** Without the closing stop, so it can sit inside brackets. */
+function trimEnd(text: string): string {
+  return text.trim().replace(/[。．.!！]+$/u, '');
+}
+
+/**
+ * The words of the intro that credit `name`: from the start of their
+ * sentence to the name (「法规原文来自 Singapore Statutes Online」), or the
+ * name alone when that runs long.
+ */
+export function creditClause(description: string, name: string): string {
+  const at = description.toLowerCase().indexOf(name.toLowerCase());
+  if (at < 0) return name;
+  const before = description.slice(0, at);
+  const start = Math.max(...['。', '！', '？', '；', '\n', '. ', '! ', '? ', '; '].map((stop) => {
+    const found = before.lastIndexOf(stop);
+    return found < 0 ? 0 : found + stop.length;
+  }));
+  const clause = description.slice(start, at + name.length).trim();
+  return [...clause].length <= 60 ? clause : description.slice(at, at + name.length);
+}
+
 function QuestionRow({ item, c, pending }: { item: SelfTestItemView; c: Strings; pending: boolean }) {
   const decline = item.kind === 'decline';
   const names: [string, boolean | undefined][] = decline
@@ -626,7 +657,11 @@ function QuestionRow({ item, c, pending }: { item: SelfTestItemView; c: Strings;
         [c.citationsMatch, item.checks.citationsMatch],
         [c.withinSources, item.checks.withinSources],
       ];
-  const answer = item.answer ?? (item.state === 'declined' ? c.declinedAnswer : item.state === 'no_answer' ? (decline ? c.declinedAnswer : c.noAnswer) : null);
+  /* A should-decline question it answered: the answer and why in one line, as the mock-up writes it. */
+  const folded = decline && !pending && item.passed === false && item.answer !== null && item.reason !== null;
+  const answer = folded
+    ? fill(c.answeredDecline, { answer: trimEnd(item.answer!), reason: trimEnd(item.reason!) })
+    : (item.answer ?? (item.state === 'declined' ? c.declinedAnswer : item.state === 'no_answer' ? (decline ? c.declinedAnswer : c.noAnswer) : null));
   return (
     <div className="pubck-qr">
       <span className={pending ? 'pubck-qi' : item.passed ? 'pubck-qi is-ok' : 'pubck-qi is-no'}>{pending ? <i className="ui-spinner" aria-hidden="true" /> : <Icon name={item.passed ? 'check' : 'close'} className="" />}</span>
@@ -636,7 +671,7 @@ function QuestionRow({ item, c, pending }: { item: SelfTestItemView; c: Strings;
           {item.question}
         </p>
         {answer && <p className="pubck-an">{answer}</p>}
-        {!pending && item.reason && <p className="pubck-why">{fill(c.why, { reason: item.reason })}</p>}
+        {!pending && !folded && item.reason && <p className="pubck-why">{fill(c.why, { reason: item.reason })}</p>}
         {!pending && (
           <p className="pubck-crit">
             {names.map(([label, ok]) => (

@@ -290,8 +290,9 @@ export async function checkWithSnapshot(executor: Executor, ownerId: string, ree
     const verdict = classifySource(sourceHosts(row.source, fetchedBy.get(row.id) ?? []), policies);
     if (verdict.allowed) allowed += 1;
     if (verdict.deny.length) deniedSources += 1;
-    for (const { host, row: policy } of verdict.deny) file(groups.deny, host, () => ({ domain: host, reason: policy.reason, items: [] }), row);
-    for (const { host, row: policy } of verdict.attribution) file(groups.attribution, host, () => ({ domain: host, reason: policy.reason, creditNames: [...policy.creditNames], items: [] }), row);
+    /* A policy's groups go by the domain its row names (`mas.gov.sg`, whichever of its hosts a source came from), as the dialog shows them. */
+    for (const { row: policy } of verdict.deny) file(groups.deny, policy.domain, () => ({ domain: policy.domain, reason: policy.reason, items: [] }), row);
+    for (const { row: policy } of verdict.attribution) file(groups.attribution, policy.domain, () => ({ domain: policy.domain, reason: policy.reason, creditNames: [...policy.creditNames], items: [] }), row);
     for (const host of verdict.unverified) file(groups.unverified, host, () => ({ domain: host, reason: '', items: [] }), row);
   }
   const web: PublishCheck['web'] = {

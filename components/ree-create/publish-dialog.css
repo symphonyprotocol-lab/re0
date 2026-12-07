@@ -73,6 +73,8 @@
 .pubck-blk { display: inline-flex; align-items: center; gap: 6px; color: var(--color-re-warn-text); font-size: 12.5px; font-weight: 800; }
 .pubck-blk svg { flex: none; width: 14px; height: 14px; }
 .pubck-sp { flex: 1; }
+/* The spacer takes the slack; a button that wraps to a second line starts at the left, as in the mock-up. */
+.ui-dialog-foot:has(> .pubck-sp) { justify-content: flex-start; }
 
 @media (max-width: 680px) {
   .pubck-blk { flex-basis: 100%; }
