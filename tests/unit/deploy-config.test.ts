@@ -1,8 +1,8 @@
-import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { mergeCompose, parseComposeYaml, type Yaml, type YamlMap } from '../fixtures/compose-yaml';
 
 /*
@@ -19,6 +19,17 @@ const withSetup = (which: string) => (which === 'test' ? merged(which, 'compose.
 const merged = (which: string, ...more: string[]) => [`compose.${which}.yaml`, ...more].reduce((all, name) => mergeCompose(all, parse(name)), parse('compose.yaml'));
 const services = (file: YamlMap) => file.services as Record<string, YamlMap>;
 const DIGEST = /@sha256:[0-9a-f]{64}$/;
+/**
+ * A folder with one stand-in program, made once for a whole describe: the
+ * first run of a newly written program can take most of a second on macOS,
+ * which made a test that wrote its own every time slow under load.
+ */
+function stubFolder(prefix: string, name: string, script: string) {
+  const bin = mkdtempSync(join(tmpdir(), prefix));
+  writeFileSync(join(bin, name), script);
+  chmodSync(join(bin, name), 0o755);
+  return bin;
+}
 
 describe('the YAML reader these tests use', () => {
   it('reads what the files use', () => {
@@ -226,28 +237,50 @@ describe('Postgres', () => {
   });
 
   describe('setup script', () => {
-    let root: string;
+    let bin: string;
     let secrets: string;
     const SECRET = 'zq9fake';
-    beforeEach(() => {
-      root = mkdtempSync(join(tmpdir(), 're0-postgres-'));
-      secrets = root;
-      for (const name of ['SUPERUSER', 'OWNER', 'APP']) writeFileSync(join(secrets, `${name}_PASSWORD`), `${SECRET} ${name} $x'"\\`);
-      /* Stands in for psql: says how it was called, and what it was given. */
-      writeFileSync(join(root, 'psql'), `#!/bin/sh
+    /* Stands in for psql: says how it was called, and what it was given. */
+    beforeAll(() => {
+      bin = stubFolder('re0-psql-', 'psql', `#!/bin/sh
 echo "args: $*"
 printf 'owner=[%s] app=[%s]\\n' "$RE0_OWNER_PASSWORD" "$RE0_APP_PASSWORD"
 cat
 exit "\${PSQL_STATUS:-0}"
 `);
-      chmodSync(join(root, 'psql'), 0o755);
     });
-    afterEach(() => rmSync(root, { recursive: true, force: true }));
+    afterAll(() => rmSync(bin, { recursive: true, force: true }));
+    /** A folder with all three passwords, under the test's own folder. */
+    let folders = 0;
+    function secretsFolder() {
+      const folder = join(secrets, `set-${++folders}`);
+      mkdirSync(folder);
+      for (const name of ['SUPERUSER', 'OWNER', 'APP']) writeFileSync(join(folder, `${name}_PASSWORD`), `${SECRET} ${name} $x'"\\`);
+      return folder;
+    }
+    beforeEach(() => {
+      secrets = mkdtempSync(join(tmpdir(), 're0-postgres-'));
+      for (const name of ['SUPERUSER', 'OWNER', 'APP']) writeFileSync(join(secrets, `${name}_PASSWORD`), `${SECRET} ${name} $x'"\\`);
+    });
+    afterEach(() => rmSync(secrets, { recursive: true, force: true }));
 
     function run(env: Record<string, string> = {}) {
-      const all = { PATH: `${root}:${process.env.PATH}`, RE0_POSTGRES_SECRETS_PATH: secrets, ...env };
+      const all = { PATH: `${bin}:${process.env.PATH}`, RE0_POSTGRES_SECRETS_PATH: secrets, ...env };
       const result = spawnSync('/bin/bash', [SCRIPT], { env: all as unknown as NodeJS.ProcessEnv, encoding: 'utf8' });
       return { status: result.status, output: result.stdout + result.stderr };
+    }
+    /** As run, without blocking, so that a test's runs go at the same time. */
+    function runAsync(env: Record<string, string> = {}): Promise<{ status: number | null; output: string }> {
+      const all = { PATH: `${bin}:${process.env.PATH}`, RE0_POSTGRES_SECRETS_PATH: secrets, ...env };
+      return new Promise((resolve, reject) => {
+        const child = spawn('/bin/bash', [SCRIPT], { env: all as unknown as NodeJS.ProcessEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+        let stdout = '';
+        let stderr = '';
+        child.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk));
+        child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk));
+        child.on('error', reject);
+        child.on('close', (status) => resolve({ status, output: stdout + stderr }));
+      });
     }
 
     it('makes everything in one transaction, with the passwords exactly as they are and in no command line', () => {
@@ -268,31 +301,30 @@ exit "\${PSQL_STATUS:-0}"
       expect(run({ PSQL_STATUS: '3' }).status).toBe(3);
     });
 
-    it.each(['SUPERUSER', 'OWNER', 'APP'])('never starts psql unless the %s password can be passed on exactly', (name) => {
-      const path = join(secrets, `${name}_PASSWORD`);
-      const refused = (reason: RegExp) => {
-        const { status, output } = run();
+    it.each(['SUPERUSER', 'OWNER', 'APP'])('never starts psql unless the %s password can be passed on exactly', async (name) => {
+      /* Each case in a folder of its own, all run at the same time. */
+      const cases: [RegExp, (path: string) => void][] = [
+        ...['\n', '\n\n', '\r\n', '\t', 'é', '\x7f'].map((end): [RegExp, (path: string) => void] => [/printable ASCII/, (path) => writeFileSync(path, `${SECRET}${end}`)]),
+        [/printable ASCII/, (path) => writeFileSync(path, `${SECRET}\nsecond`)],
+        [/has a NUL/, (path) => writeFileSync(path, `${SECRET}\0`)],
+        [/is empty/, (path) => writeFileSync(path, '')],
+        [/unreadable/, (path) => (writeFileSync(path, SECRET), chmodSync(path, 0o000))],
+        [/is missing/, (path) => rmSync(path)],
+      ];
+      const folders = cases.map(([, make]) => {
+        const folder = secretsFolder();
+        make(join(folder, `${name}_PASSWORD`));
+        return folder;
+      });
+      const results = await Promise.all(folders.map((folder) => runAsync({ RE0_POSTGRES_SECRETS_PATH: folder })));
+      for (const [at, [reason]] of cases.entries()) {
+        const { status, output } = results[at]!;
         expect(output).toMatch(reason);
         expect(output).not.toContain(SECRET);
         expect(output).not.toContain('args:');
         expect(status).toBe(1);
-      };
-      for (const end of ['\n', '\n\n', '\r\n', '\t', 'é', '\x7f']) {
-        writeFileSync(path, `${SECRET}${end}`);
-        refused(/printable ASCII/);
       }
-      writeFileSync(path, `${SECRET}\nsecond`);
-      refused(/printable ASCII/);
-      writeFileSync(path, `${SECRET}\0`);
-      refused(/has a NUL/);
-      writeFileSync(path, '');
-      refused(/is empty/);
-      writeFileSync(path, SECRET);
-      chmodSync(path, 0o000);
-      refused(/unreadable/);
-      chmodSync(path, 0o600);
-      rmSync(path);
-      refused(/is missing/);
+      chmodSync(join(folders[cases.length - 2]!, `${name}_PASSWORD`), 0o600);
     });
   });
 });
@@ -531,64 +563,85 @@ describe('deploy/compose.sh', () => {
   let settings: string;
   const IMAGES = `RE0_APP_IMAGE=registry.example/re0/app:1@sha256:${'a'.repeat(64)}\nRE0_MIGRATE_IMAGE=registry.example:5000/re0/migrate@sha256:${'0'.repeat(64)}\n`;
 
+  let bin: string;
   /* Stands in for Docker: says what it was asked, and which settings reached it. */
-  beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), 're0-compose-'));
-    settings = join(root, 'settings.env');
-    writeFileSync(settings, IMAGES);
-    writeFileSync(join(root, 'docker'), `#!/bin/sh
+  beforeAll(() => {
+    bin = stubFolder('re0-docker-', 'docker', `#!/bin/sh
 echo "ran: $*"
 env | grep -E '^(COMPOSE|RE0|PADDLE|DOCKER)_'
 exit 0
 `);
-    chmodSync(join(root, 'docker'), 0o755);
+  });
+  afterAll(() => rmSync(bin, { recursive: true, force: true }));
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 're0-compose-'));
+    settings = join(root, 'settings.env');
+    writeFileSync(settings, IMAGES);
   });
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-  function runWith(extra: Record<string, string>, ...args: string[]) {
-    const env = { PATH: `${root}:${process.env.PATH}`, HOME: root, COMPOSE_PROJECT_NAME: 're0-production', COMPOSE_PROFILES: 'storage', RE0_PRODUCTION_HOST: 'other', PADDLE_ENVIRONMENT: 'production', ...extra };
-    const result = spawnSync('sh', ['deploy/compose.sh', ...args], { env: env as unknown as NodeJS.ProcessEnv, encoding: 'utf8' });
-    return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+  type Ran = { status: number | null; stdout: string; stderr: string };
+  /* Runs without blocking, so that a test's runs go at the same time rather than one after another. */
+  function runWith(extra: Record<string, string>, ...args: string[]): Promise<Ran> {
+    const env = { PATH: `${bin}:${process.env.PATH}`, HOME: root, COMPOSE_PROJECT_NAME: 're0-production', COMPOSE_PROFILES: 'storage', RE0_PRODUCTION_HOST: 'other', PADDLE_ENVIRONMENT: 'production', ...extra };
+    return new Promise((resolve, reject) => {
+      const child = spawn('sh', ['deploy/compose.sh', ...args], { env: env as unknown as NodeJS.ProcessEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+      let stdout = '';
+      let stderr = '';
+      child.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk));
+      child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk));
+      child.on('error', reject);
+      child.on('close', (status) => resolve({ status, stdout, stderr }));
+    });
   }
   const run = (...args: string[]) => runWith({}, ...args);
-  function expectRefusal({ status, stdout, stderr }: ReturnType<typeof run>, reason: RegExp) {
+  /** A settings file of its own, so that runs going at the same time never share one. */
+  let files = 0;
+  function settingsWith(text: string) {
+    const path = join(root, `settings-${++files}.env`);
+    writeFileSync(path, text);
+    return path;
+  }
+  function expectRefusal({ status, stdout, stderr }: Ran, reason: RegExp) {
     expect(stderr).toMatch(reason);
     expect(stderr).toMatch(/^refused: /);
     expect([status, stdout]).toEqual([1, '']);
   }
 
-  it.each(WHICH)('%s: runs Compose for that deployment on this machine, and for nothing this shell has set', (which) => {
-    const { status, stdout, stderr } = run(which, settings, 'up', '-d');
+  it.each(WHICH)('%s: runs Compose for that deployment on this machine, and for nothing this shell has set', async (which) => {
+    const { status, stdout, stderr } = await run(which, settings, 'up', '-d');
     expect(status).toBe(0);
     expect(stdout).toMatch(new RegExp(`^ran: compose --project-name re0-${which} --env-file \\S+ -f \\S+/compose\\.yaml -f \\S+/compose\\.${which}\\.yaml up -d\\nDOCKER_HOST=unix:///var/run/docker\\.sock\\n$`));
     expect(stderr).toBe('Docker server: unix:///var/run/docker.sock\n');
   });
 
-  it('refuses without a deployment, a settings file or a command', () => {
-    for (const args of [[], ['staging', settings, 'up'], ['test'], ['test', join(root, 'none'), 'up'], ['test', settings], ['test', settings, 'storage-setup', 'x']]) expectRefusal(run(...args), /./);
+  it('refuses without a deployment, a settings file or a command', async () => {
+    const all = [[], ['staging', settings, 'up'], ['test'], ['test', join(root, 'none'), 'up'], ['test', settings], ['test', settings, 'storage-setup', 'x']];
+    for (const result of await Promise.all(all.map((args) => run(...args)))) expectRefusal(result, /./);
   });
 
-  it.each(['-p', '--project-name', '--project-name=other', '-f', '--file', '--env-file', '--profile', '--project-directory', '--'])('refuses %s before the command', (option) => {
-    for (const which of WHICH) expectRefusal(run(which, settings, option, 'other', 'up'), /the command comes first/);
+  it.each(['-p', '--project-name', '--project-name=other', '-f', '--file', '--env-file', '--profile', '--project-directory', '--'])('refuses %s before the command', async (option) => {
+    for (const result of await Promise.all(WHICH.map((which) => run(which, settings, option, 'other', 'up')))) expectRefusal(result, /the command comes first/);
   });
 
-  it.each(['DOCKER_CONTEXT', 'DOCKER_HOST', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH'])('refuses %s, even empty', (name) => {
-    for (const value of ['other', '']) expectRefusal(runWith({ [name]: value }, 'test', settings, 'up'), new RegExp(`${name} is set`));
+  it.each(['DOCKER_CONTEXT', 'DOCKER_HOST', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH'])('refuses %s, even empty', async (name) => {
+    for (const result of await Promise.all(['other', ''].map((value) => runWith({ [name]: value }, 'test', settings, 'up')))) expectRefusal(result, new RegExp(`${name} is set`));
   });
 
-  it('refuses a settings file that sets how Compose or Docker runs', () => {
-    for (const line of ['COMPOSE_PROJECT_NAME=re0-production', 'COMPOSE_PROFILES=storage', '  export COMPOSE_FILE = x', 'DOCKER_HOST: tcp://other', 'COMPOSE_PROFILES:storage']) {
-      writeFileSync(settings, `${IMAGES}${line}\n`);
-      for (const which of WHICH) expectRefusal(run(which, settings, 'up'), /may not set COMPOSE_ or DOCKER_/);
-    }
+  it('refuses a settings file that sets how Compose or Docker runs', async () => {
+    const lines = ['COMPOSE_PROJECT_NAME=re0-production', 'COMPOSE_PROFILES=storage', '  export COMPOSE_FILE = x', 'DOCKER_HOST: tcp://other', 'COMPOSE_PROFILES:storage'];
+    const runs = lines.flatMap((line) => WHICH.map((which) => run(which, settingsWith(`${IMAGES}${line}\n`), 'up')));
+    for (const result of await Promise.all(runs)) expectRefusal(result, /may not set COMPOSE_ or DOCKER_/);
   });
 
-  it('takes local images in test, and a tag or a whole digest, once each, in production', () => {
+  it('takes local images in test, and a tag or a whole digest, once each, in production', async () => {
     const [app, migrate] = IMAGES.trim().split('\n') as [string, string];
-    writeFileSync(settings, 'RE0_APP_IMAGE=re0-app:test\nRE0_MIGRATE_IMAGE=re0-migrate:test\n');
-    expect(run('test', settings, 'up').status).toBe(0);
-    writeFileSync(settings, `RE0_APP_IMAGE=re0-app:47e28800\n${migrate}\n`);
-    expect(run('production', settings, 'up').status).toBe(0);
+    const [local, tagged] = await Promise.all([
+      run('test', settingsWith('RE0_APP_IMAGE=re0-app:test\nRE0_MIGRATE_IMAGE=re0-migrate:test\n'), 'up'),
+      run('production', settingsWith(`RE0_APP_IMAGE=re0-app:47e28800\n${migrate}\n`), 'up'),
+    ]);
+    expect(local!.status).toBe(0);
+    expect(tagged!.status).toBe(0);
     const bad = [
       'RE0_APP_IMAGE=re0-app',
       'RE0_APP_IMAGE=',
@@ -610,21 +663,20 @@ exit 0
       `${app}\nexport RE0_APP_IMAGE=re0-app:test`,
       `${app}\n  RE0_APP_IMAGE: re0-app:test`,
     ];
-    for (const line of bad) {
-      writeFileSync(settings, `${line}\n${migrate}\n`);
-      const result = run('production', settings, 'up');
+    const results = await Promise.all(bad.map((line) => run('production', settingsWith(`${line}\n${migrate}\n`), 'up')));
+    bad.forEach((line, at) => {
+      const result = results[at]!;
       expect([line, result.status, result.stdout]).toEqual([line, 1, '']);
       expectRefusal(result, /RE0_APP_IMAGE/);
-    }
-    writeFileSync(settings, `${app}\nRE0_MIGRATE_IMAGE=re0-migrate:<commit>\n`);
-    expectRefusal(run('production', settings, 'config'), /RE0_MIGRATE_IMAGE/);
+    });
+    expectRefusal(await run('production', settingsWith(`${app}\nRE0_MIGRATE_IMAGE=re0-migrate:<commit>\n`), 'config'), /RE0_MIGRATE_IMAGE/);
   });
 
-  it('never names a database or store of production\'s own, and adds the storage setup in test only when asked', () => {
-    for (const args of [['storage-setup'], ['up', '-d', 'storage'], ['start', 'storage'], ['run', '--rm', 'storage-setup'], ['pull', 'caddy', 'storage'], ['up', '-d', 'postgres']]) {
-      expectRefusal(run('production', settings, ...args), /uses the database and store that already exist/);
-    }
-    expect(run('test', settings, 'storage-setup').stdout).toMatch(/-f \S+\/compose\.storage\.yaml -f \S+\/compose\.storage\.test\.yaml run --rm storage-setup\n/);
-    expect(run('test', settings, 'up').stdout).not.toContain('storage');
+  it('never names a database or store of production\'s own, and adds the storage setup in test only when asked', async () => {
+    const all = [['storage-setup'], ['up', '-d', 'storage'], ['start', 'storage'], ['run', '--rm', 'storage-setup'], ['pull', 'caddy', 'storage'], ['up', '-d', 'postgres']];
+    const [setup, up, ...refused] = await Promise.all([run('test', settings, 'storage-setup'), run('test', settings, 'up'), ...all.map((args) => run('production', settings, ...args))]);
+    for (const result of refused) expectRefusal(result, /uses the database and store that already exist/);
+    expect(setup!.stdout).toMatch(/-f \S+\/compose\.storage\.yaml -f \S+\/compose\.storage\.test\.yaml run --rm storage-setup\n/);
+    expect(up!.stdout).not.toContain('storage');
   });
 });
