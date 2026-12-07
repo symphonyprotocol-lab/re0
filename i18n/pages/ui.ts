@@ -35,6 +35,8 @@ export const zh = {
   pageOf: '{page} / {pages}',
   /** ListPager (kit/list-pager.tsx). */
   listPager: { page: '第 {n} 页', perPage: '每页' },
+  /** AudioPlayer (kit/audio-player.tsx). */
+  audio: { play: '播放', pause: '暂停', seek: '播放位置' },
 };
 
 export const en: Shape<typeof zh> = {
@@ -70,4 +72,5 @@ export const en: Shape<typeof zh> = {
   next: 'Next',
   pageOf: '{page} / {pages}',
   listPager: { page: 'Page {n}', perPage: 'Per page' },
+  audio: { play: 'Play', pause: 'Pause', seek: 'Position' },
 };

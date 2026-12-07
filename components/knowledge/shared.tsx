@@ -9,15 +9,8 @@ import type { ProviderCharge } from '@/lib/domain/provider-cost';
 
 export { KIND_ICONS, SOURCE_ICONS } from '@/components/knowledge/kind-icons';
 
-
-/** `m:ss`, or `h:mm:ss` past an hour. */
-export function clock(seconds: number): string {
-  const whole = Math.max(0, Math.floor(seconds));
-  const h = Math.floor(whole / 3600);
-  const m = Math.floor((whole % 3600) / 60);
-  const s = String(whole % 60).padStart(2, '0');
-  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
-}
+/** 「6:21」, 「1:02:09」: a recording's place (the kit's player says it the same way). */
+export { clock } from '@/components/ui/kit/audio-player';
 
 /** `text` with every occurrence of `query` marked, case-insensitively (prototype `mark`). */
 export function highlight(text: string, query: string): ReactNode {
