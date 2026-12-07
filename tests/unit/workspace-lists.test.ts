@@ -33,7 +33,7 @@ const answers = (params: Record<string, string>, data: { totals: { answers: numb
     }),
   );
 const sources = (params: Record<string, string>, list: { items: unknown[]; total: number; all: number }) =>
-  wrap(createElement(WorkspaceSourcesView, { t: zh, locale: 'zh', data: { query: workspaceQuery(params, ids, false, now), rees, list: { ...list, page: 1, size: 20 } as never } }));
+  wrap(createElement(WorkspaceSourcesView, { t: zh, locale: 'zh', now: now.getTime(), data: { query: workspaceQuery(params, ids, false, now), rees, list: { ...list, page: 1, size: 20 } as never } }));
 
 describe('the answers list', () => {
   const summary = { items: [{ reeId: 'r1', name: '海洋爬行动物笔记', answers: 1214, saved: 388 }, { reeId: 'r2', name: '公司员工手册 2023', answers: 14, saved: 0 }], total: 2, page: 1, size: 20 };
@@ -83,6 +83,12 @@ describe('the sources list', () => {
     expect(html).toContain('href="/rees/r1/knowledge/s1"');
     expect(html).toContain(w.takenDown);
     expect(html).toContain(zh.statistics.detail.apply);
+  });
+
+  it('dates a source as the mock-up does: 今天 and the time today, the day before that', () => {
+    const html = sources({}, { items: [{ ...source('s1', 'ready'), updatedAt: new Date('2026-12-01T02:05:00Z') }, source('s2', 'ready')], total: 2, all: 2 });
+    expect(html).toContain('今天 10:05');
+    expect(html).toContain('11 月 30 日');
   });
 
   it('keeps the state filter on the way to the Ree’s sources', () => {

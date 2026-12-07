@@ -278,7 +278,7 @@ export interface PostAnswerView {
   pinned: boolean;
   /** A paid Ree's answer the post's author agreed to pay for. */
   paid: boolean;
-  /** "没帮助" on a private post's answer (its author only): how many, and whether the viewer marked it. Always 0 / false on public posts. */
+  /** "没帮助": how many marks (a private post's author only; 0 elsewhere), and whether the viewer marked it (on any post). */
   unhelpful: number;
   unvoted: boolean;
   /** What this answer cost the author of a private post (base fee plus query fee, 0 when nothing was charged); null for anyone else and on public posts. */
@@ -445,4 +445,10 @@ export function postInputError(question: string, detail: string): 'empty' | 'too
   if (!question.trim()) return 'empty';
   if (question.trim().length > POST_QUESTION_MAX || detail.trim().length > POST_DETAIL_MAX) return 'too_long';
   return null;
+}
+
+/** The answer a quote names, from the post's view: of the first round or of a follow-up anyone can read; null when it is not answered there. */
+export function quotedAnswerIn(view: PostView, answerId: string): PostAnswerView | null {
+  const rounds = [view.answers, ...view.followups.filter((round) => round.status === 'published').map((round) => round.answers)];
+  return rounds.flat().find((entry) => entry.id === answerId && entry.state === 'answered') ?? null;
 }

@@ -30,6 +30,8 @@ export const zh = {
     deletedBody: '这个 Ree 已经删除，不能分享。',
     qrLoading: '正在生成二维码…',
     qrFailed: '二维码没能生成，可以复制上面的链接。',
+    /* The window's button when nothing can be done there (v47 dlg-mod). */
+    gotIt: '知道了',
   },
 };
 
@@ -56,5 +58,6 @@ export const en: Shape<typeof zh> = {
     deletedBody: 'This Ree has been deleted, so it can’t be shared.',
     qrLoading: 'Making the QR code…',
     qrFailed: 'The QR code could not be made. You can copy the link above.',
+    gotIt: 'OK',
   },
 };

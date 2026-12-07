@@ -126,6 +126,8 @@ entered ──盲测过关──▶ pending_review ──确认过关──▶ a
 - `approved`：管理员确认过关，名额继续占着，等「奖励发放」（O2）。在发放页「暂缓」只写原因（`payout_hold_note`），状态不变。
 - `awarded`：奖励写进账本，名额永久占用，开始算 90 天保持公开期（`keep_public_until`）。
 - 每人同时只能有 1 个有效参赛（`entered`、`pending_review`、`approved`、`awarded`，O10）。
+- 撤回（`withdrawn`）以后，这个 Ree 也不能再参加这个悬赏：`unique (bounty_id, ree_id)` 不分状态。撤回的确认框要写明这一点。
+- 参赛和发奖都要锁 `ree` 行，顺序是 `bounty` → `ree` → 参赛。这样它们不会和转私有、暂停发布、删除、下架同时发生。
 
 ### 2.3 盲测 `bounty_run.status`
 
@@ -135,12 +137,12 @@ queued ──cron 认领──▶ running ──全部答完──▶ grading �
    └──排队时 Ree 被删除、被下架，或者悬赏被取消──▶ cancelled（退费）
 ```
 
-- `slot_state`：开始时 `held`；过关变 `kept`（名额转给参赛）；`failed`、`error`、`cancelled` 变 `released`。只能从 `held` 变一次，重复执行不会多放。
+- `slot_state`：开始时 `held`；过关变 `kept`（名额转给参赛）；`failed`、`error`、`cancelled` 变 `released`。只能从 `held` 变一次，重复执行不会多放。后台试跑（`trial_by` 不为空）没有参赛、不占名额、不收费，`slot_state` 一直是 `none`。
 - 一次盲测约 5–10 分钟。评分模型不可用时等着，最多 6 小时，超时记为 `error`。
 
 ### 2.4 申诉 `bounty_appeal.status`
 
-`open` → `upheld`（维持原结果）｜ `overturned`（改判过关，或者撤销驳回）｜ `partial`（改判了几题，但仍没过关）。每次盲测（或每次驳回）只能申诉一次，14 天内；每人每个悬赏最多 3 次。
+`open` → `upheld`（维持原结果）｜ `overturned`（改判过关，或者撤销驳回）｜ `partial`（改判了几题，但仍没过关）。每次盲测（或每次驳回）只能申诉一次，14 天内；每人每个悬赏最多 3 次。驳回按第几次区分：`bounty_entry.rejections` 记驳回过几次，申诉记下它答的是第几次（`rejection_no`）。所以撤销驳回之后又被驳回的，可以对新的那次再申诉一次。
 
 ---
 
@@ -158,8 +160,9 @@ queued ──cron 认领──▶ running ──全部答完──▶ grading �
 
 ### 3.2 知识快照
 
-- `snapshot = {as_of, system_prompt_digest, knowledge: [{id, title, kind, updated_at, chars, digest}]}`，`digest` 是这条来源正文的 sha256，给审核和查重用。
-- 作答时 `retrieve(reeId, question, embedded, { asOf })` 只用 `created_at <= as_of`、`updated_at <= as_of`、而且现在仍然就绪、启用、没删除的知识。这个参数要加回来（比赛时有过，`c8c51a6e` 随比赛删掉了）。重新处理过的来源 `updated_at` 会变，所以不参与这一次。
+- `snapshot = {as_of, system_prompt_digest, knowledge: [{id, title, kind, updated_at, chars, digest}]}`（`takeSnapshot`，`lib/services/bounty-snapshot.ts`）。`digest` 是这条来源正文的 sha256，作答和审核都用它。
+- 作答时先用 `unchangedSources(reeId, snapshot)` 算出这次能用的来源：快照里有、现在仍然就绪、启用、没删除，而且正文的 `digest` 没变。然后 `retrieve(reeId, question, embedded, { sources })` 只在这些来源里找，两路召回和来源概览都一样。`sources` 是空列表时什么都找不到。
+- 不用 `updated_at` 判断：改名、重新处理都会让它变，但正文没变的来源应该留在这一次里。
 - 盲测进行中主人改了知识：改过的、新加的不参与这一次；删掉或暂停的也不参与（算主人自己的选择）。结果页提示"这次开始后加的知识不参与这一次"。
 - 审核时核对快照里的来源现在还在、`digest` 没变；对不上就提示管理员"过关之后知识被改过"。
 
@@ -169,7 +172,7 @@ queued ──cron 认领──▶ running ──全部答完──▶ grading �
 
 每道题：
 1. 按种子选一个说法（原题或某个改写），题目顺序也按种子打乱。
-2. `retrieve(…, { asOf })`。检索判断没有证据：`answer` 类型的题记为没答出（不通过）；`decline` 类型的题记为已拒答（通过，O3）。这两种都不调用生成模型。
+2. `retrieve(…, { sources })`（§3.2）。检索判断没有证据：`answer` 类型的题记为没答出（不通过）；`decline` 类型的题记为已拒答（通过，O3）。这两种都不调用生成模型。
 3. 用 `streamGroundedAnswer` 生成回答和引用，用 Ree 快照里的 system prompt，模型用途记为 `bounty_answer`。和发布自测一样，**不用 `askReeTry`，也不建帖子**，回答只写进 `bounty_run_answer`。
 4. 每题最多重试 3 次；仍然失败、或者 re0 自己的故障让盲测进行不下去，盲测记为 `error`：释放 hold（退费）、放回名额、不算次数，发 `bounty_run_error`。
 
@@ -213,8 +216,10 @@ queued ──cron 认领──▶ running ──全部答完──▶ grading �
 - 谁能申诉：没过关（`failed`）的盲测，或者被驳回的参赛。14 天内，每次一份，每人每个悬赏最多 3 份。理由不超过 1,000 字。不收费。
 - **没过关的申诉**：后台显示没过的那几道题、两次（或三次）评分和用户的理由。管理员可以把某道题改判为通过（每道写理由，记在 `bounty_run_answer.override`）。改判后所有题都通过的，这次算过关：
   - 在 `bounty` 行锁下重新占一个名额。没有空余名额时，后台先提示"名额已满，改判需要加一个名额"，确认框写明名额 3 → 4、奖励池怎么变；确认后在同一个事务里把 `max_winners + 1`、`budget_credits + reward`（受全站上限约束），马上被这次改判占用，悬赏保持 `full`。加名额和改判各写一条 `admin_audit`。
-  - 参赛转 `pending_review`，照常审核（Ree 还是要公开并发布）。盲测费不退。
+  - 参赛转 `pending_review`，照常审核（Ree 还是要公开并发布）。盲测费不退。这次盲测的 `cooldown_notice` 清空：它已经不是没过关了。
+  - 只有参赛还是 `entered` 时才改变参赛的状态。参赛已经撤回或取消资格的，拒绝改判（`entry_closed`）。参赛已经由另一次盲测过关的，只记下改判，状态和名额都不动。
 - **驳回的申诉**：管理员可以维持原结果，或者撤销驳回。撤销驳回时参赛转 `approved`（O17），进「奖励发放」；没有空余名额时，和上面一样先加一个名额。
+- **和唯一约束冲突时拒绝**：改判或撤销驳回会让参赛重新变成有效的。如果这个人在这个悬赏里已经有另一个有效参赛（`bounty_entry_user_key`），就返回 `person_has_other_entry`；如果这个 Ree 正在另一个悬赏里（`bounty_entry_ree_open_key`），就返回 `ree_in_other_bounty`。两种都不改任何东西，后台写明原因，由管理员请用户先撤回另一个。
 - 结论写 `bounty_appeal`，通知 `bounty_appeal_decided`（§10.1）。
 
 ---
@@ -238,8 +243,8 @@ queued ──cron 认领──▶ running ──全部答完──▶ grading �
 re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）一样，**发放时直接给用户新建一笔 earned grant**，"预留"只记在悬赏自己身上（§5.3）。
 
 在「奖励发放」点「批准发放」，一个事务里：
-1. 锁 `bounty`，检查 `awarded_credits + reward_credits <= budget_credits`，参赛是 `approved`，这个账号没被禁止参加悬赏。
-2. `addGrant(tx, { userId, source: 'earned', amount: reward, reason: 'bounty_reward', refId: entryId, withdrawableAt: now, bountyFunded: true, note })`。
+1. 锁 `bounty`，再锁 `ree`，再锁参赛。检查 `awarded_credits + reward_credits <= budget_credits`，参赛是 `approved`，这个账号没被禁止参加悬赏，Ree 现在仍然公开、发布、没删除、没下架。撤销驳回转成 `approved` 的参赛，在这里重新检查这几项。
+2. `grantReward`，也就是 `addGrant(tx, { userId, source: 'earned', amount: reward, reason: 'bounty_reward', refId: entryId, withdrawableAt: now, bountyFunded: true, note })`。每个参赛只发一次：再调用会返回已经发过的那笔 grant，两个同时发的只有一个能写进去（`credit_entry_bounty_reward_key`）。
 3. 参赛变 `awarded`，写 `award_grant_id`、`awarded_at`、`keep_public_until = awarded_at + keep_public_days`；`bounty.awarded_credits += reward`；`awarded` 的数等于名额时悬赏变 `ended`。
 4. `admin_audit`（`bounty.award`），通知 `bounty_awarded`。
 
@@ -263,7 +268,7 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 **A. 发奖后因违规被下架**（U29、D3）。后台下架框（`console-rees`）对拿过奖励的 Ree 多一步"理由类别"：
 - 选「违规（抄来的或编造的知识）」时，系统算出：奖励 grant 的 `remaining`（还没花、没换、没提现的），加上正在冻结它的提现申请。确认框列出"已经打款的 n 不追；还没提现的 m 扣回；其中 k 在一笔还没打款的提现申请里，那笔申请会被拒绝"，管理员勾选确认后，**在同一个事务里**：
   1. 找出所有还没打款（`pending` 或 `approved`）、而且 allocations 里有这笔 grant 的提现申请：`pending` 按拒绝处理，`approved` 按失败处理（`releaseHold`，写 `payout_release`，`payout.review_note` 写明原因），冻结的 credits 回到各自的 grant。这笔申请里其他来源的 credits 也一起退回，用户以后可以重新申请。
-  2. 锁这笔奖励 grant，把它的 `remaining` 全部扣回：写一条 `bounty_reward_clawback`（`delta = −remaining`，allocations 只有这笔 grant，`ref_id` 是参赛 id），`bounty_entry.clawed_back_credits = remaining`。
+  2. 锁这笔奖励 grant，把它的 `remaining` 全部扣回：写一条 `bounty_reward_clawback`（`delta = −remaining`，allocations 只有这笔 grant，`ref_id` 是参赛 id），`bounty_entry.clawed_back_credits` 加上 `remaining`。这笔 grant 记下 `clawed_back_entry_id`。以后再回到它里面的 credits 也马上扣回，并且加进 `clawed_back_credits`：用它抵扣过的 Plan 或 Pack 退款、没付款的结账被放弃、提现被放回。退款时如果新建一笔和它一样的 grant，新的那笔也带 `bounty_funded`，也马上扣回。
   3. 下架 Ree（照现有的 `takeDownRee`），账号写进 `bounty_ban`（`reason = 'violation'`）。
   4. `admin_audit`（`bounty.takedown_clawback`），用现有的 `takedown` 通知写明扣回了多少（§10.1）。
 - 选其他理由：照常下架，不扣回，不禁止参加悬赏，`admin_audit`（`bounty.takedown_keep`）。
@@ -314,21 +319,22 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 
 索引：`(status, deadline_at)`；`(subject, status)`；部分唯一索引 `bounty_featured_key on bounty ((true)) where featured_at is not null`，保证同时只有一个首页推荐。
 
-**`bounty_question`**（不公开）：`id`、`bounty_id`（cascade）、`ordinal`（1–10）、`kind`（`answer` / `decline`）、`question`（≤ 300 字）、`variants` jsonb `[{text, draft}]`（≤ 3）、`reference_answer`（≤ 4,000 字，拒答题为空）、`rubric` text[]（1–6 条，每条 ≤ 200 字）、`created_at`、`updated_at`。`unique (bounty_id, ordinal)`。发布时检查：5–10 道，`decline` 最多 2 道，`answer` 题都有参考答案和至少 1 条标准，每题至少 1 个不是草稿的改写。
+**`bounty_question`**（不公开）：`id`、`bounty_id`（cascade）、`ordinal`（1–10）、`kind`（`answer` / `decline`）、`question`（≤ 300 字）、`variants` jsonb `[{text, draft}]`（≤ 3，check）、`reference_answer`（≤ 4,000 字，拒答题为空）、`rubric` text[]（1–6 条，每条 ≤ 200 字、不换行，check）、`created_at`、`updated_at`。`unique (bounty_id, ordinal)`。发布时检查：5–10 道，`decline` 最多 2 道，`answer` 题都有参考答案和至少 1 条标准，每题至少 1 个不是草稿的改写。
 
-**`bounty_entry`**：`id`、`bounty_id`、`ree_id`、`user_id`、`status`（`entered` `pending_review` `approved` `awarded` `rejected` `withdrawn` `disqualified`）、`passing_run_id`、`slot_held_until`、`review_due_at`、`review_note`、`reviewed_by`、`reviewed_at`、`approved_by`、`approved_at`、`payout_hold_note`、`awarded_by`、`awarded_at`、`award_grant_id`（→ `credit_grant.id`）、`keep_public_until`、`keep_public_broken_at`、`clawed_back_credits`、`created_at`、`withdrawn_at`。
-- `unique (bounty_id, ree_id)`：驳回后这个 Ree 不能再参加这个悬赏。
+**`bounty_entry`**：`id`、`bounty_id`、`ree_id`、`user_id`、`status`（`entered` `pending_review` `approved` `awarded` `rejected` `withdrawn` `disqualified`）、`passing_run_id`、`slot_held_until`、`review_due_at`、`review_note`、`reviewed_by`、`reviewed_at`、`approved_by`、`approved_at`、`payout_hold_note`、`awarded_by`、`awarded_at`、`award_grant_id`（→ `credit_grant.id`）、`keep_public_until`、`keep_public_broken_at`、`clawed_back_credits`、`rejections`（驳回过几次）、`created_at`、`withdrawn_at`。`passing_run_id` → `bounty_run.id`（两张表互相引用，外键在两张表都建好后再加）。
+- `unique (bounty_id, ree_id)`：驳回或撤回后，这个 Ree 不能再参加这个悬赏。
 - 部分唯一 `(bounty_id, user_id) where status in ('entered', 'pending_review', 'approved', 'awarded')`：每人一个有效参赛（O10），也保证每人最多拿一次奖励。
 - 部分唯一 `(ree_id) where status in ('entered', 'pending_review', 'approved')`：一个 Ree 同一时间只参加一个悬赏。拿过奖励的 Ree 不能再参加，由服务端查 `awarded` 记录挡住。
 - 索引 `(status, review_due_at)`、`(user_id, created_at desc)`。
 
-**`bounty_run`**：`id`、`bounty_id`、`entry_id`、`ree_id`、`user_id`、`status`（`queued` `running` `grading` `passed` `failed` `error` `cancelled`）、`slot_state`（`held` `kept` `released`）、`fee_credits`、`hold_id`、`seed`、`snapshot` jsonb、`system_prompt`、`passed_count`、`total_count`、`score`、`via`（`web` / `mcp`）、`api_key_id`、`error_code`、`attempts`、`claimed_at`、`started_at`、`finished_at`、`cooldown_notice`（`pending` `sent` `skipped`，可空）、`cooldown_over_at`、`created_at`。
+**`bounty_run`**：`id`、`bounty_id`（cascade：删草稿时带走它的试跑）、`entry_id`、`ree_id`、`user_id`、`trial_by`（→ `administrator.id`，后台试跑）、`status`（`queued` `running` `grading` `passed` `failed` `error` `cancelled`）、`slot_state`（`held` `kept` `released` `none`）、`fee_credits`、`hold_id`、`seed`、`snapshot` jsonb、`system_prompt`、`passed_count`、`total_count`、`score`、`via`（`web` / `mcp`）、`api_key_id`、`error_code`、`attempts`、`claimed_at`、`started_at`、`finished_at`、`cooldown_notice`（`pending` `sent` `skipped`，可空）、`cooldown_over_at`、`created_at`。
 - 部分唯一 `(bounty_id, user_id) where status in ('queued', 'running', 'grading')`：每人同一时间只有一次进行中的盲测。
+- check：用户的盲测有 `entry_id`、`user_id`，`slot_state` 不是 `none`；试跑没有 `entry_id`、`user_id`、`hold_id`、`api_key_id`，费用为 0，`slot_state = 'none'`。
 - 索引 `(status, claimed_at) where status in ('queued', 'running', 'grading')`、`(entry_id, created_at desc)`、`(bounty_id, user_id, created_at desc)`、`(finished_at) where cooldown_notice = 'pending'`。
 
-**`bounty_run_answer`**（不公开）：主键 `(run_id, question_id)`、`position`、`variant`（用的是第几个说法，0 是原题）、`state`（`queued` `answering` `answered` `no_answer` `failed`）、`text`、`citations` jsonb、`grades` jsonb（`[{rubric, accuracy, citation, injection, rationale, model}]`）、`passed`、`override` jsonb（申诉改判：`{passed, by, note, at}`）、`attempts`。
+**`bounty_run_answer`**（不公开）：主键 `(run_id, question_id)`（`question_id` cascade，只为草稿的试跑：`deleteBountyQuestion` 只删还没锁定的草稿里的题，悬赏有人报名或已经发布后拒绝，所以评过的回答不会跟着题一起没了）、`position`、`variant`（用的是第几个说法，0 是原题）、`state`（`queued` `answering` `answered` `no_answer` `failed`）、`text`、`citations` jsonb、`grades` jsonb（`[{rubric, accuracy, citation, injection, rationale, model}]`）、`passed`、`override` jsonb（申诉改判：`{passed, by, note, at}`）、`attempts`。
 
-**`bounty_appeal`**：`id`、`bounty_id`、`entry_id`、`run_id`（驳回的申诉为空）、`user_id`、`kind`（`run` / `rejection`）、`note`、`status`（`open` `upheld` `overturned` `partial`）、`decided_by`、`decision_note`、`created_at`、`decided_at`。部分唯一 `(run_id) where kind = 'run'`、`(entry_id) where kind = 'rejection'`：每次只能申诉一次。
+**`bounty_appeal`**：`id`、`bounty_id`、`entry_id`、`run_id`（驳回的申诉为空）、`user_id`、`kind`（`run` / `rejection`）、`note`、`status`（`open` `upheld` `overturned` `partial`）、`decided_by`、`decision_note`、`created_at`、`decided_at`、`rejection_no`（驳回的申诉才有，§2.4）。部分唯一 `(run_id) where kind = 'run'`、`(entry_id, rejection_no) where kind = 'rejection'`：每次只能申诉一次。
 
 **`bounty_ban`**：`user_id` pk、`reason`（`keep_public` `violation` `multi_account`）、`entry_id`、`created_by`（管理员，主人自己触发时为空）、`created_at`。有这一行的账号不能参加、不能开始盲测；已经 `entered` 的参赛变 `disqualified`，进行中的盲测跑完，但不发奖。
 
@@ -340,13 +346,15 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 | --- | --- |
 | `CREDIT_ENTRY_REASONS` | 加 `bounty_run_hold`、`bounty_run_fee`、`bounty_run_refund`、`bounty_reward`、`bounty_reward_clawback`（改 check） |
 | `credit_hold.kind` | 加 `bounty_run`（改 check）；`credits.ts` 的 `HoldKind` 和 `REASONS` 加一项 |
-| `credit_grant` | 加 `bounty_funded boolean not null default false`，check 和 `invite_funded` 的写法一样；`paidShare`、`creditQueryFee`、`earned_convert` 把它带下去 |
-| `credits.ts` | 新增 `clawBackGrant(tx, grantId, refId, note)`：锁 grant，扣 `remaining`，写一条负数的 `bounty_reward_clawback` |
+| `credit_grant` | 加 `bounty_funded boolean not null default false`，check 和 `invite_funded` 的写法一样；`paidShare`、`creditQueryFee`、`earned_convert`、退款时新建的同类 grant 都把它带下去。加 `clawed_back_entry_id`（只有扣回过的奖励 grant 才有） |
+| `credit_entry`、`credit_hold` | 部分唯一索引：`bounty_reward` 每个参赛一条（`credit_entry_bounty_reward_key`），`bounty_run` 的 hold 每次盲测一个（`credit_hold_bounty_run_key`） |
+| `credits.ts` | 新增 `clawBackGrant(tx, grantId, entryId, note)`：核对这笔 grant 就是这个参赛的奖励（`bounty_funded`、earned、同一个人），锁 grant，扣 `remaining`，写一条负数的 `bounty_reward_clawback`，记下 `clawed_back_entry_id`；`moveGrants` 把 credits 放回扣回过的 grant 时马上再扣 |
+| `billing.ts`、`components/billing/entries.tsx` | 「花了多少」把 `bounty_run_fee` 也算进去 |
 | `NOTICE_KINDS` | 加 `bounty_run_passed`、`bounty_run_failed`、`bounty_run_error`、`bounty_awarded`、`bounty_rejected`、`bounty_appeal_decided`、`bounty_cooldown_over`（改 check） |
 | `notice-groups.ts` | `NOTICE_GROUPS` 加 `bounty`，七种都归进去（设计稿的筛选还有 MCP，那一项不在本文范围） |
 | `CALL_PURPOSES` | 加 `bounty_answer`、`bounty_grade`、`bounty_variant`（`model_call.purpose` 没有 check，不用迁移） |
-| `retrieval.ts` | `retrieve` 加 `options.asOf` |
-| `payout-funding` | `FundingSources` 加 `bounty`；SQL 里 earned grant `bounty_funded` 的归到 `bounty` |
+| `retrieval.ts` | `retrieve` 加 `options.sources`（§3.2）；新文件 `bounty-snapshot.ts` 有 `takeSnapshot`、`unchangedSources` |
+| `payout-funding` | `FundingSources` 加 `bounty`；SQL 里 earned grant 和换成 Pack 的 grant，`bounty_funded` 的都归到 `bounty`。第 1 期已经做了 |
 | `rees.ts`、`mcp-rees.ts`、`admin-rees.ts` | 保持公开期的检查（§7.4）；下架的理由类别和扣回（§5.4） |
 | `vercel.json` | `crons` 加 `/api/cron/bounties`，`* * * * *` |
 
@@ -536,11 +544,11 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 
 | 期 | 内容 | 测试 |
 | --- | --- | --- |
-| **1. 数据和账本** | 迁移（§6）；`lib/domain/bounty.ts`；`credits.ts` 的 hold kind、reasons、`bounty_funded`、`clawBackGrant`；`NOTICE_KINDS` 和筛选组；`CALL_PURPOSES`；`retrieve` 的 `asOf`。没有页面 | 单元：状态转换、资格、过关判断、名额、冷却、得分。集成：迁移在空库和现有数据上都能跑；hold → settle / release 的账本成对；奖励 grant 可以马上提现；`bounty_funded` 经过查询费后还在；扣回只动那一笔 grant；`asOf` 排除之后加的和改过的知识 |
+| **1. 数据和账本** | 迁移（§6）；`lib/domain/bounty.ts`；`credits.ts` 的 hold kind、reasons、`bounty_funded`、`clawBackGrant`；`NOTICE_KINDS` 和筛选组；`CALL_PURPOSES`；`retrieve` 的 `sources` 和快照；`payout-funding` 的 `bounty` 来源。没有页面 | 单元：状态转换、资格、过关判断、名额、冷却、得分。集成：迁移在空库和现有数据上都能跑；hold → settle / release 的账本成对；奖励 grant 可以马上提现；`bounty_funded` 经过查询费后还在；扣回只动那一笔 grant，退回来的也扣回；奖励只发一次；盲测费算进「花了多少」；快照排除之后加的、改过正文的、暂停的知识，改名的留着 |
 | **2. 后台出题和发布** | `/admin/bounties` 列表、新建 / 编辑（`admin-list`、`admin-edit`）、「生成改写」、发布检查、暂停、继续、结束、取消、首页推荐、悬赏设置（预算上限、默认值、条款确认）；`console-shell` 去掉 `soon` | 集成：发布检查（题数、拒答题个数、参考答案、标准、预算上限、条款）；有人报名后的锁定规则；预算上限的并发；`revision` 冲突；审计不含题目原文。页面对照 |
 | **3. 盲测 runner** | 开始盲测的服务；`/api/cron/bounties`：认领、作答、评分（两次取多数、拒答题）、结束、出错退费、6 小时超时、截止、14 天名额到期；后台试跑 | 集成（假模型）：名额并发（只剩一个时两个人同时开始）；没过关、出错只放一次名额；一人一次进行中；冷却和次数；快照之后改知识不影响这一次；评分不一致时评第三次；注入的回答不通过；cron 重复执行不会多扣、多放；日志里没有题目 |
 | **4. 公开页** | `/bounties`、`/bounties/[slug]` 的全部 20 个状态、参加框、参赛卡、`/legal/bounties`；kit 里加悬赏卡、学科标签、步骤条、得分块；换掉"即将上线" | 集成：公开接口、RSC payload 里没有题目；资格的每种情况；`fee_changed`。页面对照（20 个状态 × 2 宽度 × 2 语言） |
-| **5. 审核、申诉、发放** | `/admin/bounties/review`、`appeals`、`payouts` 的全部状态；发奖；14 天和 7 天的时限；申诉的三种结果和加名额；`bounty_ban`；保持公开期的检查（`rees.ts`、`mcp-rees.ts`）和警告框；下架框的理由类别和扣回；`payout-funding` 的 `bounty` 来源和重复领奖的扣回 | 集成：一人一次奖励；发奖检查预算；驳回、改判、加名额的名额数；保持公开期内转私有、暂停发布、删除写 `bounty_ban`，MCP 被拒；违规下架时拒绝还没打款的提现、只扣回剩下的、其他理由不扣回；已经打款的不受影响 |
+| **5. 审核、申诉、发放** | `/admin/bounties/review`、`appeals`、`payouts` 的全部状态；发奖；14 天和 7 天的时限；申诉的三种结果和加名额；`bounty_ban`；保持公开期的检查（`rees.ts`、`mcp-rees.ts`）和警告框；下架框的理由类别和扣回；重复领奖的扣回；申诉改判和唯一约束冲突时的拒绝（§4）；发奖时重新检查 Ree 公开、发布 | 集成：一人一次奖励；发奖检查预算；驳回、改判、加名额的名额数；保持公开期内转私有、暂停发布、删除写 `bounty_ban`，MCP 被拒；违规下架时拒绝还没打款的提现、只扣回剩下的、其他理由不扣回；已经打款的不受影响 |
 | **6. 我的悬赏、提示和通知** | 「我的悬赏」标签；Ree 卡标记；知识库、设置、试问的提示和右栏卡；通知文字和「悬赏」筛选；冷却结束通知（§10.2）；余额页和账单；首页推荐；价格页 | 集成：§10.2 表里每种情况各一个；重复和并发只发一条；暂停或没有名额时 24 小时内恢复才发；和开始盲测同时发生不会死锁。页面对照 |
 | **7. MCP** | 五个工具、`docs/mcp.md` | 集成：`max_cost`、错误码、返回里没有题目、操作记录 |
 

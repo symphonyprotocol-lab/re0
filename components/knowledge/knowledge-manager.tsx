@@ -17,7 +17,7 @@ import { PageHead } from '@/components/ui/kit/page';
 import { Badge, Button, buttonClass, Field, fieldNote, Input, Note, Select, StateCard, Switch } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
-import { fill, formatBytes, formatNumber } from '@/i18n/format';
+import { fill, formatBytes, formatNumber, plural } from '@/i18n/format';
 import { latestRequest } from '@/lib/client/latest';
 import { api } from '@/lib/client/upload';
 import { KNOWLEDGE_BATCH_MAX, KNOWLEDGE_FOLDER_NAME_MAX, LIST_PAGE_SIZES, TRASH_RETENTION_DAYS } from '@/lib/constants';
@@ -269,9 +269,9 @@ export function KnowledgeManager({ reeId, initialFolders }: { reeId: string; ini
 
   const scale = (item: Item) => {
     if (item.status === 'failed') return '—';
-    const size = item.progress ? fill(L.crawl, { done: n(item.progress.done), found: n(item.progress.found) }) : item.kind === 'site' ? fill(L.pages, { n: n(item.children) }) : item.kind === 'github' ? fill(L.files, { n: n(item.children) }) : item.kind === 'audio' && item.duration ? clock(item.duration) : item.pages ? fill(L.pages, { n: n(item.pages) }) : fill(L.chars, { n: n(item.chars) });
+    const size = item.progress ? fill(plural(item.progress.found, L.crawl), { done: n(item.progress.done), found: n(item.progress.found) }) : item.kind === 'site' ? fill(plural(item.children, L.pages), { n: n(item.children) }) : item.kind === 'github' ? fill(plural(item.children, L.files), { n: n(item.children) }) : item.kind === 'audio' && item.duration ? clock(item.duration) : item.pages ? fill(plural(item.pages, L.pages), { n: n(item.pages) }) : fill(plural(item.chars, L.chars), { n: n(item.chars) });
     /* A website still fetching has pages but no passages yet. */
-    return item.chunks > 0 || item.kind !== 'site' ? `${size} · ${fill(L.chunks, { n: n(item.chunks) })}` : size;
+    return item.chunks > 0 || item.kind !== 'site' ? `${size} · ${fill(plural(item.chunks, L.chunks), { n: n(item.chunks) })}` : size;
   };
   const daysLeft = (deletedAt: string) => Math.max(0, TRASH_RETENTION_DAYS - Math.floor((Date.now() - new Date(deletedAt).getTime()) / 86_400_000));
 

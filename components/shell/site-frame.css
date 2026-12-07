@@ -45,7 +45,12 @@ body:has(.site-frame) {
 body:has(.site-frame .ui-page) {
   background: var(--color-re-bg);
 }
-/* The ordinary new page's column: `<main className={`${UI_ROOT} ui-page`}><div className="ui-page-in">`. */
+/*
+ * The ordinary new page's column: `<main className={`${UI_ROOT} ui-page`}><div className="ui-page-in">`.
+ * v47's `.ex-in` / `.rp-in`: 1120px with the padding inside, so 1088px of content.
+ * Pages whose mock-up has another column set their own (kit.css `is-narrow` /
+ * `is-list`, ree-create `.rnew-in`, public-page `.pub-column`).
+ */
 .ui-page {
   min-height: 100%;
 }
@@ -54,7 +59,7 @@ body:has(.site-frame .ui-page) {
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   box-sizing: border-box;
-  width: min(1152px, 100%);
+  width: min(1120px, 100%);
   margin-inline: auto;
   padding: 18px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px));
 }
@@ -276,8 +281,6 @@ html:has(.site-top.is-sticky) {
   box-sizing: border-box;
   margin-inline: auto;
   padding: 6px 16px;
-  border-radius: var(--radius-re-pill);
-  background: rgb(255 255 255 / 0.85);
   color: var(--color-re-muted);
   font-size: 12px;
   font-weight: 700;

@@ -123,6 +123,7 @@ export function FundingSourcesCard({ t, locale, data }: Props) {
         items={[
           [f.sources.paid, n(sources.paid)],
           [f.sources.invite, n(sources.invite)],
+          [f.sources.bounty, n(sources.bounty)],
           [f.sources.refunded, n(sources.refunded)],
           [f.sources.welcome, n(sources.welcome)],
           [f.sources.redeemed, n(sources.redeemed)],

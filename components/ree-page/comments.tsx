@@ -187,9 +187,16 @@ export function ReeComments({ reeId, initial, signedIn, loginHref, now: rendered
                         {formatRelative(comment.createdAt, now, locale, c.justNow)}
                       </time>
                       {comment.canDelete && (
-                        <button type="button" className="content-act" aria-label={c.removeLabel} disabled={removing !== null} onClick={() => void remove(comment.id)}>
+                        <button
+                          type="button"
+                          className="content-act"
+                          aria-label={removing === comment.id ? c.removing : c.removeLabel}
+                          title={c.removeLabel}
+                          aria-busy={removing === comment.id}
+                          disabled={removing !== null}
+                          onClick={() => void remove(comment.id)}
+                        >
                           <Icon name="trash" className="" />
-                          {removing === comment.id ? c.removing : c.remove}
                         </button>
                       )}
                     </div>

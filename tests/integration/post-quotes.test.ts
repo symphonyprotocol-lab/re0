@@ -154,6 +154,29 @@ describeWithDb('quoting a post or an answer', () => {
     expect(await db().select().from(schema.notice).where(and(eq(schema.notice.userId, original.author), eq(schema.notice.kind, 'post_quoted')))).toHaveLength(1);
   });
 
+  it('quotes an answer of a follow-up round as one of the first: the card is the post\'s, the model hears the follow-up too (mock-up v47: 引用 on every round of a public post)', async () => {
+    const followups = await import('@/lib/services/post-followups');
+    const original = await answeredPost('q-round');
+    const asked = await followups.askFollowup(original.author, original.postId, { question: 'And for a closed card?', mentionReeIds: [original.reeId], lang: 'en' });
+    if (!asked.ok) throw new Error(asked.error);
+    await followups.processFollowup(asked.id, { judge: approve, answerOne: async () => ({ state: 'answered', text: 'Back to the bank [1].', citations: [], model: 'stub' }) });
+    const round = (await posts.getPost(original.postId))!.followups.find((entry) => entry.id === asked.id)!;
+    const roundAnswer = round.answers.find((entry) => entry.state === 'answered')!;
+
+    const quoter = await user('q-round-quoter', 1_000);
+    const posted = await publish(quoter, 'What if the bank is gone?', { quotePostId: original.postId, quoteAnswerId: roundAnswer.id });
+    const contexts: unknown[] = [];
+    await posts.processPost(posted.id, { judge: approve, answerOne: async (input) => (contexts.push(input.context), { state: 'answered', text: 'Ask the issuer.', citations: [], model: 'stub' }) });
+    expect(contexts[0]).toMatchObject({ question: expect.stringContaining('And for a closed card?'), answer: 'Back to the bank [1].' });
+    const view = (await posts.getPost(posted.id))!;
+    expect(view.quote).toMatchObject({ kind: 'answer', available: true, postId: original.postId, question: expect.stringContaining('q-round'), answer: { id: roundAnswer.id, text: 'Back to the bank.' } });
+
+    /* Once the follow-up is hidden, so is its answer: not quotable, and the card says it is gone. */
+    await db().update(schema.postFollowup).set({ status: 'hidden' }).where(eq(schema.postFollowup.id, asked.id));
+    expect(await posts.publishPost(quoter, { question: 'Quoting the hidden round?', lang: 'en', quotePostId: original.postId, quoteAnswerId: roundAnswer.id })).toEqual({ ok: false, error: 'quote_unavailable' });
+    expect((await posts.getPost(posted.id))!.quote).toMatchObject({ kind: 'answer', available: false });
+  });
+
   it('bills a quoting post like any post: each answer its base fee, nothing when nobody answers', async () => {
     const original = await answeredPost('q-billed');
     const quoter = await user('q-payer', 2 * QUERY_BASE_FEE);

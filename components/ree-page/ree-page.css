@@ -1,5 +1,5 @@
 /* A Ree's page (components/ree-page), design v47 「Ree 页」 (`.rp`). */
-.ui-page-in.reepg-page { width: min(1120px, 100%); padding-top: 16px; }
+.ui-page-in.reepg-page { padding-top: 16px; }
 .reepg { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 24px; }
 .reepg-main, .reepg-hero, .reepg-ask, .reepg-about, .reepg-answers, .reepg-comments { display: grid; gap: 16px; min-width: 0; }
 .reepg-ask, .reepg-answers { gap: 10px; }
@@ -42,8 +42,8 @@
 .reepg-examples > h2 { font-size: 17px; }
 .reepg-examples ol { display: grid; gap: 10px; }
 .reepg-examples li { display: grid; gap: 10px; min-width: 0; padding: 12px 14px; border-radius: 20px; background: var(--color-re-bg); overflow-wrap: anywhere; }
-.reepg-examples h3 { font-size: 14px; font-weight: 800; }
-.reepg-examples li > p { font-size: 14px; font-weight: 600; }
+.reepg-examples h3 { font-size: 14px; font-weight: 700; }
+.reepg-examples li > p { font-size: 14px; font-weight: 400; line-height: 1.6; }
 .reepg-examples-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
 .reepg-examples sup { margin-left: 2px; color: var(--color-re-coral-700); font-size: 11px; font-weight: 900; }
 
@@ -72,7 +72,7 @@
 .reepg-comments li p { margin-top: 2px; font-size: 14px; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
 .reepg-comment-by { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
 .reepg-comment-by b { min-width: 0; color: var(--color-re-ink); font-weight: 800; overflow-wrap: anywhere; }
-.reepg-comment-by button { margin-left: auto; }
+.reepg-comment-by button { min-height: 26px; margin-left: auto; padding: 0 6px; }
 
 /* ---- 介绍 ---- */
 .reepg-sec { display: grid; gap: 10px; min-width: 0; padding: 16px 18px; border-radius: var(--radius-re-card); background: var(--color-re-card); box-shadow: var(--shadow-re-md); }

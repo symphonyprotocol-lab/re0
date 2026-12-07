@@ -16,7 +16,7 @@ export function LegalDocument({ t, kind, sections }: { t: Messages; kind: keyof 
   return (
     <PublicPage>
       <div className="law-tabs">
-        <LinkTabs toTop label={t.publicPages.legalPages} items={(['terms', 'privacy'] as const).map((key) => ({ href: PAGES[key], label: t.legal[key].title, current: key === kind }))} />
+        <LinkTabs toTop label={t.publicPages.legalPages} items={(['terms', 'privacy'] as const).map((key) => ({ href: PAGES[key], label: t.publicPages.legalTabs[key], current: key === kind }))} />
       </div>
       <article className="law">
         <nav aria-label={t.legal.contents} className="law-contents">
