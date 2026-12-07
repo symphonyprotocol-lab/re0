@@ -10,7 +10,7 @@ import { PgTable } from 'drizzle-orm/pg-core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as schema from '@/db/schema';
 import { KEY_COLUMNS } from '../../scripts/dev/database.mjs';
-import { fakes, PORTS, writeFakes, type FakeConfig } from '../fixtures/dev-fakes.mjs';
+import { dockerHere, fakes, PORTS, writeFakes, type FakeConfig } from '../fixtures/dev-fakes.mjs';
 
 /* `npm run dev`, `db:migrate` and `db:studio`: everything that needs no database. */
 
@@ -376,13 +376,17 @@ describe('a start, with stand-ins for everything outside it', () => {
   const keyMade = () => existsSync(join(home, 'home'));
   const warned = () => vi.mocked(console.warn).mock.calls.flat().join('\n');
 
-  /** `online`: as `npm run dev` itself (start.mjs) starts it; tests and the test launcher do not. */
-  async function start(config: Partial<FakeConfig> = {}, argv: string[] = [], online = false): Promise<{ code: number; message: string }> {
+  /**
+   * `online`: as `npm run dev` itself (start.mjs) starts it; tests and the test launcher do not.
+   * The stand-in docker answers in this process (about eight programs fewer a start), except
+   * with `dockerProgram`, which runs it as a program as the commands run docker.
+   */
+  async function start(config: Partial<FakeConfig> = {}, argv: string[] = [], online = false, dockerProgram = false): Promise<{ code: number; message: string }> {
     writeFakes(home, { ...READY, ...config });
     const { launch } = await load('launch.mjs');
     const { target, tools } = fakes(home);
     try {
-      return { code: await launch(target, argv, tools, { online }), message: '' };
+      return { code: await launch(target, argv, dockerProgram ? tools : { ...tools, runDocker: dockerHere(home) }, { online }), message: '' };
     } catch (error) {
       const { message, exitCode } = error as { message: string; exitCode?: number };
       if (exitCode === undefined) throw error;
@@ -391,7 +395,7 @@ describe('a start, with stand-ins for everything outside it', () => {
   }
 
   it('starts Next on localhost and the sign-in page with the checked database', async () => {
-    expect(await start({}, ['--disable-source-maps'])).toEqual({ code: 0, message: '' });
+    expect(await start({}, ['--disable-source-maps'], false, true)).toEqual({ code: 0, message: '' });
     const [next, login] = JSON.parse(readFileSync(join(home, 'started.json'), 'utf8')) as { args: string[]; env: Record<string, string> }[];
     expect(next!.args.slice(1)).toEqual(['dev', '-H', 'localhost', '-p', '1', '--disable-source-maps']);
     expect(next!.env).toMatchObject({
@@ -522,13 +526,14 @@ describe('a start, with stand-ins for everything outside it', () => {
     expect(started()).toBe(true);
   });
 
-  it('makes no key when there is encrypted data, unless that is asked for', async () => {
-    for (const sealed of [1, 'fail'] as const) {
-      const result = await start({ counts: { sealed } });
-      expect(result).toMatchObject({ code: 1, message: expect.stringContaining('--new-local-key') });
-      expect((await start({ counts: { sealed } }, ['--allow-unfinished-sources'])).code).toBe(1);
-      expect([started(), keyMade()]).toEqual([false, false]);
-    }
+  it.each([['there is some', 1], ['the check fails', 'fail']] as const)('makes no key when %s encrypted data', async (_name, sealed) => {
+    const result = await start({ counts: { sealed } });
+    expect(result).toMatchObject({ code: 1, message: expect.stringContaining('--new-local-key') });
+    expect((await start({ counts: { sealed } }, ['--allow-unfinished-sources'])).code).toBe(1);
+    expect([started(), keyMade()]).toEqual([false, false]);
+  });
+
+  it('makes a key when there is encrypted data and that is asked for, only once', async () => {
     expect((await start({ counts: { sealed: 1 } }, ['--new-local-key'])).code).toBe(0);
     expect([started(), keyMade()]).toEqual([true, true]);
     const made = readFileSync(join(home, 'home', 'secrets.json'), 'utf8');
@@ -588,6 +593,23 @@ describe('ports and the database', () => {
   });
 });
 
+/**
+ * Waits while `pid` has ended but its new parent has not collected it yet
+ * (`kill(pid, 0)` still answers then), and fails at once if it is running.
+ */
+async function reaped(pid: number) {
+  for (;;) {
+    try {
+      process.kill(pid, 0);
+    } catch {
+      return;
+    }
+    const state = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim();
+    if (state !== '') expect(state, `process ${pid} is still running`).toMatch(/^Z/);
+    await new Promise((next) => setTimeout(next, 25));
+  }
+}
+
 describe('when a part ends by itself', () => {
   const run = async (first: string) => {
     const file = join(dir, `part-${randomBytes(3).toString('hex')}.mjs`);
@@ -612,6 +634,7 @@ describe('when a part ends by itself', () => {
     const result = await run(first);
     expect(result.code).toBe(code);
     expect(result.text).toContain('First stopped by itself');
+    await reaped(result.second);
     expect(() => process.kill(result.second, 0)).toThrow();
   }, 20_000);
 });
@@ -641,6 +664,9 @@ describe('stopping', () => {
     child.kill(signal);
     child.kill(signal);
     expect(await ended).toBe(code);
-    for (const pid of pids) expect(() => process.kill(pid, 0)).toThrow();
+    for (const pid of pids) {
+      await reaped(pid);
+      expect(() => process.kill(pid, 0)).toThrow();
+    }
   }, 20_000);
 });
