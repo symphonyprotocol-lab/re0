@@ -18,6 +18,7 @@
  */
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { MCP_RATE_LIMIT, MCP_SEARCH_MAX, MCP_SOURCE_TITLES, QUERY_BASE_FEE, QUESTION_MAX_CHARS, REE_CATEGORIES } from '@/lib/constants';
+import type { EntryRefusal, RunRefusal } from '@/lib/domain/bounty';
 import { EXPLORE_SORTS, type ExploreSort } from '@/lib/domain/explore';
 import { rateLimited, type RateLimitName } from '@/lib/http/rate-limit';
 import type { CitationSnapshot } from '@/lib/domain/answer';
@@ -49,6 +50,9 @@ export type McpErrorCode =
   | 'conflict'
   /* A bounty winner inside its keep-public period: going private, unpublishing or deleting it is the owner's call on the web (docs/design/bounties.md O11). */
   | 'bounty_keep_public'
+  /* A bounty tool's refusal, by the web route's own code (mcp-bounties.ts). */
+  | EntryRefusal
+  | RunRefusal
   | 'internal_error';
 
 export class McpToolError extends Error {
