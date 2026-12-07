@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Icon } from '@/components/ui/icons';
-import { Select } from '@/components/ui/kit/parts';
+import { ChipBar, SortPill } from '@/components/ui/kit/discover';
 import { useI18n } from '@/i18n/client';
 import { MY_REE_FILTERS, REE_SORT_PARAMS, type MyReesQuery } from '@/lib/domain/my-rees';
 import type { ReeSort } from '@/lib/services/rees';
@@ -19,14 +19,13 @@ export function ReesTools({ query, go }: { query: MyReesQuery; go: (changes: Par
   useEffect(() => setQ(query.q), [query.q]);
   return (
     <div className="myr-tools">
-      {/* TODO: Explore's ChipBar and SortPill when they land. */}
-      <div className="myr-chips" role="group" aria-label={r.filters.label}>
+      <ChipBar group label={r.filters.label}>
         {MY_REE_FILTERS.map((value) => (
           <button key={value} type="button" className="ui-chip" aria-pressed={query.visibility === value} onClick={() => go({ visibility: value, page: 1 })}>
             {r.filters[value]}
           </button>
         ))}
-      </div>
+      </ChipBar>
       <form
         className="myr-search"
         role="search"
@@ -38,13 +37,13 @@ export function ReesTools({ query, go }: { query: MyReesQuery; go: (changes: Par
         <Icon name="search" className="" />
         <input type="search" name="q" value={q} maxLength={200} aria-label={my.searchLabel} placeholder={my.search} enterKeyHint="search" onChange={(event) => setQ(event.target.value)} />
       </form>
-      <Select className="myr-hide-stuck" aria-label={r.sortAria} label={r.sortLabel} value={query.sort} onChange={(event) => go({ sort: event.target.value as ReeSort, page: 1 })}>
-        {(Object.keys(REE_SORT_PARAMS) as ReeSort[]).map((value) => (
-          <option key={value} value={value}>
-            {r.sorts[value]}
-          </option>
-        ))}
-      </Select>
+      <SortPill
+        className="myr-hide-stuck"
+        label={r.sortLabel}
+        value={query.sort}
+        options={(Object.keys(REE_SORT_PARAMS) as ReeSort[]).map((value) => ({ key: value, label: r.sorts[value] }))}
+        onChange={(sort) => go({ sort, page: 1 })}
+      />
       <div className="myr-views myr-hide-stuck" role="group" aria-label={r.views.label}>
         {(['cards', 'list'] as const).map((view) => {
           const label = view === 'cards' ? r.views.cardsLabel : r.views.listLabel;

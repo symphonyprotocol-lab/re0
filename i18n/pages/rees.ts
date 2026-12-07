@@ -35,7 +35,6 @@ export const zh = {
   total: '共 {total} 个 Ree',
   range: ' · {from}–{to}',
   sortLabel: '排序',
-  sortAria: '我的 Ree 排序方式',
   sorts: {
     default: '默认顺序',
     name_asc: '名称 · 升序',
@@ -154,7 +153,6 @@ export const en: Shape<typeof zh> = {
   total: 'Total {total} Rees',
   range: ' · {from}–{to}',
   sortLabel: 'Sort',
-  sortAria: 'Sort my Rees',
   sorts: {
     default: 'Default order',
     name_asc: 'Name · A–Z',

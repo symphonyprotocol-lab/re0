@@ -5,7 +5,8 @@ import { ReesHead, ReesTabs } from '@/components/my-rees/rees-page-head';
 import { ReesTools } from '@/components/my-rees/rees-tools';
 import { useNavigationRouter, useRouteLoading } from '@/components/shell/navigation-provider';
 import { Icon } from '@/components/ui/icons';
-import { Button, SkeletonCard, StateCard } from '@/components/ui/kit/parts';
+import { TileGrid, TileSkeleton } from '@/components/ui/kit/discover';
+import { Button, StateCard } from '@/components/ui/kit/parts';
 import { UI_ROOT } from '@/components/ui/kit/root';
 import { StatSkeleton, StatTiles } from '@/components/ui/kit/stat-tiles';
 import { useI18n } from '@/i18n/client';
@@ -43,20 +44,20 @@ function Frame({ figure, children }: { figure: ReactNode; children: ReactNode })
   );
 }
 
-/** `/rees` while it loads: three cards' shapes (mock-up `mine-mload`). TODO: Explore's TileSkeleton. */
+/** `/rees` while it loads: three tiles' shapes (mock-up `mine-mload`). */
 export function ReesListLoading() {
   useRouteLoading();
   const { t } = useI18n();
   return (
     <Frame figure={<StatSkeleton />}>
-      <div className="myr-grid" aria-busy="true">
-        <span className="ui-sr" role="status">
-          {t.common.actions.loading}
-        </span>
-        <SkeletonCard />
-        <SkeletonCard />
-        <SkeletonCard />
-      </div>
+      <span className="ui-sr" role="status">
+        {t.common.actions.loading}
+      </span>
+      <TileGrid busy>
+        <TileSkeleton />
+        <TileSkeleton />
+        <TileSkeleton />
+      </TileGrid>
     </Frame>
   );
 }

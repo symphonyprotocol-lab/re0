@@ -12,6 +12,7 @@ import { useNavigationRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { DataTable } from '@/components/ui/kit/data-table';
+import { TileGrid } from '@/components/ui/kit/discover';
 import { ConfirmDialog } from '@/components/ui/kit/dialog';
 import { ListPager } from '@/components/ui/kit/list-pager';
 import { Button, buttonClass, Note, ReeMarkAvatar, Select, StateCard } from '@/components/ui/kit/parts';
@@ -326,9 +327,9 @@ export function MyRees({ result, totals, figures, query, draft, favorites, conne
     shown = (
       <>
         {draft && (
-          <div className="myr-grid">
+          <TileGrid>
             <DraftCard draft={draft} onDiscard={() => setDiscarding('ask')} />
-          </div>
+          </TileGrid>
         )}
         <FirstRee connect={connect} />
       </>
@@ -350,13 +351,13 @@ export function MyRees({ result, totals, figures, query, draft, favorites, conne
     shown = table;
   } else {
     shown = (
-      <div className="myr-grid">
+      <TileGrid>
         {result.items.map((ree) => (
           <OwnerReeCard key={ree.id} ree={ree} figures={figures.rees[ree.id] ?? NO_FIGURES} />
         ))}
         {extras && draft && <DraftCard draft={draft} onDiscard={() => setDiscarding('ask')} />}
         {extras && <McpCard connect={connect} />}
-      </div>
+      </TileGrid>
     );
   }
 

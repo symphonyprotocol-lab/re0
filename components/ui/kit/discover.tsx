@@ -32,8 +32,13 @@ export function TileGrid({ id, label, busy, className, children }: { id?: string
  * repeats it for the mouse). `coverBadges`: state badges on the cover's
  * corner (an owner's 草稿 / 公开). `foot`: the footer's contents, e.g. the
  * category, the price and 问它, or an owner's 知识库 · 统计 · 设置.
+ *
+ * `variant="owner"` is the mock-up's `.rcard.ocard` (我的 Ree): the same
+ * tile with tighter gaps and a footer menu that opens upwards. `children`
+ * are rows of its own between the figures and the footer (an owner's
+ * status line and figures).
  */
-export function ReeTile({ label, href, cover, corner, coverBadges, avatar, name, owner, intro, question, meta, foot }: {
+export function ReeTile({ label, href, cover, corner, coverBadges, avatar, name, owner, intro, question, meta, foot, variant, children }: {
   label: string;
   href: string;
   cover: ReactNode;
@@ -47,9 +52,11 @@ export function ReeTile({ label, href, cover, corner, coverBadges, avatar, name,
   /** Short figures, each with its icon; `hot` marks one in coral. */
   meta?: readonly { key: string; icon?: IconName; hot?: boolean; label: ReactNode }[];
   foot?: ReactNode;
+  variant?: 'owner';
+  children?: ReactNode;
 }) {
   return (
-    <article className="ui-tile" aria-label={label}>
+    <article className={`ui-tile${variant === 'owner' ? ' is-owner' : ''}`} aria-label={label}>
       <Link href={href} className="ui-tile-cov" tabIndex={-1} aria-hidden="true">
         {cover}
       </Link>
@@ -81,6 +88,7 @@ export function ReeTile({ label, href, cover, corner, coverBadges, avatar, name,
             ))}
           </ul>
         )}
+        {children}
         {foot && <div className="ui-tile-foot">{foot}</div>}
       </div>
     </article>
@@ -114,8 +122,18 @@ export function TileSkeleton({ post = false }: { post?: boolean }) {
   );
 }
 
-/** A row of `.ui-chip` filters that scrolls sideways, fading at its end. Put links or buttons with `ui-chip` in it. */
-export function ChipBar({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * A row of `.ui-chip` filters that scrolls sideways, fading at its end. Put links or buttons with `ui-chip` in it.
+ * Links are a `nav`; `group` makes it a group of toggle buttons instead.
+ */
+export function ChipBar({ label, group = false, children }: { label: string; group?: boolean; children: ReactNode }) {
+  if (group) {
+    return (
+      <div className="ui-chipbar" role="group" aria-label={label}>
+        {children}
+      </div>
+    );
+  }
   return (
     <nav className="ui-chipbar" aria-label={label}>
       {children}
@@ -124,9 +142,9 @@ export function ChipBar({ label, children }: { label: string; children: ReactNod
 }
 
 /** The order of a list, as a pill: its label, the choice, a chevron. */
-export function SortPill<K extends string>({ label, value, options, onChange }: { label: string; value: K; options: readonly { key: K; label: string }[]; onChange: (key: K) => void }) {
+export function SortPill<K extends string>({ label, value, options, onChange, className }: { label: string; value: K; options: readonly { key: K; label: string }[]; onChange: (key: K) => void; className?: string }) {
   return (
-    <label className="ui-sortpill">
+    <label className={`ui-sortpill${className ? ` ${className}` : ''}`}>
       {label}
       <select value={value} onChange={(event) => onChange(event.target.value as K)}>
         {options.map((option) => (
@@ -137,6 +155,27 @@ export function SortPill<K extends string>({ label, value, options, onChange }: 
       </select>
       <Icon name="chevronDown" className="" />
     </label>
+  );
+}
+
+/**
+ * A dashed note among the tiles (v47 `.ocard.draft`): an icon, a title, a
+ * line, and its buttons. `coral` is the mock-up's `.mcpc`.
+ */
+export function TileNote({ icon, title, body, coral = false, children }: { icon: IconName; title: ReactNode; body: ReactNode; coral?: boolean; children: ReactNode }) {
+  return (
+    <section className={`ui-tile-note${coral ? ' is-coral' : ''}`}>
+      <div className="ui-tile-note-h">
+        <span className="ui-tile-note-ic">
+          <Icon name={icon} className="" />
+        </span>
+        <div>
+          <h2>{title}</h2>
+          <p>{body}</p>
+        </div>
+      </div>
+      <div className="ui-tile-note-foot">{children}</div>
+    </section>
   );
 }
 
