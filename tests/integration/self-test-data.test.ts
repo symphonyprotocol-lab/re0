@@ -262,7 +262,7 @@ describeWithDb('the static check', () => {
       [{ kind: 'key', id: key.id, name: 'Claude Code', revoked: false }, [viaMcp]],
     ]);
     expect(check.uploads[0]!.items[0]).toMatchObject({ kind: 'document', url: null, fileSize: 2_400_000 });
-    expect(check.web.deny.map((group) => [group.domain, group.items.map((item) => item.id)])).toEqual([['www.mas.gov.sg', [denied]]]);
+    expect(check.web.deny.map((group) => [group.domain, group.items.map((item) => item.id)])).toEqual([['mas.gov.sg', [denied]]]);
     expect(check.web.attribution.map((group) => [group.domain, group.credited, group.items.map((item) => item.id)])).toEqual([['sso.agc.gov.sg', true, [credited]]]);
     expect(check.web.unverified.map((group) => [group.domain, group.items.map((item) => item.id)])).toEqual([
       ['www.mom.gov.sg', [mom1, mom2]],
@@ -272,6 +272,7 @@ describeWithDb('the static check', () => {
     expect(check.findings).toMatchObject({ deniedSources: 1, uploads: 3, unverifiedDomains: ['www.mom.gov.sg', 'github.com'], uncredited: [], processing: 1, ready: 6, selfTest: 'none' });
     expect(check.blockers.map((blocker) => blocker.code)).toEqual(['denied_sources', 'upload_rights', 'domain_rights', 'sources_processing', 'self_test_required']);
     expect(check.fee).toBe(220);
+    expect(check.seedPosts).toEqual({ dailyLimit: expect.any(Number), maxCredits: 100 });
     expect(check.selfTest).toBeNull();
     expect(check.readyToPublish).toBe(false);
   });
@@ -282,6 +283,8 @@ describeWithDb('the static check', () => {
     /* A short link that landed on a denied site is denied, and nothing asks for a tick on the short link. */
     const short = await source(ree.id, { kind: 'page', source: 'https://go.example/mas' });
     await readFrom(short, ree.id, 'https://www.mas.gov.sg/regulation/guidelines');
+    /* The bare host goes in the same group: groups go by the domain the policy names, whichever of its hosts a source came from. */
+    const bare = await source(ree.id, { kind: 'page', source: 'https://mas.gov.sg/news' });
     /* A site whose entry moved to a credited host: credited there, ticked for its own host. */
     const site = await source(ree.id, { kind: 'site', source: 'https://laws.example/' });
     await readFrom(site, ree.id, 'https://sso.agc.gov.sg/Act/EmA1968', 'https://sso.agc.gov.sg/Act/EmA1968#pr2', 'https://laws.example/about');
@@ -294,7 +297,7 @@ describeWithDb('the static check', () => {
     const ip = await source(ree.id, { kind: 'page', source: 'http://203.0.113.5/notes' });
 
     const check = (await publishCheck(db(), owner, ree.id))!;
-    expect(check.web.deny.map((group) => [group.domain, group.items.map((item) => item.id)])).toEqual([['www.mas.gov.sg', [short]]]);
+    expect(check.web.deny.map((group) => [group.domain, group.items.map((item) => item.id)])).toEqual([['mas.gov.sg', [short, bare]]]);
     expect(check.web.attribution.map((group) => [group.domain, group.credited, group.items.map((item) => item.id)])).toEqual([['sso.agc.gov.sg', false, [site]]]);
     expect(check.web.unverified.map((group) => [group.domain, group.items.map((item) => item.id)])).toEqual([
       ['laws.example', [site]],
@@ -302,7 +305,7 @@ describeWithDb('the static check', () => {
       ['web.archive.org', [archived]],
       ['203.0.113.5', [ip]],
     ]);
-    expect(check.findings).toMatchObject({ deniedSources: 1, unverifiedDomains: ['laws.example', 'a.example', 'web.archive.org', '203.0.113.5'], uncredited: ['Singapore Statutes Online'] });
+    expect(check.findings).toMatchObject({ deniedSources: 2, unverifiedDomains: ['laws.example', 'a.example', 'web.archive.org', '203.0.113.5'], uncredited: ['Singapore Statutes Online'] });
     expect(check.blockers.map((blocker) => blocker.code)).toEqual(['denied_sources', 'domain_rights', 'attribution_missing', 'self_test_required']);
   });
 

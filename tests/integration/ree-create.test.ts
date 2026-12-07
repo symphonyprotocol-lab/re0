@@ -7,6 +7,7 @@ import { TEST_DATABASE_URL, uniqueName } from './setup';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { SESSION_COOKIE } from '@/lib/http/cookies';
+import { publishForTest } from '../fixtures/publish';
 
 let token: string | undefined;
 vi.mock('next/headers', () => ({
@@ -103,7 +104,9 @@ suite('making a Ree', () => {
     expect(hasMarker(me.userId)).toBe(false);
     /* Others neither see it nor may ask it. */
     expect(await publicReeBySlug(ree!.slug)).toBeNull();
-    expect((await publish(id)).status).toBe(200);
+    /* Publishing runs the publish check, which needs a self-test first. */
+    expect(await publish(id)).toMatchObject({ status: 422, data: { error: 'check_required' } });
+    await publishForTest(me.userId, id);
     expect(await publicReeBySlug(ree!.slug)).toMatchObject({ id });
   });
 
@@ -178,7 +181,7 @@ suite('making a Ree', () => {
     const id = await created(me.userId);
     const form = mainFormOf((await load(id)).data.ree!);
     const again = () => saveRee({ ...form, name: 'Later' }, form, { load: () => load(id), patch: patch(id) });
-    await publish(id);
+    await publishForTest(me.userId, id);
     expect(await again()).toEqual({ kind: 'elsewhere' });
     await db().update(schema.ree).set({ isPublished: false, isPublic: false, moderatedAt: new Date() }).where(eq(schema.ree.id, id));
     expect(await again()).toEqual({ kind: 'elsewhere' });

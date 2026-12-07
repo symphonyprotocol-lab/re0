@@ -417,13 +417,20 @@ export async function setReesVisibility(ownerId: string, ids: readonly string[],
 }
 
 export class ReePublicationError extends Error {
-  constructor(readonly code: 'not_public' | 'moderated') {
+  constructor(readonly code: 'not_public' | 'moderated' | 'check_required') {
     super(code);
     this.name = 'ReePublicationError';
   }
 }
 
-/** Publish only an owned, public Ree. Unpublishing retains its public configuration. */
+/**
+ * Unpublishes an owned Ree (it stays public), or reports it already
+ * published. Publishing goes through the publish check
+ * (`publishWithCheck`, docs/design/self-test.md §1.3): asked to publish a
+ * Ree that is not, this refuses with `check_required`. The console's
+ * restore of a taken-down Ree has its own path. Unpublishing a Ree whose
+ * bounty reward is in its keep-public period asks first (bounties §5.4).
+ */
 export async function setReePublished(ownerId: string, id: string, isPublished: boolean, keepPublic: KeepPublicMode = 'refuse'): Promise<Ree | null> {
   if (!isUuid(id)) return null;
   let banned: string | null = null;
@@ -433,15 +440,25 @@ export async function setReePublished(ownerId: string, id: string, isPublished: 
     if (isPublished && current.moderatedAt) throw new ReePublicationError('moderated');
     if (isPublished && !current.isPublic) throw new ReePublicationError('not_public');
     if (current.isPublished === isPublished) return current;
-    if (!isPublished) banned = await guardKeepPublic(tx, current, keepPublic, new Date());
+    if (isPublished) throw new ReePublicationError('check_required');
+    banned = await guardKeepPublic(tx, current, keepPublic, new Date());
     const [ree] = await tx.update(schema.ree).set({ isPublished, updatedAt: new Date() }).where(eq(schema.ree.id, id)).returning();
-    if (!isPublished) await hide(tx, id);
-    /* 新手任务: the owner's first Ree published pays once (task-rewards.ts). */
-    else await grantTaskReward(tx, ownerId, 'first_ree', id);
+    await hide(tx, id);
     return ree!;
   });
   await afterBan(banned);
   return result;
+}
+
+/**
+ * Publishes a Ree whose publish check has just passed, inside that check's
+ * transaction (the Ree row already locked). The owner's first published Ree
+ * pays its 新手任务 reward once (task-rewards.ts).
+ */
+export async function markPublished(tx: Tx, ownerId: string, id: string, now = new Date()): Promise<Ree> {
+  const [ree] = await tx.update(schema.ree).set({ isPublished: true, updatedAt: now }).where(eq(schema.ree.id, id)).returning();
+  await grantTaskReward(tx, ownerId, 'first_ree', id);
+  return ree!;
 }
 
 /** Out of discovery: a Ree that stops being public has no profile vectors (only public Rees have them). */

@@ -12,6 +12,9 @@ import { policyDomain } from '@/lib/domain/source-policy';
 export const SELF_TEST_ANSWERABLE = 4;
 export const SELF_TEST_DECLINE = 2;
 export const SELF_TEST_QUESTIONS = SELF_TEST_ANSWERABLE + SELF_TEST_DECLINE;
+
+/** 「发布后发 2 个帖子」 (D14): how many sample questions go out as posts after a publish that asks for it. */
+export const SEED_POSTS = 2;
 /** Grading, question writing included (D1). */
 export const SELF_TEST_GRADING_FEE = 100;
 /** What a finished self-test costs, whatever it answered (D1): six test asks at the base fee plus grading -- 220. */

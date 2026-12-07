@@ -302,6 +302,13 @@ export async function startFakeOpenAi(port = 0, options: { delayMs?: number } = 
   let failingEmbeds = 0;
   let failureArmed = 'null:0';
   let transcriptionCalls = 0;
+  /*
+   * Every server error says to try again at once (`retry-after-ms: 0`): the
+   * AI SDK's retry still happens, so the calls are counted as before, but
+   * without its seconds of backoff, so a test takes as long as its work and
+   * not as long as the clock says.
+   */
+  const FAILED = { 'content-type': 'application/json', 'retry-after-ms': '0' };
   const server: Server = createServer(async (req, res) => {
     const parts: Buffer[] = [];
     for await (const chunk of req) parts.push(chunk as Buffer);
@@ -333,7 +340,7 @@ export async function startFakeOpenAi(port = 0, options: { delayMs?: number } = 
       failingEmbeds = 0;
     }
     if (embedding && embeddings.failModel !== null && body.model === embeddings.failModel && failingEmbeds++ >= embeddings.after) {
-      res.writeHead(500, { 'content-type': 'application/json' });
+      res.writeHead(500, FAILED);
       res.end(JSON.stringify({ error: { message: 'embedding failed', type: 'server_error' } }));
       return;
     }
@@ -355,7 +362,7 @@ export async function startFakeOpenAi(port = 0, options: { delayMs?: number } = 
       const rewriting = /You turn a user's question into a search query for a knowledge base written in (\w+)/.exec(system);
       if (rewriting) rewrites.calls += 1;
       if (rewriting && rewrites.fail) {
-        res.writeHead(500, { 'content-type': 'application/json' });
+        res.writeHead(500, FAILED);
         res.end(JSON.stringify({ error: { message: 'rewrite failed', type: 'server_error' } }));
         return;
       }
@@ -365,7 +372,7 @@ export async function startFakeOpenAi(port = 0, options: { delayMs?: number } = 
       const cut = reviewing && (question.includes('REVIEW ALWAYS CUT') || (question.includes('REVIEW CUT ONCE') && !reviewCut.has(question)));
       if (cut) reviewCut.add(question);
       if (reviewing && question.includes('MODERATION DOWN')) {
-        res.writeHead(500, { 'content-type': 'application/json' });
+        res.writeHead(500, FAILED);
         res.end(JSON.stringify({ error: { message: 'review failed', type: 'server_error' } }));
         return;
       }
@@ -374,12 +381,12 @@ export async function startFakeOpenAi(port = 0, options: { delayMs?: number } = 
       if (grading) grades.calls += 1;
       if (groundedGrading) grades.materials.push(question);
       if (grading && (grades.fail || question.includes('GRADER DOWN'))) {
-        res.writeHead(500, { 'content-type': 'application/json' });
+        res.writeHead(500, FAILED);
         res.end(JSON.stringify({ error: { message: 'grader failed', type: 'server_error' } }));
         return;
       }
       if ((system.includes('You check an answer against the knowledge passages') && checks.fail) || (moderating && synthesis.fail)) {
-        res.writeHead(500, { 'content-type': 'application/json' });
+        res.writeHead(500, FAILED);
         res.end(JSON.stringify({ error: { message: 'check failed', type: 'server_error' } }));
         return;
       }

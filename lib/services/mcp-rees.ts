@@ -181,19 +181,32 @@ export async function updateReeTool(caller: ApiKeyCaller, input: UpdateReeInput,
   return reeOut(updated);
 }
 
-/** Shows a public Ree to everyone (published) or hides it again, keeping it public; a private or taken-down Ree cannot be published. */
-export async function publishReeTool(caller: ApiKeyCaller, input: { ree: string; published?: boolean }, defer: Defer) {
+/** Where the owner publishes a Ree on the web: its last setup step, which opens the publish check. */
+const publishUrl = (id: string) => `${appBaseUrl()}/rees/new?ree=${id}&step=3`;
+
+/**
+ * Hides a published Ree again (it stays public), or reports one already
+ * published. Publishing goes through the pre-publish check -- a self-test
+ * and the owner's rights ticks -- which MCP does not offer yet
+ * (docs/design/self-test.md §13): asked to publish, this refuses with the
+ * web page that does it. A private or taken-down Ree is refused first, as
+ * before.
+ */
+export async function publishReeTool(caller: ApiKeyCaller, input: { ree: string; published?: boolean }, _defer?: Defer) {
   requireWrite(caller);
   const current = await ownReeOf(caller.user.id, input.ree);
   const published = input.published !== false;
   try {
     const ree = await setReePublished(caller.user.id, current.id, published, 'refuse');
     if (!ree) throw new McpToolError('not_found', `No Ree "${input.ree}" of yours.`);
-    if (ree.isPublished) defer(quietly(`profile ${ree.id}`, () => refreshProfile(ree.id)));
     return reeOut(ree);
   } catch (error) {
     keepPublicError(error);
     if (error instanceof ReePublicationError) {
+      if (error.code === 'check_required') {
+        const url = publishUrl(current.id);
+        throw invalidInput('publish_on_web', `Publishing runs a pre-publish check (a self-test and confirming the right to use the sources), which is on the web for now: ask the user to publish it at ${url}`, { url });
+      }
       throw invalidInput(error.code, error.code === 'moderated' ? 'This Ree was taken down by re0 and cannot be published until it is restored.' : 'Only a public Ree can be published: set is_public with update_ree first.');
     }
     throw error;

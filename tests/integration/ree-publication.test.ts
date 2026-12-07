@@ -9,6 +9,7 @@ import { createReeFromDraft, getDraft, ownedRee, saveDraft, setReePublished, set
 import { coverVisibleTo, publicReeBySlug, reeForPreview } from '@/lib/services/public-rees';
 import { publishPrivatePost } from '@/lib/services/private-posts';
 import { reeCards } from '@/lib/services/explore';
+import { publishForTest } from '../fixtures/publish';
 
 vi.mock('@/lib/infra/blob', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/lib/infra/blob')>(),
@@ -60,7 +61,7 @@ suite('explicit Ree publication', () => {
     expect(await coverVisibleTo(ree.id, cover, null)).toBe(false);
     expect(await publicReeBySlug(ree.slug)).toBeNull();
 
-    await setReePublished(owner, ree.id, true);
+    await publishForTest(owner, ree.id);
     expect(await reeForPreview(ree.id, other)).toBeNull();
     expect(await publicReeBySlug(ree.slug)).toMatchObject({ coverBlob: cover });
     expect(await reeCards([ree.id])).toMatchObject([{ coverBlob: cover }]);
@@ -91,7 +92,7 @@ suite('explicit Ree publication', () => {
     const owner = await person();
     const other = await person();
     const ree = await create(owner);
-    expect(await setReePublished(owner, ree.id, true)).toMatchObject({ isPublic: true, isPublished: true });
+    expect(await publishForTest(owner, ree.id)).toMatchObject({ isPublic: true, isPublished: true });
     expect(await publicReeBySlug(ree.slug)).toMatchObject({ id: ree.id });
     expect(await reeCards([ree.id])).toHaveLength(1);
     expect(await setReePublished(owner, ree.id, false)).toMatchObject({ isPublic: true, isPublished: false });
@@ -100,7 +101,10 @@ suite('explicit Ree publication', () => {
     expect(await usable(other, ree.id)).toBe(false);
     expect(await usable(owner, ree.id)).toBe(true);
     expect(await setReePublished(owner, ree.id, false)).toMatchObject({ isPublished: false });
-    expect(await setReePublished(owner, ree.id, true)).toMatchObject({ isPublished: true });
+    expect(await publishForTest(owner, ree.id)).toMatchObject({ isPublished: true });
+    /* Publishing itself goes through the publish check (publish-gate.test.ts). */
+    await setReePublished(owner, ree.id, false);
+    await expect(setReePublished(owner, ree.id, true)).rejects.toMatchObject({ code: 'check_required' });
   });
 
   it('blocks other owners, private and moderated Rees, and deleted Rees', async () => {
@@ -118,11 +122,11 @@ suite('explicit Ree publication', () => {
   it('requires publishing again after changing visibility through settings or batch actions', async () => {
     const owner = await person();
     const ree = await create(owner);
-    await setReePublished(owner, ree.id, true);
+    await publishForTest(owner, ree.id);
     const fields = { ...ree, isPublic: false };
     expect(await updateRee(owner, ree.id, fields)).toMatchObject({ isPublic: false, isPublished: false });
     expect(await updateRee(owner, ree.id, { ...fields, isPublic: true })).toMatchObject({ isPublic: true, isPublished: false });
-    await setReePublished(owner, ree.id, true);
+    await publishForTest(owner, ree.id);
     await setReesVisibility(owner, [ree.id], false);
     await setReesVisibility(owner, [ree.id], true);
     expect(await ownedRee(db(), owner, ree.id)).toMatchObject({ isPublic: true, isPublished: false });

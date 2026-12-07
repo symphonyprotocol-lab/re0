@@ -23,6 +23,7 @@ export const zh = {
     domainVerify: '域名验证',
     browse: '浏览',
     selfTest: '发布前自测',
+    publish: '发布',
   },
   /** What each limit counts, on hover over its name. */
   about: {
@@ -35,6 +36,7 @@ export const zh = {
     domainVerify: '域名验证',
     browse: '浏览 Explore（不带问题）、帖子信息流和私密提问的 Ree 推荐',
     selfTest: '开始发布前自测（网页和 MCP）',
+    publish: '发布 Ree（过发布前检查）',
   },
   modelCost: '调用模型，花钱',
   ceilingsTitle: '每日和每分钟上限',
@@ -92,6 +94,7 @@ export const en: Shape<typeof zh> = {
     domainVerify: 'Domain verify',
     browse: 'Browse',
     selfTest: 'Self-test',
+    publish: 'Publish',
   },
   about: {
     ask: 'Private questions, follow-ups on private posts, and owner tests (试问)',
@@ -103,6 +106,7 @@ export const en: Shape<typeof zh> = {
     domainVerify: 'Domain verification',
     browse: 'Browsing Explore (without a question), the posts feed, and Ree suggestions for a private question',
     selfTest: 'Starting a pre-publish self-test (web and MCP)',
+    publish: 'Publishing a Ree (through the pre-publish check)',
   },
   modelCost: 'Calls models, costs money',
   ceilingsTitle: 'Daily and per-minute ceilings',
