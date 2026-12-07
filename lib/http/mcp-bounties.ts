@@ -77,7 +77,8 @@ export function registerBountyTools(server: Server, tool: Runner) {
       title: 'Start a bounty blind test (spends credits)',
       description: [
         'Starts a blind test for your entry: re0 asks your Ree the bounty’s hidden questions and grades the answers.',
-        'THIS SPENDS CREDITS: the bounty’s run fee (get_bounty shows it), held now and kept whatever the result; refunded only if re0 cannot finish the run. A run counts against your runs; after a failed run there is a cooldown.',
+        'THIS SPENDS CREDITS: the bounty’s run fee (run_fee_credits in get_bounty and enter_bounty), held now and kept whatever the result, pass or fail; refunded only if re0 cannot finish the run. A run counts against your runs; after a failed run there is a cooldown.',
+        'ASK THE USER BEFORE EVERY RUN, giving the fee in credits and that it is charged whatever the result; start it only once they agree. re0 asks no one to confirm, so the asking is yours.',
         `max_cost is required: a fee above it is refused and nothing is charged. Without enough credits the call fails and nothing is charged; top up at ${topUpUrl()}.`,
         `Returns the run id; a run takes about ${RUN_ETA_MINUTES.min}–${RUN_ETA_MINUTES.max} minutes, follow it with get_bounty_run. ${NEEDS_WRITE}`,
       ].join(' '),

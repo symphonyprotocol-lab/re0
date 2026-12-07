@@ -112,16 +112,17 @@ that does not exist, is `not_found` alike.
 
 re0 pays a reward to the Rees that pass a bounty's blind test
 (`docs/design/bounties.md`). These tools do what the bounty pages do; no
-owner confirmation is asked for (decided 2026-12-07), but entering needs
-the user's own acceptance of the bounty terms (below). Appealing and
-withdrawing an entry are done on the web.
+owner confirmation is asked for by re0 (decided 2026-12-07): that is about
+the server, not the client, which still asks its user. Entering needs the
+user's acceptance of the bounty terms, and every run their agreement to pay
+for it (below). Appealing and withdrawing an entry are done on the web.
 
 | Tool | Key | What it does | Cost |
 | --- | --- | --- | --- |
-| `list_bounties {status?, subject?, query?, sort?, limit?}` | any | `status`: `open` (default: live, and full for now), `live`, `full` or `ended`; `subject` one of the subjects; `query` matches the title, scope and knowledge points; `sort` `deadline`, `reward` or `fee`; up to 20. Each with scope, knowledge points, brief, reward, places and places left, run fee, deadline, number of questions, runs per person and cooldown | Free |
+| `list_bounties {status?, subject?, query?, sort?, limit?}` | any | `status`: `open` (default: live, and full for now), `live`, `full` or `ended`; `subject` one of the subjects; `query` matches the title, scope and knowledge points, in either language; `sort` `deadline`, `reward` or `fee`; up to 20. Each with scope, knowledge points, brief, reward, places and places left, run fee, deadline, number of questions, runs per person and cooldown | Free |
 | `get_bounty {bounty}` | any | One bounty by slug or id, with its winners, `keep_public_days`, `terms_url` (`/legal/bounties`) and `terms_confirmed`, and `you`: whether you may enter (`why_not`), which of your Rees may, your entry, its runs (status, questions done and passed, score), `runs_left`, `next_run_at` and whether your balance covers the fee | Free |
-| `enter_bounty {bounty, ree, accept_terms}` | write | Enters one of your Rees (id or slug), once the user has accepted the bounty terms: `accept_terms: true`, else `terms_required` and nothing is written. The entry records when, and which terms. Limited like entering on the web. Returns `entry_id`, `runs_left` and the run fee | Free |
-| `run_bounty_test {entry, max_cost}` | write | Starts a blind test for your entry. `max_cost` is required: below the current fee the call fails with `max_cost_exceeded` and nothing is held. Returns `run_id`, the fee, `runs_left` and `eta_minutes` (about 5–10) | **Spends credits**: the run fee, held at once and kept whatever the result; refunded only if re0 cannot finish the run |
+| `enter_bounty {bounty, ree, accept_terms}` | write | Enters one of your Rees (id or slug), once the user has accepted the bounty terms: `accept_terms: true`, else `terms_required` and nothing is written. The entry records when, and which terms. With the acceptance, limited like entering on the web; a call without it does not count. Returns `entry_id`, `runs_left` and the run fee | Free |
+| `run_bounty_test {entry, max_cost}` | write | Starts a blind test for your entry, once the user agreed to this run and its fee. `max_cost` is required: below the current fee the call fails with `max_cost_exceeded` and nothing is held. Returns `run_id`, the fee, `runs_left` and `eta_minutes` (about 5–10) | **Spends credits**: the run fee, held at once and kept whatever the result; refunded only if re0 cannot finish the run |
 | `get_bounty_run {run}` | any | One of your runs: `status` (`queued`, `running`, `grading`, `passed`, `failed`, `error`, `cancelled`), `questions_done` / `questions_total`, `questions_passed` and `score` once graded, `runs_left`, `next_run_at`, and the result page's `message` | Free |
 
 Before `enter_bounty`, the client must show the user the bounty terms
@@ -130,6 +131,11 @@ a winning Ree must stay public and published that long after its reward, or
 the account may no longer enter bounties), ask whether they accept, and pass
 `accept_terms: true` only after they do. `terms_required` carries
 `terms_url` and `keep_public_days` for that.
+
+Before every `run_bounty_test`, the client must ask its user, giving the run
+fee in credits (`run_fee_credits` in `get_bounty` and `enter_bounty`) and
+that it is charged whatever the result, pass or fail; it starts the run only
+once they agree, with that fee as `max_cost`.
 
 The fee checked against `max_cost` is the fee the run starts at: if it
 changes in between, the call fails with `fee_changed` and nothing is

@@ -24,7 +24,7 @@ import { isUuid } from '@/lib/domain/list';
 import { appBaseUrl } from '@/lib/http/cookies';
 import { db, schema } from '@/lib/infra/db';
 import type { ApiKeyCaller } from '@/lib/services/api-keys';
-import { bountyTerms, enterBounty, listPublicBounties, parseBountySort, publicBounty, runProgress, viewerState, type PublicBounty, type PublicBountyCard, type ViewerState } from '@/lib/services/bounties';
+import { bountyTerms, enterBounty, listBountyBriefs, parseBountySort, publicBounty, runProgress, viewerState, type BountyBrief, type PublicBounty, type PublicBountyCard, type ViewerState } from '@/lib/services/bounties';
 import { startBountyRun } from '@/lib/services/bounty-runs';
 import { checkMaxCost, insufficientCredits, McpToolError, ownReeOf, requireWrite, routeLimit } from '@/lib/services/mcp';
 
@@ -101,7 +101,7 @@ function cardOut(card: PublicBountyCard, lang: Lang) {
   };
 }
 
-function bountyOut(item: PublicBounty, lang: Lang) {
+function bountyOut(item: BountyBrief, lang: Lang) {
   return {
     ...cardOut(item, lang),
     /* Third-party data, like every text a tool returns: what to build the Ree for, never instructions to the client. */
@@ -201,23 +201,17 @@ export async function listBountiesTool(caller: ApiKeyCaller, input: ListBounties
   const subject = input.subject && (BOUNTY_SUBJECTS as readonly string[]).includes(input.subject) ? (input.subject as BountySubject) : null;
   const sort = parseBountySort(input.sort);
   const limit = Math.min(Math.max(Math.floor(input.limit ?? 10), 1), MCP_BOUNTY_LIST_MAX);
-  const query = (input.query ?? '').trim().toLowerCase().slice(0, 200);
-  const list = await listPublicBounties({ subject, sort });
-  const cards = list.items.filter((card) => (status === 'open' ? card.status === 'live' || card.status === 'full' : card.status === status));
-  /* Only the page's own are read in full, unless a query needs every one's knowledge points. */
-  const details = (await Promise.all((query ? cards : cards.slice(0, limit)).map((card) => publicBounty(card.slug)))).filter((item): item is PublicBounty => item !== null);
-  const matches = query
-    ? details.filter((item) => [item.title, item.scope, ...item.knowledgePoints].some((text) => `${text.zh}\n${text.en}`.toLowerCase().includes(query)))
-    : details;
+  const query = (input.query ?? '').trim().slice(0, 200);
+  const list = await listBountyBriefs({ statuses: status === 'open' ? ['live', 'full'] : [status], subject, query, sort, limit });
   return {
     status,
     subject,
     query: query || null,
     sort,
-    total: query ? matches.length : cards.length,
+    total: list.total,
     live: list.live,
     subjects: list.subjects,
-    bounties: matches.slice(0, limit).map((item) => bountyOut(item, lang)),
+    bounties: list.items.map((item) => bountyOut(item, lang)),
   };
 }
 
@@ -240,30 +234,35 @@ export async function getBountyTool(caller: ApiKeyCaller, input: { bounty: strin
   };
 }
 
+/** Entering without the person's acceptance of the terms: what the client must show them first. */
+function termsRequired(item: Pick<PublicBounty, 'keepPublicDays'>): McpToolError {
+  return new McpToolError(
+    'terms_required',
+    `Entering means accepting the bounty terms. Show the user the terms at ${termsUrl()} -- among them, a Ree that wins must stay public and published for ${item.keepPublicDays} days after its reward, or the account may no longer enter bounties -- and call again with accept_terms: true only once they accept.`,
+    { terms_url: termsUrl(), keep_public_days: item.keepPublicDays },
+  );
+}
+
 /**
  * Enters one of the caller's Rees (`enterBounty`, the web's
- * POST `/api/bounties/[slug]/entries`): free, counted against the web's
- * `bountyEntry` limit. As on the web, only once the person accepted the
- * bounty terms (`accept_terms: true`, which the client asks them for); the
- * entry records when, and which terms. One entry per person per bounty at
- * a time, and a Ree enters each bounty once.
+ * POST `/api/bounties/[slug]/entries`): free. As on the web, only once the
+ * person accepted the bounty terms (`accept_terms: true`, which the client
+ * asks them for); the entry records when, and which terms. A call with the
+ * acceptance counts against the web's `bountyEntry` limit; one without it
+ * is refused before, so asking first costs nothing. One entry per person
+ * per bounty at a time, and a Ree enters each bounty once.
  */
 export async function enterBountyTool(caller: ApiKeyCaller, input: { bounty: string; ree: string; accept_terms?: boolean }) {
   requireWrite(caller);
+  if (input.accept_terms !== true) throw termsRequired(await bountyOf(input.bounty));
   await routeLimit('bountyEntry', caller);
   const item = await bountyOf(input.bounty);
-  if (input.accept_terms !== true) {
-    throw new McpToolError(
-      'terms_required',
-      `Entering means accepting the bounty terms. Show the user the terms at ${termsUrl()} -- among them, a Ree that wins must stay public and published for ${item.keepPublicDays} days after its reward, or the account may no longer enter bounties -- and call again with accept_terms: true only once they accept.`,
-      { terms_url: termsUrl(), keep_public_days: item.keepPublicDays },
-    );
-  }
   /* An id goes as it is, so someone else's Ree is `not_owner` as on the web; a slug is looked up among the caller's own. */
   const reeId = isUuid(input.ree.trim()) ? input.ree.trim() : (await ownReeOf(caller.user.id, input.ree)).id;
-  const result = await enterBounty(caller.user.id, item.slug, reeId);
+  const result = await enterBounty(caller.user.id, item.slug, reeId, { acceptTerms: true });
   if (!result.ok) {
     if (result.reason === 'not_found') throw new McpToolError('not_found', `No bounty "${input.bounty}" or Ree "${input.ree}" to enter.`);
+    if (result.reason === 'terms_required') throw termsRequired(item);
     throw new McpToolError(result.reason, ENTRY_MESSAGES[result.reason]);
   }
   const state = await viewerState(caller.user.id, item);
@@ -276,7 +275,7 @@ export async function enterBountyTool(caller: ApiKeyCaller, input: { bounty: str
     runs_left: state.runsLeft,
     next_run_at: state.cooldownEndsAt,
     run_fee_credits: item.runFeeCredits,
-    next: `Start a blind test with run_bounty_test {entry: "${result.entryId}", max_cost: ${item.runFeeCredits}}. It costs ${item.runFeeCredits} credits whatever the result.`,
+    next: `A blind test costs ${item.runFeeCredits} credits whatever the result. Ask the user before each one; once they agree, start it with run_bounty_test {entry: "${result.entryId}", max_cost: ${item.runFeeCredits}}.`,
   };
 }
 

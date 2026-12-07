@@ -207,6 +207,7 @@ describeWithDb('MCP bounty tools: keys', () => {
     for (const name of READ_TOOLS) expect(tools.find((tool) => tool.name === name)!.annotations?.readOnlyHint).toBe(true);
     for (const name of WRITE_TOOLS) expect(tools.find((tool) => tool.name === name)!.annotations?.readOnlyHint).toBe(false);
     expect(tools.find((tool) => tool.name === 'run_bounty_test')!.description).toContain('SPENDS CREDITS');
+    expect(tools.find((tool) => tool.name === 'run_bounty_test')!.description).toContain('ASK THE USER BEFORE EVERY RUN');
     expect((tools.find((tool) => tool.name === 'run_bounty_test')!.inputSchema as { required?: string[] }).required).toEqual(expect.arrayContaining(['entry', 'max_cost']));
 
     expect((await ok(client, 'list_bounties', { query: row.slug })).bounties.map((item: { id: string }) => item.id)).toEqual([row.id]);
@@ -232,6 +233,8 @@ describeWithDb('MCP bounty tools: reading', () => {
     const row = await liveBounty();
     const full = await liveBounty({ maxWinners: 1, slotsTaken: 1, status: 'full' });
     const ended = await liveBounty({ status: 'ended' });
+    const pointTag = uniqueName('kp').replace(/-/g, '');
+    const pointed = await liveBounty({ knowledgePoints: [{ zh: `菊石 ${pointTag}`, en: `Ammonites ${pointTag}` }] });
     const draft = await liveBounty({ status: 'draft', publishedAt: null });
     const userId = await person();
     const ree = await reeOf(userId);
@@ -266,6 +269,14 @@ describeWithDb('MCP bounty tools: reading', () => {
     expect((await ok(client, 'list_bounties', { query: ended.slug, status: 'ended' })).bounties.map((item: { id: string }) => item.id)).toEqual([ended.id]);
     expect((await ok(client, 'list_bounties', { query: draft.slug })).bounties).toEqual([]);
     expect((await ok(client, 'list_bounties', { query: row.slug, subject: 'law' })).bounties).toEqual([]);
+    /* Matched in the database: a knowledge point in either language, any case; LIKE's wildcards are only characters. */
+    for (const query of [`菊石 ${pointTag}`, `ammonites ${pointTag.toUpperCase()}`]) {
+      const found = await ok(client, 'list_bounties', { query });
+      expect(found.bounties.map((item: { id: string }) => item.id)).toEqual([pointed.id]);
+      expect(found.total).toBe(1);
+    }
+    expect((await ok(client, 'list_bounties', { query: `${row.slug}%` })).bounties).toEqual([]);
+    expect((await ok(client, 'list_bounties', { query: row.slug.replace(/-/g, '_') })).bounties).toEqual([]);
     /* Without a query: a page of open ones, each with its brief; the total counts them all. */
     const page = await ok(client, 'list_bounties', { limit: 1 });
     expect(page.bounties).toHaveLength(1);
@@ -451,6 +462,9 @@ describeWithDb('MCP bounty tools: every refusal, by the web’s code', () => {
     for (const args of [{ bounty: row.slug, ree: ree.id }, { bounty: row.slug, ree: ree.id, accept_terms: false }]) {
       expect(await refused(client, 'enter_bounty', args)).toMatchObject({ error: 'terms_required', terms_url: 'http://localhost:3000/legal/bounties', keep_public_days: 120 });
     }
+    /* Asking first costs nothing: calls without the acceptance never touch the entry limit. */
+    for (let at = 0; at < 12; at += 1) expect((await refused(client, 'enter_bounty', { bounty: row.slug, ree: ree.id })).error).toBe('terms_required');
+    expect(await db().select().from(schema.rateBucket).where(like(schema.rateBucket.key, `bountyEntry:%:user:${userId}`))).toEqual([]);
     expect(await db().select().from(schema.bountyEntry).where(eq(schema.bountyEntry.userId, userId))).toHaveLength(0);
     expect(await bountyRow(row.id)).toMatchObject({ lockedAt: null });
 
@@ -463,7 +477,7 @@ describeWithDb('MCP bounty tools: every refusal, by the web’s code', () => {
 
     /* Every call counts in the web's own buckets; past the limit, rate_limited before anything is checked. */
     const counted = await db().select().from(schema.rateBucket).where(like(schema.rateBucket.key, `bountyEntry:%:user:${userId}`));
-    expect(counted.map((bucket) => bucket.key).sort()).toEqual([`bountyEntry:3600:user:${userId}`, `bountyEntry:60:user:${userId}`]);
+    expect(counted.map((bucket) => [bucket.key, bucket.hits]).sort()).toEqual([[`bountyEntry:3600:user:${userId}`, 1], [`bountyEntry:60:user:${userId}`, 1]]);
     await db().update(schema.rateBucket).set({ hits: 1_000 }).where(like(schema.rateBucket.key, `bountyEntry:%:user:${userId}`));
     const other = await liveBounty();
     expect(await refused(client, 'enter_bounty', { bounty: other.slug, ree: ree.id, accept_terms: true })).toMatchObject({ error: 'rate_limited', retry_after_seconds: expect.any(Number) });
