@@ -1,7 +1,9 @@
 /*
- * `npm run dev`: checks, then Next and the test sign-in page, all limited to
- * this computer (guard.cjs). It never starts a container, runs a migration or
- * changes data itself, and it never reads a `.env*` file.
+ * `npm run dev`: checks, then Next and the test sign-in page, behind the
+ * network guard (guard.cjs). It never starts a container, runs a migration or
+ * changes data itself. Only `npm run dev` itself (start.mjs) is online: it
+ * reads a few named keys from `.env.local` (online.mjs) and lets Next reach
+ * the hosts they need. Tests start it closed, with no key read.
  */
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -14,19 +16,16 @@ import { storageEnv } from './storage.mjs';
 import { TOOLS } from './tools.mjs';
 
 const UNFINISHED = '--allow-unfinished-sources';
-const ONLINE = '--online';
 const STOPPED = 'Not started';
 
 const USAGE = `npm run dev [-- options]
 
 Starts the site at http://localhost:3000 with the local database and file
 store (re0-dev: Postgres and RustFS, as on the server) and the test sign-in
-page at http://localhost:3001. Nothing outside this computer is contacted,
-except Google Fonts for the site's fonts.
+page at http://localhost:3001. With keys in .env.local, real Google and
+GitHub sign-in, models (paid), Firecrawl and Paddle's sandbox work too; a
+missing key turns its feature off. See the README for what it reaches.
 
-  ${ONLINE}                  real sign-in, models and Paddle's sandbox, with
-                            keys from .env.local (\`npm run dev:online\`;
-                            see the README). Calls to models are paid.
   ${NEW_KEY}           make a new key although there is none to open
                             earlier encrypted data with (see the README)
   ${UNFINISHED}
@@ -39,7 +38,7 @@ except Google Fonts for the site's fonts.
 
 /** Anything that is not known to be safe is refused. */
 export function parseArgs(argv, port) {
-  const options = { help: false, newKey: false, allowUnfinished: false, online: false, passed: [] };
+  const options = { help: false, newKey: false, allowUnfinished: false, passed: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '-h' || arg === '--help') return { ...options, help: true };
@@ -49,10 +48,6 @@ export function parseArgs(argv, port) {
     }
     if (arg === UNFINISHED) {
       options.allowUnfinished = true;
-      continue;
-    }
-    if (arg === ONLINE) {
-      options.online = true;
       continue;
     }
     if (arg === '--disable-source-maps') {
@@ -83,8 +78,9 @@ function checkMigrations({ missing, skipped, again, edited, moved, unknown }) {
   if (edited.length + moved.length > 0) console.warn(`Note: applied with another text or time: ${[...edited, ...moved].join(', ')}.`);
 }
 
-export async function launch(target, argv, tools = TOOLS) {
-  const { help, newKey, allowUnfinished, online: wantsOnline, passed } = parseArgs(argv, target.port);
+/** `online`: only `npm run dev` itself (start.mjs) passes true. */
+export async function launch(target, argv, tools = TOOLS, { online: wantsOnline = false } = {}) {
+  const { help, newKey, allowUnfinished, passed } = parseArgs(argv, target.port);
   if (help) {
     console.log(USAGE);
     return 0;
@@ -151,7 +147,9 @@ export async function launch(target, argv, tools = TOOLS) {
   Stop:           Ctrl+C
 `);
   if (online) {
-    console.log(`  ONLINE: real sign-in, models and Paddle's sandbox. Calls to models are paid.\n${online.features.map(([name, on]) => `    ${on ? 'on ' : 'off'}  ${name}`).join('\n')}\n`);
+    console.log(`  From .env.local (missing keys turn a feature off; see the README):\n${online.features.map(([name, on]) => `    ${on ? 'on ' : 'off'}  ${name}`).join('\n')}\n`);
+  } else {
+    console.log('  Closed: no key is read, and nothing outside this computer is reached except Google Fonts.\n');
   }
   return tools.runTogether([
     {
