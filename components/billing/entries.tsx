@@ -95,7 +95,7 @@ export function Entries({
   const titleOf = (entry: EntryRow) => (entry.reeName ? `${b.reasons[entry.reason]} · ${entry.reeName}` : b.reasons[entry.reason]);
 
   const charged = (entry: EntryRow) => {
-    const amount = entry.reason === 'knowledge_settle' || entry.reason === 'query_base' || entry.reason === 'query_fee_paid' || entry.reason === 'bounty_run_fee' ? chargedFromNote(entry.note) : null;
+    const amount = entry.reason === 'knowledge_settle' || entry.reason === 'query_base' || entry.reason === 'query_fee_paid' || entry.reason === 'bounty_run_fee' || entry.reason === 'self_test_fee' ? chargedFromNote(entry.note) : null;
     return amount === null ? null : fill(b.charged, { n: formatNumber(amount, locale) });
   };
 

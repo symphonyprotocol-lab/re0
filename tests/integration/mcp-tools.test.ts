@@ -230,12 +230,15 @@ describeWithDb('MCP tools: Rees', () => {
   it('adds knowledge (holding credits, processed after the call), lists it and trashes it', async () => {
     const owner = await person();
     const ree = await reeOf(owner, { isPublic: false });
-    const { client } = await connect(owner);
+    const { client, keyId } = await connect(owner);
     const before = await balanceOf(db(), owner);
 
     expect(errorOf(await call(client, 'add_knowledge', { ree: ree.id, kind: 'page', url: 'not a url' }))).toMatchObject({ error: 'invalid_input', reason: 'invalid_url' });
     const added = await ok(client, 'add_knowledge', { ree: ree.slug, kind: 'text', title: 'Store credit', content: 'Store credit is forced only for sale items bought with a gift card.' });
     expect(added).toMatchObject({ status: 'pending' });
+    /* The publish check names the key that added it (self-test D13). */
+    const [row] = await db().select({ via: schema.knowledge.addedViaKey }).from(schema.knowledge).where(eq(schema.knowledge.id, added.id));
+    expect(row!.via).toBe(keyId);
     expect(await balanceOf(db(), owner)).toBeLessThan(before);
     expect(later).toHaveLength(1);
     await drain();
