@@ -11,7 +11,7 @@ import { Pagination } from '@/components/ui/kit/choices';
 import { buttonClass, Note, StateCard } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber, formatRelative } from '@/i18n/format';
+import { fill, formatNumber, formatRelative, plural } from '@/i18n/format';
 
 type Pages = { page: number; pages: number; hrefs: { previous: string | null; next: string | null } };
 
@@ -80,7 +80,7 @@ export function SavedRees({ rees, viewerId, now, page, pages, hrefs }: { rees: (
               />
               <div className="acct-saved-x">
                 {when && <span>{when}</span>}
-                {ree.publicQa !== undefined && <span>{ree.publicQa > 0 ? fill(c.publicQa, { n: n(ree.publicQa) }) : c.noPublicQa}</span>}
+                {ree.publicQa !== undefined && <span>{ree.publicQa > 0 ? plural(c.publicQa, ree.publicQa, locale) : c.noPublicQa}</span>}
                 {ree.sources !== undefined && <span>{fill(c.sources, { n: n(ree.sources) })}</span>}
                 <button
                   type="button"

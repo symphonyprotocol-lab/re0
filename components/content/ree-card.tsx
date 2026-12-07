@@ -12,7 +12,7 @@ import { Icon } from '@/components/ui/icons';
 import { Badge, buttonClass, IconButton, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber, formatRelative } from '@/i18n/format';
+import { fill, formatNumber, formatRelative, plural } from '@/i18n/format';
 import './ree-card.css';
 
 /** A Ree without an answer yet says when it was listed, for this long. */
@@ -163,9 +163,9 @@ export function ReeCard({ ree, returnTo, favorite, viewerId, pinned = false, now
               {fill(c.sources, { n: n(ree.sources) })}
             </li>
           )}
-          {ree.publicQa !== undefined && <li>{ree.publicQa > 0 ? fill(c.publicQa, { n: n(ree.publicQa) }) : c.noPublicQa}</li>}
+          {ree.publicQa !== undefined && <li>{ree.publicQa > 0 ? plural(c.publicQa, ree.publicQa, locale) : c.noPublicQa}</li>}
           {time && <li>{time}</li>}
-          {Boolean(ree.asked7) && <li className="rcard-week">{fill(c.weekQuestions, { n: n(ree.asked7!) })}</li>}
+          {Boolean(ree.asked7) && <li className="rcard-week">{plural(c.weekQuestions, ree.asked7!, locale)}</li>}
         </ul>
         <div className="rcard-foot">
           {category && <Badge>{category}</Badge>}

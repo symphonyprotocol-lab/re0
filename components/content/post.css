@@ -33,7 +33,13 @@
 
 .pcard-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .pcard-foot > .ui-link { font-size: 13px; }
-.pcard-acts { display: flex; flex-wrap: wrap; align-items: center; margin-left: auto; }
+/*
+ * The buttons sit in the foot's own row, after a spacer (v47 .pc-foot .sp):
+ * on one line they end at the right; wrapped under the link, they start at
+ * the left.
+ */
+.pcard-acts { display: contents; }
+.pcard-acts::before { content: ''; flex: 1 0 0; }
 
 .post-cat { margin-left: 4px; padding: 2px 9px; border-radius: var(--radius-re-pill); background: var(--color-re-bg); color: var(--color-re-muted); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
 .post-vis { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: var(--radius-re-pill); background: var(--color-re-info-bg); color: var(--color-re-info-text); font-size: 11.5px; font-weight: 800; white-space: nowrap; }

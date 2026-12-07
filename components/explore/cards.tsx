@@ -12,7 +12,7 @@ import { ReeTile } from '@/components/ui/kit/discover';
 import { buttonClass, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { Tag } from '@/components/ui/kit/showcase';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber } from '@/i18n/format';
+import { fill, formatNumber, plural } from '@/i18n/format';
 import './explore.css';
 
 /* Explore's cards (v47 explore()): a Ree's tile (the kit's ReeTile, filled in for Explore) and a search match (`.mcard`). */
@@ -74,7 +74,7 @@ export function ExploreReeCard({ ree, returnTo, favorite, viewerId, onFavorite }
       intro={ree.description || undefined}
       question={ree.question ?? undefined}
       meta={[
-        { key: 'answers', icon: 'chat', label: fill(x.answers, { n: n(ree.answers) }) },
+        { key: 'answers', icon: 'chat', label: plural(x.answers, ree.answers, locale) },
         ...(ree.positiveRate !== null ? [{ key: 'helpful', icon: 'thumbUp' as const, label: fill(x.helpful, { n: ree.positiveRate }) }] : []),
         ...(ree.asked7 > 0 ? [{ key: 'week', hot: true, label: fill(x.week, { n: n(ree.asked7) }) }] : []),
       ]}
