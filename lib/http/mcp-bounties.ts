@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { BOUNTY_SUBJECTS } from '@/lib/domain/bounty';
 import { BOUNTY_SORTS } from '@/lib/services/bounties';
 import { topUpUrl } from '@/lib/services/mcp';
-import { BOUNTY_LIST_STATUSES, enterBountyTool, getBountyRunTool, getBountyTool, listBountiesTool, MCP_BOUNTY_LIST_MAX, RUN_ETA_MINUTES, runBountyTestTool } from '@/lib/services/mcp-bounties';
+import { BOUNTY_LIST_STATUSES, enterBountyTool, getBountyRunTool, getBountyTool, listBountiesTool, MCP_BOUNTY_LIST_MAX, RUN_ETA_MINUTES, runBountyTestTool, termsUrl } from '@/lib/services/mcp-bounties';
 
 type Server = Parameters<Parameters<typeof createMcpHandler>[0]>[0];
 type Runner = (ctx: ServerContext, work: (caller: ApiKeyCaller) => Promise<unknown>) => Promise<CallToolResult>;
@@ -56,10 +56,15 @@ export function registerBountyTools(server: Server, tool: Runner) {
     'enter_bounty',
     {
       title: 'Enter a bounty',
-      description: `Enters one of your Rees in a bounty. Free. One entry per person per bounty at a time; a Ree enters each bounty once, and needs ready knowledge. Returns the entry id for run_bounty_test and the runs left. ${NEEDS_WRITE}`,
+      description: [
+        'Enters one of your Rees in a bounty. Free. One entry per person per bounty at a time; a Ree enters each bounty once, and needs ready knowledge.',
+        `Entering accepts the bounty terms. BEFORE calling, show the user the terms (${termsUrl()}) and the bounty’s keep-public period (get_bounty’s keep_public_days: a winning Ree must stay public and published that long after its reward, or the account may no longer enter bounties), and ask whether they accept. Pass accept_terms: true only after they do; without it the call fails with terms_required and nothing is written.`,
+        `Returns the entry id for run_bounty_test and the runs left. Limited like entering on the web. ${NEEDS_WRITE}`,
+      ].join(' '),
       inputSchema: z.object({
         bounty: BOUNTY_REF,
         ree: z.string().min(1).max(100).describe('One of your own Rees: its id or slug, as list_my_rees gives it.'),
+        accept_terms: z.boolean().optional().describe('true only once the user has seen and accepted the bounty terms and its keep-public period.'),
       }),
       annotations: WRITE,
     },

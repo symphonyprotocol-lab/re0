@@ -24,9 +24,9 @@ import { isUuid } from '@/lib/domain/list';
 import { appBaseUrl } from '@/lib/http/cookies';
 import { db, schema } from '@/lib/infra/db';
 import type { ApiKeyCaller } from '@/lib/services/api-keys';
-import { enterBounty, listPublicBounties, parseBountySort, publicBounty, runProgress, viewerState, type PublicBounty, type PublicBountyCard, type ViewerState } from '@/lib/services/bounties';
+import { bountyTerms, enterBounty, listPublicBounties, parseBountySort, publicBounty, runProgress, viewerState, type PublicBounty, type PublicBountyCard, type ViewerState } from '@/lib/services/bounties';
 import { startBountyRun } from '@/lib/services/bounty-runs';
-import { checkMaxCost, insufficientCredits, McpToolError, ownReeOf, requireWrite } from '@/lib/services/mcp';
+import { checkMaxCost, insufficientCredits, McpToolError, ownReeOf, requireWrite, routeLimit } from '@/lib/services/mcp';
 
 const { bounty, bountyEntry, bountyRun, ree } = schema;
 
@@ -44,6 +44,8 @@ type Lang = 'zh' | 'en';
 const textIn = (value: BountyText, lang: Lang) => value[lang] || value[lang === 'zh' ? 'en' : 'zh'];
 
 const bountyUrl = (slug: string) => `${appBaseUrl()}/bounties/${slug}`;
+/** The bounty terms (O1), which a person accepts when entering. */
+export const termsUrl = () => `${appBaseUrl()}/legal/bounties`;
 
 /* --------------------------------------------------------------- refusals */
 
@@ -63,6 +65,7 @@ const ENTRY_MESSAGES: Record<EntryRefusal, string> = {
 };
 
 const RUN_MESSAGES: Record<RunRefusal, string> = {
+  staff: 're0’s own accounts cannot take bounty blind tests.',
   banned: 'This account may no longer enter bounties.',
   paused: 'This bounty is paused; runs can start again once it resumes.',
   ended: 'This bounty has ended, was cancelled or is past its deadline.',
@@ -106,6 +109,7 @@ function bountyOut(item: PublicBounty, lang: Lang) {
     knowledge_points: item.knowledgePoints.map((point) => textIn(point, lang)),
     cooldown_minutes: item.runCooldownMinutes,
     keep_public_days: item.keepPublicDays,
+    terms_url: termsUrl(),
     pass_rule: 'A run passes only when every question passes; the score is shown, not used to decide.',
     published_at: item.publishedAt,
     brief_updated_at: item.briefUpdatedAt,
@@ -221,9 +225,12 @@ export async function listBountiesTool(caller: ApiKeyCaller, input: ListBounties
 export async function getBountyTool(caller: ApiKeyCaller, input: { bounty: string }) {
   const item = await bountyOf(input.bounty);
   const state = await viewerState(caller.user.id, item);
+  const terms = await bountyTerms();
   return {
     bounty: {
       ...bountyOut(item, caller.user.lang),
+      /* False while the terms are still the placeholder awaiting confirmation (O1). */
+      terms_confirmed: terms.confirmed,
       entrants: item.entrants,
       reward_pool: item.pool,
       awarded: item.awarded,
@@ -235,12 +242,23 @@ export async function getBountyTool(caller: ApiKeyCaller, input: { bounty: strin
 
 /**
  * Enters one of the caller's Rees (`enterBounty`, the web's
- * POST `/api/bounties/[slug]/entries`): free. One entry per person per
- * bounty at a time, and a Ree enters each bounty once.
+ * POST `/api/bounties/[slug]/entries`): free, counted against the web's
+ * `bountyEntry` limit. As on the web, only once the person accepted the
+ * bounty terms (`accept_terms: true`, which the client asks them for); the
+ * entry records when, and which terms. One entry per person per bounty at
+ * a time, and a Ree enters each bounty once.
  */
-export async function enterBountyTool(caller: ApiKeyCaller, input: { bounty: string; ree: string }) {
+export async function enterBountyTool(caller: ApiKeyCaller, input: { bounty: string; ree: string; accept_terms?: boolean }) {
   requireWrite(caller);
+  await routeLimit('bountyEntry', caller);
   const item = await bountyOf(input.bounty);
+  if (input.accept_terms !== true) {
+    throw new McpToolError(
+      'terms_required',
+      `Entering means accepting the bounty terms. Show the user the terms at ${termsUrl()} -- among them, a Ree that wins must stay public and published for ${item.keepPublicDays} days after its reward, or the account may no longer enter bounties -- and call again with accept_terms: true only once they accept.`,
+      { terms_url: termsUrl(), keep_public_days: item.keepPublicDays },
+    );
+  }
   /* An id goes as it is, so someone else's Ree is `not_owner` as on the web; a slug is looked up among the caller's own. */
   const reeId = isUuid(input.ree.trim()) ? input.ree.trim() : (await ownReeOf(caller.user.id, input.ree)).id;
   const result = await enterBounty(caller.user.id, item.slug, reeId);

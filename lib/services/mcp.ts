@@ -54,6 +54,7 @@ export type McpErrorCode =
   /* A bounty tool's refusal, by the web route's own code (mcp-bounties.ts). */
   | EntryRefusal
   | RunRefusal
+  | 'terms_required'
   | 'internal_error';
 
 export class McpToolError extends Error {

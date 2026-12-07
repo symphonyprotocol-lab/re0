@@ -9,7 +9,7 @@
  * a Ree's answer.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, like, sql } from 'drizzle-orm';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
@@ -183,6 +183,16 @@ const runsOfEntry = async (entryId: string) => db().select().from(schema.bountyR
 const holdsOf = async (userId: string) => db().select().from(schema.creditHold).where(and(eq(schema.creditHold.userId, userId), eq(schema.creditHold.kind, 'bounty_run')));
 const entryRow = async (bountyId: string, userId: string) => (await db().select().from(schema.bountyEntry).where(and(eq(schema.bountyEntry.bountyId, bountyId), eq(schema.bountyEntry.userId, userId))))[0]!;
 
+/** Lets an account enter again this minute: the web's `bountyEntry` limit (10 a minute) counts every enter_bounty call. */
+const clearEntryLimit = (userId: string) => db().delete(schema.rateBucket).where(like(schema.rateBucket.key, `bountyEntry:%:user:${userId}`));
+
+/** Puts an account on the console's may-not-enter list (O7), or takes it off. */
+const listAccount = (userId: string, on: boolean) =>
+  db()
+    .update(schema.bountySettings)
+    .set({ excludedUserIds: on ? sql`array_append(${schema.bountySettings.excludedUserIds}, ${userId}::uuid)` : sql`array_remove(${schema.bountySettings.excludedUserIds}, ${userId}::uuid)` })
+    .where(eq(schema.bountySettings.id, 1));
+
 const READ_TOOLS = ['list_bounties', 'get_bounty', 'get_bounty_run'];
 const WRITE_TOOLS = ['enter_bounty', 'run_bounty_test'];
 
@@ -201,7 +211,7 @@ describeWithDb('MCP bounty tools: keys', () => {
 
     expect((await ok(client, 'list_bounties', { query: row.slug })).bounties.map((item: { id: string }) => item.id)).toEqual([row.id]);
     expect((await ok(client, 'get_bounty', { bounty: row.slug })).bounty.id).toBe(row.id);
-    expect(await refused(client, 'enter_bounty', { bounty: row.slug, ree: ree.id })).toMatchObject({ error: 'write_not_allowed' });
+    expect(await refused(client, 'enter_bounty', { bounty: row.slug, ree: ree.id, accept_terms: true })).toMatchObject({ error: 'write_not_allowed' });
     expect(await db().select().from(schema.bountyEntry).where(eq(schema.bountyEntry.userId, userId))).toHaveLength(0);
 
     /* An entry made on the web: a read key still may not start its run, and reads it fine. */
@@ -266,6 +276,7 @@ describeWithDb('MCP bounty tools: reading', () => {
     const bySlug = await ok(client, 'get_bounty', { bounty: row.slug });
     const byId = await ok(client, 'get_bounty', { bounty: row.id });
     expect(byId.bounty).toEqual(bySlug.bounty);
+    expect(bySlug.bounty).toMatchObject({ keep_public_days: 90, terms_url: 'http://localhost:3000/legal/bounties', terms_confirmed: expect.any(Boolean) });
     expect(bySlug.you).toMatchObject({ can_enter: true, why_not: null, entry: null, runs: [], runs_used: 0, runs_left: 3, next_run_at: null, run_fee_credits: 200, balance_covers_fee: true });
     expect(bySlug.you.rees).toEqual([expect.objectContaining({ id: ree.id, can_enter: true, ready_sources: 1 })]);
 
@@ -285,7 +296,7 @@ describeWithDb('MCP bounty tools: entering and running', () => {
     const { client, keyId } = await connect(userId);
 
     /* A slug is looked up among the caller's own Rees. */
-    const entered = await ok(client, 'enter_bounty', { bounty: row.slug, ree: ree.slug });
+    const entered = await ok(client, 'enter_bounty', { bounty: row.slug, ree: ree.slug, accept_terms: true });
     expect(entered).toMatchObject({ status: 'entered', ree: { id: ree.id }, bounty: { id: row.id }, runs_left: 3, run_fee_credits: 200 });
     const entryId = entered.entry_id as string;
     expect((await entryRow(row.id, userId)).id).toBe(entryId);
@@ -341,7 +352,7 @@ describeWithDb('MCP bounty tools: entering and running', () => {
     const userId = await person();
     const ree = await reeOf(userId);
     const { client } = await connect(userId);
-    const entryId = (await ok(client, 'enter_bounty', { bounty: row.id, ree: ree.id })).entry_id as string;
+    const entryId = (await ok(client, 'enter_bounty', { bounty: row.id, ree: ree.id, accept_terms: true })).entry_id as string;
     const first = (await ok(client, 'run_bounty_test', { entry: entryId, max_cost: 500 })).run_id as string;
     await tick();
     const failed = await ok(client, 'get_bounty_run', { run: first });
@@ -388,7 +399,7 @@ describeWithDb('MCP bounty tools: every refusal, by the web’s code', () => {
     const stranger = await person();
     const strangers = await reeOf(stranger);
 
-    const reason = async (ree: string, bounty = row.slug) => (await refused(client, 'enter_bounty', { bounty, ree })).error;
+    const reason = async (ree: string, bounty = row.slug) => (await refused(client, 'enter_bounty', { bounty, ree, accept_terms: true })).error;
     expect(await reason(inOther.id)).toBe('ree_in_other_bounty');
     expect(await reason(hasWon.id)).toBe('ree_has_won');
     expect(await reason(notReady.id)).toBe('ree_not_ready');
@@ -397,9 +408,10 @@ describeWithDb('MCP bounty tools: every refusal, by the web’s code', () => {
     expect(await reason(enteredBefore.id)).toBe('ree_entered_before');
     expect(await reason(strangers.id)).toBe('not_owner');
     expect(await reason(strangers.slug)).toBe('not_found');
+    await clearEntryLimit(userId);
     expect(await reason(good.id, 'no-such-bounty')).toBe('not_found');
     expect(await reason(good.id, won.slug)).toBe('closed');
-    expect((await ok(client, 'enter_bounty', { bounty: row.slug, ree: good.id })).status).toBe('entered');
+    expect((await ok(client, 'enter_bounty', { bounty: row.slug, ree: good.id, accept_terms: true })).status).toBe('entered');
     expect(await reason(second.id)).toBe('already_entered');
 
     /* An account re0 barred, and re0's own. */
@@ -407,13 +419,57 @@ describeWithDb('MCP bounty tools: every refusal, by the web’s code', () => {
     const barredRee = await reeOf(barred);
     await db().insert(schema.bountyBan).values({ userId: barred, reason: 'violation' });
     const barredClient = (await connect(barred)).client;
-    expect((await refused(barredClient, 'enter_bounty', { bounty: row.slug, ree: barredRee.id })).error).toBe('banned');
+    expect((await refused(barredClient, 'enter_bounty', { bounty: row.slug, ree: barredRee.id, accept_terms: true })).error).toBe('banned');
     const official = await person();
     const officialRee = await reeOf(official);
     await db().update(schema.user).set({ role: 'official' }).where(eq(schema.user.id, official));
     const officialClient = (await connect(official)).client;
-    expect((await refused(officialClient, 'enter_bounty', { bounty: row.slug, ree: officialRee.id })).error).toBe('staff');
-    await Promise.all([client.close(), barredClient.close(), officialClient.close()]);
+    expect((await refused(officialClient, 'enter_bounty', { bounty: row.slug, ree: officialRee.id, accept_terms: true })).error).toBe('staff');
+    const listed = await person();
+    const listedRee = await reeOf(listed);
+    const listedClient = (await connect(listed)).client;
+    await listAccount(listed, true);
+    try {
+      expect((await refused(listedClient, 'enter_bounty', { bounty: row.slug, ree: listedRee.id, accept_terms: true })).error).toBe('staff');
+    } finally {
+      await listAccount(listed, false);
+    }
+    for (const who of [barred, official, listed]) expect(await db().select().from(schema.bountyEntry).where(eq(schema.bountyEntry.userId, who))).toHaveLength(0);
+    await Promise.all([client.close(), barredClient.close(), officialClient.close(), listedClient.close()]);
+  });
+
+  it('enters only with the user’s acceptance of the terms, recorded on the entry, and only as often as the web allows', async () => {
+    const row = await liveBounty({ keepPublicDays: 120 });
+    const userId = await person();
+    const ree = await reeOf(userId);
+    const { client } = await connect(userId);
+    const { tools } = await client.listTools();
+    const enter = tools.find((tool) => tool.name === 'enter_bounty')!;
+    expect(enter.description).toContain('/legal/bounties');
+    expect(enter.description).toContain('accept_terms');
+
+    for (const args of [{ bounty: row.slug, ree: ree.id }, { bounty: row.slug, ree: ree.id, accept_terms: false }]) {
+      expect(await refused(client, 'enter_bounty', args)).toMatchObject({ error: 'terms_required', terms_url: 'http://localhost:3000/legal/bounties', keep_public_days: 120 });
+    }
+    expect(await db().select().from(schema.bountyEntry).where(eq(schema.bountyEntry.userId, userId))).toHaveLength(0);
+    expect(await bountyRow(row.id)).toMatchObject({ lockedAt: null });
+
+    const [settings] = await db().select({ confirmedAt: schema.bountySettings.termsConfirmedAt }).from(schema.bountySettings).where(eq(schema.bountySettings.id, 1));
+    const before = Date.now();
+    const entryId = (await ok(client, 'enter_bounty', { bounty: row.slug, ree: ree.id, accept_terms: true })).entry_id as string;
+    const [entry] = await db().select().from(schema.bountyEntry).where(eq(schema.bountyEntry.id, entryId));
+    expect(entry!.termsAcceptedAt!.getTime()).toBeGreaterThanOrEqual(before - 1_000);
+    expect(entry!.termsVersionAt?.getTime() ?? null).toBe(settings?.confirmedAt?.getTime() ?? null);
+
+    /* Every call counts in the web's own buckets; past the limit, rate_limited before anything is checked. */
+    const counted = await db().select().from(schema.rateBucket).where(like(schema.rateBucket.key, `bountyEntry:%:user:${userId}`));
+    expect(counted.map((bucket) => bucket.key).sort()).toEqual([`bountyEntry:3600:user:${userId}`, `bountyEntry:60:user:${userId}`]);
+    await db().update(schema.rateBucket).set({ hits: 1_000 }).where(like(schema.rateBucket.key, `bountyEntry:%:user:${userId}`));
+    const other = await liveBounty();
+    expect(await refused(client, 'enter_bounty', { bounty: other.slug, ree: ree.id, accept_terms: true })).toMatchObject({ error: 'rate_limited', retry_after_seconds: expect.any(Number) });
+    expect(await db().select().from(schema.bountyEntry).where(eq(schema.bountyEntry.bountyId, other.id))).toHaveLength(0);
+    await clearEntryLimit(userId);
+    await client.close();
   });
 
   it('refuses starting a run with the web’s reasons, charging nothing', async () => {
@@ -473,6 +529,20 @@ describeWithDb('MCP bounty tools: every refusal, by the web’s code', () => {
     expect((await holdsOf(userId)).length).toBe(1);
     for (const setup of [paused, ended, withdrawn, gone, takenDown, notReady, noSlot, theirs]) expect(await runsOfEntry(setup.entry.id)).toHaveLength(0);
 
+    /* On the console's may-not-enter list, or made official, after entering. */
+    const excluded = await setUp();
+    await listAccount(userId, true);
+    try {
+      expect(await reason(excluded.entry.id)).toBe('staff');
+    } finally {
+      await listAccount(userId, false);
+    }
+    const madeOfficial = await setUp();
+    await db().update(schema.user).set({ role: 'official' }).where(eq(schema.user.id, userId));
+    expect(await reason(madeOfficial.entry.id)).toBe('staff');
+    await db().update(schema.user).set({ role: 'normal' }).where(eq(schema.user.id, userId));
+    for (const setup of [excluded, madeOfficial]) expect(await runsOfEntry(setup.entry.id)).toHaveLength(0);
+
     /* Barred after entering. */
     const barred = await setUp();
     await db().insert(schema.bountyBan).values({ userId, reason: 'violation' });
@@ -487,7 +557,7 @@ describeWithDb('MCP bounty tools: every refusal, by the web’s code', () => {
     const balance = await balanceOf(db(), userId);
     const row = await liveBounty({ runFeeCredits: balance + 100 });
     const { client } = await connect(userId);
-    const entryId = (await ok(client, 'enter_bounty', { bounty: row.slug, ree: ree.id })).entry_id as string;
+    const entryId = (await ok(client, 'enter_bounty', { bounty: row.slug, ree: ree.id, accept_terms: true })).entry_id as string;
     expect(await refused(client, 'run_bounty_test', { entry: entryId, max_cost: balance + 100 })).toMatchObject({ error: 'insufficient_credits', needed: balance + 100, balance });
     expect(await balanceOf(db(), userId)).toBe(balance);
     expect(await runsOfEntry(entryId)).toHaveLength(0);
@@ -504,7 +574,7 @@ describeWithDb('MCP bounty tools: at once', () => {
     const userId = await person();
     const [one, two] = [await reeOf(userId), await reeOf(userId)];
     const { client } = await connect(userId);
-    const results = await Promise.all([call(client, 'enter_bounty', { bounty: row.slug, ree: one.id }), call(client, 'enter_bounty', { bounty: row.slug, ree: two.id })]);
+    const results = await Promise.all([call(client, 'enter_bounty', { bounty: row.slug, ree: one.id, accept_terms: true }), call(client, 'enter_bounty', { bounty: row.slug, ree: two.id, accept_terms: true })]);
     expect(results.filter((result) => !result.isError)).toHaveLength(1);
     expect(results.filter((result) => result.isError).map((result) => result.structuredContent!.error)).toEqual(['already_entered']);
     expect(await db().select().from(schema.bountyEntry).where(and(eq(schema.bountyEntry.bountyId, row.id), eq(schema.bountyEntry.userId, userId)))).toHaveLength(1);
@@ -516,7 +586,7 @@ describeWithDb('MCP bounty tools: at once', () => {
     const userId = await person();
     const ree = await reeOf(userId);
     const { client } = await connect(userId);
-    const entryId = (await ok(client, 'enter_bounty', { bounty: row.slug, ree: ree.id })).entry_id as string;
+    const entryId = (await ok(client, 'enter_bounty', { bounty: row.slug, ree: ree.id, accept_terms: true })).entry_id as string;
     const before = await balanceOf(db(), userId);
     const results = await Promise.all([call(client, 'run_bounty_test', { entry: entryId, max_cost: 200 }), call(client, 'run_bounty_test', { entry: entryId, max_cost: 200 })]);
     expect(results.filter((result) => !result.isError)).toHaveLength(1);

@@ -112,24 +112,33 @@ that does not exist, is `not_found` alike.
 
 re0 pays a reward to the Rees that pass a bounty's blind test
 (`docs/design/bounties.md`). These tools do what the bounty pages do; no
-owner confirmation is asked for (decided 2026-12-07). Appealing and
+owner confirmation is asked for (decided 2026-12-07), but entering needs
+the user's own acceptance of the bounty terms (below). Appealing and
 withdrawing an entry are done on the web.
 
 | Tool | Key | What it does | Cost |
 | --- | --- | --- | --- |
 | `list_bounties {status?, subject?, query?, sort?, limit?}` | any | `status`: `open` (default: live, and full for now), `live`, `full` or `ended`; `subject` one of the subjects; `query` matches the title, scope and knowledge points; `sort` `deadline`, `reward` or `fee`; up to 20. Each with scope, knowledge points, brief, reward, places and places left, run fee, deadline, number of questions, runs per person and cooldown | Free |
-| `get_bounty {bounty}` | any | One bounty by slug or id, with its winners, and `you`: whether you may enter (`why_not`), which of your Rees may, your entry, its runs (status, questions done and passed, score), `runs_left`, `next_run_at` and whether your balance covers the fee | Free |
-| `enter_bounty {bounty, ree}` | write | Enters one of your Rees (id or slug). Returns `entry_id`, `runs_left` and the run fee | Free |
+| `get_bounty {bounty}` | any | One bounty by slug or id, with its winners, `keep_public_days`, `terms_url` (`/legal/bounties`) and `terms_confirmed`, and `you`: whether you may enter (`why_not`), which of your Rees may, your entry, its runs (status, questions done and passed, score), `runs_left`, `next_run_at` and whether your balance covers the fee | Free |
+| `enter_bounty {bounty, ree, accept_terms}` | write | Enters one of your Rees (id or slug), once the user has accepted the bounty terms: `accept_terms: true`, else `terms_required` and nothing is written. The entry records when, and which terms. Limited like entering on the web. Returns `entry_id`, `runs_left` and the run fee | Free |
 | `run_bounty_test {entry, max_cost}` | write | Starts a blind test for your entry. `max_cost` is required: below the current fee the call fails with `max_cost_exceeded` and nothing is held. Returns `run_id`, the fee, `runs_left` and `eta_minutes` (about 5–10) | **Spends credits**: the run fee, held at once and kept whatever the result; refunded only if re0 cannot finish the run |
 | `get_bounty_run {run}` | any | One of your runs: `status` (`queued`, `running`, `grading`, `passed`, `failed`, `error`, `cancelled`), `questions_done` / `questions_total`, `questions_passed` and `score` once graded, `runs_left`, `next_run_at`, and the result page's `message` | Free |
+
+Before `enter_bounty`, the client must show the user the bounty terms
+(`/legal/bounties`) and the bounty's keep-public period (`keep_public_days`:
+a winning Ree must stay public and published that long after its reward, or
+the account may no longer enter bounties), ask whether they accept, and pass
+`accept_terms: true` only after they do. `terms_required` carries
+`terms_url` and `keep_public_days` for that.
 
 The fee checked against `max_cost` is the fee the run starts at: if it
 changes in between, the call fails with `fee_changed` and nothing is
 charged. A refusal carries the web route's own code as `error`, the same
-code `/api/bounties/…` answers: entering — `closed`, `already_entered`,
+code `/api/bounties/…` answers: entering — `terms_required`, `closed`, `already_entered`,
 `not_owner`, `ree_gone`, `ree_taken_down`, `ree_not_ready`,
 `ree_in_other_bounty`, `ree_has_won`, `ree_entered_before`, `banned`,
-`staff`; starting a run — `paused`, `ended`, `not_entered`, `ree_gone`,
+`staff`, and `rate_limited` past the web's entry limit; starting a run —
+`staff`, `paused`, `ended`, `not_entered`, `ree_gone`,
 `ree_taken_down`, `ree_not_ready`, `busy`, `no_runs`, `cooldown` (with
 `next_run_at`), `no_slot`, `fee_changed`, `banned`, and
 `insufficient_credits`. An unknown bounty, entry or run, or someone else's,
