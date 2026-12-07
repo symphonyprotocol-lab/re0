@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PREVIEW_CHILDREN_PAGE_SIZE, PREVIEW_CHUNKS_MAX, TRASH_RETENTION_DAYS } from '@/lib/constants';
 import { locatorLabel, type Locator } from '@/lib/domain/answer';
-import { documentPages, type KnowledgeActivity, type KnowledgeChild, type KnowledgeKind } from '@/lib/domain/knowledge';
+import { crawlProgress, documentPages, type KnowledgeActivity, type KnowledgeChild, type KnowledgeKind } from '@/lib/domain/knowledge';
 import { api } from '@/lib/client/upload';
 import { latestRequest } from '@/lib/client/latest';
 import { useI18n } from '@/i18n/client';
@@ -256,6 +256,8 @@ export function KnowledgePreview({
   const ext = detail.fileName?.match(/\.([a-z0-9]+)$/i)?.[1]?.toUpperCase();
   /* A document's page count, as the list gives it, over its file (mock-up: 「Russell-1967-notes.pdf · 1 / 18」; a frame cannot say which page is showing). */
   const pages = detail.kind === 'document' ? documentPages(detail.activity) : null;
+  /* A website being read: 「处理中 · 32 / 46 页」 and 页面 「32 / 46」. */
+  const crawl = detail.kind === 'site' && detail.status === 'processing' ? crawlProgress(detail.activity) : null;
 
   let body: ReactNode;
   if (detail.deletedAt && tab === 'content' && detail.kind !== 'document' && detail.kind !== 'text') {
@@ -470,7 +472,7 @@ export function KnowledgePreview({
       ? [
           [V.facts.kind, t.common.kinds[detail.kind]],
           [V.facts.source, detail.source ? sourceLink(detail.source) : '—'],
-          [detail.kind === 'site' ? V.facts.pages : V.facts.files, n(detail.children.length)],
+          [detail.kind === 'site' ? V.facts.pages : V.facts.files, crawl ? `${n(crawl.done)} / ${n(crawl.found)}` : n(detail.children.length)],
           ...(detail.kind === 'github' ? [[V.facts.chunks, n(detail.chunkTotal)] as [string, ReactNode]] : []),
           [V.facts.added, added],
         ]
@@ -560,7 +562,7 @@ export function KnowledgePreview({
       </section>
       <aside className="rkn-det" aria-label={k.details.title}>
         <h3>{k.details.title}</h3>
-        <StatusBadge status={detail.status} />
+        <StatusBadge status={detail.status} progress={crawl} />
         {detail.deletedAt ? (
           <Note tone="warn" icon="trash">
             {fill(k.details.inTrash, { days: Math.max(0, TRASH_RETENTION_DAYS - Math.floor((Date.now() - new Date(detail.deletedAt).getTime()) / 86_400_000)) })}

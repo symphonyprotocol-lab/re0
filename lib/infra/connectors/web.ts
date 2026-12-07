@@ -128,11 +128,14 @@ async function sitemapPages(entry: URL): Promise<URL[]> {
 
 /**
  * Every page of the site under `entry`, the entry first. The entry failing
- * is fatal; a page found from it failing is skipped.
+ * is fatal; a page found from it failing is skipped. `onProgress` hears how
+ * far it has got -- pages tried (`done`) of the pages found so far, at most
+ * `maxPages` (`found`) -- once the sitemap is read and after every batch; it
+ * is awaited, and its failure never stops the crawl.
  */
 export async function crawlSite(
   entry: URL,
-  options: { maxPages?: number; budgetMs?: number; now?: () => number } = {},
+  options: { maxPages?: number; budgetMs?: number; now?: () => number; onProgress?: (progress: { done: number; found: number }) => Promise<void> | void } = {},
 ): Promise<{ pages: WebPage[]; truncated: boolean }> {
   const maxPages = Math.min(options.maxPages ?? SITE_MAX_PAGES, SITE_MAX_PAGES);
   const now = options.now ?? Date.now;
@@ -163,6 +166,18 @@ export async function crawlSite(
   keep(first);
   for (const url of await sitemapPages(root)) enqueue(url);
 
+  let tried = 1;
+  const report = async (): Promise<void> => {
+    if (!options.onProgress) return;
+    const found = Math.min(tried + queue.length, maxPages);
+    try {
+      await options.onProgress({ done: Math.min(tried, found), found });
+    } catch {
+      /* progress is for show: the crawl goes on without it */
+    }
+  };
+  await report();
+
   let truncated = false;
   while (queue.length > 0 && pages.length < maxPages) {
     if (now() > deadline) {
@@ -177,6 +192,8 @@ export async function crawlSite(
       if (!inScope(new URL(result.value.url), root) && result.value.url !== root.href) continue;
       if (pages.length < maxPages) keep(result.value);
     }
+    tried += batch.length;
+    await report();
   }
   if (queue.length > 0 && pages.length >= maxPages) truncated = true;
   if (pages.length === 0) throw new ProcessingFailure('empty_text', `${entry} has no readable pages`);

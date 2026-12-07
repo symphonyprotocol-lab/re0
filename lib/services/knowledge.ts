@@ -28,6 +28,7 @@ import { createHash } from 'node:crypto';
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, lt, not, or, sql, type SQL } from 'drizzle-orm';
 import {
   AUDIO_MAX_BYTES,
+  CRAWL_PROGRESS_MS,
   DOCUMENT_MAX_BYTES,
   KNOWLEDGE_BATCH_MAX,
   KNOWLEDGE_CLAIM_WINDOW_MS,
@@ -53,9 +54,11 @@ import {
   CHUNK_TARGET_TOKENS,
   estimateTokens,
   holdFor,
+  progressThrottle,
   stripNul,
   validDocument,
   validText,
+  type CrawlProgress,
   type DraftChunk,
   type KnowledgeActivity,
   type KnowledgeChild,
@@ -138,6 +141,32 @@ export function inputErrorStatus(code: KnowledgeInputCode): number {
 
 export function appendActivity(entries: KnowledgeActivity[]) {
   return sql`${schema.knowledge.activity} || ${JSON.stringify(entries)}::jsonb`;
+}
+
+/** The record without its `crawling` line: one is kept while a site is read, none once it is stored. */
+const withoutCrawling = sql`coalesce((select jsonb_agg(e order by i) from jsonb_array_elements(${schema.knowledge.activity}) with ordinality as a(e, i) where e ->> 'code' <> 'crawling'), '[]'::jsonb)`;
+
+/**
+ * A website's crawl, as far as it has got: 「找到 46 个页面」 and 「正在抓取：32 / 46
+ * 个页面」. Each replaces the line it wrote before (the run's own `found`, any
+ * `crawling`), so the record keeps one of each however big the site. Written
+ * only while `runId` is still the source's processing run; a failed write is
+ * a missed one.
+ */
+export async function recordCrawlProgress(knowledgeId: string, runId: string, progress: CrawlProgress, now = new Date()): Promise<void> {
+  const lines = [activity('found', { runId, pages: progress.found }, now), activity('crawling', { runId, done: progress.done, found: progress.found }, now)];
+  await db()
+    .update(schema.knowledge)
+    .set({
+      activity: sql`coalesce((select jsonb_agg(e order by i) from jsonb_array_elements(${schema.knowledge.activity}) with ordinality as a(e, i) where not (e ->> 'code' = 'crawling' or (e ->> 'code' = 'found' and e -> 'detail' ->> 'runId' = ${runId}))), '[]'::jsonb) || ${JSON.stringify(lines)}::jsonb`,
+    })
+    .where(
+      and(
+        eq(schema.knowledge.id, knowledgeId),
+        eq(schema.knowledge.status, 'processing'),
+        sql`exists (select 1 from ${schema.knowledgeCostRun} c where c.knowledge_id = ${knowledgeId}::uuid and c.run_id = ${runId} and c.status = 'processing')`,
+      ),
+    );
 }
 
 /* ------------------------------------------------------------------ checks */
@@ -518,7 +547,7 @@ async function ownerOf(reeId: string): Promise<string> {
 }
 
 /** Reads the source. `pin`: a resumed repository is read at the commit and scope its first attempt read. */
-async function extract(row: KnowledgeRow, pin?: RepositoryPin): Promise<Extracted> {
+async function extract(row: KnowledgeRow, pin?: RepositoryPin, onCrawl?: (progress: CrawlProgress) => Promise<void>): Promise<Extracted> {
   if (simulatedFailureFor(row.fileName, row.title, row.originalTitle)) {
     throw new ProcessingFailure('simulated', 'the name asks for the failure path (test environments only)');
   }
@@ -579,7 +608,7 @@ async function extract(row: KnowledgeRow, pin?: RepositoryPin): Promise<Extracte
     case 'site': {
       const entry = parseWebUrl(row.source);
       if (!entry) throw new ProcessingFailure('source_missing', 'not a URL');
-      const { pages, truncated } = await crawlSite(entry);
+      const { pages, truncated } = await crawlSite(entry, onCrawl ? { onProgress: onCrawl } : {});
       return {
         sections: pages.map((page) => ({ text: page.markdown, locator: { url: page.url }, child: { label: page.title.slice(0, 300), url: page.url } })),
         log: [activity('fetched', truncated ? { pages: pages.length, truncated: 1 } : { pages: pages.length })],
@@ -940,7 +969,8 @@ async function processKnowledgeRun(knowledgeId: string, runId: string): Promise<
     if (stored && 'full' in stored) {
       extracted = stored.full;
     } else {
-      extracted = stripNul(await extract(row, stored?.pin));
+      const onCrawl = progressThrottle((progress) => recordCrawlProgress(row.id, runId, progress).catch(() => undefined), CRAWL_PROGRESS_MS);
+      extracted = stripNul(await extract(row, stored?.pin, onCrawl));
       await saveExtract(row.id, runId, extracted);
     }
     // What reading the source moved (pages fetched, the upload read back and sent on) is a receipt like any supplier's.
@@ -1004,7 +1034,7 @@ async function processKnowledgeRun(knowledgeId: string, runId: string): Promise<
             children: children as KnowledgeChild[],
             ...(fetchedTitle && !renamed ? { title: fetchedTitle, originalTitle: fetchedTitle } : {}),
             updatedAt: done,
-            activity: appendActivity(log),
+            activity: sql`${withoutCrawling} || ${JSON.stringify(log)}::jsonb`,
           })
           .where(eq(schema.knowledge.id, row.id));
         return 'stored';
@@ -1173,6 +1203,8 @@ export interface KnowledgeListItem {
   duration: number | null;
   /** A document's page count, as its last parse logged it (`parsed` in `activity`); null when it has none. */
   pages: number | null;
+  /** A website being read: pages fetched of those found, from its `crawling` line; null otherwise. */
+  progress: CrawlProgress | null;
   deletedAt: Date | null;
   updatedAt: Date;
 }
@@ -1303,6 +1335,7 @@ export async function listKnowledge(reeId: string, query: KnowledgeQuery): Promi
       children: sql<number>`jsonb_array_length(${schema.knowledge.children})::int`,
       duration: sql<number | null>`case when ${schema.knowledge.kind} = 'audio' then (${schema.knowledge.children} -> -1 ->> 'end')::float end`,
       pages: sql<number | null>`case when ${schema.knowledge.kind} = 'document' then (select (e -> 'detail' ->> 'pages')::int from jsonb_array_elements(${schema.knowledge.activity}) with ordinality as a(e, i) where e ->> 'code' = 'parsed' and e -> 'detail' ? 'pages' order by i desc limit 1) end`,
+      progress: sql<CrawlProgress | null>`case when ${schema.knowledge.kind} = 'site' and ${schema.knowledge.status} = 'processing' then (select jsonb_build_object('done', least((e -> 'detail' ->> 'done')::int, (e -> 'detail' ->> 'found')::int), 'found', (e -> 'detail' ->> 'found')::int) from jsonb_array_elements(${schema.knowledge.activity}) with ordinality as a(e, i) where e ->> 'code' = 'crawling' order by i desc limit 1) end`,
       deletedAt: schema.knowledge.deletedAt,
       updatedAt: schema.knowledge.updatedAt,
     })
