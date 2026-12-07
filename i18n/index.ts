@@ -43,6 +43,7 @@ import * as publicPages from './pages/public-pages';
 import * as account from './pages/account';
 import * as postPage from './pages/post-page';
 import * as bounties from './pages/bounties';
+import * as consoleBounties from './pages/console-bounties';
 import * as reePage from './pages/ree-page';
 import * as content from './pages/content';
 import * as explore from './pages/explore';
@@ -71,6 +72,7 @@ const siteTraffic = { traffic };
 const redesign = {
   account,
   bounties,
+  consoleBounties,
   content,
   explore,
   home,

@@ -308,13 +308,13 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 | `run_fee_credits` | int | 默认 200 |
 | `max_runs_per_user`、`run_cooldown_minutes`、`keep_public_days` | int | 默认 3、360、90 |
 | `pass_rule` | jsonb | `{accuracy: 7, citation: 6}` |
-| `grade_model`、`answer_model` | uuid → `model_config.id` | 发布时写入 |
-| `locked_at` | timestamptz | 第一个人报名时写；之后题目不能改 |
-| `featured_at` | timestamptz | 首页推荐（O13）；部分唯一索引保证只有一个 |
+| `grade_model`、`answer_model` | uuid → `model_config.id` | 发布时写入后台「模型」里排第一的生成模型；模型由环境变量而不是后台指定时为空，盲测时用当时环境的生成模型（第 3 期的 runner 处理），发布不因此拒绝 |
+| `locked_at` | timestamptz | 第一个人报名时写：第 4 期在写第一条 `bounty_entry` 的同一个事务里、持有 `bounty` 行锁时写入；开始盲测时也补写。之后题目不能改。后台判断「有人报名」看 `locked_at` 或者有没有任何 `bounty_entry`，两者有一个就算 |
+| `featured_at` | timestamptz | 首页推荐（O13）；部分唯一索引保证只有一个，改推荐时持有一把 advisory lock。暂停、结束、取消都会清掉它，继续时不会自动恢复 |
 | `deadline_at`、`published_at`、`paused_at`、`ended_at`、`cancelled_at` | timestamptz | |
 | `cancel_reason` | text | |
 | `created_by`、`published_by` | uuid → `administrator.id` | |
-| `revision` | int | 后台保存时防并发覆盖 |
+| `revision` | int | 后台保存时防并发覆盖：保存、暂停 / 继续 / 结束 / 取消、发布、删草稿都要带上，没带算 `stale`；只有设为首页推荐不带 |
 | `created_at`、`updated_at` | timestamptz | |
 
 索引：`(status, deadline_at)`；`(subject, status)`；部分唯一索引 `bounty_featured_key on bounty ((true)) where featured_at is not null`，保证同时只有一个首页推荐。
@@ -453,6 +453,14 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 | `/admin/audit` | `aud-d` | 悬赏的审计记录照现有的方式显示 | — |
 
 所有改动都先锁行，按 `revision` 防止两个标签页互相覆盖；要写理由的操作走确认框。题目只在出题页、审核页、申诉页显示。
+
+出题和发布的几条补充（第 2 期审查后定的）：
+- 发布后、还没人报名时，题目可以改、可以加，不能删：公开页已经写了题数，试跑的作答（`bounty_run_answer`）也指向这些题。要换掉一道题就改写它；要整套重来就取消悬赏再新建。
+- 进行中、暂停、名额已满的悬赏，保存时截止日期必须在现在以后（`deadline_past`）。
+- 完全空白的新题目卡保存时直接丢掉；有内容但没写题目的卡，或者清空了已有题目的题目，返回 `empty_question`。
+- 条款确认（O1）是「默认要」：只有非 production 构建、`RE0_ENV=test` 的自有服务器、或者没有 `RE0_ENV` 时 `VERCEL_ENV=preview` 的 Vercel 预览可以不确认就发布；`RE0_NOINDEX` 或者多出来的 `VERCEL_ENV` 都不会放过。
+- 列表的「进行中」只数 `live`。
+- 公告在发布后改过时公开页显示「于 … 更新」（§11.3）：第 4 期加 `brief_updated_at`，后台保存时公告变了才写。
 
 ---
 

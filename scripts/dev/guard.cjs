@@ -6,11 +6,13 @@
  *   - Network: only this computer can be connected to. With
  *     RE0_DEV_FONTS=1 also Next's two font hosts, on port 443. The lists are
  *     fixed here, so no variable can add a host.
- *   - RE0_DEV_ONLINE=1 (`npm run dev:online` only) also opens, on port 443,
- *     the hosts in ONLINE below, and public addresses for connections that
- *     check their own addresses first (the app's fetches of web pages and
- *     model endpoints). Addresses of private networks stay refused, and so
- *     does everything else.
+ *   - RE0_DEV_ONLINE=1 also opens, on port 443, the hosts in ONLINE below,
+ *     and public addresses for connections that check their own addresses
+ *     first (the app's fetches of web pages and model endpoints). Addresses
+ *     of private networks stay refused, and so does everything else. Only
+ *     `npm run dev` itself (scripts/dev/start.mjs) sets it, for Next alone.
+ *     Without it the guard is closed, and in a test or CI process
+ *     (VITEST, NODE_ENV=test or CI) it is closed even with it.
  *   - Files: `.env*` files look missing, whatever they contain and whenever
  *     they are read. Next reads them again while it runs, so clearing
  *     variables before it starts would not be enough. Other tools' saved
@@ -54,7 +56,8 @@ if (!net.Socket.prototype[MARK]) {
   const FONTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
   /* Sign-in with Google (token and keys) and GitHub, AI Gateway, Paddle's sandbox, Firecrawl. */
   const ONLINE = ['oauth2.googleapis.com', 'www.googleapis.com', 'github.com', 'api.github.com', 'raw.githubusercontent.com', 'ai-gateway.vercel.sh', 'sandbox-api.paddle.com', 'api.firecrawl.dev'];
-  const online = process.env.RE0_DEV_ONLINE === '1';
+  const testing = ['VITEST', 'CI'].some((name) => process.env[name] !== undefined) || process.env.NODE_ENV === 'test';
+  const online = process.env.RE0_DEV_ONLINE === '1' && !testing;
   const allowed = new Set([...(process.env.RE0_DEV_FONTS === '1' ? FONTS : []), ...(online ? ONLINE : [])]);
   const logFile = process.env.RE0_DEV_LOG;
   const append = fs.appendFileSync;

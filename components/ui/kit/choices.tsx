@@ -68,16 +68,32 @@ export function Tabs<K extends string>({ id, label, items, value, onChange }: { 
  * where they are; links that open another page pass `toTop` and start at
  * its top.
  */
-export function LinkTabs({ label, items, toTop = false }: { label: string; toTop?: boolean; items: readonly { href: string; label: ReactNode; current: boolean; count?: number }[] }) {
+export function LinkTabs({ label, items, toTop = false }: {
+  label: string;
+  toTop?: boolean;
+  /** `disabled`: shown greyed, not a link (a page that is not built yet); `title` says why. */
+  items: readonly { href: string; label: ReactNode; current: boolean; count?: number; disabled?: boolean; title?: string }[];
+}) {
   const { locale } = useI18n();
   return (
     <nav className="ui-tabs" aria-label={label}>
-      {items.map((item) => (
-        <Link key={item.href} href={item.href} className="ui-tab" aria-current={item.current ? 'page' : undefined} scroll={toTop}>
-          {item.label}
-          {item.count !== undefined && <small>{formatNumber(item.count, locale)}</small>}
-        </Link>
-      ))}
+      {items.map((item) => {
+        const inside = (
+          <>
+            {item.label}
+            {item.count !== undefined && <small>{formatNumber(item.count, locale)}</small>}
+          </>
+        );
+        return item.disabled ? (
+          <span key={item.href} className="ui-tab" aria-disabled="true" title={item.title}>
+            {inside}
+          </span>
+        ) : (
+          <Link key={item.href} href={item.href} className="ui-tab" aria-current={item.current ? 'page' : undefined} scroll={toTop} title={item.title}>
+            {inside}
+          </Link>
+        );
+      })}
     </nav>
   );
 }

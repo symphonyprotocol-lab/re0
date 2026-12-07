@@ -1,8 +1,9 @@
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createServer, type AddressInfo, type Server } from 'node:net';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 /*
@@ -196,7 +197,8 @@ describe('online mode', () => {
     /* From a file, as runCommandsFile: one case names a command that the tests' own guard refuses to see on a command line. */
     const program = join(dir, 'online.cjs');
     writeFileSync(program, wrap(code));
-    return start([program], { PATH: process.env.PATH ?? '', NODE_OPTIONS: `--require "${standIn}" --require "${guard}"`, RE0_DEV_LOG: log, ...env });
+    /* As Next runs under `npm run dev`; the test cases set NODE_ENV=test themselves. */
+    return start([program], { PATH: process.env.PATH ?? '', NODE_ENV: 'development', NODE_OPTIONS: `--require "${standIn}" --require "${guard}"`, RE0_DEV_LOG: log, ...env });
   };
   const ATTEMPTS = `
     const net = require('net');
@@ -215,6 +217,25 @@ describe('online mode', () => {
     for (const value of [undefined, 'true', '0']) {
       expect(await runOnline(code, value === undefined ? {} : { RE0_DEV_ONLINE: value })).toEqual(Array(HOSTS.length + 8).fill('ENOOUTBOUND'));
     }
+    /* Nor in a test or CI process, even when it got the variable from somewhere. */
+    const testing: Record<string, string>[] = [{ VITEST: 'true' }, { NODE_ENV: 'test' }, { CI: 'true' }, { VITEST: '' }];
+    for (const variables of testing) {
+      expect(await runOnline(code, { RE0_DEV_ONLINE: '1', ...variables })).toEqual(Array(HOSTS.length + 8).fill('ENOOUTBOUND'));
+    }
+  });
+
+  it('is opened only by `npm run dev` itself, never by tests, other commands or the shell', async () => {
+    const environment = await import(/* @vite-ignore */ pathToFileURL(resolve('scripts/dev/environment.mjs')).href);
+    /* A variable in the shell does not reach anything these commands start. */
+    expect(environment.shellEnv({ RE0_DEV_ONLINE: '1', PATH: '/bin' })).toEqual({ PATH: '/bin' });
+    expect(environment.guardedEnv({ fonts: true }).RE0_DEV_ONLINE).toBeUndefined();
+    expect(environment.guardedEnv({ online: true }).RE0_DEV_ONLINE).toBe('1');
+    /* Only start.mjs asks the launcher for it; the test launcher and every other command do not. */
+    const files = execFileSync('git', ['ls-files', 'scripts', 'tests', 'package.json', '.github', '.claude'], { encoding: 'utf8' }).trim().split('\n');
+    const asking = files.filter((file) => !file.endsWith('.test.ts') && /online: true|RE0_DEV_ONLINE/.test(readFileSync(file, 'utf8')));
+    expect(asking.sort()).toEqual(['scripts/dev/environment.mjs', 'scripts/dev/guard.cjs', 'scripts/dev/start.mjs']);
+    expect(readFileSync('scripts/dev/start.mjs', 'utf8')).toMatch(/launch\(LOCAL, process\.argv\.slice\(2\), undefined, \{ online: true \}\)/);
+    expect(readFileSync('tests/fixtures/dev-launcher.mjs', 'utf8')).toMatch(/return launch\(target, rest\);/);
   });
 
   it('opens public addresses on port 443 only to connections that look them up and check them', async () => {

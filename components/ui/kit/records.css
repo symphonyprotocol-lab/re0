@@ -166,7 +166,7 @@ a.ui-stat:hover { transform: translateY(-1px); }
 .ui-dense textarea.ui-input { line-height: 1.55; }
 .ui-dense .ui-tabs { gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--color-re-line); }
 .ui-dense .ui-tab { min-height: 0; gap: 5px; padding: 5px 12px; font-size: 12.5px; }
-.ui-dense .ui-tab:hover { background: var(--color-re-bg); }
+.ui-dense .ui-tab:not([aria-disabled='true']):hover { background: var(--color-re-bg); }
 .ui-dense .ui-tab:is([aria-selected='true'], [aria-current='page']) { background: var(--color-re-ink); color: #fff; }
 .ui-dense .ui-tab small { font-size: 11px; }
 .ui-dense .ui-chip { min-height: 0; padding: 4px 10px; font-size: 12px; }

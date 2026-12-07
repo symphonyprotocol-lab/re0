@@ -209,6 +209,8 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
 .ui-tab:hover { background: rgb(255 255 255 / 0.7); color: var(--color-re-ink); }
 .ui-tab:is([aria-selected='true'], [aria-current='page']) { background: var(--color-re-ink); color: #fff; }
 .ui-tab small { font-size: 12px; font-weight: 800; opacity: 0.75; }
+.ui-tab[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; }
+.ui-tab[aria-disabled='true']:hover { background: transparent; color: var(--color-re-muted); }
 
 .ui-seg { display: inline-flex; justify-self: start; max-width: 100%; gap: 2px; padding: 3px; border-radius: var(--radius-re-pill); background: var(--color-re-bg); }
 .ui-seg button {
