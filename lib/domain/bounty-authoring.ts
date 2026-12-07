@@ -74,7 +74,8 @@ export type AuthoringError =
   | 'invalid_numbers'
   | 'invalid_deadline'
   | 'invalid_questions'
-  | 'too_many_questions';
+  | 'too_many_questions'
+  | 'empty_question';
 
 export class BountyAuthoringError extends Error {
   constructor(readonly code: AuthoringError) {
@@ -138,13 +139,16 @@ export function parseBountyFields(raw: unknown): BountyFields {
 /**
  * The questions, in order, read strictly. Lengths and counts the database
  * would refuse are refused here; what only publishing needs (a reference
- * answer, a kept wording) is left to `publishProblems`.
+ * answer, a kept wording) is left to `publishProblems`. A new card left
+ * entirely blank is dropped; one with anything in it but no question, or a
+ * stored question emptied, is refused (`empty_question`): the database keeps
+ * no question without its text.
  */
 export function parseQuestions(raw: unknown): QuestionInput[] {
   if (!Array.isArray(raw)) return fail('invalid_questions');
   if (raw.length > BOUNTY_LIMITS.questions.max) fail('too_many_questions');
   const seen = new Set<string>();
-  return raw.map((item): QuestionInput => {
+  const read = raw.map((item): QuestionInput => {
     if (!isRecord(item)) return fail('invalid_questions');
     const id = item.id === null || item.id === undefined ? null : typeof item.id === 'string' && /^[0-9a-f-]{36}$/i.test(item.id) ? item.id : fail('invalid_questions');
     if (id) {
@@ -162,6 +166,10 @@ export function parseQuestions(raw: unknown): QuestionInput[] {
     const rubric = kind === 'decline' ? [] : (item.rubric as unknown[]).map((line) => clean(line, BOUNTY_LIMITS.rubricLineChars)).filter(Boolean);
     return { id, kind, question, variants, referenceAnswer: kind === 'decline' ? '' : clean(item.referenceAnswer ?? '', BOUNTY_LIMITS.referenceChars, { multiline: true }), rubric };
   });
+  const blank = (question: QuestionInput) => question.id === null && !question.question && !question.variants.length && !question.referenceAnswer && !question.rubric.length;
+  const kept = read.filter((question) => !blank(question));
+  if (kept.some((question) => !question.question)) fail('empty_question');
+  return kept;
 }
 
 /** What is stored for a question: a decline question's fixed rubric in the bounty's language. */

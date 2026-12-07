@@ -40,7 +40,6 @@ import {
   type QuestionInput,
 } from '@/lib/domain/bounty-authoring';
 import type { AuditAction } from '@/lib/domain/audit';
-import { consoleEnvironment } from '@/lib/environment';
 import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 import { chainFor, modelFor } from '@/lib/infra/ai/models';
 import { AdminInputError, assertConsole, audit, type Administrator } from '@/lib/services/admin';
@@ -53,9 +52,18 @@ const OPEN_BUDGET_STATUSES = ['live', 'paused', 'full'] as const satisfies reado
 /** Held while a budget is checked and written, so two publishes cannot both fit under the cap. */
 const BUDGET_LOCK = sql`hashtext('bounty:budget')`;
 
-/** Publishing in production waits for the terms (O1); test and local servers may publish without. */
-export function termsRequired(): boolean {
-  return consoleEnvironment() === 'production';
+/**
+ * Publishing waits for the terms (O1) unless this is clearly not the real
+ * site: not a production build, a server of our own marked `test`, or a
+ * Vercel preview (where RE0_ENV is unset). Anything else -- a production
+ * server with crawlers kept out, a stray VERCEL_ENV on a server of our own --
+ * waits for them too.
+ */
+export function termsRequired(env: Record<string, string | undefined> = process.env, nodeEnv: string | undefined = process.env.NODE_ENV): boolean {
+  if (nodeEnv !== 'production') return false;
+  if (env.RE0_ENV === 'test') return false;
+  if (env.RE0_ENV === undefined && env.VERCEL_ENV === 'preview') return false;
+  return true;
 }
 
 /* ------------------------------------------------------------------ list */
@@ -110,7 +118,7 @@ export async function listBounties(administrator: Administrator): Promise<Bounty
 /** The list's four figures: live bounties, runs this month (UTC+8), run fees taken, rewards paid. Trials never count. */
 export async function bountyFigures(administrator: Administrator) {
   assertConsole(administrator);
-  const [live] = await db().select({ n: count() }).from(bounty).where(inArray(bounty.status, ['live', 'full']));
+  const [live] = await db().select({ n: count() }).from(bounty).where(eq(bounty.status, 'live'));
   const [runs] = await db()
     .select({
       month: sql<number>`count(*) filter (where ${bountyRun.createdAt} >= date_trunc('month', now() at time zone 'Asia/Singapore') at time zone 'Asia/Singapore')::int`,
@@ -206,11 +214,24 @@ async function actor(tx: Tx, administratorId: string): Promise<void> {
   if (!row || row.disabledAt || row.passwordHash === '') throw new AdminInputError('unauthorized');
 }
 
-async function lockBounty(tx: Tx, id: string, revision?: unknown): Promise<BountyRow> {
+/** Locks the bounty's row; with `revision`, refuses unless it is the one the page loaded, a missing one included. */
+async function lockBounty(tx: Tx, id: string, revision: unknown | typeof ANY_REVISION): Promise<BountyRow> {
   const [row] = await tx.select().from(bounty).where(eq(bounty.id, id)).for('update');
   if (!row) throw new AdminInputError('not_found');
-  if (revision !== undefined && revision !== row.revision) throw new AdminInputError('stale');
+  if (revision !== ANY_REVISION && revision !== row.revision) throw new AdminInputError('stale');
   return row;
+}
+
+/** Only featuring goes without a revision: it is not an edit. */
+const ANY_REVISION = Symbol('any revision');
+/** Held while the home page's bounty changes, so two at once cannot both set one (`bounty_featured_key`). */
+const FEATURE_LOCK = sql`hashtext('bounty:feature')`;
+
+/** Whether anyone has entered: `locked_at`, or an entry written before it was set. */
+async function enteredYet(tx: Tx, row: BountyRow): Promise<boolean> {
+  if (row.lockedAt !== null) return true;
+  const [entry] = await tx.select({ id: bountyEntry.id }).from(bountyEntry).where(eq(bountyEntry.bountyId, row.id)).limit(1);
+  return entry !== undefined;
 }
 
 /** The authoring checks' errors as the console's. */
@@ -348,9 +369,11 @@ export async function saveBounty(administratorId: string, id: string, raw: Recor
     await actor(tx, administratorId);
     const row = await lockBounty(tx, id, raw.revision);
     if (row.status === 'ended' || row.status === 'cancelled') throw new AdminInputError('bounty_closed');
-    const locked = row.lockedAt !== null;
+    const locked = await enteredYet(tx, row);
     const refusal = lockedChangeRefusal(row, fields, locked);
     if (refusal) throw new AdminInputError(refusal);
+    const deadline = deadlineFor(fields.deadline);
+    if ((OPEN_BUDGET_STATUSES as readonly string[]).includes(row.status) && (!deadline || deadline.getTime() <= now.getTime())) throw new AdminInputError('deadline_past');
     const stored = await questionsOf(tx, id);
     const questionsChanged = questions !== null && (questions.length !== stored.length || questions.some((question, index) => question.id !== stored[index]?.id || !sameQuestion(stored[index]!, question, fields.lang)));
     /* Changing the language rewrites a decline question's fixed rubric, which a lock forbids anyway. */
@@ -419,8 +442,8 @@ const MOVE_ACTIONS: Record<BountyMove, AuditAction> = { pause: 'bounty.pause', r
 
 /**
  * Pause (no new entries or runs; entries kept), resume (live, or full when
- * its places are taken), end, or cancel with a reason. Ending or cancelling
- * takes it off the home page. Runs already going finish (phase 3's runner).
+ * its places are taken), end, or cancel with a reason. Pausing, ending or
+ * cancelling takes it off the home page; resuming does not put it back. Runs already going finish (phase 3's runner).
  */
 export async function moveBounty(administratorId: string, id: string, raw: Record<string, unknown>, now = new Date()): Promise<{ status: BountyStatus; revision: number }> {
   const move = raw.move;
@@ -434,7 +457,7 @@ export async function moveBounty(administratorId: string, id: string, raw: Recor
       move === 'pause' ? 'paused' : move === 'resume' ? statusForPlaces('live', row) : move === 'end' ? 'ended' : 'cancelled';
     if (move === 'resume' ? row.status !== 'paused' : !canMoveBounty(row.status, to)) throw new AdminInputError('wrong_status');
     const changes =
-      move === 'pause' ? { pausedAt: now }
+      move === 'pause' ? { pausedAt: now, featuredAt: null }
       : move === 'resume' ? { pausedAt: null }
       : move === 'end' ? { endedAt: now, featuredAt: null }
       : { cancelledAt: now, cancelReason: reason, featuredAt: null };
@@ -450,7 +473,8 @@ export async function featureBounty(administratorId: string, id: string, raw: Re
   const featured = raw.featured;
   return db().transaction(async (tx) => {
     await actor(tx, administratorId);
-    const row = await lockBounty(tx, id);
+    await tx.execute(sql`select pg_advisory_xact_lock(${FEATURE_LOCK})`);
+    const row = await lockBounty(tx, id, ANY_REVISION);
     if (featured && row.status !== 'live' && row.status !== 'full') throw new AdminInputError('wrong_status');
     if (featured === (row.featuredAt !== null)) return { featured };
     const [previous] = featured ? await tx.select({ id: bounty.id }).from(bounty).where(and(isNotNull(bounty.featuredAt), ne(bounty.id, id))).for('update') : [];
@@ -595,7 +619,14 @@ export async function draftParaphrases(
   const question = typeof raw.question === 'string' ? raw.question.trim() : '';
   if (!question || [...question].length > BOUNTY_LIMITS.questionChars) throw new AdminInputError('invalid_question');
   const lang = raw.lang === 'en' ? 'en' : 'zh';
-  const bountyId = typeof raw.bountyId === 'string' && /^[0-9a-f-]{36}$/i.test(raw.bountyId) ? raw.bountyId : null;
+  /* A draft not saved yet has no id; one that is named must exist. */
+  let bountyId: string | null = null;
+  if (raw.bountyId !== undefined && raw.bountyId !== null) {
+    if (typeof raw.bountyId !== 'string' || !/^[0-9a-f-]{36}$/i.test(raw.bountyId)) throw new AdminInputError('not_found');
+    const [row] = await db().select({ id: bounty.id }).from(bounty).where(eq(bounty.id, raw.bountyId)).limit(1);
+    if (!row) throw new AdminInputError('not_found');
+    bountyId = row.id;
+  }
   let reply: string;
   try {
     reply = await drafter({ question, lang });

@@ -98,6 +98,7 @@ const STATUS: Record<string, number> = {
   pass_rule_changed: 409,
   keep_public_changed: 409,
   language_changed: 409,
+  deadline_past: 409,
   variants_unavailable: 502,
   /* A trial run (bounty-runs.ts `startTrialRun`). */
   ree_not_found: 404,
