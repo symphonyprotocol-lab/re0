@@ -100,6 +100,14 @@ describe('reading the editor', () => {
     expect(refusal(() => parseQuestions(Array.from({ length: 11 }, (_, n) => answer(n))))).toBe('too_many_questions');
   });
 
+  it('drops a new card left blank, and refuses one with content but no question', () => {
+    const blank = { id: null, kind: 'answer', question: ' ', variants: [{ text: ' ', draft: true }], referenceAnswer: '', rubric: ['', ' '] };
+    expect(parseQuestions([answer(1), blank, { ...blank, kind: 'decline' }, answer(2)]).map((item) => item.question)).toEqual([answer(1).question, answer(2).question]);
+    expect(refusal(() => parseQuestions([{ ...blank, referenceAnswer: 'Something' }]))).toBe('empty_question');
+    expect(refusal(() => parseQuestions([{ ...blank, rubric: ['A line'] }]))).toBe('empty_question');
+    expect(refusal(() => parseQuestions([{ ...blank, id: '0f5c2a52-58a8-4e43-9a4b-1f7b0f5f1c11' }]))).toBe('empty_question');
+  });
+
   it('stores a decline question’s one fixed rubric line in the bounty’s language', () => {
     expect(storedRubric({ kind: 'decline', rubric: [] }, 'zh')).toEqual([DECLINE_RUBRIC.zh]);
     expect(storedRubric({ kind: 'answer', rubric: ['A'] }, 'en')).toEqual(['A']);

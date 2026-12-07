@@ -7,10 +7,20 @@
  * from the model. The audit records every write and never a question's text.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
 import { consoleAdministrator } from '../fixtures/console-administrator';
+import { NextRequest } from 'next/server';
+
+const session = vi.hoisted(() => ({ token: null as string | null }));
+vi.mock('next/headers', async () => {
+  const { ADMIN_SESSION_COOKIE } = await import('@/lib/http/cookies');
+  return {
+    cookies: async () => ({ get: (name: string) => (name === ADMIN_SESSION_COOKIE && session.token ? { value: session.token } : undefined) }),
+    headers: async () => new Headers(),
+  };
+});
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
 
@@ -21,6 +31,13 @@ const { forgetModelCache } = await import('@/lib/infra/ai/models');
 const { createSession } = await import('@/lib/services/auth');
 const { BOUNTY_DEFAULTS } = await import('@/lib/domain/bounty');
 const { DECLINE_RUBRIC } = await import('@/lib/domain/bounty-authoring');
+const { openAdminSession } = await import('@/lib/services/admin');
+const bountiesRoute = await import('@/app/api/admin/bounties/route');
+const bountyRoute = await import('@/app/api/admin/bounties/[id]/route');
+const statusRoute = await import('@/app/api/admin/bounties/[id]/status/route');
+const publishRoute = await import('@/app/api/admin/bounties/[id]/publish/route');
+const featureRoute = await import('@/app/api/admin/bounties/[id]/feature/route');
+const paraphrasesRoute = await import('@/app/api/admin/bounties/paraphrases/route');
 
 let fake: FakeOpenAi;
 beforeAll(async () => {
@@ -32,6 +49,7 @@ beforeAll(async () => {
 });
 afterEach(() => {
   vi.unstubAllEnvs();
+  session.token = null;
 });
 afterAll(async () => {
   /* Later files delete administrators: take away every bounty this file's administrator made (questions and runs go with them). */
@@ -164,6 +182,25 @@ describeWithDb('a bounty draft', () => {
     await refused(save(id, { questions: (stored) => [...stored.map(keep), { ...question(9), id: crypto.randomUUID() }] }), 'invalid_questions');
   });
 
+  it('treats a missing revision as stale on every write but featuring', async () => {
+    const { admin, id } = await draft();
+    const row = await rowOf(id);
+    await refused(bounties.saveBounty(admin.id, id, { fields: fields({ title: row.title }), questions: undefined }), 'stale');
+    await refused(bounties.publishBounty(admin.id, id, undefined), 'stale');
+    await refused(bounties.moveBounty(admin.id, id, { move: 'cancel', reason: 'x' }), 'stale');
+    await refused(bounties.deleteBountyDraft(admin.id, id, undefined), 'stale');
+    expect(await rowOf(id)).toMatchObject({ status: 'draft', revision: 0 });
+  });
+
+  it('drops a new question card left blank, and refuses one with content but no question', async () => {
+    const blank = { id: null, kind: 'answer', question: '  ', variants: [{ text: '', draft: false }], referenceAnswer: '', rubric: [''] };
+    const { id } = await draft({}, [question(1), blank, question(2)]);
+    expect((await questionsOf(id)).map((item) => item.question)).toEqual([question(1).question, question(2).question]);
+    await refused(save(id, { questions: (stored) => [...stored.map(keep), { ...blank, referenceAnswer: 'An answer' }] }), 'empty_question');
+    await refused(save(id, { questions: (stored) => stored.map((item, index) => (index === 0 ? { ...keep(item), question: '' } : keep(item))) }), 'empty_question');
+    expect(await questionsOf(id)).toHaveLength(2);
+  });
+
   it('is deleted with its questions and trial runs; anything published is not', async () => {
     const { admin, id } = await draft();
     await bounties.deleteBountyDraft(admin.id, id, 0);
@@ -181,6 +218,23 @@ describeWithDb('a bounty draft', () => {
     expect(view?.questions).toHaveLength(5);
     expect((await auditOf(id)).at(-1)).toMatchObject({ action: 'bounty.questions.view', after: { questions: 5 } });
     expect(await bounties.openBountyEditor(admin, crypto.randomUUID())).toBeNull();
+  });
+});
+
+describe('the terms gate (O1)', () => {
+  it('waits for the terms unless this is clearly not the real site', () => {
+    const required = (env: Record<string, string>, nodeEnv = 'production') => bounties.termsRequired(env, nodeEnv);
+    expect(required({ RE0_ENV: 'production' })).toBe(true);
+    expect(required({ RE0_ENV: 'production', RE0_NOINDEX: '1' })).toBe(true);
+    expect(required({ RE0_ENV: 'production', VERCEL_ENV: 'preview' })).toBe(true);
+    expect(required({ RE0_ENV: 'staging' })).toBe(true);
+    expect(required({ VERCEL_ENV: 'production' })).toBe(true);
+    expect(required({ VERCEL_ENV: 'development' })).toBe(true);
+    expect(required({})).toBe(true);
+    expect(required({ RE0_ENV: 'test' })).toBe(false);
+    expect(required({ VERCEL_ENV: 'preview' })).toBe(false);
+    expect(required({ RE0_ENV: 'production' }, 'development')).toBe(false);
+    expect(required({ RE0_ENV: 'production' }, 'test')).toBe(false);
   });
 });
 
@@ -216,6 +270,13 @@ describeWithDb('publishing', () => {
     vi.stubEnv('RE0_NOINDEX', '');
     vi.stubEnv('VERCEL_ENV', '');
     expect(bounties.termsRequired()).toBe(true);
+    expect(await bounties.publishBounty(admin.id, id, 0)).toEqual({ ok: false, problems: ['terms_unconfirmed'] });
+    /* A production server with crawlers kept out is still production. */
+    vi.stubEnv('RE0_NOINDEX', '1');
+    expect(await bounties.publishBounty(admin.id, id, 0)).toEqual({ ok: false, problems: ['terms_unconfirmed'] });
+    /* So is one with a VERCEL_ENV that does not belong there. */
+    vi.stubEnv('RE0_NOINDEX', '');
+    vi.stubEnv('VERCEL_ENV', 'preview');
     expect(await bounties.publishBounty(admin.id, id, 0)).toEqual({ ok: false, problems: ['terms_unconfirmed'] });
     await db().update(schema.bountySettings).set({ termsConfirmedAt: new Date(), termsConfirmedBy: admin.id }).where(eq(schema.bountySettings.id, 1));
     expect((await bounties.publishBounty(admin.id, id, 0)).ok).toBe(true);
@@ -265,6 +326,7 @@ describeWithDb('a published bounty', () => {
     await refused(save(id, { fields: { runCooldownMinutes: 361 } }), 'runs_tightened');
     await refused(save(id, { fields: { passRule: { accuracy: 8, citation: 6 } } }), 'pass_rule_changed');
     await refused(save(id, { fields: { lang: 'zh' } }), 'language_changed');
+    await refused(save(id, { fields: { keepPublicDays: 91 } }), 'keep_public_changed');
     /* Up, later and looser go; text stays editable; two places taken of two makes it full. */
     const view = await save(id, { fields: { rewardCredits: 21_000, runFeeCredits: 250, maxWinners: 2, deadline: '2100-01-31', maxRunsPerUser: 4, runCooldownMinutes: 60, scope: { zh: '新范围', en: 'New scope' } } });
     expect(view).toMatchObject({ status: 'full', fields: { rewardCredits: 21_000, maxWinners: 2 } });
@@ -299,6 +361,44 @@ describeWithDb('a published bounty', () => {
     await refused(bounties.featureBounty(admin.id, second.id, { featured: true }), 'wrong_status');
     const { id: unpublished } = await draft();
     await refused(bounties.featureBounty(admin.id, unpublished, { featured: true }), 'wrong_status');
+    /* Pausing takes it off too, and resuming does not put it back. */
+    expect(await bounties.featureBounty(admin.id, first.id, { featured: true })).toEqual({ featured: true });
+    await bounties.moveBounty(admin.id, first.id, { move: 'pause', revision: 1 });
+    expect((await rowOf(first.id)).featuredAt).toBeNull();
+    await bounties.moveBounty(admin.id, first.id, { move: 'resume', revision: 2 });
+    expect((await rowOf(first.id)).featuredAt).toBeNull();
+  });
+
+  it('takes two featurings at once one after the other, never two featured and never a 500', async () => {
+    const [first, second, third] = [await live(), await live(), await live()];
+    const admin = first.admin;
+    const results = await Promise.all([first, second, third].map((item) => bounties.featureBounty(admin.id, item.id, { featured: true })));
+    expect(results).toEqual([{ featured: true }, { featured: true }, { featured: true }]);
+    const featured = await db().select({ id: schema.bounty.id }).from(schema.bounty).where(isNotNull(schema.bounty.featuredAt));
+    expect(featured).toHaveLength(1);
+    expect([first.id, second.id, third.id]).toContain(featured[0]!.id);
+    await bounties.featureBounty(admin.id, featured[0]!.id, { featured: false });
+  });
+
+  it('counts as entered once any entry exists, even before locked_at is written', async () => {
+    const { id } = await live();
+    const subject = uniqueName('bentry');
+    const { userId } = await createSession({ provider: 'github', subject, handle: subject, email: `${subject}@example.test`, displayName: 'E', avatarUrl: null }, 'en', '/');
+    const [ree] = await db().insert(schema.ree).values({ ownerId: userId, name: 'Entered', slug: uniqueName('bentree') }).returning();
+    await db().insert(schema.bountyEntry).values({ bountyId: id, reeId: ree!.id, userId });
+    expect((await rowOf(id)).lockedAt).toBeNull();
+    await refused(save(id, { questions: (stored) => stored.map((item, index) => (index === 0 ? { ...keep(item), question: 'changed' } : keep(item))) }), 'questions_locked');
+    await refused(save(id, { fields: { rewardCredits: 19_999 } }), 'reward_lowered');
+    await refused(save(id, { fields: { keepPublicDays: 30 } }), 'keep_public_changed');
+  });
+
+  it('refuses a deadline already past while live, paused or full; a draft may keep one', async () => {
+    const { admin, id } = await live();
+    await refused(save(id, { fields: { deadline: '2020-01-01' } }), 'deadline_past');
+    await bounties.moveBounty(admin.id, id, { move: 'pause', revision: 1 });
+    await refused(save(id, { fields: { deadline: '2020-01-01' } }), 'deadline_past');
+    const { id: drafted } = await draft();
+    expect((await save(drafted, { fields: { deadline: '2020-01-01' } })).fields.deadline).toBe('2020-01-01');
   });
 });
 
@@ -341,6 +441,59 @@ describeWithDb('the list and the settings', () => {
   });
 });
 
+describeWithDb('the figures', () => {
+  it('counts only live bounties as running, not paused or full ones', async () => {
+    const admin = await consoleAdministrator();
+    const before = (await bounties.bountyFigures(admin)).live;
+    const { id } = await draft();
+    await bounties.publishBounty(admin.id, id, 0);
+    expect((await bounties.bountyFigures(admin)).live).toBe(before + 1);
+    await db().update(schema.bounty).set({ status: 'full' }).where(eq(schema.bounty.id, id));
+    expect((await bounties.bountyFigures(admin)).live).toBe(before);
+    await db().update(schema.bounty).set({ status: 'paused' }).where(eq(schema.bounty.id, id));
+    expect((await bounties.bountyFigures(admin)).live).toBe(before);
+  });
+});
+
+describeWithDb('the routes', () => {
+  const base = 'http://localhost:3000';
+  const request = (path: string, method: string, payload?: unknown, origin = base) =>
+    new NextRequest(`${base}${path}`, { method, headers: { origin, 'content-type': 'application/json' }, ...(payload === undefined ? {} : { body: JSON.stringify(payload) }) });
+  const params = (id: string) => ({ params: Promise.resolve({ id }) });
+
+  it('answers 401 without a console session and 403 from another origin, changing nothing', async () => {
+    vi.stubEnv('APP_BASE_URL', base);
+    const { id } = await draft();
+    const calls = (origin?: string) => [
+      bountiesRoute.POST(request('/api/admin/bounties', 'POST', { fields: fields(), questions: [] }, origin)),
+      bountyRoute.PATCH(request(`/api/admin/bounties/${id}`, 'PATCH', { revision: 0, fields: fields() }, origin), params(id)),
+      bountyRoute.DELETE(request(`/api/admin/bounties/${id}`, 'DELETE', { revision: 0 }, origin), params(id)),
+      statusRoute.POST(request(`/api/admin/bounties/${id}/status`, 'POST', { move: 'cancel', reason: 'x', revision: 0 }, origin), params(id)),
+      publishRoute.POST(request(`/api/admin/bounties/${id}/publish`, 'POST', { revision: 0 }, origin), params(id)),
+      featureRoute.POST(request(`/api/admin/bounties/${id}/feature`, 'POST', { featured: true }, origin), params(id)),
+      paraphrasesRoute.POST(request('/api/admin/bounties/paraphrases', 'POST', { question: 'Q?', lang: 'en' }, origin)),
+    ];
+    expect((await Promise.all(calls())).map((response) => response.status)).toEqual([401, 401, 401, 401, 401, 401, 401]);
+    const admin = await consoleAdministrator();
+    session.token = (await openAdminSession(admin.id)).token;
+    expect((await Promise.all(calls('https://attacker.test'))).map((response) => response.status)).toEqual([403, 403, 403, 403, 403, 403, 403]);
+    expect(await rowOf(id)).toMatchObject({ status: 'draft', revision: 0 });
+  });
+
+  it('answers a blank question with 422 empty_question and a missing revision with 409 stale', async () => {
+    vi.stubEnv('APP_BASE_URL', base);
+    const { admin, id } = await draft();
+    session.token = (await openAdminSession(admin.id)).token;
+    const row = await rowOf(id);
+    const noQuestion = { id: null, kind: 'answer', question: '', variants: [], referenceAnswer: 'An answer', rubric: [] };
+    const blank = await bountyRoute.PATCH(request(`/api/admin/bounties/${id}`, 'PATCH', { revision: 0, fields: fields({ title: row.title }), questions: [noQuestion] }), params(id));
+    expect(blank.status).toBe(422);
+    expect(await blank.json()).toMatchObject({ error: 'empty_question' });
+    const stale = await statusRoute.POST(request(`/api/admin/bounties/${id}/status`, 'POST', { move: 'cancel', reason: 'x' }), params(id));
+    expect(stale.status).toBe(409);
+  });
+});
+
 describeWithDb('drafting paraphrases', () => {
   it('asks the model, keeps three new wordings, logs the call as bounty_variant, and audits no text', async () => {
     const admin = await consoleAdministrator();
@@ -360,5 +513,7 @@ describeWithDb('drafting paraphrases', () => {
     await refused(bounties.draftParaphrases(admin.id, { question: 'Q?', lang: 'en' }, async () => { throw new Error('down'); }), 'variants_unavailable');
     await refused(bounties.draftParaphrases(admin.id, { question: 'Q?', lang: 'en' }, async () => 'Q?\n\n'), 'variants_unavailable');
     await refused(bounties.draftParaphrases(admin.id, { question: '', lang: 'en' }), 'invalid_question');
+    await refused(bounties.draftParaphrases(admin.id, { question: 'Q?', lang: 'en', bountyId: crypto.randomUUID() }, async () => 'A?'), 'not_found');
+    await refused(bounties.draftParaphrases(admin.id, { question: 'Q?', lang: 'en', bountyId: 'nope' }, async () => 'A?'), 'not_found');
   });
 });
