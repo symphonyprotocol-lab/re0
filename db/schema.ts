@@ -107,6 +107,25 @@ import {
   type SlotState,
   type StoredGrade,
 } from '@/lib/domain/bounty';
+import {
+  OPEN_SELF_TEST_STATUSES,
+  PUBLISH_VIA,
+  SELF_TEST_ERRORS,
+  SELF_TEST_ITEM_KINDS,
+  SELF_TEST_ITEM_STATES,
+  SELF_TEST_STATUSES,
+  type PublishDomainRecord,
+  type PublishUploadRecord,
+  type PublishVia,
+  type SelfTestChecks,
+  type SelfTestCitation,
+  type SelfTestError,
+  type SelfTestGrade,
+  type SelfTestItemKind,
+  type SelfTestItemState,
+  type SelfTestStatus,
+} from '@/lib/domain/self-test';
+import { SOURCE_RULES, type SourceRule } from '@/lib/domain/source-policy';
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 const timestampTz = (name: string) => timestamp(name, { withTimezone: true });
@@ -326,6 +345,8 @@ export const knowledge = pgTable(
     updatedAt: timestampTz('updated_at').notNull().defaultNow(),
     /** Storage is billed up to here (null: from `created_at`), see `lib/services/storage-billing.ts`. */
     storageBilledAt: timestampTz('storage_billed_at'),
+    /** The API key an MCP client added it with (docs/design/self-test.md D13): the publish check lists it as that key's upload. Null: added on the web, or before this was recorded. */
+    addedViaKey: uuid('added_via_key').references(() => apiKey.id, { onDelete: 'set null' }),
   },
   (t) => [
     index('knowledge_ree_idx').on(t.reeId, t.updatedAt),
@@ -656,6 +677,10 @@ export const CREDIT_ENTRY_REASONS = [
   /* A bounty's reward, paid by re0 as withdrawable earned credits (§5.2), and what of it is taken back after a takedown for a violation or a second win (§5.4). */
   'bounty_reward',
   'bounty_reward_clawback',
+  /* The pre-publish self-test (docs/design/self-test.md §7): held when it starts, to the platform when it is graded, given back when re0 could not finish it. */
+  'self_test_hold',
+  'self_test_fee',
+  'self_test_refund',
 ] as const;
 export type CreditEntryReason = (typeof CREDIT_ENTRY_REASONS)[number];
 
@@ -693,7 +718,7 @@ export const creditHold = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => user.id),
-    kind: text('kind').$type<'chat' | 'knowledge' | 'video' | 'payout' | 'post' | 'deduction' | 'bounty_run'>().notNull(),
+    kind: text('kind').$type<'chat' | 'knowledge' | 'video' | 'payout' | 'post' | 'deduction' | 'bounty_run' | 'self_test'>().notNull(),
     amount: bigint('amount', { mode: 'number' }).notNull(),
     allocations: jsonb('allocations').$type<Allocation[]>().notNull(),
     status: text('status').$type<'held' | 'settled' | 'released'>().notNull().default('held'),
@@ -710,8 +735,10 @@ export const creditHold = pgTable(
     index('credit_hold_ref_idx').on(t.refId),
     /* A blind test run holds its fee once. */
     uniqueIndex('credit_hold_bounty_run_key').on(t.refId).where(sql`kind = 'bounty_run'`),
+    /* A self-test holds its fee once. */
+    uniqueIndex('credit_hold_self_test_key').on(t.refId).where(sql`kind = 'self_test'`),
     index('credit_hold_open_idx').on(t.kind, t.createdAt).where(sql`status = 'held'`),
-    check('credit_hold_kind_check', oneOf('kind', ['chat', 'knowledge', 'video', 'payout', 'post', 'deduction', 'bounty_run'])),
+    check('credit_hold_kind_check', oneOf('kind', ['chat', 'knowledge', 'video', 'payout', 'post', 'deduction', 'bounty_run', 'self_test'])),
     check('credit_hold_status_check', oneOf('status', ['held', 'settled', 'released'])),
   ],
 );
@@ -3179,4 +3206,149 @@ export const bountySettings = pgTable(
     updatedAt: timestampTz('updated_at').notNull().defaultNow(),
   },
   (t) => [check('bounty_settings_one_row_check', sql`id = 1`), check('bounty_settings_budget_check', sql`max_open_budget >= 0`)],
+);
+
+/* ------------------------------------------------- publish check and self-test (docs/design/self-test.md) */
+
+/**
+ * The source policy (§4): one row per domain, matching itself and every
+ * subdomain. A fetched source whose host no row matches is unverified.
+ */
+export const sourcePolicy = pgTable(
+  'source_policy',
+  {
+    /** Lower-case, without `www.`. */
+    domain: text('domain').primaryKey(),
+    rule: text('rule').$type<SourceRule>().notNull(),
+    /** How the intro may credit an `attribution` domain; any one of them counts. */
+    creditNames: text('credit_names').array().notNull().default(sql`'{}'::text[]`),
+    /** One sentence the owner reads in the publish check. */
+    reason: text('reason').notNull().default(''),
+    updatedAt: timestampTz('updated_at').notNull().defaultNow(),
+    updatedBy: uuid('updated_by').references(() => administrator.id),
+  },
+  (t) => [
+    check('source_policy_rule_check', oneOf('rule', SOURCE_RULES)),
+    check('source_policy_domain_check', sql`domain = lower(domain) and domain !~ '^www[.]' and domain ~ '^[a-z0-9.-]+$'`),
+    check('source_policy_credit_check', sql`rule <> 'attribution' or (cardinality(credit_names) >= 1 and array_position(credit_names, null) is null)`),
+  ],
+);
+
+/** One pre-publish self-test of a Ree (§6): six questions re0 wrote, answered and graded; charged when graded, refunded when re0 could not finish. */
+export const reeSelfTest = pgTable(
+  'ree_self_test',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Shown as `QA-0412`. */
+    number: integer('number').generatedAlwaysAsIdentity().notNull(),
+    reeId: uuid('ree_id')
+      .notNull()
+      .references(() => ree.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => user.id),
+    via: text('via').$type<PublishVia>().notNull().default('web'),
+    apiKeyId: uuid('api_key_id').references(() => apiKey.id, { onDelete: 'set null' }),
+    status: text('status').$type<SelfTestStatus>().notNull().default('queued'),
+    errorCode: text('error_code').$type<SelfTestError>(),
+    /** Picks the passages and sample questions the questions are written from (§3); 31 bits. */
+    seed: integer('seed').notNull(),
+    /** The language the questions are written in. */
+    lang: text('lang').notNull(),
+    /** What it answered from (`takeSnapshot`), and the persona's digest: what decides whether it still holds (§6.4). */
+    snapshot: jsonb('snapshot').$type<RunSnapshot>().notNull(),
+    feeCredits: integer('fee_credits').notNull(),
+    holdId: uuid('hold_id').references(() => creditHold.id),
+    answerPassed: integer('answer_passed'),
+    declinePassed: integer('decline_passed'),
+    passed: boolean('passed'),
+    attempts: integer('attempts').notNull().default(0),
+    claimedAt: timestampTz('claimed_at'),
+    startedAt: timestampTz('started_at'),
+    finishedAt: timestampTz('finished_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('ree_self_test_number_key').on(t.number),
+    uniqueIndex('ree_self_test_open_key').on(t.reeId).where(sql`status in (${sql.raw(OPEN_SELF_TEST_STATUSES.map((s) => `'${s}'`).join(', '))})`),
+    index('ree_self_test_ree_idx').on(t.reeId, t.createdAt.desc()),
+    index('ree_self_test_claim_idx').on(t.status, t.claimedAt).where(sql`status in (${sql.raw(OPEN_SELF_TEST_STATUSES.map((s) => `'${s}'`).join(', '))})`),
+    check('ree_self_test_status_check', oneOf('status', SELF_TEST_STATUSES)),
+    check('ree_self_test_via_check', oneOf('via', PUBLISH_VIA)),
+    check('ree_self_test_error_check', sql`(error_code is null) = (status not in ('error', 'cancelled')) and (error_code is null or error_code in (${sql.raw(SELF_TEST_ERRORS.map((s) => `'${s}'`).join(', '))}))`),
+    check('ree_self_test_lang_check', oneOf('lang', ['zh', 'en'])),
+    check('ree_self_test_result_check', sql`seed >= 0 and fee_credits >= 0 and (passed is null) = (status not in ('passed', 'failed')) and (passed is null or passed = (status = 'passed'))`),
+  ],
+);
+
+/** One question of a self-test (§3, §5): what was asked, the answer and its citations, the three checks and the grader's reason. */
+export const reeSelfTestItem = pgTable(
+  'ree_self_test_item',
+  {
+    testId: uuid('test_id')
+      .notNull()
+      .references(() => reeSelfTest.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    kind: text('kind').$type<SelfTestItemKind>().notNull(),
+    question: text('question').notNull(),
+    /** Taken from the Ree's sample questions rather than written from its knowledge. */
+    fromSample: boolean('from_sample').notNull().default(false),
+    /** The sources a written question was drawn from. */
+    basis: uuid('basis').array().notNull().default(sql`'{}'::uuid[]`),
+    state: text('state').$type<SelfTestItemState>().notNull().default('queued'),
+    answer: text('answer'),
+    citations: jsonb('citations').$type<SelfTestCitation[]>().notNull().default([]),
+    checks: jsonb('checks').$type<SelfTestChecks>().notNull().default({}),
+    passed: boolean('passed'),
+    /** The grader's reason, kept when the question failed. */
+    reason: text('reason'),
+    grades: jsonb('grades').$type<SelfTestGrade[]>().notNull().default([]),
+    attempts: integer('attempts').notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.testId, t.position] }),
+    check('ree_self_test_item_kind_check', oneOf('kind', SELF_TEST_ITEM_KINDS)),
+    check('ree_self_test_item_state_check', oneOf('state', SELF_TEST_ITEM_STATES)),
+    check('ree_self_test_item_text_check', sql`position between 1 and 10 and char_length(question) between 1 and 300 and (reason is null or char_length(reason) <= 300)`),
+  ],
+);
+
+/**
+ * One publish of a Ree (§8.2): the self-test it rested on and its verdict,
+ * whether it was published although the test failed, and the owner's ticks
+ * -- the uploads as a group, each unverified domain -- valid for this
+ * publish only.
+ */
+export const reePublishCheck = pgTable(
+  'ree_publish_check',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    reeId: uuid('ree_id')
+      .notNull()
+      .references(() => ree.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => user.id),
+    via: text('via').$type<PublishVia>().notNull().default('web'),
+    apiKeyId: uuid('api_key_id').references(() => apiKey.id, { onDelete: 'set null' }),
+    selfTestId: uuid('self_test_id')
+      .notNull()
+      .references(() => reeSelfTest.id),
+    selfTestPassed: boolean('self_test_passed').notNull(),
+    /** Published although the self-test failed (the two-step 「确定发布」); the console counts these. */
+    forced: boolean('forced').notNull().default(false),
+    /** The uploads' one tick: null when there were none. */
+    uploadRights: boolean('upload_rights'),
+    uploads: jsonb('uploads').$type<PublishUploadRecord[]>().notNull().default([]),
+    domains: jsonb('domains').$type<PublishDomainRecord[]>().notNull().default([]),
+    seedPosts: boolean('seed_posts').notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('ree_publish_check_ree_idx').on(t.reeId, t.createdAt.desc()),
+    index('ree_publish_check_forced_idx').on(t.createdAt).where(sql`forced`),
+    check('ree_publish_check_via_check', oneOf('via', PUBLISH_VIA)),
+    check('ree_publish_check_forced_check', sql`not forced or not self_test_passed`),
+    check('ree_publish_check_uploads_check', sql`(upload_rights is null) = (jsonb_array_length(uploads) = 0) and (upload_rights is null or upload_rights)`),
+  ],
 );

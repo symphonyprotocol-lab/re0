@@ -27,7 +27,7 @@ import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 export { InsufficientCredits } from '@/lib/domain/credits';
 
 /* `chat` holds (the conversations' questions): nothing places one since migration 0070; `releaseLegacyChatHolds` gives back any the release left open. */
-type HoldKind = 'knowledge' | 'video' | 'payout' | 'post' | 'deduction' | 'bounty_run';
+type HoldKind = 'knowledge' | 'video' | 'payout' | 'post' | 'deduction' | 'bounty_run' | 'self_test';
 
 /**
  * The reasons each hold kind writes when it is taken, settled and released.
@@ -36,7 +36,7 @@ type HoldKind = 'knowledge' | 'video' | 'payout' | 'post' | 'deduction' | 'bount
  * first wrote it), so the ledger shows the two as `query_base` and
  * `query_fee_paid` (2.3).
  */
-const REASONS: Record<'knowledge' | 'chat' | 'chat_fee' | 'chat_verify' | 'chat_synthesis' | 'payout' | 'deduction' | 'post' | 'post_summary' | 'post_answer' | 'ai_answer' | 'bounty_run' | VideoLedger, { hold: CreditEntryReason; settle: CreditEntryReason; release: CreditEntryReason }> = {
+const REASONS: Record<'knowledge' | 'chat' | 'chat_fee' | 'chat_verify' | 'chat_synthesis' | 'payout' | 'deduction' | 'post' | 'post_summary' | 'post_answer' | 'ai_answer' | 'bounty_run' | 'self_test' | VideoLedger, { hold: CreditEntryReason; settle: CreditEntryReason; release: CreditEntryReason }> = {
   /* The conversations' own holds: only ever released now, by `releaseLegacyChatHolds`. */
   chat: { hold: 'query_hold', settle: 'query_base', release: 'query_refund' },
   chat_verify: { hold: 'verify_hold', settle: 'verify_settle', release: 'verify_refund' },
@@ -57,6 +57,8 @@ const REASONS: Record<'knowledge' | 'chat' | 'chat_fee' | 'chat_verify' | 'chat_
   deduction: { hold: 'deduction_hold', settle: 'deduction_paid', release: 'deduction_release' },
   /* A bounty's blind test (docs/design/bounties.md §5.1): held when it starts, settled in full when it is graded, released only when re0 failed it. */
   bounty_run: { hold: 'bounty_run_hold', settle: 'bounty_run_fee', release: 'bounty_run_refund' },
+  /* The pre-publish self-test (docs/design/self-test.md §7): held when it starts, settled in full when it is graded, released only when re0 could not finish it. */
+  self_test: { hold: 'self_test_hold', settle: 'self_test_fee', release: 'self_test_refund' },
   /* Step 7: a `video` hold is a script or an export; both are given back as `video_refund`. */
   video_script: { hold: 'video_script', settle: 'video_script', release: 'video_refund' },
   video_export: { hold: 'video_export', settle: 'video_export', release: 'video_refund' },
