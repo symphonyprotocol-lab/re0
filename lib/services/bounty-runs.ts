@@ -500,7 +500,8 @@ export async function sweepHeldPlaces(now = new Date(), limit = 50): Promise<{ o
         isNotNull(bountyEntry.slotHeldUntil),
         isNull(bountyEntry.reviewNote),
         sql`${bountyEntry.slotHeldUntil} >= ${now}`,
-        sql`exists (select 1 from ${ree} where ${ree.id} = ${bountyEntry.reeId} and ${publicRee()})`,
+        /* A typed subquery: its columns are named with their table, so none can resolve to the entry's by accident. */
+        inArray(bountyEntry.reeId, db().select({ id: ree.id }).from(ree).where(publicRee())),
       ),
     )
     .returning({ id: bountyEntry.id });
