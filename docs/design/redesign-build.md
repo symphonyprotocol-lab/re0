@@ -127,15 +127,15 @@ Ree 没有头像时的两个字和颜色由 `lib/domain/ree-mark.ts` 决定：�
 
 | 用途 | 组件 |
 | --- | --- |
-| Ree 卡片 | `ree-card.tsx`：`ReeCard`（外层用 `rcard-grid`，三列、两列、一列）、`ReeCover`（上传的封面或默认封面）。`lib/services/explore.ts` 的 `ReeCard` 可以直接传；数据少也行，没给的就不显示（必需的见 `ReeCardData`）。`actions` 可以替换「提问」和复制分享链接的按钮 |
-| 帖子卡片 | `post-card.tsx`：`PostCard`，直接传 `PostView`。各种状态、投票、收藏和私密帖子的规则都在里面。`footer` 可以多加一行，例如主人的置顶和隐藏。卡片自己记着投票和收藏，数据换了要换 `key` |
-| 帖子的各部分 | `post-parts.tsx`：`PostMeta`（`page` 是帖子页的样子：分类加公开或私密）、`Visibility`（公开、私密 · 仅你可见）、`QuoteStrip`（问题里「引用了」那一条）、`AuthorAvatar`（自己的 30px，别人的 26px）、`HashtagText`、`ChannelChips`、`QuoteCard`、`PostHelpful`、`PostSave`（`withLabel` 带文字）、`PostState`、`NoAnswer`、`useCopyPostLink`；图片在 `post-images.tsx`（`PostImages`、`PostImageThumb`） |
-| 回答 | `answer.tsx`：`AnswerArticle`（名字下面是「主人 · 价格」；`mentioned`、`added` 加「被 @」「新加」标签；`actions` 里没给的操作不显示）、`WaitingAnswer`（正在回答；给了 `text` 就是写到一半的气泡）、`Tag`（小标签，`paid` 是付费回答）、`useReeNote`（「主人 · n credits」）、`answerRee`；`answer-text.tsx`：`AnswerText`（`bare` 不要气泡）、`AnswerSources`（「[n] 标题」），只要正文和出处时用（例如试问） |
+| Ree 卡片 | `ree-card.tsx`：`ReeCard`（外层用 `rcard-grid`，三列、两列、一列）、`ReeCover`（上传的封面或默认封面）。`lib/services/explore.ts` 的 `ReeCard` 可以直接传；数据少也行，没给的就不显示（必需的见 `ReeCardData`）。`state` 和 `actions` 必须传一个：传 `state` 时，卡片自带「提问」，只有能分享的 Ree 才有复制分享链接的按钮；传 `actions` 时，用它代替这两个按钮，不能是空的。`state` 的写法和 `ShareButton` 一样。`onFavorite` 在收藏或取消收藏被服务端接受后调用 |
+| 帖子卡片 | `post-card.tsx`：`PostCard`，直接传 `PostView`。各种状态、投票、收藏和私密帖子的规则都在里面；别人看不到的帖子没有有帮助、收藏和复制链接。`footer` 可以多加一行，例如主人的置顶和隐藏；`mine` 是「我的帖子」的样子，`'trash'` 是回收站里的。内容和能不能看到都用最新传进来的 `post`，不用换 `key`。没发布的帖子，先显示状态，再显示回答。卡片只记投票和收藏（`post-marks.ts`）：投票的数字和读者有没有投总是一起换，收藏单独算；服务端的值变了就用新的，没变就保留读者刚做的。晚到的投票结果不会盖掉已经包含这次投票的新值（`acceptVote`）。**只比较值，服务端没有版本号，所以有这些限制：**在别处撤回后，服务端如果又变回原来的值，卡片看不出来，会继续显示旧的，下一次按可能没有效果；早先发出、晚到的数据如果和之前不同，会暂时盖掉刚投的票，下次加载才恢复（服务端一直有）；晚到的收藏结果可能盖掉更新的 |
+| 帖子的各部分 | `post-parts.tsx`：`PostMeta`（`page` 是帖子页的样子：分类加公开或私密）、`Visibility`（公开、私密 · 仅你可见）、`QuoteStrip`（问题里「引用了」那一条）、`AuthorAvatar`（自己的 30px，别人的 26px）、`HashtagText`、`ChannelChips`、`QuoteCard`、`PostHelpful`、`PostSave`（`withLabel` 带文字）、`PostState`、`NoAnswer`、`useCopyPostLink`。别人能不能看到，用 `lib/domain/post.ts` 的 `isShared`，服务端也能用；`PostHelpful` 和 `PostSave` 自己会判断，看不到时不显示。`PostHelpful` 先自己显示新的投票，服务端接受后才调用 `onChange(vote, before)`（`before` 是按下时的投票，一起交给 `acceptVote`）；失败时退回最新的 `post`。按钮发的请求和每种回复的意思在 `requests.ts`；图片在 `post-images.tsx`（`PostImages`、`PostImageThumb`） |
+| 回答 | `answer.tsx`：`AnswerArticle`（名字下面是「主人 · 价格」；`mentioned`、`added` 加「被 @」「新加」标签；`actions` 里没给的操作不显示）、`WaitingAnswer`（正在回答；给了 `text` 就是写到一半的气泡）、`Tag`（小标签，`paid` 是付费回答）、`useReeNote`（「主人 · n credits」）、`answerRee`；`answer-text.tsx`：`AnswerText`（`bare` 不要气泡；给了 `marker` 的摘要不显示 `[1]` 这样的编号）、`AnswerSources`（「[n] 标题」），只要正文和出处时用（例如试问） |
 | AI 通用回答 | `ai-answer.tsx`：`AiRound`（各种状态）、`AiAnswerCard`（按设计稿只有「有帮助」和「复制」）、`AiGuide`（「想要有出处的回答？」：`lead` 放在最前面的选项，`label` 和 `children` 放一组 Ree） |
 | 出处面板 | `source-panel.tsx`：`SourcePanel`。只有能管理这个知识库的人才传 `canOpen` |
 | 短问答卡 | `thread-card.tsx`：`ThreadCard`（设计稿 `.fux`：谁、第几轮和工具一行，问题加粗，下面放提示或回答）、`ThreadReply`（`.fux-a`：回答者加粗，正文在左边竖线后）、`ThreadHeading`（「7 条追问」）。帖子页用它显示别人的追问 |
 | 收藏和分享 | `favorite-button.tsx`：`FavoriteButton`，访客不传 `favorite`，主人自己的 Ree 不放；`share-button.tsx`：`ShareButton`。`state` 必填，用 `share-state.ts` 的 `shareStateOf(ree)` 算；只有列表里全是已公开、已发布的 Ree 时，才可以直接写 `"public"`。`settingsHref` 只传给主人 |
-| 小组件 | `bits.tsx`：`Action`（小的文字操作，`icon` 可以不给）、`ConfirmAction`（原地确认，`icon` 可以不给）、`Pending`（三个点）、`RoleTag`（官方、认证） |
+| 小组件 | `bits.tsx`：`Action`（小的文字操作，`icon` 可以不给）、`ConfirmAction`（原地确认，`icon` 可以不给）。正在保存时传 `disabled`：按了没反应，但焦点还在；还有 `Pending`（三个点）、`RoleTag`（官方、认证） |
 
 ```tsx
 const [source, setSource] = useState<CitationSnapshot | null>(null);
@@ -145,7 +145,7 @@ const [source, setSource] = useState<CitationSnapshot | null>(null);
 <SourcePanel citation={source} ree={{ id, name, avatar, color }} canOpen onClose={() => setSource(null)} />
 
 <div className="rcard-grid">
-  {rees.map((ree) => <ReeCard key={ree.id} ree={ree} returnTo="/saved" favorite now={now} />)}
+  {rees.map((ree) => <ReeCard key={ree.id} ree={ree} state="public" returnTo="/saved" favorite now={now} />)}
 </div>
 <PostCard post={post} signedIn={signedIn} now={now} />
 
@@ -154,7 +154,9 @@ const [source, setSource] = useState<CitationSnapshot | null>(null);
 ```
 
 - `now` 是服务端渲染页面的时间，从服务端组件传下来，不要在客户端组件里用 `Date.now()`，否则两边的文字可能不一样。
-- 回答最多 3 段、没有标题、列表、代码和表格时用气泡，否则用文章排版，由 `lib/domain/answer-blocks.ts` 自动判断。AI 回答和总结也用 `AnswerText`：AI 回答加 `plain` 和 `dashed`，总结用 `marker` 画出 `[A2]`。
+- 回答最多 3 段、没有标题、列表、代码和表格时用气泡，否则用文章排版，由 `lib/domain/answer-blocks.ts` 自动判断。AI 回答和总结也用 `AnswerText`：AI 回答加 `plain` 和 `dashed`；总结用 `marker` 画出 `[A2]`，并且不显示 `[1]` 这样的数字，不用再加 `plain`。
+- 表格最多 20 列；同一条回答里，所有表格加起来最多 1,000 格（表头也算，所有行按最宽的一行补齐，多出来的内容不会丢）。超过时原样显示文字，内容不会少。
+- 这些按钮发出的请求都在 `requests.ts`，不在组件里。新的按钮也这样写，再用 `useOneAtATime` 防止连按。
 - 旧的同类组件（`components/posts/post-card`、`answer-parts` 等）还给没换的页面用，新页面不要引入。
 
 ### Ree 封面

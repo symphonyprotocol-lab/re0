@@ -1,10 +1,11 @@
 'use client';
 
 import { useState, type CSSProperties, type ReactNode } from 'react';
-import type { PostView } from '@/lib/domain/post';
+import { isShared, type PostView } from '@/lib/domain/post';
 import { withoutCitations } from '@/lib/domain/answer-blocks';
 import { Action, actionClass } from '@/components/content/bits';
 import { PostImageThumb } from '@/components/content/post-images';
+import { acceptVote, changeMarks, firstMarks, receiveMarks } from '@/components/content/post-marks';
 import { MineAi, MineExtras, MineMeta, MineMore, MineState } from '@/components/content/post-mine';
 import { ChannelChips, PostHelpful, PostMeta, PostSave, PostState, QuoteCard, useCopyPostLink } from '@/components/content/post-parts';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
@@ -21,16 +22,16 @@ import './post.css';
  * the top answer (else the AI's, else where the post stands). The question,
  * 查看全部 and the follow-ups all open the post.
  *
- * A private post (only ever in its author's own list) shows its rename, and
- * no 有帮助, save or link: nobody else could use them. `footer`: one more
- * row, such as a Ree owner's 置顶 and 隐藏. A card keeps its own votes and
- * saves; to show a changed post, give it a new `key`.
+ * A private post (only ever in its author's own list) shows its rename. One
+ * that others cannot see has no 有帮助, save or link. `footer`: one more
+ * row, such as a Ree owner's 置顶 and 隐藏. It always shows `post` as it is
+ * now, with the reader's own votes and saves since (post-marks.ts).
  *
  * `mine`: on its author's own list (我的帖子, v47 mpCard): the post's marks,
  * where it stands as one line, its topics as labels, and 打开帖子 when no
  * Ree has answered. `'trash'`: it is in the trash, so nothing but opening it.
  */
-export function PostCard({ post: initial, now, signedIn, loginHref, footer, mine = false }: {
+export function PostCard({ post: latest, now, signedIn, loginHref, footer, mine = false }: {
   post: PostView;
   /** When the page was rendered, so the server and the browser say the same "3 小时前". */
   now: number;
@@ -42,11 +43,14 @@ export function PostCard({ post: initial, now, signedIn, loginHref, footer, mine
 }) {
   const { t, locale } = useI18n();
   const c = t.posts.card;
-  const [post, setPost] = useState(initial);
+  /* Everything is as the page has it now, but for the reader's own votes and saves since. */
+  const [kept, setMarks] = useState(() => firstMarks(latest));
+  const marks = receiveMarks(kept, latest);
+  if (marks !== kept) setMarks(marks);
+  const post = { ...latest, ...marks.shown };
   const copyLink = useCopyPostLink(post.id);
   const href = `/p/${post.id}`;
   const isPrivate = post.visibility === 'private';
-  const shown = post.status === 'published' && !post.deleted;
   const top = post.answers[0];
   const ai = post.answerState === 'done' && (post.aiAnswer?.state === 'answered' || post.aiAnswer?.state === 'skipped_balance') ? post.aiAnswer : null;
   const title = (isPrivate && post.title) || post.question;
@@ -81,8 +85,8 @@ export function PostCard({ post: initial, now, signedIn, loginHref, footer, mine
           {post.followupCount > 0 && <span className="pcard-fine">{fill(c.followups, { n: n(post.followupCount) })}</span>}
           {!isPrivate && live && !trash && (
             <div className="pcard-acts">
-              <PostHelpful post={post} signedIn={signedIn} loginHref={loginHref} onChange={(change) => setPost((current) => ({ ...current, ...change }))} />
-              <PostSave post={post} signedIn={signedIn} loginHref={loginHref} onChange={(saved) => setPost((current) => ({ ...current, saved }))} />
+              <PostHelpful key={`vote-${post.id}`} post={post} signedIn={signedIn} loginHref={loginHref} onChange={(vote, before) => setMarks((current) => acceptVote(current, latest.id, before, vote))} />
+              <PostSave key={`save-${post.id}`} post={post} signedIn={signedIn} loginHref={loginHref} onChange={(saved) => setMarks((current) => changeMarks(current, latest.id, { saved }))} />
               <Action icon="link" title={c.share} label={c.share} onClick={() => void copyLink()} />
             </div>
           )}
@@ -100,6 +104,8 @@ export function PostCard({ post: initial, now, signedIn, loginHref, footer, mine
       <ChannelChips channels={post.channels} />
       <PostImageThumb images={post.images} />
       {post.quote && <QuoteCard quote={post.quote} now={now} />}
+      {/* A post that is not published says so first, whatever is under it. */}
+      {post.status !== 'published' && <PostState post={post} />}
       {top ? (
         <div className="pcard-a" style={{ '--c': `var(--color-re-${avatarColor(answerRee(top))})` } as CSSProperties}>
           <ReeMarkAvatar ree={answerRee(top)} size={30} />
@@ -124,7 +130,7 @@ export function PostCard({ post: initial, now, signedIn, loginHref, footer, mine
           </div>
         </div>
       ) : (
-        <PostState post={post} />
+        post.status === 'published' && <PostState post={post} />
       )}
       <div className="pcard-foot">
         {post.answered > 0 ? (
@@ -144,11 +150,12 @@ export function PostCard({ post: initial, now, signedIn, loginHref, footer, mine
             {fill(c.followups, { n: n(post.followupCount) })}
           </Link>
         )}
-        {!isPrivate && (
+        {isShared(post) && (
           <div className="pcard-acts">
-            <PostHelpful post={post} signedIn={signedIn} loginHref={loginHref} onChange={(change) => setPost((current) => ({ ...current, ...change }))} />
-            <PostSave post={post} signedIn={signedIn} loginHref={loginHref} onChange={(saved) => setPost((current) => ({ ...current, saved }))} />
-            {shown && <Action icon="share" title={c.share} label={c.share} onClick={() => void copyLink()} />}
+            {/* Another post has buttons of its own: the last one's request does not hold them. */}
+            <PostHelpful key={`vote-${post.id}`} post={post} signedIn={signedIn} loginHref={loginHref} onChange={(vote, before) => setMarks((current) => acceptVote(current, latest.id, before, vote))} />
+            <PostSave key={`save-${post.id}`} post={post} signedIn={signedIn} loginHref={loginHref} onChange={(saved) => setMarks((current) => changeMarks(current, latest.id, { saved }))} />
+            <Action icon="share" title={c.share} label={c.share} onClick={() => void copyLink()} />
           </div>
         )}
       </div>

@@ -106,7 +106,7 @@ function ExplorePostCard({ post: initial, now, signedIn }: { post: PostView; now
             </Link>
           )}
           <div className="pcard-acts">
-            <PostHelpful post={post} signedIn={signedIn} onChange={(change) => setPost((current) => ({ ...current, ...change }))} />
+            <PostHelpful post={post} signedIn={signedIn} onChange={(vote) => setPost((current) => ({ ...current, ...vote }))} />
             <PostSave post={post} signedIn={signedIn} onChange={(saved) => setPost((current) => ({ ...current, saved }))} />
             {shown && <Action icon="share" title={c.share} label={c.share} onClick={() => void copyLink()} />}
           </div>

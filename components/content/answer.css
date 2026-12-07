@@ -44,7 +44,8 @@ a.ans-name:hover { color: var(--color-re-coral-600); }
 .ans-table { overflow-x: auto; }
 .ans-table table { border-collapse: collapse; font-size: 14px; line-height: 1.6; }
 .ans-table :is(th, td) { min-width: 90px; padding: 6px 12px; border: 1px solid var(--color-re-line); text-align: left; vertical-align: top; }
-.ans-table th { background: var(--color-re-bg); font-weight: 800; }
+.ans-table thead :is(th, td) { background: var(--color-re-bg); }
+.ans-table th { font-weight: 800; }
 .ans-failed { color: var(--color-re-err-text); font-size: 13px; font-weight: 700; }
 
 .ans-cite {

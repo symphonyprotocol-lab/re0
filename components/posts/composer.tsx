@@ -114,7 +114,7 @@ export function PublicPostForm({ mention: initialMention = null, quote = null, a
           question: view.question,
           author: view.author,
           createdAt: view.createdAt,
-          answer: shown ? { id: shown.id, reeName: shown.reeName, reeSlug: shown.reeSlug, reeAvatar: shown.reeAvatar, reeColor: shown.reeColor, text: shown.text.replace(/ ?\[\d{1,2}\]/g, '').slice(0, 160) } : null,
+          answer: shown ? { id: shown.id, reeId: shown.reeId, reeName: shown.reeName, reeSlug: shown.reeSlug, reeAvatar: shown.reeAvatar, reeColor: shown.reeColor, text: shown.text.replace(/ ?\[\d{1,2}\]/g, '').slice(0, 160) } : null,
         });
         if (shown) setMention({ id: shown.reeId, name: shown.reeName });
       })

@@ -328,7 +328,7 @@ export type PostQuote =
       question: string;
       author: PostAuthor;
       createdAt: string;
-      answer: { id: string; reeName: string; reeSlug: string; reeAvatar: string | null; reeColor: string; text: string } | null;
+      answer: { id: string; reeId: string; reeName: string; reeSlug: string; reeAvatar: string | null; reeColor: string; text: string } | null;
     };
 
 /** How much of a quoted post or answer a card shows. */
@@ -401,6 +401,11 @@ export interface PostView {
   /** The author's AI answer to the first round when no Ree answered it: only ever for the author (the post page and their own cards); null for anyone else. */
   aiAnswer: AiAnswerView | null;
   deleted: boolean;
+}
+
+/** Others can see it. Only then is there anything for 有帮助, 收藏 and the link to do. */
+export function isShared(post: Pick<PostView, 'visibility' | 'status' | 'deleted'>): boolean {
+  return post.visibility === 'public' && post.status === 'published' && !post.deleted;
 }
 
 export interface PostPage {
