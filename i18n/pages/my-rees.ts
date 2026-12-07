@@ -18,7 +18,7 @@ export const zh = {
   searchLabel: '搜索名称、简介或标签',
   card: {
     empty: '还没有知识',
-    ready: '{n} 个来源全部就绪',
+    ready: { one: '{n} 个来源全部就绪', other: '{n} 个来源全部就绪' },
     partial: '{ready} / {total} 就绪，其余已暂停',
     processing: '{ready} / {total} 就绪 · {n} 个处理中',
     failed: '{ready} / {total} 就绪 · {n} 个失败',
@@ -139,7 +139,7 @@ export const en: Shape<typeof zh> = {
   searchLabel: 'Search names, intros or tags',
   card: {
     empty: 'No knowledge yet',
-    ready: 'All {n} sources ready',
+    ready: { one: '{n} source, ready', other: 'All {n} sources ready' },
     partial: '{ready} / {total} ready; the rest are paused',
     processing: '{ready} / {total} ready · {n} processing',
     failed: '{ready} / {total} ready · {n} failed',

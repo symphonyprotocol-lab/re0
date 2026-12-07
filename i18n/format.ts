@@ -5,6 +5,17 @@ export function fill(template: string, values: Record<string, string | number>):
   );
 }
 
+/** A count's words: `one` for exactly 1, `other` otherwise. Chinese gives the same text for both. */
+export interface PluralForms {
+  one: string;
+  other: string;
+}
+
+/** The template for `count` («1 page», «18 pages»); fill it as usual. */
+export function plural(count: number, forms: PluralForms): string {
+  return count === 1 ? forms.one : forms.other;
+}
+
 export function formatNumber(value: number, locale: 'zh' | 'en'): string {
   return new Intl.NumberFormat(locale === 'zh' ? 'zh-CN' : 'en-US').format(value);
 }

@@ -11,7 +11,7 @@ import { ReeTile, TileNote } from '@/components/ui/kit/discover';
 import { Menu } from '@/components/ui/kit/menu';
 import { Button, buttonClass, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber } from '@/i18n/format';
+import { fill, formatNumber, plural } from '@/i18n/format';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import { reeReadiness, reeState } from '@/lib/domain/my-rees';
 import type { ReeFigures } from '@/lib/services/my-rees';
@@ -45,7 +45,7 @@ function OwnerStatusLine({ ree, figures }: { ree: ReeListItem; figures: ReeFigur
   }
   const readiness = reeReadiness({ sources: ree.sources, ready: ree.readySources, processing: figures.processing, failed: figures.failed });
   const waiting = readiness === 'failed' ? figures.failed : readiness === 'processing' ? figures.processing : ree.sources;
-  const text = fill(c[readiness], { ready: n(ree.readySources), total: n(ree.sources), n: n(waiting) });
+  const text = fill(readiness === 'ready' ? plural(waiting, c.ready) : c[readiness], { ready: n(ree.readySources), total: n(ree.sources), n: n(waiting) });
   const href = `/rees/${ree.id}/knowledge${readiness === 'failed' ? '?status=failed' : readiness === 'processing' ? '?status=processing' : ''}`;
   const label = `${fill(t.rees.rowLabels.knowledge, { name: ree.name })}: ${text}`;
   if (readiness === 'failed') {
