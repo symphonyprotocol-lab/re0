@@ -318,7 +318,7 @@ describeWithDb('private posts (私密提问)', () => {
     expect(await posts.getPost((refused as { id: string }).id)).toBeNull();
   });
 
-  it('takes 没帮助 from its author, which takes back 有帮助', async () => {
+  it('takes 没帮助 from its author, which takes back 有帮助, and on a public post from any reader', async () => {
     const one = await makeRee();
     const author = await user('pp-author6', 1_000);
     const id = await ask(author, [one.reeId]);
@@ -331,11 +331,18 @@ describeWithDb('private posts (私密提问)', () => {
     expect((await posts.getPost(id, author))!.answers[0]).toMatchObject({ unhelpful: 0, unvoted: false });
     expect(await privatePosts.setAnswerUnhelpful(author, given!.id, false)).toEqual({ unhelpful: 0, unvoted: false, helpful: 1, voted: true });
 
-    /* A public post's answer takes no 没帮助. */
+    /* A public post's answer takes 没帮助 from anyone who may mark it 有帮助 (mock-up v47 #qa-follow, #qa-mine); the count stays the private author's. */
     const posted = await posts.publishPost(author, { question: `Public one ${uniqueWord('ask')}`, lang: 'en' });
     await posts.processPost((posted as { id: string }).id, { judge: async () => ({ publish: true }), match: async () => ({ answerers: [{ reeId: one.reeId, similarity: 0.9, mentioned: false }], candidates: 1, skipped: 0, vector: null }), answerOne: answerAll });
     const [publicAnswer] = await answerRows((posted as { id: string }).id);
-    expect(await privatePosts.setAnswerUnhelpful(author, publicAnswer!.id, true)).toBeNull();
+    const reader = await user('pp-reader6', 0);
+    await posts.setAnswerHelpful(reader, publicAnswer!.id, true);
+    expect(await privatePosts.setAnswerUnhelpful(reader, publicAnswer!.id, true)).toEqual({ unhelpful: 0, unvoted: true, helpful: 0, voted: false });
+    expect((await posts.getPost((posted as { id: string }).id, reader))!.answers[0]).toMatchObject({ unhelpful: 0, unvoted: true, voted: false });
+    expect((await posts.getPost((posted as { id: string }).id, author))!.answers[0]).toMatchObject({ unhelpful: 0, unvoted: false });
+    expect(await privatePosts.setAnswerUnhelpful(author, publicAnswer!.id, true)).toMatchObject({ unvoted: true });
+    /* Not on another's private post. */
+    expect(await privatePosts.setAnswerUnhelpful(reader, given!.id, true)).toBeNull();
   });
 
   it('is asked through the route: 201, then answered after the response; 409 with the prices', async () => {

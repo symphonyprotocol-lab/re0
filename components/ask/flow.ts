@@ -1,7 +1,7 @@
 import type { Messages } from '@/i18n';
 import type { Locale } from '@/i18n/locale';
 import { explorePath } from '@/lib/domain/explore';
-import { POST_QUESTION_MAX, type PostQuote, type PostView, type PrivateReeOption } from '@/lib/domain/post';
+import { POST_QUESTION_MAX, quotedAnswerIn, type PostQuote, type PostView, type PrivateReeOption } from '@/lib/domain/post';
 import type { AskDraft, AskOwner } from '@/components/ask/drafts';
 import { askRefusalText, composeHref, privatePostBody, publicPostBody, withPrices, type AskRefusal, type AskVisibility, type Mention } from '@/components/ask/rules';
 
@@ -135,7 +135,7 @@ export type QuoteState = { state: 'loading' } | { state: 'gone' } | { state: 'fa
 export function quoteFrom(status: number | null, view: PostView | null, answerId: string | null): QuoteState {
   if (status === 404) return { state: 'gone' };
   if (status !== 200 || !view) return { state: 'failed' };
-  const answer = answerId ? view.answers.find((entry) => entry.id === answerId && entry.state === 'answered') : null;
+  const answer = answerId ? quotedAnswerIn(view, answerId) : null;
   if (view.visibility !== 'public' || view.status !== 'published' || view.deleted || (answerId && !answer)) return { state: 'gone' };
   return {
     state: 'shown',

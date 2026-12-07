@@ -301,7 +301,7 @@ export async function publishPost(userId: string, input: PostInput, now = new Da
 
 /* ------------------------------------------------------------------ quotes */
 
-/** A post (and answer) that may be quoted now: visible, published, the answer shown. */
+/** A post (and answer, of any round) that may be quoted now: visible, published, the answer shown, its follow-up too. */
 async function quotable(postId: string, answerId: string | null): Promise<{ kind: 'post' | 'answer'; postId: string; answerId: string | null; reeId: string | null } | null> {
   if (!isUuid(postId) || (answerId !== null && !isUuid(answerId))) return null;
   const [target] = await db().select({ id: post.id }).from(post).where(and(eq(post.id, postId), visiblePost())).limit(1);
@@ -311,7 +311,7 @@ async function quotable(postId: string, answerId: string | null): Promise<{ kind
     .select({ id: answer.id, reeId: answer.reeId })
     .from(answer)
     .innerJoin(ree, eq(ree.id, answer.reeId))
-    .where(and(eq(answer.id, answerId), eq(answer.postId, postId), firstRound(), shownAnswer()))
+    .where(and(eq(answer.id, answerId), eq(answer.postId, postId), shownAnswer(), shownFollowupOf()))
     .limit(1);
   return quoted ? { kind: 'answer', postId, answerId, reeId: quoted.reeId } : null;
 }
@@ -324,12 +324,14 @@ async function quoteContext(row: { quotePostId: string | null; quoteAnswerId: st
   const question = [quoted.question, quoted.detail].filter(Boolean).join('\n');
   if (!row.quoteAnswerId) return { question, answer: null };
   const [quotedAnswer] = await db()
-    .select({ text: answer.text })
+    .select({ text: answer.text, followup: followup.question })
     .from(answer)
     .innerJoin(ree, eq(ree.id, answer.reeId))
-    .where(and(eq(answer.id, row.quoteAnswerId), shownAnswer()))
+    .leftJoin(followup, eq(followup.id, answer.followupId))
+    .where(and(eq(answer.id, row.quoteAnswerId), shownAnswer(), shownFollowupOf()))
     .limit(1);
-  return { question, answer: quotedAnswer?.text ?? null };
+  /* A follow-up's answer answers the follow-up, asked under the post. */
+  return { question: quotedAnswer?.followup ? `${question}\n${quotedAnswer.followup}` : question, answer: quotedAnswer?.text ?? null };
 }
 
 /** Once a quoting post is public, the quoted post's author hears about it -- not when they quote themselves, and only for real posts. */
@@ -917,9 +919,10 @@ async function savedBy(viewerId: string | undefined, ids: string[]): Promise<Set
 
 /**
  * `own`: the viewer is the author of a private post, who alone sees what each
- * answer cost them and their "没帮助" marks (`unvoted`).
+ * answer cost them and how many "没帮助" marks it has. `unvoted`: the
+ * answers the viewer marked "没帮助" (on any post they may mark).
  */
-export function answerView(row: AnswerRow, voted: Set<string>, whole: boolean, own: { unvoted: Set<string> } | null = null, viewerId?: string): PostAnswerView {
+export function answerView(row: AnswerRow, voted: Set<string>, whole: boolean, own: { unvoted: Set<string> } | null = null, viewerId?: string, unvoted: Set<string> = own?.unvoted ?? new Set()): PostAnswerView {
   /* A feed shows a plain-text excerpt (no Markdown marks); the post page renders the whole Markdown. */
   const cut = whole || row.state !== 'answered' ? { answer: row.text, truncated: false } : previewOf(plainOf(row.text), POST_PREVIEW_CHARS);
   return {
@@ -943,7 +946,7 @@ export function answerView(row: AnswerRow, voted: Set<string>, whole: boolean, o
     pinned: row.pinnedAt !== null,
     paid: row.feeHoldId !== null,
     unhelpful: own ? row.unhelpful : 0,
-    unvoted: own ? own.unvoted.has(row.id) : false,
+    unvoted: unvoted.has(row.id),
     /* Charged only once answered: a hold given back cost nothing. */
     cost: own ? (row.state === 'answered' && row.baseHoldId ? (row.price ?? 0) : 0) : null,
   };
@@ -959,7 +962,7 @@ async function viewsOf(rows: PostRow[], viewerId: string | undefined, options: {
   const voted = await votedBy(viewerId, answers.map((row) => row.id));
   /* A private post is only ever read by its author (the queries above made sure). */
   const ownPrivate = new Set(rows.filter((row) => row.visibility === 'private' && viewerId && row.userId === viewerId).map((row) => row.id));
-  const unvoted = ownPrivate.size ? await unvotedBy(viewerId, answers.filter((row) => ownPrivate.has(row.postId)).map((row) => row.id)) : new Set<string>();
+  const unvoted = await unvotedBy(viewerId, answers.map((row) => row.id));
   const [quotes, quoteCounts, images, channels] = await Promise.all([quotesFor(rows, viewerId), quoteCountsFor(ids), imagesFor(ids), channelsFor(rows.filter((row) => row.visibility === 'public').map((row) => row.id))]);
   const authorView = options.whole && viewerId && rows.length === 1 && rows[0]!.userId === viewerId && (AUTHORED_SOURCES as readonly string[]).includes(rows[0]!.source);
   /* A private post has no requests: its author chose and paid for every Ree when asking. */
@@ -1008,7 +1011,7 @@ async function viewsOf(rows: PostRow[], viewerId: string | undefined, options: {
       voted: postVoted.has(row.id),
       saved: saved.has(row.id),
       createdAt: (row.publishedAt ?? row.createdAt).toISOString(),
-      answers: listed.map((entry) => answerView(entry, voted, options.whole, ownPrivate.has(row.id) ? { unvoted } : null, viewerId)),
+      answers: listed.map((entry) => answerView(entry, voted, options.whole, ownPrivate.has(row.id) ? { unvoted } : null, viewerId, unvoted)),
       quote: row.quoteKind ? (quotes.get(row.id) ?? { kind: row.quoteKind, available: false }) : null,
       quotes: quoteCounts.get(row.id) ?? 0,
       images: images.get(row.id) ?? [],
@@ -1042,7 +1045,12 @@ async function quotesFor(rows: PostRow[], viewerId: string | undefined): Promise
   if (quoting.length === 0) return new Map();
   const quoted = await selectPosts(and(inArray(post.id, [...new Set(quoting.map((row) => row.quotePostId!))]), visiblePost()), [desc(post.createdAt)], quoting.length);
   const answerIds = quoting.map((row) => row.quoteAnswerId).filter((id): id is string => Boolean(id));
-  const quotedAnswers = answerIds.length ? (await answersFor(quoted.map((row) => row.id))).filter((entry) => entry.shown && answerIds.includes(entry.id)) : [];
+  /* Of any round. The card stays the post's (its question, its author): a follow-up may be someone else's. */
+  const rounds = answerIds.length ? await db().select({ followupId: answer.followupId }).from(answer).where(and(inArray(answer.id, answerIds), shownFollowupOf())) : [];
+  const followupIds = rounds.flatMap((round) => (round.followupId ? [round.followupId] : []));
+  const quotedAnswers = answerIds.length
+    ? [...(await answersFor(quoted.map((row) => row.id))), ...(followupIds.length ? await answersFor(quoted.map((row) => row.id), followupIds) : [])].filter((entry) => entry.shown && answerIds.includes(entry.id))
+    : [];
   const out = new Map<string, PostQuote>();
   for (const row of quoting) {
     const target = quoted.find((entry) => entry.id === row.quotePostId);

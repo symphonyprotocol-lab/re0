@@ -34,9 +34,9 @@ export const zh = {
     preparing: '知识还在准备中，就绪后就能提问。',
     facts: {
       label: '{name} 的数据',
-      answers: '次成功回答',
+      answers: { one: '次成功回答', other: '次成功回答' },
       helpful: '好评率',
-      sources: '个知识来源',
+      sources: { one: '个知识来源', other: '个知识来源' },
       price: 'credits / 每次回答',
     },
     proof: {
@@ -133,9 +133,9 @@ export const en: Shape<typeof zh> = {
     preparing: 'Its knowledge is still being prepared. You can ask once it is ready.',
     facts: {
       label: 'About {name} in numbers',
-      answers: 'successful answers',
+      answers: { one: 'successful answer', other: 'successful answers' },
       helpful: 'positive ratings',
-      sources: 'knowledge sources',
+      sources: { one: 'knowledge source', other: 'knowledge sources' },
       price: 'credits per answer',
     },
     proof: {
