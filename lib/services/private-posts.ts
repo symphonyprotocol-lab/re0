@@ -665,6 +665,7 @@ export async function setAnswerUnhelpful(userId: string, answerId: string, on: b
     const [target] = await tx
       .select({ id: answer.id, visibility: post.visibility })
       .from(answer)
+      .innerJoin(ree, eq(ree.id, answer.reeId))
       .innerJoin(post, eq(post.id, answer.postId))
       .where(and(eq(answer.id, answerId), or(and(shownAnswer(), visiblePost()), and(privateAnswerShown(), ownPrivatePost(userId))), shownFollowupOf()))
       .for('update', { of: answer });
