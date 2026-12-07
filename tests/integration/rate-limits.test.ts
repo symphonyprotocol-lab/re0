@@ -17,6 +17,7 @@ import { POST as uploadToken } from '@/app/api/upload-token/route';
 import { POST as verifyDomain } from '@/app/api/domains/[id]/verify/route';
 import { GET as browse } from '@/app/api/explore/route';
 import { POST as startSelfTest } from '@/app/api/rees/[id]/self-tests/route';
+import { POST as publishRee } from '@/app/api/rees/[id]/publication/route';
 import type { RateLimitName } from '@/lib/http/rate-limit';
 
 let token: string | undefined;
@@ -57,6 +58,7 @@ const routes: [RateLimitName, () => Promise<Response>][] = [
   ['domainVerify', () => verifyDomain(post(`/api/domains/${domainId}/verify`, {}), { params: Promise.resolve({ id: domainId }) })],
   ['browse', () => browse(new NextRequest(`${base}/api/explore?sort=answers`))],
   ['selfTest', () => startSelfTest(post(`/api/rees/${domainId}/self-tests`, { maxCost: 0 }), { params: Promise.resolve({ id: domainId }) })],
+  ['publish', () => publishRee(post(`/api/rees/${domainId}/publication`, { isPublished: true }), { params: Promise.resolve({ id: domainId }) })],
 ];
 
 suite('user route rate limits', () => {

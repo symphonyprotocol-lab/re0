@@ -177,7 +177,7 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
 .ui-select > svg { position: absolute; right: 12px; width: 14px; height: 14px; pointer-events: none; }
 
 .ui-check { display: inline-flex; align-items: flex-start; gap: 10px; min-height: 24px; font-size: 13.5px; font-weight: 800; cursor: pointer; }
-.ui-check input { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--color-re-coral-600); }
+.ui-check input { flex: none; width: 16px; height: 16px; margin: 3px 3px 3px 4px; accent-color: var(--color-re-coral-600); }
 .ui-check small { display: block; font-size: 12px; font-weight: 600; color: var(--color-re-muted); }
 
 .ui-switch { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 24px; font-size: 13px; font-weight: 800; cursor: pointer; }
@@ -501,6 +501,9 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
   .ui-input, .ui-select select { font-size: 16px; }
   .ui-check, .ui-switch { align-items: center; }
   .ui-check input { margin-top: 0; }
+  /* A label with a second line keeps the box on its first line, as on a desktop. */
+  .ui-check:has(small) { align-items: flex-start; }
+  .ui-check:has(small) input { margin-top: 3px; }
   /* It looks the same, and presses as a 44px square, past its round corners too. Two side by side need a gap of 6px, flat ones 10px. */
   .ui-icon-btn::before { content: ''; position: absolute; inset: -3px; }
   .ui-icon-btn.is-flat::before { inset: -5px; }

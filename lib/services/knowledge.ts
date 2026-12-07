@@ -471,6 +471,8 @@ export async function reprocessInTx(tx: Tx, ownerId: string, reeId: string, ids:
     .select()
     .from(schema.knowledge)
     .where(and(inArray(schema.knowledge.id, [...ids]), eq(schema.knowledge.reeId, reeId), isNull(schema.knowledge.deletedAt)))
+    /* In id order, as a publish locks a Ree's knowledge (no deadlock between the two). */
+    .orderBy(schema.knowledge.id)
     .for('update');
   if (rows.length !== new Set(ids).size) throw new KnowledgeInputError('not_found');
   if (rows.some((row) => row.status === 'pending' || row.status === 'processing')) throw new KnowledgeInputError('busy');

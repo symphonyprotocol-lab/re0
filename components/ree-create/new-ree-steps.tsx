@@ -3,9 +3,8 @@
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { CreateFrame, StepCard, StepFoot, type Step } from '@/components/ree-create/frame';
-import { outcomeOf } from '@/components/ree-create/create';
 import { KnowledgeStep, useKnowledge } from '@/components/ree-create/knowledge-step';
-import { PublishCheck } from '@/components/ree-create/publish-check';
+import { PublishDialog } from '@/components/ree-create/publish-dialog';
 import { changedFields, mainFormOf, saveRee, stepIn, type MainForm, type SaveAnswer } from '@/components/ree-create/save';
 import { AvatarField } from '@/components/ree-form/avatar-field';
 import { CoverField } from '@/components/ree-form/cover-field';
@@ -21,7 +20,8 @@ import { fill, formatNumber } from '@/i18n/format';
 import { oneAtATime } from '@/components/content/one-at-a-time';
 import { useUnsavedChanges } from '@/lib/client/unsaved';
 import { api, uploadToBlob } from '@/lib/client/upload';
-import { REE_LIMITS } from '@/lib/constants';
+import { QUERY_BASE_FEE, REE_LIMITS } from '@/lib/constants';
+import { SELF_TEST_FEE, SELF_TEST_GRADING_FEE, SELF_TEST_QUESTIONS } from '@/lib/domain/self-test';
 import type { Ree } from '@/lib/services/rees';
 
 /** Undefined: as saved. Null: removed. Otherwise a new file, with its pathname once it has been uploaded. */
@@ -49,7 +49,6 @@ export function NewReeSteps({ ree }: { ree: Ree }) {
   const [coverEdit, setCoverEdit] = useState<CoverEdit>();
   const [cropping, setCropping] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [publishing, setPublishing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [leaving, setLeaving] = useState(false);
   /* Saving turns the button off, which takes the focus from it before the window opens: it goes back here when that closes. */
@@ -178,29 +177,14 @@ export function NewReeSteps({ ree }: { ree: Ree }) {
     leave(settings);
   }
 
-  async function publish() {
-    let answer: Awaited<ReturnType<typeof api<{ error?: string; ree?: { id?: string; isPublished?: boolean } }>>> | undefined;
-    await run(async () => {
-      setPublishing(true);
-      try {
-        answer = await api<{ error?: string; ree?: { id?: string; isPublished?: boolean } }>(`/api/rees/${ree.id}/publication`, { method: 'POST', json: { isPublished: true } });
-      } finally {
-        setPublishing(false);
-      }
-    });
-    if (!answer) return;
+  /* The dialog published it (it checks, runs the self-test and publishes): on to its settings. */
+  function published() {
     setConfirming(false);
-    if (answer.ok && answer.data.ree?.isPublished) {
-      toast(t.rees.publication.publishedDone);
-      return leave(settings);
-    }
-    const outcome = outcomeOf({ ok: answer.ok, status: answer.status, data: { error: answer.data.error } });
-    if (outcome.kind !== 'refused') return setError({ text: a.publishUnknown, settings: true });
-    const p = t.rees.publication;
-    setError({ text: outcome.code === 'not_public' ? p.notPublic : outcome.code === 'moderated' ? p.moderated : outcome.code === 'not_found' ? a.gone : t.common.errors.generic, settings: outcome.code === 'moderated' });
+    toast(t.rees.publication.publishedDone);
+    leave(settings);
   }
 
-  const locked = saving || publishing || leaving;
+  const locked = saving || leaving;
   const errorNote = error && (
     <Note tone="err" role="alert">
       {error.text}{' '}
@@ -292,6 +276,7 @@ export function NewReeSteps({ ree }: { ree: Ree }) {
               <div className="ui-field">
                 <span className="ui-field-label">{w.readyLabel}</span>
                 {ready}
+                <p className="ui-field-hint">{fill(w.qaNote, { questions: n(SELF_TEST_QUESTIONS), fee: n(SELF_TEST_FEE), asks: n(SELF_TEST_QUESTIONS * QUERY_BASE_FEE), grading: n(SELF_TEST_GRADING_FEE) })}</p>
                 {!form.isPublic && <p className="ui-field-hint" role="status">{a.publicOnly}</p>}
               </div>
               {errorNote}
@@ -352,16 +337,7 @@ export function NewReeSteps({ ree }: { ree: Ree }) {
         onClose={() => restarting !== 'busy' && setRestarting(null)}
         onConfirm={() => void restart()}
       />
-      <PublishCheck
-        open={confirming}
-        name={base.name}
-        fee={base.queryFee}
-        knowledge={knowledge.data}
-        ready={ready}
-        busy={publishing}
-        onClose={() => setConfirming(false)}
-        onConfirm={() => void publish()}
-      />
+      <PublishDialog open={confirming} reeId={ree.id} name={base.name} onClose={() => setConfirming(false)} onPublished={published} />
     </CreateFrame>
   );
 }

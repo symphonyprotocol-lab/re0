@@ -14,6 +14,7 @@ import { parseAdminReason } from '@/lib/domain/adjustments';
 import { parsePinOrder } from '@/lib/domain/admin-lists';
 import type { ReesView, ReeVisibility } from '@/lib/domain/admin-lists';
 import { clampPage, likePattern, param, type ListResult } from '@/lib/domain/list';
+import { qaNumber } from '@/lib/domain/self-test';
 import { db, schema } from '@/lib/infra/db';
 import { AdminInputError, audit, assertConsole, type Administrator } from '@/lib/services/admin';
 import { notify } from '@/lib/services/notices';
@@ -132,7 +133,25 @@ export async function adminRee(administrator: Administrator, id: string) {
     .where(eq(schema.ree.id, id))
     .limit(1);
   if (!row) return null;
-  return { ...row, sources: await sourceSummary([id]) };
+  const [sources, publishes] = await Promise.all([sourceSummary([id]), publishRecords(id)]);
+  return { ...row, sources, publishes };
+}
+
+/**
+ * Its publishes through the publish check (docs/design/self-test.md D11):
+ * how many went out although the self-test failed, and the latest one.
+ */
+async function publishRecords(reeId: string) {
+  const record = schema.reePublishCheck;
+  const [counted] = await db().select({ forced: sql<number>`count(*) filter (where ${record.forced})::int` }).from(record).where(eq(record.reeId, reeId));
+  const [latest] = await db()
+    .select({ createdAt: record.createdAt, via: record.via, forced: record.forced, passed: record.selfTestPassed, number: schema.reeSelfTest.number })
+    .from(record)
+    .innerJoin(schema.reeSelfTest, eq(schema.reeSelfTest.id, record.selfTestId))
+    .where(eq(record.reeId, reeId))
+    .orderBy(desc(record.createdAt))
+    .limit(1);
+  return { forced: counted?.forced ?? 0, latest: latest ? { createdAt: latest.createdAt, via: latest.via, forced: latest.forced, passed: latest.passed, label: qaNumber(latest.number) } : null };
 }
 export type AdminReeDetail = NonNullable<Awaited<ReturnType<typeof adminRee>>>;
 

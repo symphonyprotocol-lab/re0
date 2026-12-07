@@ -15,6 +15,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
+import { publishForTest } from '../fixtures/publish';
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
 
@@ -61,7 +62,7 @@ async function reeOf(ownerId: string, options: { content?: string | null; isPubl
     reached: 4,
   });
   const { ree } = await rees.createReeFromDraft(ownerId);
-  if (ree.isPublic) await rees.setReePublished(ownerId, ree.id, true);
+  if (ree.isPublic) await publishForTest(ownerId, ree.id);
   const content = options.content === undefined ? passage(`w${Date.now().toString(36)}`) : options.content;
   if (content) {
     const id = await knowledge.addKnowledge(ownerId, ree, { kind: 'text', title: `${ree.name} notes`, content });

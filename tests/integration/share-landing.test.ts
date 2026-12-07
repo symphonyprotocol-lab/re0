@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
 import { eq } from 'drizzle-orm';
+import { publishForTest } from '../fixtures/publish';
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
 
@@ -32,7 +33,7 @@ async function person() {
 async function publicRee(ownerId: string) {
   await rees.saveDraft(ownerId, { ...newReeDraft(), name: uniqueName('Landing').slice(0, 40), description: 'A Ree with a landing page.', category: 'business', isPublic: true, step: 4, reached: 4 });
   const { ree } = await rees.createReeFromDraft(ownerId);
-  await rees.setReePublished(ownerId, ree.id, true);
+  await publishForTest(ownerId, ree.id);
   return ree.id;
 }
 

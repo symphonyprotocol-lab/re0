@@ -5,12 +5,13 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
+import { publishForTest } from '../fixtures/publish';
 
 const suite = TEST_DATABASE_URL ? describe : describe.skip;
 
 const { createSession } = await import('@/lib/services/auth');
 const { newReeDraft } = await import('@/lib/domain/ree');
-const { createReeFromDraft, saveDraft, setReePublished } = await import('@/lib/services/rees');
+const { createReeFromDraft, saveDraft } = await import('@/lib/services/rees');
 const { explore } = await import('@/lib/services/explore');
 const models = await import('@/lib/infra/ai/models');
 
@@ -19,7 +20,7 @@ async function publicRee(name: string) {
   const owner = (await createSession({ provider: 'github', subject: handle, handle, email: `${handle}@example.test`, displayName: handle, avatarUrl: null }, 'en', '/')).userId;
   await saveDraft(owner, { ...newReeDraft(), name, category: 'technology', isPublic: true, isPublished: true, step: 3, reached: 3 });
   const created = (await createReeFromDraft(owner)).ree;
-  await setReePublished(owner, created.id, true);
+  await publishForTest(owner, created.id);
   return created;
 }
 
