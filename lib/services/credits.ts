@@ -337,7 +337,9 @@ export async function grantsOf(executor: Executor, userId: string, lock: boolean
       withdrawableAt: schema.creditGrant.withdrawableAt,
     })
     .from(schema.creditGrant)
-    .where(and(eq(schema.creditGrant.userId, userId), sql`${schema.creditGrant.remaining} > 0`));
+    .where(and(eq(schema.creditGrant.userId, userId), sql`${schema.creditGrant.remaining} > 0`))
+    /* A stable order: spendOrder settles ties by id, and callers that walk the rows see the same sequence every time. */
+    .orderBy(asc(schema.creditGrant.createdAt), asc(schema.creditGrant.id));
   return lock ? query.for('update') : query;
 }
 
