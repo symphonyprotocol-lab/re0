@@ -44,18 +44,17 @@ function statusOf(key: ApiKeyView, now: number): 'active' | 'expired' | 'revoked
   return 'active';
 }
 
-type Client = 'claude' | 'codex' | 'json';
+type Client = 'claude' | 'codex';
 
 /** Codex's entry in `~/.codex/config.toml`. It reads the key from the environment, so no key is ever in it. */
 export function codexConfig(url: string) {
   return `[mcp_servers.re0]\nurl = ${JSON.stringify(url)}\nbearer_token_env_var = "RE0_API_KEY"`;
 }
 
-/** The `claude mcp add` line and a JSON config for other clients, with the key or a placeholder. */
+/** The `claude mcp add` line, with the key or a placeholder. */
 export function connectSnippets(url: string, secret: string) {
   return {
     claude: `claude mcp add --transport http re0 ${url} --header "Authorization: Bearer ${secret}"`,
-    json: JSON.stringify({ mcpServers: { re0: { type: 'http', url, headers: { Authorization: `Bearer ${secret}` } } } }, null, 2),
   };
 }
 
@@ -129,16 +128,13 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
           items={[
             { key: 'claude', label: a.connect.claude, icon: 'term' },
             { key: 'codex', label: t.account.api.codex, icon: 'term' },
-            { key: 'json', label: t.account.api.other, icon: 'code' },
           ]}
           value={client}
           onChange={setClient}
         />
-        {client !== 'claude' && <p className="acct-fine">{client === 'codex' ? t.account.api.codexNote : a.connect.json}</p>}
+        {client === 'codex' && <p className="acct-fine">{t.account.api.codexNote}</p>}
         {code(snippets[client])}
-        <p className="acct-fine acct-break">
-          {a.connect.body} {a.connect.tools}
-        </p>
+        <p className="acct-fine">{[a.connect.body, a.connect.tools].join(locale === 'en' ? ' ' : '')}</p>
       </Section>
 
       <Section title={a.title}>

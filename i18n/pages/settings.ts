@@ -49,7 +49,7 @@ export const zh = {
     email: '邮箱',
     lastLogin: '最近登录',
     signIn: '{provider} 登录',
-    note: '邮箱与平台账号由登录提供方管理；可在此编辑个人资料。',
+    note: '邮箱和平台账号由登录提供方管理。只支持 Google 和 GitHub，不能再绑第二种。',
   },
   language: '语言',
   languageTitle: '界面语言',
@@ -110,7 +110,7 @@ export const zh = {
 
 export const en: Shape<typeof zh> = {
   title: 'Settings',
-  tabs: { account: 'Profile', connections: 'Connections & domains', balance: 'Balance', billing: 'Billing', label: 'Settings sections' },
+  tabs: { account: 'Profile', connections: 'Connections', balance: 'Balance', billing: 'Billing', label: 'Settings sections' },
   profile: 'Profile',
   avatar: 'Photo',
   avatarUpload: 'Upload photo',
@@ -156,7 +156,7 @@ export const en: Shape<typeof zh> = {
     email: 'Email',
     lastLogin: 'Last signed in',
     signIn: '{provider} sign-in',
-    note: 'Your provider manages email and account details. Edit your profile in this form.',
+    note: 'Email and account are managed by the sign-in provider. Google and GitHub only; a second method can’t be linked.',
   },
   language: 'Language',
   languageTitle: 'Interface language',

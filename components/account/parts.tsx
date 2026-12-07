@@ -56,11 +56,11 @@ export function Section({ id, headingId, title, aside, className = '', children 
 }
 
 /** A line of a list: what it is on the left, its state and its buttons on the right. `item`: it is one of a `Rows`. */
-export function Row({ icon, title, note, done = false, item = false, children }: { icon?: ReactNode; title: ReactNode; note?: ReactNode; done?: boolean; item?: boolean; children?: ReactNode }) {
+export function Row({ icon, title, note, done = false, coral = false, item = false, children }: { icon?: ReactNode; title: ReactNode; note?: ReactNode; done?: boolean; /** The coral icon of v47's `.cc-ic`. */ coral?: boolean; item?: boolean; children?: ReactNode }) {
   const Line = item ? 'li' : 'div';
   return (
     <Line className="acct-row">
-      {icon && <span className={`acct-row-icon${done ? ' is-done' : ''}`}>{icon}</span>}
+      {icon && <span className={`acct-row-icon${done ? ' is-done' : ''}${coral ? ' is-coral' : ''}`}>{icon}</span>}
       <div className="acct-row-text">
         {title}
         {note}

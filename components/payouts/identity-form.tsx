@@ -12,7 +12,7 @@ import { fill, formatDateTime } from '@/i18n/format';
 import { Section } from '@/components/account/parts';
 import { PageHead } from '@/components/ui/kit/page';
 import { Icon } from '@/components/ui/icons';
-import { Badge, Button, buttonClass, Checkbox, Field, Input, Note } from '@/components/ui/kit/parts';
+import { Badge, Button, buttonClass, Checkbox, Field, Input, Note, StateCard } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
 
 export interface IdentityRecord {
@@ -291,35 +291,49 @@ function IdentityClosed({ state, record, interrupted }: { state: KycState; recor
     : [];
   return (
     <>
-      <PageHead title={c.title} lede={body} aside={state !== 'none' && <KycStateTag state={state} label={p.kyc.status[state]} />} />
+      <PageHead title={f.title} aside={state !== 'none' && <KycStateTag state={state} label={p.kyc.status[state]} />} />
       {interrupted && <Note tone="err" role="alert">{c.interrupted}</Note>}
-      {record && (
-        <Section title={c.statusTitle}>
-          <p className="ui-small">
-            {p.kyc.status[state]}
-            {submitted && ` · ${fill(f.submittedAt, { time: formatDateTime(record.createdAt, locale) })}`}
-            {state !== 'pending' && state !== 'reset' && record.decidedAt && ` · ${fill(f.reviewedAt, { time: formatDateTime(record.decidedAt, locale) })}`}
-          </p>
-          <dl className="acct-facts">
-            {facts.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-          {record.reason && (state === 'rejected' || state === 'reset') && (
-            <div className="acct-quote">
-              <strong>{f.feedback}</strong>
-              <p className="acct-pre">{record.reason}</p>
-            </div>
+      <div className="acct-identity">
+        <div className="acct-main">
+          <StateCard
+            icon="shield"
+            title={c.title}
+            body={body}
+            actions={
+              <Link href="/settings?tab=balance" className={buttonClass('white', { small: true })}>
+                {c.back}
+              </Link>
+            }
+          />
+          {record && (
+            <Section title={c.statusTitle}>
+              <p className="ui-small">
+                {p.kyc.status[state]}
+                {submitted && ` · ${fill(f.submittedAt, { time: formatDateTime(record.createdAt, locale) })}`}
+                {state !== 'pending' && state !== 'reset' && record.decidedAt && ` · ${fill(f.reviewedAt, { time: formatDateTime(record.decidedAt, locale) })}`}
+              </p>
+              <dl className="acct-facts">
+                {facts.map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {record.reason && (state === 'rejected' || state === 'reset') && (
+                <div className="acct-quote">
+                  <strong>{f.feedback}</strong>
+                  <p className="acct-pre">{record.reason}</p>
+                </div>
+              )}
+            </Section>
           )}
-        </Section>
-      )}
-      <div className="acct-acts">
-        <Link href="/settings?tab=balance" className={buttonClass('white')}>
-          {c.back}
-        </Link>
+        </div>
+        <aside className="acct-main">
+          <Section title={f.protectTitle}>
+            <p className="ui-small">{f.protectBody}</p>
+          </Section>
+        </aside>
       </div>
     </>
   );
