@@ -133,7 +133,8 @@ export async function sourcePolicies(executor: Executor): Promise<Map<string, So
 
 type TestRow = typeof schema.reeSelfTest.$inferSelect;
 
-async function testView(executor: Executor, test: TestRow, now: Pick<RunSnapshot, 'knowledge' | 'systemPromptDigest'>): Promise<SelfTestView> {
+/** A self-test as the publish dialog shows it; `now` decides whether it still holds. */
+export async function testView(executor: Executor, test: TestRow, now: Pick<RunSnapshot, 'knowledge' | 'systemPromptDigest'>): Promise<SelfTestView> {
   const items = await executor.select().from(schema.reeSelfTestItem).where(eq(schema.reeSelfTestItem.testId, test.id)).orderBy(schema.reeSelfTestItem.position);
   const citedByPassing = [...new Set(items.filter((item) => item.passed === true).flatMap((item) => item.citations.map((citation) => citation.knowledgeId)))];
   return {
@@ -154,7 +155,7 @@ async function testView(executor: Executor, test: TestRow, now: Pick<RunSnapshot
       question: item.question,
       state: item.state,
       answer: item.answer,
-      citations: item.citations,
+      citations: item.citations.map(({ n, chunkId, knowledgeId, title }) => ({ n, chunkId, knowledgeId, title })),
       checks: item.checks,
       passed: item.passed,
       reason: item.passed === false ? item.reason : null,

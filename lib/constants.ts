@@ -574,11 +574,13 @@ export const USER_RATE_LIMITS = {
   domainVerify: [{ windowSeconds: 60, limit: 5 }, { windowSeconds: 3_600, limit: 30 }],
   /* `/api/explore` without a question; a question has its own EXPLORE_RATE_LIMIT. */
   browse: [{ windowSeconds: 60, limit: 120 }, { windowSeconds: 3_600, limit: 2_000 }],
+  /* Starting a pre-publish self-test (six answers and their grading); a Ree's daily ceiling is SELF_TEST_DAILY_LIMIT. */
+  selfTest: [{ windowSeconds: 60, limit: 5 }, { windowSeconds: 3_600, limit: 30 }],
 } as const satisfies Record<string, readonly { windowSeconds: number; limit: number }[]>;
 /** What a console exemption from `USER_RATE_LIMITS` covers unless the administrator picks otherwise: no model-cost routes. */
 export const RATE_LIMIT_EXEMPT_DEFAULT = ['uploadToken', 'browse'] as const satisfies readonly (keyof typeof USER_RATE_LIMITS)[];
 /** Limits whose routes call models and so cost money; the console flags them on exemptions. */
-export const RATE_LIMIT_MODEL_COST = ['ask', 'post', 'postAction'] as const satisfies readonly (keyof typeof USER_RATE_LIMITS)[];
+export const RATE_LIMIT_MODEL_COST = ['ask', 'post', 'postAction', 'selfTest'] as const satisfies readonly (keyof typeof USER_RATE_LIMITS)[];
 /** Quality signals look back this far (2.4). */
 export const QUALITY_WINDOW_DAYS = 30;
 /**

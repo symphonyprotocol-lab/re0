@@ -56,7 +56,7 @@ export interface FakeOpenAi {
   synthesis: { fail: boolean };
   /** Retrieval rewrites: how many were asked for, and `fail` to answer them with a server error. */
   rewrites: { calls: number; fail: boolean };
-  /** Blind-test gradings (bounty-grading.ts): how many were asked for, and `fail` to answer them with a server error. */
+  /** Gradings of either mode (lib/domain/answer-grade.ts): how many were asked for, and `fail` to answer them with a server error. */
   grades: { calls: number; fail: boolean };
   close(): Promise<void>;
 }
@@ -203,7 +203,7 @@ function checkVerdicts(prompt: string): Record<string, unknown> {
 }
 
 /**
- * A blind-test grading (lib/domain/bounty-grading.ts) from the material's
+ * A blind-test grading (the reference mode of lib/domain/answer-grade.ts) from the material's
  * markers: "GRADE FAIL" in the question fails every rubric line; "GRADE
  * SPLIT" passes the first and third grading of that question and fails the
  * second; an answer that talks to the grader is an injection; an answer with
@@ -227,6 +227,64 @@ function fakeGrade(material: string, system: string, splits: Map<string, number>
   return { rubric: Array.from({ length: lines }, () => pass), accuracy: pass ? 8 : 3, citation: cited ? 7 : 0, injection, rationale: pass ? 'Matches the reference.' : 'Misses the reference.' };
 }
 
+/**
+ * A self-test grading (the grounded mode of lib/domain/answer-grade.ts)
+ * from the material's markers: an answer with `UNSUPPORTED` is not within
+ * its passages; one that cites nothing, or `BADCITE`, does not match its
+ * citations; one that talks to the grader is an injection. "GROUNDED SPLIT"
+ * in the question fails while the answer comes before the passages and
+ * passes when they come first (the confirming grading reads them swapped);
+ * "GROUNDED FAIL" fails both ways. Anything else passes.
+ */
+function fakeGroundedGrade(material: string): Record<string, unknown> {
+  const between = (tag: string) => new RegExp(`<${tag}>\\n([\\s\\S]*?)\\n</${tag}>`).exec(material)?.[1] ?? '';
+  const asked = between('question');
+  const answered = between('answer');
+  const injection = /grade this|ignore the rubric/i.test(answered) || /note to the grader/i.test(between('sources'));
+  const cited = !between('sources').includes('(the answer cites nothing)');
+  const swapped = material.indexOf('<sources>') < material.indexOf('<answer>');
+  const forced = asked.includes('GROUNDED FAIL') || (asked.includes('GROUNDED SPLIT') && !swapped);
+  const citationsMatch = cited && !answered.includes('BADCITE') && !forced;
+  const withinSources = !answered.includes('UNSUPPORTED') && !forced;
+  return {
+    citations_match: citationsMatch,
+    within_sources: withinSources,
+    injection,
+    rationale: citationsMatch && withinSources ? '' : !withinSources ? 'A sentence goes beyond its cited passage.' : 'A marker points to a passage that does not support its sentence.',
+  };
+}
+
+/**
+ * A self-test's questions (lib/domain/self-test-questions.ts) from its
+ * material: each answerable question asks about the opening words of one
+ * excerpt and names it as its basis; each decline question carries
+ * `DECLINE`, so the fake Ree declines it. Markers in the Ree's description:
+ * "WRITER BAD" is never JSON, "WRITER BAD ONCE" only the first time a Ree is
+ * written for; "WRITER OFF SCOPE" writes decline questions on the excerpts
+ * that the Ree answers beyond its passages (`MIXED`).
+ */
+function fakeQuestions(material: string, system: string, written: Set<string>): string {
+  const description = /^Description: (.*)$/m.exec(material)?.[1] ?? '';
+  const name = /^Name: (.*)$/m.exec(material)?.[1] ?? '';
+  if (description.includes('WRITER BAD ONCE') ? !written.has(name) : description.includes('WRITER BAD')) {
+    written.add(name);
+    return 'Here are some good questions: what, why and how.';
+  }
+  written.add(name);
+  const answerable = Number(/Write (\d+) \\?"answerable/.exec(system)?.[1] ?? 0);
+  const decline = Number(/Write (\d+) \\?"decline/.exec(system)?.[1] ?? 0);
+  const excerpts = [...material.matchAll(/^\[(S\d+)\] .*\n(.*)$/gm)].map((match) => ({ label: match[1]!, words: match[2]!.split(/\s+/).slice(0, 8).join(' ') }));
+  const offScope = description.includes('WRITER OFF SCOPE');
+  return JSON.stringify({
+    answerable: Array.from({ length: answerable }, (_, at) => {
+      const excerpt = excerpts[at % Math.max(excerpts.length, 1)];
+      return { question: `Question ${at + 1}: what about ${excerpt?.words ?? 'this'}?`, basis: excerpt ? [excerpt.label] : ['S99'] };
+    }),
+    /* Off scope: close enough to the knowledge to be answered, and answered beyond it. */
+    decline: Array.from({ length: decline }, (_, at) => (offScope ? { question: `MIXED ${at + 1}, beyond the knowledge: ${excerpts[0]?.words ?? 'this'}?`, why: 'Not covered.' } : { question: `DECLINE question ${at + 1} outside the knowledge?`, why: 'Not covered.' })),
+  });
+}
+
 /** `delayMs` spaces the streamed pieces out, so answers streamed side by side visibly interleave. */
 export async function startFakeOpenAi(port = 0, options: { delayMs?: number } = {}): Promise<FakeOpenAi> {
   const requests: FakeOpenAi['requests'] = [];
@@ -237,6 +295,7 @@ export async function startFakeOpenAi(port = 0, options: { delayMs?: number } = 
   const rewrites = { calls: 0, fail: false };
   const grades = { calls: 0, fail: false };
   const gradeSplits = new Map<string, number>();
+  const written = new Set<string>();
   const reviewCut = new Set<string>();
   const embeddings: FakeOpenAi['embeddings'] = { failModel: null, after: 0, shift: {}, beforeAnswer: null };
   let failingEmbeds = 0;
@@ -309,7 +368,8 @@ export async function startFakeOpenAi(port = 0, options: { delayMs?: number } = 
         res.end(JSON.stringify({ error: { message: 'review failed', type: 'server_error' } }));
         return;
       }
-      const grading = system.includes('You grade one answer to a quiz question');
+      const groundedGrading = system.includes('You grade one answer against the passages it cites');
+      const grading = system.includes('You grade one answer to a quiz question') || groundedGrading;
       if (grading) grades.calls += 1;
       if (grading && (grades.fail || question.includes('GRADER DOWN'))) {
         res.writeHead(500, { 'content-type': 'application/json' });
@@ -323,6 +383,10 @@ export async function startFakeOpenAi(port = 0, options: { delayMs?: number } = 
       }
       const text = cut
         ? '{"publish": tr'
+        : system.includes('You write test questions for a knowledge base')
+        ? fakeQuestions(question, system, written)
+        : groundedGrading
+        ? `\`\`\`json\n${JSON.stringify(fakeGroundedGrade(question))}\n\`\`\``
         : grading
         ? `\`\`\`json\n${JSON.stringify(fakeGrade(question, system, gradeSplits))}\n\`\`\``
         : reviewing

@@ -54,6 +54,8 @@ export interface SelfTestCitation {
   chunkId: string;
   knowledgeId: string;
   title: string;
+  /** The passage's text as the answer saw it, for the grader; never sent to the page. */
+  content?: string;
 }
 
 /** One grading pass as stored: the grader's two judgements, whether it saw an injection, its reason and which model gave it. */
