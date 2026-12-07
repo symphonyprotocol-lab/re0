@@ -18,6 +18,7 @@ export interface BountySettingsInitial {
   defaultCooldownMinutes: number;
   defaultKeepPublicDays: number;
   termsConfirmedAt: string | null;
+  overlapThresholdPct: number | null;
   revision: number;
   committed: number;
   termsRequired: boolean;
@@ -27,6 +28,12 @@ const grouped = (value: number) => value.toLocaleString('en-US');
 const whole = (value: string) => {
   const plain = value.trim().replace(/,/g, '');
   return /^\d+$/.test(plain) ? Number(plain) : null;
+};
+/** The 查重 threshold: empty clears it (null), else a whole percent 1–100; undefined when it is neither. */
+const percent = (value: string) => {
+  const plain = value.trim().replace(/%$/, '').trim();
+  if (plain === '') return null;
+  return /^\d+$/.test(plain) && Number(plain) >= 1 && Number(plain) <= 100 ? Number(plain) : undefined;
 };
 const minutes = (value: string) => (/^\d+(\.\d+)?$/.test(value.trim()) ? Math.round(Number(value.trim()) * 60) : null);
 
@@ -44,6 +51,7 @@ export function BountySettingsForm({ initial }: { initial: BountySettingsInitial
     runs: String(initial.defaultMaxRuns),
     cooldown: String(Number((initial.defaultCooldownMinutes / 60).toFixed(2))),
     keep: String(initial.defaultKeepPublicDays),
+    overlap: initial.overlapThresholdPct === null ? '' : String(initial.overlapThresholdPct),
   });
   const [terms, setTerms] = useState(initial.termsConfirmedAt !== null);
   const [busy, setBusy] = useState(false);
@@ -59,13 +67,14 @@ export function BountySettingsForm({ initial }: { initial: BountySettingsInitial
       defaultCooldownMinutes: minutes(values.cooldown),
       defaultKeepPublicDays: whole(values.keep),
     };
-    if (Object.values(payload).some((value) => value === null)) {
+    const overlapThresholdPct = percent(values.overlap);
+    if (Object.values(payload).some((value) => value === null) || overlapThresholdPct === undefined) {
       setError(s.errors.invalid_settings);
       return;
     }
     setBusy(true);
     setError(null);
-    const result = await sendBountyAction('/api/admin/bounty-settings', 'PUT', { ...payload, termsConfirmed: terms, revision });
+    const result = await sendBountyAction('/api/admin/bounty-settings', 'PUT', { ...payload, overlapThresholdPct, termsConfirmed: terms, revision });
     setBusy(false);
     if (!result.ok) {
       const errors = s.errors as Record<string, string>;
@@ -103,6 +112,23 @@ export function BountySettingsForm({ initial }: { initial: BountySettingsInitial
             <Input id={`${id}-keep`} inputMode="numeric" autoComplete="off" aria-invalid={whole(values.keep) === null || undefined} value={values.keep} onChange={(event) => set('keep', event.target.value)} />
           </Field>
         </FieldPair>
+      </Panel>
+      <Panel title={s.overlap}>
+        <InlineFields>
+          <MiniInput
+            aria-label={s.overlapField}
+            aria-describedby={`${id}-overlap-hint`}
+            inputMode="numeric"
+            placeholder={s.overlapUnset}
+            invalid={percent(values.overlap) === undefined}
+            value={values.overlap}
+            onChange={(event) => set('overlap', event.target.value)}
+          />
+          %
+        </InlineFields>
+        <p id={`${id}-overlap-hint`} className="ui-fine">
+          <b>{s.overlapField}</b> · {s.overlapHint}
+        </p>
       </Panel>
       <Panel title={s.terms}>
         <Checkbox checked={terms} onChange={(event) => setTerms(event.target.checked)} note={s.termsHint}>

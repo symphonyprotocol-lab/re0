@@ -65,6 +65,15 @@ export async function withdrawable(executor: Executor, userId: string, lock = fa
 }
 
 /**
+ * The per-account lock a payout request takes first, and a bounty takeback
+ * before it looks for the payouts drawing on a reward: the two run one after
+ * the other (bounty-places.ts lists the lock orders).
+ */
+export async function lockPayoutsOf(tx: Tx, userId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`payout:${userId}`}))`);
+}
+
+/**
  * The earned credits a payout cannot draw on yet, for the earnings card:
  * paid-for earnings still in their maturity period (and when the next of
  * them matures), and earnings paid from free credits, which never can be.
@@ -108,7 +117,8 @@ async function openPayout(executor: Executor, userId: string): Promise<PayoutRow
 
 async function standing(executor: Executor, userId: string, now: Date, lock = false) {
   const query = executor.select().from(schema.user).where(eq(schema.user.id, userId));
-  const [account] = lock ? await query.for('update') : await query.limit(1);
+  /* `no key update`: it keeps other writers of the account out without blocking rows that only refer to it (a notice, a credit entry), which a bounty takedown writes while it holds the reward's grant. */
+  const [account] = lock ? await query.for('no key update') : await query.limit(1);
   if (!account) throw new PayoutRefused('not_found');
   const latest = await latestKyc(executor, userId);
   const open = await openPayout(executor, userId);
@@ -210,7 +220,7 @@ export async function setPaypalEmail(userId: string, raw: unknown, now = new Dat
 export async function requestPayout(userId: string, rawCredits: unknown, now = new Date()): Promise<PayoutRow> {
   try {
     return await db().transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`payout:${userId}`}))`);
+      await lockPayoutsOf(tx, userId);
       /* The minimum is read here, in the request's own transaction: a change applies to the next request. */
       const { account, latest, available, stage, minimum } = await standing(tx, userId, now, true);
       if (stage !== 'eligible' && stage !== 'threshold') throw new PayoutRefused(STAGE_REFUSALS[stage]);

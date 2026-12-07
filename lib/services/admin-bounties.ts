@@ -518,6 +518,7 @@ async function readSettings(executor: Executor): Promise<SettingsRow> {
       defaultKeepPublicDays: BOUNTY_DEFAULTS.keepPublicDays,
       termsConfirmedAt: null,
       termsConfirmedBy: null,
+      overlapThresholdPct: null,
       revision: 0,
       updatedAt: new Date(0),
     }
@@ -531,6 +532,8 @@ export interface BountySettingsView {
   defaultCooldownMinutes: number;
   defaultKeepPublicDays: number;
   termsConfirmedAt: Date | null;
+  /** 查重 (§11.2): the reference-answer similarity threshold, in percent; null when not set. */
+  overlapThresholdPct: number | null;
   revision: number;
   /** What open bounties have reserved and not paid (§5.3). */
   committed: number;
@@ -551,6 +554,7 @@ export async function readBountySettings(administrator: Administrator): Promise<
     defaultCooldownMinutes: row.defaultCooldownMinutes,
     defaultKeepPublicDays: row.defaultKeepPublicDays,
     termsConfirmedAt: row.termsConfirmedAt,
+    overlapThresholdPct: row.overlapThresholdPct,
     revision: row.revision,
     committed: Number(committed?.n ?? 0),
     termsRequired: termsRequired(),
@@ -562,7 +566,11 @@ const settingsNumber = (value: unknown, min: number, max: number) => {
   return value;
 };
 
-/** The settings page's save: the cap, the new-bounty defaults and the terms (O1, O9), against the revision it was loaded with. */
+/**
+ * The settings page's save: the cap, the new-bounty defaults, the 查重
+ * threshold (§11.2: 1–100, null clears it, left out keeps it) and the terms
+ * (O1, O9), against the revision it was loaded with.
+ */
 export async function saveBountySettings(administratorId: string, raw: Record<string, unknown>, now = new Date()): Promise<{ revision: number }> {
   const next = {
     maxOpenBudget: settingsNumber(raw.maxOpenBudget, 0, 1_000_000_000_000),
@@ -573,16 +581,18 @@ export async function saveBountySettings(administratorId: string, raw: Record<st
   };
   if (typeof raw.termsConfirmed !== 'boolean') throw new AdminInputError('invalid_settings');
   const termsConfirmed = raw.termsConfirmed;
+  const threshold: number | null | undefined = raw.overlapThresholdPct === undefined ? undefined : raw.overlapThresholdPct === null ? null : settingsNumber(raw.overlapThresholdPct, 1, 100);
   return db().transaction(async (tx) => {
     await actor(tx, administratorId);
     await tx.insert(bountySettings).values({ id: 1 }).onConflictDoNothing();
     const [row] = await tx.select().from(bountySettings).where(eq(bountySettings.id, 1)).for('update');
     if (raw.revision !== row!.revision) throw new AdminInputError('stale');
-    const before = { ...next, termsConfirmed: row!.termsConfirmedAt !== null };
-    for (const key of Object.keys(next) as (keyof typeof next)[]) before[key] = row![key];
+    const saved = { ...next, overlapThresholdPct: threshold === undefined ? row!.overlapThresholdPct : threshold };
+    const before = { ...saved, termsConfirmed: row!.termsConfirmedAt !== null };
+    for (const key of Object.keys(saved) as (keyof typeof saved)[]) (before as Record<string, unknown>)[key] = row![key];
     const terms = termsConfirmed === (row!.termsConfirmedAt !== null) ? {} : termsConfirmed ? { termsConfirmedAt: now, termsConfirmedBy: administratorId } : { termsConfirmedAt: null, termsConfirmedBy: null };
-    await tx.update(bountySettings).set({ ...next, ...terms, revision: row!.revision + 1, updatedAt: now }).where(eq(bountySettings.id, 1));
-    await audit(tx, { administratorId, action: 'bounty.settings', target: 'bounty_settings', before, after: { ...next, termsConfirmed } });
+    await tx.update(bountySettings).set({ ...saved, ...terms, revision: row!.revision + 1, updatedAt: now }).where(eq(bountySettings.id, 1));
+    await audit(tx, { administratorId, action: 'bounty.settings', target: 'bounty_settings', before, after: { ...saved, termsConfirmed } });
     return { revision: row!.revision + 1 };
   });
 }

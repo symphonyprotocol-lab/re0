@@ -46,6 +46,8 @@ export async function listTrialRuns(administrator: Administrator, bountyId: stri
 }
 
 export interface RunAnswerView {
+  /** The question's id: what an appeal's ruling names (bounty-appeals.ts). */
+  questionId: string;
   position: number;
   ordinal: number;
   kind: QuestionKind;
@@ -105,6 +107,7 @@ export async function openBountyRun(administrator: Administrator, bountyId: stri
     answers: answers.map((answer) => {
       const question = questions.get(answer.questionId);
       return {
+        questionId: answer.questionId,
         position: answer.position,
         ordinal: question?.ordinal ?? 0,
         kind: question?.kind ?? 'answer',

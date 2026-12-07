@@ -73,6 +73,7 @@ const NEW = [
   'components/ui/kit/chip-choice.css',
   'components/ui/kit/filter-bar.css',
   'components/ui/kit/editor.css',
+  'components/ui/kit/review-queue.css',
   'components/workspace/workspace-lists.css',
 ];
 

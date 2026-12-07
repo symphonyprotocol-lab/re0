@@ -8,6 +8,7 @@ import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
 import { api } from '@/lib/client/upload';
 import { reeState } from '@/lib/domain/my-rees';
+import { useKeepPublic } from '@/components/my-rees/keep-public-dialog';
 
 /**
  * 发布 / 暂停发布. It uses the saved settings and is apart from saving them;
@@ -27,14 +28,17 @@ export function PublishButton({ ree, look = 'secondary', small = true }: {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
+  const keep = useKeepPublic('unpublish');
   const state = reeState(ree);
   if (state !== 'published' && state !== 'unpublished') return null;
   const published = state === 'published';
 
-  async function unpublish() {
+  async function unpublish(confirmKeepPublic = false) {
     setBusy(true);
-    const result = await api<{ error?: string }>(`/api/rees/${ree.id}/publication`, { method: 'POST', json: { isPublished: false } });
+    const result = await api<{ error?: string }>(`/api/rees/${ree.id}/publication`, { method: 'POST', json: { isPublished: false, ...(confirmKeepPublic ? { confirmKeepPublic } : {}) } });
     setBusy(false);
+    /* A bounty winner inside its keep-public period: warn first, then send it again if the owner goes on. */
+    if (keep.check(result, () => unpublish(true))) return;
     if (!result.ok) {
       toast(result.data.error === 'not_public' ? p.notPublic : result.data.error === 'moderated' ? p.moderated : t.common.errors.generic);
       return;
@@ -48,6 +52,7 @@ export function PublishButton({ ree, look = 'secondary', small = true }: {
       <Button look={look} small={small} icon={published ? 'pause' : 'globe'} busy={busy} aria-label={`${published ? p.unpublish : p.publish}: ${ree.name}`} onClick={() => (published ? void unpublish() : setChecking(true))}>
         {busy ? p.saving : published ? p.unpublish : p.publish}
       </Button>
+      {keep.dialog}
       {!published && (
         <PublishDialog
           open={checking}

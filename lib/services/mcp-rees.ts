@@ -31,6 +31,7 @@ import { refreshProfile } from '@/lib/services/profile';
 import { addReeComment, deleteReeComment, listReeComments } from '@/lib/services/ree-comments';
 import { listFavoriteRees, setReeFavorite } from '@/lib/services/ree-favorites';
 import { validateReeFields } from '@/lib/domain/ree';
+import { KeepPublicError } from '@/lib/services/bounty-keep-public';
 import { createRee, deleteRee, ReeInputError, ReePublicationError, setReePublished, updateRee, type Ree } from '@/lib/services/rees';
 import { shareStatistics } from '@/lib/services/share';
 import { reeStatistics, statisticsQuery } from '@/lib/services/statistics';
@@ -73,7 +74,23 @@ const FIELD_MESSAGES: Record<string, string> = {
   invalid_cover: 'The cover cannot be changed through MCP.',
 };
 
+/**
+ * A bounty winner inside its keep-public period (docs/design/bounties.md
+ * O11): MCP never goes ahead, since barring the account from bounties is not
+ * an agent's call; the owner decides on the web.
+ */
+function keepPublicError(error: unknown): void {
+  if (!(error instanceof KeepPublicError)) return;
+  const until = error.hold.until.toISOString().slice(0, 10);
+  throw new McpToolError(
+    'bounty_keep_public',
+    `This Ree won a bounty and must stay public and published until ${until}. Making it private, unpublishing or deleting it before then bars the account from bounties, so it can only be done by its owner on the re0 website.`,
+    { until: error.hold.until.toISOString(), days_left: error.hold.daysLeft },
+  );
+}
+
 function reeInputError(error: unknown): never {
+  keepPublicError(error);
   if (error instanceof ReeInputError) throw invalidInput(error.field, FIELD_MESSAGES[error.field] ?? `Invalid ${error.field}.`, { field: error.field });
   throw error;
 }
@@ -153,7 +170,7 @@ export async function updateReeTool(caller: ApiKeyCaller, input: UpdateReeInput,
       publicQaEnabled: input.public_qa_enabled,
       answersPosts: input.answers_posts,
       shareStyle: isShareStyle(input.share_style) ? input.share_style : undefined,
-    });
+    }, 'refuse');
   } catch (error) {
     reeInputError(error);
   }
@@ -180,10 +197,11 @@ export async function publishReeTool(caller: ApiKeyCaller, input: { ree: string;
   const current = await ownReeOf(caller.user.id, input.ree);
   const published = input.published !== false;
   try {
-    const ree = await setReePublished(caller.user.id, current.id, published);
+    const ree = await setReePublished(caller.user.id, current.id, published, 'refuse');
     if (!ree) throw new McpToolError('not_found', `No Ree "${input.ree}" of yours.`);
     return reeOut(ree);
   } catch (error) {
+    keepPublicError(error);
     if (error instanceof ReePublicationError) {
       if (error.code === 'check_required') {
         const url = publishUrl(current.id);
@@ -199,7 +217,12 @@ export async function publishReeTool(caller: ApiKeyCaller, input: { ree: string;
 export async function deleteReeTool(caller: ApiKeyCaller, input: { ree: string }, defer: Defer) {
   requireWrite(caller);
   const current = await ownReeOf(caller.user.id, input.ree);
-  if (!(await deleteRee(caller.user.id, current.id))) throw new McpToolError('not_found', `No Ree "${input.ree}" of yours.`);
+  try {
+    if (!(await deleteRee(caller.user.id, current.id, 'refuse'))) throw new McpToolError('not_found', `No Ree "${input.ree}" of yours.`);
+  } catch (error) {
+    keepPublicError(error);
+    throw error;
+  }
   defer(quietly(`requests ${current.id}`, () => closeUnavailableRequests(current.id)));
   return { deleted: true, id: current.id, name: current.name };
 }

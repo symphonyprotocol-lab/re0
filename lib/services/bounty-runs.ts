@@ -41,10 +41,12 @@ import { citedIndexes, type Passage } from '@/lib/domain/answer';
 import type { ReferenceGradeInput } from '@/lib/domain/answer-grade';
 import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 import { audit } from '@/lib/services/admin';
+import { settleBan } from '@/lib/services/bounty-bans';
 import { chargeRunFee, holdRunFee, refundRunFee } from '@/lib/services/bounty-ledger';
 import { gradeReference } from '@/lib/services/answer-grader';
 import { bountyModel, type BountyModel } from '@/lib/services/bounty-grader';
 import { questionsForRun, wordingOf, type RunQuestion } from '@/lib/services/bounty-questions';
+import { settleGoneRee } from '@/lib/services/bounty-keep-public';
 import { takeSnapshot, unchangedSources } from '@/lib/services/bounty-snapshot';
 import { publicRee } from '@/lib/services/explore';
 import { streamGroundedAnswer } from '@/lib/services/grounded-answer';
@@ -453,6 +455,36 @@ export async function failStaleRuns(now = new Date(), limit = 50): Promise<numbe
 }
 
 /**
+ * A backstop for what a ban or a Ree going away settles once it commits
+ * (`settleBan`, `settleGoneRee`, each in transactions of its own): open
+ * entries still standing for a barred account, or for a Ree deleted or
+ * taken down, are settled here, should the process have stopped in between.
+ * Both are idempotent; a ban lifted meanwhile settles nothing.
+ */
+export async function settleLeftovers(now = new Date(), limit = 50): Promise<number> {
+  const open = inArray(bountyEntry.status, ['entered', 'pending_review', 'approved']);
+  const barred = await db()
+    .selectDistinct({ userId: bountyEntry.userId })
+    .from(bountyEntry)
+    .innerJoin(schema.bountyBan, eq(schema.bountyBan.userId, bountyEntry.userId))
+    .where(open)
+    .limit(limit);
+  const gone = await db()
+    .selectDistinct({ reeId: bountyEntry.reeId, deletedAt: ree.deletedAt })
+    .from(bountyEntry)
+    .innerJoin(ree, eq(ree.id, bountyEntry.reeId))
+    .where(and(open, or(isNotNull(ree.deletedAt), isNotNull(ree.moderatedAt))))
+    .limit(limit);
+  let settled = 0;
+  for (const { userId } of barred) {
+    const done = await settleBan(userId, now);
+    settled += done.disqualified + done.rejected;
+  }
+  for (const item of gone) settled += await settleGoneRee(item.reeId, item.deletedAt ? 'deleted' : 'taken_down', now);
+  return settled;
+}
+
+/**
  * Passes waiting for their Ree to go public (§2.2): once it is public and
  * published, the seven days of review start; after 14 days still private,
  * the entry is rejected and the place goes back. A pass held because more
@@ -740,6 +772,7 @@ export interface RunnerSummary {
   ended: number;
   cancelled: number;
   reeGone: number;
+  settled: number;
   timedOut: number;
   opened: number;
   lapsed: number;
@@ -758,11 +791,12 @@ export async function processBountyRuns(options: { budgetMs: number; concurrency
   const full: Required<RunnerDeps> = { answer: deps.answer ?? answerQuestion, grade: deps.grade ?? gradeAnswer, now: deps.now ?? (() => new Date()) };
   const started = Date.now();
   const until = started + options.budgetMs;
-  const summary: RunnerSummary = { ended: 0, cancelled: 0, reeGone: 0, timedOut: 0, opened: 0, lapsed: 0, finished: 0, errors: 0, paused: 0 };
+  const summary: RunnerSummary = { ended: 0, cancelled: 0, reeGone: 0, settled: 0, timedOut: 0, opened: 0, lapsed: 0, finished: 0, errors: 0, paused: 0 };
   summary.ended = await endPastDeadlines(full.now());
   summary.cancelled = await cancelStrandedRuns(full.now());
   summary.reeGone = await endRunsForGoneRees(full.now());
   summary.timedOut = await failStaleRuns(full.now());
+  summary.settled = await settleLeftovers(full.now());
   const held = await sweepHeldPlaces(full.now());
   summary.opened = held.opened;
   summary.lapsed = held.lapsed;

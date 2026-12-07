@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { requireAdministrator } from '@/lib/http/admin';
 import { bountyFigures, listBounties } from '@/lib/services/admin-bounties';
+import { reviewCounts } from '@/lib/services/bounty-review';
 import { deadlineDay } from '@/lib/domain/bounty';
 import { serverMessages } from '@/i18n/server';
 import { fill, formatNumber } from '@/i18n/format';
@@ -27,12 +28,12 @@ export default async function BountiesPage() {
   const administrator = await requireAdministrator();
   const { t, locale } = await serverMessages();
   const b = t.consoleBounties;
-  const [rows, figures] = await Promise.all([listBounties(administrator), bountyFigures(administrator)]);
+  const [rows, figures, counts] = await Promise.all([listBounties(administrator), bountyFigures(administrator), reviewCounts()]);
   const n = (value: number) => formatNumber(value, locale);
   const now = Date.now();
   return (
     <ConsolePage>
-      <BountyTabs t={t} />
+      <BountyTabs t={t} counts={counts} />
       <PageHead
         title={b.title}
         lede={b.lede}
