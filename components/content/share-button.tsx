@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { Dialog } from '@/components/ui/kit/dialog';
-import { Button, buttonClass, Field, IconButton, Input } from '@/components/ui/kit/parts';
+import { Button, buttonClass, IconButton, Note } from '@/components/ui/kit/parts';
+import { CopyField } from '@/components/ui/kit/copy-field';
+import { TextAction, textActionClass } from '@/components/ui/kit/records';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
 import { fill } from '@/i18n/format';
@@ -40,7 +42,8 @@ export function ShareButton({ ree, state, settingsHref, look = 'icon', label, na
   const [origin, setOrigin] = useState('');
   const [drawn, setDrawn] = useState<DrawnQr | null>(null);
   const [canShare, setCanShare] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
+  /* 复制 failed: said in the window, in amber (v47 dlg-copy), until it is opened again or a copy works. */
+  const [copyFailed, setCopyFailed] = useState(false);
   const text = label ?? t.share.button;
   const shared = state === 'public';
   /* Worked out each time, never kept: another Ree or state never shows this one's link or code. */
@@ -49,6 +52,7 @@ export function ShareButton({ ree, state, settingsHref, look = 'icon', label, na
 
   useEffect(() => {
     if (!open) return;
+    setCopyFailed(false);
     setOrigin(window.location.origin);
     setCanShare(typeof navigator.share === 'function');
   }, [open]);
@@ -63,17 +67,6 @@ export function ShareButton({ ree, state, settingsHref, look = 'icon', label, na
       live = false;
     };
   }, [open, link]);
-
-  async function copy() {
-    if (!link) return;
-    try {
-      await navigator.clipboard.writeText(link);
-      toast(d.copied);
-    } catch {
-      input.current?.select();
-      toast(d.copyFailed);
-    }
-  }
 
   async function systemShare() {
     if (!link) return;
@@ -96,46 +89,48 @@ export function ShareButton({ ree, state, settingsHref, look = 'icon', label, na
           {text}
         </Button>
       )}
+      {/* v47 shareDlg: the link to copy, the code to scan, then 更多分享方式 and 打开分享页; a lock and the reason when it cannot be shared. */}
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        icon="share"
+        icon={shared ? 'share' : 'lock'}
+        small
         title={title}
-        subtitle={shared ? d.subtitle : ree.name}
+        subtitle={shared ? d.subtitle : undefined}
         footer={
           shared ? (
             <>
               {canShare && (
-                <Button look="white" icon="share" disabled={!link} onClick={() => void systemShare()}>
+                <TextAction disabled={!link} onClick={() => void systemShare()}>
+                  <Icon name="share" className="" />
                   {d.system}
-                </Button>
+                </TextAction>
               )}
-              <Link href={`/s/${ree.slug}`} className={buttonClass('white')} onClick={() => setOpen(false)}>
-                <Icon name="external" className="" />
+              <span className="sharebox-gap" aria-hidden="true" />
+              <Link href={`/s/${ree.slug}`} className={buttonClass('primary')} onClick={() => setOpen(false)}>
                 {d.open}
+                <Icon name="arrow" className="" />
               </Link>
             </>
+          ) : (state === 'private' || state === 'unpublished') && settingsHref ? (
+            <Link href={settingsHref} className={buttonClass('primary')} onClick={() => setOpen(false)}>
+              {d.goSettings}
+            </Link>
           ) : (
-            (state === 'private' || state === 'unpublished') &&
-            settingsHref && (
-              <Link href={settingsHref} className={buttonClass('primary')} onClick={() => setOpen(false)}>
-                <Icon name="settings" className="" />
-                {d.goSettings}
-              </Link>
-            )
+            <Button look="white" onClick={() => setOpen(false)}>
+              {s.gotIt}
+            </Button>
           )
         }
       >
         {shared ? (
           <div className="sharebox">
-            <Field id={`share-${ree.slug}`} label={d.link}>
-              <div className="sharebox-link">
-                <Input id={`share-${ree.slug}`} ref={input} value={link ?? ''} readOnly onFocus={(event) => event.currentTarget.select()} />
-                <Button look="primary" icon="copy" disabled={!link} onClick={() => void copy()}>
-                  {d.copy}
-                </Button>
-              </div>
-            </Field>
+            <CopyField label={d.link} value={link ?? ''} copyLabel={d.copy} copied={d.copied} failed={d.copyFailed} onResult={(copied) => setCopyFailed(!copied)} />
+            {copyFailed && (
+              <Note tone="warn" icon="alert" role="alert">
+                {d.copyFailed}
+              </Note>
+            )}
             <div className="sharebox-qr">
               <span className="sharebox-code">
                 {qr.state === 'ready' ? (
@@ -148,13 +143,10 @@ export function ShareButton({ ree, state, settingsHref, look = 'icon', label, na
                 )}
               </span>
               <div>
-                <h3 className="ui-h3">{d.qr}</h3>
-                <p className="ui-small" role="status">
-                  {qr.state === 'ready' ? d.qrHint : qr.state === 'failed' ? s.qrFailed : s.qrLoading}
-                </p>
+                <b>{d.qr}</b>
+                <p role="status">{qr.state === 'ready' ? d.qrHint : qr.state === 'failed' ? s.qrFailed : s.qrLoading}</p>
                 {qr.state === 'ready' && (
-                  <a href={qr.image} download={`${ree.slug}-share-qr.png`} className={buttonClass('white', { small: true })}>
-                    <Icon name="download" className="" />
+                  <a href={qr.image} download={`${ree.slug}-share-qr.png`} className={textActionClass()}>
                     {d.downloadQr}
                   </a>
                 )}

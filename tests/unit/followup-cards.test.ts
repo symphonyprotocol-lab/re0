@@ -50,6 +50,14 @@ describe('the follow-up thread', () => {
     expect(html).not.toContain(fill(f.heading, { n: '2' }));
   });
 
+  it('gives every round of a public post 没帮助 and 引用, as the first (mock-up v47 #qa-follow, #qa-mine; the 2026-12-07 audit)', () => {
+    const html = page({ ...base, followupCount: 1, followups: [round({ id: 'f1', question: '口头通知算数吗？', answers: [answer('a1', '社保顾问', '要书面通知。')] })] });
+    const w = zh.postPage;
+    expect(html.split(`>${w.unhelpful}<`).length - 1).toBe(2);
+    expect(html.split(`>${w.quote}<`).length - 1).toBe(2);
+    expect(html).toContain('qa=a1');
+  });
+
   it('counts a long thread and makes anyone else’s rounds in it cards: who, the round, the question and its answers in brief', () => {
     /* Past FOLLOWUP_FOLD_HEAD + FOLLOWUP_FOLD_TAIL (2 + 3) rounds, as in v47 folds. */
     const theirs = Array.from({ length: 5 }, (_, i) => round({ id: `g${i}`, author: someone, question: `问题 ${i}`, answers: [answer(`b${i}`, '社保顾问', '有 [1]。')] }));

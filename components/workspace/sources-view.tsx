@@ -6,7 +6,7 @@ import { FilterBar } from '@/components/ui/kit/filter-bar';
 import { Badge, buttonClass, Field, Input, StateCard } from '@/components/ui/kit/parts';
 import { StatTiles } from '@/components/ui/kit/stat-tiles';
 import type { Messages } from '@/i18n';
-import { formatDateTime, formatNumber } from '@/i18n/format';
+import { formatNumber, formatTodayOrDate } from '@/i18n/format';
 import type { Locale } from '@/i18n/locale';
 import { LIST_PAGE_SIZES } from '@/lib/constants';
 import type { ListResult } from '@/lib/domain/list';
@@ -30,7 +30,8 @@ export interface WorkspaceSourcesData {
  * current source across my Rees, the trash left out -- the two figures, the
  * filters (applied with 应用筛选), the table and its pager.
  */
-export function WorkspaceSourcesView({ t, locale, data }: { t: Messages; locale: Locale; data: WorkspaceSourcesData }) {
+/** `now`: what 今天 is measured from (the request's time; a test's own). */
+export function WorkspaceSourcesView({ t, locale, data, now = Date.now() }: { t: Messages; locale: Locale; data: WorkspaceSourcesData; now?: number }) {
   const w = t.statistics.workspace;
   const s = w.sources;
   const { query, rees, list } = data;
@@ -79,7 +80,7 @@ export function WorkspaceSourcesView({ t, locale, data }: { t: Messages; locale:
             label: s.heads.ree,
           },
           { content: <Badge tone={TONES[source.state]}>{s.statuses[source.state]}</Badge>, label: s.heads.status },
-          { content: formatDateTime(source.updatedAt, locale), label: s.heads.updated },
+          { content: formatTodayOrDate(source.updatedAt, now, locale), label: s.heads.updated },
           {
             content: (
               <span className="wsl-acts">

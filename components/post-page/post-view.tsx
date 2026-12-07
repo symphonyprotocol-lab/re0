@@ -28,7 +28,7 @@ import { Menu } from '@/components/ui/kit/menu';
 import { Button, buttonClass, Note } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber, formatRelative } from '@/i18n/format';
+import { fill, formatNumber, formatRelative, plural } from '@/i18n/format';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import type { CitationSnapshot } from '@/lib/domain/answer';
 import { POST_TITLE_MAX, type FollowupView, type PaidRequestView, type PostAnswerView, type PostPage, type PostView as Post, type PrivateReeOption } from '@/lib/domain/post';
@@ -191,17 +191,19 @@ export function PostView({ initial, quoting, viewerId, now }: {
     return signedIn ? target : `/login?returnTo=${encodeURIComponent(target)}`;
   };
 
-  /** `open`: its round can be acted on. `first`: the first round, which may be quoted. */
-  const answer = (entry: PostAnswerView, open: boolean, first: boolean, tags: { mentioned: boolean; added: boolean } = { mentioned: false, added: false }) => {
+  /** `open`: its round can be acted on. */
+  const answer = (entry: PostAnswerView, open: boolean, tags: { mentioned: boolean; added: boolean } = { mentioned: false, added: false }) => {
     const askMore = open && signedIn && live && askable.has(entry.reeId) && !post.followupBlocked ? () => box.current?.mention(entry.reeId) : undefined;
     const actions: AnswerActions = isPrivate
       ? { onHelpful: open ? () => vote(entry, 'helpful') : undefined, onUnhelpful: open ? () => vote(entry, 'unhelpful') : undefined, onCopy: () => copyText(entry), onAskMore: askMore }
       : {
           onHelpful: open && signedIn ? () => vote(entry, 'helpful') : undefined,
+          /* As on a private post: whoever may mark it 有帮助 (mock-up v47 #qa-follow, #qa-mine). */
+          onUnhelpful: open && signedIn ? () => vote(entry, 'unhelpful') : undefined,
           loginHref: open && !signedIn ? loginHref : undefined,
           onCopy: () => copyText(entry),
-          /* The first round of a post others can see. */
-          quote: open && first && live ? { href: quoteHref(entry.id), nofollow: !signedIn, onFollow: signedIn ? openingAsk : undefined } : undefined,
+          /* Any round of a post others can see (mock-up v47: only a private post has no 引用). */
+          quote: open && live ? { href: quoteHref(entry.id), nofollow: !signedIn, onFollow: signedIn ? openingAsk : undefined } : undefined,
           onAskMore: askMore,
           /* Not on one's own post. */
           onReport: open && !mine ? () => void call(entry.id, `/api/posts/answers/${entry.id}/report`, 'POST', undefined, () => toast(p.reported)) : undefined,
@@ -387,7 +389,7 @@ export function PostView({ initial, quoting, viewerId, now }: {
         })
       }
       onReport={() => void call(round.id, `/api/posts/followups/${round.id}/report`, 'POST', undefined, () => toast(f.reported))}
-      answer={(entry, open, tags) => answer(entry, open && live, false, tags)}
+      answer={(entry, open, tags) => answer(entry, open && live, tags)}
     >
       {requests(round.paidRequests, round.id)}
     </Round>
@@ -540,7 +542,7 @@ export function PostView({ initial, quoting, viewerId, now }: {
         (isPrivate ? (
           <p className="postpg-meta">
             <Icon name="users" className="" />
-            {fill(w.chosen, { n: n(chosen) })}
+            {fill(plural(chosen, w.chosen), { n: n(chosen) })}
           </p>
         ) : generating ? (
           <p className="postpg-meta">
@@ -559,7 +561,7 @@ export function PostView({ initial, quoting, viewerId, now }: {
 
       {(shown.length > 0 || coming.length > 0) && (
         <div id="answers" className="postpg-answers">
-          {shown.map((entry) => answer(entry, live, true))}
+          {shown.map((entry) => answer(entry, live))}
           {coming.map((entry) => (
             <WaitingAnswer key={entry.id} ree={answerRee(entry)} note={reeNote(entry.ownerName, entry.price)} text={entry.state === 'answering' ? entry.text : undefined} />
           ))}

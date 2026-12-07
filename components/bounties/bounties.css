@@ -17,7 +17,6 @@
   pointer-events: none;
 }
 .bt-in {
-  width: min(1120px, 100%);
   align-content: start;
 }
 .bt-head h1 {

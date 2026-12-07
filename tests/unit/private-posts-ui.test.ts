@@ -83,7 +83,7 @@ describe('a private post\'s page', () => {
 describe('a public post\'s page', () => {
   const html = page(base);
 
-  it('keeps its category, 有帮助 counts, 分享, quote and report, and none of the private actions', () => {
+  it('keeps its category, 有帮助 counts, 没帮助, 分享, quote and report, and none of the private-only actions', () => {
     expect(html).not.toContain('私密');
     expect(html).toContain(`>${t.common.categories.business}</span>`);
     expect(html).toContain('有帮助 2');
@@ -92,7 +92,9 @@ describe('a public post\'s page', () => {
     expect(html).toContain('举报帖子');
     expect(html).not.toContain('匹配');
     expect(html).toContain('找了 6 个候选，请了 2 个相关的 Ree 来回答');
-    for (const label of ['置顶', '归档', '重命名', '转为公开', '没帮助', '加 Ree']) expect(html).not.toContain(label);
+    /* 没帮助 too, as on a private post (mock-up v47 #qa-follow; the 2026-12-07 audit). */
+    expect(html).toContain('>没帮助</button>');
+    for (const label of ['置顶', '归档', '重命名', '转为公开', '加 Ree']) expect(html).not.toContain(label);
   });
 });
 
