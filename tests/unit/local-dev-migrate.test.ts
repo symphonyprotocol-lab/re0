@@ -307,9 +307,13 @@ describe('when it is interrupted', () => {
     }
   };
 
-  /** Runs it as a process of its own, and sends it `signal` when `started` exists. */
+  /**
+   * Runs it as a process of its own, and sends it `signal` twice when
+   * `started` exists. It cannot end before both have arrived: releasing its
+   * lock, the last thing it does, waits for the file `go`, made only then.
+   */
   async function interrupt(config: FakeConfig, started: string, signal: NodeJS.Signals | null) {
-    writeFakes(dir, config);
+    writeFakes(dir, { ...config, holdRelease: true });
     const child = spawn(process.execPath, ['--import', 'tsx', resolve('tests/fixtures/dev-fakes.mts'), dir], { stdio: ['ignore', 'pipe', 'pipe'] });
     let text = '';
     child.stdout.on('data', (data) => (text += data));
@@ -320,6 +324,8 @@ describe('when it is interrupted', () => {
       child.kill(signal);
       child.kill(signal);
     }
+    await until('releasing');
+    writeFileSync(join(dir, 'go'), '');
     return { code: await ended, text };
   }
 
