@@ -18,28 +18,42 @@ function page(unit: string, bytes: number): string {
 
 let salt = 0;
 
-/** One full read of a page, as the web connector does it; the best of two runs. */
+/** One full read of a page, as the web connector does it. */
 function walk(html: string): number {
-  let best = Infinity;
-  for (let run = 0; run < 2; run += 1) {
-    /* A different page each run (one trailing character), so the normalisation cache does not answer. */
-    const copy = `${html}${(salt += 1) % 2 ? 'a' : 'b'}${salt}`;
-    const started = performance.now();
-    htmlToMarkdown(copy);
-    htmlLinks(copy, new URL('https://example.com/'));
-    htmlTitle(copy);
-    isNoIndex(copy);
-    best = Math.min(best, performance.now() - started);
+  /* A different page each run (one trailing character), so the normalisation cache does not answer. */
+  const copy = `${html}${(salt += 1) % 2 ? 'a' : 'b'}${salt}`;
+  const started = performance.now();
+  htmlToMarkdown(copy);
+  htmlLinks(copy, new URL('https://example.com/'));
+  htmlTitle(copy);
+  isNoIndex(copy);
+  return performance.now() - started;
+}
+
+/**
+ * The best time of each size over ROUNDS, the two sizes taken in turn. With
+ * other test files running beside this one, a pause (another worker, a
+ * collection) lands on single samples; taken in turn, both sizes get the same
+ * chances at a quiet moment, so the ratio of the bests is the walk's growth
+ * and not whichever sample was unlucky. A quadratic walk is slow in every
+ * round, so the best does not hide it.
+ */
+const ROUNDS = 5;
+function bests(small: string, large: string): { small: number; large: number } {
+  let bestSmall = Infinity;
+  let bestLarge = Infinity;
+  for (let round = 0; round < ROUNDS; round += 1) {
+    bestSmall = Math.min(bestSmall, walk(small));
+    bestLarge = Math.min(bestLarge, walk(large));
   }
-  return best;
+  return { small: bestSmall, large: bestLarge };
 }
 
 describe('html walk on hostile markup', () => {
   for (const unit of HOSTILE) {
     it(`grows linearly on ${JSON.stringify(unit)}`, () => {
       walk(page(unit, SMALL / 4)); // warm the JIT
-      const small = walk(page(unit, SMALL));
-      const large = walk(page(unit, LARGE));
+      const { small, large } = bests(page(unit, SMALL), page(unit, LARGE));
       expect(large / Math.max(small, FLOOR_MS), `${Math.round(small)} ms → ${Math.round(large)} ms`).toBeLessThan(8);
       /* Backstop only: a 4 MB page in well under a function's budget even on a slow runner. */
       expect(large).toBeLessThan(20_000);
