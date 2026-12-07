@@ -98,20 +98,19 @@ export function databaseEnv(target) {
 const NO_MODEL = 'http://127.0.0.1:9/v1';
 
 /**
- * `online`: what onlineEnv() (online.mjs) chose, real keys and all, in place
- * of the closed model addresses and dummy keys. It never holds the database,
- * file store, site address or local secrets, which are set here.
+ * `keys`: what onlineEnv() (online.mjs) chose from `.env.local` for
+ * `npm run dev`, or null for tests, which stay closed. Without a gateway key
+ * the model addresses stay closed. Keys never hold the database, file store,
+ * site address or local secrets, which are set here.
  */
-export function appEnv(target, secrets, storage, online = null) {
+export function appEnv(target, secrets, storage, keys = null) {
   const fixed = {
     ...databaseEnv(target),
     ...storage,
     APP_BASE_URL: `http://localhost:${target.port}`,
     ...secrets,
   };
-  if (online) return { ...online, ...fixed };
-  return {
-    ...fixed,
+  const closed = {
     LLM_BASE_URL: NO_MODEL,
     GENERATION_BASE_URL: NO_MODEL,
     EMBEDDING_BASE_URL: NO_MODEL,
@@ -119,6 +118,8 @@ export function appEnv(target, secrets, storage, online = null) {
     LLM_API_KEY: 'local-only',
     AI_GATEWAY_API_KEY: 'local-only',
   };
+  if (!keys) return { ...fixed, ...closed };
+  return { ...keys, ...(keys.AI_GATEWAY_API_KEY ? {} : closed), ...fixed };
 }
 
 /** A folder only this user can use. */
