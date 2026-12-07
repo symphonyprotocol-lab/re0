@@ -40,7 +40,7 @@
  * - `confirm_failure` (self-test D8): one grading; a failing one is graded
  *   again and the question fails only if that fails too.
  * - `majority` (bounties Q2): two; a third when they disagree; the majority.
- *   (The bounty runner applies it through bounty.ts's `questionVerdict`.)
+ *   (bounty.ts's `questionVerdict` applies it to the first three.)
  * A caller grades one pass at a time and stores it, so a run that stops
  * half way resumes where it was.
  *

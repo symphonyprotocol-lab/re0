@@ -41,9 +41,10 @@ export function selfTestGrader(ownerId: string): Promise<GraderModel> {
   return modelFor('generation', 'plan', { userId: ownerId, purpose: 'self_test_grade' });
 }
 
-async function ask<T>(grader: GraderModel, instructions: string, prompt: string, read: (reply: string) => T): Promise<T & { model: string }> {
+async function ask<T>(grader: GraderModel, instructions: string, prompt: string, read: (reply: string) => T, signal?: AbortSignal): Promise<T & { model: string }> {
   let last: unknown = null;
   for (let attempt = 0; attempt < READS; attempt += 1) {
+    const own = AbortSignal.timeout(Math.max(grader.endpoint.timeoutMs, 30_000) * 2);
     const { text, response } = await generateText({
       model: grader.model,
       instructions,
@@ -51,7 +52,7 @@ async function ask<T>(grader: GraderModel, instructions: string, prompt: string,
       maxOutputTokens: 800,
       temperature: 0,
       maxRetries: 1,
-      abortSignal: AbortSignal.timeout(Math.max(grader.endpoint.timeoutMs, 30_000) * 2),
+      abortSignal: signal ? AbortSignal.any([own, signal]) : own,
     });
     try {
       return { ...read(text), model: response.modelId || grader.endpoint.model };
@@ -68,7 +69,7 @@ export function gradeReference(input: ReferenceGradeInput, grader: GraderModel, 
   return ask(grader, referenceInstructions(input.kind, input.lang), referenceMaterial(input, swap), readReferenceGrade);
 }
 
-/** One grounded grading (self-test). `swap`: passages, last first, before the answer. */
-export function gradeGrounded(input: GroundedGradeInput, grader: GraderModel, swap: boolean): Promise<GroundedGrade & { model: string }> {
-  return ask(grader, groundedInstructions(input.lang), groundedMaterial(input, swap), readGroundedGrade);
+/** One grounded grading (self-test). `swap`: passages, last first, before the answer. `signal` cuts it off (the run's request ending). */
+export function gradeGrounded(input: GroundedGradeInput, grader: GraderModel, swap: boolean, signal?: AbortSignal): Promise<GroundedGrade & { model: string }> {
+  return ask(grader, groundedInstructions(input.lang), groundedMaterial(input, swap), readGroundedGrade, signal);
 }

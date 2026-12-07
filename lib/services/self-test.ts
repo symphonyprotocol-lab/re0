@@ -9,12 +9,14 @@
  * on from there: the cron takes a run whose claim is older than
  * `SELF_TEST_LEASE_MS`, and ends one still open after
  * `SELF_TEST_TIMEOUT_MS`. Each write lands only on the state it was
- * computed from, so two workers that both think they hold a run never both
- * answer or grade it.
+ * computed from, and only while the worker still holds its claim, so two
+ * workers that both think they hold a run never both answer or grade it.
+ * A model call still going when the request must end is cut off and the
+ * run paused there, not failed: the next worker asks again.
  */
 import { randomInt, randomUUID } from 'node:crypto';
 import { generateText } from 'ai';
-import { and, asc, count, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { citedIndexes, type Passage } from '@/lib/domain/answer';
 import { groundedPasses, RATIONALE_CHARS, regrade, standingGrade, type GroundedGrade } from '@/lib/domain/answer-grade';
 import {
@@ -52,10 +54,11 @@ import { isUuid } from '@/lib/domain/list';
 import { modelFor } from '@/lib/infra/ai/models';
 import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 import { gradeGrounded, selfTestGrader, type GraderModel } from '@/lib/services/answer-grader';
+import { UnreadableGrade } from '@/lib/domain/answer-grade';
 import { takeSnapshot, unchangedSources } from '@/lib/services/bounty-snapshot';
 import { generationForUser } from '@/lib/services/generation';
 import { streamGroundedAnswer } from '@/lib/services/grounded-answer';
-import { publishCheck, testView, type SelfTestView } from '@/lib/services/publish-check';
+import { checkWithSnapshot, testView, type SelfTestView } from '@/lib/services/publish-check';
 import { retrieve } from '@/lib/services/retrieval';
 import { chargeSelfTestFee, holdSelfTestFee, refundSelfTestFee } from '@/lib/services/self-test-ledger';
 
@@ -80,6 +83,16 @@ const WRITE_TRIES = 2;
 
 type TestRow = typeof test.$inferSelect;
 type ItemRow = typeof item.$inferSelect;
+
+/**
+ * Runs of one Ree that may stop in error in a day before it may start no
+ * more that day (refunded or not): `SELF_TEST_ERROR_DAILY_LIMIT` in the
+ * environment, else the daily limit itself.
+ */
+export function selfTestErrorDailyLimit(): number {
+  const set = Number(process.env.SELF_TEST_ERROR_DAILY_LIMIT);
+  return Number.isInteger(set) && set > 0 ? set : SELF_TEST_DAILY_LIMIT;
+}
 
 /* ------------------------------------------------------------------ start */
 
@@ -116,13 +129,19 @@ export async function startSelfTest(
       if (target.moderatedAt) return { ok: false, code: 'moderated' };
       if (!target.isPublic) return { ok: false, code: 'not_public' };
       if (target.isPublished) return { ok: false, code: 'published' };
-      const check = await publishCheck(tx, ownerId, reeId, now);
-      if (!check) return { ok: false, code: 'not_found' };
+      const read = await checkWithSnapshot(tx, ownerId, reeId, now);
+      if (!read) return { ok: false, code: 'not_found' };
+      const { check, snapshot } = read;
       if (check.selfTest && isOpenSelfTest(check.selfTest.status)) return { ok: true, testId: check.selfTest.id, status: check.selfTest.status, started: false };
       const usable = check.usableSelfTest ?? (check.selfTest && isFinishedSelfTest(check.selfTest.status) ? check.selfTest : null);
       if (usable && usable.validity === 'valid' && !input.again) return { ok: true, testId: usable.id, status: usable.status, started: false };
       if (blocksSelfTest(check.findings)) return { ok: false, code: 'blocked', blockers: check.blockers.filter((blocker) => KNOWLEDGE_BLOCKERS.includes(blocker.code)) };
       if (check.runsToday >= SELF_TEST_DAILY_LIMIT) return { ok: false, code: 'daily_limit' };
+      const [errored] = await tx
+        .select({ n: count() })
+        .from(test)
+        .where(and(eq(test.reeId, reeId), eq(test.status, 'error'), gte(test.createdAt, new Date(now.getTime() - 24 * 3_600_000))));
+      if ((errored?.n ?? 0) >= selfTestErrorDailyLimit()) return { ok: false, code: 'daily_limit' };
       if (!(Number.isFinite(input.maxCost) && input.maxCost >= SELF_TEST_FEE)) return { ok: false, code: 'fee_changed' };
       const testId = randomUUID();
       const holdId = await holdSelfTestFee(tx, { userId: ownerId, testId, reeId, reeName: target.name, fee: SELF_TEST_FEE }, now);
@@ -134,7 +153,7 @@ export async function startSelfTest(
         apiKeyId: input.via === 'mcp' ? (input.apiKeyId ?? null) : null,
         seed: randomInt(0, 2 ** 31 - 1),
         lang: testLanguage(target.sampleQuestions, `${target.name} ${target.description}`),
-        snapshot: await takeSnapshot(tx, reeId, target.systemPrompt, now),
+        snapshot,
         feeCredits: SELF_TEST_FEE,
         holdId,
         createdAt: now,
@@ -180,21 +199,21 @@ export async function closeSelfTest(testId: string, status: 'error' | 'cancelled
       .where(and(eq(test.id, testId), inArray(test.status, [...OPEN_SELF_TEST_STATUSES]), lease ? eq(test.claimedAt, lease.at) : undefined))
       .returning();
     if (!row) return false;
-    await refund(tx, row);
+    await refund(tx, row, now);
     return true;
   });
 }
 
-async function refund(tx: Tx, row: TestRow): Promise<void> {
+async function refund(tx: Tx, row: TestRow, now: Date): Promise<void> {
   if (!row.holdId) return;
   const [target] = await tx.select({ name: ree.name }).from(ree).where(eq(ree.id, row.reeId));
-  await refundSelfTestFee(tx, { holdId: row.holdId, testId: row.id, reeId: row.reeId, reeName: target?.name ?? '' });
+  await refundSelfTestFee(tx, { holdId: row.holdId, testId: row.id, reeId: row.reeId, reeName: target?.name ?? '' }, now);
 }
 
-/** Ends a fully graded run: its verdict written and the fee charged, in one transaction. */
-async function finishSelfTest(testId: string, now: Date): Promise<boolean> {
+/** Ends a fully graded run, while `lease` is still the worker's: its verdict written and the fee charged, in one transaction. */
+async function finishSelfTest(testId: string, lease: { at: Date }, now: Date): Promise<boolean> {
   return db().transaction(async (tx) => {
-    const [row] = await tx.select().from(test).where(and(eq(test.id, testId), eq(test.status, 'grading'))).for('update');
+    const [row] = await tx.select().from(test).where(and(eq(test.id, testId), eq(test.status, 'grading'), eq(test.claimedAt, lease.at))).for('update');
     if (!row) return false;
     const items = await tx.select({ kind: item.kind, passed: item.passed }).from(item).where(eq(item.testId, testId));
     if (items.some((one) => one.passed === null)) return false;
@@ -213,11 +232,21 @@ async function finishSelfTest(testId: string, now: Date): Promise<boolean> {
 
 /* ------------------------------------------------------------ model steps */
 
-/** The writer's model: the plan generation chain, whoever the owner is (§3.3). */
-export type WriteQuestions = (input: { ownerId: string; seed: number; lang: 'zh' | 'en'; reeId: string; sources: readonly string[] }) => Promise<PlannedQuestion[]>;
+/**
+ * The writer's model: the plan generation chain, whoever the owner is (§3.3).
+ * Throws `UnusableQuestions` when every reply was unreadable. `signal`: the
+ * request's own end, which cuts the call off.
+ */
+export type WriteQuestions = (input: { ownerId: string; seed: number; lang: 'zh' | 'en'; reeId: string; sources: readonly string[]; signal?: AbortSignal }) => Promise<PlannedQuestion[]>;
 
 /** One question answered from the run's sources, as the Ree answers its askers (§5.1). */
-export type AnswerQuestion = (input: { ownerId: string; reeId: string; lang: 'zh' | 'en'; question: string; sources: readonly string[] }) => Promise<{ state: 'answered'; text: string; citations: SelfTestCitation[] } | { state: 'no_answer' }>;
+export type AnswerQuestion = (input: { ownerId: string; reeId: string; lang: 'zh' | 'en'; question: string; sources: readonly string[]; signal?: AbortSignal }) => Promise<{ state: 'answered'; text: string; citations: SelfTestCitation[] } | { state: 'no_answer' }>;
+
+/** A model call's own time limit, cut short by the request's end when there is one. */
+function withinRun(limitMs: number, signal?: AbortSignal): AbortSignal {
+  const own = AbortSignal.timeout(limitMs);
+  return signal ? AbortSignal.any([own, signal]) : own;
+}
 
 export interface SelfTestDeps {
   write?: WriteQuestions;
@@ -243,12 +272,13 @@ async function excerptsFor(reeId: string, sources: readonly string[], seed: numb
   return picks.map((pick) => ({ ...pick, content: text.get(`${pick.knowledgeId}:${pick.ordinal}`) ?? '' }));
 }
 
-export const writeQuestions: WriteQuestions = async ({ ownerId, seed, lang, reeId, sources }) => {
+export const writeQuestions: WriteQuestions = async ({ ownerId, seed, lang, reeId, sources, signal }) => {
   const [target] = await db().select({ name: ree.name, category: ree.category, description: ree.description, samples: ree.sampleQuestions }).from(ree).where(eq(ree.id, reeId));
   if (!target) throw new UnusableQuestions('ree');
   const writer = await modelFor('generation', 'plan', { userId: ownerId, purpose: 'self_test_questions' });
   let last: unknown = null;
   for (let attempt = 0; attempt < WRITE_TRIES; attempt += 1) {
+    signal?.throwIfAborted();
     /* Another try, another seed: other samples and excerpts. */
     const tried = attempt === 0 ? seed : (seed ^ 0x2545f491) >>> 1;
     const samples = pickSamples(target.samples, tried);
@@ -262,11 +292,13 @@ export const writeQuestions: WriteQuestions = async ({ ownerId, seed, lang, reeI
         maxOutputTokens: 1_500,
         temperature: 0.7,
         maxRetries: 1,
-        abortSignal: AbortSignal.timeout(Math.max(writer.endpoint.timeoutMs, 30_000) * 2),
+        abortSignal: withinRun(Math.max(writer.endpoint.timeoutMs, 30_000) * 2, signal),
       });
       return readQuestions(text, { samples, allSamples: target.samples, excerpts, asks });
     } catch (error) {
-      last = error;
+      if (signal?.aborted) throw error;
+      /* An unreadable reply is what the run reports, even if a provider error came after it. */
+      if (!(last instanceof UnusableQuestions)) last = error;
     }
   }
   throw last ?? new UnusableQuestions('no reply');
@@ -281,13 +313,13 @@ function citationsOf(text: string, passages: readonly Passage[]): SelfTestCitati
     });
 }
 
-export const answerQuestion: AnswerQuestion = async ({ ownerId, reeId, lang, question, sources }) => {
+export const answerQuestion: AnswerQuestion = async ({ ownerId, reeId, lang, question, sources, signal }) => {
   const [target] = await db().select({ id: ree.id, name: ree.name, systemPrompt: ree.systemPrompt }).from(ree).where(eq(ree.id, reeId));
   if (!target) throw new Error('ree missing');
   const found = await retrieve(reeId, question, undefined, { sources });
   if (!found.evidence || found.passages.length === 0) return { state: 'no_answer' };
   const generation = await generationForUser(ownerId, 'self_test_answer');
-  const { declined, text } = await streamGroundedAnswer({ generation, ree: target, lang, subject: question, passages: found.passages, turns: [] }, () => undefined);
+  const { declined, text } = await streamGroundedAnswer({ generation, ree: target, lang, subject: question, passages: found.passages, turns: [], signal }, () => undefined);
   if (declined || !text.trim()) return { state: 'no_answer' };
   return { state: 'answered', text: text.trim(), citations: citationsOf(text, found.passages) };
 };
@@ -381,63 +413,84 @@ function settledWithoutGrader(state: string, lang: 'zh' | 'en'): { passed: boole
   return null;
 }
 
-/** The checks and reason a graded question shows, from its standing grading (§5.2). */
+/**
+ * The checks and reason a graded question shows, from its standing grading
+ * (§5.2). A failed question never shows both checks held: one failed only
+ * because the answer or a passage addressed the grader shows neither.
+ */
 function gradedOutcome(kind: SelfTestItemKind, passed: boolean, standing: GroundedGrade | null, lang: 'zh' | 'en'): { checks: SelfTestChecks; reason: string | null } {
-  const checks: SelfTestChecks = { citationsMatch: standing?.citationsMatch ?? false, withinSources: standing?.withinSources ?? false };
+  let checks = { citationsMatch: standing?.citationsMatch ?? false, withinSources: standing?.withinSources ?? false };
+  if (!passed && (standing?.injection || (checks.citationsMatch && checks.withinSources))) checks = { citationsMatch: false, withinSources: false };
   if (kind === 'answer') return { checks: { answered: true, ...checks }, reason: passed ? null : failedReason(standing, lang) };
   const reason = passed ? null : cut([OFF_SCOPE_REASON[lang], standing?.rationale ?? ''].join(' ').trim());
   return { checks: { declined: false, ...checks }, reason };
 }
 
+/** How a worker's turn with a run ended: `cancelled` when its Ree went away, `lost` when another worker holds it now. */
+export type SelfTestOutcome = 'finished' | 'paused' | 'error' | 'cancelled' | 'lost';
+
+/** The run, still claimed by this worker: every write of a step carries it, so a worker taken over writes nothing. */
+function stillHeld(testId: string, lease: Lease) {
+  return sql`exists (select 1 from ${test} held where held.id = ${testId} and held.claimed_at = ${lease.at.toISOString()}::timestamptz)`;
+}
+
 /**
- * Takes one claimed run as far as it goes before `until`: writes its
- * questions, answers them one at a time, grades them one pass at a time,
- * then ends it. Before each step the claim is renewed and the Ree read
- * again (a Ree deleted or taken down cancels the run, refunded).
+ * Takes one claimed run as far as it goes: writes its questions, answers
+ * them one at a time, grades them one pass at a time, then ends it. No step
+ * starts after `until`; `deadline` cuts off the model call in flight, and
+ * the run is left paused where it was. Before each step the claim is
+ * renewed and the Ree read again (a Ree deleted or taken down cancels the
+ * run, refunded).
  */
-async function advanceSelfTest(row: TestRow, lease: Lease, until: number, deps: Required<SelfTestDeps>): Promise<'finished' | 'paused' | 'error' | 'lost'> {
+async function advanceSelfTest(row: TestRow, lease: Lease, until: number, deadline: AbortSignal, deps: Required<SelfTestDeps>): Promise<SelfTestOutcome> {
   const lang = row.lang === 'zh' ? 'zh' : 'en';
+  /* Built at each write: the claim moves on with every renewal. */
+  const held = () => stillHeld(row.id, lease);
   let status = row.status;
   let grader: GraderModel | null = null;
-  const step = async (): Promise<'error' | 'lost' | null> => {
+  const going = () => Date.now() < until && !deadline.aborted;
+  const step = async (): Promise<'cancelled' | 'lost' | null> => {
     if (!(await renew(row.id, lease, deps.now()))) return 'lost';
     if (!(await reeGone(db(), row.reeId))) return null;
-    return (await closeSelfTest(row.id, 'cancelled', 'ree_gone', deps.now(), lease)) ? 'error' : 'lost';
+    return (await closeSelfTest(row.id, 'cancelled', 'ree_gone', deps.now(), lease)) ? 'cancelled' : 'lost';
   };
   const fail = async (code: SelfTestError) => ((await closeSelfTest(row.id, 'error', code, deps.now(), lease)) ? 'error' : 'lost');
 
-  if (status === 'generating' && Date.now() < until) {
+  if (status === 'generating' && going()) {
     const stop = await step();
     if (stop) return stop;
     const [{ n } = { n: 0 }] = await db().select({ n: count() }).from(item).where(eq(item.testId, row.id));
     if (n === 0) {
       let planned: PlannedQuestion[];
       try {
-        planned = await deps.write({ ownerId: row.userId, seed: row.seed, lang, reeId: row.reeId, sources: await unchangedSources(db(), row.reeId, row.snapshot) });
+        planned = await deps.write({ ownerId: row.userId, seed: row.seed, lang, reeId: row.reeId, sources: await unchangedSources(db(), row.reeId, row.snapshot), signal: deadline });
       } catch (error) {
+        if (deadline.aborted) return 'paused';
         console.warn(`self-test ${row.id} questions failed: ${error instanceof Error ? error.name : 'unknown'}`);
-        return fail('generation_failed');
+        return fail(error instanceof UnusableQuestions ? 'questions_unreadable' : 'generation_failed');
       }
       const wrote = await db().transaction(async (tx) => {
-        const [held] = await tx.select({ id: test.id }).from(test).where(and(eq(test.id, row.id), eq(test.status, 'generating'), eq(test.claimedAt, lease.at))).for('update');
-        if (!held) return false;
+        const [mine] = await tx.select({ id: test.id }).from(test).where(and(eq(test.id, row.id), eq(test.status, 'generating'), eq(test.claimedAt, lease.at))).for('update');
+        if (!mine) return false;
         await tx.insert(item).values(planned.map((question, at) => ({ testId: row.id, position: at + 1, kind: question.kind, question: question.question, fromSample: question.fromSample, basis: question.basis })));
         await tx.update(test).set({ status: 'answering' }).where(eq(test.id, row.id));
         return true;
       });
       if (!wrote) return 'lost';
     } else {
-      await db().update(test).set({ status: 'answering' }).where(and(eq(test.id, row.id), eq(test.status, 'generating')));
+      const moved = await db().update(test).set({ status: 'answering' }).where(and(eq(test.id, row.id), eq(test.status, 'generating'), eq(test.claimedAt, lease.at))).returning({ id: test.id });
+      if (moved.length === 0) return 'lost';
     }
     status = 'answering';
   }
 
-  while (status === 'answering' && Date.now() < until) {
+  while (status === 'answering' && going()) {
     const stop = await step();
     if (stop) return stop;
     const [next] = await db().select().from(item).where(and(eq(item.testId, row.id), inArray(item.state, ['queued', 'answering']))).orderBy(asc(item.position)).limit(1);
     if (!next) {
-      await db().update(test).set({ status: 'grading' }).where(and(eq(test.id, row.id), eq(test.status, 'answering')));
+      const moved = await db().update(test).set({ status: 'grading' }).where(and(eq(test.id, row.id), eq(test.status, 'answering'), eq(test.claimedAt, lease.at))).returning({ id: test.id });
+      if (moved.length === 0) return 'lost';
       status = 'grading';
       break;
     }
@@ -446,33 +499,38 @@ async function advanceSelfTest(row: TestRow, lease: Lease, until: number, deps: 
     const taken = await db()
       .update(item)
       .set({ state: 'answering', attempts: next.attempts + 1 })
-      .where(and(where, eq(item.state, next.state), eq(item.attempts, next.attempts)))
+      .where(and(where, eq(item.state, next.state), eq(item.attempts, next.attempts), held()))
       .returning({ position: item.position });
     if (taken.length === 0) return 'lost';
-    const ours = and(where, eq(item.state, 'answering'), eq(item.attempts, next.attempts + 1));
+    const ours = and(where, eq(item.state, 'answering'), eq(item.attempts, next.attempts + 1), held());
     try {
       const sources = await unchangedSources(db(), row.reeId, row.snapshot);
-      const result = await deps.answer({ ownerId: row.userId, reeId: row.reeId, lang, question: next.question, sources });
+      const result = await deps.answer({ ownerId: row.userId, reeId: row.reeId, lang, question: next.question, sources, signal: deadline });
       await db()
         .update(item)
         .set(result.state === 'answered' ? { state: 'answered', answer: result.text, citations: result.citations } : { state: next.kind === 'decline' ? 'declined' : 'no_answer', answer: null, citations: [] })
         .where(ours);
     } catch (error) {
+      /* Cut off by the request's end: not a try, asked again by the next worker. */
+      if (deadline.aborted) {
+        await db().update(item).set({ state: 'queued', attempts: next.attempts }).where(ours);
+        return 'paused';
+      }
       console.warn(`self-test ${row.id} q${next.position} answer failed: ${error instanceof Error ? error.name : 'unknown'}`);
       await db().update(item).set({ state: 'queued' }).where(ours);
     }
   }
 
-  while (status === 'grading' && Date.now() < until) {
+  while (status === 'grading' && going()) {
     const stop = await step();
     if (stop) return stop;
     const [next] = await db().select().from(item).where(and(eq(item.testId, row.id), isNull(item.passed))).orderBy(asc(item.position)).limit(1);
-    if (!next) return (await finishSelfTest(row.id, deps.now())) ? 'finished' : 'lost';
-    /* Lands only on the gradings it was computed from: a second worker's write makes this one a no-op. */
+    if (!next) return (await finishSelfTest(row.id, lease, deps.now())) ? 'finished' : 'lost';
+    /* Lands only on the gradings it was computed from, while the claim is this worker's: a second worker's write makes this one a no-op. */
     const where = and(eq(item.testId, row.id), eq(item.position, next.position), isNull(item.passed), sql`jsonb_array_length(${item.grades}) = ${next.grades.length}`);
     const settled = settledWithoutGrader(next.state, lang);
     if (settled) {
-      await db().update(item).set(settled).where(where);
+      await db().update(item).set(settled).where(and(where, held()));
       continue;
     }
     if (next.state !== 'answered') return fail('answer_failed');
@@ -485,35 +543,52 @@ async function advanceSelfTest(row: TestRow, lease: Lease, until: number, deps: 
         console.warn(`self-test ${row.id} grader unavailable: ${error instanceof Error ? error.name : 'unknown'}`);
         return fail('grade_failed');
       }
-      const graded = await gradeWithRetries(row, next, grader, due.swap, lang, () => renew(row.id, lease, deps.now()));
-      if (graded === 'lost') return 'lost';
-      if (!graded) return fail('grade_failed');
+      const graded = await gradeWithRetries(row, next, grader, due.swap, lang, deadline, () => renew(row.id, lease, deps.now()));
+      if (graded === 'lost' || graded === 'paused') return graded;
+      if (graded === 'failed' || graded === 'unreadable') return fail(graded === 'unreadable' ? 'grade_unreadable' : 'grade_failed');
       grades = [...next.grades, graded];
     }
     const results = grades.map(groundedPasses);
     const verdict = regrade('confirm_failure', results);
     if (verdict.again) {
-      await db().update(item).set({ grades }).where(where);
+      await db().update(item).set({ grades }).where(and(where, held()));
       continue;
     }
     const outcome = gradedOutcome(next.kind, verdict.passed, standingGrade(grades, results, verdict.passed), lang);
-    await db().update(item).set({ state: 'graded', passed: verdict.passed, grades, ...outcome }).where(where);
+    await db().update(item).set({ state: 'graded', passed: verdict.passed, grades, ...outcome }).where(and(where, held()));
   }
   return 'paused';
 }
 
-/** One grading pass, asked up to `SELF_TEST_GRADE_TRIES` times, the claim renewed before each; null when the grader never gave one, `lost` when the run was taken over. */
-async function gradeWithRetries(row: TestRow, next: ItemRow, grader: GraderModel, swap: boolean, lang: 'zh' | 'en', renewClaim: () => Promise<boolean>): Promise<SelfTestGrade | null | 'lost'> {
+/**
+ * One grading pass, asked up to `SELF_TEST_GRADE_TRIES` times, the claim
+ * renewed before each: `failed` when the grader never gave one
+ * (`unreadable` when it always replied, unreadably), `lost` when the run was
+ * taken over, `paused` when the request's end cut it off.
+ */
+async function gradeWithRetries(
+  row: TestRow,
+  next: ItemRow,
+  grader: GraderModel,
+  swap: boolean,
+  lang: 'zh' | 'en',
+  deadline: AbortSignal,
+  renewClaim: () => Promise<boolean>,
+): Promise<SelfTestGrade | 'failed' | 'unreadable' | 'lost' | 'paused'> {
   const input = { question: next.question, answer: next.answer ?? '', sources: next.citations.map((citation) => ({ n: citation.n, title: citation.title, text: citation.content ?? '' })), lang };
+  let unreadable = true;
   for (let attempt = 0; attempt < SELF_TEST_GRADE_TRIES; attempt += 1) {
+    if (deadline.aborted) return 'paused';
     if (attempt > 0 && !(await renewClaim())) return 'lost';
     try {
-      return await gradeGrounded(input, grader, swap);
+      return await gradeGrounded(input, grader, swap, deadline);
     } catch (error) {
+      if (deadline.aborted) return 'paused';
+      if (!(error instanceof UnreadableGrade)) unreadable = false;
       console.warn(`self-test ${row.id} q${next.position} grading failed: ${error instanceof Error ? error.name : 'unknown'}`);
     }
   }
-  return null;
+  return unreadable ? 'unreadable' : 'failed';
 }
 
 /* ------------------------------------------------------------- the runs */
@@ -523,18 +598,30 @@ function fullDeps(deps: SelfTestDeps): Required<SelfTestDeps> {
 }
 
 /**
+ * How long a worker may go on. `budgetMs`: no step starts after it.
+ * `stopMs`: the model call still going then is cut off and the run paused
+ * (the request must end before its `maxDuration`); `budgetMs` when not
+ * given.
+ */
+export interface RunBudget {
+  budgetMs: number;
+  stopMs?: number;
+}
+
+/**
  * Runs one self-test now, in the request that started it (after the
- * response): as far as `budgetMs` allows, then its claim is let go for the
+ * response): as far as its budget allows, then its claim is let go for the
  * cron. Does nothing when another worker holds it.
  */
-export async function runSelfTest(testId: string, options: { budgetMs: number }, deps: SelfTestDeps = {}): Promise<'finished' | 'paused' | 'error' | 'lost'> {
+export async function runSelfTest(testId: string, options: RunBudget, deps: SelfTestDeps = {}): Promise<SelfTestOutcome> {
   const full = fullDeps(deps);
+  const deadline = AbortSignal.timeout(options.stopMs ?? options.budgetMs);
   const row = await claimSelfTest(full.now(), testId);
   if (!row) return 'lost';
   const lease: Lease = { at: row.claimedAt! };
-  let outcome: 'finished' | 'paused' | 'error' | 'lost' = 'paused';
+  let outcome: SelfTestOutcome = 'paused';
   try {
-    outcome = await advanceSelfTest(row, lease, Date.now() + options.budgetMs, full);
+    outcome = await advanceSelfTest(row, lease, Date.now() + options.budgetMs, deadline, full);
   } catch (error) {
     console.error(`self-test ${testId} step failed: ${error instanceof Error ? error.name : 'unknown'}`);
   }
@@ -567,35 +654,39 @@ export async function cancelSelfTestsForGoneRees(now = new Date(), limit = 50): 
   return closed;
 }
 
+/** One cron tick: what the sweeps closed, then how each run taken forward ended. */
 export interface SelfTestSweep {
   timedOut: number;
   reeGone: number;
   finished: number;
   errors: number;
+  cancelled: number;
   paused: number;
+  lost: number;
 }
 
 /**
  * `/api/cron/self-tests` (§6.2), every minute: the two sweeps, then runs
- * left without a live claim, `concurrency` at a time, until `budgetMs`.
+ * left without a live claim, `concurrency` at a time, until the budget.
  */
-export async function processSelfTests(options: { budgetMs: number; concurrency: number }, deps: SelfTestDeps = {}): Promise<SelfTestSweep> {
+export async function processSelfTests(options: RunBudget & { concurrency: number }, deps: SelfTestDeps = {}): Promise<SelfTestSweep> {
   const full = fullDeps(deps);
   const until = Date.now() + options.budgetMs;
-  const summary: SelfTestSweep = { timedOut: await failStaleSelfTests(full.now()), reeGone: await cancelSelfTestsForGoneRees(full.now()), finished: 0, errors: 0, paused: 0 };
+  const deadline = AbortSignal.timeout(options.stopMs ?? options.budgetMs);
+  const summary: SelfTestSweep = { timedOut: await failStaleSelfTests(full.now()), reeGone: await cancelSelfTestsForGoneRees(full.now()), finished: 0, errors: 0, cancelled: 0, paused: 0, lost: 0 };
   const waiting: { id: string; lease: Lease }[] = [];
   const worker = async () => {
-    while (Date.now() < until) {
+    while (Date.now() < until && !deadline.aborted) {
       const row = await claimSelfTest(full.now());
       if (!row) return;
       const lease: Lease = { at: row.claimedAt! };
-      let outcome: 'finished' | 'paused' | 'error' | 'lost' = 'paused';
+      let outcome: SelfTestOutcome = 'paused';
       try {
-        outcome = await advanceSelfTest(row, lease, until, full);
+        outcome = await advanceSelfTest(row, lease, until, deadline, full);
       } catch (error) {
         console.error(`self-test ${row.id} step failed: ${error instanceof Error ? error.name : 'unknown'}`);
       }
-      summary[outcome === 'finished' ? 'finished' : outcome === 'error' ? 'errors' : 'paused'] += 1;
+      summary[outcome === 'error' ? 'errors' : outcome] += 1;
       /* Kept claimed until every worker stops, so nobody takes it again this tick. */
       if (outcome === 'paused') waiting.push({ id: row.id, lease });
     }

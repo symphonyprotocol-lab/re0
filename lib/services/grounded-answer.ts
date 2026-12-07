@@ -66,7 +66,17 @@ type Generation = Awaited<ReturnType<typeof generationForUser>>;
  * after closing the text part it opened.
  */
 export async function streamGroundedAnswer(
-  args: { generation: Generation; ree: Pick<Ree, 'id' | 'name' | 'systemPrompt'>; lang: 'zh' | 'en'; subject: string; passages: readonly Passage[]; turns: { role: 'user' | 'assistant'; content: string }[]; images?: readonly ImagePart[] },
+  args: {
+    generation: Generation;
+    ree: Pick<Ree, 'id' | 'name' | 'systemPrompt'>;
+    lang: 'zh' | 'en';
+    subject: string;
+    passages: readonly Passage[];
+    turns: { role: 'user' | 'assistant'; content: string }[];
+    images?: readonly ImagePart[];
+    /** Cuts the answer off before its own time limit (a self-test's request ending). */
+    signal?: AbortSignal;
+  },
   emit: Emit,
 ): Promise<{ declined: boolean; endedOnSentinel: boolean; text: string; model: string }> {
   const { generation, ree, subject, passages, turns, images = [] } = args;
@@ -82,7 +92,7 @@ export async function streamGroundedAnswer(
       maxOutputTokens: MAX_OUTPUT_TOKENS,
       temperature: 0.2,
       maxRetries: 1,
-      abortSignal: AbortSignal.timeout(Math.min(Math.max(generation.endpoint.timeoutMs, 30_000) * 2, ANSWER_STREAM_TIMEOUT_MAX_MS)),
+      abortSignal: ((own) => (args.signal ? AbortSignal.any([own, args.signal]) : own))(AbortSignal.timeout(Math.min(Math.max(generation.endpoint.timeoutMs, 30_000) * 2, ANSWER_STREAM_TIMEOUT_MAX_MS))),
     });
     let decided: boolean | null = null;
     let finishReason: string | null = null;

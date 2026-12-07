@@ -7,8 +7,10 @@ import { runSelfTest, startSelfTest, type StartRefusal } from '@/lib/services/se
 
 export const maxDuration = 300;
 
-/** The run started here goes on after the response for this long; the cron takes over what is left. */
+/** The run started here starts no step after this; the cron takes over what is left. */
 const RUN_BUDGET_MS = 240_000;
+/** A model call still going this long after the start is cut off and the run paused, inside `maxDuration`. */
+const RUN_STOP_MS = 285_000;
 
 const STATUS: Record<StartRefusal['code'], number> = {
   not_found: 404,
@@ -42,7 +44,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     return fail(result.code, STATUS[result.code]);
   }
   if (isOpenSelfTest(result.status)) {
-    after(() => runSelfTest(result.testId, { budgetMs: RUN_BUDGET_MS }).catch((error: unknown) => console.error(`self-test ${result.testId} not run: ${error instanceof Error ? error.name : 'unknown'}`)));
+    after(() => runSelfTest(result.testId, { budgetMs: RUN_BUDGET_MS, stopMs: RUN_STOP_MS }).catch((error: unknown) => console.error(`self-test ${result.testId} not run: ${error instanceof Error ? error.name : 'unknown'}`)));
   }
   return json({ selfTest: { id: result.testId, status: result.status, started: result.started } }, result.started ? 201 : 200);
 }
