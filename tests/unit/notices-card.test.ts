@@ -10,6 +10,7 @@ vi.mock('next/navigation', () => ({ usePathname: () => '/notifications', useRout
 const { NoticesTab } = await import('@/components/settings/notices-tab');
 const { AccountPage } = await import('@/components/account/parts');
 const t = messages('zh');
+const NOW = Date.parse('2026-11-25T00:00:00.000Z');
 
 const render = (props: Parameters<typeof NoticesTab>[0], locale: 'zh' | 'en' = 'zh') =>
   renderToStaticMarkup(
@@ -19,27 +20,28 @@ const notice = (id: string, kind: string, readAt: string | null = null, params =
 
 describe('the notices card', () => {
   it('says 通知 once, as the page’s heading, and has nothing to mark when everything is read', () => {
-    const html = render({ items: [], total: 0, page: 1, size: 20, unread: 0 });
+    const html = render({ items: [], total: 0, page: 1, size: 20, unread: 0, now: NOW });
     expect(html.match(/<h1[^>]*>[^<]*<\/h1>/g)).toEqual(['<h1 class="ui-h1">通知</h1>']);
     expect(html).toMatch(new RegExp(`<button[^>]*disabled=""[^>]*>(?:<svg.*?</svg>)?${t.notices.markAll}</button>`));
     expect(html).toContain(t.notices.empty);
-    expect(html).toContain('href="/zh/explore"');
+    expect(html).toContain(t.notices.emptyBody);
   });
 
   it('marks the unread ones in words too, and can mark them all', () => {
-    const html = render({ items: [notice('a', 'chats_removal'), notice('b', 'chats_removal', '2026-11-25T00:00:00.000Z')], total: 2, page: 1, size: 20, unread: 1 });
+    const html = render({ items: [notice('a', 'chats_removal'), notice('b', 'chats_removal', '2026-11-25T00:00:00.000Z')], total: 2, page: 1, size: 20, unread: 1, now: NOW });
     expect(html.match(/<li class="is-new">/g)).toHaveLength(1);
     expect(html.match(new RegExp(`>${t.notices.unread} <`, 'g'))).toHaveLength(1);
     expect(html).not.toMatch(new RegExp(`<button[^>]*disabled=""[^>]*>(?:<svg.*?</svg>)?${t.notices.markAll}</button>`));
   });
 
   it('keeps the filter on every page of it, and an empty one leads back to all of them', () => {
-    const html = render({ items: [notice('a', 'payout')], total: 45, page: 2, size: 20, unread: 0, group: 'money' });
+    const html = render({ items: [notice('a', 'payout')], total: 45, page: 2, size: 20, unread: 0, group: 'money', now: NOW });
     expect(html).toMatch(/<a aria-current="page"[^>]*href="\/notifications\?type=money"/);
-    expect(html).toMatch(/<a rel="prev"[^>]*href="\/notifications\?type=money"/);
-    expect(html).toMatch(/<a rel="next"[^>]*href="\/notifications\?type=money&amp;page=3"/);
+    /* ListPager's steps: links that keep the type. */
+    const steps = Object.fromEntries([...html.matchAll(/<a [^>]*>/g)].map(([tag]) => [/aria-label="([^"]*)"/.exec(tag)?.[1], /href="([^"]*)"/.exec(tag)?.[1]]));
+    expect([steps[t.common.pager.previous], steps[t.common.pager.next]]).toEqual(['/notifications?type=money', '/notifications?type=money&amp;page=3']);
     expect(html).toContain('第 21–40 项，共 45 项');
-    const none = render({ items: [], total: 0, page: 1, size: 20, unread: 0, group: 'posts' });
+    const none = render({ items: [], total: 0, page: 1, size: 20, unread: 0, group: 'posts', now: NOW });
     expect(none).toContain(t.account.notices.emptyGroup);
     expect(none).not.toContain(t.notices.empty);
     expect(none).toMatch(new RegExp(`href="/notifications">${t.account.notices.showAll}`));
@@ -50,7 +52,7 @@ describe('the notices card', () => {
     const item = { id: '00000000-0000-4000-8000-0000000000f1', kind: 'visitor_ask_paused', text: '', params: { ree: '退款顾问', reeId, fee: 20 }, refId: reeId, readAt: null, createdAt: '2026-11-24T08:00:00.000Z' };
     for (const locale of ['zh', 'en'] as const) {
       const m = messages(locale);
-      const html = renderToStaticMarkup(createElement(I18nProvider, { locale, t: m, children: createElement(NoticesTab, { items: [item], total: 1, page: 1, size: 20, unread: 1 }) }));
+      const html = renderToStaticMarkup(createElement(I18nProvider, { locale, t: m, children: createElement(NoticesTab, { items: [item], total: 1, page: 1, size: 20, unread: 1, now: NOW }) }));
       expect(html).toContain(locale === 'zh' ? '今天有访客没能在分享页向你的 Ree「退款顾问」免登录提问：你的余额不够支付一个回答 20 credits 的基本使用费。' : 'Visitors could not ask your Ree “退款顾问” on its share page today: your balance cannot cover the 20-credit base fee of one answer.');
       expect(html).toMatch(new RegExp(`href="[^"]*/settings\\?tab=balance"[^>]*>${m.notices.open.topUp}`));
       expect(html).toMatch(new RegExp(`href="[^"]*/rees/${reeId}/settings#visitor-asks"[^>]*>${m.notices.open.visitorAsks}`));

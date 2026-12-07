@@ -10,6 +10,8 @@ import { AccountNav, AccountPage } from '@/components/account/parts';
 import { AccountForm } from '@/components/settings/account-form';
 import { BillingTab } from '@/components/billing/billing-tab';
 import { BalanceTab } from '@/components/billing/balance-tab';
+import { RedeemCard } from '@/components/billing/redeem-card';
+import { PayoutCard } from '@/components/payouts/payout-card';
 import { Connections } from '@/components/settings/connections';
 import { RoleTab } from '@/components/settings/role-tab';
 import { ApiKeysTab } from '@/components/settings/api-keys-tab';
@@ -24,12 +26,13 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.settings.title };
 }
 
-const TABS = ['account', 'role', 'connections', 'balance', 'billing', 'invite', 'api'] as const;
+const TABS = ['account', 'role', 'connections', 'balance', 'billing', 'redeem', 'invite', 'payouts', 'api'] as const;
 const OUTCOMES = ['connected', 'canceled', 'failed'] as const;
 
 /**
- * `/settings?tab=account|role|connections|balance|billing|invite|api` (`tab=notices` now goes to `/notifications`). Connections holds GitHub and
- * the domain claims (step 2); balance holds credits, Plan / Pack and payouts; billing holds the
+ * `/settings?tab=account|role|connections|balance|billing|redeem|invite|payouts|api` (`tab=notices` now goes to `/notifications`). Connections holds GitHub and
+ * the domain claims (step 2); balance holds credits and Plan / Pack; redeem a code field (`code` fills it,
+ * from `/redeem`); payouts the withdrawals and their history; billing holds the
  * ledger (`activity`, reporting period, search, and pagination). `checkout` belongs to balance.
  * Role holds the verification threshold and application, notices the
  * in-app notices (step 5; `page` is the notices' parameter). API holds the
@@ -60,10 +63,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             { label: s.tabs.connections, href: '/settings?tab=connections', current: tab === 'connections', icon: 'link' },
             { label: s.tabs.balance, href: '/settings?tab=balance', current: tab === 'balance', icon: 'layers' },
             { label: nav.ledger, href: '/settings?tab=billing', current: tab === 'billing', icon: 'list' },
-            /* Both are parts of the balance tab, where /redeem, the notices and old links go. */
-            { label: nav.redeem, href: '/settings?tab=balance#redeem', current: false, icon: 'gift' },
+            { label: nav.redeem, href: '/settings?tab=redeem', current: tab === 'redeem', icon: 'gift' },
             { label: t.invites.panel.tab, href: '/settings?tab=invite', current: tab === 'invite', icon: 'users' },
-            { label: nav.payouts, href: '/settings?tab=balance#payouts', current: false, icon: 'wallet' },
+            { label: nav.payouts, href: '/settings?tab=payouts', current: tab === 'payouts', icon: 'wallet' },
             { label: nav.api, href: '/settings?tab=api', current: tab === 'api', icon: 'key' },
           ]}
         />
@@ -82,6 +84,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 providerHandle: user.providerHandle,
                 lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
               }}
+              now={Date.now()}
             />
           ) : tab === 'connections' ? (
             <Connections
@@ -98,6 +101,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <InviteTab panel={await invitePanel(user.id)} identityClosed={submissionClosed(await kycOverview(user.id))} />
           ) : tab === 'balance' ? (
             <BalanceTab userId={user.id} query={query} />
+          ) : tab === 'redeem' ? (
+            <RedeemCard initialCode={typeof query.code === 'string' ? query.code.slice(0, 60) : ''} />
+          ) : tab === 'payouts' ? (
+            <PayoutCard userId={user.id} />
           ) : (
             <BillingTab userId={user.id} query={query} />
           )}

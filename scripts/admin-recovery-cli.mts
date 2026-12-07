@@ -5,18 +5,30 @@
  * It reads no env files: the connection string comes only from the hidden
  * prompt, and goes neither into the environment nor the shell's history. It
  * needs a real terminal at both ends, so a link is not piped into a file.
- * DATABASE_WS_PROXY, for a local database only, is passed in the environment.
+ * DATABASE_WS_PROXY, for a local database only, is passed in the environment,
+ * and so is DB_DRIVER (lib/infra/db-driver.ts); with `pg` the proxy is not used.
  */
 import { createInterface } from 'node:readline/promises';
 import { Client, neonConfig } from '@neondatabase/serverless';
+import { drizzle as pgDrizzle } from 'drizzle-orm/node-postgres';
 import { drizzle } from 'drizzle-orm/neon-serverless';
+import pg from 'pg';
 import * as schema from '../db/schema.js';
+import { databaseDriver, directPgConnection, PG_CONNECT_TIMEOUT_MS } from '../lib/infra/db-driver.js';
 import { RecoveryRefused, runRecoveryCommand, type Connection, type RecoveryDatabase, type Target, type Terminal } from './admin-recovery.js';
 
 const { stdin, stdout } = process;
 
 if (!stdin.isTTY || !stdout.isTTY) {
   console.error('refused: run this in a terminal, without redirecting its input or output');
+  process.exit(1);
+}
+
+let driver: ReturnType<typeof databaseDriver>;
+try {
+  driver = databaseDriver();
+} catch (error) {
+  console.error(`refused: ${(error as Error).message}`);
   process.exit(1);
 }
 
@@ -70,6 +82,7 @@ async function connect(target: Target): Promise<Connection> {
   const proxy = process.env.DATABASE_WS_PROXY;
   /* The local proxy is never used for a remote database. */
   if (proxy && !target.local) throw new RecoveryRefused('unset DATABASE_WS_PROXY; it is only for a local database');
+  if (driver === 'pg') return connectWithPg(target);
   if (proxy) {
     neonConfig.wsProxy = () => proxy;
     neonConfig.useSecureWebSocket = false;
@@ -82,6 +95,20 @@ async function connect(target: Target): Promise<Connection> {
   client.on('error', () => undefined);
   await client.connect();
   return { database: drizzle(client, { schema }) as unknown as RecoveryDatabase, close: () => client.end() };
+}
+
+async function connectWithPg(target: Target): Promise<Connection> {
+  let connection;
+  try {
+    connection = directPgConnection(target.url, 'the connection string');
+  } catch (error) {
+    /* Its message is fixed text and never holds the string. */
+    throw new RecoveryRefused((error as Error).message);
+  }
+  const client = new pg.Client({ ...connection, connectionTimeoutMillis: PG_CONNECT_TIMEOUT_MS, keepAlive: true });
+  client.on('error', () => undefined);
+  await client.connect();
+  return { database: pgDrizzle(client, { schema }) as unknown as RecoveryDatabase, close: () => client.end() };
 }
 
 process.exitCode = await runRecoveryCommand(process.argv.slice(2), terminal, connect);

@@ -5,9 +5,9 @@
  * again, and the next attempt embeds only what was not staged -- nobody pays
  * twice. After `KNOWLEDGE_MAX_RESUMES` the source fails as `interrupted`.
  */
+import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { KNOWLEDGE_CLAIM_WINDOW_MS, KNOWLEDGE_HEARTBEAT_STALE_MS, KNOWLEDGE_MAX_RESUMES, KNOWLEDGE_SLOT_POOLS, KNOWLEDGE_STAGE_SLICE } from '@/lib/constants';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { asc, count, eq, inArray } from 'drizzle-orm';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
 import { expectChargedAtLeastCost, knowledgeBill } from './billing-audit';

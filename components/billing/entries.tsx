@@ -10,9 +10,16 @@ import { periodParams, type PeriodFilter } from '@/lib/domain/statistics';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDateTime, formatNumber } from '@/i18n/format';
 import { LedgerPeriod } from '@/components/account/ledger-period';
-import { Figures, Section } from '@/components/account/parts';
-import { Pagination } from '@/components/ui/kit/choices';
-import { Badge, Button, Input, Select } from '@/components/ui/kit/parts';
+import { Section } from '@/components/account/parts';
+import { Icon } from '@/components/ui/icons';
+import { DataTable } from '@/components/ui/kit/data-table';
+import { ListPager } from '@/components/ui/kit/list-pager';
+import { Badge, Button } from '@/components/ui/kit/parts';
+import { StatTiles } from '@/components/ui/kit/stat-tiles';
+import './billing.css';
+
+/** A row's day as the design writes it (2026-11-30), on the site's clock; the full time stays in its tooltip. */
+const dayOf = (value: Date | string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuching', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
 
 /**
  * The ledger (prototype `ledger()`): 全部 / 消费 / 收入, paged on the server.
@@ -67,46 +74,45 @@ export function Entries({
   /*
    * The note as the reader reads it: the fixed English labels the ledger
    * stores ('post summary', 'post answer', 'visitor answer', 'ai answer',
-   * 'charged X of Y') in their language; a post answer, and a share-page
-   * visitor's question its owner paid for, keep the Ree's name, marked as one.
+   * 'charged X of Y') in their language. The Ree's name is in the row's
+   * title (`titleOf`), so a note that only named the Ree adds nothing.
    */
   const noteOf = (entry: EntryRow): string | null => {
     const raw = entry.note ?? '';
     const tail = /(?:^| · )charged (\d+) of (\d+)$/.exec(raw);
     const label = tail ? raw.slice(0, tail.index) : raw;
     const known = ({ post: b.notes.post, 'post answer': b.notes.postAnswer, 'visitor answer': b.notes.visitorAnswer, 'post summary': b.notes.postSummary, 'ai answer': b.notes.aiAnswer } as Record<string, string>)[label];
-    const head = entry.reeName ? (label === 'post answer' || label === 'visitor answer' ? `${entry.reeName} · ${known}` : entry.reeName) : (known ?? (label || null));
+    const head = entry.reeName ? (label === 'post answer' || label === 'visitor answer' ? known : null) : (known ?? (label || null));
     /* The charge of a question's or a knowledge run's settlement is shown apart (`charged`); any other keeps it in the note. */
     const shownApart = entry.reason === 'knowledge_settle' || entry.reason === 'query_base' || entry.reason === 'query_fee_paid';
     const charge = tail && !shownApart ? fill(b.notes.charged, { charged: formatNumber(Number(tail[1]), locale), held: formatNumber(Number(tail[2]), locale) }) : null;
     return [head, charge].filter(Boolean).join(' · ') || null;
   };
 
+  const sourceName = (source: string) => b.sources[source as keyof typeof b.sources] ?? source;
+
+  /* What the row was, and for which Ree (v47: 「提问 · 新加坡雇佣法问答」). */
+  const titleOf = (entry: EntryRow) => (entry.reeName ? `${b.reasons[entry.reason]} · ${entry.reeName}` : b.reasons[entry.reason]);
+
   const charged = (entry: EntryRow) => {
     const amount = entry.reason === 'knowledge_settle' || entry.reason === 'query_base' || entry.reason === 'query_fee_paid' ? chargedFromNote(entry.note) : null;
     return amount === null ? null : fill(b.charged, { n: formatNumber(amount, locale) });
   };
 
-  const pages = Math.max(1, Math.ceil(total / size));
-  const range = total ? fill(t.common.pager.range, { from: (page - 1) * size + 1, to: Math.min(page * size, total), total }) : t.common.pager.empty;
-
   return (
     <Section id="credit-activity" title={b.activity.title} className={`acct-ledger${pending ? ' is-pending' : ''}`}>
-      <p className="ui-small">{b.activity.hint}</p>
+      <p className="bill-fine">{b.activity.hint}</p>
       <LedgerPeriod filter={selection.filter} onChange={(next) => go({ filter: next })} />
       <div aria-busy={pending}>
-        <Figures
-          items={(['spend', 'income', 'purchases'] as const).filter((key) => !official || key !== 'income').map((key) => ({
-            label: b.reporting[key],
-            value: (
-              <>
-                {formatNumber(summary[key], locale)} <small>credits</small>
-              </>
-            ),
-          }))}
+        <StatTiles
+          label={b.activity.title}
+          className="bill-figures"
+          items={(['spend', 'income', 'purchases'] as const)
+            .filter((key) => !official || key !== 'income')
+            .map((key) => ({ value: formatNumber(summary[key], locale), label: b.reporting[key] }))}
         />
       </div>
-      <p className="ui-small">{b.reporting.note}</p>
+      <p className="bill-fine">{b.reporting.note}</p>
       <div className="acct-bar">
         <div className="acct-chips" role="group" aria-label={b.activity.label}>
           {activities.map((value) => (
@@ -124,8 +130,10 @@ export function Entries({
             go({ q: String(new FormData(event.currentTarget).get('q') ?? '').trim() });
           }}
         >
-          <Input round type="search" name="q" defaultValue={filter.q} aria-label={b.reporting.search} placeholder={b.reporting.search} maxLength={200} />
-          <Button type="submit" icon="search">{t.account.ledger.search}</Button>
+          <label className="bill-search">
+            <Icon name="search" className="" />
+            <input type="search" name="q" defaultValue={filter.q} aria-label={b.reporting.search} placeholder={b.reporting.search} maxLength={200} enterKeyHint="search" />
+          </label>
           {filter.q && <Button onClick={() => go({ q: '' })}>{t.account.ledger.clear}</Button>}
         </form>
       </div>
@@ -133,54 +141,61 @@ export function Entries({
         {items.length === 0 ? (
           <p className="acct-none">{b.activity.empty}</p>
         ) : (
-          /* On a phone each row becomes a block (account.css), which drops a table's own roles: they are written out. */
-          <table className="acct-table" role="table">
-            <thead role="rowgroup">
-              <tr role="row">
-                <th role="columnheader" scope="col">{b.activity.item}</th>
-                <th role="columnheader" scope="col">{b.activity.time}</th>
-                <th role="columnheader" scope="col">{b.activity.sources}</th>
-                <th role="columnheader" scope="col" className="is-number">Credits</th>
-              </tr>
-            </thead>
-            <tbody role="rowgroup">
-              {items.map((entry) => (
-                <tr key={entry.id} role="row">
-                  <td role="cell">
-                    <strong>{b.reasons[entry.reason]}</strong>
-                    {charged(entry) && <small>{charged(entry)}</small>}
-                    {noteOf(entry) && <small>{noteOf(entry)}</small>}
-                  </td>
-                  <td role="cell">{formatDateTime(entry.createdAt, locale)}</td>
-                  <td role="cell">
-                    <span className="acct-sources">
+          <DataTable
+            label={b.activity.title}
+            className="acct-ledger-table"
+            columns="minmax(0, 2.2fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 0.9fr)"
+            head={[b.activity.item, b.activity.sources, 'Credits', b.activity.time]}
+            rows={items.map((entry) => ({
+              key: entry.id,
+              cells: [
+                {
+                  wide: true,
+                  className: 'acct-ledger-item',
+                  content: (
+                    <>
+                      <b>{titleOf(entry)}</b>
+                      {charged(entry) && <small>{charged(entry)}</small>}
+                      {noteOf(entry) && <small>{noteOf(entry)}</small>}
+                    </>
+                  ),
+                },
+                {
+                  label: b.activity.sources,
+                  content: (
+                    /* The kinds of credit the row moved, as badges (v47); how much of each stays in the tooltip. */
+                    <span className="acct-sources" title={entry.sources.map((source) => `${sourceName(source.source)} ${formatNumber(source.amount, locale)}`).join(' · ') || undefined}>
                       {entry.sources.map((source) => (
-                        <Badge key={source.source}>
-                          {b.sources[source.source as keyof typeof b.sources] ?? source.source} {formatNumber(source.amount, locale)}
+                        <Badge key={source.source} tone="mute">
+                          {sourceName(source.source)}
                         </Badge>
                       ))}
                     </span>
-                  </td>
-                  <td role="cell" className={`is-number acct-amount${entry.delta > 0 ? ' is-in' : ''}`}>
-                    {entry.delta > 0 ? '+' : ''}
-                    {formatNumber(entry.delta, locale)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  ),
+                },
+                {
+                  label: 'Credits',
+                  className: entry.delta > 0 ? 'is-in' : 'is-out',
+                  content: (
+                    <b>
+                      {entry.delta > 0 ? '+' : entry.delta < 0 ? '\u2212' : ''}
+                      {formatNumber(Math.abs(entry.delta), locale)}
+                    </b>
+                  ),
+                },
+                {
+                  label: b.activity.time,
+                  content: (
+                    <time dateTime={new Date(entry.createdAt).toISOString()} title={formatDateTime(entry.createdAt, locale)}>
+                      {dayOf(entry.createdAt)}
+                    </time>
+                  ),
+                },
+              ],
+            }))}
+          />
         )}
-        <div className="acct-pager">
-          <span>{range}</span>
-          <Pagination page={page} pages={pages} onPage={(value) => go({ page: value })} />
-          <Select label={t.common.pager.perPage} value={size} onChange={(event) => go({ size: Number(event.target.value) })}>
-            {LIST_PAGE_SIZES.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </Select>
-        </div>
+        <ListPager page={page} size={size} total={total} sizes={LIST_PAGE_SIZES} sizeLabel={`${b.activity.title} · ${t.common.pager.perPage}`} onPage={(value) => go({ page: value })} onSize={(value) => go({ size: value })} />
       </div>
     </Section>
   );

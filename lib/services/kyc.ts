@@ -16,6 +16,7 @@ import type { UserRole } from '@/lib/domain/roles';
 import { reportingDate } from '@/lib/domain/statistics';
 import { uploadTicket, type UploadTicket } from '@/lib/infra/blob';
 import { blobInfo, deleteBlobs, listByPrefix, signedReadUrl } from '@/lib/infra/blob-access';
+import { assertStorageWritable } from '@/lib/infra/storage-settings';
 import { db, schema, type Executor } from '@/lib/infra/db';
 import { AdminInputError, audit } from '@/lib/services/admin';
 import { holdKycSubmissionsOpen, kycSubmissionsOpen } from '@/lib/services/kyc-availability';
@@ -84,6 +85,7 @@ async function submitter(executor: Executor, userId: string): Promise<{ role: Us
  * `submitKyc` refuses that file, and the purge deletes it as unsubmitted.
  */
 export async function kycUploadTicket(userId: string, input: { contentType?: unknown; size?: unknown }): Promise<UploadTicket & { contentType: string }> {
+  assertStorageWritable();
   if (!(await kycSubmissionsOpen())) throw new KycRefused('kyc_closed');
   const contentType = typeof input.contentType === 'string' ? input.contentType : '';
   const extension = KYC_IMAGE_TYPES[contentType];
@@ -408,6 +410,7 @@ export async function requestReverification(administratorId: string, id: string,
  * update fail, the next run deletes again, which is harmless.
  */
 export async function purgeKycFiles(now = new Date(), budgetMs = 240_000): Promise<{ records: number; orphans: number }> {
+  assertStorageWritable();
   const started = Date.now();
   let records = 0;
   for (;;) {

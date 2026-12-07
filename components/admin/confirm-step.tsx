@@ -9,6 +9,8 @@ export interface ConfirmStep {
   body: string;
   label: string;
   danger?: boolean;
+  /** The buttons on the left, as the mockup draws this step. */
+  footStart?: boolean;
   run: () => Promise<void> | void;
 }
 
@@ -28,6 +30,7 @@ export function useConfirmStep(): { ask: (step: ConfirmStep) => void; dialog: Re
       body={step?.body ?? ''}
       confirmLabel={step?.label ?? ''}
       danger={step?.danger}
+      footStart={step?.footStart}
       busy={busy}
       onClose={() => {
         if (!busy) setStep(null);

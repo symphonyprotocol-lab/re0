@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useRef, useState, useTransition, type FormEvent, type KeyboardEvent } from 'react';
+import { Suspense, useEffect, useRef, useState, useTransition, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import type { HomeMatches } from '@/lib/domain/home';
 import { POST_MAX_ANSWERS, POST_QUESTION_MAX } from '@/lib/domain/post';
@@ -12,6 +12,7 @@ import { composeHref, type AskVisibility } from '@/components/ask/rules';
 import { useNavigationRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
+import { Tag } from '@/components/ui/kit/showcase';
 import { Button, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { isEnterKey } from '@/lib/client/ime';
 import { useI18n } from '@/i18n/client';
@@ -32,6 +33,8 @@ interface HomeAskProps {
   /** The signed-in account, whose draft this box may show; null for a visitor. */
   owner: AskOwner;
   paused: boolean;
+  /** Shown under the examples, and like them only while nothing is typed: the earning row. */
+  idle?: ReactNode;
 }
 
 /**
@@ -61,7 +64,7 @@ function WithParams(props: HomeAskProps) {
   return <Box key={props.owner ?? 'visitor'} {...props} params={useSearchParams().toString()} />;
 }
 
-function Box({ samples, owner, paused, params }: HomeAskProps & { params: string }) {
+function Box({ samples, owner, paused, idle, params }: HomeAskProps & { params: string }) {
   const { t, locale } = useI18n();
   const h = t.home;
   const router = useNavigationRouter();
@@ -238,14 +241,14 @@ function Box({ samples, owner, paused, params }: HomeAskProps & { params: string
                         <ReeMarkAvatar ree={ree} />
                         <span>
                           <b title={ree.name}>{ree.name}</b>
-                          <small>{fill(h.by, { name: ree.ownerName, n: n(ree.answers) })}</small>
+                          <small>{fill(ree.mine ? h.byMine : ree.official ? h.by : h.byShared, { name: ree.ownerName, n: n(ree.answers) })}</small>
                         </span>
                         {ree.mine ? (
-                          <span className="ui-badge">{h.mine}</span>
+                          <Tag>{h.mine}</Tag>
                         ) : ree.official ? (
-                          <span className="ui-badge is-ok">{h.official}</span>
+                          <Tag tone="ok">{h.official}</Tag>
                         ) : (
-                          ree.positiveRate !== null && <span className="ui-badge">{fill(h.helpful, { n: ree.positiveRate })}</span>
+                          ree.positiveRate !== null && <Tag>{fill(h.helpful, { n: ree.positiveRate })}</Tag>
                         )}
                       </Link>
                     </li>
@@ -266,7 +269,7 @@ function Box({ samples, owner, paused, params }: HomeAskProps & { params: string
                 <>
                   <Link rel="nofollow" href={HOME_LOGIN} className="front-act is-first">
                     <b>
-                      <Icon name="user" className="" />
+                      <Icon name="door" className="" />
                       {h.acts.login[0]}
                     </b>
                     <small>{h.acts.login[1]}</small>
@@ -291,7 +294,7 @@ function Box({ samples, owner, paused, params }: HomeAskProps & { params: string
             <button
               key={sample}
               type="button"
-              className="ui-chip"
+              className="ui-chip is-float"
               title={sample}
               onClick={() => {
                 write(sample);
@@ -302,12 +305,13 @@ function Box({ samples, owner, paused, params }: HomeAskProps & { params: string
               <span>{sample}</span>
             </button>
           ))}
-          <Link href="/explore" className="ui-chip">
+          <Link href="/explore" className="ui-chip is-float">
             {h.all}
             <Icon name="arrow" className="" />
           </Link>
         </div>
       )}
+      {!text && idle}
     </>
   );
 }

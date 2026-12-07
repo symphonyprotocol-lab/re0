@@ -8,9 +8,10 @@ import { reeDescription, reeJsonLd, reeMetaDescription, reePage, SITE_NAME, UNLI
 import { serverMessages } from '@/i18n/server';
 import { localePath } from '@/i18n/paths';
 import type { Locale } from '@/i18n/locale';
-import { ReeDetail } from '@/components/discover/ree-detail';
-import { ReeExamples } from '@/components/discover/ree-examples';
+import { ReeExamples } from '@/components/ree-page/examples';
+import { ReePage } from '@/components/ree-page/ree-page';
 import { JsonLd } from '@/components/site/json-ld';
+import { UI_ROOT } from '@/components/ui/kit/root';
 
 /** Metadata and the page share one lookup per request, and one read of the Ree's answered questions. */
 const publicReeBySlug = cache(lookup);
@@ -64,9 +65,12 @@ export default async function PublicReePage({ params, searchParams }: Props) {
   const examples = await answeredExamples(ree.id);
   const category = t.common.categories[ree.category as keyof typeof t.common.categories] ?? ree.category;
   return (
-    <>
+    <main className={`${UI_ROOT} ui-page`}>
       <JsonLd data={reeJsonLd(ree, locale, { home: t.site.nav.home, explore: t.discover.explore.title, category, description: reeDescription(ree, t.site.seo.reeFallback) })} />
-      <ReeDetail ree={ree} query={query} viewerId={user?.id} examples={<ReeExamples examples={examples} locale={locale} labels={t.discover.public.examples} />} />
-    </>
+      <div className="ui-page-in reepg-page">
+        {/* Opening another Ree from here is another page: nothing of this one's state stays. */}
+        <ReePage key={ree.id} ree={ree} query={query} viewerId={user?.id} examples={<ReeExamples examples={examples} locale={locale} labels={t.discover.public.examples} />} />
+      </div>
+    </main>
   );
 }

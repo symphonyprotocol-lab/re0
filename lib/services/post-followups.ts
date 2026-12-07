@@ -620,7 +620,7 @@ export async function threadFor(row: PostRow, viewerId: string | undefined): Pro
         candidates: entry.candidates,
         skipped: entry.skipped,
         createdAt: (entry.publishedAt ?? entry.createdAt).toISOString(),
-        answers: hiddenToViewer ? [] : answers.filter((other) => other.followupId === entry.id && (other.shown || entry.answerState !== 'done')).map((other) => answerView(other, voted, true, own)),
+        answers: hiddenToViewer ? [] : answers.filter((other) => other.followupId === entry.id && (other.shown || entry.answerState !== 'done')).map((other) => answerView(other, voted, true, own, viewerId)),
         awaiting: hiddenToViewer ? 0 : (waitingRows.find((other) => other.followupId === entry.id)?.n ?? 0),
         /* A private thread has no requests: its author paid for every Ree when asking. */
         paidRequests: asker && entry.status === 'published' && row.visibility === 'public' ? (requests.find(([key]) => key === entry.id)?.[1] ?? []) : [],

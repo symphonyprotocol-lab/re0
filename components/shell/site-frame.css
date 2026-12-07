@@ -84,6 +84,21 @@ body:has(.site-frame .ui-page) {
   height: var(--site-top);
   padding: 0 max(24px, env(safe-area-inset-right, 0px)) 0 max(24px, env(safe-area-inset-left, 0px));
 }
+/* `sticky` (首页 only): stays at the top, with a light shadow once scrolled; on phones too. */
+.site-top.is-sticky {
+  position: sticky;
+  top: 0;
+  background: rgb(247 248 252 / 0.88);
+  backdrop-filter: blur(10px);
+  transition: box-shadow 0.25s ease;
+}
+.site-top.is-sticky.is-stuck {
+  box-shadow: 0 10px 24px rgb(32 34 58 / 0.08);
+}
+/* What the keyboard moves to is never left under it. */
+html:has(.site-top.is-sticky) {
+  scroll-padding-top: calc(var(--site-top) + 8px);
+}
 .site-brand {
   display: inline-flex;
   flex: none;
@@ -114,7 +129,7 @@ body:has(.site-frame .ui-page) {
   gap: 10px;
 }
 .site-place {
-  padding: 8px 9px;
+  padding: 6px 9px;
   border-radius: 12px;
   color: var(--color-re-muted);
   font-weight: 700;
@@ -186,6 +201,13 @@ body:has(.site-frame .ui-page) {
 .site-menu-login {
   display: none;
 }
+/* 登录 and 免费注册, at the mock-up's size (v47): 14px, 7px 16px. */
+.site-top > .ui-btn.is-sm {
+  padding: 7px 16px;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.6;
+}
 
 /* The balance, first in the avatar's menu. */
 .ui-menu-item.site-balance {
@@ -249,19 +271,27 @@ body:has(.site-frame .ui-page) {
   flex-wrap: wrap;
   justify-content: center;
   gap: 4px 16px;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-inline: auto;
+  padding: 6px 16px;
+  border-radius: var(--radius-re-pill);
+  background: rgb(255 255 255 / 0.85);
   color: var(--color-re-muted);
   font-size: 12px;
   font-weight: 700;
 }
+/* The places, for a visitor's phone only (SiteFooter). */
+.site-foot a.site-foot-phone,
+.site-foot.is-phone-only {
+  display: none;
+}
 .site-foot a {
-  padding-block: 4px;
+  padding-block: 0;
 }
 .site-foot a:hover {
   color: var(--color-re-ink);
-}
-/* 价格, 了解 RE0, the legal pages and checkout have their own small print. */
-.site-frame:has(.xp-footer) .site-foot {
-  display: none;
 }
 
 /* ---- Phones ----------------------------------------------------------- */
@@ -272,14 +302,11 @@ body:has(.site-frame .ui-page) {
     width: 100%;
   }
   .site-top {
-    gap: 8px;
+    gap: 6px;
     padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
   }
   .site-places {
     display: none;
-  }
-  .site-top .ui-menu.site-phone-only {
-    display: inline-flex;
   }
   .site-top .ui-menu-item.site-phone-only {
     display: flex;
@@ -293,12 +320,22 @@ body:has(.site-frame .ui-page) {
   .site-language-short {
     display: inline;
   }
-  .site-foot a {
-    padding-block: 10px;
+  .site-foot a.site-foot-phone {
+    display: inline-flex;
+  }
+  .site-foot.is-phone-only {
+    display: block;
   }
 }
-/* 登录 and 免费注册 open the same page: the narrowest headers keep one, and 登录 is in the menu. */
-@media (max-width: 480px) {
+/*
+ * A visitor's phone has 登录 and 免费注册 and no menu, as the mock-up does.
+ * Only a header too narrow for both keeps one, with 登录 and the places
+ * (Rees, 悬赏, 价格, 关于) in a menu.
+ */
+@media (max-width: 359px) {
+  .site-top .ui-menu.site-phone-only {
+    display: inline-flex;
+  }
   .site-top .site-login {
     display: none;
   }

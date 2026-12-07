@@ -649,8 +649,9 @@ export const REEMBED_STEP_BUDGET_MS = 240_000;
 export const REEMBED_GRACE_MS = 10 * 60_000;
 /** Chunks one cleanup statement clears (reembed.ts `cleanupEmbeddingSpaces`). */
 export const REEMBED_CLEANUP_BATCH = 500;
-/** Notices per page in the settings list. */
+/** Notices per page in the list, and the other size 每页 offers (v47 notif). */
 export const NOTICE_PAGE_SIZE = 20;
+export const NOTICE_PAGE_SIZES = [NOTICE_PAGE_SIZE, 50] as const;
 /**
  * Prices for the overview's estimated model cost (USD per million tokens, or
  * per minute for transcription). Operational overview estimates only; knowledge billing uses actual supplier costs

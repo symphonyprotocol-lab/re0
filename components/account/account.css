@@ -5,12 +5,7 @@
 
 /* ---- The page --------------------------------------------------------- */
 
-.ui-page-in.acct-page.is-narrow { width: min(852px, 100%); }
-.ui-page-in.acct-page.is-list { width: min(932px, 100%); }
 .acct-back { justify-self: start; }
-.acct-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 12px; }
-.acct-head > div { flex: 1 1 320px; min-width: 0; }
-.acct-head p { margin-top: 2px; color: var(--color-re-muted); }
 
 .acct-layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); align-items: start; gap: 16px; }
 .acct-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
@@ -19,7 +14,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
+  min-height: 38px;
   padding: 8px 10px;
   border-radius: 12px;
   color: var(--color-re-muted);
@@ -43,6 +38,8 @@
 .acct-acts.is-end { align-self: end; }
 .acct-acts .ui-btn { max-width: 100%; white-space: normal; }
 .acct-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+/* The time zone right after the period chips (v47 .rs-per). */
+.acct-bar.is-start { justify-content: flex-start; }
 .acct-chips { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .acct-inline { display: flex; flex-wrap: wrap; gap: 8px; }
 .acct-inline .ui-input { flex: 1 1 200px; width: auto; }
@@ -86,11 +83,6 @@
 .acct-amount { color: var(--color-re-ink); font-size: 13.5px; font-weight: 900; font-variant-numeric: tabular-nums; }
 .acct-amount.is-in { color: var(--color-re-ok-text); }
 
-.acct-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 10px; }
-.acct-figures > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; min-width: 0; padding: 10px 14px; border-radius: 18px; background: var(--color-re-bg); }
-.acct-figures dt { color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
-.acct-figures dd { font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.acct-figures small { color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
 
 .acct-facts { display: grid; gap: 6px; }
 .acct-facts > div { display: grid; grid-template-columns: minmax(96px, 160px) minmax(0, 1fr); gap: 4px 12px; font-size: 13.5px; }
@@ -141,11 +133,19 @@
 
 /* ---- Role, keys ------------------------------------------------------- */
 
-.acct-entry { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding-top: 12px; border-top: 1px solid var(--color-re-line); font-size: 13.5px; }
-.acct-entry-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
-.acct-entry-head strong { font-weight: 900; }
-.acct-entry small { color: var(--color-re-muted); font-size: 12px; }
-.acct-links { display: grid; gap: 2px; }
+.acct-entry { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 10px 0; border-top: 1px solid var(--color-re-line); font-size: 14px; }
+.acct-entry:first-of-type { border-top: 0; padding-top: 0; }
+.acct-entry > b { font-size: 14px; font-weight: 900; }
+.acct-entry > b .ui-badge { vertical-align: 1px; }
+.acct-entry p { margin: 0; }
+/* v47 keeps a locked application form white: only its button dims. */
+.acct-role-form .ui-input:disabled { background: var(--color-re-card); color: var(--color-re-ink); }
+.acct-reason { font-weight: 400; }
+.acct-reason b { display: block; font-weight: 900; }
+.acct-entry small { color: var(--color-re-muted); font-size: 12.5px; font-weight: 600; }
+.acct-links { overflow-wrap: anywhere; }
+.acct-links a { color: inherit; }
+.acct-links a:hover { color: var(--color-re-ink); text-decoration: underline; }
 .acct-links span { min-width: 0; overflow-wrap: anywhere; }
 .acct-code { display: flex; align-items: flex-start; gap: 8px; padding: 10px 10px 10px 14px; border-radius: 18px; background: var(--color-re-bg); }
 .acct-code code { flex: 1; min-width: 0; align-self: center; font-size: 13px; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -196,17 +196,15 @@
 .acct-dates strong { font-size: 13.5px; font-weight: 900; font-variant-numeric: tabular-nums; }
 .acct-search { display: flex; flex: 1 1 320px; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .acct-search .ui-input { flex: 1 1 180px; width: auto; max-width: 320px; }
-.acct-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
-.acct-table th { padding: 8px 10px; background: var(--color-re-bg); color: var(--color-re-muted); font-size: 12px; font-weight: 800; }
-.acct-table th:first-child { border-radius: 12px 0 0 12px; }
-.acct-table th:last-child { border-radius: 0 12px 12px 0; }
-.acct-table td { padding: 10px; border-bottom: 1px solid var(--color-re-line); vertical-align: top; overflow-wrap: anywhere; }
-.acct-table .is-number { text-align: right; white-space: nowrap; }
-.acct-table strong { font-weight: 800; }
-.acct-table td > small { display: block; color: var(--color-re-muted); font-size: 12px; }
+/* The ledger as DataTable, inside an account page (v47 .ac .adm-tbl, .adm-r.st4, .c-t, .okc / .noc). */
+.acct-ledger-table { background: var(--color-re-bg); box-shadow: none; }
+.acct-ledger-table .ui-table-row { font-size: 13px; }
+.acct-ledger-table .ui-table-row:not(.is-head) { background: var(--color-re-card); }
+.acct-ledger-item b { display: block; font-size: 13px; font-weight: 900; }
+.acct-ledger-item small { display: block; color: var(--color-re-muted); font-size: 11.5px; font-weight: 700; }
+.acct-ledger-table .is-in { color: var(--color-re-ok-text); }
+.acct-ledger-table .is-out { color: var(--color-re-err-text); }
 .acct-sources { display: flex; flex-wrap: wrap; gap: 4px; }
-.acct-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; color: var(--color-re-muted); font-size: 13px; }
-.acct-ledger .acct-pager { padding-top: 12px; }
 
 /* ---- Notices ---------------------------------------------------------- */
 
@@ -270,16 +268,6 @@
   .acct-contact > .ui-btn { justify-self: start; }
   .acct-search { justify-content: flex-start; }
   .acct-notices > li { gap: 10px; padding: 12px 12px 12px 20px; }
-  /* Each row of the ledger: what it was and its amount, then when and from what. */
-  .acct-table,
-  .acct-table tbody { display: block; }
-  .acct-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .acct-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--color-re-line); }
-  .acct-table td { padding: 0; border: 0; }
-  .acct-table td:nth-child(1) { grid-area: 1 / 1; }
-  .acct-table td:nth-child(4) { grid-area: 1 / 2; }
-  .acct-table td:nth-child(2) { grid-area: 2 / 1; color: var(--color-re-muted); font-size: 12px; }
-  .acct-table td:nth-child(3) { grid-area: 2 / 2; }
 }
 @media (pointer: coarse) {
   .acct-nav a,
@@ -292,3 +280,74 @@
 @media (prefers-reduced-motion: reduce) {
   .acct-ledger [aria-busy] { transition: none; }
 }
+
+/* ---- Lists of posts and Rees: 我的帖子, 收藏 (v47) ----------------------- */
+
+.acct-tabs-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.acct-tabs-row > .ui-tabs { flex: 1 1 320px; row-gap: 4px; }
+.acct-tabs-row > .ui-btn svg:last-child { width: 14px; height: 14px; }
+.acct-tabs-line { padding-bottom: 10px; border-bottom: 1px solid var(--color-re-line); }
+.ui-card.acct-filter { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); align-items: end; gap: 12px; padding: 14px 16px; border-radius: 20px; }
+.acct-filter-foot { display: flex; flex-wrap: wrap; grid-column: 1 / -1; align-items: center; gap: 10px; }
+.acct-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.acct-list > * { min-width: 0; }
+@media (max-width: 680px) {
+  .acct-tabs-row .ui-tab { padding: 7px 13px; font-size: 14px; }
+}
+.acct-list.is-centered { width: min(820px, 100%); margin-inline: auto; }
+.acct-saved-ree { display: grid; align-content: start; gap: 8px; min-width: 0; }
+.acct-saved-x { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 0 4px; color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
+.acct-saved-x .ui-link { font-size: 12px; cursor: pointer; }
+.ui-page-in.acct-page.is-tight { gap: 14px; }
+.acct-page .ui-state { gap: 10px; }
+
+/* 活动 (v47 .rs-sec / .act-r): plain notes in the body face, and each line ruled off, the first one too. */
+.acct-fine { color: var(--color-re-muted); font-size: 14px; font-weight: 400; }
+.ui-card.acct-card.is-act > :is(.acct-row, .acct-rows) { margin-block: 0; }
+.ui-card.acct-card.is-act .acct-rows { display: grid; gap: 14px; }
+.ui-card.acct-card.is-act > .acct-row,
+.ui-card.acct-card.is-act .acct-rows > .acct-row { border-top: 1px solid var(--color-re-line); }
+.ui-card.acct-card.is-act .acct-row-text > p { font-size: 13px; }
+
+/* 通知 (v47 .nbar / .nrow): the filter chips at the design's size, and an administrator's words in a quiet box after 说明. */
+.acct-notice-bar .acct-chips .ui-chip { padding: 7px 14px; }
+.acct-notice-note { padding: 5px 10px; border-radius: 10px; background: var(--color-re-bg); color: #3d4058; font-size: 12.5px; font-weight: 600; }
+.acct-notice-note b { margin-right: 4px; color: var(--color-re-muted); }
+.acct-notice-meta > time { font-size: 12px; font-weight: 700; }
+.acct-notice-meta > .ui-link { font-size: 12.5px; }
+
+/* 个人资料 (v47 .media / .av-up / .kv.wide / .vis): the photo column, contact pairs, the save button under the form, the sign-in facts, the language switch across the card. */
+.acct-profile-form { display: grid; gap: 14px; }
+.acct-profile { grid-template-columns: 180px minmax(0, 1fr); gap: 16px; }
+.acct-photo-edit { width: 72px; height: 72px; }
+.acct-photo-face { font-size: 22px; }
+.acct-photo-badge { display: none; }
+.acct-photo > .ui-small { font-size: 12px; font-weight: 600; }
+.acct-contact { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.acct-add { display: inline-flex; align-items: center; justify-self: start; gap: 4px; font-size: 14px; font-weight: 800; }
+.acct-add svg { width: 15px; height: 15px; }
+.acct-kv { display: grid; gap: 4px; font-size: 13px; font-weight: 700; }
+.acct-kv > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
+.acct-kv dt { color: var(--color-re-muted); }
+.acct-kv dd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.acct-kv dd svg { width: 15px; height: 15px; }
+.acct-kv-aside { color: var(--color-re-muted); }
+.ui-card.acct-card > .ui-seg { justify-self: stretch; }
+@media (max-width: 1100px) {
+  .acct-profile { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 680px) {
+  .acct-contact { grid-template-columns: minmax(0, 1fr) auto; }
+  .acct-contact > .ui-input:first-child { grid-column: 1 / -1; }
+}
+
+/* 角色与认证 (v47 .grid2 / .rl-ck): the two cards keep their own heights, and each check is a quiet line. */
+.acct-pair.is-top { align-items: start; gap: 12px; }
+.acct-checks > li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--color-re-line); }
+.acct-checks > li:first-child { border-top: 0; }
+.acct-checks > li > span[role='img'] { display: grid; flex: none; color: var(--color-re-muted); }
+.acct-checks > li.is-met > span[role='img'] { color: var(--color-re-ok-text); }
+.acct-checks > li > span[role='img'] svg { width: 16px; height: 16px; }
+.acct-checks > li > div { flex: 1 1 200px; min-width: 0; }
+.acct-checks b { display: block; font-size: 13.5px; font-weight: 900; }
+.acct-checks small { color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }

@@ -133,8 +133,8 @@ export function ProfileAvatar({
         </span>
       </button>
       <div className="acct-acts">
-        <Button small icon="upload" onClick={() => fileRef.current?.click()}>
-          {src ? s.avatarChange : s.avatarUpload}
+        <Button small icon="image" onClick={() => fileRef.current?.click()}>
+          {s.avatarChange}
         </Button>
         {src && (
           <Button small onClick={() => onChange(null)}>

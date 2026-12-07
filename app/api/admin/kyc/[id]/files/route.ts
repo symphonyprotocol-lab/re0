@@ -3,6 +3,8 @@ import { adminParams } from '@/lib/http/admin-params';
 import { apiAdministrator } from '@/lib/http/admin';
 import { adminFailure } from '@/lib/http/admin-lists';
 import { json } from '@/lib/http/respond';
+import { storageFailure } from '@/lib/http/storage';
+import { StorageError } from '@/lib/infra/storage-settings';
 import { kycFiles } from '@/lib/services/kyc';
 
 /**
@@ -18,6 +20,6 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   try {
     return json(await kycFiles(administrator.id, params.id));
   } catch (error) {
-    return adminFailure(error);
+    return error instanceof StorageError ? storageFailure(error) : adminFailure(error);
   }
 }

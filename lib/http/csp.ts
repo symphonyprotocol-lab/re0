@@ -16,9 +16,13 @@
  * server, which a nonce cannot cover. Media allows blob: (local previews of
  * picked files). Images: this origin (`/media`, `/_next/image`), data:/blob: previews, the OAuth
  * providers' avatar hosts and Vercel Blob (the console's signed KYC links).
- * Connections: this origin (every AI stream is under /api), Vercel Blob's
+ * Connections: this origin (every AI stream is under /api), blob: (the Ree
+ * settings' draft preview reads the draft's blob: address), Vercel Blob's
  * client upload (vercel.com/api/blob, then the store) and Paddle checkout.
- * Frames: Paddle's checkout overlay only. Forms: this origin, plus the OAuth
+ * Frames: this origin (a knowledge source's original PDF, in its preview; the
+ * file route lets only a PDF be framed, and only here) and Paddle's checkout
+ * overlay. It cannot be per page: a page reached by a client-side move keeps
+ * the policy of the page the visitor first loaded. Forms: this origin, plus the OAuth
  * providers a sign-in POST redirects to.
  */
 export interface PolicyOptions {
@@ -44,8 +48,8 @@ export function contentSecurityPolicy({ nonce, dev = false, paddleSandbox = fals
     "font-src 'self'",
     "media-src 'self' data: blob:",
     "worker-src 'self' blob:",
-    `connect-src 'self' https://vercel.com ${BLOB_HOSTS} ${PADDLE_HOSTS}${dev ? ' ws:' : ''}`,
-    `frame-src ${PADDLE_HOSTS}`,
+    `connect-src 'self' blob: https://vercel.com ${BLOB_HOSTS} ${PADDLE_HOSTS}${dev ? ' ws:' : ''}`,
+    `frame-src 'self' ${PADDLE_HOSTS}`,
     "form-action 'self' https://github.com https://accounts.google.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",

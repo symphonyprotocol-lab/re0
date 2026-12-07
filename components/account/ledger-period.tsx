@@ -18,7 +18,7 @@ export function LedgerPeriod({ filter, onChange }: { filter: PeriodFilter; onCha
   const p = t.statistics.period;
   return (
     <section className="acct-stack" aria-label={p.label}>
-      <div className="acct-bar">
+      <div className="acct-bar is-start">
         <div className="acct-chips" role="group" aria-label={p.tabsLabel}>
           {PERIODS.map((period) => (
             <button key={period} type="button" className="ui-chip" aria-pressed={filter.period === period} onClick={() => onChange(choosePeriod(period, filter))}>

@@ -1,4 +1,5 @@
 /* The share window (components/content/share-button.tsx). */
+.ui-icon-btn.sharebtn-raised { background: var(--color-re-card); box-shadow: var(--shadow-re-sm); }
 .sharebox { display: grid; gap: 16px; }
 .sharebox-link { display: flex; flex-wrap: wrap; gap: 8px; }
 .sharebox-link .ui-input { flex: 1 1 220px; width: auto; }

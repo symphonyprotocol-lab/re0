@@ -1,0 +1,234 @@
+/*
+ * 我的 Ree: the list, 我的收藏, a Ree's header and the share dialog
+ * (components/my-rees), inside a `.ui` root. Values are the `--*-re-*`
+ * tokens (app/globals.css). Every class starts with `myr-`.
+ */
+
+.myr-grow { flex: 1; }
+.myr-clamp { display: -webkit-box; overflow: hidden; color: var(--color-re-muted); font-size: 13.5px; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+/* ---- A Ree's header --------------------------------------------------- */
+
+.myr-head { display: grid; gap: 10px; min-width: 0; }
+.myr-head-back { justify-self: start; min-height: 32px; font-size: 13.5px; }
+.myr-head-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.myr-head-id { display: grid; flex: 1 1 200px; justify-items: start; gap: 3px; min-width: 0; }
+.myr-head-id .ui-h3 { font-size: 17px; font-weight: 900; }
+.myr-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.myr-head-tabs { padding-bottom: 10px; border-bottom: 1px solid var(--color-re-line); }
+
+/* Above a page that still has its old look, on that page's white. */
+.ui.myr-head-alone { padding-top: 18px; background: none; }
+
+/* ---- The title (mock-up `.mr-head`) ----------------------------------- */
+
+.myr-title-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.myr-title-actions .ui-btn.is-secondary { background: transparent; }
+.myr-title-actions .ui-btn.is-secondary:hover { background: #eef0f7; }
+
+/* ---- The bar that sticks (`.mr-bar`) ----------------------------------- */
+
+.myr-bar { display: grid; gap: 10px; min-width: 0; margin-inline: -16px; padding: 6px 16px 10px; }
+.myr-bar.is-stuck { padding-block: 8px; }
+.myr-bar .ui-tabs { row-gap: 4px; }
+.myr-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.myr-chips { display: flex; flex: 1 1 300px; gap: 8px; min-width: 0; padding: 2px; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 92%, transparent); mask-image: linear-gradient(90deg, #000 92%, transparent); }
+.myr-chips::-webkit-scrollbar { display: none; }
+.myr-search { display: inline-flex; flex: 0 1 220px; align-items: center; gap: 6px; min-width: 0; height: 36px; padding: 0 14px; border-radius: var(--radius-re-pill); background: var(--color-re-card); box-shadow: var(--shadow-re-sm); }
+.myr-search:focus-within { box-shadow: 0 0 0 3px #7aa7ff; }
+.myr-search > svg { flex: none; width: 14px; height: 14px; color: var(--color-re-muted); }
+.myr-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--color-re-ink); font-size: 13px; font-weight: 700; }
+.myr-search input::placeholder { color: var(--color-re-faint); opacity: 1; }
+.myr-search input::-webkit-search-cancel-button { cursor: pointer; }
+.myr-views { display: inline-flex; flex: none; gap: 2px; padding: 3px; border-radius: var(--radius-re-pill); background: var(--color-re-card); box-shadow: var(--shadow-re-sm); }
+.myr-views button { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--color-re-muted); cursor: pointer; }
+.myr-views button[aria-pressed='true'] { background: var(--color-re-ink); color: #fff; }
+.myr-views svg { width: 15px; height: 15px; }
+
+/* ---- Cards (`.rcard.ocard`) -------------------------------------------- */
+
+.myr-results { min-width: 0; transition: opacity 0.15s; }
+.myr-results[aria-busy='true'] { opacity: 0.6; }
+.myr-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.myr-results > .myr-grid + .myr-empty { margin-top: 14px; }
+.ui-card.myr-card { position: relative; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+/* A raised card makes its own layer, and its open menu must cover the card after it. */
+.ui-card.myr-card:focus-within { z-index: 2; overflow: visible; }
+.myr-cover { display: block; overflow: hidden; border-radius: var(--radius-re-card) var(--radius-re-card) 0 0; }
+.myr-cover > * { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.myr-cov-tags { position: absolute; top: 10px; right: 10px; left: 10px; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
+.myr-cov-tags .ui-badge { box-shadow: var(--shadow-re-sm); }
+.myr-cov-tags .ui-badge:not([class*='is-']) { background: var(--color-re-card); }
+.myr-card-body { display: flex; flex: 1; flex-direction: column; gap: 10px; min-width: 0; padding: 0 16px 16px; }
+.myr-card-id { display: flex; align-items: flex-end; gap: 10px; min-width: 0; }
+.myr-card-id .ui-avatar { position: relative; margin-top: -22px; box-shadow: 0 0 0 3px var(--color-re-card); }
+.myr-card-id > div { flex: 1; min-width: 0; padding-top: 6px; }
+.myr-card-id h2 { font-size: 15.5px; font-weight: 900; line-height: 1.3; overflow-wrap: anywhere; }
+.myr-card-id p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
+.myr-kr { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 800; }
+.myr-kr svg { flex: none; width: 14px; height: 14px; }
+.myr-kr .ui-spinner { width: 13px; height: 13px; border-width: 2px; }
+.myr-kr.is-ok { color: var(--color-re-ok-text); }
+.myr-kr.is-busy { color: var(--color-re-info-text); }
+.myr-kr.is-bad { color: var(--color-re-err-text); }
+.myr-kr:is(.is-mod, .is-mute) { color: var(--color-re-muted); }
+a.myr-kr:hover { text-decoration: underline; text-underline-offset: 3px; }
+.myr-om { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.myr-om a { display: grid; min-width: 0; padding: 6px 10px; border-radius: var(--radius-re-icon); background: var(--color-re-bg); }
+.myr-om a:hover { background: #eef0f7; }
+.myr-om b { font-size: 15px; font-weight: 900; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.myr-om small { color: var(--color-re-muted); font-size: 11.5px; font-weight: 700; overflow-wrap: anywhere; }
+.myr-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--color-re-line); }
+.myr-card-foot .ui-btn.is-sm { min-height: 34px; padding: 6px 13px; }
+.myr-card-foot .ui-btn svg { width: 15px; height: 15px; }
+/* At the bottom of the card, so it opens upwards. */
+.myr-card-menu .ui-menu-panel { top: auto; bottom: calc(100% + 6px); }
+
+/* The unfinished Ree and 用 Claude / Codex 创建: dashed cards in the grid. */
+.myr-gnote { display: flex; flex-direction: column; justify-content: start; gap: 12px; min-width: 0; padding: 16px; border: 2px dashed #cfd3e3; border-radius: var(--radius-re-card); background: rgb(255 255 255 / 0.5); }
+.myr-gnote.is-coral { border-color: #ffd2c7; }
+.myr-gnote-h { display: flex; align-items: flex-start; gap: 12px; }
+.myr-gnote-h > div { min-width: 0; overflow-wrap: anywhere; }
+.myr-gnote-ic { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 14px 14px 14px 4px; background: var(--color-re-bg); color: var(--color-re-muted); }
+.myr-gnote.is-coral .myr-gnote-ic { background: var(--color-re-coral-50); color: var(--color-re-coral-500); }
+.myr-gnote-ic svg { width: 20px; height: 20px; }
+.myr-gnote h2 { font-size: 15.5px; font-weight: 800; line-height: 1.35; }
+.myr-gnote p { margin-top: 2px; color: var(--color-re-muted); font-size: 13px; font-weight: 600; }
+.myr-gnote-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.myr-gnote-foot .ui-btn.is-sm { min-height: 34px; padding: 6px 13px; }
+.myr-gnote-foot .myr-flat { height: 32px; min-height: 32px; padding: 0 10px; background: transparent; color: var(--color-re-muted); font-size: 12.5px; }
+.myr-gnote-foot .myr-flat:hover { background: var(--color-re-bg); color: var(--color-re-ink); }
+
+/* ---- No Rees yet (`.mr .empty` + `.two`) ------------------------------- */
+
+.myr-empty { display: grid; justify-items: start; gap: 8px; width: min(820px, 100%); padding-top: 8px; }
+.myr-empty-art { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 6px; border-radius: 24px 24px 24px 8px; background: var(--color-re-coral-50); color: var(--color-re-coral-500); }
+.myr-empty-art svg { width: 28px; height: 28px; }
+.myr-empty h2 { font-size: 22px; font-weight: 900; }
+.myr-empty p { max-width: 56ch; color: var(--color-re-muted); font-size: 14px; font-weight: 600; }
+.myr-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: min(820px, 100%); margin-top: 14px; }
+.myr-opt { display: grid; gap: 6px; padding: 14px 16px; border-radius: var(--radius-re-card); background: var(--color-re-card); box-shadow: 0 14px 40px rgb(32 34 58 / 0.12); font-size: 13px; text-align: left; cursor: pointer; transition: transform 0.15s; }
+.myr-opt:hover { transform: translateY(-2px); }
+.myr-opt b { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; }
+.myr-opt b svg { width: 18px; height: 18px; color: var(--color-re-coral-500); }
+.myr-opt > span { color: var(--color-re-muted); }
+.myr-opt > .myr-go { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; color: var(--color-re-coral-600); font-weight: 800; }
+.myr-go svg { width: 14px; height: 14px; }
+
+/* ---- The list view (`.ml-sel`, `.ml-t`) -------------------------------- */
+
+.myr-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-radius: var(--radius-re-action); background: var(--color-re-card); box-shadow: var(--shadow-re-sm); font-size: 13px; font-weight: 800; }
+.myr-selection small { color: var(--color-re-muted); font-weight: 700; }
+.myr-selection .ui-check { align-items: center; font-size: 13px; }
+.myr-selection .ui-check input { width: 18px; height: 18px; margin: 0; }
+.myr-fine { color: var(--color-re-muted); font-size: 13px; font-weight: 600; }
+.myr-table .myr-up { transform: rotate(180deg); }
+.myr-row-link { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.myr-row-link > span { min-width: 0; overflow-wrap: anywhere; }
+.myr-row-link b { font-size: 13px; font-weight: 800; }
+.myr-row-link:hover b { color: var(--color-re-coral-600); }
+.myr-row-link small, .myr-table small { display: block; color: var(--color-re-muted); font-size: 11.5px; }
+.myr-table [data-l] small { display: inline; }
+.myr-cell-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+.myr-cell-actions .ui-btn.is-sm { min-height: 34px; padding: 6px 13px; }
+
+.myr-review { display: grid; gap: 8px; }
+.myr-review ul { display: grid; gap: 4px; padding-left: 18px; list-style: disc; font-weight: 700; overflow-wrap: anywhere; }
+
+/* ---- 用 Claude 或 Codex 创建 Ree (the dialog) -------------------------- */
+
+.myr-mcp { display: grid; gap: 18px; }
+.myr-mcp section { display: grid; gap: 8px; min-width: 0; }
+.myr-mcp-h { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 900; }
+.myr-step-n { display: inline-grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--color-re-coral-50); color: var(--color-re-coral-700); font-size: 12px; font-weight: 900; }
+.myr-mcp-note { color: var(--color-re-muted); font-size: 12.5px; font-weight: 600; }
+.myr-mcp-go { justify-self: start; }
+.myr-mcp .ui-seg { justify-self: start; }
+.myr-ep { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 6px 6px 14px; border-radius: var(--radius-re-action); background: var(--color-re-bg); color: var(--color-re-muted); font-size: 12.5px; font-weight: 800; }
+.myr-ep code { flex: 1 1 200px; min-width: 0; color: var(--color-re-ink); font: 600 13px ui-monospace, 'JetBrains Mono', monospace; overflow-wrap: anywhere; }
+.myr-code { position: relative; margin: 0; padding: 12px 52px 12px 14px; border-radius: 16px; background: var(--color-re-ink); color: #e9eaf5; font: 12.5px/1.7 ui-monospace, 'JetBrains Mono', monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.myr-code code { font: inherit; }
+.myr-code.is-light { background: var(--color-re-bg); color: var(--color-re-ink); font: 600 13.5px/1.65 var(--font-re); white-space: normal; border-radius: 18px 18px 18px 4px; }
+.myr-cp { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 12px; background: rgb(255 255 255 / 0.1); color: #c9cbe0; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.myr-code > .myr-cp { position: absolute; top: 8px; right: 8px; }
+.myr-cp:hover { background: rgb(255 255 255 / 0.18); color: #fff; }
+.myr-cp.is-light { background: var(--color-re-card); color: var(--color-re-muted); box-shadow: var(--shadow-re-sm); }
+.myr-cp.is-light:hover { color: var(--color-re-ink); }
+.myr-cp svg { width: 15px; height: 15px; }
+.myr-can { padding: 10px 14px; border-radius: 16px; background: var(--color-re-ok-bg); font-size: 13px; font-weight: 700; }
+.myr-can b { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; color: var(--color-re-ok-text); font-weight: 900; }
+.myr-can b svg { width: 14px; height: 14px; }
+.myr-can ul { display: grid; gap: 2px; padding-left: 18px; color: #3d4058; list-style: disc; }
+.myr-keys { display: grid; }
+.myr-key { display: grid; grid-template-columns: 128px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--color-re-line); font-size: 13px; font-weight: 700; }
+.myr-key:first-child { border-top: 0; }
+.myr-key code { margin-right: 8px; font: 600 12.5px ui-monospace, 'JetBrains Mono', monospace; }
+.myr-key small { color: var(--color-re-muted); font-size: 12px; white-space: nowrap; }
+.myr-cli { display: inline-flex; align-items: center; justify-self: start; gap: 5px; max-width: 100%; padding: 3px 10px; overflow: hidden; border-radius: var(--radius-re-pill); background: var(--color-re-ink); color: #fff; font-size: 12px; font-weight: 900; white-space: nowrap; text-overflow: ellipsis; }
+.myr-cli svg { flex: none; width: 12px; height: 12px; }
+.myr-ic-t { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border-radius: var(--radius-re-pill); color: var(--color-re-muted); font-size: 12.5px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.myr-ic-t:hover { background: var(--color-re-bg); color: var(--color-re-ink); }
+.myr-ic-t svg { width: 14px; height: 14px; }
+
+/* ---- 我的收藏 ---------------------------------------------------------- */
+
+.myr-favs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ui-card.myr-favcard { display: flex; align-items: flex-start; gap: 10px; box-sizing: border-box; height: 100%; }
+.myr-favlink { display: flex; flex: 1; align-items: flex-start; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
+.myr-favlink > .ui-avatar + span { min-width: 0; }
+.myr-favlink b { display: block; font-size: 15.5px; font-weight: 900; }
+.myr-favlink:hover b { color: var(--color-re-coral-600); }
+.myr-favlink small { display: block; color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
+.ui-icon-btn.myr-fav { background: var(--color-re-coral-50); color: var(--color-re-coral-600); }
+.myr-fav svg { fill: currentcolor; }
+
+/* ---- The share dialog ------------------------------------------------- */
+
+.myr-share { display: grid; gap: 16px; }
+.myr-share-link { display: flex; gap: 8px; min-width: 0; }
+.myr-share-qr { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: var(--radius-re-action); background: var(--color-re-bg); }
+.myr-share-qr > img, .myr-share-noqr { flex: none; width: 132px; height: 132px; border-radius: var(--radius-re-icon); background: var(--color-re-card); }
+.myr-share-noqr { display: grid; place-items: center; color: var(--color-re-faint); }
+.myr-share-noqr svg { width: 32px; height: 32px; }
+.myr-share-qr > div { display: grid; justify-items: start; gap: 8px; min-width: 0; }
+
+/* ---- Smaller windows -------------------------------------------------- */
+
+@media (max-width: 1100px) {
+  .myr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 880px) {
+  .myr-table .ui-table-row { grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr); }
+  /* The kit lays a wide cell across the row; the name sits beside the checkbox, as in the mock-up. */
+  .myr-table .ui-table-row > .myr-cell-name { grid-column: 2 / -1; }
+  .myr-table .ui-table-row > .myr-cell-actions { justify-content: flex-start; }
+  /* The labelled cells start under the name, not in the checkbox's 30px column (where the mock-up lets them overlap). */
+  .myr-table .ui-table-row > :is(:nth-child(3), :nth-child(5)) { grid-column: 2; }
+}
+@media (max-width: 680px) {
+  .myr-title-actions { width: 100%; }
+  .myr-grid, .myr-favs, .myr-two { grid-template-columns: minmax(0, 1fr); }
+  .myr-bar { gap: 8px; }
+  .myr-chips { flex-basis: 100%; }
+  .myr-search { flex: 1 1 120px; }
+  .myr-bar .ui-tab { padding: 7px 13px; font-size: 14px; }
+  /* Stuck, only the filters and the search stay. */
+  .myr-bar.is-stuck :is(.myr-bar-tabs, .myr-hide-stuck) { display: none; }
+  .myr-bar.is-stuck .myr-search { flex-basis: 100%; }
+  .myr-key { grid-template-columns: minmax(0, 1fr) auto; }
+  .myr-key .myr-cli { grid-column: 1 / -1; }
+  .myr-share-link, .myr-share-qr { flex-direction: column; align-items: stretch; }
+  .myr-share-qr > img, .myr-share-noqr { align-self: center; }
+}
+@media (pointer: coarse) {
+  .myr-views button { width: 44px; height: 44px; }
+  .myr-search { height: 44px; }
+  .myr-head-back, .myr-row-link { min-height: 44px; }
+  .myr-table td .ui-link { min-width: 44px; min-height: 44px; }
+  /* So the buttons' touch areas do not overlap. */
+  .myr-card-foot, .myr-cell-actions { gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .myr-results, .myr-opt { transition: none; }
+  .myr-opt:hover { transform: none; }
+}

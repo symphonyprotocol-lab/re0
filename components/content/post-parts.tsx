@@ -35,10 +35,13 @@ export function authorName(t: Messages, author: PostAuthor): string {
 }
 
 /** The person who asked; "?" for anyone without a name. Beside the name, so hidden from screen readers. */
-export function AuthorAvatar({ author, size = 26 }: { author: PostAuthor; size?: number }) {
+export function AuthorAvatar({ author, size }: { author: PostAuthor; size?: number }) {
   const src = author.kind === 'user' ? imageUrl(author.avatar) : null;
+  /* The viewer's own is a little larger, in colour. */
+  const me = 'mine' in author && author.mine;
+  const side = size ?? (me ? 30 : 26);
   return (
-    <span className="post-person" style={{ width: size, height: size }} aria-hidden="true">
+    <span className={`post-person${me ? ' is-me' : ''}`} style={{ width: side, height: side }} aria-hidden="true">
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element -- a small avatar, not an optimisable asset
         <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />
@@ -53,8 +56,12 @@ export function AuthorAvatar({ author, size = 26 }: { author: PostAuthor; size?:
   );
 }
 
-/** Who asked and when, then the post's marks: its category, or 私密 on a private one, and its state for its author. */
-export function PostMeta({ post, now, avatar = 26 }: { post: PostView; now: number; avatar?: number }) {
+/**
+ * Who asked and when, then the post's marks: its category, or 私密 on a
+ * private one, and its state for its author. On its page (`page`) it has
+ * its category and then 公开 or 私密 · 仅你可见; the rest is said above it.
+ */
+export function PostMeta({ post, now, avatar, page = false }: { post: PostView; now: number; avatar?: number; page?: boolean }) {
   const { t, locale } = useI18n();
   const c = t.posts.card;
   const isPrivate = post.visibility === 'private';
@@ -64,12 +71,54 @@ export function PostMeta({ post, now, avatar = 26 }: { post: PostView; now: numb
       <AuthorAvatar author={post.author} size={avatar} />
       <b>{authorName(t, post.author)}</b>
       <span>· {formatRelative(post.createdAt, now, locale, t.discover.public.qa.justNow)}</span>
-      {isPrivate ? <Badge icon="lock">{t.posts.page.privateBadge}</Badge> : category && <Badge>{category}</Badge>}
-      {isPrivate && post.pinned && <Badge icon="pin">{t.posts.mine.pinned}</Badge>}
-      {isPrivate && post.archived && <Badge icon="archive">{t.posts.mine.archived}</Badge>}
+      {page ? (
+        <>
+          {category && <span className="post-cat">{category}</span>}
+          <Visibility isPrivate={isPrivate} />
+        </>
+      ) : (
+        <>
+          {isPrivate ? <Badge icon="lock">{t.posts.page.privateBadge}</Badge> : category && <Badge>{category}</Badge>}
+          {isPrivate && post.pinned && <Badge icon="pin">{t.posts.mine.pinned}</Badge>}
+          {isPrivate && post.archived && <Badge icon="archive">{t.posts.mine.archived}</Badge>}
+          {post.deleted && <Badge icon="trash">{c.trashed}</Badge>}
+        </>
+      )}
       {post.author.kind === 'example' && <Badge tone="info">{c.exampleTag}</Badge>}
-      {post.deleted && <Badge icon="trash">{c.trashed}</Badge>}
     </div>
+  );
+}
+
+/** 公开, or 私密 · 仅你可见: a small chip, blue or purple. */
+export function Visibility({ isPrivate }: { isPrivate: boolean }) {
+  const { t } = useI18n();
+  return (
+    <span className={`post-vis${isPrivate ? ' is-private' : ''}`}>
+      <Icon name={isPrivate ? 'lock' : 'globe'} className="" />
+      {isPrivate ? t.postPage.private : t.postPage.public}
+    </span>
+  );
+}
+
+/**
+ * What a post quotes, on its page, in one line: 引用了, then the answer's
+ * Ree and its words, or the quoted post's author and question. It opens
+ * there. Once that can no longer be seen, only a line saying so is left.
+ */
+export function QuoteStrip({ quote }: { quote: PostQuote }) {
+  const { t } = useI18n();
+  const q = t.posts.quote;
+  if (!quote.available) return <div className="pquote is-gone">{q.gone}</div>;
+  const { answer } = quote;
+  return (
+    <Link href={`/p/${quote.postId}${answer ? `#a-${answer.id}` : ''}`} className="post-qstrip" aria-label={fill(q.open, { question: quote.question })}>
+      <span className="post-qstrip-l">{t.postPage.quoting}</span>
+      {answer ? <ReeMarkAvatar ree={{ id: answer.reeId, name: answer.reeName, avatar: answer.reeAvatar, color: answer.reeColor }} size={28} /> : <AuthorAvatar author={quote.author} size={28} />}
+      <span>
+        <b>{answer ? answer.reeName : authorName(t, quote.author)}</b>
+        {answer ? answer.text : quote.question}
+      </span>
+    </Link>
   );
 }
 
@@ -189,11 +238,13 @@ export function PostHelpful({ post, signedIn, loginHref = postLoginHref(post.id)
   );
 }
 
-/** Saves or unsaves a post; a visitor goes to sign in. Nothing on a post others cannot see: saving one could only fail. */
-export function PostSave({ post, signedIn, loginHref = postLoginHref(post.id), onChange }: {
+/** Saves or unsaves a post others can see; a visitor goes to sign in. Nothing on any other post: saving one could only fail. */
+export function PostSave({ post, signedIn, loginHref = postLoginHref(post.id), withLabel = false, onChange }: {
   post: PostView;
   signedIn: boolean;
   loginHref?: string;
+  /** 收藏 beside the icon (the post's page). */
+  withLabel?: boolean;
   onChange: (saved: boolean) => void;
 }) {
   const { t } = useI18n();
@@ -205,6 +256,7 @@ export function PostSave({ post, signedIn, loginHref = postLoginHref(post.id), o
     return (
       <Link rel="nofollow" href={loginHref} className={actionClass()} title={t.content.post.signInToSave} aria-label={t.content.post.signInToSave}>
         <Icon name="bookmark" className="" />
+        {withLabel && c.save}
       </Link>
     );
   }
@@ -214,7 +266,11 @@ export function PostSave({ post, signedIn, loginHref = postLoginHref(post.id), o
     else toast(t.common.errors.generic);
   }
   /* The name stays 收藏 whether it is on or off: `aria-pressed` says which. */
-  return <Action icon="bookmark" pressed={post.saved} disabled={busy} title={post.saved ? c.unsave : c.save} label={c.save} onClick={() => void run(toggle)} />;
+  return (
+    <Action icon="bookmark" pressed={post.saved} disabled={busy} title={post.saved ? c.unsave : c.save} label={withLabel ? undefined : c.save} onClick={() => void run(toggle)}>
+      {withLabel && c.save}
+    </Action>
+  );
 }
 
 /** Copies a link to a post, or to a place in it. */

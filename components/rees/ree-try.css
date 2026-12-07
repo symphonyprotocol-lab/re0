@@ -1,0 +1,88 @@
+/* 试问 (ree-try.tsx, the mock-up's `tryPage`: `.ty-*`, `.ty-c .box.compact`, `.rs-side`). Every class starts with `rtry-`. */
+.rtry { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.rtry-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.rtry-main > * { min-width: 0; }
+.rtry-grow { flex: 1 1 200px; min-width: 0; }
+.rtry-fine { color: var(--color-re-muted); font-size: 14px; font-weight: 600; }
+
+.rtry-h { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; }
+.rtry-h > div { flex: 1 1 260px; min-width: 0; }
+.rtry-h h1 { font-size: 21px; font-weight: 900; line-height: 1.4; overflow-wrap: anywhere; }
+.rtry-h p { color: var(--color-re-muted); font-size: 13.5px; font-weight: 600; }
+.rtry-text-btn { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border-radius: var(--radius-re-pill); color: var(--color-re-muted); font-size: 12.5px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.rtry-text-btn:hover { background: var(--color-re-bg); color: var(--color-re-ink); }
+.rtry-text-btn svg { width: 15px; height: 15px; }
+
+/* The composer. */
+.rtry-c { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.rtry-c .ui-note > span { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.rtry-c .ui-note a.ui-btn { text-decoration: none; }
+.rtry-box { border: 2px solid transparent; border-radius: 24px; background: var(--color-re-card); box-shadow: var(--shadow-re-lg); transition: border-color 0.15s, box-shadow 0.15s; }
+.rtry-box:focus-within { border-color: #ffc2b4; box-shadow: 0 0 0 6px rgb(255 90 60 / 0.12), var(--shadow-re-lg); }
+.rtry-box.is-off { border: 2px dashed var(--color-re-line); background: var(--color-re-bg); box-shadow: none; }
+.rtry-row { display: flex; align-items: center; gap: 12px; padding: 12px 12px 4px 18px; }
+.rtry-row > svg { flex: none; width: 20px; height: 20px; color: var(--color-re-coral-500); }
+.rtry-row textarea { flex: 1; min-width: 0; min-height: 30px; max-height: 200px; border: 0; outline: 0; background: transparent; color: var(--color-re-ink); font: inherit; font-size: 16.5px; font-weight: 700; line-height: 1.5; resize: none; field-sizing: content; }
+.rtry-row textarea::placeholder { color: var(--color-re-faint); font-weight: 600; }
+.rtry-row textarea:disabled { cursor: not-allowed; }
+.ui-btn.rtry-go { flex: none; padding: 8px 14px; }
+.ui-btn.rtry-go:disabled { opacity: 0.5; box-shadow: none; }
+.rtry-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 0 12px 10px 50px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 600; }
+.rtry-count { margin-left: auto; font-size: 12px; font-weight: 800; }
+.rtry-count.is-over { color: var(--color-re-err-text); }
+
+/* 可以这样问. */
+.rtry-ex { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rtry-ex > span { color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
+.rtry-chip { max-width: 100%; padding: 6px 13px; border-radius: var(--radius-re-pill); background: var(--color-re-card); box-shadow: 0 3px 10px rgb(32 34 58 / 0.07); font-size: 13px; font-weight: 700; text-align: left; overflow-wrap: anywhere; cursor: pointer; transition: transform 0.18s; }
+.rtry-chip:hover { transform: translateY(-2px) rotate(-1deg); }
+
+/* The tries. */
+.rtry-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.rtry-i { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; padding: 14px 18px; border-radius: var(--radius-re-card); background: var(--color-re-card); box-shadow: var(--shadow-re-md); }
+.rtry-i h2 { font-size: 17px; font-weight: 900; line-height: 1.45; overflow-wrap: anywhere; }
+.rtry-i h2 a:hover { color: var(--color-re-coral-700); }
+.rtry-i .ans-body { background: var(--color-re-bg); box-shadow: none; }
+.rtry-i .ans-body.is-dashed { background: transparent; }
+.rtry-f { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--color-re-line); }
+.rtry-none { padding: 26px 12px; border-radius: 22px; background: var(--color-re-card); box-shadow: var(--shadow-re-md); color: var(--color-re-muted); font-size: 14px; font-weight: 700; text-align: center; }
+
+/* The side cards. */
+.rtry-side { position: sticky; top: 16px; display: grid; gap: 12px; }
+.rtry-card { display: grid; gap: 8px; min-width: 0; padding: 14px 16px; border-radius: 22px; background: var(--color-re-card); box-shadow: var(--shadow-re-md); }
+.rtry-card h3 { display: flex; align-items: center; gap: 6px; font-size: 14.5px; font-weight: 900; }
+.rtry-card h3 svg { width: 16px; height: 16px; color: var(--color-re-coral-500); }
+.rtry-card b { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 800; }
+.rtry-card b svg { width: 15px; height: 15px; }
+.rtry-card .rtry-fine { font-size: 13px; }
+.rtry-rules { display: grid; gap: 8px; margin: 0; padding: 4px 6px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 600; list-style: none; }
+.rtry-rules li { display: flex; align-items: flex-start; gap: 8px; }
+.rtry-rules svg { flex: none; width: 14px; height: 14px; margin-top: 2px; color: #5b3fb0; }
+
+@media (max-width: 880px) {
+  .rtry { grid-template-columns: minmax(0, 1fr); }
+  .rtry-side { position: static; }
+  /* The composer stays at the bottom of the screen, under the list. */
+  .rtry-c { position: sticky; bottom: 0; z-index: 10; order: 9; margin-inline: -16px; padding: 6px 16px max(6px, env(safe-area-inset-bottom, 0px)); background: rgb(247 248 252 / 0.94); box-shadow: 0 -10px 24px rgb(32 34 58 / 0.08); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+  .rtry-row { padding: 6px 8px 0 14px; }
+  .rtry-row textarea { max-height: 96px; overflow-y: auto; font-size: 16px; }
+  .rtry-bar { padding: 2px 14px 6px; }
+  .rtry-count.is-low { display: none; }
+  .rtry-i { padding: 12px 14px; }
+  .rtry-i .ans { --ans-in: 0px; }
+  .rtry-h { flex-wrap: nowrap; }
+  .rtry-h > div { flex: 1 1 0; }
+  .rtry-h .rtry-text-btn { flex: none; }
+}
+@media (pointer: coarse) {
+  .rtry-text-btn, .rtry-chip { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rtry-chip, .rtry-box { transition: none; }
+  .rtry-chip:hover { transform: none; }
+}
+
+/* An answer here fills the card's width, and its sources are plain tags (the mock-up's `.ty-i .qa-b`, `.ty-i .qa-src .src`). */
+.rtry-i .ans-body { justify-self: stretch; }
+.rtry-i .ans-source { padding: 1px 8px; border-radius: 6px; background: var(--color-re-bg); box-shadow: none; color: var(--color-re-muted); font-size: 11.5px; font-weight: 800; }
+.rtry-i .ans-source > svg { display: none; }

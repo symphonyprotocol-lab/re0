@@ -1,19 +1,17 @@
 /**
- * 首页 (docs/design/redesign-build.md): plain `/` is the box over the wall;
- * `/?tab=…` and `/?q=…` are the posts feed they always were, so old links
- * work, and so is everything the feed had. Either way there are links to
- * posts and Rees in the HTML, one h1, and the same canonical URL and
- * hreflang.
+ * 首页 (docs/design/redesign-build.md): the box over the wall and one h1,
+ * nothing under it. The posts feed that used to be at `/?tab=…` and
+ * `/?q=…`, and the section under the box that led to it, are Explore's 帖子
+ * tab, with everything they had (its addresses: explore-posts-routes.test.ts).
  */
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { NextRequest } from 'next/server';
 import { I18nProvider } from '@/i18n/client';
 import { messages } from '@/i18n';
 import type { WallItem } from '@/lib/domain/home';
 
-const state = vi.hoisted(() => ({ user: null as { id: string; lang: string } | null, wall: [] as unknown[], counts: { official: 1_204, shared: 31, total: 1_235 } as unknown, feed: [] as unknown[], feeds: [] as unknown[] }));
+const state = vi.hoisted(() => ({ user: null as { id: string; lang: string } | null, wall: [] as unknown[], counts: { official: 1_204, shared: 31, total: 1_235 } as unknown, feed: [] as unknown[], feeds: [] as unknown[], payoutMin: 500_000 as number | null }));
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/zh', useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {}, prefetch: () => {} }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('@/lib/http/session', () => ({ currentUser: async () => state.user }));
@@ -30,6 +28,12 @@ vi.mock('@/lib/services/ree-favorites', () => ({ favoriteReeIds: async () => [] 
 vi.mock('@/lib/services/invites', () => ({ rewardSettings: async () => null }));
 vi.mock('@/lib/services/public-rees', () => ({ ownShareableRee: async () => null }));
 vi.mock('@/lib/services/home', () => ({ homeCounts: async () => state.counts, homeWall: async () => state.wall }));
+vi.mock('@/lib/services/payout-minimum', () => ({
+  sitePayoutMinimum: async () => {
+    if (state.payoutMin === null) throw new Error('unreadable');
+    return { credits: state.payoutMin, revision: 'default' };
+  },
+}));
 vi.mock('@/lib/services/channels', () => ({ listChannels: async () => ({ items: [], next: null }) }));
 vi.mock('@/lib/services/posts', () => ({
   listFeed: async (tab: string, options: { q?: string }) => {
@@ -40,10 +44,8 @@ vi.mock('@/lib/services/posts', () => ({
 }));
 
 const home = await import('@/app/(product)/page');
-const feed = await import('@/app/(product)/posts-feed/page');
-const { postsView, postsViewOf } = await import('@/lib/domain/posts-view');
-const { sampleQuestions } = await import('@/components/home/home-posts');
-const { middleware } = await import('@/middleware');
+const explorePage = await import('@/app/(product)/(discover)/explore/page');
+const { sampleQuestions } = await import('@/lib/domain/home');
 
 type Params = Record<string, string>;
 
@@ -58,15 +60,14 @@ async function resolved(node: unknown): Promise<unknown> {
   return createElement(type as never, rest as never, ...([(await resolved(children))].flat() as never[]));
 }
 async function front(params: Params = {}): Promise<string> {
-  /* The page the middleware serves for this address. */
-  const page = postsViewOf(new URLSearchParams(params)) ? feed.default({ searchParams: Promise.resolve(params) }) : await home.default();
+  const page = params.posts ? await explorePage.default({ searchParams: Promise.resolve(params) }) : await home.default();
   return renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t: messages('zh'), children: (await resolved(page)) as never }));
 }
 
 const item = (n: number): WallItem => ({ postId: `post-${n}`, question: `第 ${n} 个问题怎么办？`, ree: { id: `ree-${n}`, slug: `answering-${n}`, name: `解答者 ${n}`, avatar: null, color: 'default' }, answer: `第 ${n} 个回答。`, source: { index: 3, title: `资料 ${n}` } });
 
 beforeEach(() => {
-  Object.assign(state, { user: null, wall: Array.from({ length: 8 }, (_, n) => item(n + 1)), counts: { official: 1_204, shared: 31, total: 1_235 }, feed: [], feeds: [] });
+  Object.assign(state, { user: null, wall: Array.from({ length: 8 }, (_, n) => item(n + 1)), counts: { official: 1_204, shared: 31, total: 1_235 }, feed: [], feeds: [], payoutMin: 500_000 });
 });
 
 describe('首页', () => {
@@ -79,39 +80,55 @@ describe('首页', () => {
     /* Left out when they could not be read; everything else stays. */
     state.counts = null;
     const without = await front();
-    expect(without).not.toContain('front-counts');
+    expect(without).not.toContain('ui-statpills');
     expect(without).toContain('front-box');
   });
 
-  it('puts the wall’s questions, answers and sources in the HTML once, as text and links; the moving wall comes later', async () => {
+  it('draws nothing under the box: no 大家在问, no feed links, no post search; the wall is decoration that comes later', async () => {
     const html = await front();
-    expect(html.match(/class="ui-card front-qa"/g)).toHaveLength(6);
-    expect(html).toContain('href="/zh/p/post-1"');
-    expect(html).toContain('href="/zh/r/answering-1"');
-    expect(html).toContain('[3] 资料 1');
-    expect(html).toContain('href="/zh/r/ree-6"');
+    for (const gone of ['front-posts', 'front-qa', 'front-search', 'front-rees', '大家在问', 'explore?posts=']) expect(html).not.toContain(gone);
+    expect(html).not.toContain('href="/zh/p/');
+    expect(html.match(/<h2\b/g)).toHaveLength(1);
     expect(html).not.toContain('wall-col');
     expect(html).toMatch(/<div class="wall[^"]*" aria-hidden="true">/);
-  });
-
-  it('leads to every feed, channels and post search, and links the newest posts when the wall has none', async () => {
-    const html = await front();
-    for (const tab of ['for_you', 'latest', 'unanswered', 'channels']) expect(html).toContain(`href="/zh?tab=${tab}"`);
-    expect(html).toContain('待回答<small>4</small>');
-    expect(html).toMatch(/<form role="search" class="front-search"[^>]*action="\/">/);
-    expect(html).toMatch(/<input class="ui-input is-round" type="search"[^>]*name="q"/);
-    expect(state.feeds).toEqual([]);
-
+    /* The feed is not read for 首页, even with an empty wall. */
     state.wall = [];
-    state.feed = [{ id: 'newest', question: 'Any question' }];
-    const empty = await front();
-    expect(state.feeds).toEqual([['latest', null]]);
-    expect(empty).toContain('href="/zh/p/newest"');
-    expect(empty).not.toContain('front-qa"><div class="ui-bubble-a');
+    await front();
+    expect(state.feeds).toEqual([]);
   });
 
   it('is still 首页 with the post window open or an unknown parameter', async () => {
     for (const params of [{ compose: 'private' }, { compose: 'public', ree: 'x' }, { tab: 'elsewhere' }, { q: '   ' }] as Params[]) expect(await front(params)).toContain('front-box');
+  });
+
+  it('shows two ways to earn: bounties coming soon, which leads to how they will work, and the fee card with the code’s rules', async () => {
+    const html = await front();
+    const earn = html.slice(html.indexOf('<section class="front-earn"'), html.indexOf('</section>', html.indexOf('<section class="front-earn"')));
+    expect(earn).toContain('<h2 id="front-earn-title" class="ui-section-title">');
+    expect(earn).toContain('在 re0 上赚钱的两种方式');
+    /* Bounties: the rule, 即将上线 and the coming-soon page; no count and no featured bounty. */
+    const bounty = earn.slice(earn.indexOf('class="ui-feature"'), earn.lastIndexOf('class="ui-feature"'));
+    expect(bounty).toContain('即将上线');
+    expect(bounty).toContain('盲测全部答对，拿可提现的奖励');
+    expect(bounty).toMatch(/<a [^>]*href="\/zh\/bounties"[^>]*>看悬赏怎么玩/);
+    expect(bounty.replace(/<svg[\s\S]*?<\/svg>|<[^>]+>/g, '')).not.toMatch(/\d/);
+    /* The fee card: the fee range, the days and the console's minimum; a visitor goes to the pricing page's answer. */
+    expect(earn).toContain('设一个查询费（0–10,000 credits）');
+    expect(earn).toContain('30 天后可以提现到 PayPal（满 $50.00 可申请，先完成身份验证和税务声明）');
+    expect(earn.match(/<a\b/g)).toHaveLength(2);
+    expect(earn).toMatch(/<a [^>]*href="\/zh\/pricing#faq-q5"[^>]*>看作者能赚多少/);
+
+    state.user = { id: 'u1', lang: 'zh' };
+    state.payoutMin = 1_000_000;
+    const signedIn = await front();
+    expect(signedIn).toMatch(/<a [^>]*href="\/rees\/new"[^>]*>建一个 Ree 开始赚/);
+    expect(signedIn).toContain('满 $100.00 可申请');
+
+    /* A minimum that could not be read is left out, not guessed. */
+    state.payoutMin = null;
+    const unread = await front();
+    expect(unread).toContain('30 天后可以提现到 PayPal（先完成身份验证和税务声明）');
+    expect(unread).not.toContain('$');
   });
 
   it('offers short real questions to start from, or none', () => {
@@ -120,68 +137,38 @@ describe('首页', () => {
   });
 });
 
-describe('the posts feed at its old addresses', () => {
-  it('is what each old address asked for', () => {
-    expect(postsView({})).toBeNull();
-    expect(postsView({ tab: 'for_you' })).toEqual({ tab: 'for_you', q: null });
-    expect(postsView({ tab: 'unanswered' })).toEqual({ tab: 'unanswered', q: null });
-    expect(postsView({ q: ' refund ' })).toEqual({ tab: 'latest', q: 'refund' });
-    expect(postsView({ tab: 'unanswered', q: 'refund' })).toEqual({ tab: 'latest', q: 'refund' });
-    expect(postsView({ tab: 'channels', q: 'travel' })).toEqual({ tab: 'channels', q: 'travel' });
-    expect(postsView({ tab: ['latest', 'x'], q: ['a'] })).toBeNull();
-  });
-
-  it('searches posts, with one h1 and no homepage', async () => {
+describe('Explore’s 帖子', () => {
+  it('still opens a search of posts from its old address, with one h1 and a way back to the feed', async () => {
     const t = messages('zh');
-    const html = await front({ q: 'refund' });
+    const html = await front({ posts: 'latest', q: 'refund' });
     expect(html).toContain('搜索“refund”的帖子');
     expect(html).toContain(t.posts.explore.noPosts);
     expect(html.match(/<h1\b/g)).toHaveLength(1);
     expect(html).not.toContain('front-box');
     expect(state.feeds).toEqual([['latest', 'refund']]);
-    /* In the right column, and again where that folds away. */
-    expect(html.match(/<form role="search" class="search-box" aria-label="搜索帖子" action="\/">/g)).toHaveLength(2);
+    /* The box asks the Rees, the same as on the Rees tab. */
+    expect(html).toMatch(/<form role="search"[^>]* action="\/explore">/);
+    /* No order is the current one while searching; clearing goes back to the feed. */
+    expect(html).not.toMatch(/aria-current="page"[^>]*ui-chip/);
+    expect(html).toContain('href="/zh/explore?posts=for_you"');
   });
 
-  it('keeps the tabs, channels, a signed-in user’s box and, with no posts, a few Rees', async () => {
-    const html = await front({ tab: 'for_you' });
-    expect(html).toMatch(/aria-selected="true"[^>]*href="\/zh\?tab=for_you"/);
-    expect(new Set(html.match(/Ree number \d+/g)).size).toBe(6);
-    expect(html).not.toContain('post-composer');
-    expect(await front({ tab: 'channels' })).toContain('搜索频道');
-    state.user = { id: 'u', lang: 'zh' };
-    expect(await front({ tab: 'latest' })).toContain('post-composer');
+  it('has the three orders, the unanswered count and the tabs (v47)', async () => {
+    const html = await front({ posts: 'for_you' });
+    for (const tab of ['for_you', 'latest', 'unanswered']) expect(html).toContain(`href="/zh/explore?posts=${tab}"`);
+    expect(html).not.toContain('href="/zh/explore?posts=channels"');
+    expect(html).toContain('待回答<small>4</small>');
+    expect(html).toMatch(/<a aria-current="page" class="workspace-link ui-chip" href="\/zh\/explore\?posts=for_you"/);
+    expect(html).toContain('Rees<small>1,235</small>');
+    expect(html).toContain('href="/zh/bounties"');
+    /* 为你推荐 with nothing in it shows 最新. */
+    expect(state.feeds).toEqual([['for_you', null], ['latest', null]]);
+    expect(await front({ posts: 'channels' })).toContain(`<h1 class="sr-only">${messages('zh').explore.titles.channels}</h1>`);
   });
 
-  it('is served by the middleware behind the same address, which is the only way to it', () => {
-    const served = (path: string) => middleware(new NextRequest(`https://re0.test${path}`)).headers.get('x-middleware-rewrite');
-    expect(served('/en?tab=latest')).toBe('https://re0.test/posts-feed?tab=latest');
-    expect(served('/zh?q=tea&compose=public')).toBe('https://re0.test/posts-feed?q=tea&compose=public');
-    for (const path of ['/en', '/en?compose=private', '/en?tab=elsewhere', '/en?q=+', '/en?tab=latest&tab=x']) expect(served(path), path).toBe(`https://re0.test/${path.slice(3)}`);
-    expect(served('/en/explore?q=tea')).toBe('https://re0.test/explore?q=tea');
-    /* By its own name it is not a page. */
-    expect(middleware(new NextRequest('https://re0.test/posts-feed?tab=latest')).headers.get('location')).toBe('https://re0.test/?tab=latest');
-  });
-
-  it('gets old links to Explore’s posts', () => {
-    const to = (path: string) => middleware(new NextRequest(`https://re0.test${path}`, { headers: { 'accept-language': 'en' } })).headers.get('location');
-    expect(to('/en/explore?tab=posts')).toBe('https://re0.test/en?tab=for_you');
-    expect(to('/zh/explore?tab=posts&q=')).toBe('https://re0.test/zh?tab=for_you');
-    /* Explore's own redirect has the rest, and its other pages stay. */
-    expect(to('/en/explore?tab=posts&q=tea')).toBeNull();
-    expect(to('/en/explore?q=tea')).toBeNull();
-    expect(to('/?tab=latest')).toBe('https://re0.test/en?tab=latest');
-    expect(to('/?compose=private')).toBe('https://re0.test/en?compose=private');
-  });
-});
-
-describe('what search engines are told', () => {
-  it('is the same canonical URL and hreflang for 首页 and every feed; a post search is not indexed', async () => {
-    const of = (params: Params) => feed.generateMetadata({ searchParams: Promise.resolve(params) });
-    const front = await home.generateMetadata();
-    expect(front.alternates?.canonical).toMatch(/\/zh$/);
-    expect(Object.keys(front.alternates?.languages ?? {})).toEqual(['zh', 'en', 'x-default']);
-    for (const tab of ['for_you', 'latest', 'unanswered', 'channels']) expect(await of({ tab })).toEqual(front);
-    expect(await of({ q: 'refund' })).toEqual({ ...front, robots: { index: false, follow: true } });
+  it('says when nothing is waiting, with somewhere to go', async () => {
+    const html = await front({ posts: 'unanswered' });
+    expect(html).toContain(messages('zh').posts.home.emptyUnanswered);
+    expect(html).toContain('href="/zh/explore?posts=latest"');
   });
 });

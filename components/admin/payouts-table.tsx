@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import type { PayoutListItem } from '@/lib/services/payouts';
 import type { Messages } from '@/i18n';
 import type { Locale } from '@/i18n/locale';
-import { fill, formatDateTime, formatNumber } from '@/i18n/format';
+import { formatDay } from '@/i18n/format';
 import { Clip, OpenLink, Person, RecordsTable, Subline } from '@/components/admin/list-kit';
 import { centsUsd, creditsUsd, KycStatusTag, PayoutStatusTag } from '@/components/admin/payout-kit';
 import { FundingSummaryLine } from '@/components/admin/payout-funding';
@@ -14,53 +14,75 @@ export function payoutHref(row: Pick<PayoutListItem, 'id' | 'status'>, back: str
 }
 
 /**
- * The rows of 提现审核 and 提现记录 (prototype admin-records.js `cells`):
- * applicant, requested and net amount, identity and tax, the PayPal address,
- * status and time, who reviewed and the transfer or note, and the way in.
- * With `funding` (the review queue), each applicant carries where the money
- * came from: distinct payers, the top one's share and any review signals.
+ * The rows of 提现审核 and 提现记录, as the mockup draws each list. With
+ * `funding` (the review queue): applicant and where the money came from,
+ * requested, KYC, PayPal, status. Without it (the history): applicant,
+ * requested, net paid, identity / tax / PayPal, status (who handled it and
+ * the transfer or reason on hover), day. Each row opens the payout.
  */
-export function PayoutsTable({ t, locale, items, back, empty, funding }: { t: Messages; locale: Locale; items: PayoutListItem[]; back: string; empty?: string; funding?: Map<string, FundingLine> }) {
+export function PayoutsTable({ t, items, back, empty, funding }: { t: Messages; locale: Locale; items: PayoutListItem[]; back: string; empty?: string; funding?: Map<string, FundingLine> }) {
   const p = t.consolePayouts.payouts;
-  const n = (value: number) => formatNumber(value, locale);
+  const l = t.console.list;
+  const person = (row: PayoutListItem) => <Person name={row.name} href={`/admin/users/${row.userId}?tab=payouts&from=${back}`} />;
+  const open = (row: PayoutListItem) => (
+    <OpenLink key="action" href={payoutHref(row, back)}>
+      {row.status === 'pending' ? p.reviewAction : row.status === 'approved' ? p.payAction : p.details}
+    </OpenLink>
+  );
+  if (funding)
+    return (
+      <RecordsTable
+        t={t}
+        actions
+        label={l.tableRegion}
+        empty={empty ?? l.emptyBody}
+        widths={[1.6, 0.7, 0.9, 1.1, 0.8, 0.8]}
+        head={[p.columns.applicant, p.columns.amount, p.columns.kyc, p.columns.email, p.columns.status, '']}
+        rows={items.map((row) => [
+          <Fragment key="applicant">
+            {person(row)}
+            <FundingSummaryLine t={t} line={funding.get(row.id)} />
+          </Fragment>,
+          creditsUsd(row.credits),
+          <KycStatusTag key="kyc" t={t} status={row.kyc} prefixed />,
+          <Clip key="email" value={row.paypalEmail} />,
+          <PayoutStatusTag key="status" t={t} status={row.status} />,
+          open(row),
+        ])}
+      />
+    );
   return (
     <RecordsTable
+      t={t}
       actions
-      label={t.console.list.tableRegion}
-      empty={empty ?? t.console.list.empty}
-      head={[p.columns.applicant, p.columns.amount, p.columns.identity, p.columns.email, p.columns.status, p.columns.review, p.columns.action]}
-      rows={items.map((row) => [
-        <Fragment key="applicant">
-          <Person name={row.name} email={row.email} href={`/admin/users/${row.userId}?tab=payouts&from=${back}`} />
-          {funding && <FundingSummaryLine t={t} line={funding.get(row.id)} />}
-        </Fragment>,
-        <Fragment key="amount">
-          <strong className="mono">{creditsUsd(row.credits)}</strong>
-          <Subline>
-            {row.status === 'paid' && row.paidCents !== null
-              ? `${fill(p.net, { paid: centsUsd(row.paidCents) })} · ${fill(p.fee, { fee: creditsUsd(row.feeCredits ?? 0) })}`
-              : `${n(row.credits)} credits`}
-          </Subline>
-        </Fragment>,
-        <Fragment key="identity">
-          <KycStatusTag t={t} status={row.kyc} />
-          <Subline>{row.taxForm ?? '—'}</Subline>
-        </Fragment>,
-        <Clip key="email" value={row.paypalEmail} />,
-        <Fragment key="status">
-          <PayoutStatusTag t={t} status={row.status} />
-          <Subline>{formatDateTime(row.createdAt, locale)}</Subline>
-        </Fragment>,
-        <Fragment key="review">
-          <Clip value={row.reviewer} />
-          <Subline>
-            <Clip value={row.transferId ?? row.failureReason ?? row.reviewNote} />
-          </Subline>
-        </Fragment>,
-        <OpenLink key="action" href={payoutHref(row, back)}>
-          {row.status === 'pending' ? p.reviewAction : row.status === 'approved' ? p.payAction : p.details}
-        </OpenLink>,
-      ])}
+      label={l.tableRegion}
+      empty={empty ?? l.emptyBody}
+      widths={[1.3, 0.7, 0.7, 1.2, 0.8, 0.8, 0.5]}
+      head={[p.columns.applicant, p.columns.amount, p.columns.net, p.columns.identity, p.columns.status, p.columns.time, '']}
+      rows={items.map((row) => {
+        const note = row.transferId ?? row.failureReason ?? row.reviewNote;
+        const who = row.resolver ?? row.reviewer;
+        return [
+          person(row),
+          creditsUsd(row.credits),
+          row.status === 'paid' && row.paidCents !== null ? centsUsd(row.paidCents) : '—',
+          <Fragment key="identity">
+            <span className="cn-money-inline">
+              <KycStatusTag t={t} status={row.kyc} prefixed />
+              {row.taxForm}
+            </span>
+            <Subline>
+              <Clip value={row.paypalEmail} />
+            </Subline>
+          </Fragment>,
+          /* Who handled it and the transfer id or reason, on hover: the mockup keeps each row to one line. */
+          <span key="status" title={[who, note].filter(Boolean).join(' · ') || undefined}>
+            <PayoutStatusTag t={t} status={row.status} />
+          </span>,
+          formatDay(row.createdAt),
+          open(row),
+        ];
+      })}
     />
   );
 }

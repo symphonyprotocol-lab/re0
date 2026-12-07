@@ -264,6 +264,9 @@ export interface PostAnswerView {
   reeName: string;
   reeAvatar: string | null;
   reeColor: string;
+  /** Who owns the Ree, and what one answer from it costs whoever reads the page (the base fee, plus its fee unless it is theirs). */
+  ownerName: string;
+  price: number;
   official: boolean;
   similarity: number | null;
   state: AnswerState;

@@ -528,7 +528,7 @@ async function extract(row: KnowledgeRow, pin?: RepositoryPin): Promise<Extracte
     case 'document': {
       if (!row.source || !row.fileName) throw new ProcessingFailure('source_missing', 'no stored file');
       const bytes = await readBlob(row.source);
-      if (!bytes) throw new ProcessingFailure('source_missing', `${row.source} is not in storage`);
+      if (!bytes) throw new ProcessingFailure('source_missing', 'the file is not in storage');
       meterTransfer('blob_read', bytes.length);
       if (bytes.length > DOCUMENT_MAX_BYTES) throw new ProcessingFailure('unsupported_format', 'file too large');
       return { sections: await documentSections(bytes, row.fileName), log: [] };
@@ -537,7 +537,7 @@ async function extract(row: KnowledgeRow, pin?: RepositoryPin): Promise<Extracte
       const format = row.fileName ? audioFormat(row.fileName) : null;
       if (!row.source || !format) throw new ProcessingFailure('source_missing', 'no stored audio');
       const bytes = await readBlob(row.source);
-      if (!bytes) throw new ProcessingFailure('source_missing', `${row.source} is not in storage`);
+      if (!bytes) throw new ProcessingFailure('source_missing', 'the file is not in storage');
       meterTransfer('blob_read', bytes.length);
       if (bytes.length > AUDIO_MAX_BYTES) throw new ProcessingFailure('unsupported_format', 'file too large');
       const transcript = await transcribeAudio(bytes, format);
@@ -1171,6 +1171,8 @@ export interface KnowledgeListItem {
   children: number;
   /** Seconds, for audio. */
   duration: number | null;
+  /** A document's page count, as its last parse logged it (`parsed` in `activity`); null when it has none. */
+  pages: number | null;
   deletedAt: Date | null;
   updatedAt: Date;
 }
@@ -1229,15 +1231,37 @@ export interface KnowledgeListResult extends ListResult<KnowledgeListItem> {
   folderCounts: { all: number; unfiled: number };
 }
 
+/** The folders with their counts: everything in the library (or the trash), no other filter. */
+export async function knowledgeFolders(reeId: string, trash = false): Promise<Pick<KnowledgeListResult, 'folders' | 'folderCounts'>> {
+  const database = db();
+  const view = trash ? isNotNull(schema.knowledge.deletedAt) : isNull(schema.knowledge.deletedAt);
+  const perFolder = await database
+    .select({ folderId: schema.knowledge.folderId, n: sql<number>`count(*)::int` })
+    .from(schema.knowledge)
+    .where(and(eq(schema.knowledge.reeId, reeId), view))
+    .groupBy(schema.knowledge.folderId);
+  const folderRows = await database
+    .select({ id: schema.knowledgeFolder.id, name: schema.knowledgeFolder.name })
+    .from(schema.knowledgeFolder)
+    .where(eq(schema.knowledgeFolder.reeId, reeId))
+    .orderBy(asc(schema.knowledgeFolder.createdAt));
+  const countOf = new Map(perFolder.map((row) => [row.folderId, row.n]));
+  return {
+    folders: folderRows.map((row) => ({ ...row, count: countOf.get(row.id) ?? 0 })),
+    folderCounts: { all: perFolder.reduce((sum, row) => sum + row.n, 0), unfiled: countOf.get(null) ?? 0 },
+  };
+}
+
 /**
  * The library page: one page of rows plus the tab counts (in the current
- * folder, search and type) and the folder counts (of the library or the
- * trash, whichever is shown).
+ * folder; a search or a type filter leaves them as they are, so the tabs keep
+ * their totals) and the folder counts (of the library or the trash, whichever
+ * is shown).
  */
 export async function listKnowledge(reeId: string, query: KnowledgeQuery): Promise<KnowledgeListResult> {
   const database = db();
   const folder = await validFolder(reeId, query.folder);
-  const base = scopeConditions(reeId, { ...query, folder, trash: false });
+  const base = scopeConditions(reeId, { folder, q: '', kind: 'all', trash: false });
   const [counts] = await database
     .select({
       all: sql<number>`count(*)::int`,
@@ -1251,13 +1275,15 @@ export async function listKnowledge(reeId: string, query: KnowledgeQuery): Promi
   const [trashCount] = await database
     .select({ n: sql<number>`count(*)::int` })
     .from(schema.knowledge)
-    .where(and(...scopeConditions(reeId, { ...query, folder, trash: true })));
+    .where(and(...scopeConditions(reeId, { folder, q: '', kind: 'all', trash: true })));
   const tabCounts = { ...(counts ?? { all: 0, ready: 0, processing: 0, failed: 0, paused: 0 }), trash: trashCount?.n ?? 0 };
 
   const conditions = scopeConditions(reeId, { ...query, folder });
   const status = query.trash ? null : statusCondition(query.status);
   if (status) conditions.push(status);
-  const total = query.trash ? tabCounts.trash : tabCounts[query.status];
+  const narrowed = Boolean(query.q) || Boolean(query.kind && query.kind !== 'all');
+  const [matching] = narrowed ? await database.select({ n: sql<number>`count(*)::int` }).from(schema.knowledge).where(and(...conditions)) : [];
+  const total = matching ? matching.n : query.trash ? tabCounts.trash : tabCounts[query.status];
   const size = (LIST_PAGE_SIZES as readonly number[]).includes(query.size) ? query.size : LIST_PAGE_SIZES[0];
   const page = clampPage(query.page, total, size);
   const items = await database
@@ -1276,6 +1302,7 @@ export async function listKnowledge(reeId: string, query: KnowledgeQuery): Promi
       chunks: sql<number>`(select count(*)::int from ${schema.chunk} c where c.knowledge_id = "knowledge"."id")`,
       children: sql<number>`jsonb_array_length(${schema.knowledge.children})::int`,
       duration: sql<number | null>`case when ${schema.knowledge.kind} = 'audio' then (${schema.knowledge.children} -> -1 ->> 'end')::float end`,
+      pages: sql<number | null>`case when ${schema.knowledge.kind} = 'document' then (select (e -> 'detail' ->> 'pages')::int from jsonb_array_elements(${schema.knowledge.activity}) with ordinality as a(e, i) where e ->> 'code' = 'parsed' and e -> 'detail' ? 'pages' order by i desc limit 1) end`,
       deletedAt: schema.knowledge.deletedAt,
       updatedAt: schema.knowledge.updatedAt,
     })
@@ -1285,29 +1312,7 @@ export async function listKnowledge(reeId: string, query: KnowledgeQuery): Promi
     .limit(size)
     .offset((page - 1) * size);
 
-  /* Folder counts: everything in the library (or the trash), no other filter. */
-  const view = query.trash ? isNotNull(schema.knowledge.deletedAt) : isNull(schema.knowledge.deletedAt);
-  const perFolder = await database
-    .select({ folderId: schema.knowledge.folderId, n: sql<number>`count(*)::int` })
-    .from(schema.knowledge)
-    .where(and(eq(schema.knowledge.reeId, reeId), view))
-    .groupBy(schema.knowledge.folderId);
-  const folderRows = await database
-    .select({ id: schema.knowledgeFolder.id, name: schema.knowledgeFolder.name })
-    .from(schema.knowledgeFolder)
-    .where(eq(schema.knowledgeFolder.reeId, reeId))
-    .orderBy(asc(schema.knowledgeFolder.createdAt));
-  const countOf = new Map(perFolder.map((row) => [row.folderId, row.n]));
-  return {
-    items,
-    total,
-    page,
-    size,
-    counts: tabCounts,
-    folder,
-    folders: folderRows.map((row) => ({ ...row, count: countOf.get(row.id) ?? 0 })),
-    folderCounts: { all: perFolder.reduce((sum, row) => sum + row.n, 0), unfiled: countOf.get(null) ?? 0 },
-  };
+  return { items, total, page, size, counts: tabCounts, folder, ...(await knowledgeFolders(reeId, query.trash)) };
 }
 
 async function matchingConditions(reeId: string, query: Omit<KnowledgeQuery, 'size' | 'page'>): Promise<SQL[]> {

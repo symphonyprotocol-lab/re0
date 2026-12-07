@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon, type IconName } from '@/components/ui/icons';
-import { UI_ROOT } from '@/components/ui/kit/root';
+import { Page, PageHead, type PageWidth } from '@/components/ui/kit/page';
 import './account.css';
 
 /*
@@ -10,24 +10,24 @@ import './account.css';
  * Nothing here has state, so server and client components both use it.
  */
 
-/** A page: its heading, then what it holds. `narrow` is v45's 820px column, `list` its 900px one. */
-export function AccountPage({ title, lede, width, back, aside, children }: {
+/** A page: its heading, then what it holds. See the kit's `Page` for the widths. */
+export function AccountPage({ title, lede, width, tight = false, back, aside, children }: {
   title: ReactNode;
   lede?: ReactNode;
-  width?: 'narrow' | 'list';
+  width?: PageWidth;
+  /** v47's `.up-in` pages (我的帖子, 收藏, 活动): 14px between the parts, not 16. */
+  tight?: boolean;
   back?: { href: string; label: string };
   /** Beside the heading. */
   aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <main className={`${UI_ROOT} ui-page`}>
-      <div className={`ui-page-in acct-page${width ? ` is-${width}` : ''}`}>
-        {back && <BackLink {...back} />}
-        <PageHead title={title} lede={lede} aside={aside} />
-        {children}
-      </div>
-    </main>
+    <Page width={width} className={tight ? 'acct-page is-tight' : 'acct-page'}>
+      {back && <BackLink {...back} />}
+      <PageHead title={title} lede={lede} aside={aside} />
+      {children}
+    </Page>
   );
 }
 
@@ -37,18 +37,6 @@ export function BackLink({ href, label }: { href: string; label: string }) {
       <Icon name="arrowLeft" className="" />
       {label}
     </Link>
-  );
-}
-
-export function PageHead({ title, lede, aside }: { title: ReactNode; lede?: ReactNode; aside?: ReactNode }) {
-  return (
-    <header className="acct-head">
-      <div>
-        <h1 className="ui-h1">{title}</h1>
-        {lede && <p>{lede}</p>}
-      </div>
-      {aside}
-    </header>
   );
 }
 
@@ -102,20 +90,6 @@ export function Perks({ items }: { items: string[] }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-/** The figures of a list, side by side. */
-export function Figures({ items }: { items: { label: ReactNode; value: ReactNode }[] }) {
-  return (
-    <dl className="acct-figures">
-      {items.map((item, index) => (
-        <div key={index}>
-          <dt>{item.label}</dt>
-          <dd>{item.value}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }
 

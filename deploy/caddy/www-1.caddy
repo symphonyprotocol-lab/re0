@@ -1,0 +1,6 @@
+# RE0_WWW_REDIRECT=1: www.RE0_PRODUCTION_HOST gets its own certificate, so
+# that name must point here too, and every request to it is sent on to the
+# same path on RE0_PRODUCTION_HOST with a 308, as Vercel did.
+https://www.{$RE0_PRODUCTION_HOST} {
+	redir https://{$RE0_PRODUCTION_HOST}{uri} 308
+}

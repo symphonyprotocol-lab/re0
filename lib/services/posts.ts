@@ -848,6 +848,9 @@ export interface AnswerRow {
   price: number | null;
   /** "没帮助" marks (private posts only). */
   unhelpful: number;
+  ownerId: string;
+  ownerName: string;
+  queryFee: number;
 }
 
 /** The first round's answers of these posts (shown, and running); `followupIds`: those follow-ups' answers instead. */
@@ -876,6 +879,9 @@ export async function answersFor(postIds: string[], followupIds?: string[]): Pro
       baseHoldId: answer.baseHoldId,
       price: answer.price,
       unhelpful: sql<number>`(select count(*)::int from ${feedback} uf where uf.answer_id = ${answer.id})`,
+      ownerId: ree.ownerId,
+      ownerName: user.name,
+      queryFee: ree.queryFee,
     })
     .from(answer)
     .innerJoin(ree, eq(ree.id, answer.reeId))
@@ -913,7 +919,7 @@ async function savedBy(viewerId: string | undefined, ids: string[]): Promise<Set
  * `own`: the viewer is the author of a private post, who alone sees what each
  * answer cost them and their "没帮助" marks (`unvoted`).
  */
-export function answerView(row: AnswerRow, voted: Set<string>, whole: boolean, own: { unvoted: Set<string> } | null = null): PostAnswerView {
+export function answerView(row: AnswerRow, voted: Set<string>, whole: boolean, own: { unvoted: Set<string> } | null = null, viewerId?: string): PostAnswerView {
   /* A feed shows a plain-text excerpt (no Markdown marks); the post page renders the whole Markdown. */
   const cut = whole || row.state !== 'answered' ? { answer: row.text, truncated: false } : previewOf(plainOf(row.text), POST_PREVIEW_CHARS);
   return {
@@ -923,6 +929,9 @@ export function answerView(row: AnswerRow, voted: Set<string>, whole: boolean, o
     reeName: row.name,
     reeAvatar: row.avatar,
     reeColor: row.color,
+    ownerName: row.ownerName,
+    /* What asking it once costs whoever reads the page: the base fee, and its fee unless it is theirs. */
+    price: viewerId ? maxCostFor(row, viewerId) : QUERY_BASE_FEE + row.queryFee,
     official: row.role === 'official',
     similarity: row.similarity === null ? null : Math.round(row.similarity * 100) / 100,
     state: row.state,
@@ -999,7 +1008,7 @@ async function viewsOf(rows: PostRow[], viewerId: string | undefined, options: {
       voted: postVoted.has(row.id),
       saved: saved.has(row.id),
       createdAt: (row.publishedAt ?? row.createdAt).toISOString(),
-      answers: listed.map((entry) => answerView(entry, voted, options.whole, ownPrivate.has(row.id) ? { unvoted } : null)),
+      answers: listed.map((entry) => answerView(entry, voted, options.whole, ownPrivate.has(row.id) ? { unvoted } : null, viewerId)),
       quote: row.quoteKind ? (quotes.get(row.id) ?? { kind: row.quoteKind, available: false }) : null,
       quotes: quoteCounts.get(row.id) ?? 0,
       images: images.get(row.id) ?? [],

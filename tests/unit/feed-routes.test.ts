@@ -19,7 +19,6 @@ const { DEFAULT_RETURN_TO, safeReturnTo } = await import('@/lib/domain/auth');
 });
 
 const home = await import('@/app/(product)/page');
-const feed = await import('@/app/(product)/posts-feed/page');
 const rees = await import('@/app/(product)/(discover)/explore/page');
 const about = await import('@/app/(product)/(site)/about/page');
 const chats = await import('@/app/(product)/(workspace)/chats/page');
@@ -41,10 +40,17 @@ describe('the front page and 了解 RE0', () => {
     expect(meta.robots).toBeUndefined();
   });
 
-  it('keeps a post search on / out of search results, under the front page\'s canonical (v6)', async () => {
-    const meta = await feed.generateMetadata({ searchParams: Promise.resolve({ q: 'refund' }) });
-    expect(String(meta.alternates?.canonical)).toMatch(/\/zh$/);
-    expect(meta.robots).toMatchObject({ index: false });
+  it('gives each tab of 帖子 its own canonical and title, and keeps its searches out of search results', async () => {
+    const titles = new Set<string>();
+    for (const posts of ['for_you', 'latest', 'unanswered', 'channels']) {
+      const meta = await rees.generateMetadata({ searchParams: Promise.resolve({ posts }) });
+      expect(String(meta.alternates?.canonical)).toMatch(new RegExp(`/zh/explore\\?posts=${posts}$`));
+      expect(Object.keys(meta.alternates?.languages ?? {})).toEqual(['zh', 'en', 'x-default']);
+      expect(meta.robots).toBeUndefined();
+      titles.add(String(meta.title));
+      expect((await rees.generateMetadata({ searchParams: Promise.resolve({ posts, q: 'refund' }) })).robots).toMatchObject({ index: false });
+    }
+    expect(titles.size).toBe(4);
   });
 
   it('names /explore Rees, with its own canonical; a search there is not indexed (v6)', async () => {
@@ -71,12 +77,6 @@ describe('old addresses', () => {
     expect(() => chats.default()).toThrow('NEXT_REDIRECT /me/posts?tab=private');
     expect(() => chat.default()).toThrow('NEXT_REDIRECT /me/posts?tab=private');
     expect(() => talk.default()).toThrow('NEXT_REDIRECT /?compose=private');
-  });
-
-  it('sends Rees\' old 帖子 and 待回答 tabs to 首页 for good (v6)', async () => {
-    await expect(rees.default({ searchParams: Promise.resolve({ tab: 'posts' }) })).rejects.toThrow('NEXT_REDIRECT /');
-    await expect(rees.default({ searchParams: Promise.resolve({ tab: 'posts', q: 'tax refund' }) })).rejects.toThrow('NEXT_REDIRECT /?q=tax%20refund');
-    await expect(rees.default({ searchParams: Promise.resolve({ tab: 'unanswered' }) })).rejects.toThrow('NEXT_REDIRECT /?tab=unanswered');
   });
 
   it('sends the old notices tab to /notifications, keeping its page', async () => {

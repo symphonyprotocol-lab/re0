@@ -7,9 +7,12 @@ import { param } from '@/lib/domain/list';
 import { adminRee, adminReeSource, sourceFilter } from '@/lib/services/admin-rees';
 import { serverMessages } from '@/i18n/server';
 import { fill, formatBytes, formatDateTime, formatNumber } from '@/i18n/format';
+import { Badge, Note, StateCard } from '@/components/ui/kit/parts';
+import { BackLink, KeyValues, PageHead, Panel, SearchField, TextAction, textActionClass } from '@/components/ui/kit/records';
 import { CI } from '@/components/admin/console-icon';
-import { ConsolePage, ConsoleTopbar } from '@/components/admin/console-topbar';
-import { reeBackLabel, reeBackPath, reeDetailHref, reeSourceHref, sourceParams } from '@/components/admin/ree-detail';
+import { ConsolePage } from '@/components/admin/console-topbar';
+import { NotFoundCard, reeBackPath, reeDetailHref, reeSourceHref, sourceParams } from '@/components/admin/ree-detail';
+import '@/components/admin/cn-rees.css';
 
 type Props = { params: Promise<{ id: string; kid: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -64,22 +67,21 @@ function marked(text: string, query: string, budget: { left: number }): ReactNod
 /** The saved text as the prototype's reader shows it (`body`): code as one block, else `#` headings, paragraphs and gaps. */
 function ContentBody({ text, query, code }: { text: string; query: string; code: boolean }) {
   const budget = { left: MARKS_MAX };
-  if (code) return <pre className="admin-source-code">{marked(text, query, budget)}</pre>;
+  if (code) return <pre className="cn-rees-codetext">{marked(text, query, budget)}</pre>;
   return text.split('\n').map((line, index) => {
     const heading = /^(#{1,3}) (.*)$/.exec(line);
     if (heading) {
       const Tag = `h${heading[1]!.length + 1}` as 'h2' | 'h3' | 'h4';
       return <Tag key={index}>{marked(heading[2]!, query, budget)}</Tag>;
     }
-    return line.trim() ? <p key={index}>{marked(line, query, budget)}</p> : <div key={index} className="admin-source-gap" />;
+    return line.trim() ? <p key={index}>{marked(line, query, budget)}</p> : <div key={index} className="cn-rees-gap" />;
   });
 }
 
 /**
- * `/admin/rees/[id]/sources/[kid]` (prototype admin-ree-source.js): a
+ * `/admin/rees/[id]/sources/[kid]` (the mockup's src-d and its states): a
  * read-only look at one source's saved text, with previous / next through
- * the sources list as it was filtered (in the top bar's second row, beside
- * the crumbs that lead back). Find-in-text (`contentQ`) marks and
+ * the sources list as it was filtered (in the head's actions). Find-in-text (`contentQ`) marks and
  * counts matches; a site's pages or a repository's files are searchable
  * (`childQ`), 30 to a page (`childPage`), and picking one (`child`) shows
  * only its part of the text. All of it lives in the URL. Every load sends the
@@ -99,22 +101,13 @@ export default async function AdminSourcePage({ params, searchParams }: Props) {
   /* One call per render: it records the view. */
   const found = detail ? await adminReeSource(administrator, id, kid, filter, param(query, 'child')) : null;
   const sourcesHref = reeDetailHref(id, back.from, 'sources', sourceParams(filter));
-  const crumbs = [
-    { label: t.console.nav.home, href: '/admin/overview' },
-    { label: reeBackLabel(t, back.href), href: back.href },
-    ...(detail ? [{ label: detail.ree.name, href: reeDetailHref(id, back.from) }] : []),
-    { label: t.consoleRees.ree.tabs.sources, href: sourcesHref },
-  ];
   if (!detail || !found) {
+    const href = detail ? sourcesHref : back.href;
+    const label = detail ? s.back : t.consoleRees.ree.back;
     return (
       <ConsolePage>
-        <ConsoleTopbar crumbs={[...crumbs, { label: s.notFound }]} />
-        <section className="card empty">
-          <h1>{s.notFound}</h1>
-          <Link href={detail ? sourcesHref : back.href} className="btn secondary mt16">
-            {detail ? s.back : t.consoleRees.ree.back}
-          </Link>
-        </section>
+        <BackLink href={href}>{label}</BackLink>
+        <NotFoundCard title={s.notFound} href={href} label={label} />
       </ConsolePage>
     );
   }
@@ -154,182 +147,148 @@ export default async function AdminSourcePage({ params, searchParams }: Props) {
   const childLabel = source.kind === 'site' || source.kind === 'github' || source.kind === 'audio' ? s.children[source.kind] : s.children.other;
   const notice = source.state === 'failed' ? source.error || s.failed : source.state === 'processing' ? s.processing : '';
   const origin = source.source;
-  const adjacent = (href: string | null, label: string, direction: 'previous' | 'next', title?: string) => {
+  const adjacent = (href: string | null, label: string, direction: 'previous' | 'next') => {
     const content =
       direction === 'previous' ? (
         <>
-          <CI name="chevron" />
-          <span>{label}</span>
+          <CI name="back" />
+          {label}
         </>
       ) : (
         <>
-          <span>{label}</span>
-          <CI name="chevron" />
+          {label}
+          <CI name="arrow" />
         </>
       );
     return href ? (
-      <Link href={href} prefetch={false} className={`admin-source-adjacent ${direction}`} aria-label={label} title={title}>
+      <Link href={href} prefetch={false} className={textActionClass()}>
         {content}
       </Link>
     ) : (
-      <button type="button" className={`admin-source-adjacent ${direction}`} aria-label={label} disabled>
-        {content}
-      </button>
+      <TextAction disabled>{content}</TextAction>
     );
   };
   const code = source.kind === 'github' && selected !== null && !/\.(md|txt|markdown)$/i.test(selected.path ?? '');
-  const meta = (label: string, value: ReactNode) => (
-    <div>
-      <dt>{label}</dt>
-      <dd>{value || s.notRecorded}</dd>
-    </div>
-  );
+  const recorded = (value: ReactNode) => value || s.notRecorded;
 
   return (
     <ConsolePage>
-      <ConsoleTopbar
-        crumbs={[...crumbs, { label: source.title }]}
+      <BackLink href={sourcesHref}>{s.back}</BackLink>
+      <PageHead
+        title={
+          <>
+            {source.title}
+            <Badge tone="info">{s.readOnly}</Badge>
+          </>
+        }
+        lede={`${detail.ree.name} / ${kinds[source.kind] ?? source.kind} / ${states[source.state]}`}
         actions={
-          <div className="admin-source-sequence" role="group" aria-label={s.sequence}>
+          <div className="cn-acts" role="group" aria-label={s.sequence}>
             {adjacent(previous, s.previous, 'previous')}
-            <span className="admin-source-position" role="status" aria-label={found.position ? fill(s.position, { position: found.position, total: found.total }) : s.outside}>
+            <span className="ui-fine" role="status" aria-label={found.position ? fill(s.position, { position: found.position, total: found.total }) : s.outside}>
               {found.position ? `${n(found.position)} / ${n(found.total)}` : s.outside}
             </span>
             {adjacent(next, s.next, 'next')}
           </div>
         }
       />
-      <div className="admin-source-preview">
-        <header className="admin-source-head">
-          <span className="file-icon">
-            <CI name={source.kind === 'github' ? 'github' : source.kind === 'audio' ? 'audio' : 'file'} />
-          </span>
-          <div>
-            <h1>{source.title}</h1>
-            <p>
-              {detail.ree.name}
-              <span> / </span>
-              {kinds[source.kind] ?? source.kind}
-              <span> / </span>
-              {states[source.status === 'ready' || source.status === 'failed' ? source.status : 'processing']}
-              {source.state === 'paused' && ` · ${s.paused}`}
-            </p>
-          </div>
-          <span className="tag blue">{s.readOnly}</span>
-        </header>
-        <div className="card admin-source-meta">
-          <dl>
-            {meta(
+      {source.deletedAt && (
+        <Note tone="warn" avatar={<CI name="trash" />}>
+          {s.deleted}
+        </Note>
+      )}
+      {notice && (
+        <Note tone={source.state === 'failed' ? 'err' : 'info'} avatar={<CI name={source.state === 'failed' ? 'alert' : 'loader'} />}>
+          {notice} {full ? s.saved : s.noText}
+        </Note>
+      )}
+      <Panel>
+        <KeyValues
+          items={[
+            [
               s.fields.location,
               origin ? (
                 /^https?:\/\//.test(origin) ? (
-                  <a href={origin} target="_blank" rel="noreferrer noopener" className="text-link">
-                    {origin}
+                  <a key="origin" href={origin} target="_blank" rel="noreferrer noopener" className="cn-rees-ext">
+                    {origin.replace(/^https?:\/\//, '')}
                   </a>
                 ) : (
                   origin
                 )
-              ) : null,
-            )}
-            {meta(s.fields.origin, source.fileName ? (source.fileSize ? `${source.fileName} · ${formatBytes(source.fileSize)}` : source.fileName) : null)}
-            {meta(s.fields.updated, formatDateTime(source.updatedAt, locale))}
-            {meta(s.fields.length, `${fill(s.fields.chars, { n: n(full.length) })} · ${fill(s.fields.chunks, { n: n(found.chunks) })}`)}
-          </dl>
-        </div>
-        {source.deletedAt && (
-          <div className="info-strip admin-source-notice">
-            <CI name="trash" />
-            <span>{s.deleted}</span>
-          </div>
-        )}
-        {notice && (
-          <div className="info-strip admin-source-notice">
-            <CI name="info" />
-            <span>
-              {notice} {full ? s.saved : s.noText}
-            </span>
-          </div>
-        )}
-        <div className={`admin-source-layout ${children.length ? 'has-collection' : ''}`}>
-          {children.length > 0 && (
-            <aside className="card admin-source-collection">
-              <div className="admin-source-collection-head">
-                <h2>
-                  {childLabel} <small>{n(children.length)}</small>
-                </h2>
-                <form action={`/admin/rees/${id}/sources/${kid}`} method="get" id="admin-source-child-search">
-                  <input name="childQ" defaultValue={childQ} maxLength={200} placeholder={s.childSearch} aria-label={s.childSearchLabel} />
-                  <button type="submit" className="btn secondary sm">
-                    <CI name="search" />
-                    {s.find}
-                  </button>
-                  {hidden(['childQ', 'childPage'])}
-                </form>
-              </div>
-              <div className="admin-source-child-list">
-                <Link href={previewHref({ child: null })} prefetch={false} className={childIndex === null ? 'active' : undefined} aria-current={childIndex === null ? 'true' : undefined}>
-                  <CI name="layers" />
-                  <span>{s.allText}</span>
-                </Link>
-                {childItems.map(({ child, index }) => (
-                  <Link key={index} href={previewHref({ child: index })} prefetch={false} className={index === childIndex ? 'active' : undefined} aria-current={index === childIndex ? 'true' : undefined}>
-                    <CI name={source.kind === 'github' ? 'code' : source.kind === 'audio' ? 'clock' : 'file'} />
-                    <span>{[child.time !== undefined ? clock(child.time) : '', child.path || child.label || (child.time === undefined ? s.untitled : '')].filter(Boolean).join(' ')}</span>
-                  </Link>
-                ))}
-                {filteredChildren.length === 0 && <p className="small muted">{s.childEmpty}</p>}
-              </div>
-              <div className="admin-source-child-pagination">
-                <span>{fill(s.childPages, { page: childPage, pages: childPages })}</span>
-                {childPage > 1 && (
-                  <Link href={previewHref({ childPage: childPage - 1 > 1 ? childPage - 1 : null })} prefetch={false} className="text-link">
-                    {s.childPrevious}
-                  </Link>
-                )}
-                {childPage < childPages && (
-                  <Link href={previewHref({ childPage: childPage + 1 })} prefetch={false} className="text-link">
-                    {s.childNext}
-                  </Link>
-                )}
-              </div>
-            </aside>
-          )}
-          <section className="card admin-source-reader">
-            <div className="admin-source-reader-head">
-              <div>
-                <h2>{selected ? selected.path || selected.label || s.untitled : source.kind === 'audio' ? s.transcript : s.text}</h2>
-                {selected?.url && <p>{selected.url}</p>}
-              </div>
-              <form action={`/admin/rees/${id}/sources/${kid}`} method="get" id="admin-source-content-search">
-                <input name="contentQ" defaultValue={contentQ} maxLength={200} placeholder={s.contentSearch} aria-label={s.contentSearchLabel} />
-                <button type="submit" className="btn secondary sm">
-                  {s.find}
-                </button>
-                {hidden(['contentQ'])}
-              </form>
-            </div>
-            {contentQ && (
-              <div className="admin-source-search-result" role="status">
-                {fill(s.matches, { n: n(matches) })}
-                <Link href={previewHref({ contentQ: null })} prefetch={false} className="text-link">
-                  {s.clear}
-                </Link>
-              </div>
-            )}
-            {text.length > PREVIEW_CHARS && <div className="admin-source-search-result">{fill(s.truncated, { shown: n(PREVIEW_CHARS), total: n(text.length) })}</div>}
-            <article className="admin-source-content">
-              {shown ? (
-                <ContentBody text={shown} query={contentQ} code={code} />
               ) : (
-                <div className="empty">
-                  <h3>{s.emptyTitle}</h3>
-                  <p>{s.emptyBody}</p>
-                </div>
+                s.notRecorded
+              ),
+            ],
+            [s.fields.origin, recorded(source.fileName ? (source.fileSize ? `${source.fileName} · ${formatBytes(source.fileSize)}` : source.fileName) : null)],
+            [s.fields.updated, formatDateTime(source.updatedAt, locale)],
+            [s.fields.length, full ? `${fill(s.fields.chars, { n: n(full.length) })} · ${fill(s.fields.chunks, { n: n(found.chunks) })}` : '—'],
+          ]}
+        />
+      </Panel>
+      <div className={children.length ? 'cn-rees-ch' : undefined}>
+        {children.length > 0 && (
+          <Panel title={childLabel} small={n(children.length)} className="cn-rees-children">
+            <form action={`/admin/rees/${id}/sources/${kid}`} method="get" id="admin-source-child-search" role="search">
+              <SearchField name="childQ" defaultValue={childQ} maxLength={200} placeholder={s.childSearch} aria-label={s.childSearchLabel} />
+              {hidden(['childQ', 'childPage'])}
+            </form>
+            <nav className="cn-rees-childlist" aria-label={childLabel}>
+              {childItems.map(({ child, index }) => (
+                <Link key={index} href={previewHref({ child: index })} prefetch={false} aria-current={index === childIndex ? 'true' : undefined}>
+                  {[child.time !== undefined ? clock(child.time) : '', child.path || child.label || (child.time === undefined ? s.untitled : '')].filter(Boolean).join(' ')}
+                </Link>
+              ))}
+              {filteredChildren.length === 0 && <p className="ui-fine">{s.childEmpty}</p>}
+            </nav>
+            <p className="ui-fine cn-rees-childpages">
+              {childPage > 1 && (
+                <Link href={previewHref({ childPage: childPage - 1 > 1 ? childPage - 1 : null })} prefetch={false} aria-label={s.childPrevious} title={s.childPrevious}>
+                  <CI name="back" />
+                </Link>
               )}
+              {fill(s.childPages, { page: childPage, pages: childPages })}
+              {childPage < childPages && (
+                <Link href={previewHref({ childPage: childPage + 1 })} prefetch={false} aria-label={s.childNext} title={s.childNext}>
+                  <CI name="arrow" />
+                </Link>
+              )}
+            </p>
+            <Link href={previewHref({ child: null })} prefetch={false} className={textActionClass({ className: 'cn-rees-all' })} aria-current={childIndex === null ? 'true' : undefined}>
+              {s.allText}
+            </Link>
+          </Panel>
+        )}
+        {shown ? (
+          <section className="cn-rees-reader">
+            <form action={`/admin/rees/${id}/sources/${kid}`} method="get" id="admin-source-content-search" role="search" className="ui-row">
+              <h3>{selected ? selected.path || selected.label || s.untitled : source.kind === 'audio' ? s.transcript : s.text}</h3>
+              <span className="cn-rees-sp" />
+              <SearchField name="contentQ" defaultValue={contentQ} maxLength={200} placeholder={s.contentSearch} aria-label={s.contentSearchLabel} />
+              <TextAction type="submit">{s.find}</TextAction>
+              {contentQ && (
+                <>
+                  <span role="status">{fill(s.matches, { n: n(matches) })}</span>
+                  <Link href={previewHref({ contentQ: null })} prefetch={false} className={textActionClass()}>
+                    {s.clear}
+                  </Link>
+                </>
+              )}
+              {hidden(['contentQ'])}
+            </form>
+            {selected?.url && <p className="ui-fine">{selected.url}</p>}
+            {text.length > PREVIEW_CHARS && (
+              <Note tone="warn" avatar={<CI name="alert" />}>
+                {fill(s.truncated, { shown: n(PREVIEW_CHARS), total: n(text.length) })}
+              </Note>
+            )}
+            <article className="cn-rees-text">
+              <ContentBody text={shown} query={contentQ} code={code} />
             </article>
-            <footer>{s.footer}</footer>
+            <p className="ui-fine">{s.footer}</p>
           </section>
-        </div>
+        ) : (
+          <StateCard icon="book" title={s.emptyTitle} body={s.emptyBody} />
+        )}
       </div>
     </ConsolePage>
   );

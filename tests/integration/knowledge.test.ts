@@ -5,9 +5,9 @@
  * embedding; a scanned one goes to (fake) Firecrawl and pays its credits too.
  * A failure keeps what it spent and returns the rest; reprocessing charges again.
  */
+import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { WELCOME_CREDITS } from '@/lib/constants';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { asc, eq } from 'drizzle-orm';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
 import { handbookPages, makePdf, scannedHandbookPdf } from '../fixtures/pdf';

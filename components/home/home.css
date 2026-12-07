@@ -1,10 +1,6 @@
 /* 首页 (components/home), inside a `.ui` root. */
 
-/* The wall starts at the top of the window, behind the header. */
-.site-frame:has(.front-hero) .site-top {
-  background: rgb(247 248 252 / 0.88);
-  backdrop-filter: blur(10px);
-}
+/* The wall starts at the top of the window, behind the header, which stays at the top here (SiteHeader `sticky`). */
 .front-hero {
   position: relative;
   display: flex;
@@ -18,9 +14,11 @@
   top: calc(-1 * var(--site-top));
 }
 /*
- * In the middle of the screen while the box is empty -- worked out from the
- * top rather than by centring, so the box does not move up under someone
- * typing as the matches open below it.
+ * In the middle of the screen while the box is empty, where the mock-up's
+ * centring puts it -- but worked out from the top, so the box does not move
+ * up under someone typing as the matches open below it, or as the earning
+ * row goes. 722px is the mock-up's: the counts, the line, the box, the
+ * examples and the earning row (633px) and the space it keeps around them.
  */
 .front-mid {
   position: relative;
@@ -33,60 +31,14 @@
   box-sizing: border-box;
   width: min(752px, 100%);
   margin-inline: auto;
-  padding: max(18px, calc((100svh - var(--site-top) - 490px) / 2)) max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px));
+  padding: max(18px, calc((100svh - var(--site-top) - 722px) / 2)) max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px));
 }
 
-.front-counts {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-.front-count {
-  --dot: var(--color-re-c1);
-  position: relative;
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  padding: 12px 16px 13px;
-  border-radius: var(--radius-re-stat);
-  background: var(--color-re-card);
-  box-shadow: var(--shadow-re-md);
-}
-.front-count::after {
-  position: absolute;
-  bottom: -7px;
-  left: 22px;
-  width: 16px;
-  height: 16px;
-  border-radius: 3px;
-  background: var(--color-re-card);
-  content: '';
-  transform: rotate(45deg);
-}
-.front-count.is-shared { --dot: var(--color-re-c2); }
-.front-count.is-total { --dot: var(--color-re-coral-500); }
-.front-count.is-total .ui-num { color: var(--color-re-coral-500); }
-.front-count-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-re-muted);
-  font-size: 13px;
-  font-weight: 700;
-}
-.front-count-label::before {
-  flex: none;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--dot);
-  content: '';
-}
-.front-count-short { display: none; }
-
-.front-lede {
+.front-mid .front-lede {
   margin-top: 4px;
+  line-height: 1.6;
   text-align: center;
+  text-wrap: balance;
 }
 .front-lede em {
   padding: 0 2px;
@@ -125,7 +77,7 @@
   min-width: 0;
   min-height: 54px;
   max-height: 200px;
-  padding: 0;
+  padding: 2px;
   border: 0;
   background: transparent;
   font-size: 18px;
@@ -154,6 +106,7 @@
 }
 .front-box-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -277,10 +230,18 @@
   justify-content: center;
   gap: 8px;
 }
-.front-chips .ui-chip {
-  font-weight: 700;
-}
+/* ---- Two ways to earn (earn.tsx) --------------------------------------- */
 
+.front-earn {
+  display: grid;
+  gap: 10px;
+  margin-top: 6px;
+}
+.front-earn-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
 .front-foot {
   position: relative;
   z-index: 1;
@@ -314,94 +275,15 @@
   height: 13px;
 }
 
-/* ---- The posts under it ------------------------------------------------ */
-
-.front-posts {
-  padding-block: 32px 40px;
-}
-.front-posts-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px 24px;
-}
-.front-search {
-  display: flex;
-  flex: 0 1 340px;
-  gap: 8px;
-}
-.front-qas {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-.front-qa {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.front-qa .ui-bubble-q {
-  align-self: flex-start;
-  font-size: 15px;
-  font-weight: 800;
-  line-height: 1.45;
-}
-/* The whole bubble is the link. */
-.front-qa .ui-bubble-q {
-  position: relative;
-}
-.front-qa .ui-bubble-q a {
-  position: static;
-}
-.front-qa .ui-bubble-q a::after {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  content: '';
-}
-.front-qa .ui-bubble-a > div {
-  min-width: 0;
-  background: var(--color-re-bg);
-  box-shadow: none;
-  font-size: 13.5px;
-}
-.front-qa .ui-cite {
-  background: var(--color-re-card);
-}
-.front-qa > .ui-link {
-  margin-top: auto;
-  font-size: 13px;
-}
-.front-rees {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.front-rees .ui-chip {
-  padding-left: 5px;
-}
-
-@media (max-width: 1024px) {
-  .front-qas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 760px) {
   .front-mid { padding-top: 20px; }
-  .front-counts { gap: 8px; }
-  .front-count { padding-inline: 12px; }
-  .front-count .ui-num { font-size: 28px; }
-  .front-count-long { display: none; }
-  .front-count-short { display: inline; }
   .front-box-bar { padding-left: 14px; }
-  .front-acts, .front-qas { grid-template-columns: minmax(0, 1fr); }
-  .front-search { flex-basis: 100%; }
-  :lang(en) .front-lede { font-size: 17px; }
+  .front-acts, .front-earn-cards { grid-template-columns: minmax(0, 1fr); }
+  .front-mid .front-lede { font-size: 17px; }
 }
 @media (pointer: coarse) {
   .front-foot > * { min-height: 44px; }
-  .front-drop-head .ui-link,
-  .front-qa > .ui-link { min-height: 44px; }
+  .front-drop-head .ui-link { min-height: 44px; }
   .front-foot > * { min-width: 44px; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { submissionClosed } from '@/lib/domain/kyc';
-import { noticeGroup } from '@/lib/domain/notice-groups';
+import { noticeGroup, noticePageSize } from '@/lib/domain/notice-groups';
 import { currentUser } from '@/lib/http/session';
 import { kycOverview } from '@/lib/services/kyc';
 import { listNoticesIn } from '@/lib/services/notices';
@@ -13,13 +13,13 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.common.nav.notifications };
 }
 
-/** `/notifications` -- 通知 (v5): the in-app notices, newest first, 20 a page, all or one group (`?type=posts|money|account`); once a settings tab (`/settings?tab=notices` redirects here). */
+/** `/notifications` -- 通知 (v5): the in-app notices, newest first, 20 or 50 a page (`?size=`), all or one group (`?type=posts|money|account`); once a settings tab (`/settings?tab=notices` redirects here). */
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [user, { t }, query] = await Promise.all([currentUser(), serverMessages(), searchParams]);
   const group = noticeGroup(query.type);
   const asked = Number(query.page);
   const page = Number.isInteger(asked) && asked >= 1 ? asked : 1;
-  const [list, identity] = await Promise.all([listNoticesIn(user!.id, group, page), kycOverview(user!.id)]);
+  const [list, identity] = await Promise.all([listNoticesIn(user!.id, group, page, noticePageSize(query.size)), kycOverview(user!.id)]);
   return (
     <AccountPage title={t.common.nav.notifications} lede={t.account.notices.lede} width="list">
       <NoticesTab
@@ -30,6 +30,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
         unread={list.unread}
         group={group}
         identityClosed={submissionClosed(identity)}
+        now={Date.now()}
       />
     </AccountPage>
   );

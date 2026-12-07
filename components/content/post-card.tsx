@@ -6,6 +6,7 @@ import { withoutCitations } from '@/lib/domain/answer-blocks';
 import { Action, actionClass } from '@/components/content/bits';
 import { PostImageThumb } from '@/components/content/post-images';
 import { acceptVote, changeMarks, firstMarks, receiveMarks } from '@/components/content/post-marks';
+import { MineAi, MineExtras, MineMeta, MineMore, MineState } from '@/components/content/post-mine';
 import { ChannelChips, PostHelpful, PostMeta, PostSave, PostState, QuoteCard, useCopyPostLink } from '@/components/content/post-parts';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
@@ -25,8 +26,12 @@ import './post.css';
  * that others cannot see has no 有帮助, save or link. `footer`: one more
  * row, such as a Ree owner's 置顶 and 隐藏. It always shows `post` as it is
  * now, with the reader's own votes and saves since (post-marks.ts).
+ *
+ * `mine`: on its author's own list (我的帖子, v47 mpCard): the post's marks,
+ * where it stands as one line, its topics as labels, and 打开帖子 when no
+ * Ree has answered. `'trash'`: it is in the trash, so nothing but opening it.
  */
-export function PostCard({ post: latest, now, signedIn, loginHref, footer }: {
+export function PostCard({ post: latest, now, signedIn, loginHref, footer, mine = false }: {
   post: PostView;
   /** When the page was rendered, so the server and the browser say the same "3 小时前". */
   now: number;
@@ -34,6 +39,7 @@ export function PostCard({ post: latest, now, signedIn, loginHref, footer }: {
   /** Where a visitor signs in to vote or save; by default it comes back to the post. */
   loginHref?: string;
   footer?: ReactNode;
+  mine?: boolean | 'trash';
 }) {
   const { t, locale } = useI18n();
   const c = t.posts.card;
@@ -49,6 +55,46 @@ export function PostCard({ post: latest, now, signedIn, loginHref, footer }: {
   const ai = post.answerState === 'done' && (post.aiAnswer?.state === 'answered' || post.aiAnswer?.state === 'skipped_balance') ? post.aiAnswer : null;
   const title = (isPrivate && post.title) || post.question;
   const n = (value: number) => formatNumber(value, locale);
+  if (mine) {
+    const trash = mine === 'trash';
+    const live = post.status === 'published' && !post.deleted;
+    return (
+      <article className="ui-card pcard is-mine" aria-label={title}>
+        <MineMeta post={post} now={now} trash={trash} />
+        <h3 className="pcard-q">
+          <Link href={href}>{title}</Link>
+        </h3>
+        <MineExtras post={post} />
+        {post.quote && <QuoteCard quote={post.quote} now={now} />}
+        <MineAi post={post} />
+        {top && (
+          <div className="pcard-a" style={{ '--c': `var(--color-re-${avatarColor(answerRee(top))})` } as CSSProperties}>
+            <ReeMarkAvatar ree={answerRee(top)} size={30} />
+            <div>
+              <b>
+                {top.reeName}
+                {top.official && <Badge tone="ok">{c.official}</Badge>}
+              </b>
+              <p>{withoutCitations(top.text)}</p>
+            </div>
+          </div>
+        )}
+        <MineState post={post} />
+        <div className="pcard-foot">
+          <MineMore post={post} href={href} />
+          {post.followupCount > 0 && <span className="pcard-fine">{fill(c.followups, { n: n(post.followupCount) })}</span>}
+          {!isPrivate && live && !trash && (
+            <div className="pcard-acts">
+              <PostHelpful key={`vote-${post.id}`} post={post} signedIn={signedIn} loginHref={loginHref} onChange={(vote, before) => setMarks((current) => acceptVote(current, latest.id, before, vote))} />
+              <PostSave key={`save-${post.id}`} post={post} signedIn={signedIn} loginHref={loginHref} onChange={(saved) => setMarks((current) => changeMarks(current, latest.id, { saved }))} />
+              <Action icon="link" title={c.share} label={c.share} onClick={() => void copyLink()} />
+            </div>
+          )}
+        </div>
+        {footer}
+      </article>
+    );
+  }
   return (
     <article className="ui-card pcard" aria-label={title}>
       <PostMeta post={post} now={now} />
@@ -109,7 +155,7 @@ export function PostCard({ post: latest, now, signedIn, loginHref, footer }: {
             {/* Another post has buttons of its own: the last one's request does not hold them. */}
             <PostHelpful key={`vote-${post.id}`} post={post} signedIn={signedIn} loginHref={loginHref} onChange={(vote, before) => setMarks((current) => acceptVote(current, latest.id, before, vote))} />
             <PostSave key={`save-${post.id}`} post={post} signedIn={signedIn} loginHref={loginHref} onChange={(saved) => setMarks((current) => changeMarks(current, latest.id, { saved }))} />
-            <Action icon="link" title={c.share} label={c.share} onClick={() => void copyLink()} />
+            <Action icon="share" title={c.share} label={c.share} onClick={() => void copyLink()} />
           </div>
         )}
       </div>

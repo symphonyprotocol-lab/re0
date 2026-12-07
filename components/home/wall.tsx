@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState, type CSSProperties } from 'react';
-import { wallColumns, type WallItem } from '@/lib/domain/home';
+import type { WallItem } from '@/lib/domain/home';
+import { wallColumns } from '@/lib/domain/wall-columns';
 import { AnswerBubble, Citation, QuestionBubble } from '@/components/ui/kit/parts';
 import { HTML_LANG, type Locale } from '@/i18n/locale';
 import './wall.css';
@@ -29,9 +30,9 @@ function Pair({ item }: { item: WallItem | null }) {
 /**
  * The bubble wall: real public questions and answers (lib/services/home.ts)
  * drifting up behind 首页's box (and the sign-in card, later). It is
- * decoration: hidden from screen readers, and nothing in it can be pressed
- * -- 首页 lists some of the same questions as ordinary text and links under
- * the box. Only soft colours are in the first HTML. The bubbles are added
+ * decoration: hidden from screen readers, and nothing in it can be pressed;
+ * the questions themselves are Explore's 帖子 tab. With a few questions it
+ * repeats them until it is full (`wallColumns`). Only soft colours are in the first HTML. The bubbles are added
  * once the page is idle, so they cost the first load neither markup nor
  * time, and being absolutely placed they move nothing when they appear.
  *

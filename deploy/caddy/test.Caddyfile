@@ -1,0 +1,27 @@
+# Test. Its own certificate, so nothing is asked of a certificate authority;
+# the name need not exist in DNS. Everyone signs in first, and no page is to
+# be indexed, whatever the app says.
+{
+	import global.caddy
+	auto_https disable_redirects
+	skip_install_trust
+}
+
+import common.caddy
+
+https://{$RE0_TEST_HOST:re0-test.localhost}:{$RE0_TEST_PORT:8443} {
+	tls internal
+	header X-Robots-Tag "noindex, nofollow, noarchive"
+	# The app asks browsers to use only HTTPS for this name from now on. For
+	# `localhost` that would reach every other site on this computer, whatever
+	# its port, so it is taken out here, and only here.
+	header -Strict-Transport-Security
+	# One "name bcrypt-hash" per line, from `caddy hash-password`.
+	basic_auth {
+		import /run/secrets/re0/SIGN_IN
+	}
+	# The sign-in is Caddy's; the app has no use for it. Since it takes the
+	# Authorization header, API keys (MCP) cannot be used through this site.
+	request_header -Authorization
+	import re0
+}

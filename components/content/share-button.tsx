@@ -27,7 +27,8 @@ export function ShareButton({ ree, state, settingsHref, look = 'icon', label, na
   ree: { name: string; slug: string };
   state: ShareState;
   settingsHref?: string;
-  look?: 'icon' | 'button';
+  /** `raised`: the icon on a card's white, with a shadow (the Ree page's header). */
+  look?: 'icon' | 'raised' | 'button';
   label?: string;
   named?: boolean;
 }) {
@@ -88,8 +89,8 @@ export function ShareButton({ ree, state, settingsHref, look = 'icon', label, na
 
   return (
     <>
-      {look === 'icon' ? (
-        <IconButton icon="share" flat label={text} onClick={() => setOpen(true)} />
+      {look !== 'button' ? (
+        <IconButton icon="share" flat className={look === 'raised' ? 'sharebtn-raised' : undefined} label={text} onClick={() => setOpen(true)} />
       ) : (
         <Button look="white" small icon="share" onClick={() => setOpen(true)}>
           {text}

@@ -1,6 +1,9 @@
 import { answerSummary } from '@/lib/domain/ree-examples';
 import { plainOf, previewOf } from '@/lib/domain/public-qa';
 
+/* In a file of their own, for the browser: the rest of this one needs Zod (public-qa.ts). */
+export { WALL_COLUMNS, WALL_ROWS, wallColumns } from '@/lib/domain/wall-columns';
+
 /**
  * 首页 (docs/design/agent-first.md §1.1), without the database: the counts
  * above the box, what the bubble wall shows, and which questions it picks.
@@ -30,8 +33,6 @@ export interface WallItem {
 /** How many questions the wall has at most, and how many may be one Ree's. */
 export const WALL_ITEMS = 24;
 export const WALL_PER_REE = 2;
-/** With fewer than this the wall does not repeat them to fill itself; it adds plain bubbles instead. */
-export const WALL_FULL = 12;
 /** A longer question does not fit a bubble. */
 export const WALL_QUESTION_MAX = 90;
 export const WALL_ANSWER_CHARS = 110;
@@ -114,21 +115,17 @@ export function pickWall(rows: readonly WallRow[], locale: 'zh' | 'en'): WallIte
   return rounds.flat().slice(0, WALL_ITEMS);
 }
 
-/** How many columns the wall has and how many bubbles are in each. */
-export const WALL_COLUMNS = 6;
-export const WALL_ROWS = 8;
+/** A question short enough for a chip on one line of a phone. */
+const SAMPLE_MAX = 28;
+const SAMPLES = 3;
 
-/**
- * The wall's columns. With `WALL_FULL` questions or more they repeat in
- * different places until every column is full, and the columns move.
- * With fewer, each is shown once, and the rest is plain shapes (null).
- */
-export function wallColumns<T>(items: readonly T[]): { moves: boolean; columns: (T | null)[][] } {
-  const moves = items.length >= WALL_FULL;
-  const columns = Array.from({ length: WALL_COLUMNS }, (_, column) =>
-    Array.from({ length: WALL_ROWS }, (_, row) => (moves ? items[(column * 5 + row) % items.length]! : (items[row * WALL_COLUMNS + column] ?? null))),
-  );
-  return { moves, columns };
+/** Real questions to start from, off the wall: people have asked them, and a Ree has answered. Chinese characters are twice as wide. */
+export function sampleQuestions(wall: readonly WallItem[]): string[] {
+  const width = (text: string) => Array.from(text).reduce((sum, char) => sum + (char.codePointAt(0)! > 0x2e7f ? 2 : 1), 0);
+  return wall
+    .map((item) => item.question)
+    .filter((question) => width(question) <= SAMPLE_MAX * 1.5)
+    .slice(0, SAMPLES);
 }
 
 /** A Ree that can answer what is being typed, as 首页's box lists it. */

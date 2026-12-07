@@ -21,7 +21,8 @@ export const actionClass = (className = '') => `content-act ${className}`.trim()
  * would lose.
  */
 export function Action({ icon, pressed, disabled, title, label, onClick, children }: {
-  icon: IconName;
+  /** Most have none: the words say it. */
+  icon?: IconName;
   pressed?: boolean;
   disabled?: boolean;
   title?: string;
@@ -32,7 +33,7 @@ export function Action({ icon, pressed, disabled, title, label, onClick, childre
 }) {
   return (
     <button type="button" className={actionClass()} aria-pressed={pressed} aria-disabled={disabled || undefined} title={title} aria-label={label} onClick={() => !disabled && onClick()}>
-      <Icon name={icon} className="" />
+      {icon && <Icon name={icon} className="" />}
       {children}
     </button>
   );
@@ -45,7 +46,7 @@ export function Action({ icon, pressed, disabled, title, label, onClick, childre
  * action, which stays focusable while it happens (`disabled`).
  */
 export function ConfirmAction({ icon, label, question, confirmLabel = label, disabled, onConfirm }: {
-  icon: IconName;
+  icon?: IconName;
   label: string;
   question: string;
   confirmLabel?: string;
@@ -72,7 +73,7 @@ export function ConfirmAction({ icon, label, question, confirmLabel = label, dis
         }}
         onClick={() => !disabled && setAsking(true)}
       >
-        <Icon name={icon} className="" />
+        {icon && <Icon name={icon} className="" />}
         {label}
       </button>
     );

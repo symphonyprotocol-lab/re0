@@ -14,11 +14,26 @@ const root = join(__dirname, '../..');
 /** The new design's stylesheets. A page that takes the new look adds its own here. */
 const NEW = [
   'components/ui/kit/kit.css',
+  'components/ui/kit/showcase.css',
+  'components/ui/kit/discover.css',
   'components/shell/site-frame.css',
   'components/ask/ask-box.css',
+  'components/checkout/checkout.css',
   'components/home/home.css',
   'components/home/wall.css',
+  'components/login/login.css',
+  'components/site/about.css',
+  'components/site/bare-top.css',
+  'components/site/public-page.css',
+  'components/site/legal-document.css',
+  'components/site/not-found-card.css',
+  'components/site/pricing.css',
+  'components/share/share.css',
+  'components/bounties/bounties.css',
   'components/account/account.css',
+  'components/billing/billing.css',
+  'components/settings/settings-tabs.css',
+  'components/explore/explore.css',
   'components/content/answer.css',
   'components/content/bits.css',
   'components/content/favorite-button.css',
@@ -27,10 +42,38 @@ const NEW = [
   'components/content/ree-card.css',
   'components/content/share-button.css',
   'components/content/source-panel.css',
+  'components/ui/kit/records.css',
+  'components/admin/console.css',
+  'components/admin/cn-rees.css',
+  'components/admin/cn-money.css',
+  'components/admin/cn-settings.css',
+  'components/admin/cn-users.css',
+  'components/admin/cn-govern.css',
+  'components/admin/cn-platform.css',
+  'components/content/thread-card.css',
+  'components/content/top-bar.css',
+  'components/post-page/post-page.css',
+  'components/knowledge/ree-knowledge.css',
+  'components/knowledge/add-knowledge-panel.css',
+  'components/my-rees/my-rees.css',
+  'components/ree-create/ree-create.css',
+  'components/ui/kit/upload-rows.css',
+  'components/ree-form/ree-form.css',
+  'components/statistics/owner/owner-stats.css',
+  'components/my-rees/ree-header.css',
+  'components/ui/kit/period-picker.css',
+  'components/rees/ree-try.css',
+  'components/ui/kit/stat-tiles.css',
+  'components/ui/kit/data-table.css',
+  'components/ui/kit/list-pager.css',
+  'components/ree-page/ree-page.css',
+  'components/ui/kit/chip-choice.css',
+  'components/ui/kit/filter-bar.css',
+  'components/workspace/workspace-lists.css',
 ];
 
-/** Old names the frame talks about on purpose: the old page's column inside it, and the old small print it makes way for. */
-const SHARED = new Set(['app-main', 'xshell', 'xp-footer', 'site-frame', 'ui']);
+/** Old names the frame talks about on purpose: the old page's column inside it. */
+const SHARED = new Set(['app-main', 'xshell', 'site-frame', 'ui']);
 
 function stylesheets(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

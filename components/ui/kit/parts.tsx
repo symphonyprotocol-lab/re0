@@ -1,5 +1,6 @@
 import type { ComponentProps, CSSProperties, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
 import { Icon, type IconName } from '@/components/ui/icons';
+import { AvatarPicture } from '@/components/ui/kit/avatar-picture';
 import { imageUrl } from '@/components/ui/ree-avatar';
 import { avatarColor, reeInitials } from '@/lib/domain/ree-mark';
 
@@ -123,7 +124,8 @@ export function Switch({ children, className, ...rest }: InputHTMLAttributes<HTM
 
 export type Tone = 'ok' | 'warn' | 'err' | 'info';
 
-export function Badge({ tone, icon, children }: { tone?: Tone; icon?: IconName; children: ReactNode }) {
+/** `mute`: a quieter grey (已归档); `private`: only its owner can see it (私密 · 仅你可见). */
+export function Badge({ tone, icon, children }: { tone?: Tone | 'mute' | 'private'; icon?: IconName; children: ReactNode }) {
   return (
     <span className={cx('ui-badge', tone && `is-${tone}`)}>
       {icon && <Icon name={icon} className="" />}
@@ -171,8 +173,7 @@ export function ReeMarkAvatar({ ree, size = 34 }: { ree: ReeMark; size?: number 
   const src = imageUrl(ree.avatar);
   return (
     <span className="ui-avatar" style={{ '--avatar': `${size}px`, ...reeColor(ree) } as CSSProperties} aria-hidden="true">
-      {/* eslint-disable-next-line @next/next/no-img-element -- /media serves it at its own size */}
-      {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : reeInitials(ree.name)}
+      {src ? <AvatarPicture src={src}>{reeInitials(ree.name)}</AvatarPicture> : reeInitials(ree.name)}
     </span>
   );
 }
@@ -219,7 +220,33 @@ export function Loading({ children }: { children: ReactNode }) {
 }
 
 /** The shape of a card while it loads. Purely visual: say it is loading once for the whole list (`<Loading>`, `aria-busy`). */
-export function SkeletonCard() {
+/** A card while it loads. `post`: a post's shape (meta, question, answer); `person`: a round picture and two lines first, as on a Ree's card. */
+export function SkeletonCard({ kind }: { kind?: 'post' | 'person' } = {}) {
+  if (kind === 'post') {
+    return (
+      <div className="ui-card ui-skeleton is-post" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </div>
+    );
+  }
+  if (kind === 'person') {
+    return (
+      <div className="ui-card ui-skeleton is-person" aria-hidden="true">
+        <div>
+          <b />
+          <span>
+            <i />
+            <i />
+          </span>
+        </div>
+        <i />
+        <i />
+        <i />
+      </div>
+    );
+  }
   return (
     <div className="ui-card ui-skeleton" aria-hidden="true">
       <i />

@@ -1,62 +1,67 @@
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
+import { Fragment, type ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import { requireAdministrator } from '@/lib/http/admin';
 import { serverMessages } from '@/i18n/server';
-import { formatDateTime, formatNumber } from '@/i18n/format';
+import { formatNumber } from '@/i18n/format';
 import { costUsd } from '@/lib/domain/knowledge-costs';
 import { knowledgeCostDetail } from '@/lib/services/admin-knowledge-costs';
-import { ConsolePage, ConsoleTopbar } from '@/components/admin/console-topbar';
-import { DetailSection, Fields, PageHead, Person } from '@/components/admin/list-kit';
-import { CostAmount, CostStatus, CostUsage } from '@/components/admin/knowledge-costs';
-import '@/components/admin/knowledge-costs.css';
+import { ConsolePage } from '@/components/admin/console-topbar';
+import { DetailSection, Fields, PageHead } from '@/components/admin/list-kit';
+import { CostAmount, CostStatus, usageLines } from '@/components/admin/knowledge-costs';
+import { Mono, stamp } from '@/components/admin/govern-kit';
+import { BackLink, CodeBlock, Fine, textActionClass } from '@/components/ui/kit/records';
 
 export async function generateMetadata() { return { title: (await serverMessages()).t.knowledgeCosts.receipts }; }
+
+/** `/admin/knowledge-costs/[id]` (the mockup's kc-d): one processing attempt, its credits, and every supplier call it made. */
 export default async function CostDetailPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdministrator();
   const { t, locale } = await serverMessages();
   const c = t.knowledgeCosts;
+  const d = c.detail;
   const r = await knowledgeCostDetail((await params).id);
   if (!r) notFound();
   const n = (value: number) => formatNumber(value, locale);
-  const time = (value: Date | null) => value ? formatDateTime(value, locale) : '—';
+  const time = (value: Date | null) => (value ? stamp(value) : '—');
+  /* Still running, with nothing spent yet: no cost to verify. */
+  const open = r.status === 'pending' || r.status === 'processing';
+  const mono = (value: string | null | undefined) => (value ? <Mono>{value}</Mono> : '—');
   return <ConsolePage>
-    <ConsoleTopbar crumbs={[{ label: t.console.nav.home, href: '/admin/overview' }, { label: c.title, href: '/admin/knowledge-costs' }, { label: r.title }]} />
-    <div className="console-body knowledge-costs-page">
-      <PageHead title={r.title} lede={c.retention} actions={<Link className="btn secondary sm" href="/admin/knowledge-costs">{c.back}</Link>} />
-      <DetailSection title={c.records}>
-        <Fields items={[
-          [c.status, <CostStatus t={t} status={r.status} />],
-          [c.kind, t.common.kinds[r.kind as keyof typeof t.common.kinds] ?? r.kind],
-          [c.ree, r.reeId ? <Link className="text-link" href={`/admin/rees/${r.reeId}`}>{r.reeName}</Link> : r.reeName],
-          [c.user, <Person name={r.name ?? '—'} email={r.email} href={`/admin/users/${r.userId}`} />],
-          [c.holdId, r.id], [c.runId, r.runId], [c.sourceId, r.knowledgeId],
-          [c.createdAt, time(r.createdAt)], [c.closedAt, time(r.closedAt)],
-          [c.cost, <CostAmount t={t} cost={r.costUsd} known={r.knownCostUsd} />],
-          [c.reserved, n(r.reservedCredits)], [c.charged, r.chargedCredits === null ? '—' : n(r.chargedCredits)],
-          [c.refunded, n(r.refundedCredits)], [c.held, n(r.heldCredits)],
-          ...(r.error ? [[c.error, r.error] as [string, string]] : []),
-        ]} />
-        <div className="cost-notes"><p>{c.refundNote}</p>{!r.metered && <p>{c.legacy}</p>}<p>{c.unknownNote}</p></div>
-        {r.knowledgeId && r.reeId && <Link className="text-link" href={`/admin/rees/${r.reeId}/sources/${r.knowledgeId}`}>{c.openSource}</Link>}
-      </DetailSection>
-      <DetailSection title={c.receipts}>
-        {r.charges.length === 0 && <p>{c.noCalls}</p>}
-        {r.charges.map((charge) => <article className="cost-receipt" key={charge.id}>
-          <h3>{c.services[charge.service] ?? charge.service} · {charge.model}</h3>
-          <Fields items={[
-            [t.console.list.time, time(new Date(charge.at))],
-            [c.endpoint, charge.endpoint], [c.account, charge.account ?? '*'],
-            [c.usage, <CostUsage t={t} usage={charge.usage} />],
-            [c.cost, costUsd(charge.costUsd)], [c.basis, c.bases[charge.basis]],
-            [c.requestId, charge.requestId], [c.generationId, charge.generationId], [c.revision, charge.priceRevision],
-            ...(charge.rate ? [
-              [c.rate, `${charge.rate.usdPerUnit} USD / ${charge.rate.unit}`] as [string, string],
-              [c.rateSource, charge.rate.source] as [string, string],
-            ] : []),
-          ]} />
-          <details><summary>{c.receipts} · JSON</summary><pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12 }}>{JSON.stringify(charge, null, 2)}</pre></details>
-        </article>)}
-      </DetailSection>
-    </div>
+    <BackLink href="/admin/knowledge-costs">{c.back}</BackLink>
+    <PageHead title={r.title} lede={c.retention} actions={r.knowledgeId && r.reeId ? <Link className={textActionClass()} href={`/admin/rees/${r.reeId}/sources/${r.knowledgeId}`}>{c.openSource}</Link> : undefined} />
+    <DetailSection title={c.records}>
+      <Fields items={[
+        [d.status, <CostStatus key="status" t={t} status={r.status} record />],
+        [d.kind, t.common.kinds[r.kind as keyof typeof t.common.kinds] ?? r.kind],
+        [c.ree, r.reeId ? <Link key="ree" className="ui-link" href={`/admin/rees/${r.reeId}`}>{r.reeName}</Link> : r.reeName],
+        [c.user, <Link key="user" className="cn-name" href={`/admin/users/${r.userId}`} title={r.email ?? undefined}>{r.name ?? r.email ?? '—'}</Link>],
+        [c.holdId, mono(r.id)], [c.runId, mono(r.runId)], [c.sourceId, mono(r.knowledgeId)],
+        [c.createdAt, time(r.createdAt)], [c.closedAt, time(r.closedAt)],
+        [d.cost, open && r.costUsd === null && Number(r.knownCostUsd) === 0 ? '—' : <CostAmount key="cost" t={t} cost={r.costUsd} known={r.knownCostUsd} />],
+        [d.reserved, n(r.reservedCredits)], [d.charged, r.chargedCredits === null ? '—' : n(r.chargedCredits)],
+        [d.refunded, n(r.refundedCredits)],
+        ...(r.heldCredits > 0 ? [[d.held, n(r.heldCredits)] as [string, string]] : []),
+        ...(r.error ? [[c.error, r.error] as [string, string]] : []),
+      ]} />
+      <Fine>{!r.metered && <>{c.legacy} · </>}{c.unknownNote}</Fine>
+    </DetailSection>
+    <DetailSection title={c.receipts}>
+      {r.charges.length === 0 && <Fine>{c.noCalls}</Fine>}
+      {r.charges.map((charge) => {
+        const lines: [ReactNode, ReactNode][] = [
+          [`${c.services[charge.service] ?? charge.service} · ${charge.model}`, time(new Date(charge.at))],
+          ...usageLines(t, locale, charge.usage),
+          ...(charge.account && charge.account !== '*' ? [[d.account, charge.account] as [string, string]] : []),
+          [d.costBasis, `${costUsd(charge.costUsd)} · ${c.bases[charge.basis]}`],
+          ...(charge.requestId ? [[c.requestId, <Mono key="request">{charge.requestId}</Mono>] as [string, ReactNode]] : []),
+        ];
+        /* The receipt's other facts (endpoint, rate, revision, billing ID) are in its JSON. */
+        return <Fragment key={charge.id}>
+          <Fields items={lines} />
+          <CodeBlock summary={`${c.receipts} · JSON`}>{JSON.stringify(charge, null, 2)}</CodeBlock>
+        </Fragment>;
+      })}
+    </DetailSection>
   </ConsolePage>;
 }

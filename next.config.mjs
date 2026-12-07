@@ -3,8 +3,9 @@ import htmlBots from 'next/dist/shared/lib/router/utils/html-bots.js';
 /*
  * Response headers for every route (rebuild review M14): HSTS, no MIME
  * sniffing, a same-origin referrer, no framing by anyone (the console approves
- * payouts and KYC; nothing here is meant to be embedded) and no camera /
- * microphone / location.
+ * payouts and KYC; nothing here is meant to be embedded; the one exception, a
+ * knowledge source's PDF framed by this site's own preview, is below) and no
+ * camera / microphone / location.
  *
  * Content-Security-Policy: pages get theirs from middleware.ts, built per
  * request around a nonce (lib/http/csp.ts). Everything middleware skips --
@@ -15,14 +16,20 @@ import htmlBots from 'next/dist/shared/lib/router/utils/html-bots.js';
  */
 const POLICY_HEADER = process.env.CSP_REPORT_ONLY === '1' ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy';
 const NON_DOCUMENT_POLICY = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+/*
+ * A knowledge source's uploaded file (app/api/rees/[id]/knowledge/[kid]/file)
+ * sends its own policy and X-Frame-Options, because the source preview shows
+ * an original PDF in a frame on this site. Next keeps a header set here over
+ * the one a route sets, so the two rules that would set them skip that path.
+ */
+const OWN_FRAME_HEADERS = 'rees/[^/]+/knowledge/[^/]+/file$';
 /* Middleware's matcher, inverted: the paths it does not run on. */
-const NON_DOCUMENT_PATHS = ['/api/:path*', '/media/:path*', '/og/:path*', '/_next/static/:path*', '/_next/image', '/video/:path*', '/favicon.ico'];
+const NON_DOCUMENT_PATHS = [`/api/:path((?!${OWN_FRAME_HEADERS}).*)`, '/media/:path*', '/og/:path*', '/_next/static/:path*', '/_next/image', '/video/:path*', '/favicon.ico'];
 
 const SECURITY_HEADERS = [
   { key: 'Strict-Transport-Security', value: 'max-age=63072000' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), usb=(), interest-cohort=()' },
 ];
 
@@ -71,8 +78,17 @@ const LEGACY_REDIRECTS = LEGACY_ROUTES.flatMap(([from, to]) => [
  */
 const SIGNED_OUT = [{ type: 'cookie', key: '__Host-re0_session' }, { type: 'cookie', key: 're0_session' }];
 
+/*
+ * The server the container image runs (Dockerfile), and only its build asks
+ * for it: exactly `RE0_STANDALONE=1`, or nothing here changes. The image's
+ * files are read-only, so refreshed pages are kept in memory, not on disk.
+ * No page uses next/image, so there `/_next/image` is a 404.
+ */
+const STANDALONE = process.env.RE0_STANDALONE === '1';
+
 /** @type {import('next').NextConfig} */
 const config = {
+  ...(STANDALONE ? { output: 'standalone', experimental: { isrFlushToDisk: false } } : {}),
   htmlLimitedBots: HTML_LIMITED_BOTS,
   async redirects() {
     return [
@@ -83,6 +99,7 @@ const config = {
   async headers() {
     return [
       { source: '/:path*', headers: SECURITY_HEADERS },
+      { source: `/:path((?!api/${OWN_FRAME_HEADERS}).*)`, headers: [{ key: 'X-Frame-Options', value: 'DENY' }] },
       /* The recovery page sends no address to other sites; middleware and the page itself do the rest. */
       { source: '/admin/recover', headers: [{ key: 'Referrer-Policy', value: 'same-origin' }, { key: 'Cache-Control', value: 'no-store' }] },
       ...NON_DOCUMENT_PATHS.map((source) => ({ source, headers: [{ key: POLICY_HEADER, value: NON_DOCUMENT_POLICY }] })),
@@ -99,6 +116,7 @@ const config = {
     '/api/rees/*/knowledge{,/**}': ['./node_modules/pdfjs-dist/cmaps/**/*', './node_modules/pdfjs-dist/standard_fonts/**/*'],
   },
   images: {
+    ...(STANDALONE ? { unoptimized: true } : {}),
     remotePatterns: [
       { protocol: 'https', hostname: 'avatars.githubusercontent.com' },
       { protocol: 'https', hostname: 'lh3.googleusercontent.com' },

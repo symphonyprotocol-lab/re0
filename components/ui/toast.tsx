@@ -24,7 +24,8 @@ export function ToastProvider({ className, children }: { className?: string; chi
       <div aria-live="polite" className={className ? `${className} ui-toasts` : 'pointer-events-none fixed inset-x-0 bottom-6 z-[80] flex justify-center px-4'}>
         {toast && (
           <div className={className ? 'ui-toast' : 'pointer-events-auto flex items-center gap-2 rounded-lg bg-ink px-4 py-3 text-[12px] font-medium text-white shadow-lg'}>
-            <Icon name="check" className={className ? '' : 'size-4 text-[#8fc1ff]'} />
+            {/* The new design's toast is words only (mock-up `.toast`); a tick would also sit on a failure. */}
+            {!className && <Icon name="check" className="size-4 text-[#8fc1ff]" />}
             {toast.message}
           </div>
         )}
