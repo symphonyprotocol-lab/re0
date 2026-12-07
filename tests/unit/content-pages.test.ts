@@ -81,15 +81,11 @@ describe('价格', () => {
     expect(html).toContain('最低 500,000 credits（$50.00）');
   });
 
-  it('offers bounties only as coming soon, leading to their page', async () => {
+  it('says what a bounty run costs and what a reward pays, no longer as coming soon', async () => {
     const html = await page();
     const t = messages('zh').publicPages.pricing;
-    for (const line of [t.bountyCost.cost, t.bountyEarn]) {
-      const at = html.indexOf(line);
-      expect(at, line).toBeGreaterThan(0);
-      expect(html.slice(at, at + 400)).toMatch(new RegExp(`href="(/zh)?/bounties"[^>]*>${t.soon}<`));
-    }
-    expect(html).not.toMatch(/视频|盲测费/);
+    for (const line of [t.bountyCost.cost, t.bountyEarn]) expect(html, line).toContain(line);
+    expect(html).not.toMatch(/即将上线|视频|盲测费/);
   });
 
   it('keeps the terms and the privacy policy in the frame around it', async () => {

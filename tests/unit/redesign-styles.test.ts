@@ -13,6 +13,7 @@ const root = join(__dirname, '../..');
 
 /** The new design's stylesheets. A page that takes the new look adds its own here. */
 const NEW = [
+  'components/ui/kit/bounty.css',
   'components/ui/kit/kit.css',
   'components/ui/kit/showcase.css',
   'components/ui/kit/discover.css',

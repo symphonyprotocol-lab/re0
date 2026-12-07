@@ -736,6 +736,13 @@
       "when": 1796642374536,
       "tag": "0106_bounties",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1796662055496,
+      "tag": "0107_bounty_brief_updated",
+      "breakpoints": true
     }
   ]
 }

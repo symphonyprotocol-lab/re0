@@ -9,8 +9,8 @@ import type { Shape } from '@/i18n/format';
 export const zh = {
   loading: '页面加载中…',
   legalPages: '条款和政策',
-  legalTabs: { terms: '服务条款', privacy: '隐私政策' },
-  legalEyebrow: { terms: 're0 / 条款', privacy: 're0 / 隐私' },
+  legalTabs: { terms: '服务条款', privacy: '隐私政策', bounty: '悬赏条款' },
+  legalEyebrow: { terms: 're0 / 条款', privacy: 're0 / 隐私', bounty: 're0 / 悬赏条款' },
   login: {
     hello: '你好，新的知识伙伴',
     subtitle: '用 Google 或 GitHub 继续。第一次登录就是注册。',
@@ -48,7 +48,6 @@ export const zh = {
       { activity: '音频转写', cost: '按转写模型实际成本' },
     ],
     bountyCost: { activity: '悬赏盲测', cost: '每次由悬赏写明，开始时扣，没过不退' },
-    soon: '即将上线',
     earnTitle: '作者能赚多少',
     earn: [
       '{baseFee} credits 基本费归 re0，作者不分。',
@@ -116,8 +115,8 @@ export const zh = {
 export const en: Shape<typeof zh> = {
   loading: 'Loading the page…',
   legalPages: 'Terms and policies',
-  legalTabs: { terms: 'Terms', privacy: 'Privacy' },
-  legalEyebrow: { terms: 're0 / TERMS', privacy: 're0 / PRIVACY' },
+  legalTabs: { terms: 'Terms', privacy: 'Privacy', bounty: 'Bounty terms' },
+  legalEyebrow: { terms: 're0 / TERMS', privacy: 're0 / PRIVACY', bounty: 're0 / BOUNTY TERMS' },
   login: {
     hello: 'Hello, knowledge companion',
     subtitle: 'Continue with Google or GitHub. Your first sign-in creates your account.',
@@ -155,7 +154,6 @@ export const en: Shape<typeof zh> = {
       { activity: 'Audio transcription', cost: 'Actual transcription model cost' },
     ],
     bountyCost: { activity: 'Bounty blind test', cost: 'Set by each bounty, charged at the start, not refunded on a fail' },
-    soon: 'Coming soon',
     earnTitle: 'What creators earn',
     earn: [
       'The {baseFee}-credit base fee goes to re0; creators get none of it.',

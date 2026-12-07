@@ -36,8 +36,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * creators earn and how payouts work; the estimator; the questions. Every
  * number is the console's current setting or the constant the code charges.
  * A signed-in user without an active Plan sees the Pack button disabled
- * with the reason. Bounties are not open yet: their lines say so and lead
- * to `/bounties`.
+ * with the reason.
  */
 export default async function PricingPage() {
   const [user, { t, locale }, prices, welcome] = await Promise.all([
@@ -50,12 +49,6 @@ export default async function PricingPage() {
   const planActive = user ? await hasActivePlan(db(), user.id) : false;
   const packLocked = Boolean(user) && !planActive;
   const values = { ...publicValues, ...pricingFaqValues(prices, locale, t.site.prices), baseFee: n(QUERY_BASE_FEE), feeMin: n(QUERY_FEE.min), feeMax: n(QUERY_FEE.max), days: n(EARNED_MATURITY_DAYS), knowledgeHold: n(KNOWLEDGE_INITIAL_HOLD) };
-  const soon = (
-    <Link href="/bounties" className="ui-link price-soon">
-      {c.soon}
-      <Icon name="arrow" className="" />
-    </Link>
-  );
   return (
     <PublicPage>
       <JsonLd data={pricingJsonLd(prices, locale, c.lede)} />
@@ -146,9 +139,7 @@ export default async function PricingPage() {
           ))}
           <div>
             <dt>{c.bountyCost.activity}</dt>
-            <dd>
-              {c.bountyCost.cost} {soon}
-            </dd>
+            <dd>{c.bountyCost.cost}</dd>
           </div>
         </dl>
       </section>
@@ -162,9 +153,7 @@ export default async function PricingPage() {
                 {fill(line, values)}
               </Point>
             ))}
-            <Point icon="trophy">
-              {c.bountyEarn} {soon}
-            </Point>
+            <Point icon="trophy">{c.bountyEarn}</Point>
           </ul>
         </section>
         <section className="pub-section">

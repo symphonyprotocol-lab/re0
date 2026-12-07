@@ -2895,6 +2895,8 @@ export const bounty = pgTable(
     gradeModel: uuid('grade_model').references(() => modelConfig.id),
     /** When the first person entered: from then on the questions do not change (Q24). */
     lockedAt: timestampTz('locked_at'),
+    /** When the brief last changed after it was published: the public page says 「于 … 更新」 (§11.3). */
+    briefUpdatedAt: timestampTz('brief_updated_at'),
     /** Shown on the home page (O13); one at a time. */
     featuredAt: timestampTz('featured_at'),
     deadlineAt: timestampTz('deadline_at').notNull(),

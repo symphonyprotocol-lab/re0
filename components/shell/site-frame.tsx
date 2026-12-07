@@ -297,7 +297,8 @@ function VisitorMenu() {
 
 /** Every page's last line. The site's content pages still end with their own small print, which has these links and more (content-page.tsx), so this one steps aside there (site-frame.css). */
 /**
- * The mock-up's small print (`.ex .h-foot`): 隐私 · 条款 as plain text. A visitor's
+ * The mock-up's small print (`.ex .h-foot`): 隐私 · 条款 as plain text, and
+ * 悬赏条款 (docs/design/bounties.md §7.1). A visitor's
  * phone header has no places, so on phones the footer also lists them
  * (Rees, 悬赏, 价格, 关于); a signed-in phone has them in the account menu.
  * 首页 has its own small print over the wall (`legal` false), so there the
@@ -322,6 +323,7 @@ function SiteFooter({ visitor, legal }: { visitor: boolean; legal: boolean }) {
           <>
             <Link href="/legal/privacy">{t.ui.footer.privacy}</Link>
             <Link href="/legal/terms">{t.ui.footer.terms}</Link>
+            <Link href="/legal/bounties">{t.ui.footer.bounty}</Link>
           </>
         )}
       </nav>

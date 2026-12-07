@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import type { HomeCounts, WallItem } from '@/lib/domain/home';
 import type { AskOwner } from '@/components/ask/drafts';
-import { HomeEarn } from '@/components/home/earn';
+import { HomeEarn, type HomeBounty } from '@/components/home/earn';
 import { BubbleWall } from '@/components/home/wall';
 import { HomeAsk } from '@/components/home/home-ask';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
@@ -23,9 +23,10 @@ function Counts({ counts }: { counts: HomeCounts }) {
  * 首页's first screen (v45-v47): the counts, one line, the box, real
  * questions to start from and the two ways to earn, over the bubble wall.
  * `counts` is null when they could not be read; then they are left out.
- * `payoutMin` is the payout minimum in dollars, null when it could not be read.
+ * `payoutMin` is the payout minimum in dollars, null when it could not be read;
+ * `bounty`, the live bounties and the one to name (`HomeEarn`).
  */
-export function HomeHero({ counts, wall, samples, owner, payoutMin }: { counts: HomeCounts | null; wall: WallItem[]; samples: string[]; owner: AskOwner; payoutMin: string | null }) {
+export function HomeHero({ counts, wall, samples, owner, payoutMin, bounty = null, now = 0 }: { counts: HomeCounts | null; wall: WallItem[]; samples: string[]; owner: AskOwner; payoutMin: string | null; bounty?: HomeBounty | null; now?: number }) {
   const { t, locale } = useI18n();
   const h = t.home;
   const [paused, setPaused] = useState(false);
@@ -39,7 +40,7 @@ export function HomeHero({ counts, wall, samples, owner, payoutMin }: { counts: 
           <em>{h.ledeEm}</em>
           {h.ledeEnd}
         </h1>
-        <HomeAsk samples={samples} owner={owner} paused={paused} idle={<HomeEarn signedIn={owner !== null} payoutMin={payoutMin} />} />
+        <HomeAsk samples={samples} owner={owner} paused={paused} idle={<HomeEarn signedIn={owner !== null} payoutMin={payoutMin} bounty={bounty} now={now} />} />
       </div>
       <div className="front-foot">
         {/* Nothing moves under reduced motion, so there is nothing to pause (home.css). */}

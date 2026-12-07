@@ -140,6 +140,11 @@ a.ui-stat:hover { transform: translateY(-1px); }
 .ui-pick:has(input:checked) { border-color: var(--color-re-coral-600); background: var(--color-re-card); }
 .ui-pick.is-off { opacity: 0.62; cursor: not-allowed; }
 .ui-pick:has(input:focus-visible) { outline: 3px solid #7aa7ff; outline-offset: 2px; }
+.ui-pick.has-lead { align-items: center; }
+.ui-pick.has-lead input { margin-top: 0; }
+.ui-pick.has-lead > .ui-avatar { flex: none; }
+.ui-pick small.ui-pick-why { display: flex; align-items: flex-start; gap: 5px; margin-top: 3px; }
+.ui-pick small.ui-pick-why > svg { flex: none; width: 13px; height: 13px; margin-top: 2px; }
 
 .ui-mini { width: 96px; padding: 5px 12px; border: 2px solid var(--color-re-line); border-radius: var(--radius-re-pill); background: var(--color-re-card); color: var(--color-re-ink); font: 800 14px var(--font-re); text-align: right; }
 .ui-mini.is-narrow { width: 52px; text-align: center; }

@@ -108,3 +108,25 @@
     min-height: 24px;
   }
 }
+
+/* 悬赏条款 (/legal/bounties): one card, no contents (v47 `.lg-doc.one`, `.bt-terms`). */
+.law.is-one {
+  grid-template-columns: minmax(0, 1fr);
+}
+.law-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.law-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  color: #33364f;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.7;
+  list-style: decimal;
+}

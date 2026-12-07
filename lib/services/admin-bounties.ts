@@ -387,9 +387,11 @@ export async function saveBounty(administratorId: string, id: string, raw: Recor
     }
     const before = fieldsOf(row);
     const status = statusForPlaces(row.status, { maxWinners: fields.maxWinners, slotsTaken: row.slotsTaken });
+    /* A published bounty's brief that changes is dated on its public page (§11.3); a draft's is not. */
+    const briefChanged = row.status !== 'draft' && canonical(row.brief) !== canonical(fields.brief);
     const [next] = await tx
       .update(bounty)
-      .set({ ...columnsOf(fields), status, revision: row.revision + 1, updatedAt: now })
+      .set({ ...columnsOf(fields), status, revision: row.revision + 1, updatedAt: now, ...(briefChanged ? { briefUpdatedAt: now } : {}) })
       .where(eq(bounty.id, id))
       .returning();
     if (questionsChanged) await writeQuestions(tx, id, stored, questions!, fields.lang, now);

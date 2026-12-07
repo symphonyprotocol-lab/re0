@@ -129,14 +129,6 @@
   font-weight: 800;
   overflow-wrap: anywhere;
 }
-.price-soon {
-  display: inline-flex;
-  font-size: 13px;
-}
-.price-soon svg {
-  width: 14px;
-  height: 14px;
-}
 
 /* ---- The estimator ---------------------------------------------------- */
 
