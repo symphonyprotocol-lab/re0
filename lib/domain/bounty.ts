@@ -268,6 +268,7 @@ export function entryRefusal(context: EntryContext, now: Date): EntryRefusal | n
 /* -------------------------------------------------------- starting a run */
 
 export type RunRefusal =
+  | 'staff'
   | 'banned'
   | 'paused'
   | 'ended'
@@ -285,6 +286,8 @@ export interface RunContext {
   bounty: { status: BountyStatus; deadlineAt: Date; runFeeCredits: number; maxRunsPerUser: number; runCooldownMinutes: number } & Places;
   entry: { status: EntryStatus };
   ree: { deletedAt: Date | null; moderatedAt: Date | null; readySources: number };
+  /** One of re0's own accounts (O7), perhaps made one after entering. */
+  staff: boolean;
   banned: boolean;
   /** This person's runs in this bounty that count (`COUNTED_RUN_STATUSES`), whichever Ree. */
   runsUsed: number;
@@ -303,6 +306,7 @@ export interface RunContext {
  */
 export function runRefusal(context: RunContext, now: Date): RunRefusal | null {
   const { bounty } = context;
+  if (context.staff) return 'staff';
   if (context.banned) return 'banned';
   if (bounty.status === 'paused') return 'paused';
   if (bounty.status !== 'live' && bounty.status !== 'full') return 'ended';

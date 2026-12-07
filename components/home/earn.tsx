@@ -3,9 +3,9 @@
 import { EARNED_MATURITY_DAYS, QUERY_FEE } from '@/lib/constants';
 import { FeatureCard, SectionTitle } from '@/components/ui/kit/showcase';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber, formatShortDate } from '@/i18n/format';
+import { fill, formatNumber } from '@/i18n/format';
 import type { PublicBountyCard } from '@/lib/services/bounties';
-import { textIn } from '@/components/bounties/words';
+import { deadlineWords, textIn } from '@/components/bounties/words';
 
 /** 首页's bounty card's facts (O13): how many are live, and the one it names. */
 export interface HomeBounty {
@@ -35,7 +35,7 @@ export function HomeEarn({ signedIn, payoutMin, bounty = null, now = 0 }: { sign
     <>
       <b>{textIn(featured.title, locale)}</b>
       {' · '}
-      {fill(featured.placesLeft > 0 ? e.bounty.featured : e.bounty.featuredFull, { reward: n(featured.rewardCredits), left: n(featured.placesLeft), date: formatShortDate(featured.deadlineAt, now || Date.now(), locale) })}
+      {fill(featured.placesLeft > 0 ? e.bounty.featured : e.bounty.featuredFull, { reward: n(featured.rewardCredits), left: n(featured.placesLeft), date: deadlineWords(featured.deadlineAt, now || Date.now(), locale) })}
     </>
   );
   return (

@@ -3,7 +3,7 @@
 import { useTransition } from 'react';
 import { BOUNTY_SUBJECTS, type BountySubject } from '@/lib/domain/bounty';
 import type { BountySort, PublicBountyCard } from '@/lib/services/bounties';
-import { textIn, creditsWords, placesWords } from '@/components/bounties/words';
+import { textIn, creditsWords, deadlineWords, placesWords } from '@/components/bounties/words';
 import { useNavigationRouter as useRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon, type IconName } from '@/components/ui/icons';
@@ -14,7 +14,7 @@ import { PageHead } from '@/components/ui/kit/page';
 import { Badge, buttonClass } from '@/components/ui/kit/parts';
 import { UI_ROOT } from '@/components/ui/kit/root';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber, formatShortDate } from '@/i18n/format';
+import { fill, formatNumber } from '@/i18n/format';
 import { localePath } from '@/i18n/paths';
 import { postsHref } from '@/lib/domain/posts-view';
 import './bounties.css';
@@ -123,7 +123,7 @@ export function BountyList({ items, live, subjects, subject, sort, signedIn, now
                 figures={[
                   { label: b.fee, value: creditsWords(item.runFeeCredits, b, locale) },
                   { label: b.places, value: item.status === 'ended' ? '—' : placesWords(item, b, locale) },
-                  { label: b.ends, value: formatShortDate(item.deadlineAt, now, locale) },
+                  { label: b.ends, value: deadlineWords(item.deadlineAt, now, locale) },
                 ]}
                 foot={
                   <>

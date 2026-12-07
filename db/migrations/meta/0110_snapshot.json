@@ -1972,6 +1972,18 @@
           "notNull": true,
           "default": 0
         },
+        "terms_accepted_at": {
+          "name": "terms_accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terms_version_at": {
+          "name": "terms_version_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2997,6 +3009,13 @@
           "type": "smallint",
           "primaryKey": false,
           "notNull": false
+        },
+        "excluded_user_ids": {
+          "name": "excluded_user_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::uuid[]"
         }
       },
       "indexes": {},

@@ -149,6 +149,19 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClose
         reason: null,
         more: reeId ? { href: `/rees/${reeId}/settings#visitor-asks`, action: o.visitorAsks } : undefined,
       };
+    case 'bounty_awarded':
+    case 'bounty_rejected': {
+      /* Bounties (docs/design/bounties.md §10.1): `bounty` is the bounty's id; its page redirects to the slug. */
+      const bounty = String((locale === 'zh' ? p.titleZh : p.titleEn) ?? p.titleZh ?? '');
+      const href = typeof p.bounty === 'string' ? `/bounties/${p.bounty}` : null;
+      if (notice.kind === 'bounty_awarded') {
+        return { line: fill(l.bountyAwarded, { bounty, reward: formatNumber(Number(p.reward) || 0, locale), minimum: formatNumber(Number(p.minimum) || 0, locale) }), icon: 'trophy', href, action: o.bounty, reason: null, more: { href: '/settings?tab=balance', action: o.billing } };
+      }
+      const key = String(p.reason ?? 'review') as keyof typeof l.bountyRejectedWhy;
+      /* An admin's rejection gives their words; one re0 applied names the rule. */
+      const why = key === 'review' && reason ? reason.trim().replace(/[。．.!！]+$/u, '') : (l.bountyRejectedWhy[key] ?? l.bountyRejectedWhy.review);
+      return { line: fill(l.bountyRejected, { ree: String(p.ree ?? ''), bounty, reason: why }), icon: 'trophy', href, action: o.bounty, reason: null };
+    }
     case 'chats_removal':
       /* Once, by migration 0067: private conversations became private posts, and the old ones go a week later. */
       return { line: l.chatsRemoval, icon: 'info', href: '/me/posts?tab=private', action: o.privatePosts, reason: null };

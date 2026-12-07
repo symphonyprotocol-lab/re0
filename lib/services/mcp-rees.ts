@@ -24,21 +24,21 @@ import { appBaseUrl } from '@/lib/http/cookies';
 import type { ApiKeyCaller } from '@/lib/services/api-keys';
 import { addKnowledge, KnowledgeInputError, listKnowledge, processKnowledge, recoverStale, type NewKnowledge } from '@/lib/services/knowledge';
 import { runBatch } from '@/lib/services/knowledge-library';
-import { checkMaxCost, insufficientCredits, invalidInput, McpToolError, ownReeOf, publicUrl, quietly, requireWrite, routeLimit, usableRee, type Defer } from '@/lib/services/mcp';
+import { checkMaxCost, insufficientCredits, invalidInput, keepPublicError, McpToolError, ownReeOf, publicUrl, quietly, requireWrite, routeLimit, usableRee, type Defer } from '@/lib/services/mcp';
 import { hitRateBucket } from '@/lib/services/rate-limit';
 import { closeUnavailableRequests } from '@/lib/services/posts';
 import { refreshProfile } from '@/lib/services/profile';
 import { addReeComment, deleteReeComment, listReeComments } from '@/lib/services/ree-comments';
 import { listFavoriteRees, setReeFavorite } from '@/lib/services/ree-favorites';
 import { validateReeFields } from '@/lib/domain/ree';
-import { KeepPublicError } from '@/lib/services/bounty-keep-public';
-import { createRee, deleteRee, ReeInputError, ReePublicationError, setReePublished, updateRee, type Ree } from '@/lib/services/rees';
+import { createRee, deleteRee, ReeInputError, updateRee, type Ree } from '@/lib/services/rees';
 import { shareStatistics } from '@/lib/services/share';
 import { reeStatistics, statisticsQuery } from '@/lib/services/statistics';
 
 const manageUrl = (id: string) => `${appBaseUrl()}/rees/${id}`;
 
-function reeOut(ree: Ree) {
+/** One of the caller's Rees as the Ree tools return it. */
+export function reeOut(ree: Ree) {
   return {
     id: ree.id,
     slug: ree.slug,
@@ -73,21 +73,6 @@ const FIELD_MESSAGES: Record<string, string> = {
   fee: 'query_fee is a whole number of credits from 0 to 10000.',
   invalid_cover: 'The cover cannot be changed through MCP.',
 };
-
-/**
- * A bounty winner inside its keep-public period (docs/design/bounties.md
- * O11): MCP never goes ahead, since barring the account from bounties is not
- * an agent's call; the owner decides on the web.
- */
-function keepPublicError(error: unknown): void {
-  if (!(error instanceof KeepPublicError)) return;
-  const until = error.hold.until.toISOString().slice(0, 10);
-  throw new McpToolError(
-    'bounty_keep_public',
-    `This Ree won a bounty and must stay public and published until ${until}. Making it private, unpublishing or deleting it before then bars the account from bounties, so it can only be done by its owner on the re0 website.`,
-    { until: error.hold.until.toISOString(), days_left: error.hold.daysLeft },
-  );
-}
 
 function reeInputError(error: unknown): never {
   keepPublicError(error);
@@ -181,37 +166,7 @@ export async function updateReeTool(caller: ApiKeyCaller, input: UpdateReeInput,
   return reeOut(updated);
 }
 
-/** Where the owner publishes a Ree on the web: its last setup step, which opens the publish check. */
-const publishUrl = (id: string) => `${appBaseUrl()}/rees/new?ree=${id}&step=3`;
-
-/**
- * Hides a published Ree again (it stays public), or reports one already
- * published. Publishing goes through the pre-publish check -- a self-test
- * and the owner's rights ticks -- which MCP does not offer yet
- * (docs/design/self-test.md §13): asked to publish, this refuses with the
- * web page that does it. A private or taken-down Ree is refused first, as
- * before.
- */
-export async function publishReeTool(caller: ApiKeyCaller, input: { ree: string; published?: boolean }, _defer?: Defer) {
-  requireWrite(caller);
-  const current = await ownReeOf(caller.user.id, input.ree);
-  const published = input.published !== false;
-  try {
-    const ree = await setReePublished(caller.user.id, current.id, published, 'refuse');
-    if (!ree) throw new McpToolError('not_found', `No Ree "${input.ree}" of yours.`);
-    return reeOut(ree);
-  } catch (error) {
-    keepPublicError(error);
-    if (error instanceof ReePublicationError) {
-      if (error.code === 'check_required') {
-        const url = publishUrl(current.id);
-        throw invalidInput('publish_on_web', `Publishing runs a pre-publish check (a self-test and confirming the right to use the sources), which is on the web for now: ask the user to publish it at ${url}`, { url });
-      }
-      throw invalidInput(error.code, error.code === 'moderated' ? 'This Ree was taken down by re0 and cannot be published until it is restored.' : 'Only a public Ree can be published: set is_public with update_ree first.');
-    }
-    throw error;
-  }
-}
+/* publish_ree goes through the pre-publish check: lib/services/mcp-publish.ts. */
 
 /** Deletes one of the caller's Rees: gone from re0, its past answers keep its name; requests waiting on it are closed. */
 export async function deleteReeTool(caller: ApiKeyCaller, input: { ree: string }, defer: Defer) {

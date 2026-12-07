@@ -170,6 +170,7 @@ describe('starting a run', () => {
     bounty: { status: 'live', deadlineAt: LATER, runFeeCredits: 200, maxRunsPerUser: 3, runCooldownMinutes: 360, maxWinners: 5, slotsTaken: 2 },
     entry: { status: 'entered' },
     ree: { deletedAt: null, moderatedAt: null, readySources: 3 },
+    staff: false,
     banned: false,
     runsUsed: 1,
     hasOpenRun: false,
@@ -184,6 +185,7 @@ describe('starting a run', () => {
 
   it('refuses each case, the first that applies', () => {
     const cases: [(c: RunContext) => RunContext, string][] = [
+      [(c) => ({ ...c, staff: true, banned: true }), 'staff'],
       [(c) => ({ ...c, banned: true }), 'banned'],
       [withBounty({ status: 'paused' }), 'paused'],
       [withBounty({ status: 'ended' }), 'ended'],

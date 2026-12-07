@@ -35,7 +35,7 @@
  */
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { BOUNTY_DEFAULTS, budgetOf, statusForPlaces, type BountyStatus } from '@/lib/domain/bounty';
-import { schema, type Tx } from '@/lib/infra/db';
+import { schema, type Executor, type Tx } from '@/lib/infra/db';
 import { AdminInputError, audit } from '@/lib/services/admin';
 
 const { bounty, bountyEntry, bountyBan, bountySettings } = schema;
@@ -79,6 +79,25 @@ export async function lockEntry(tx: Tx, entryId: string): Promise<{ row: BountyR
 export async function isBanned(tx: Tx, userId: string): Promise<boolean> {
   const [row] = await tx.select({ userId: bountyBan.userId }).from(bountyBan).where(eq(bountyBan.userId, userId)).limit(1);
   return Boolean(row);
+}
+
+/**
+ * re0's own accounts may not enter, run or be paid (O7): an official
+ * account, one the console lists in `bounty_settings.excluded_user_ids`, or,
+ * as a second check, one whose email an active administrator signs in with.
+ * A missing account counts as staff, so nothing goes ahead for it.
+ */
+export async function isBountyStaff(executor: Executor, userId: string): Promise<boolean> {
+  const { user, administrator } = schema;
+  const [row] = await executor
+    .select({
+      role: user.role,
+      listed: sql<boolean>`exists (select 1 from ${bountySettings} s where ${user}.id = any(s.excluded_user_ids))`,
+      admin: sql<boolean>`exists (select 1 from ${administrator} a where lower(a.email) = lower(${user}.email) and a.disabled_at is null)`,
+    })
+    .from(user)
+    .where(eq(user.id, userId));
+  return !row || row.role === 'official' || Boolean(row.listed) || Boolean(row.admin);
 }
 
 /** Public, published, not taken down, not deleted: what review and the award need (§2.2, §5.2). */

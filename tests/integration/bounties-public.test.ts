@@ -4,10 +4,13 @@
  * question, a variant, a reference answer or a rubric -- not even to the
  * person whose Ree answered them; who may enter which Ree, each refusal;
  * entering locks the bounty (bounty, then Ree, then entry) and fixes its
- * questions; the fee a run starts at; withdrawing.
+ * questions; the fee a run starts at; withdrawing. Entering records the
+ * terms the person accepted; re0's own accounts (O7) are refused at entry,
+ * at a run's start and at the award; any failed run may be appealed within
+ * its 14 days; a person with many Rees can page and search them.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
 import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
@@ -28,6 +31,8 @@ const entriesRoute = await import('@/app/api/bounties/[slug]/entries/route');
 const entryRoute = await import('@/app/api/bounties/entries/[id]/route');
 const runRoute = await import('@/app/api/bounties/runs/[id]/route');
 const startRoute = await import('@/app/api/bounties/entries/[id]/runs/route');
+const appealsRoute = await import('@/app/api/bounties/appeals/route');
+const reesRoute = await import('@/app/api/bounties/[slug]/rees/route');
 const listPage = await import('@/app/(product)/(site)/bounties/page');
 const detailPage = await import('@/app/(product)/(site)/bounties/[slug]/page');
 const knowledge = await import('@/lib/services/knowledge');
@@ -59,6 +64,7 @@ afterAll(async () => {
   const made = (await db().select({ id: schema.bounty.id }).from(schema.bounty).where(inArray(schema.bounty.id, created))).map((row) => row.id);
   if (made.length) {
     await db().delete(schema.bountyBan).where(inArray(schema.bountyBan.userId, people));
+    await db().delete(schema.bountyAppeal).where(inArray(schema.bountyAppeal.bountyId, made));
     await db().update(schema.bountyEntry).set({ passingRunId: null }).where(inArray(schema.bountyEntry.bountyId, made));
     await db().delete(schema.bountyRun).where(inArray(schema.bountyRun.bountyId, made));
     await db().delete(schema.bountyEntry).where(inArray(schema.bountyEntry.bountyId, made));
@@ -148,7 +154,40 @@ async function signIn(userId: string | null) {
 const HEADERS = { 'content-type': 'application/json', origin: 'http://localhost:3000', host: 'localhost:3000' };
 const request = (path: string, init: { method?: string; body?: unknown } = {}) =>
   new NextRequest(`http://localhost:3000${path}`, { method: init.method ?? 'GET', headers: HEADERS, ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}) });
-const enterVia = (slug: string, reeId: string) => entriesRoute.POST(request(`/api/bounties/${slug}/entries`, { method: 'POST', body: { reeId } }), { params: Promise.resolve({ slug }) });
+const enterVia = (slug: string, reeId: string, extra: Record<string, unknown> = { acceptTerms: true }) =>
+  entriesRoute.POST(request(`/api/bounties/${slug}/entries`, { method: 'POST', body: { reeId, ...extra } }), { params: Promise.resolve({ slug }) });
+
+/** Puts an account on the console's may-not-enter list (O7), or takes it off. */
+const listAccount = (userId: string, on: boolean) =>
+  db()
+    .update(schema.bountySettings)
+    .set({ excludedUserIds: on ? sql`array_append(${schema.bountySettings.excludedUserIds}, ${userId}::uuid)` : sql`array_remove(${schema.bountySettings.excludedUserIds}, ${userId}::uuid)` })
+    .where(eq(schema.bountySettings.id, 1));
+
+/** A finished, failed run of an entry, `daysAgo` days back. */
+async function failedRun(entry: { id: string; bountyId: string; reeId: string; userId: string }, daysAgo: number) {
+  const at = new Date(Date.now() - daysAgo * 86_400_000);
+  const [run] = await db()
+    .insert(schema.bountyRun)
+    .values({
+      bountyId: entry.bountyId,
+      entryId: entry.id,
+      reeId: entry.reeId,
+      userId: entry.userId,
+      status: 'failed',
+      slotState: 'released',
+      feeCredits: 200,
+      seed: 1,
+      snapshot: { asOf: at.toISOString(), systemPromptDigest: '', knowledge: [] },
+      totalCount: 5,
+      passedCount: 2,
+      score: 40,
+      createdAt: at,
+      finishedAt: at,
+    })
+    .returning();
+  return run!;
+}
 
 describeWithDb('what the public sees of a bounty', () => {
   it('never carries a question, a variant, a reference answer or a rubric: not in the API, not in the pages, not to the entrant whose Ree answered them', async () => {
@@ -426,5 +465,215 @@ describeWithDb('starting a run and withdrawing', () => {
       expect((await late.json()).error).toBe('not_entered');
     }
     expect((await withdraw(crypto.randomUUID())).status).toBe(404);
+  });
+});
+
+describeWithDb('a rejected pass', () => {
+  it('says why re0 rejected it, from its notice, and takes the page’s appeal once', async () => {
+    const row = await liveBounty();
+    const userId = await person();
+    const ree = await reeOf(userId);
+    const entered = await bounties.enterBounty(userId, row.slug, ree.id);
+    if (!entered.ok) throw new Error(entered.reason);
+    const reviewedAt = new Date(Date.now() - 86_400_000);
+    await db().update(schema.bountyEntry).set({ status: 'rejected', rejections: 1, reviewNote: 'Add sources, please.', reviewedAt }).where(eq(schema.bountyEntry.id, entered.entryId));
+    const item = (await bounties.publicBounty(row.slug))!;
+    /* No notice (yet): the page falls back to the admin's note. */
+    expect((await bounties.viewerState(userId, item)).entry?.rejectReason).toBeNull();
+    for (const reason of ['more_lapsed', 'not_public', 'review'] as const) {
+      await db().insert(schema.notice).values({ userId, kind: 'bounty_rejected', refId: entered.entryId, params: { bounty: row.id, titleZh: 't', titleEn: 't', ree: 'r', reason }, createdAt: new Date() });
+      expect((await bounties.viewerState(userId, item)).entry?.rejectReason).toBe(reason);
+    }
+
+    /* The appeal dialog's request: `{ entryId, note }`. */
+    await signIn(userId);
+    const appeal = (body: unknown) => appealsRoute.POST(request('/api/bounties/appeals', { method: 'POST', body }));
+    expect((await (await appeal({ entryId: entered.entryId, note: '' })).json()).error).toBe('invalid_note');
+    expect((await appeal({ entryId: entered.entryId, note: 'They are my own notes.' })).status).toBe(201);
+    const again = await appeal({ entryId: entered.entryId, note: 'Again.' });
+    expect(again.status).toBe(409);
+    expect((await again.json()).error).toBe('already_appealed');
+    const state = await bounties.viewerState(userId, item);
+    expect(state.appeals.map((one) => [one.kind, one.status, one.note])).toEqual([['rejection', 'open', 'They are my own notes.']]);
+    expect(state.appealsLeft).toBe(2);
+    await signIn(await person());
+    expect((await appeal({ entryId: entered.entryId, note: 'Not mine.' })).status).toBe(404);
+    await db().delete(schema.notice).where(eq(schema.notice.userId, userId));
+  });
+
+  it('finds a bounty’s slug from its id, as notices link to it, but not a draft’s', async () => {
+    const row = await liveBounty();
+    expect(await bounties.bountySlugOf(row.id)).toBe(row.slug);
+    expect(await bounties.bountySlugOf('not-an-id')).toBeNull();
+    const draft = await liveBounty({ status: 'draft', publishedAt: null });
+    expect(await bounties.bountySlugOf(draft.id)).toBeNull();
+  });
+});
+
+describeWithDb('the terms on entering', () => {
+  it('refuses an entry without the acceptance, and records when and which terms with it', async () => {
+    const row = await liveBounty();
+    const userId = await person();
+    const ree = await reeOf(userId);
+    await signIn(userId);
+    for (const extra of [{}, { acceptTerms: false }, { acceptTerms: 'yes' }]) {
+      const refused = await enterVia(row.slug, ree.id, extra);
+      expect(refused.status).toBe(422);
+      expect((await refused.json()).error).toBe('terms_required');
+    }
+    expect(await db().select().from(schema.bountyEntry).where(eq(schema.bountyEntry.bountyId, row.id))).toHaveLength(0);
+    expect((await bountyOf(row.id)).lockedAt).toBeNull();
+
+    const [settings] = await db().select({ at: schema.bountySettings.termsConfirmedAt, by: schema.bountySettings.termsConfirmedBy }).from(schema.bountySettings);
+    const version = new Date('2026-11-30T08:00:00.000Z');
+    await db().update(schema.bountySettings).set({ termsConfirmedAt: version }).where(eq(schema.bountySettings.id, 1));
+    try {
+      const before = Date.now();
+      const response = await enterVia(row.slug, ree.id);
+      expect(response.status).toBe(201);
+      const entry = await entryOf((await response.json()).entryId);
+      expect(entry.termsAcceptedAt!.getTime()).toBeGreaterThanOrEqual(before - 1_000);
+      expect(entry.termsVersionAt?.toISOString()).toBe(version.toISOString());
+    } finally {
+      await db().update(schema.bountySettings).set({ termsConfirmedAt: settings?.at ?? null, termsConfirmedBy: settings?.by ?? null }).where(eq(schema.bountySettings.id, 1));
+    }
+  });
+});
+
+describeWithDb('re0’s own accounts (O7)', () => {
+  it('refuses an account the console lists, though its email is no administrator’s', async () => {
+    const row = await liveBounty();
+    const listed = await person();
+    const ree = await reeOf(listed);
+    const admins = await db().select({ email: schema.administrator.email }).from(schema.administrator);
+    const [account] = await db().select({ email: schema.user.email }).from(schema.user).where(eq(schema.user.id, listed));
+    expect(admins.some((one) => one.email.toLowerCase() === account!.email?.toLowerCase())).toBe(false);
+    await listAccount(listed, true);
+    try {
+      expect(await bounties.enterBounty(listed, row.slug, ree.id)).toEqual({ ok: false, reason: 'staff' });
+      expect((await bounties.viewerState(listed, (await bounties.publicBounty(row.slug))!)).refusal).toBe('staff');
+      await signIn(listed);
+      const refused = await enterVia(row.slug, ree.id);
+      expect(refused.status).toBe(409);
+      expect((await refused.json()).error).toBe('staff');
+    } finally {
+      await listAccount(listed, false);
+    }
+    expect((await bounties.enterBounty(listed, row.slug, ree.id)).ok).toBe(true);
+  });
+
+  it('refuses a run and the reward to an account made official, or listed, after it entered', async () => {
+    const { consoleAdministrator } = await import('../fixtures/console-administrator');
+    const { awardEntry } = await import('@/lib/services/bounty-awards');
+    const { adminFailure } = await import('@/lib/http/admin-lists');
+    const { AdminInputError } = await import('@/lib/services/admin');
+    const admin = await consoleAdministrator();
+    for (const how of ['official', 'listed'] as const) {
+      const row = await liveBounty();
+      const userId = await person();
+      const ree = await reeOf(userId);
+      const entered = await bounties.enterBounty(userId, row.slug, ree.id);
+      if (!entered.ok) throw new Error(entered.reason);
+      if (how === 'official') await db().update(schema.user).set({ role: 'official' }).where(eq(schema.user.id, userId));
+      else await listAccount(userId, true);
+      try {
+        expect(await runs.startBountyRun(userId, entered.entryId, { feeShown: 200 }), how).toEqual({ ok: false, reason: 'staff' });
+        await signIn(userId);
+        const start = await startRoute.POST(request(`/api/bounties/entries/${entered.entryId}/runs`, { method: 'POST', body: { fee: 200 } }), { params: Promise.resolve({ id: entered.entryId }) });
+        expect(start.status, how).toBe(409);
+        expect((await start.json()).error, how).toBe('staff');
+        expect(await db().select().from(schema.bountyRun).where(eq(schema.bountyRun.entryId, entered.entryId)), how).toHaveLength(0);
+        expect((await bountyOf(row.id)).slotsTaken, how).toBe(0);
+
+        /* Passed and confirmed before the change: the reward is refused, and the entry stays confirmed. */
+        await db().update(schema.bountyEntry).set({ status: 'approved', approvedAt: new Date() }).where(eq(schema.bountyEntry.id, entered.entryId));
+        await expect(awardEntry(admin.id, entered.entryId), how).rejects.toMatchObject({ code: 'staff' });
+        expect((await entryOf(entered.entryId)).status, how).toBe('approved');
+        expect((await bountyOf(row.id)).awardedCredits, how).toBe(0);
+      } finally {
+        if (how === 'listed') await listAccount(userId, false);
+      }
+    }
+    expect(adminFailure(new AdminInputError('staff')).status).toBe(409);
+  });
+});
+
+describeWithDb('appealing an earlier failed run', () => {
+  it('takes an appeal on any failed run still within its 14 days, not only the latest', async () => {
+    const row = await liveBounty();
+    const userId = await person();
+    const ree = await reeOf(userId);
+    const entered = await bounties.enterBounty(userId, row.slug, ree.id);
+    if (!entered.ok) throw new Error(entered.reason);
+    const entry = { id: entered.entryId, bountyId: row.id, reeId: ree.id, userId };
+    const stale = await failedRun(entry, 20);
+    const older = await failedRun(entry, 5);
+    const latest = await failedRun(entry, 1);
+    const item = (await bounties.publicBounty(row.slug))!;
+    expect((await bounties.viewerState(userId, item)).runs.map((run) => run.id)).toEqual([latest.id, older.id, stale.id]);
+
+    await signIn(userId);
+    const appeal = (body: unknown) => appealsRoute.POST(request('/api/bounties/appeals', { method: 'POST', body }));
+    expect((await appeal({ runId: older.id, note: 'Question 3 was answered from my notes.' })).status).toBe(201);
+    const late = await appeal({ runId: stale.id, note: 'Too late.' });
+    expect(late.status).toBe(409);
+    expect((await late.json()).error).toBe('too_late');
+    expect((await appeal({ runId: latest.id, note: 'And this one.' })).status).toBe(201);
+    const state = await bounties.viewerState(userId, item);
+    expect(state.appeals.map((one) => one.runId).sort()).toEqual([older.id, latest.id].sort());
+    expect(state.appealsLeft).toBe(1);
+  });
+});
+
+describeWithDb('the enter dialog’s Rees', () => {
+  it('puts the Rees that may enter first, pages the rest, and finds one by name or handle', async () => {
+    const row = await liveBounty();
+    const userId = await person();
+    const ready = await reeOf(userId);
+    await db().update(schema.ree).set({ updatedAt: new Date(Date.now() - 86_400_000) }).where(eq(schema.ree.id, ready.id));
+    const extra = bounties.REE_PAGE + 5;
+    const needle = uniqueName('needle');
+    await db()
+      .insert(schema.ree)
+      .values(Array.from({ length: extra }, (_, at) => ({ ownerId: userId, name: at === extra - 1 ? 'Needle in a haystack' : `Empty ${at}`, slug: at === extra - 1 ? needle : uniqueName('empty') })));
+    const item = (await bounties.publicBounty(row.slug))!;
+    const first = await bounties.viewerState(userId, item);
+    expect(first.rees).toHaveLength(bounties.REE_PAGE);
+    expect(first.reesMore).toBe(true);
+    expect(first.rees[0]).toMatchObject({ id: ready.id, refusal: null });
+    expect(first.rees.slice(1).every((one) => one.refusal === 'ree_not_ready')).toBe(true);
+
+    await signIn(userId);
+    const page = async (query: string) => {
+      const response = await reesRoute.GET(request(`/api/bounties/${row.slug}/rees?${query}`), { params: Promise.resolve({ slug: row.slug }) });
+      expect(response.status).toBe(200);
+      return (await response.json()) as { rees: { id: string; name: string }[]; more: boolean };
+    };
+    const rest = await page(`offset=${bounties.REE_PAGE}`);
+    expect(rest.more).toBe(false);
+    expect(rest.rees).toHaveLength(extra + 1 - bounties.REE_PAGE);
+    const all = new Set([...first.rees, ...rest.rees].map((one) => one.id));
+    expect(all.size).toBe(extra + 1);
+    expect((await page('q=NEEDLE')).rees.map((one) => one.name)).toEqual(['Needle in a haystack']);
+    expect((await page(`q=${encodeURIComponent(`@${needle}`)}`)).rees.map((one) => one.name)).toEqual(['Needle in a haystack']);
+    expect((await page('q=%25')).rees).toEqual([]);
+
+    /* Only one's own Rees, and only signed in. */
+    await signIn(await person());
+    expect((await page('q=needle')).rees).toEqual([]);
+    await signIn(null);
+    expect((await reesRoute.GET(request(`/api/bounties/${row.slug}/rees`), { params: Promise.resolve({ slug: row.slug }) })).status).toBe(401);
+  });
+});
+
+describeWithDb('the home page’s bounty', () => {
+  it('names a featured bounty only while its deadline is ahead', async () => {
+    /* One bounty is featured at a time (`bounty_featured_key`). */
+    const past = await liveBounty({ featuredAt: new Date(), deadlineAt: new Date(Date.now() - 60_000) });
+    expect((await bounties.homeBounty()).featured?.id).not.toBe(past.id);
+    await db().update(schema.bounty).set({ featuredAt: null }).where(eq(schema.bounty.id, past.id));
+    const ahead = await liveBounty({ featuredAt: new Date() });
+    expect((await bounties.homeBounty()).featured?.id).toBe(ahead.id);
+    await db().update(schema.bounty).set({ featuredAt: null }).where(eq(schema.bounty.id, ahead.id));
   });
 });

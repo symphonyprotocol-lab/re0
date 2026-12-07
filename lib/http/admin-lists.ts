@@ -109,6 +109,7 @@ const STATUS: Record<string, number> = {
   /* Review, appeals, payouts and takedowns (docs/design/bounties.md §4, §5, §9). */
   ree_not_public: 409,
   banned: 409,
+  staff: 409,
   places_full: 409,
   entry_closed: 409,
   person_has_other_entry: 409,

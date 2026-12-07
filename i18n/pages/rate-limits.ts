@@ -24,6 +24,7 @@ export const zh = {
     browse: '浏览',
     selfTest: '发布前自测',
     publish: '发布',
+    bountyEntry: '参加悬赏',
   },
   /** What each limit counts, on hover over its name. */
   about: {
@@ -37,6 +38,7 @@ export const zh = {
     browse: '浏览 Explore（不带问题）、帖子信息流和私密提问的 Ree 推荐',
     selfTest: '开始发布前自测（网页和 MCP）',
     publish: '发布 Ree（过发布前检查）',
+    bountyEntry: '参加悬赏和撤回参加',
   },
   modelCost: '调用模型，花钱',
   ceilingsTitle: '每日和每分钟上限',
@@ -95,6 +97,7 @@ export const en: Shape<typeof zh> = {
     browse: 'Browse',
     selfTest: 'Self-test',
     publish: 'Publish',
+    bountyEntry: 'Bounty entry',
   },
   about: {
     ask: 'Private questions, follow-ups on private posts, and owner tests (试问)',
@@ -107,6 +110,7 @@ export const en: Shape<typeof zh> = {
     browse: 'Browsing Explore (without a question), the posts feed, and Ree suggestions for a private question',
     selfTest: 'Starting a pre-publish self-test (web and MCP)',
     publish: 'Publishing a Ree (through the pre-publish check)',
+    bountyEntry: 'Entering a bounty and withdrawing an entry',
   },
   modelCost: 'Calls models, costs money',
   ceilingsTitle: 'Daily and per-minute ceilings',

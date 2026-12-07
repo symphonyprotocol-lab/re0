@@ -3027,6 +3027,10 @@ export const bountyEntry = pgTable(
     keepPublicBrokenAt: timestampTz('keep_public_broken_at'),
     /** What a takedown for a violation took back of the reward (§5.4). */
     clawedBackCredits: bigint('clawed_back_credits', { mode: 'number' }).notNull().default(0),
+    /** When the person ticked 「我已了解」 on the enter dialog; null on entries made before it was recorded. */
+    termsAcceptedAt: timestampTz('terms_accepted_at'),
+    /** Which terms they accepted: `bounty_settings.terms_confirmed_at` then; null while the terms were unconfirmed (only outside production). */
+    termsVersionAt: timestampTz('terms_version_at'),
     createdAt: createdAt(),
     withdrawnAt: timestampTz('withdrawn_at'),
   },
@@ -3206,6 +3210,8 @@ export const bountySettings = pgTable(
     termsConfirmedBy: uuid('terms_confirmed_by').references(() => administrator.id),
     /** 查重 (§11.2): the reference-answer similarity, in percent, from which a source is flagged; null: not set, nothing is flagged by it. */
     overlapThresholdPct: smallint('overlap_threshold_pct'),
+    /** Site accounts that may not enter bounties (O7), whatever their email; the console's list, by user id. */
+    excludedUserIds: uuid('excluded_user_ids').array().notNull().default(sql`'{}'::uuid[]`),
     revision: integer('revision').notNull().default(0),
     updatedAt: timestampTz('updated_at').notNull().defaultNow(),
   },
