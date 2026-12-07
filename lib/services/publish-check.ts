@@ -31,9 +31,12 @@ import {
   type SelfTestStatus,
   type SelfTestValidity,
 } from '@/lib/domain/self-test';
+import { QUERY_BASE_FEE } from '@/lib/constants';
 import { isUuid } from '@/lib/domain/list';
+import { POST_MAX_ANSWERS } from '@/lib/domain/post';
 import { db, schema, type Executor } from '@/lib/infra/db';
 import { takeSnapshot } from '@/lib/services/bounty-snapshot';
+import { ceilingFor } from '@/lib/services/rate-limit-settings';
 import { markPublished, ownedRee, type Ree } from '@/lib/services/rees';
 
 const k = schema.knowledge;
@@ -61,7 +64,9 @@ export interface UploadGroup {
 }
 
 /**
- * The web sources one domain governs, under the host first shown for it
+ * The web sources one domain governs. A denied or credited group goes by
+ * the domain its policy row names (`mas.gov.sg`, whichever of its hosts a
+ * source came from); an unverified one by the host first shown for it
  * (`www.mom.gov.sg`; ticks match as the policy table spells it, without
  * `www.`). A source read from several hosts -- it redirected, or a site's
  * entry did -- is listed under each one whose rule applies (§2).
@@ -130,6 +135,8 @@ export interface PublishCheck {
   fee: number;
   runsToday: number;
   dailyLimit: number;
+  /** For 「发布后发 2 个帖子」 (D14): the owner's daily post limit (null: none) and the most one post can cost. */
+  seedPosts: { dailyLimit: number | null; maxCredits: number };
 }
 
 /** The policy table, keyed by domain: a handful of rows, read whole. */
@@ -251,6 +258,8 @@ export async function checkWithSnapshot(executor: Executor, ownerId: string, ree
           ),
         ),
   ] as const);
+  /* The settings are read apart from the executor, inside a transaction or not. */
+  const postLimit = await ceilingFor('postsPerDay', ownerId);
 
   const sources = rows.map((row) => ({ ...row, chars: Number(row.chars) }));
   const view = (row: (typeof sources)[number]): CheckSource => ({
@@ -341,6 +350,7 @@ export async function checkWithSnapshot(executor: Executor, ownerId: string, ree
     fee: SELF_TEST_FEE,
     runsToday: runs?.n ?? 0,
     dailyLimit: SELF_TEST_DAILY_LIMIT,
+    seedPosts: { dailyLimit: postLimit, maxCredits: POST_MAX_ANSWERS * QUERY_BASE_FEE },
   };
   return { check, snapshot };
 }
@@ -427,6 +437,14 @@ export async function publishWithCheck(ownerId: string, reeId: string, input: Pu
     if (!target.isPublic) return { ok: false, code: 'not_public' };
     if (target.isPublished) return { ok: true, ree: target, recordId: null };
     if (!input.selfTestId || !isUuid(input.selfTestId)) return { ok: false, code: 'check_required' };
+    /*
+     * Hold the knowledge still until this commits: a source added, rewritten,
+     * restored or re-read meanwhile would be published unchecked, on a
+     * self-test that no longer matches. A new source waits on the Ree's row
+     * (its foreign key); these locks make edits of the existing ones, and
+     * their new chunks, wait too.
+     */
+    await tx.select({ id: schema.knowledge.id }).from(schema.knowledge).where(eq(schema.knowledge.reeId, reeId)).orderBy(schema.knowledge.id).for('update');
     const check = await publishCheck(tx, ownerId, reeId, now);
     if (!check) return { ok: false, code: 'not_found' };
     const refused = refusalOf(publishBlockers(check.findings, input.rights));

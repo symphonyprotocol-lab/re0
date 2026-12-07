@@ -20,6 +20,7 @@ import {
   SELF_TEST_GRADING_FEE,
   SELF_TEST_PASS_ANSWERABLE,
   SELF_TEST_QUESTIONS,
+  SEED_POSTS,
   type CheckFindings,
   type PublishBlocker,
 } from '@/lib/domain/self-test';
@@ -132,10 +133,11 @@ export function PublishDialog({ open, reeId, name, onClose, onPublished }: {
       const code = answer.data.error;
       if (code === 'insufficient_credits') setStartProblem({ code: 'insufficient', fee: answer.data.needed ?? fee, short: Math.max(0, (answer.data.needed ?? fee) - (answer.data.balance ?? 0)) });
       else if (code === 'daily_limit') setStartProblem({ code: 'daily_limit' });
-      else if (code === 'blocked' || code === 'fee_changed' || code === 'published' || code === 'not_public') void load();
+      else if (code === 'published') onPublished();
+      else if (code === 'blocked' || code === 'fee_changed' || code === 'not_public') void load();
       else setStartProblem({ code: 'failed' });
     },
-    [reeId, load],
+    [reeId, load, onPublished],
   );
 
   /* D2: start on its own once the check is in, unless something only a change to the knowledge clears stands in the way. */
@@ -158,14 +160,12 @@ export function PublishDialog({ open, reeId, name, onClose, onPublished }: {
       const answer = await api<{ selfTest?: SelfTestView }>(`/api/rees/${reeId}/self-tests/${runningId}`);
       if (stopped || mine !== session.current) return;
       const test = answer.data.selfTest;
-      if (answer.ok && test) {
-        if (!isOpenSelfTest(test.status)) {
-          await load();
-          if (mine === session.current) setLive(null);
-          return;
-        }
-        setLive(test);
-      }
+      /* Ended, or gone (the Ree with it): the check says what stands now. Until it reads, keep asking. */
+      if ((answer.ok && test && !isOpenSelfTest(test.status)) || answer.status === 404) {
+        const fresh = await load();
+        if (stopped || mine !== session.current) return;
+        if (fresh) return void setLive(null);
+      } else if (answer.ok && test) setLive(test);
       timer = setTimeout(() => void poll(), POLL_MS);
     };
     timer = setTimeout(() => void poll(), POLL_MS);
@@ -241,12 +241,15 @@ export function PublishDialog({ open, reeId, name, onClose, onPublished }: {
       subtitle={subtitle}
       footer={
         <>
-          {check && blocker && (
-            <span className="pubck-blk">
-              <Icon name="alert" className="" />
-              {blockerText(c, blocker, n)}
-            </span>
-          )}
+          {/* Always there, so a tick that changes what stands in the way is read out. */}
+          <span className={check && blocker ? 'pubck-blk' : 'ui-sr'} role="status">
+            {check && blocker && (
+              <>
+                <Icon name="alert" className="" />
+                {blockerText(c, blocker, n)}
+              </>
+            )}
+          </span>
           {check && canRerun && (
             <Button look="secondary" icon="refresh" disabled={busy} onClick={() => void start(true, check.fee, false)}>
               {c.rerun}
@@ -281,28 +284,47 @@ export function PublishDialog({ open, reeId, name, onClose, onPublished }: {
         )
       ) : (
         <div className="pubck">
-          <Sources check={check} c={c} n={n} uploadsTicked={uploadsTicked} onUploads={setUploadsTicked} domainsTicked={domainsTicked} onDomain={(domain, on) => setDomainsTicked((now) => toggled(now, domain, on))} trashing={trashing} onTrash={(item) => void trash(item)} />
+          <Sources check={check} c={c} n={n} uploadsTicked={uploadsTicked} onUploads={setUploadsTicked} domainsTicked={domainsTicked} onDomain={(domain, on) => setDomainsTicked((now) => toggled(now, domain, on))} trashing={trashing} onTrash={(item) => void trash(item)} locked={publishing} />
           <section>
             <h3>
               {c.selfTest}
               <small>{[testLabel(state, check), c.selfTestWhen].filter(Boolean).join(' · ')}</small>
             </h3>
             <SelfTestSection state={state} c={c} n={n} check={check} restartedStale={restartedStale} startProblem={startProblem} knowledgeBlocked={knowledgeBlocked} starting={starting} />
+            {/* Always there, so the progress and the outcome are read out as they change. */}
+            <p className="ui-sr" role="status">
+              {announcement(state, starting, c, n)}
+            </p>
             {failed && !force && <p className="pubck-note">{fill(c.retestNote, { fee: n(check.fee) })}</p>}
           </section>
           <section>
             <Readiness check={check} c={c} n={n} />
           </section>
-          <section>
-            <Checkbox checked={seedPosts} disabled={publishing} onChange={(event) => setSeedPosts(event.target.checked)} note={c.seedNote}>
-              {c.seed}
-            </Checkbox>
-          </section>
+          {check.readiness.sampleQuestions >= SEED_POSTS && (
+            <section>
+              <Checkbox
+                checked={seedPosts}
+                disabled={publishing}
+                onChange={(event) => setSeedPosts(event.target.checked)}
+                note={check.seedPosts.dailyLimit === null ? fill(c.seedNoteNoLimit, { max: n(check.seedPosts.maxCredits) }) : fill(c.seedNote, { limit: n(check.seedPosts.dailyLimit), max: n(check.seedPosts.maxCredits) })}
+              >
+                {c.seed}
+              </Checkbox>
+            </section>
+          )}
           {failed && force && result && (
             <Note tone="err" icon="alert" role="alert">
               <b>{c.forceTitle}</b>
               {locale === 'en' && ' '}
               {fill(c.forceBody, { failed: fill(result.items.filter((item) => item.passed === false).length === 1 ? c.forceCount.one : c.forceCount.other, { count: n(result.items.filter((item) => item.passed === false).length) }), list: failedList(c, result.items, n) })}
+            </Note>
+          )}
+          {loadFailed && (
+            <Note tone="err" role="alert">
+              {c.loadFailed}{' '}
+              <button type="button" className="ui-link" onClick={() => void load()}>
+                {c.retry}
+              </button>
             </Note>
           )}
           {problem && (
@@ -330,6 +352,23 @@ function testState(check: PublishCheck | null, live: SelfTestView | null): TestS
   if (latest?.status === 'error') return { kind: 'error' };
   if (finished) return { kind: 'stale' };
   return { kind: 'none' };
+}
+
+/** What a screen reader hears of the self-test: its progress, then how it ended. */
+function announcement(state: TestState, starting: boolean, c: Strings, n: (value: number) => string): string {
+  if (state.kind === 'running' || state.kind === 'loading' || starting) {
+    const items = state.kind === 'running' ? state.test.items : [];
+    const total = items.length || SELF_TEST_QUESTIONS;
+    return fill(c.running, { n: n(Math.min(total, answeredCount(items) + 1)), total: n(total) });
+  }
+  if (state.kind === 'result') return `${n((state.test.answerPassed ?? 0) + (state.test.declinePassed ?? 0))} / ${n(state.test.items.length)} · ${state.test.passed ? c.passed : c.failed}`;
+  if (state.kind === 'error') return c.error;
+  return '';
+}
+
+/** Questions the Ree has answered (or declined) so far. */
+function answeredCount(items: readonly SelfTestItemView[]): number {
+  return items.filter((item) => item.passed !== null || item.state === 'answered' || item.state === 'no_answer' || item.state === 'declined').length;
 }
 
 function findingOf(state: TestState): CheckFindings['selfTest'] {
@@ -383,7 +422,7 @@ function failedList(c: Strings, items: readonly SelfTestItemView[], n: (value: n
 /** How many rows a long group shows before 「还有 n 个」; a denied group shows them all, each needs its button. */
 const GROUP_ROWS = 8;
 
-function Sources({ check, c, n, uploadsTicked, onUploads, domainsTicked, onDomain, trashing, onTrash }: {
+function Sources({ check, c, n, uploadsTicked, onUploads, domainsTicked, onDomain, trashing, onTrash, locked }: {
   check: PublishCheck;
   c: Strings;
   n: (value: number) => string;
@@ -393,6 +432,8 @@ function Sources({ check, c, n, uploadsTicked, onUploads, domainsTicked, onDomai
   onDomain: (domain: string, on: boolean) => void;
   trashing: string | null;
   onTrash: (item: CheckSource) => void;
+  /* While it publishes: the ticks and the trash wait. */
+  locked: boolean;
 }) {
   const { t } = useI18n();
   const uploads = check.uploads.reduce((sum, group) => sum + group.items.length, 0);
@@ -433,7 +474,7 @@ function Sources({ check, c, n, uploadsTicked, onUploads, domainsTicked, onDomai
             ))}
           </div>
           <div className={uploadsTicked ? 'pubck-rights' : 'pubck-rights is-miss'}>
-            <Checkbox checked={uploadsTicked} onChange={(event) => onUploads(event.target.checked)} note={c.uploadRightsNote}>
+            <Checkbox checked={uploadsTicked} disabled={locked} onChange={(event) => onUploads(event.target.checked)} note={c.uploadRightsNote}>
               {fill(c.uploadRights, { count: n(uploads) })}
             </Checkbox>
           </div>
@@ -457,7 +498,7 @@ function Sources({ check, c, n, uploadsTicked, onUploads, domainsTicked, onDomai
                     pol={<span className="pubck-pol is-deny">{c.deny}</span>}
                     meta={webMeta(item)}
                     action={
-                      <Button look="danger" small icon="trash" busy={trashing === item.id} disabled={trashing !== null} aria-label={fill(c.trashLabel, { title: item.title })} onClick={() => onTrash(item)}>
+                      <Button look="danger" small icon="trash" busy={trashing === item.id} disabled={trashing !== null || locked} aria-label={fill(c.trashLabel, { title: item.title })} onClick={() => onTrash(item)}>
                         {c.trash}
                       </Button>
                     }
@@ -499,7 +540,7 @@ function Sources({ check, c, n, uploadsTicked, onUploads, domainsTicked, onDomai
           </div>
           {unverified.map((group: DomainGroup) => (
             <div key={`rights-${group.domain}`} className={domainsTicked.has(group.domain) ? 'pubck-rights' : 'pubck-rights is-miss'}>
-              <Checkbox checked={domainsTicked.has(group.domain)} onChange={(event) => onDomain(group.domain, event.target.checked)} note={c.domainRightsNote}>
+              <Checkbox checked={domainsTicked.has(group.domain)} disabled={locked} onChange={(event) => onDomain(group.domain, event.target.checked)} note={c.domainRightsNote}>
                 {fill(c.domainRights, { domain: group.domain })}
               </Checkbox>
             </div>
@@ -570,12 +611,12 @@ function SelfTestSection({ state, c, n, check, restartedStale, startProblem, kno
     const test = state.kind === 'running' ? state.test : null;
     const items = test?.items ?? [];
     const total = items.length || SELF_TEST_QUESTIONS;
-    const done = items.filter((item) => item.passed !== null || item.state === 'answered' || item.state === 'no_answer' || item.state === 'declined').length;
+    const done = answeredCount(items);
     return (
       <>
         {restartedStale && <Note tone="info" role="status">{c.stale}</Note>}
-        <div className="pubck-qat" aria-busy="true">
-          <div className="pubck-qat-s" role="status">
+        <div className="pubck-qat">
+          <div className="pubck-qat-s">
             <i className="ui-spinner" aria-hidden="true" />
             <span className="pubck-sx">{fill(c.running, { n: n(Math.min(total, done + 1)), total: n(total) })}</span>
           </div>
@@ -623,7 +664,7 @@ function SelfTestSection({ state, c, n, check, restartedStale, startProblem, kno
       </>
     );
   }
-  return state.kind === 'stale' ? <Note tone="info">{c.staleIdle}</Note> : <Note tone="info">{fill(c.blockedRun, { fee: n(check.fee) })}</Note>;
+  return state.kind === 'stale' ? <Note tone="info">{c.staleIdle}</Note> : <Note tone="info">{fill(c.idle, { fee: n(check.fee) })}</Note>;
 }
 
 /** Without the closing stop, so it can sit inside brackets. */
@@ -678,6 +719,7 @@ function QuestionRow({ item, c, pending }: { item: SelfTestItemView; c: Strings;
               <span key={label} className={ok ? 'pubck-okc' : 'pubck-noc'}>
                 <Icon name={ok ? 'check' : 'close'} className="" />
                 {label}
+                <span className="ui-sr">{ok ? c.critMet : c.critMissed}</span>
               </span>
             ))}
           </p>

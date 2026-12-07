@@ -24,7 +24,10 @@ vi.mock('next/headers', () => ({
 const later: (() => unknown)[] = [];
 vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), after: (task: () => unknown) => void later.push(task) }));
 /* The seeded posts are answered elsewhere: here only that they go out. */
-vi.mock('@/lib/services/posts', async (original) => ({ ...(await original<typeof import('@/lib/services/posts')>()), processPost: vi.fn(async () => undefined) }));
+vi.mock('@/lib/services/posts', async (original) => {
+  const actual = await original<typeof import('@/lib/services/posts')>();
+  return { ...actual, processPost: vi.fn(async () => undefined), publishPost: vi.fn(actual.publishPost) };
+});
 
 const { db, schema } = await import('@/lib/infra/db');
 const { createSession } = await import('@/lib/services/auth');
@@ -36,6 +39,7 @@ const { publishReeTool } = await import('@/lib/services/mcp-rees');
 const { adminRee } = await import('@/lib/services/admin-rees');
 const { takeSnapshot } = await import('@/lib/services/bounty-snapshot');
 const { SELF_TEST_FEE } = await import('@/lib/domain/self-test');
+const { publishPost } = await import('@/lib/services/posts');
 
 const base = 'http://localhost:3000';
 
@@ -158,6 +162,68 @@ describeWithDb('publishing through the publish check', () => {
     await source(ree.id, { kind: 'page', source: 'https://stale.gate.test/b' });
     expect(await publishWithCheck(userId, ree.id, { ...web, selfTestId: newer.id, rights })).toEqual({ ok: false, code: 'self_test_stale' });
     expect(await published(ree.id)).toBe(false);
+
+    /* A changed system prompt does the same. */
+    const prompted = await reeOf(userId);
+    await source(prompted.id, { kind: 'page', source: 'https://stale.gate.test/c' });
+    const before = await finished(prompted.id, userId, true);
+    await db().update(schema.ree).set({ systemPrompt: 'Answer from the sources, in short sentences.' }).where(eq(schema.ree.id, prompted.id));
+    expect(await publishWithCheck(userId, prompted.id, { ...web, selfTestId: before.id, rights })).toEqual({ ok: false, code: 'self_test_stale' });
+
+    /* Another Ree's run, valid for that one, is no ground for this one. */
+    const other = await reeOf(userId);
+    await source(other.id, { kind: 'page', source: 'https://stale.gate.test/d' });
+    const othersTest = await finished(other.id, userId, true);
+    const own = await reeOf(userId);
+    await source(own.id, { kind: 'page', source: 'https://stale.gate.test/e' });
+    await finished(own.id, userId, true);
+    expect(await publishWithCheck(userId, own.id, { ...web, selfTestId: othersTest.id, rights })).toEqual({ ok: false, code: 'self_test_stale' });
+    expect(await published(own.id)).toBe(false);
+  });
+
+  it('rests on the latest finished self-test when a later run stopped in error', async () => {
+    const { userId } = await person();
+    const ree = await reeOf(userId);
+    await source(ree.id, { kind: 'page', source: 'https://usable.gate.test/a' });
+    const passed = await finished(ree.id, userId, true);
+    const [ownerRee] = await db().select().from(schema.ree).where(eq(schema.ree.id, ree.id));
+    const [errored] = await db()
+      .insert(schema.reeSelfTest)
+      .values({ reeId: ree.id, userId, seed: 5, lang: 'en', snapshot: await takeSnapshot(db(), ree.id, ownerRee!.systemPrompt), feeCredits: SELF_TEST_FEE, status: 'error', errorCode: 'generation_failed', finishedAt: new Date() })
+      .returning();
+    const rights = { domains: ['usable.gate.test'] };
+    expect(await publishWithCheck(userId, ree.id, { ...web, selfTestId: errored!.id, rights })).toEqual({ ok: false, code: 'self_test_stale' });
+    expect(await publishWithCheck(userId, ree.id, { ...web, selfTestId: passed.id, rights })).toMatchObject({ ok: true, ree: { isPublished: true } });
+    expect((await records(ree.id)).map((record) => record.selfTestId)).toEqual([passed.id]);
+  });
+
+  it('holds the knowledge still while it publishes: an edit already under way goes first', async () => {
+    const { userId } = await person();
+    const ree = await reeOf(userId);
+    const page = await source(ree.id, { kind: 'page', source: 'https://hold.gate.test/a' });
+    const test = await finished(ree.id, userId, true);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let edited!: () => void;
+    const editing = new Promise<void>((resolve) => (edited = resolve));
+    /* A rewrite of the source, not yet committed when the publish starts. */
+    const writer = db().transaction(async (tx) => {
+      await tx.update(schema.knowledge).set({ content: 'Rewritten after the self-test.' }).where(eq(schema.knowledge.id, page));
+      edited();
+      await held;
+    });
+    await editing;
+    let settled = false;
+    const publishing = publishWithCheck(userId, ree.id, { ...web, selfTestId: test.id, rights: { domains: ['hold.gate.test'] } }).finally(() => {
+      settled = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(settled).toBe(false);
+    release();
+    await writer;
+    /* It waited for the rewrite, so it judged the Ree with it: the self-test no longer holds. */
+    expect(await publishing).toEqual({ ok: false, code: 'self_test_stale' });
+    expect(await published(ree.id)).toBe(false);
   });
 
   it('refuses while a self-test runs, and on what only the knowledge can change', async () => {
@@ -224,6 +290,11 @@ describeWithDb('publishing through the publish check', () => {
     /* The profile refresh and the two posts run after the response. */
     expect(later).toHaveLength(2);
     later.length = 0;
+    /* Already published: handed back as it is, with no record and no more posts. */
+    answer = await publishRoute(ree.id, { isPublished: true, selfTestId: test.id, rights: { domains: ['route.gate.test'] }, seedPosts: true });
+    expect(answer.status).toBe(200);
+    expect(later).toHaveLength(0);
+    expect(await records(ree.id)).toHaveLength(1);
 
     answer = await publishRoute(ree.id, { isPublished: false });
     expect(answer.status).toBe(200);
@@ -265,6 +336,19 @@ describeWithDb('publishing through the publish check', () => {
     expect(posted).toHaveLength(2);
     const rows = await db().select().from(schema.post).where(eq(schema.post.userId, userId));
     expect(rows.map((row) => row.question).sort()).toEqual(['How many days of annual leave?', 'Is overtime paid at 1.5 times?']);
+  });
+
+  it('skips a seed post that is refused or fails, and posts the next', async () => {
+    const { userId } = await person();
+    const ree = await reeOf(userId, { isPublished: true, sampleQuestions: ['First sample?', 'Second sample?'] });
+    vi.mocked(publishPost).mockResolvedValueOnce({ ok: false, error: 'daily_limit' } as Awaited<ReturnType<typeof publishPost>>);
+    const posted = await seedPublishPosts(userId, ree);
+    expect(posted).toHaveLength(1);
+    expect((await db().select().from(schema.post).where(eq(schema.post.userId, userId))).map((row) => row.question)).toEqual(['Second sample?']);
+
+    const again = await reeOf(userId, { isPublished: true, sampleQuestions: ['Third sample?', 'Fourth sample?'] });
+    vi.mocked(publishPost).mockRejectedValueOnce(new Error('down'));
+    expect(await seedPublishPosts(userId, again)).toHaveLength(1);
   });
 
   it('shows the console how often it went out despite a failed test, and the latest publish', async () => {

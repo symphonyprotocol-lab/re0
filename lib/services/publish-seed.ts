@@ -5,11 +5,10 @@
  * the fee apply as they would to any -- and one that cannot go out is
  * skipped: the publish already stands.
  */
+import { SEED_POSTS } from '@/lib/domain/self-test';
 import { testLanguage } from '@/lib/domain/self-test-questions';
 import { processPost, publishPost } from '@/lib/services/posts';
 
-/** Sample questions posted after a publish. */
-export const SEED_POSTS = 2;
 
 /** Posts up to two sample questions, in their order, and starts their answers; the ids of those that went out. */
 export async function seedPublishPosts(ownerId: string, ree: { id: string; sampleQuestions: readonly string[] }): Promise<string[]> {

@@ -272,6 +272,7 @@ describeWithDb('the static check', () => {
     expect(check.findings).toMatchObject({ deniedSources: 1, uploads: 3, unverifiedDomains: ['www.mom.gov.sg', 'github.com'], uncredited: [], processing: 1, ready: 6, selfTest: 'none' });
     expect(check.blockers.map((blocker) => blocker.code)).toEqual(['denied_sources', 'upload_rights', 'domain_rights', 'sources_processing', 'self_test_required']);
     expect(check.fee).toBe(220);
+    expect(check.seedPosts).toEqual({ dailyLimit: expect.any(Number), maxCredits: 100 });
     expect(check.selfTest).toBeNull();
     expect(check.readyToPublish).toBe(false);
   });
