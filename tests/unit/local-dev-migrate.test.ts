@@ -324,7 +324,10 @@ describe('when it is interrupted', () => {
       child.kill(signal);
       child.kill(signal);
     }
-    await until('releasing');
+    /* No limit of its own: when pg_dump cannot be ended, the command tries for 10 s first. The test's timeout still holds. */
+    let over = false;
+    void ended.then(() => (over = true));
+    while (!over && !existsSync(join(dir, 'releasing'))) await new Promise((next) => setTimeout(next, 25));
     writeFileSync(join(dir, 'go'), '');
     return { code: await ended, text };
   }
