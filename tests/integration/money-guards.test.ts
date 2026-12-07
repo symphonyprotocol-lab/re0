@@ -8,7 +8,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
 import { withKycSubmissionsOpen } from '../fixtures/kyc-submissions';
 
@@ -427,6 +427,88 @@ describeWithDb('payouts wait for refund debts and stop for disabled accounts (M1
     });
     expect(await payouts.withdrawable(db(), userId, false, now)).toBe(300_000);
     expect(await payouts.withdrawable(db(), userId, false, new Date(now.getTime() + 2 * DAY))).toBe(500_000);
+  });
+});
+
+/* ------------------------------------- two reversals that cross accounts */
+
+/**
+ * A Pack charged back that took 1,000 from its buyer's earnings (paid for by
+ * the other account's Pack) and, leaving the buyer owing, voided 1,000 of
+ * the other account's earnings it had paid for. Written as the chargeback
+ * leaves them, so two such purchases point at each other's grants.
+ */
+async function chargedBackAcross(buyer: string) {
+  const at = new Date(during.getTime() - DAY);
+  const [purchase] = await db()
+    .insert(schema.purchase)
+    .values({ userId: buyer, kind: 'pack', paddleTransactionId: id('txn'), amountMinor: 1_000, credits: 10_000, status: 'chargeback', reversedCredits: 10_000, adjustmentIds: [id('adj')] })
+    .returning();
+  await db().insert(schema.creditGrant).values({ userId: buyer, source: 'pack', amount: 10_000, remaining: 0, purchaseId: purchase!.id, createdAt: at });
+  return purchase!;
+}
+
+async function earnedFrom(userId: string, fundingPurchaseId: string) {
+  const [grant] = await db()
+    .insert(schema.creditGrant)
+    .values({ userId, source: 'earned', amount: 2_000, remaining: 0, fundingPurchaseId, withdrawableAt: new Date(during.getTime() + 10 * DAY), createdAt: new Date(during.getTime() - 2 * DAY) })
+    .returning({ id: schema.creditGrant.id });
+  return grant!.id;
+}
+
+async function ledgerOf(purchase: { id: string; userId: string }, taken: string, owner: string, voided: string) {
+  const at = new Date(during.getTime() - DAY);
+  await db().insert(schema.creditEntry).values([
+    { userId: purchase.userId, delta: -1_000, reason: 'chargeback', refId: purchase.id, allocations: [{ grantId: taken, source: 'earned', amount: 1_000 }], createdAt: at },
+    { userId: owner, delta: -1_000, reason: 'earned_void', refId: purchase.id, allocations: [{ grantId: voided, source: 'earned', amount: 1_000 }], createdAt: at },
+  ]);
+  await db().insert(schema.creditDebt).values({ userId: purchase.userId, amount: 9_000, remaining: 9_000, purchaseId: purchase.id, createdAt: at });
+}
+
+const blockedBy = async (pid: number) => ((await db().execute(sql`select pid::int as pid from pg_stat_activity where ${pid}::int = any(pg_blocking_pids(pid))`)).rows as { pid: number }[]).map((row) => Number(row.pid));
+
+async function until(check: () => Promise<boolean>, what: string) {
+  for (let tries = 0; tries < 400; tries += 1) {
+    if (await check()) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`timed out waiting for ${what}`);
+}
+
+describeWithDb('two chargeback reversals whose buyers paid each other', () => {
+  it('wait for each other and both complete', async () => {
+    const x = await newUser();
+    const y = await newUser();
+    const px = await chargedBackAcross(x);
+    const py = await chargedBackAcross(y);
+    /* X's earnings paid by Y's Pack; Y's paid by X's. Each chargeback took from its buyer's and voided the other's. */
+    const ex = await earnedFrom(x, py.id);
+    const ey = await earnedFrom(y, px.id);
+    await ledgerOf(px, ex, y, ey);
+    await ledgerOf(py, ey, x, ex);
+    const reverse = (purchase: typeof px) => billing.applyPaddleEvent(adjustment(purchase.paddleTransactionId!, 'chargeback_reverse'), PRICES, during).then(
+      (value) => ({ ok: true as const, value }),
+      (error: unknown) => ({ ok: false as const, error }),
+    );
+    let one!: ReturnType<typeof reverse>;
+    let two!: ReturnType<typeof reverse>;
+    /* The stand-in holds the ledger: each reversal stops at its first ledger line with what it locked so far, then both go on. */
+    await db().transaction(async (tx) => {
+      const holder = Number(((await tx.execute(sql`select pg_backend_pid()::int as pid`)).rows[0] as { pid: number }).pid);
+      await tx.execute(sql`lock table ${schema.creditEntry} in share mode`);
+      one = reverse(px);
+      let first = 0;
+      await until(async () => Boolean((first = (await blockedBy(holder))[0] ?? 0)), 'the first reversal to wait');
+      two = reverse(py);
+      await until(async () => new Set([...(await blockedBy(holder)), ...(await blockedBy(first))]).size > 1, 'the second reversal to wait');
+    });
+    expect(await one).toEqual({ ok: true, value: 'chargeback_reversed' });
+    expect(await two).toEqual({ ok: true, value: 'chargeback_reversed' });
+    /* Each grant got back what its buyer's chargeback took and what the other's void took. */
+    const grants = await db().select().from(schema.creditGrant).where(sql`${schema.creditGrant.id} in (${ex}, ${ey})`);
+    expect(grants.map((grant) => grant.remaining)).toEqual([2_000, 2_000]);
+    expect((await debts(x)).map((row) => row.remaining)).toEqual([0]);
+    expect((await debts(y)).map((row) => row.remaining)).toEqual([0]);
   });
 });
 

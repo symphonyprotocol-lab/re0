@@ -15,6 +15,8 @@ import { LinkPager, PageHead, RecordSection, SummaryCards } from '@/components/a
 import { ConsolePage } from '@/components/admin/console-topbar';
 import { creditsUsd } from '@/components/admin/payout-kit';
 import { PayoutsTable } from '@/components/admin/payouts-table';
+import { Fine } from '@/components/ui/kit/records';
+import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await serverMessages();
@@ -77,6 +79,12 @@ export default async function PayoutsPage({ searchParams }: Props) {
         <PayoutsTable t={t} locale={locale} items={data.items} back={encodeURIComponent(href({}))} funding={funding} />
         <LinkPager t={t} page={data.page} total={data.total} size={data.size} href={(page) => href({ page })} />
       </RecordSection>
+      <Fine>
+        {t.consoleBountyReview.payoutsNote}{' '}
+        <Link className="ui-link" href="/admin/bounties/payouts">
+          {t.consoleBountyReview.payoutsLink}
+        </Link>
+      </Fine>
     </ConsolePage>
   );
 }

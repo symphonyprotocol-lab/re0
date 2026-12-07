@@ -11,6 +11,8 @@ import { PayoutPayment, PayoutReview } from '@/components/admin/payout-forms';
 import { FundingMaturityCard, FundingPayersCard, FundingSourcesCard, FundingSummaryCard } from '@/components/admin/payout-funding';
 import type { Administrator } from '@/lib/services/admin';
 import { payoutFunding } from '@/lib/services/payout-funding';
+import { payoutRewards } from '@/lib/services/bounty-takedown';
+import { BountyRewardsCard } from '@/components/admin/bounty-payout-rewards';
 import { Note } from '@/components/ui/kit/parts';
 import { Fine, KeyValues, Panel } from '@/components/ui/kit/records';
 import './cn-money.css';
@@ -40,7 +42,7 @@ export async function PayoutDetailPage({ administrator, id, payment, query }: { 
   const suffix = from !== '/admin/payouts' ? `?from=${encodeURIComponent(from)}` : '';
   if (payout.status === 'pending' && payment) redirect(`/admin/payouts/${id}${suffix}`);
   if (payout.status === 'approved' && !payment) redirect(`/admin/payouts/${id}/payment${suffix}`);
-  const funding = await payoutFunding(administrator, id, user.id, Number(param(query, 'payers')) || 1);
+  const [funding, rewards] = await Promise.all([payoutFunding(administrator, id, user.id, Number(param(query, 'payers')) || 1), payoutRewards(id)]);
   const d = t.consolePayouts.payoutDetail;
   const n = (value: number) => formatNumber(value, locale);
   const finished = payout.status !== 'pending' && payout.status !== 'approved';
@@ -117,6 +119,7 @@ export async function PayoutDetailPage({ administrator, id, payment, query }: { 
   /* The mockup draws the funding summary only beside the review; the payment and finished pages keep it, last. */
   const fundingParts = (
     <>
+      {rewards.length > 0 && <BountyRewardsCard t={t} locale={locale} rewards={rewards} open={!finished} />}
       <FundingPayersCard
         t={t}
         locale={locale}

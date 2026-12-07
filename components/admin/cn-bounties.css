@@ -55,3 +55,19 @@ button.cn-aq-h { width: 100%; cursor: pointer; }
 .cn-run-grades > li { display: grid; gap: 4px; padding: 8px 10px; border-radius: 12px; background: var(--color-re-bg); font-size: 12.5px; }
 .cn-run-marks { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 0; list-style: none; }
 .cn-run-marks > li.is-no { color: var(--color-re-err-text); }
+
+/* 盲测审核, 申诉 and 奖励发放 (admin-review, admin-appeals, admin-payout). */
+.cn-rv-sub { margin: -6px 0 0; color: var(--color-re-muted); font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+.cn-rv-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cn-rv-acts > .ui-fine { flex: 1 1 240px; margin: 0; }
+.cn-rv-more > summary { cursor: pointer; }
+.cn-rv-more[open] > summary { margin-bottom: 8px; }
+.cn-rv-more .ui-qa { box-shadow: none; }
+.cn-rv-field { display: grid; gap: 4px; }
+.cn-rv-label { color: var(--color-re-muted); font-size: 12px; font-weight: 800; }
+.cn-rv-quote { margin: 0; color: #3d4058; font-size: 12.5px; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cn-pay-reviewed small { display: block; color: var(--color-re-warn-text); font-size: 11.5px; font-weight: 700; overflow-wrap: anywhere; }
+.cn-pay-rewards { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cn-pay-rewards > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding-top: 8px; border-top: 1px solid var(--color-re-line); }
+.cn-pay-rewards > li:first-child { padding-top: 0; border-top: 0; }
+.cn-pay-reward-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

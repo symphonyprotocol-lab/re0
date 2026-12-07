@@ -11,7 +11,7 @@ import { isUuid } from '@/lib/domain/list';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '@/lib/infra/db';
 import type { ApiKeyCaller } from '@/lib/services/api-keys';
-import { checkMaxCost, insufficientCredits, invalidInput, McpToolError, ownReeOf, quietly, requireWrite, routeLimit, type Defer } from '@/lib/services/mcp';
+import { checkMaxCost, insufficientCredits, invalidInput, keepPublicError, McpToolError, ownReeOf, quietly, requireWrite, routeLimit, type Defer } from '@/lib/services/mcp';
 import { publishCheck, publishWithCheck, type CheckSource, type PublishCheck, type PublishRefusal, type SelfTestView } from '@/lib/services/publish-check';
 import { seedPublishPosts } from '@/lib/services/publish-seed';
 import { refreshProfile } from '@/lib/services/profile';
@@ -321,10 +321,12 @@ export async function publishReeTool(caller: ApiKeyCaller, input: PublishReeInpu
   const current = await ownReeOf(caller.user.id, input.ree);
   if (input.published === false) {
     try {
-      const ree = await setReePublished(caller.user.id, current.id, false);
+      /* A bounty winner in its keep-public period is never hidden by an agent: refused, the owner decides on the web (bounties O11). */
+      const ree = await setReePublished(caller.user.id, current.id, false, 'refuse');
       if (!ree) throw new McpToolError('not_found', `No Ree "${input.ree}" of yours.`);
       return reeOut(ree);
     } catch (error) {
+      keepPublicError(error);
       if (error instanceof ReePublicationError) throw refusalError({ code: error.code === 'moderated' ? 'moderated' : 'not_public' }, await checkOf(caller, current.id, input.ree));
       throw error;
     }

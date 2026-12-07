@@ -6,7 +6,7 @@
 - 设计稿和 [agent-first.md](agent-first.md) 还引用上一版的节号，对应关系是：§3（盲测）→ 本文 §3；§4.4（保持公开、违规下架）→ §5.4 和 §11；§4.5（审核）→ §2.2 和 §9；§5（钱）→ §5；§6.5（申诉）→ §4；§7.4（通知）→ §10.1；§7.5（冷却结束通知）→ §10.2；§12 的 Q1–Q24 → 附录 B；Q10（条款）→ O1。
 - 用户 2026-12-07 的决定：**不做 Ree 转让**；**MCP 的操作不需要主人确认**（没有「待你确认」）；**悬赏由 re0 出资**。
 - 读过的代码：`lib/services/credits.ts`、`earned.ts`、`payouts.ts`、`payout-funding.ts`、`notices.ts`、`admin-rees.ts`、`rees.ts`、`mcp-rees.ts`、`grounded-answer.ts`、`retrieval.ts`、`ree-try.ts`；`lib/domain/credits.ts`、`notice-groups.ts`、`model-calls.ts`、`payouts.ts`；`db/schema.ts`；`lib/http/mcp.ts`；`app/(product)/(site)/bounties/page.tsx`（现在是「即将上线」页）；`components/admin/console-shell.tsx`（「悬赏」是不能点的项）；`docs/development.md`、`README.md`（迁移）；已撤下的比赛（`c8c51a6e` 之前的 `d2663091`，可以从里面找回作答、评分和 `asOf` 的写法）。
-- 仓库是公开的。查重、多账号核对这些防作弊手段，本文只写到"有这一步、结果给谁看"为止。具体怎么判断、门槛是多少，写在后台设置和私有笔记里，不进仓库。
+- 仓库是公开的。防作弊的细节（查重的做法和门槛、多账号核对办法），本文只写到"有这一步、结果给谁看"为止，具体的不进仓库。
 
 ---
 
@@ -122,12 +122,12 @@ entered ──盲测过关──▶ pending_review ──确认过关──▶ a
 - `pending_review` 有两种情况，看 Ree 当时是否公开并发布：
   - 还没公开：页面显示「公开这个 Ree 才能领奖」，名额最多留 14 天（`slot_held_until`），到期自动驳回并放回名额。
   - 已经公开：进审核队列，7 天审核时限从公开那一刻算（`review_due_at`）。超时在后台标红，不自动批准。
-- 「要求补充」（介绍或示例问题不够）：状态不变，写 `review_note`，名额同样最多留 14 天。
+- 「要求补充」（介绍或示例问题不够）：状态不变，写 `review_note`，名额同样最多留 14 天，从第一次要求补充算起；再要求一次只换说明，不重新计时。
 - `approved`：管理员确认过关，名额继续占着，等「奖励发放」（O2）。在发放页「暂缓」只写原因（`payout_hold_note`），状态不变。
 - `awarded`：奖励写进账本，名额永久占用，开始算 90 天保持公开期（`keep_public_until`）。
 - 每人同时只能有 1 个有效参赛（`entered`、`pending_review`、`approved`、`awarded`，O10）。
 - 撤回（`withdrawn`）以后，这个 Ree 也不能再参加这个悬赏：`unique (bounty_id, ree_id)` 不分状态。撤回的确认框要写明这一点。
-- 参赛和发奖都要锁 `ree` 行，顺序是 `bounty` → `ree` → 参赛。这样它们不会和转私有、暂停发布、删除、下架同时发生。
+- 参赛和发奖都要锁 `ree` 行，顺序是 `bounty` → `ree` → 参赛。这样它们不会和转私有、暂停发布、删除、下架同时发生。不经过悬赏的改动（用户自己把 Ree 转私有、暂停发布、删除）是 `ree` → 参赛；下架拿过奖励的 Ree 之后还要拿这个人的提现锁，再锁提现申请和 credits；申请提现先拿提现锁，再锁账号和 credits。全部顺序写在 `lib/services/bounty-places.ts` 开头。
 
 ### 2.3 盲测 `bounty_run.status`
 
@@ -220,6 +220,7 @@ queued ──cron 认领──▶ running ──全部答完──▶ grading �
   - 只有参赛还是 `entered` 时才改变参赛的状态。参赛已经撤回或取消资格的，拒绝改判（`entry_closed`）。参赛已经由另一次盲测过关的，只记下改判，状态和名额都不动。
 - **驳回的申诉**：管理员可以维持原结果，或者撤销驳回。撤销驳回时参赛转 `approved`（O17），进「奖励发放」；没有空余名额时，和上面一样先加一个名额。
 - **和唯一约束冲突时拒绝**：改判或撤销驳回会让参赛重新变成有效的。如果这个人在这个悬赏里已经有另一个有效参赛（`bounty_entry_user_key`），就返回 `person_has_other_entry`；如果这个 Ree 正在另一个悬赏里（`bounty_entry_ree_open_key`），就返回 `ree_in_other_bounty`。两种都不改任何东西，后台写明原因，由管理员请用户先撤回另一个。
+- **撤销驳回、改判过关之前再查一遍**：Ree 已经删除或被下架（`ree_gone`）、账号被禁止参加悬赏（`banned`）、账号已停用（`disabled`），都拒绝改判。
 - 结论写 `bounty_appeal`，通知 `bounty_appeal_decided`（§10.1）。
 
 ---
@@ -272,7 +273,9 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
   3. 下架 Ree（照现有的 `takeDownRee`），账号写进 `bounty_ban`（`reason = 'violation'`）。
   4. `admin_audit`（`bounty.takedown_clawback`），用现有的 `takedown` 通知写明扣回了多少（§10.1）。
 - 选其他理由：照常下架，不扣回，不禁止参加悬赏，`admin_audit`（`bounty.takedown_keep`）。
-- 已经打款（`paid`）的、换成 Pack 的（O18）、在 re0 里花掉的都不追，也不动用户的其他收入。
+- 已经打款（`paid`）的、换成 Pack 的（O18）、在 re0 里花掉的都不追，也不扣用户的其他收入。
+- 扣回先拿这个账号的提现锁（申请提现也是先拿它），再锁提现申请，再一次锁上奖励 grant 和这些申请冻结的 credits。所以和申请提现同时发生时一个等另一个：申请先到，下架会看到它并按第 1 步拒绝；下架先到，申请看到的是已经扣回的奖励 grant，只能从其他收入里提。
+- 违规下架只扣回这笔奖励还没提现的部分，并禁止这个账号参加悬赏。其他收入，包括其他悬赏的奖励，都不动，照常可以提现；已经提交的其他提现申请照常审核。
 
 **B. 同一个人用多个账号在同一个悬赏里领了不止一笔**（§11.2）：提现审核时发现，只保留最早的一笔。其余的那笔提现申请拒绝、冻结放回，再照 A 的第 2 步扣回（`bounty_reward_clawback`，`admin_audit` 记 `bounty.duplicate_clawback`），这些账号写进 `bounty_ban`（`reason = 'multi_account'`）。核对的办法不写进本文。
 
@@ -519,11 +522,11 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 
 ### 11.1 禁止参加悬赏（`bounty_ban`）
 
-三种情况会写进去：保持公开期内主人自己转私有、暂停发布或删除（`keep_public`）；违规下架（`violation`）；一人多账号重复领奖（`multi_account`）。写进去之后不能参加、不能开始盲测；已经 `entered` 的参赛变 `disqualified`；`pending_review` 和 `approved` 的自动驳回，理由写明。管理员可以在用户详情里看到，也可以解除（写理由，`bounty.unban`）。
+三种情况会写进去：保持公开期内主人自己转私有、暂停发布或删除（`keep_public`）；违规下架（`violation`）；一人多账号重复领奖（`multi_account`）。一个账号只有一行：已经因为 `keep_public` 写过的，再因为 `violation` 或 `multi_account` 写时改成后者；反过来不会降回 `keep_public`。写进去之后不能参加、不能开始盲测；已经 `entered` 的参赛变 `disqualified`；`pending_review` 和 `approved` 的自动驳回，理由写明。管理员可以在用户详情里看到，也可以解除（写理由，`bounty.unban`）。这些参赛在写禁止记录的事务提交之后逐个处理；cron 每分钟也扫一遍，补上中途没处理完的。Ree 删除、下架之后它的参赛也一样。
 
 ### 11.2 防作弊
 
-- **知识要是自己的**：审核页比对过关快照里每条来源的 `digest`，和这个悬赏的其他参赛、和全站其他用户的 Ree 有重合的列出来；一次没过关之后新加的来源和某道题的参考答案高度重合时提醒。只给管理员看，不自动驳回。门槛在后台设置里。
+- **知识要是自己的**：审核页和申诉页有查重这一步：过关快照里的来源和这个悬赏的其他参赛、和全站其他用户的 Ree 重合的，以及一次没过关之后新加、和某道题的参考答案相似的，列出来提醒。相似度检查，门槛在后台设置里设；没设门槛时不按相似度提醒，页面写「未设置阈值」。只给管理员看，不自动驳回。
 - **一人多账号**：审核和提现审核时核对，结果只是提醒，由管理员决定（§5.4 B）。核对办法不写在仓库里。
 - **反复试探**：次数、冷却、盲测费、不说是哪几题没过、每次换说法和顺序。
 - **占着名额**：每人同一时间只能有一次进行中的盲测；名额最多保留 14 天。
@@ -548,7 +551,7 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 | 拿过奖励的 Ree 在保持公开期内转私有、暂停发布、删除 | 网站弹警告，确认后执行并写 `bounty_ban`（`keep_public`），`keep_public_broken_at` 记时间；MCP 拒绝（O11）；奖励不追回 |
 | 保持公开期过后 | 随便改，没有后果 |
 | 管理员下架拿过奖励的 Ree | 不受保持公开期限制，按理由类别处理（§5.4 A） |
-| 账号被停用 | 进行中的盲测跑完；不发奖；`pending_review` 和 `approved` 的自动驳回 |
+| 账号被停用 | 进行中的盲测跑完；不发奖；`pending_review` 和 `approved` 的在停用的同一个事务里自动驳回（按悬赏 → Ree → 参赛加锁），放回名额，发 `bounty_rejected`（理由 `account_disabled`） |
 | 评分模型长时间不可用 | 超过 6 小时记为 `error`，退费 |
 | 改判过关但名额满了 | 先加一个名额（§4） |
 | 拿过奖励的人想用另一个 Ree 参加同一个悬赏 | 不行：每人每个悬赏最多拿一次 |

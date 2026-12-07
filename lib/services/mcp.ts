@@ -27,6 +27,7 @@ import { appBaseUrl } from '@/lib/http/cookies';
 import { db, schema } from '@/lib/infra/db';
 import { maxCostFor, readyRees, type Emit } from '@/lib/services/grounded-answer';
 import type { ApiKeyCaller } from '@/lib/services/api-keys';
+import { KeepPublicError } from '@/lib/services/bounty-keep-public';
 import { balanceOf } from '@/lib/services/credits';
 import { allowSearch, answersByOthers, explore, ExploreCursorError, hitRateBucket, readySources } from '@/lib/services/explore';
 import { groundedAnswer, ownPrivatePost, type AnswerOne } from '@/lib/services/posts';
@@ -47,6 +48,8 @@ export type McpErrorCode =
   | 'limit_reached'
   | 'price_changed'
   | 'conflict'
+  /* A bounty winner inside its keep-public period: going private, unpublishing or deleting it is the owner's call on the web (docs/design/bounties.md O11). */
+  | 'bounty_keep_public'
   | 'internal_error';
 
 export class McpToolError extends Error {
@@ -119,6 +122,22 @@ export function insufficientCredits(balance: number, needed: number): McpToolErr
 export function checkMaxCost(maxCost: number | undefined, possible: number, what: string): void {
   if (maxCost === undefined || maxCost >= possible) return;
   throw new McpToolError('max_cost_exceeded', `${what} can cost up to ${possible} credits, above your max_cost of ${maxCost}. Nothing was charged.`, { possible_cost: possible, max_cost: maxCost });
+}
+
+/**
+ * A bounty winner inside its keep-public period (docs/design/bounties.md
+ * O11): MCP never goes ahead, since barring the account from bounties is not
+ * an agent's call; the owner decides on the web. Rethrows a keep-public
+ * refusal as `bounty_keep_public`; anything else is left to the caller.
+ */
+export function keepPublicError(error: unknown): void {
+  if (!(error instanceof KeepPublicError)) return;
+  const until = error.hold.until.toISOString().slice(0, 10);
+  throw new McpToolError(
+    'bounty_keep_public',
+    `This Ree won a bounty and must stay public and published until ${until}. Making it private, unpublishing or deleting it before then bars the account from bounties, so it can only be done by its owner on the re0 website.`,
+    { until: error.hold.until.toISOString(), days_left: error.hold.daysLeft },
+  );
 }
 
 /** A web refusal code that is the caller's input, kept as `reason` so nothing of the web's precision is lost. */

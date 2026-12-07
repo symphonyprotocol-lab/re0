@@ -8,6 +8,7 @@ import { ReesTabs } from '@/components/my-rees/rees-page-head';
 import { ReesTools } from '@/components/my-rees/rees-tools';
 import { ReeStateBadge } from '@/components/my-rees/state-badge';
 import { useStuck } from '@/components/my-rees/use-stuck';
+import { useKeepPublic } from '@/components/my-rees/keep-public-dialog';
 import { useNavigationRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
@@ -103,6 +104,7 @@ export function MyRees({ result, totals, figures, query, draft, favorites, conne
   const [capped, setCapped] = useState(false);
   const [review, setReview] = useState<{ isPublic: boolean; plan: VisibilityPlan } | null>(null);
   const [saving, setSaving] = useState(false);
+  const keepPublic = useKeepPublic('many');
   const [selectingAll, setSelectingAll] = useState(false);
   const [discarding, setDiscarding] = useState<'ask' | 'busy' | null>(null);
   const marker = useRef<HTMLDivElement>(null);
@@ -158,12 +160,14 @@ export function MyRees({ result, totals, figures, query, draft, favorites, conne
     setSelected(new Map(response.data.items.map((ree) => [ree.id, { name: ree.name, isPublic: ree.isPublic, moderated: ree.moderated }])));
   }
 
-  async function confirmBatch() {
+  async function confirmBatch(confirmKeepPublic = false) {
     if (!review || saving) return;
     setSaving(true);
-    const response = await api<VisibilityPlan>('/api/rees/batch', { method: 'POST', json: { ids: [...selected.keys()], isPublic: review.isPublic } });
+    const response = await api<VisibilityPlan>('/api/rees/batch', { method: 'POST', json: { ids: [...selected.keys()], isPublic: review.isPublic, ...(confirmKeepPublic ? { confirmKeepPublic } : {}) } });
     setSaving(false);
     setReview(null);
+    /* A bounty winner among them, inside its keep-public period: warn first (bounties.md §11); going on sends the same batch again. */
+    if (keepPublic.check(response, () => confirmBatch(true))) return;
     if (!response.ok) return toast(r.batch.failed);
     const skipped = response.data.blocked.length;
     toast(fill(skipped ? r.batch.doneSkipped : r.batch.done, { n: n(response.data.changes.length), label: review.isPublic ? r.batch.labels.public : r.batch.labels.private, skipped: n(skipped) }));
@@ -441,6 +445,7 @@ export function MyRees({ result, totals, figures, query, draft, favorites, conne
         onClose={() => discarding !== 'busy' && setDiscarding(null)}
         onConfirm={() => void discardDraft()}
       />
+      {keepPublic.dialog}
     </>
   );
 }

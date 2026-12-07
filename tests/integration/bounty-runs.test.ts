@@ -30,6 +30,7 @@ const rees = await import('@/lib/services/rees');
 const runs = await import('@/lib/services/bounty-runs');
 const consoleRuns = await import('@/lib/services/admin-bounty-runs');
 const consoleBounties = await import('@/lib/services/admin-bounties');
+const { takeDownRee } = await import('@/lib/services/admin-rees');
 const { AdminInputError } = await import('@/lib/services/admin');
 const { addGrant, balanceOf, InsufficientCredits } = await import('@/lib/services/credits');
 const { newReeDraft } = await import('@/lib/domain/ree');
@@ -503,6 +504,35 @@ describeWithDb('a Ree that goes away during its run (§11.3)', () => {
     expect(await bountyOf(row.id)).toMatchObject({ slotsTaken: 0, status: 'live' });
     expect(await entryOf(entry.id)).toMatchObject({ status: 'disqualified' });
     expect((await noticesOf(userId)).map((notice) => notice.kind)).toEqual(['bounty_run_error']);
+  });
+
+  it('taken down from the console while being graded: the takedown settles the entry, the run is refunded and never charged', async () => {
+    const admin = await consoleAdministrator();
+    const row = await liveBounty([{}, {}, {}, {}, {}], { maxWinners: 1 });
+    const { userId, ree, entry } = await entrant(row.id);
+    await db().update(schema.ree).set({ isPublic: true, isPublished: true }).where(eq(schema.ree.id, ree.id));
+    const before = await balanceOf(db(), userId);
+    const runId = await started(row.id, userId, entry.id);
+    let graded = 0;
+    await deps({
+      grade: async (input, model, swap) => {
+        graded += 1;
+        if (graded === 1) {
+          await takeDownRee(admin.id, ree.id, 'Copied from a book');
+          /* The takedown's own settling ran first: the entry is out, its run still open. */
+          expect(await entryOf(entry.id)).toMatchObject({ status: 'disqualified' });
+          expect(['running', 'grading']).toContain((await runOf(runId)).status);
+        }
+        return runs.gradeAnswer(input, model, swap);
+      },
+    });
+    expect(graded).toBe(1);
+    expect(await runOf(runId)).toMatchObject({ status: 'error', errorCode: 'ree_taken_down', slotState: 'released' });
+    expect(await balanceOf(db(), userId)).toBe(before);
+    expect((await ledgerOf(runId)).map((line) => line.reason).sort()).toEqual(['bounty_run_hold', 'bounty_run_refund']);
+    expect(await bountyOf(row.id)).toMatchObject({ slotsTaken: 0, status: 'live' });
+    expect(await entryOf(entry.id)).toMatchObject({ status: 'disqualified' });
+    expect((await noticesOf(userId)).map((notice) => notice.kind).sort()).toEqual(['bounty_run_error', 'takedown']);
   });
 
   it('gone while nobody holds the run: the sweep ends a started run, and a queued one is cancelled and refunded', async () => {

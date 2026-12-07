@@ -24,7 +24,7 @@ import { appBaseUrl } from '@/lib/http/cookies';
 import type { ApiKeyCaller } from '@/lib/services/api-keys';
 import { addKnowledge, KnowledgeInputError, listKnowledge, processKnowledge, recoverStale, type NewKnowledge } from '@/lib/services/knowledge';
 import { runBatch } from '@/lib/services/knowledge-library';
-import { checkMaxCost, insufficientCredits, invalidInput, McpToolError, ownReeOf, publicUrl, quietly, requireWrite, routeLimit, usableRee, type Defer } from '@/lib/services/mcp';
+import { checkMaxCost, insufficientCredits, invalidInput, keepPublicError, McpToolError, ownReeOf, publicUrl, quietly, requireWrite, routeLimit, usableRee, type Defer } from '@/lib/services/mcp';
 import { hitRateBucket } from '@/lib/services/rate-limit';
 import { closeUnavailableRequests } from '@/lib/services/posts';
 import { refreshProfile } from '@/lib/services/profile';
@@ -75,6 +75,7 @@ const FIELD_MESSAGES: Record<string, string> = {
 };
 
 function reeInputError(error: unknown): never {
+  keepPublicError(error);
   if (error instanceof ReeInputError) throw invalidInput(error.field, FIELD_MESSAGES[error.field] ?? `Invalid ${error.field}.`, { field: error.field });
   throw error;
 }
@@ -154,7 +155,7 @@ export async function updateReeTool(caller: ApiKeyCaller, input: UpdateReeInput,
       publicQaEnabled: input.public_qa_enabled,
       answersPosts: input.answers_posts,
       shareStyle: isShareStyle(input.share_style) ? input.share_style : undefined,
-    });
+    }, 'refuse');
   } catch (error) {
     reeInputError(error);
   }
@@ -171,7 +172,12 @@ export async function updateReeTool(caller: ApiKeyCaller, input: UpdateReeInput,
 export async function deleteReeTool(caller: ApiKeyCaller, input: { ree: string }, defer: Defer) {
   requireWrite(caller);
   const current = await ownReeOf(caller.user.id, input.ree);
-  if (!(await deleteRee(caller.user.id, current.id))) throw new McpToolError('not_found', `No Ree "${input.ree}" of yours.`);
+  try {
+    if (!(await deleteRee(caller.user.id, current.id, 'refuse'))) throw new McpToolError('not_found', `No Ree "${input.ree}" of yours.`);
+  } catch (error) {
+    keepPublicError(error);
+    throw error;
+  }
   defer(quietly(`requests ${current.id}`, () => closeUnavailableRequests(current.id)));
   return { deleted: true, id: current.id, name: current.name };
 }

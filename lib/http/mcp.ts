@@ -495,7 +495,7 @@ function registerReeTools(server: Server) {
         'Publishes one of your Rees for everyone (discovery, its page /r/<slug>, its share page) through the same pre-publish check as the web (check_ree shows it): it needs a finished self-test that still holds (run_self_test), and nothing else in the way.',
         'rights is a legal statement made for the owner: that they own the sources, or may use them for paid Q&A. ASK THE USER FIRST and pass only what they confirm: every upload’s id (rights_needed.uploads in check_ree) as rights.uploads, and each unverified domain as rights.domains. It is recorded with this API key.',
         'A failed self-test is published only with despite_failed_test: true and self_test set to that run’s id, which is also recorded: pass them only when the user agrees to publish that result anyway.',
-        `published: false hides a published Ree again (it stays public in its settings). Free. ${NEEDS_WRITE}`,
+        `published: false hides a published Ree again (it stays public in its settings); a Ree that won a bounty is refused with bounty_keep_public until its keep-public period ends. Free. ${NEEDS_WRITE}`,
       ].join(' '),
       inputSchema: z.object({
         ree: OWN_REE,

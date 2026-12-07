@@ -1,0 +1,28 @@
+/* The queue beside its open item, and the question rows (mockup adm-rv, aqr, adm-tbl qa). */
+.ui-queue-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 12px; align-items: start; }
+.ui-queue { display: grid; gap: 6px; }
+.ui-queue-open { display: grid; gap: 12px; min-width: 0; }
+.ui-queue-item { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 10px; border: 2px solid transparent; border-radius: 14px; background: var(--color-re-card); box-shadow: var(--shadow-re-sm); color: inherit; text-align: left; text-decoration: none; }
+.ui-queue-item:hover { border-color: var(--color-re-line); }
+.ui-queue-item[aria-current='page'] { border-color: var(--color-re-coral-600); }
+.ui-queue-item > .ui-avatar { --avatar: 28px; font-size: 10px; }
+.ui-queue-item b { display: block; font-size: 12.5px; font-weight: 900; overflow-wrap: anywhere; }
+.ui-queue-item small { display: block; color: var(--color-re-muted); font-size: 11px; font-weight: 700; overflow-wrap: anywhere; }
+
+.ui-qa { overflow: hidden; border-radius: 14px; background: var(--color-re-card); box-shadow: var(--shadow-re-sm); }
+.ui-qa-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--color-re-line); font-size: 12.5px; font-weight: 700; }
+.ui-qa-row:first-child { border-top: 0; }
+.ui-qa-row > span { min-width: 0; overflow-wrap: anywhere; }
+.ui-qa-main b { display: block; font-weight: 900; }
+.ui-qa-main small { display: block; color: var(--color-re-muted); font-size: 11.5px; font-weight: 600; }
+.ui-qa-aside { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.ui-qa-row.is-more { display: block; color: var(--color-re-muted); font-size: 12px; }
+
+@media (max-width: 1100px) {
+  .ui-queue-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 880px) {
+  .ui-qa-row { grid-template-columns: minmax(0, 1fr); padding: 10px 12px; }
+  .ui-qa-aside { justify-content: flex-start; }
+  .ui-qa-aside[data-l]::before { content: attr(data-l); display: block; width: 100%; color: var(--color-re-muted); font-size: 11px; font-weight: 800; }
+}

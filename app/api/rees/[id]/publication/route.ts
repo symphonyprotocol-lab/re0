@@ -1,4 +1,5 @@
 import { after, type NextRequest } from 'next/server';
+import { keepPublicMode, keepPublicRefusal } from '@/lib/http/keep-public';
 import { body, fail, json } from '@/lib/http/respond';
 import { rateLimited } from '@/lib/http/rate-limit';
 import { apiUser } from '@/lib/http/session';
@@ -38,12 +39,15 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   if (typeof input.isPublished !== 'boolean') return fail('invalid_publication', 422);
   const id = (await context.params).id;
   if (!input.isPublished) {
+    /* Unpublishing a Ree whose bounty reward is still in its keep-public period warns first (bounties §5.4). */
     try {
-      const ree = await setReePublished(user.id, id, false);
+      const ree = await setReePublished(user.id, id, false, keepPublicMode(input));
       if (!ree) return fail('not_found', 404);
       return json({ ree });
     } catch (error) {
       if (error instanceof ReePublicationError) return fail(error.code, 422);
+      const refused = keepPublicRefusal(error);
+      if (refused) return refused;
       throw error;
     }
   }
