@@ -5,10 +5,11 @@
  * holds. Free and read-only; the publish dialog, MCP's `check_ree` and the
  * publish itself (which checks again under its lock) all read this.
  */
-import { and, count, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { RunSnapshot } from '@/lib/domain/bounty';
 import { classifySource, credits, isFetchedKind, policyDomain, sourceHosts, type SourcePolicyRow } from '@/lib/domain/source-policy';
 import {
+  COUNTED_SELF_TEST_ERRORS,
   FINISHED_SELF_TEST_STATUSES,
   isOpenSelfTest,
   OPEN_SELF_TEST_STATUSES,
@@ -73,7 +74,8 @@ export interface SelfTestItemView {
   question: string;
   state: SelfTestItemState;
   answer: string | null;
-  citations: SelfTestCitation[];
+  /** Without the passages' text, which stays on the server (§8.2). */
+  citations: Omit<SelfTestCitation, 'content'>[];
   checks: SelfTestChecks;
   passed: boolean | null;
   reason: string | null;
@@ -188,6 +190,11 @@ const TICK_BLOCKERS: readonly PublishBlocker['code'][] = ['upload_rights', 'doma
  * another, as a transaction's connection takes one query at a time.
  */
 export async function publishCheck(executor: Executor, ownerId: string, reeId: string, now = new Date()): Promise<PublishCheck | null> {
+  return (await checkWithSnapshot(executor, ownerId, reeId, now))?.check ?? null;
+}
+
+/** The check and the snapshot it was read against, for a caller that stores one (a self-test's start). */
+export async function checkWithSnapshot(executor: Executor, ownerId: string, reeId: string, now = new Date()): Promise<{ check: PublishCheck; snapshot: RunSnapshot } | null> {
   const ree = await ownedRee(executor, ownerId, reeId);
   if (!ree) return null;
   const [rows, origins, policies, snapshot, [latestRow], [finishedRow], [runs]] = await readAll('rollback' in executor, [
@@ -231,7 +238,13 @@ export async function publishCheck(executor: Executor, ownerId: string, reeId: s
       executor
         .select({ n: count() })
         .from(schema.reeSelfTest)
-        .where(and(eq(schema.reeSelfTest.reeId, ree.id), gte(schema.reeSelfTest.createdAt, new Date(now.getTime() - 24 * 3_600_000)), inArray(schema.reeSelfTest.status, [...OPEN_SELF_TEST_STATUSES, ...FINISHED_SELF_TEST_STATUSES]))),
+        .where(
+          and(
+            eq(schema.reeSelfTest.reeId, ree.id),
+            gte(schema.reeSelfTest.createdAt, new Date(now.getTime() - 24 * 3_600_000)),
+            or(inArray(schema.reeSelfTest.status, [...OPEN_SELF_TEST_STATUSES, ...FINISHED_SELF_TEST_STATUSES]), inArray(schema.reeSelfTest.errorCode, [...COUNTED_SELF_TEST_ERRORS])),
+          ),
+        ),
   ] as const);
 
   const sources = rows.map((row) => ({ ...row, chars: Number(row.chars) }));
@@ -309,7 +322,7 @@ export async function publishCheck(executor: Executor, ownerId: string, reeId: s
   };
   const blockers = publishBlockers(findings);
 
-  return {
+  const check: PublishCheck = {
     ree: { id: ree.id, name: ree.name, queryFee: ree.queryFee, isPublic: ree.isPublic, isPublished: ree.isPublished, description: ree.description },
     uploads,
     web,
@@ -323,4 +336,5 @@ export async function publishCheck(executor: Executor, ownerId: string, reeId: s
     runsToday: runs?.n ?? 0,
     dailyLimit: SELF_TEST_DAILY_LIMIT,
   };
+  return { check, snapshot };
 }

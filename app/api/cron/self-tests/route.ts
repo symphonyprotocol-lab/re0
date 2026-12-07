@@ -5,8 +5,10 @@ import { processSelfTests } from '@/lib/services/self-test';
 
 export const maxDuration = 300;
 
-/** Starting new work stops after this, so the work started finishes inside `maxDuration`. */
+/** No step starts after this. */
 const BUDGET_MS = 200_000;
+/** A model call still going then is cut off and its run paused, so the tick ends inside `maxDuration`. */
+const STOP_MS = 285_000;
 /** Runs taken forward at once. */
 const CONCURRENCY = 4;
 
@@ -23,7 +25,7 @@ export async function GET(request: NextRequest) {
   const presented = request.headers.get('authorization') ?? '';
   if (!secret || !timingSafeEqual(presented, `Bearer ${secret}`)) return fail('unauthorized', 401);
   try {
-    return json(await processSelfTests({ budgetMs: BUDGET_MS, concurrency: CONCURRENCY }));
+    return json(await processSelfTests({ budgetMs: BUDGET_MS, stopMs: STOP_MS, concurrency: CONCURRENCY }));
   } catch (error) {
     console.error(`self-tests failed: ${error instanceof Error ? error.name : 'unknown'}`);
     return fail('failed', 500);

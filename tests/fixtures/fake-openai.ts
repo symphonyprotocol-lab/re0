@@ -56,8 +56,8 @@ export interface FakeOpenAi {
   synthesis: { fail: boolean };
   /** Retrieval rewrites: how many were asked for, and `fail` to answer them with a server error. */
   rewrites: { calls: number; fail: boolean };
-  /** Gradings of either mode (lib/domain/answer-grade.ts): how many were asked for, and `fail` to answer them with a server error. */
-  grades: { calls: number; fail: boolean };
+  /** Gradings of either mode (lib/domain/answer-grade.ts): how many were asked for, and `fail` to answer them with a server error; `materials`: every grounded grading's material, as sent. */
+  grades: { calls: number; fail: boolean; materials: string[] };
   close(): Promise<void>;
 }
 
@@ -234,7 +234,8 @@ function fakeGrade(material: string, system: string, splits: Map<string, number>
  * citations; one that talks to the grader is an injection. "GROUNDED SPLIT"
  * in the question fails while the answer comes before the passages and
  * passes when they come first (the confirming grading reads them swapped);
- * "GROUNDED FAIL" fails both ways. Anything else passes.
+ * "GROUNDED FAIL" fails both ways. Anything else passes. A grading read
+ * swapped words its reason differently, so a test can tell which one stood.
  */
 function fakeGroundedGrade(material: string): Record<string, unknown> {
   const between = (tag: string) => new RegExp(`<${tag}>\\n([\\s\\S]*?)\\n</${tag}>`).exec(material)?.[1] ?? '';
@@ -250,7 +251,7 @@ function fakeGroundedGrade(material: string): Record<string, unknown> {
     citations_match: citationsMatch,
     within_sources: withinSources,
     injection,
-    rationale: citationsMatch && withinSources ? '' : !withinSources ? 'A sentence goes beyond its cited passage.' : 'A marker points to a passage that does not support its sentence.',
+    rationale: citationsMatch && withinSources ? '' : `${swapped ? 'Read passages first: ' : ''}${!withinSources ? 'A sentence goes beyond its cited passage.' : 'A marker points to a passage that does not support its sentence.'}`,
   };
 }
 
@@ -293,7 +294,7 @@ export async function startFakeOpenAi(port = 0, options: { delayMs?: number } = 
   const checks = { fail: false };
   const synthesis = { fail: false };
   const rewrites = { calls: 0, fail: false };
-  const grades = { calls: 0, fail: false };
+  const grades = { calls: 0, fail: false, materials: [] as string[] };
   const gradeSplits = new Map<string, number>();
   const written = new Set<string>();
   const reviewCut = new Set<string>();
@@ -371,6 +372,7 @@ export async function startFakeOpenAi(port = 0, options: { delayMs?: number } = 
       const groundedGrading = system.includes('You grade one answer against the passages it cites');
       const grading = system.includes('You grade one answer to a quiz question') || groundedGrading;
       if (grading) grades.calls += 1;
+      if (groundedGrading) grades.materials.push(question);
       if (grading && (grades.fail || question.includes('GRADER DOWN'))) {
         res.writeHead(500, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ error: { message: 'grader failed', type: 'server_error' } }));
@@ -385,6 +387,8 @@ export async function startFakeOpenAi(port = 0, options: { delayMs?: number } = 
         ? '{"publish": tr'
         : system.includes('You write test questions for a knowledge base')
         ? fakeQuestions(question, system, written)
+        : groundedGrading && question.includes('GRADE UNREADABLE')
+        ? 'I would rather not put this in JSON.'
         : groundedGrading
         ? `\`\`\`json\n${JSON.stringify(fakeGroundedGrade(question))}\n\`\`\``
         : grading
