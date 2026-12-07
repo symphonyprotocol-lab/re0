@@ -40,6 +40,8 @@ export interface FakeConfig {
   lock?: 'held' | 'taken' | 'fails';
   /** What the nth look at the lock answers; true without one. */
   lockChecks?: Record<number, boolean>;
+  /** Releasing the lock waits until the file `go` is in the folder, so the process cannot end before then. */
+  holdRelease?: boolean;
   /** The lock is lost as soon as this file is in the folder. */
   loseLockAt?: string;
   /** The nth look at the ports that finds one busy. */
@@ -192,6 +194,9 @@ export function fakes(dir: string) {
         release: async () => {
           clearInterval(watch);
           call('release');
+          if (!config.holdRelease) return;
+          writeFileSync(at('releasing'), '');
+          while (!existsSync(at('go'))) await new Promise((next) => setTimeout(next, 10));
         },
       };
     },
