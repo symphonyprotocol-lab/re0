@@ -103,19 +103,33 @@ describe('Explore for a crawler', () => {
     expect(html).not.toMatch(/<button[^>]*class="ui-chip/);
     expect(html).toContain('href="/zh/r/ree-1"');
     expect(html).not.toContain('from=');
-    expect(html).toContain('href="/zh/explore?page=2"');
-    expect(html).toContain(fill(t.ui.pageOf, { page: '1', pages: '5' }));
+    /* 加载更多 is the link to the next page; v47 has no numbered pager. */
+    expect(html).toMatch(new RegExp(`<a rel="next" [^>]*href="/zh/explore\\?page=2">${t.explore.loadMore}<`));
+    expect(html).not.toContain('ui-pages');
   });
 
-  it('links the pages either side of a middle page, keeping the category', () => {
+  it('shows v47\'s categories, and the one being looked at', () => {
+    const html = view();
+    for (const category of ['travel', 'literature']) expect(html).not.toContain(`href="/zh/explore?category=${category}"`);
+    const travel = view({ query: { q: '', category: 'travel', sort: 'active' } });
+    expect(travel).toMatch(/<a aria-current="page" [^>]*href="\/zh\/explore\?category=travel"/);
+    expect(travel).not.toContain('href="/zh/explore?category=literature"');
+  });
+
+  it('links the next page from a middle page, keeping the category', () => {
     const html = view({ query: { q: '', category: 'design', sort: 'active' }, page: 3 });
-    expect(html).toMatch(/<a rel="prev" [^>]*href="\/zh\/explore\?category=design&amp;page=2"/);
     expect(html).toMatch(/<a rel="next" [^>]*href="\/zh\/explore\?category=design&amp;page=4"/);
   });
 
-  it('has no pages for a search or a list that fits on one', () => {
-    expect(view({ result: { mode: 'search', items: [card(1)], total: 1, nextCursor: null } })).not.toContain('ui-pages');
-    expect(view({ result: result(20) })).not.toContain('ui-pages');
+  it('has no next page for a search, a list that fits on one or the last page', () => {
+    expect(view({ result: { mode: 'search', items: [card(1)], total: 1, nextCursor: null } })).not.toContain('rel="next"');
+    expect(view({ result: { ...result(20), nextCursor: null } })).not.toContain('rel="next"');
+    expect(view({ page: 5 })).not.toContain('rel="next"');
+  });
+
+  it('comes back to the search in its language after signing in', () => {
+    const html = view({ query: { q: 'tax', category: null, sort: 'active' }, result: { mode: 'search', items: [card(1)], total: 1, nextCursor: null } });
+    expect(html).toContain(`returnTo=${encodeURIComponent('/zh/explore?q=tax')}`);
   });
 
   it('gives /explore one descriptive h1, and each category its own', async () => {
