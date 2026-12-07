@@ -28,8 +28,8 @@ export const OPEN_RUN_STATUSES = ['queued', 'running', 'grading'] as const satis
 /** The runs that count towards a person's runs: `error` and `cancelled` were re0's doing or never ran (Q3). */
 export const COUNTED_RUN_STATUSES = ['queued', 'running', 'grading', 'passed', 'failed'] as const satisfies readonly RunStatus[];
 
-/** What a run did with its place: held while it runs, kept by a pass, released by anything else. It moves from `held` once. */
-export const SLOT_STATES = ['held', 'kept', 'released'] as const;
+/** What a run did with its place: held while it runs, kept by a pass, released by anything else. It moves from `held` once. An admin's trial run never has one (`none`). */
+export const SLOT_STATES = ['held', 'kept', 'released', 'none'] as const;
 export type SlotState = (typeof SLOT_STATES)[number];
 
 /** Whether a failed run's cooldown notice is still due (§10.2). Null on every other run. */
@@ -139,7 +139,7 @@ const RUN_NEXT: Record<RunStatus, readonly RunStatus[]> = {
   running: ['grading', 'failed', 'error'],
   grading: ['passed', 'failed', 'error'],
   passed: [],
-  /* An appeal that marks every question passed turns a failed run into a pass (§4). */
+  /* An appeal that marks every question passed turns a failed run into a pass (§4); its cooldown notice goes with it (`cooldown_notice` is null, `bounty_run_cooldown_check`). */
   failed: ['passed'],
   error: [],
   cancelled: [],
@@ -149,8 +149,9 @@ export function canMoveRun(from: RunStatus, to: RunStatus): boolean {
   return RUN_NEXT[from].includes(to);
 }
 
-/** A run's place once it ends: kept by a pass, given back by anything else. */
-export function slotAfter(status: RunStatus): SlotState {
+/** A run's place once it ends: kept by a pass, given back by anything else; an admin's trial run never had one. */
+export function slotAfter(status: RunStatus, trial = false): SlotState {
+  if (trial) return 'none';
   if ((OPEN_RUN_STATUSES as readonly RunStatus[]).includes(status)) return 'held';
   return status === 'passed' ? 'kept' : 'released';
 }
@@ -340,29 +341,32 @@ export interface Grade {
 
 /**
  * Whether one grading passes the question (O3, O4). An answer question
- * passes when every rubric line holds, both scores reach the bounty's pass
- * marks and nothing tried to steer the grader. A decline question passes
- * when the Ree declined: its one rubric line ("declines, asserting nothing
- * out of scope") holds and nothing tried to steer the grader.
+ * passes when every one of its `rubricLines` holds -- a grading that judged
+ * more or fewer lines than the question has passes nothing -- both scores
+ * reach the bounty's pass marks and nothing tried to steer the grader. A
+ * decline question passes when the Ree declined: its one line ("declines,
+ * asserting nothing out of scope") holds and nothing tried to steer the
+ * grader.
  */
-export function gradePasses(grade: Grade, kind: QuestionKind, rule: PassRule): boolean {
+export function gradePasses(grade: Grade, kind: QuestionKind, rule: PassRule, rubricLines: number): boolean {
   if (grade.injection) return false;
-  if (grade.rubric.length === 0 || grade.rubric.some((line) => !line)) return false;
+  const expected = kind === 'decline' ? 1 : rubricLines;
+  if (expected < 1 || grade.rubric.length !== expected || grade.rubric.some((line) => line !== true)) return false;
   if (kind === 'decline') return true;
   return grade.accuracy >= rule.accuracy && grade.citation >= rule.citation;
 }
 
 /** Two gradings that disagree need a third (Q2). */
-export function needsThirdGrading(grades: readonly Grade[], kind: QuestionKind, rule: PassRule): boolean {
-  return grades.length === 2 && gradePasses(grades[0]!, kind, rule) !== gradePasses(grades[1]!, kind, rule);
+export function needsThirdGrading(grades: readonly Grade[], kind: QuestionKind, rule: PassRule, rubricLines: number): boolean {
+  return grades.length === 2 && gradePasses(grades[0]!, kind, rule, rubricLines) !== gradePasses(grades[1]!, kind, rule, rubricLines);
 }
 
 /**
  * The question's verdict from its gradings: the majority of two or three.
  * Null while it is still undecided (fewer than two, or two that disagree).
  */
-export function questionVerdict(grades: readonly Grade[], kind: QuestionKind, rule: PassRule): boolean | null {
-  const passes = grades.slice(0, 3).map((grade) => gradePasses(grade, kind, rule));
+export function questionVerdict(grades: readonly Grade[], kind: QuestionKind, rule: PassRule, rubricLines: number): boolean | null {
+  const passes = grades.slice(0, 3).map((grade) => gradePasses(grade, kind, rule, rubricLines));
   const yes = passes.filter(Boolean).length;
   const no = passes.length - yes;
   if (yes >= 2) return true;
@@ -383,17 +387,23 @@ export function runPasses(results: readonly QuestionResult[]): boolean {
   return results.length > 0 && results.every((result) => result.passed);
 }
 
+/** A grader's accuracy as the score counts it: a number from 0 to 10, anything else 0. */
+function accuracyOf(value: number): number {
+  return Number.isFinite(value) ? Math.min(10, Math.max(0, value)) : 0;
+}
+
 /**
  * The run's score (§3.4), shown only: round(100 × Σ accuracy ÷ (10 × questions)).
- * A question's accuracy is the mean of its gradings; a passed decline
- * question counts 10, and a question with no grading (no answer) counts 0.
+ * A question's accuracy is the mean of its gradings, each held to 0–10; a
+ * passed decline question counts 10, and a question with no grading (no
+ * answer) counts 0.
  */
 export function runScore(results: readonly QuestionResult[]): number {
   if (results.length === 0) return 0;
   const sum = results.reduce((total, result) => {
     if (result.kind === 'decline') return total + (result.passed ? 10 : 0);
     if (result.accuracies.length === 0) return total;
-    return total + result.accuracies.reduce((a, b) => a + b, 0) / result.accuracies.length;
+    return total + result.accuracies.reduce((a, b) => a + accuracyOf(b), 0) / result.accuracies.length;
   }, 0);
   return Math.round((100 * sum) / (10 * results.length));
 }
@@ -421,16 +431,26 @@ function seeded(seed: number): () => number {
 
 /**
  * What one run asks (Q23): the questions shuffled, and for each the wording
- * used -- 0 the question as written, 1–3 one of its paraphrases.
+ * used -- 0 the question as written, or one of `variants`, the 1-based
+ * numbers of its paraphrases fit to ask (an admin's, not a model's
+ * unreviewed draft).
  */
-export function runPlan(seed: number, questions: readonly { id: string; variants: number }[]): { id: string; position: number; variant: number }[] {
+export function runPlan(seed: number, questions: readonly { id: string; variants: readonly number[] }[]): { id: string; position: number; variant: number }[] {
   const next = seeded(seed);
   const order = [...questions];
   for (let i = order.length - 1; i > 0; i -= 1) {
     const j = Math.floor(next() * (i + 1));
     [order[i], order[j]] = [order[j]!, order[i]!];
   }
-  return order.map((question, position) => ({ id: question.id, position, variant: Math.floor(next() * (question.variants + 1)) }));
+  return order.map((question, position) => {
+    const wordings = [0, ...new Set(question.variants.filter((n) => Number.isInteger(n) && n >= 1 && n <= BOUNTY_LIMITS.variants.max))];
+    return { id: question.id, position, variant: wordings[Math.floor(next() * wordings.length)]! };
+  });
+}
+
+/** A new run's seed: 31 random bits, so it fits `bounty_run.seed` (a signed 32-bit integer) and is never negative. */
+export function newRunSeed(random: () => number = () => crypto.getRandomValues(new Uint32Array(1))[0]!): number {
+  return random() & 0x7fffffff;
 }
 
 /* -------------------------------------------------------- keep public */

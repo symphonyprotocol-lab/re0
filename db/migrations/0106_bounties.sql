@@ -1,11 +1,13 @@
 -- 0106_bounties: bounties (docs/design/bounties.md §6). Eight new tables -- the bounty, its hidden
--- questions, entries, blind test runs and their answers, appeals, the accounts barred from bounties and
--- the console's one settings row -- and, on existing tables: `credit_grant.bounty_funded`, the five
--- bounty ledger reasons, the `bounty_run` hold kind and the seven bounty notice kinds.
+-- questions, entries, blind test runs (and admins' trial runs) with their answers, appeals, the accounts
+-- barred from bounties and the console's one settings row -- and, on existing tables:
+-- `credit_grant.bounty_funded` and `clawed_back_entry_id`, the five bounty ledger reasons, the `bounty_run`
+-- hold kind, the seven bounty notice kinds, one reward per entry and one fee hold per run.
 --
--- The version already running is not affected: it writes none of the new values, and the new column
--- has a default. Widening the three checks and adding the grant check read those tables once under a
--- brief lock. Every statement can run again, in one transaction or one at a time.
+-- The version already running is not affected: it writes none of the new values, and the new columns
+-- have defaults. The widened checks are added NOT VALID and then validated, so writes go on while the
+-- rows are read. The two partial unique indexes are built under a brief write lock on credit_entry and
+-- credit_hold. Every statement can run again, in one transaction or one at a time.
 CREATE TABLE IF NOT EXISTS "bounty" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"slug" text NOT NULL,
@@ -67,7 +69,9 @@ CREATE TABLE IF NOT EXISTS "bounty_question" (
 	CONSTRAINT "bounty_question_bounty_id_bounty_id_fk" FOREIGN KEY ("bounty_id") REFERENCES "public"."bounty"("id") ON DELETE cascade ON UPDATE no action,
 	CONSTRAINT "bounty_question_kind_check" CHECK (kind in ('answer', 'decline')),
 	CONSTRAINT "bounty_question_ordinal_check" CHECK (ordinal between 1 and 10),
-	CONSTRAINT "bounty_question_length_check" CHECK (char_length(question) between 1 and 300 and char_length(reference_answer) <= 4000 and cardinality(rubric) <= 6)
+	CONSTRAINT "bounty_question_length_check" CHECK (char_length(question) between 1 and 300 and char_length(reference_answer) <= 4000 and cardinality(rubric) <= 6),
+	CONSTRAINT "bounty_question_variants_check" CHECK (jsonb_typeof(variants) = 'array' and jsonb_array_length(variants) <= 3),
+	CONSTRAINT "bounty_question_rubric_check" CHECK (array_position(rubric, null) is null and strpos(array_to_string(rubric, ''), chr(10)) = 0 and array_to_string(rubric, chr(10)) !~ ('[^' || chr(10) || ']{201}'))
 );
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "bounty_entry" (
@@ -80,6 +84,7 @@ CREATE TABLE IF NOT EXISTS "bounty_entry" (
 	"slot_held_until" timestamp with time zone,
 	"review_due_at" timestamp with time zone,
 	"review_note" text,
+	"rejections" integer DEFAULT 0 NOT NULL,
 	"reviewed_by" uuid,
 	"reviewed_at" timestamp with time zone,
 	"approved_by" uuid,
@@ -102,15 +107,16 @@ CREATE TABLE IF NOT EXISTS "bounty_entry" (
 	CONSTRAINT "bounty_entry_award_grant_id_credit_grant_id_fk" FOREIGN KEY ("award_grant_id") REFERENCES "public"."credit_grant"("id") ON DELETE no action ON UPDATE no action,
 	CONSTRAINT "bounty_entry_status_check" CHECK (status in ('entered', 'pending_review', 'approved', 'awarded', 'rejected', 'withdrawn', 'disqualified')),
 	CONSTRAINT "bounty_entry_award_check" CHECK ((status = 'awarded') = (award_grant_id is not null)),
-	CONSTRAINT "bounty_entry_clawback_check" CHECK (clawed_back_credits >= 0)
+	CONSTRAINT "bounty_entry_clawback_check" CHECK (clawed_back_credits >= 0 and rejections >= 0)
 );
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "bounty_run" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"bounty_id" uuid NOT NULL,
-	"entry_id" uuid NOT NULL,
+	"entry_id" uuid,
 	"ree_id" uuid NOT NULL,
-	"user_id" uuid NOT NULL,
+	"user_id" uuid,
+	"trial_by" uuid,
 	"status" text DEFAULT 'queued' NOT NULL,
 	"slot_state" text DEFAULT 'held' NOT NULL,
 	"fee_credits" integer NOT NULL,
@@ -131,17 +137,19 @@ CREATE TABLE IF NOT EXISTS "bounty_run" (
 	"cooldown_notice" text,
 	"cooldown_over_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "bounty_run_bounty_id_bounty_id_fk" FOREIGN KEY ("bounty_id") REFERENCES "public"."bounty"("id") ON DELETE no action ON UPDATE no action,
+	CONSTRAINT "bounty_run_bounty_id_bounty_id_fk" FOREIGN KEY ("bounty_id") REFERENCES "public"."bounty"("id") ON DELETE cascade ON UPDATE no action,
 	CONSTRAINT "bounty_run_entry_id_bounty_entry_id_fk" FOREIGN KEY ("entry_id") REFERENCES "public"."bounty_entry"("id") ON DELETE no action ON UPDATE no action,
 	CONSTRAINT "bounty_run_ree_id_ree_id_fk" FOREIGN KEY ("ree_id") REFERENCES "public"."ree"("id") ON DELETE no action ON UPDATE no action,
 	CONSTRAINT "bounty_run_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action,
+	CONSTRAINT "bounty_run_trial_by_administrator_id_fk" FOREIGN KEY ("trial_by") REFERENCES "public"."administrator"("id") ON DELETE no action ON UPDATE no action,
 	CONSTRAINT "bounty_run_hold_id_credit_hold_id_fk" FOREIGN KEY ("hold_id") REFERENCES "public"."credit_hold"("id") ON DELETE no action ON UPDATE no action,
 	CONSTRAINT "bounty_run_api_key_id_api_key_id_fk" FOREIGN KEY ("api_key_id") REFERENCES "public"."api_key"("id") ON DELETE set null ON UPDATE no action,
 	CONSTRAINT "bounty_run_status_check" CHECK (status in ('queued', 'running', 'grading', 'passed', 'failed', 'error', 'cancelled')),
-	CONSTRAINT "bounty_run_slot_check" CHECK (slot_state in ('held', 'kept', 'released')),
+	CONSTRAINT "bounty_run_slot_check" CHECK (slot_state in ('held', 'kept', 'released', 'none')),
 	CONSTRAINT "bounty_run_via_check" CHECK (via in ('web', 'mcp')),
 	CONSTRAINT "bounty_run_cooldown_check" CHECK (cooldown_notice is null or (status = 'failed' and cooldown_notice in ('pending', 'sent', 'skipped'))),
-	CONSTRAINT "bounty_run_counts_check" CHECK (fee_credits >= 0 and total_count >= 0 and (passed_count is null or passed_count between 0 and total_count) and (score is null or score between 0 and 100))
+	CONSTRAINT "bounty_run_trial_check" CHECK (case when trial_by is null then entry_id is not null and user_id is not null and slot_state <> 'none' else entry_id is null and user_id is null and fee_credits = 0 and hold_id is null and slot_state = 'none' and api_key_id is null end),
+	CONSTRAINT "bounty_run_counts_check" CHECK (seed >= 0 and fee_credits >= 0 and total_count >= 0 and (passed_count is null or passed_count between 0 and total_count) and (score is null or score between 0 and 100))
 );
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "bounty_run_answer" (
@@ -157,7 +165,7 @@ CREATE TABLE IF NOT EXISTS "bounty_run_answer" (
 	"override" jsonb,
 	"attempts" integer DEFAULT 0 NOT NULL,
 	CONSTRAINT "bounty_run_answer_run_id_bounty_run_id_fk" FOREIGN KEY ("run_id") REFERENCES "public"."bounty_run"("id") ON DELETE cascade ON UPDATE no action,
-	CONSTRAINT "bounty_run_answer_question_id_bounty_question_id_fk" FOREIGN KEY ("question_id") REFERENCES "public"."bounty_question"("id") ON DELETE no action ON UPDATE no action,
+	CONSTRAINT "bounty_run_answer_question_id_bounty_question_id_fk" FOREIGN KEY ("question_id") REFERENCES "public"."bounty_question"("id") ON DELETE cascade ON UPDATE no action,
 	CONSTRAINT "bounty_run_answer_run_id_question_id_pk" PRIMARY KEY("run_id","question_id"),
 	CONSTRAINT "bounty_run_answer_state_check" CHECK (state in ('queued', 'answering', 'answered', 'no_answer', 'failed'))
 );
@@ -169,6 +177,7 @@ CREATE TABLE IF NOT EXISTS "bounty_appeal" (
 	"run_id" uuid,
 	"user_id" uuid NOT NULL,
 	"kind" text NOT NULL,
+	"rejection_no" integer,
 	"note" text NOT NULL,
 	"status" text DEFAULT 'open' NOT NULL,
 	"decided_by" uuid,
@@ -182,7 +191,7 @@ CREATE TABLE IF NOT EXISTS "bounty_appeal" (
 	CONSTRAINT "bounty_appeal_decided_by_administrator_id_fk" FOREIGN KEY ("decided_by") REFERENCES "public"."administrator"("id") ON DELETE no action ON UPDATE no action,
 	CONSTRAINT "bounty_appeal_kind_check" CHECK (kind in ('run', 'rejection')),
 	CONSTRAINT "bounty_appeal_status_check" CHECK (status in ('open', 'upheld', 'overturned', 'partial')),
-	CONSTRAINT "bounty_appeal_run_check" CHECK ((kind = 'run') = (run_id is not null)),
+	CONSTRAINT "bounty_appeal_run_check" CHECK ((kind = 'run') = (run_id is not null) and (kind = 'rejection') = (rejection_no is not null)),
 	CONSTRAINT "bounty_appeal_note_check" CHECK (char_length(note) between 1 and 1000)
 );
 --> statement-breakpoint
@@ -214,23 +223,43 @@ CREATE TABLE IF NOT EXISTS "bounty_settings" (
 	CONSTRAINT "bounty_settings_budget_check" CHECK (max_open_budget >= 0)
 );
 --> statement-breakpoint
+ALTER TABLE "bounty_entry" DROP CONSTRAINT IF EXISTS "bounty_entry_passing_run_id_bounty_run_id_fk";
+--> statement-breakpoint
+ALTER TABLE "bounty_entry" ADD CONSTRAINT "bounty_entry_passing_run_id_bounty_run_id_fk" FOREIGN KEY ("passing_run_id") REFERENCES "public"."bounty_run"("id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
 ALTER TABLE "credit_grant" ADD COLUMN IF NOT EXISTS "bounty_funded" boolean DEFAULT false NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "credit_grant" ADD COLUMN IF NOT EXISTS "clawed_back_entry_id" uuid;
 --> statement-breakpoint
 ALTER TABLE "credit_entry" DROP CONSTRAINT IF EXISTS "credit_entry_reason_check";
 --> statement-breakpoint
-ALTER TABLE "credit_entry" ADD CONSTRAINT "credit_entry_reason_check" CHECK (reason in ('welcome', 'knowledge_hold', 'knowledge_settle', 'knowledge_refund', 'query_hold', 'query_base', 'query_refund', 'query_fee_paid', 'query_fee_earned', 'purchase', 'refund', 'chargeback', 'debt_offset', 'expire', 'payout_hold', 'payout_release', 'payout_paid', 'video_script', 'video_export', 'admin_adjust', 'video_refund', 'verify_hold', 'verify_settle', 'verify_refund', 'synthesis_hold', 'synthesis_settle', 'synthesis_refund', 'storage_charge', 'redeem', 'chargeback_reverse', 'earned_void', 'earned_restore', 'invite_reward', 'invite_reward_gift', 'task_first_ree', 'task_first_question', 'task_first_comment', 'task_first_post', 'task_first_helpful', 'check_in', 'post_hold', 'post_settle', 'post_refund', 'ai_answer_hold', 'ai_answer_settle', 'ai_answer_refund', 'earned_convert', 'earned_converted', 'deduction_hold', 'deduction_paid', 'deduction_release', 'deduction_return', 'bounty_run_hold', 'bounty_run_fee', 'bounty_run_refund', 'bounty_reward', 'bounty_reward_clawback'));
+ALTER TABLE "credit_entry" ADD CONSTRAINT "credit_entry_reason_check" CHECK (reason in ('welcome', 'knowledge_hold', 'knowledge_settle', 'knowledge_refund', 'query_hold', 'query_base', 'query_refund', 'query_fee_paid', 'query_fee_earned', 'purchase', 'refund', 'chargeback', 'debt_offset', 'expire', 'payout_hold', 'payout_release', 'payout_paid', 'video_script', 'video_export', 'admin_adjust', 'video_refund', 'verify_hold', 'verify_settle', 'verify_refund', 'synthesis_hold', 'synthesis_settle', 'synthesis_refund', 'storage_charge', 'redeem', 'chargeback_reverse', 'earned_void', 'earned_restore', 'invite_reward', 'invite_reward_gift', 'task_first_ree', 'task_first_question', 'task_first_comment', 'task_first_post', 'task_first_helpful', 'check_in', 'post_hold', 'post_settle', 'post_refund', 'ai_answer_hold', 'ai_answer_settle', 'ai_answer_refund', 'earned_convert', 'earned_converted', 'deduction_hold', 'deduction_paid', 'deduction_release', 'deduction_return', 'bounty_run_hold', 'bounty_run_fee', 'bounty_run_refund', 'bounty_reward', 'bounty_reward_clawback')) NOT VALID;
 --> statement-breakpoint
 ALTER TABLE "credit_grant" DROP CONSTRAINT IF EXISTS "credit_grant_bounty_funded_check";
 --> statement-breakpoint
-ALTER TABLE "credit_grant" ADD CONSTRAINT "credit_grant_bounty_funded_check" CHECK (not bounty_funded or (not invite_funded and ((source = 'earned' and withdrawable_at is not null) or (source = 'pack' and converted_paid))));
+ALTER TABLE "credit_grant" ADD CONSTRAINT "credit_grant_bounty_funded_check" CHECK (not bounty_funded or (not invite_funded and ((source = 'earned' and withdrawable_at is not null) or (source = 'pack' and converted_paid)))) NOT VALID;
+--> statement-breakpoint
+ALTER TABLE "credit_grant" DROP CONSTRAINT IF EXISTS "credit_grant_clawed_back_check";
+--> statement-breakpoint
+ALTER TABLE "credit_grant" ADD CONSTRAINT "credit_grant_clawed_back_check" CHECK (clawed_back_entry_id is null or (bounty_funded and source = 'earned')) NOT VALID;
 --> statement-breakpoint
 ALTER TABLE "credit_hold" DROP CONSTRAINT IF EXISTS "credit_hold_kind_check";
 --> statement-breakpoint
-ALTER TABLE "credit_hold" ADD CONSTRAINT "credit_hold_kind_check" CHECK (kind in ('chat', 'knowledge', 'video', 'payout', 'post', 'deduction', 'bounty_run'));
+ALTER TABLE "credit_hold" ADD CONSTRAINT "credit_hold_kind_check" CHECK (kind in ('chat', 'knowledge', 'video', 'payout', 'post', 'deduction', 'bounty_run')) NOT VALID;
 --> statement-breakpoint
 ALTER TABLE "notice" DROP CONSTRAINT IF EXISTS "notice_kind_check";
 --> statement-breakpoint
-ALTER TABLE "notice" ADD CONSTRAINT "notice_kind_check" CHECK (kind in ('takedown', 'restore', 'credits_adjust', 'kyc', 'payout', 'role', 'verification', 'post_answered', 'post_quoted', 'post_paid_requests', 'post_followup', 'followup_answered', 'chats_removal', 'post_ai_answer', 'visitor_ask_paused', 'bounty_run_passed', 'bounty_run_failed', 'bounty_run_error', 'bounty_awarded', 'bounty_rejected', 'bounty_appeal_decided', 'bounty_cooldown_over'));
+ALTER TABLE "notice" ADD CONSTRAINT "notice_kind_check" CHECK (kind in ('takedown', 'restore', 'credits_adjust', 'kyc', 'payout', 'role', 'verification', 'post_answered', 'post_quoted', 'post_paid_requests', 'post_followup', 'followup_answered', 'chats_removal', 'post_ai_answer', 'visitor_ask_paused', 'bounty_run_passed', 'bounty_run_failed', 'bounty_run_error', 'bounty_awarded', 'bounty_rejected', 'bounty_appeal_decided', 'bounty_cooldown_over')) NOT VALID;
+--> statement-breakpoint
+ALTER TABLE "credit_entry" VALIDATE CONSTRAINT "credit_entry_reason_check";
+--> statement-breakpoint
+ALTER TABLE "credit_grant" VALIDATE CONSTRAINT "credit_grant_bounty_funded_check";
+--> statement-breakpoint
+ALTER TABLE "credit_grant" VALIDATE CONSTRAINT "credit_grant_clawed_back_check";
+--> statement-breakpoint
+ALTER TABLE "credit_hold" VALIDATE CONSTRAINT "credit_hold_kind_check";
+--> statement-breakpoint
+ALTER TABLE "notice" VALIDATE CONSTRAINT "notice_kind_check";
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "bounty_slug_key" ON "bounty" USING btree ("slug");
 --> statement-breakpoint
@@ -242,7 +271,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS "bounty_featured_key" ON "bounty" USING btree 
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "bounty_appeal_run_key" ON "bounty_appeal" USING btree ("run_id") WHERE kind = 'run';
 --> statement-breakpoint
-CREATE UNIQUE INDEX IF NOT EXISTS "bounty_appeal_rejection_key" ON "bounty_appeal" USING btree ("entry_id") WHERE kind = 'rejection';
+CREATE UNIQUE INDEX IF NOT EXISTS "bounty_appeal_rejection_key" ON "bounty_appeal" USING btree ("entry_id","rejection_no") WHERE kind = 'rejection';
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "bounty_appeal_open_idx" ON "bounty_appeal" USING btree ("status","created_at");
 --> statement-breakpoint
@@ -256,7 +285,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS "bounty_entry_ree_open_key" ON "bounty_entry" 
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "bounty_entry_review_idx" ON "bounty_entry" USING btree ("status","review_due_at");
 --> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "bounty_entry_user_idx" ON "bounty_entry" USING btree ("user_id","created_at");
+CREATE INDEX IF NOT EXISTS "bounty_entry_user_idx" ON "bounty_entry" USING btree ("user_id","created_at" DESC NULLS LAST);
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "bounty_entry_ree_idx" ON "bounty_entry" USING btree ("ree_id","status");
 --> statement-breakpoint
@@ -273,5 +302,9 @@ CREATE INDEX IF NOT EXISTS "bounty_run_user_idx" ON "bounty_run" USING btree ("b
 CREATE INDEX IF NOT EXISTS "bounty_run_cooldown_idx" ON "bounty_run" USING btree ("finished_at") WHERE cooldown_notice = 'pending';
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "bounty_run_answer_position_key" ON "bounty_run_answer" USING btree ("run_id","position");
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "credit_entry_bounty_reward_key" ON "credit_entry" USING btree ("ref_id") WHERE reason = 'bounty_reward';
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "credit_hold_bounty_run_key" ON "credit_hold" USING btree ("ref_id") WHERE kind = 'bounty_run';
 --> statement-breakpoint
 INSERT INTO "bounty_settings" ("id") VALUES (1) ON CONFLICT ("id") DO NOTHING;

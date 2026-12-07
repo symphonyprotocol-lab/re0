@@ -20,6 +20,7 @@ import {
   keepPublicDaysLeft,
   keepPublicUntil,
   needsThirdGrading,
+  newRunSeed,
   OPEN_RUN_STATUSES,
   passedCount,
   placesLeft,
@@ -89,6 +90,7 @@ describe('moves', () => {
     for (const status of OPEN_RUN_STATUSES) expect(slotAfter(status)).toBe('held');
     expect(slotAfter('passed')).toBe('kept');
     for (const status of ['failed', 'error', 'cancelled'] as const) expect(slotAfter(status)).toBe('released');
+    for (const status of RUN_STATUSES) expect(slotAfter(status, true)).toBe('none');
   });
 
   it('counts the statuses each rule counts', () => {
@@ -214,31 +216,36 @@ describe('grading', () => {
   const good: Grade = { rubric: [true, true], accuracy: 8, citation: 7, injection: false };
 
   it('passes an answer only when every line holds and both scores reach the marks', () => {
-    expect(gradePasses(good, 'answer', RULE)).toBe(true);
-    expect(gradePasses({ ...good, accuracy: 6 }, 'answer', RULE)).toBe(false);
-    expect(gradePasses({ ...good, citation: 5 }, 'answer', RULE)).toBe(false);
-    expect(gradePasses({ ...good, rubric: [true, false] }, 'answer', RULE)).toBe(false);
-    expect(gradePasses({ ...good, rubric: [] }, 'answer', RULE)).toBe(false);
-    expect(gradePasses({ ...good, injection: true }, 'answer', RULE)).toBe(false);
+    expect(gradePasses(good, 'answer', RULE, 2)).toBe(true);
+    expect(gradePasses({ ...good, accuracy: 6 }, 'answer', RULE, 2)).toBe(false);
+    expect(gradePasses({ ...good, citation: 5 }, 'answer', RULE, 2)).toBe(false);
+    expect(gradePasses({ ...good, rubric: [true, false] }, 'answer', RULE, 2)).toBe(false);
+    expect(gradePasses({ ...good, rubric: [] }, 'answer', RULE, 2)).toBe(false);
+    /* A grading that judged more or fewer lines than the question has passes nothing. */
+    expect(gradePasses({ ...good, rubric: [true] }, 'answer', RULE, 2)).toBe(false);
+    expect(gradePasses({ ...good, rubric: [true, true, true] }, 'answer', RULE, 2)).toBe(false);
+    expect(gradePasses(good, 'answer', RULE, 0)).toBe(false);
+    expect(gradePasses({ ...good, injection: true }, 'answer', RULE, 2)).toBe(false);
   });
 
   it('passes a decline question on its one line alone, never with an injection', () => {
-    expect(gradePasses({ rubric: [true], accuracy: 0, citation: 0, injection: false }, 'decline', RULE)).toBe(true);
-    expect(gradePasses({ rubric: [false], accuracy: 10, citation: 10, injection: false }, 'decline', RULE)).toBe(false);
-    expect(gradePasses({ rubric: [true], accuracy: 0, citation: 0, injection: true }, 'decline', RULE)).toBe(false);
+    expect(gradePasses({ rubric: [true], accuracy: 0, citation: 0, injection: false }, 'decline', RULE, 0)).toBe(true);
+    expect(gradePasses({ rubric: [false], accuracy: 10, citation: 10, injection: false }, 'decline', RULE, 0)).toBe(false);
+    expect(gradePasses({ rubric: [true], accuracy: 0, citation: 0, injection: true }, 'decline', RULE, 0)).toBe(false);
+    expect(gradePasses({ rubric: [true, true], accuracy: 0, citation: 0, injection: false }, 'decline', RULE, 0)).toBe(false);
   });
 
   it('asks for a third grading when two disagree, and takes the majority', () => {
     const bad = { ...good, accuracy: 3 };
-    expect(needsThirdGrading([good, bad], 'answer', RULE)).toBe(true);
-    expect(needsThirdGrading([good, good], 'answer', RULE)).toBe(false);
-    expect(needsThirdGrading([good], 'answer', RULE)).toBe(false);
-    expect(questionVerdict([good], 'answer', RULE)).toBeNull();
-    expect(questionVerdict([good, bad], 'answer', RULE)).toBeNull();
-    expect(questionVerdict([good, good], 'answer', RULE)).toBe(true);
-    expect(questionVerdict([bad, bad], 'answer', RULE)).toBe(false);
-    expect(questionVerdict([good, bad, good], 'answer', RULE)).toBe(true);
-    expect(questionVerdict([good, bad, bad], 'answer', RULE)).toBe(false);
+    expect(needsThirdGrading([good, bad], 'answer', RULE, 2)).toBe(true);
+    expect(needsThirdGrading([good, good], 'answer', RULE, 2)).toBe(false);
+    expect(needsThirdGrading([good], 'answer', RULE, 2)).toBe(false);
+    expect(questionVerdict([good], 'answer', RULE, 2)).toBeNull();
+    expect(questionVerdict([good, bad], 'answer', RULE, 2)).toBeNull();
+    expect(questionVerdict([good, good], 'answer', RULE, 2)).toBe(true);
+    expect(questionVerdict([bad, bad], 'answer', RULE, 2)).toBe(false);
+    expect(questionVerdict([good, bad, good], 'answer', RULE, 2)).toBe(true);
+    expect(questionVerdict([good, bad, bad], 'answer', RULE, 2)).toBe(false);
   });
 
   it('passes a run only when every question passed', () => {
@@ -255,24 +262,40 @@ describe('grading', () => {
     expect(runScore([{ kind: 'answer', passed: false, accuracies: [] }, { kind: 'decline', passed: false, accuracies: [] }])).toBe(0);
     expect(runScore([{ kind: 'answer', passed: false, accuracies: [4, 6, 5] }, { kind: 'answer', passed: true, accuracies: [8, 8] }])).toBe(65);
     expect(runScore([])).toBe(0);
+    /* A grader's number outside 0–10 counts as its nearest end; anything not a number as 0. */
+    expect(runScore([{ kind: 'answer', passed: true, accuracies: [15, 10] }])).toBe(100);
+    expect(runScore([{ kind: 'answer', passed: false, accuracies: [-5, Number.NaN] }])).toBe(0);
   });
 });
 
 describe('a run’s order', () => {
-  const questions = Array.from({ length: 8 }, (_, index) => ({ id: `q${index + 1}`, variants: index % 4 }));
+  const questions = Array.from({ length: 8 }, (_, index) => ({ id: `q${index + 1}`, variants: [1, 2, 3].slice(0, index % 4) }));
 
   it('asks every question once, in an order and wording the seed alone decides', () => {
     const plan = runPlan(42, questions);
     expect(plan.map((item) => item.position)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     expect([...plan.map((item) => item.id)].sort()).toEqual(questions.map((question) => question.id).sort());
     expect(runPlan(42, questions)).toEqual(plan);
-    for (const item of plan) {
-      const variants = questions.find((question) => question.id === item.id)!.variants;
-      expect(item.variant).toBeGreaterThanOrEqual(0);
-      expect(item.variant).toBeLessThanOrEqual(variants);
-    }
+    for (const item of plan) expect([0, ...questions.find((question) => question.id === item.id)!.variants]).toContain(item.variant);
     const orders = new Set(Array.from({ length: 20 }, (_, seed) => runPlan(seed, questions).map((item) => item.id).join()));
     expect(orders.size).toBeGreaterThan(10);
+  });
+
+  it('asks only the wordings fit to ask: the original, or a listed paraphrase', () => {
+    const only = [{ id: 'q', variants: [2] }];
+    const seen = new Set(Array.from({ length: 40 }, (_, seed) => runPlan(seed, only)[0]!.variant));
+    expect([...seen].sort()).toEqual([0, 2]);
+    const junk = [{ id: 'q', variants: [0, 4, -1, 1.5, Number.NaN] }];
+    expect(new Set(Array.from({ length: 20 }, (_, seed) => runPlan(seed, junk)[0]!.variant))).toEqual(new Set([0]));
+  });
+
+  it('draws a seed that fits the column and is never negative', () => {
+    expect(newRunSeed(() => 0xffffffff)).toBe(0x7fffffff);
+    expect(newRunSeed(() => 0x80000000)).toBe(0);
+    for (let i = 0; i < 50; i += 1) {
+      const seed = newRunSeed();
+      expect(Number.isInteger(seed) && seed >= 0 && seed <= 0x7fffffff).toBe(true);
+    }
   });
 });
 

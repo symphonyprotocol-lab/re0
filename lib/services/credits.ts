@@ -267,7 +267,7 @@ export async function restoreVoidedEarned(tx: Tx, purchaseId: string, now = new 
   }
   let total = 0;
   for (const [userId, allocations] of byOwner) {
-    await moveGrants(tx, allocations, 1);
+    await moveGrants(tx, allocations, 1, now);
     const amount = allocations.reduce((sum, entry) => sum + entry.amount, 0);
     total += amount;
     await tx.insert(schema.creditEntry).values({
@@ -343,7 +343,14 @@ export async function balanceOf(executor: Executor, userId: string, now = new Da
   return availableOf(await grantsOf(executor, userId, false), now);
 }
 
-export async function moveGrants(tx: Tx, allocations: readonly Allocation[], direction: -1 | 1): Promise<void> {
+/**
+ * Takes credits out of grants (-1) or puts them back (+1). Credits put back
+ * into a bounty reward that was taken back (`clawed_back_entry_id`) -- a
+ * released payout or deduction hold, a refunded purchase's deduction -- are
+ * taken back again in the same transaction (`retakeClawedBack`), so no path
+ * makes a clawed-back reward spendable or withdrawable again.
+ */
+export async function moveGrants(tx: Tx, allocations: readonly Allocation[], direction: -1 | 1, now = new Date()): Promise<void> {
   for (const entry of allocations) {
     if (entry.amount === 0) continue;
     await tx
@@ -351,6 +358,43 @@ export async function moveGrants(tx: Tx, allocations: readonly Allocation[], dir
       .set({ remaining: sql`${schema.creditGrant.remaining} + ${direction * entry.amount}` })
       .where(eq(schema.creditGrant.id, entry.grantId));
   }
+  if (direction === 1) await retakeClawedBack(tx, allocations.filter((entry) => entry.amount > 0).map((entry) => entry.grantId), now);
+}
+
+/** What came back into clawed-back rewards among `grantIds`: taken back as `bounty_reward_clawback` against the same entry. */
+async function retakeClawedBack(tx: Tx, grantIds: readonly string[], now: Date): Promise<void> {
+  if (grantIds.length === 0) return;
+  const clawed = await tx
+    .select({ id: schema.creditGrant.id, entryId: schema.creditGrant.clawedBackEntryId })
+    .from(schema.creditGrant)
+    .where(and(inArray(schema.creditGrant.id, [...new Set(grantIds)]), isNotNull(schema.creditGrant.clawedBackEntryId), gt(schema.creditGrant.remaining, 0)));
+  for (const grant of clawed) await takeRemaining(tx, grant.id, grant.entryId!, 'returned after the reward was taken back', now);
+}
+
+/** Locks one grant, empties it into a `bounty_reward_clawback` entry naming only it, marks it, and counts it on the entry. */
+export async function takeRemaining(tx: Tx, grantId: string, entryId: string, note: string | null, now: Date): Promise<number> {
+  const [grant] = await tx
+    .select({ userId: schema.creditGrant.userId, source: schema.creditGrant.source, remaining: schema.creditGrant.remaining })
+    .from(schema.creditGrant)
+    .where(eq(schema.creditGrant.id, grantId))
+    .for('update');
+  if (!grant) return 0;
+  await tx.update(schema.creditGrant).set({ remaining: 0, clawedBackEntryId: entryId }).where(eq(schema.creditGrant.id, grantId));
+  if (grant.remaining <= 0) return 0;
+  await tx.insert(schema.creditEntry).values({
+    userId: grant.userId,
+    delta: -grant.remaining,
+    reason: 'bounty_reward_clawback',
+    refId: entryId,
+    note,
+    allocations: [{ grantId, source: grant.source, amount: grant.remaining }],
+    createdAt: now,
+  });
+  await tx
+    .update(schema.bountyEntry)
+    .set({ clawedBackCredits: sql`${schema.bountyEntry.clawedBackCredits} + ${grant.remaining}` })
+    .where(eq(schema.bountyEntry.id, entryId));
+  return grant.remaining;
 }
 
 export interface HoldInput {
@@ -524,7 +568,7 @@ export async function settleHold(
   const ledger = options.ledger ?? (hold.ledger as SubLedger | null) ?? undefined;
   const { charged, released } = settlement(hold.amount, actual);
   const returned = releaseFrom(hold.allocations, released);
-  await moveGrants(tx, returned, 1);
+  await moveGrants(tx, returned, 1, now);
   await tx
     .update(schema.creditHold)
     .set({ status: 'settled', closedAt: now })
@@ -552,7 +596,7 @@ export async function releaseHold(
   const hold = await openHold(tx, holdId);
   if (!hold) return null;
   const ledger = options.ledger ?? (hold.ledger as SubLedger | null) ?? undefined;
-  await moveGrants(tx, hold.allocations, 1);
+  await moveGrants(tx, hold.allocations, 1, now);
   await tx
     .update(schema.creditHold)
     .set({ status: 'released', closedAt: now })
@@ -654,33 +698,27 @@ export async function creditQueryFee(
 }
 
 /**
- * Takes back what is left of one grant (a bounty reward, docs/design/bounties.md
- * §5.4): locks it, writes one negative `bounty_reward_clawback` entry whose
- * allocations name only that grant, and returns how much it took. What was
- * already spent, converted, withdrawn or is held (a payout the caller has
- * not released) is not touched, and no other grant is. Zero writes nothing.
+ * Takes back what is left of an entry's bounty reward (docs/design/bounties.md
+ * §5.4) and marks the grant, so credits that come back into it later are
+ * taken back too (`moveGrants`). Only that one grant: it must be the
+ * entry's own reward, bounty-funded and its winner's. What was already
+ * spent, converted or withdrawn is not pursued; what a payout holds is the
+ * caller's to release first. Returns what it took; again, it takes nothing.
  */
-export async function clawBackGrant(tx: Tx, grantId: string, refId: string, note: string | null = null, now = new Date()): Promise<number> {
-  const [grant] = await tx
-    .select({ userId: schema.creditGrant.userId, source: schema.creditGrant.source, remaining: schema.creditGrant.remaining })
-    .from(schema.creditGrant)
-    .where(eq(schema.creditGrant.id, grantId))
+export async function clawBackGrant(tx: Tx, grantId: string, entryId: string, note: string | null = null, now = new Date()): Promise<number> {
+  const [entry] = await tx
+    .select({ userId: schema.bountyEntry.userId, grantId: schema.bountyEntry.awardGrantId })
+    .from(schema.bountyEntry)
+    .where(eq(schema.bountyEntry.id, entryId))
     .for('update');
-  if (!grant || grant.remaining <= 0) return 0;
-  await tx
-    .update(schema.creditGrant)
-    .set({ remaining: 0 })
+  const [grant] = await tx
+    .select({ userId: schema.creditGrant.userId, bountyFunded: schema.creditGrant.bountyFunded, source: schema.creditGrant.source })
+    .from(schema.creditGrant)
     .where(eq(schema.creditGrant.id, grantId));
-  await tx.insert(schema.creditEntry).values({
-    userId: grant.userId,
-    delta: -grant.remaining,
-    reason: 'bounty_reward_clawback',
-    refId,
-    note,
-    allocations: [{ grantId, source: grant.source, amount: grant.remaining }],
-    createdAt: now,
-  });
-  return grant.remaining;
+  if (!entry || entry.grantId !== grantId || !grant || !grant.bountyFunded || grant.source !== 'earned' || grant.userId !== entry.userId) {
+    throw new Error('clawBackGrant: not this entry’s bounty reward');
+  }
+  return takeRemaining(tx, grantId, entryId, note, now);
 }
 
 function grantIsPaid(grant: { source: GrantSource; purchaseId: string | null; withdrawableAt: Date | null; convertedPaid?: boolean }): boolean {

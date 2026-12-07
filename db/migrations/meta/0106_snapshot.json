@@ -1,5 +1,5 @@
 {
-  "id": "6bdd4491-9d28-43d0-8c9c-d0d3383c3721",
+  "id": "dbc60de1-fe39-4d72-99a5-4ac55719f616",
   "prevId": "de4e7e76-cf5f-4a35-96ca-82a2c3596a7c",
   "version": "7",
   "dialect": "postgresql",
@@ -1526,6 +1526,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "rejection_no": {
+          "name": "rejection_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "note": {
           "name": "note",
           "type": "text",
@@ -1587,6 +1593,12 @@
           "columns": [
             {
               "expression": "entry_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "rejection_no",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1722,7 +1734,7 @@
         },
         "bounty_appeal_run_check": {
           "name": "bounty_appeal_run_check",
-          "value": "(kind = 'run') = (run_id is not null)"
+          "value": "(kind = 'run') = (run_id is not null) and (kind = 'rejection') = (rejection_no is not null)"
         },
         "bounty_appeal_note_check": {
           "name": "bounty_appeal_note_check",
@@ -1879,6 +1891,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "rejections": {
+          "name": "rejections",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "reviewed_by": {
           "name": "reviewed_by",
@@ -2054,7 +2073,7 @@
             {
               "expression": "created_at",
               "isExpression": false,
-              "asc": true,
+              "asc": false,
               "nulls": "last"
             }
           ],
@@ -2118,6 +2137,19 @@
           "tableTo": "user",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_entry_passing_run_id_bounty_run_id_fk": {
+          "name": "bounty_entry_passing_run_id_bounty_run_id_fk",
+          "tableFrom": "bounty_entry",
+          "tableTo": "bounty_run",
+          "columnsFrom": [
+            "passing_run_id"
           ],
           "columnsTo": [
             "id"
@@ -2192,7 +2224,7 @@
         },
         "bounty_entry_clawback_check": {
           "name": "bounty_entry_clawback_check",
-          "value": "clawed_back_credits >= 0"
+          "value": "clawed_back_credits >= 0 and rejections >= 0"
         }
       },
       "isRLSEnabled": false
@@ -2322,6 +2354,14 @@
         "bounty_question_length_check": {
           "name": "bounty_question_length_check",
           "value": "char_length(question) between 1 and 300 and char_length(reference_answer) <= 4000 and cardinality(rubric) <= 6"
+        },
+        "bounty_question_variants_check": {
+          "name": "bounty_question_variants_check",
+          "value": "jsonb_typeof(variants) = 'array' and jsonb_array_length(variants) <= 3"
+        },
+        "bounty_question_rubric_check": {
+          "name": "bounty_question_rubric_check",
+          "value": "array_position(rubric, null) is null and strpos(array_to_string(rubric, ''), chr(10)) = 0 and array_to_string(rubric, chr(10)) !~ ('[^' || chr(10) || ']{201}')"
         }
       },
       "isRLSEnabled": false
@@ -2347,7 +2387,7 @@
           "name": "entry_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "ree_id": {
           "name": "ree_id",
@@ -2359,7 +2399,13 @@
           "name": "user_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "trial_by": {
+          "name": "trial_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "status": {
           "name": "status",
@@ -2609,7 +2655,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         },
         "bounty_run_entry_id_bounty_entry_id_fk": {
@@ -2644,6 +2690,19 @@
           "tableTo": "user",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_run_trial_by_administrator_id_fk": {
+          "name": "bounty_run_trial_by_administrator_id_fk",
+          "tableFrom": "bounty_run",
+          "tableTo": "administrator",
+          "columnsFrom": [
+            "trial_by"
           ],
           "columnsTo": [
             "id"
@@ -2688,7 +2747,7 @@
         },
         "bounty_run_slot_check": {
           "name": "bounty_run_slot_check",
-          "value": "slot_state in ('held', 'kept', 'released')"
+          "value": "slot_state in ('held', 'kept', 'released', 'none')"
         },
         "bounty_run_via_check": {
           "name": "bounty_run_via_check",
@@ -2698,9 +2757,13 @@
           "name": "bounty_run_cooldown_check",
           "value": "cooldown_notice is null or (status = 'failed' and cooldown_notice in ('pending', 'sent', 'skipped'))"
         },
+        "bounty_run_trial_check": {
+          "name": "bounty_run_trial_check",
+          "value": "case when trial_by is null then entry_id is not null and user_id is not null and slot_state <> 'none' else entry_id is null and user_id is null and fee_credits = 0 and hold_id is null and slot_state = 'none' and api_key_id is null end"
+        },
         "bounty_run_counts_check": {
           "name": "bounty_run_counts_check",
-          "value": "fee_credits >= 0 and total_count >= 0 and (passed_count is null or passed_count between 0 and total_count) and (score is null or score between 0 and 100)"
+          "value": "seed >= 0 and fee_credits >= 0 and total_count >= 0 and (passed_count is null or passed_count between 0 and total_count) and (score is null or score between 0 and 100)"
         }
       },
       "isRLSEnabled": false
@@ -2828,7 +2891,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -3746,6 +3809,22 @@
           "method": "btree",
           "with": {}
         },
+        "credit_entry_bounty_reward_key": {
+          "name": "credit_entry_bounty_reward_key",
+          "columns": [
+            {
+              "expression": "ref_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "reason = 'bounty_reward'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "credit_entry_ree_idx": {
           "name": "credit_entry_ree_idx",
           "columns": [
@@ -3891,6 +3970,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "clawed_back_entry_id": {
+          "name": "clawed_back_entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "converted_paid": {
           "name": "converted_paid",
@@ -4081,6 +4166,10 @@
           "name": "credit_grant_bounty_funded_check",
           "value": "not bounty_funded or (not invite_funded and ((source = 'earned' and withdrawable_at is not null) or (source = 'pack' and converted_paid)))"
         },
+        "credit_grant_clawed_back_check": {
+          "name": "credit_grant_clawed_back_check",
+          "value": "clawed_back_entry_id is null or (bounty_funded and source = 'earned')"
+        },
         "credit_grant_origin_check": {
           "name": "credit_grant_origin_check",
           "value": "purchase_id is null or redemption_id is null"
@@ -4211,6 +4300,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "credit_hold_bounty_run_key": {
+          "name": "credit_hold_bounty_run_key",
+          "columns": [
+            {
+              "expression": "ref_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "kind = 'bounty_run'",
           "concurrently": false,
           "method": "btree",
           "with": {}

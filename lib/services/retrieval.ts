@@ -3,7 +3,7 @@
  * meaning and by keyword, fused; and the question's embedding, shared by
  * posts, follow-ups, private posts, 试问, MCP and discovery.
  */
-import { and, desc, eq, inArray, isNull, lte, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { RETRIEVAL_KEYWORD_ROWS, RETRIEVAL_OVERVIEWS_MAX, RETRIEVAL_RECALL, RETRIEVAL_TOP_K } from '@/lib/constants';
 import type { Passage } from '@/lib/domain/answer';
 import { rewriteTarget, scriptOf } from '@/lib/domain/cross-lingual';
@@ -25,13 +25,15 @@ export interface Retrieval {
 
 /**
  * Passages answers may use: ready, enabled ("参与回答") and not in the trash
- * (8.2). Explore's second level uses the same. `asOf`: only sources neither
- * added nor changed after that moment (a bounty's blind test answers from
- * its snapshot, docs/design/bounties.md §3.2).
+ * (8.2). Explore's second level uses the same. `sources`: only these
+ * sources -- a bounty's blind test answers from the ones in its snapshot
+ * whose text has not changed since (docs/design/bounties.md §3.2,
+ * `unchangedSources`); an empty list leaves nothing.
  */
-export function answerable(asOf?: Date | null): SQL[] {
+export function answerable(sources?: readonly string[] | null): SQL[] {
   const base = [eq(schema.knowledge.status, 'ready'), eq(schema.knowledge.enabled, true), isNull(schema.knowledge.deletedAt)];
-  return asOf ? [...base, lte(schema.knowledge.createdAt, asOf), lte(schema.knowledge.updatedAt, asOf)] : base;
+  if (!sources) return base;
+  return sources.length ? [...base, inArray(schema.knowledge.id, [...sources])] : [...base, sql`false`];
 }
 
 type Recalled = Omit<Passage, 'chunkId' | 'similarity'> & { id: string };
@@ -41,7 +43,7 @@ type Recalled = Omit<Passage, 'chunkId' | 'similarity'> & { id: string };
  * the planner off the global HNSW index, which filters after it searches
  * and can miss a small Ree's rows entirely), nearest first.
  */
-async function semanticRecall(reeId: string, embedded: QuestionVector, asOf: Date | null = null): Promise<(Recalled & { similarity: number })[]> {
+async function semanticRecall(reeId: string, embedded: QuestionVector, sources: readonly string[] | null = null): Promise<(Recalled & { similarity: number })[]> {
   const literal = `[${embedded.vector.join(',')}]`;
   /* Only passages with a vector in the question's space: never a comparison across models (embedding-space.ts). */
   const stored = chunkVector(embedded.space);
@@ -57,7 +59,7 @@ async function semanticRecall(reeId: string, embedded: QuestionVector, asOf: Dat
     })
     .from(schema.chunk)
     .innerJoin(schema.knowledge, eq(schema.knowledge.id, schema.chunk.knowledgeId))
-    .where(and(eq(schema.chunk.reeId, reeId), ...answerable(asOf), sql`${stored} is not null`))
+    .where(and(eq(schema.chunk.reeId, reeId), ...answerable(sources), sql`${stored} is not null`))
     /* Equal distances by id, so a tie across the limit reads the same rows every time. */
     .orderBy(sql`(${stored} <=> ${literal}::vector) + 0`, schema.chunk.id)
     .limit(RETRIEVAL_RECALL);
@@ -83,7 +85,7 @@ async function semanticRecall(reeId: string, embedded: QuestionVector, asOf: Dat
  * transaction, where `create index concurrently` cannot, and a plain build
  * would hold up writes to `chunk` for the whole build.
  */
-async function keywordRecall(reeId: string, terms: readonly string[], asOf: Date | null = null): Promise<(Recalled & { coverage: number })[]> {
+async function keywordRecall(reeId: string, terms: readonly string[], sources: readonly string[] | null = null): Promise<(Recalled & { coverage: number })[]> {
   if (terms.length === 0) return [];
   const c = schema.chunk;
   const k = schema.knowledge;
@@ -98,7 +100,7 @@ async function keywordRecall(reeId: string, terms: readonly string[], asOf: Date
       from ${c}
       inner join ${k} on ${k.id} = ${c.knowledgeId}
       cross join lateral (select lower(${c.content}) as text offset 0) as lowered
-      where ${and(eq(c.reeId, reeId), ...answerable(asOf))} and (${sql.join(terms.map(present), sql` or `)})
+      where ${and(eq(c.reeId, reeId), ...answerable(sources))} and (${sql.join(terms.map(present), sql` or `)})
     ) as matched
     where hits > 0
     order by hits desc, id
@@ -139,20 +141,20 @@ function ownMatches<T extends { content: string }>(question: string, terms: read
  * passage, and even at a fraction of the weight they tip rank fusion's
  * near-ties towards those (cross-lingual.ts). Whatever was evidence as
  * asked still is, and the question's own legs stand in should both of the
- * rewrite's come back empty. With `asOf`, every leg and the overviews read
- * only the sources `answerable(asOf)` keeps.
+ * rewrite's come back empty. With `sources`, every leg and the overviews
+ * read only the sources `answerable(sources)` keeps.
  */
-export async function retrieve(reeId: string, question: string, embedded?: QuestionVector, options: { rewrite?: Rewriter; asOf?: Date | null } = {}): Promise<Retrieval> {
-  const asOf = options.asOf ?? null;
+export async function retrieve(reeId: string, question: string, embedded?: QuestionVector, options: { rewrite?: Rewriter; sources?: readonly string[] | null } = {}): Promise<Retrieval> {
+  const sources = options.sources ?? null;
   const asked = embedded ?? (await embedQuestion(question));
   const terms = searchTerms(question);
-  const [semantic, keyword] = await Promise.all([semanticRecall(reeId, asked, asOf), keywordRecall(reeId, terms, asOf)]);
+  const [semantic, keyword] = await Promise.all([semanticRecall(reeId, asked, sources), keywordRecall(reeId, terms, sources)]);
 
   const target = options.rewrite ? rewriteTarget(question, semantic.map((row) => row.content)) : null;
   const rewrite = target ? await options.rewrite!(target) : null;
   /* A model switch between the two embeddings leaves the rewrite's vector in another space: its keyword leg still counts. */
   const [again, rewriteKeyword] = rewrite
-    ? await Promise.all([rewrite.vector && rewrite.vector.space === asked.space ? semanticRecall(reeId, rewrite.vector, asOf) : [], keywordRecall(reeId, rewrite.terms, asOf)])
+    ? await Promise.all([rewrite.vector && rewrite.vector.space === asked.space ? semanticRecall(reeId, rewrite.vector, sources) : [], keywordRecall(reeId, rewrite.terms, sources)])
     : [[], []];
   const searched = rewrite && (again.length > 0 || rewriteKeyword.length > 0) ? rewrite : null;
   const own = searched ? ownMatches(question, terms, keyword) : [];
@@ -193,7 +195,7 @@ export async function retrieve(reeId: string, question: string, embedded?: Quest
   const rewritten = searched ? searched.query || searched.terms.join(' ') : null;
   /* A question about the sources themselves also sees each source whole, the closest sources first. */
   if (isLibraryQuestion(question)) {
-    const overviews = await sourceOverviews(reeId, [...new Set([...semantic, ...again].map((row) => row.knowledgeId))], asOf);
+    const overviews = await sourceOverviews(reeId, [...new Set([...semantic, ...again].map((row) => row.knowledgeId))], sources);
     if (overviews.length) return { passages: [...overviews, ...passages], bestSimilarity, evidence: true, model, rewrite: rewritten };
   }
   return { passages, bestSimilarity, evidence, model, rewrite: rewritten };
@@ -207,7 +209,7 @@ const OVERVIEW_READ_CHARS = 2000;
  * question time (nothing to keep in sync, nothing to backfill): the sources
  * recall ranked first, then the most recently updated.
  */
-export async function sourceOverviews(reeId: string, ranked: readonly string[], asOf: Date | null = null): Promise<Passage[]> {
+export async function sourceOverviews(reeId: string, ranked: readonly string[], sources: readonly string[] | null = null): Promise<Passage[]> {
   const k = schema.knowledge;
   const rows = await db()
     .select({
@@ -222,7 +224,7 @@ export async function sourceOverviews(reeId: string, ranked: readonly string[], 
       labels: sql<string[] | null>`case when ${k.kind} in ('github', 'site') then (select jsonb_agg(c ->> 'label') from (select jsonb_array_elements(${k.children}) as c limit 20) as first) end`,
     })
     .from(k)
-    .where(and(eq(k.reeId, reeId), ...answerable(asOf)))
+    .where(and(eq(k.reeId, reeId), ...answerable(sources)))
     .orderBy(ranked.length ? sql`case when ${inArray(k.id, [...ranked])} then 0 else 1 end` : sql`1`, desc(k.updatedAt))
     .limit(RETRIEVAL_OVERVIEWS_MAX);
   const rank = (id: string) => (ranked.includes(id) ? ranked.indexOf(id) : ranked.length);
