@@ -112,6 +112,39 @@ export function EntryCard({ item, viewer, now, onAppeal }: EntryCardProps) {
   const snap = (run: ViewerRun) => <Snap>{fill(c.snap, { ree: entry.reeName, when: formatTodayOrDate(run.snapshotAt, now, locale), n: run.snapshotSources })}</Snap>;
   const reeLine = <Snap icon="book">{fill(entry.reePublic ? c.reeLine.public : c.reeLine.private, { ree: entry.reeName })}</Snap>;
   const runCode = (run: ViewerRun) => `RUN-${run.id.replace(/-/g, '').slice(0, 4).toUpperCase()}`;
+  /* A failed run may be appealed within 14 days of its end, each once, while the bounty's three are not used up (§4). */
+  const runAppeal = (run: ViewerRun) => viewer.appeals.find((one) => one.kind === 'run' && one.runId === run.id);
+  const appealUntil = (run: ViewerRun) => (run.finishedAt ? new Date(new Date(run.finishedAt).getTime() + BOUNTY_LIMITS.appealDays * DAY).toISOString() : null);
+  const canAppealRun = (run: ViewerRun) => {
+    const until = appealUntil(run);
+    return run.status === 'failed' && !runAppeal(run) && until !== null && new Date(until).getTime() > now && viewer.appealsLeft > 0;
+  };
+  /* The failed runs before the latest that can still be appealed, or were: each with its appeal link or its appeal. */
+  const earlier = viewer.runs.slice(1).filter((run) => run.status === 'failed' && (canAppealRun(run) || runAppeal(run)?.status === 'open'));
+  const earlierRuns = earlier.length > 0 && (
+    <div className="bt-earlier">
+      <b>{c.fail.earlier}</b>
+      <ul>
+        {earlier.map((run) => {
+          const appeal = runAppeal(run);
+          const until = appealUntil(run)!;
+          return (
+            <li key={run.id}>
+              <span>{fill(c.fail.earlierRun, { n: ordinal(run), passed: run.passedCount ?? 0, total: run.totalCount, date: formatShortDate(run.finishedAt!, now, locale) })}</span>
+              {appeal ? (
+                <span className="bt-fine">{c.appealSent.badge}</span>
+              ) : (
+                <button type="button" className="bt-textlink" onClick={() => onAppeal({ runId: run.id }, until)}>
+                  <Icon name="msg" className="" />
+                  {fill(c.fail.earlierAppeal, { date: formatShortDate(until, now, locale) })}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
 
   /* A run in progress: ask how far it got every 5 seconds; when it is done, the page reloads with its result. */
   const running = latest && isOpen(latest.status) ? latest.id : null;
@@ -340,15 +373,16 @@ export function EntryCard({ item, viewer, now, onAppeal }: EntryCardProps) {
             {left} · {fill(c.error.code, { code: runCode(latest) })}
           </span>
         </div>
+        {earlierRuns}
       </Frame>
     );
   }
 
   /* ---- not passed, perhaps waiting out the gap ---- */
   if (latest?.status === 'failed') {
-    const appeal = viewer.appeals.find((one) => one.kind === 'run' && one.runId === latest.id);
-    const until = latest.finishedAt ? new Date(new Date(latest.finishedAt).getTime() + BOUNTY_LIMITS.appealDays * DAY).toISOString() : null;
-    const canAppeal = !appeal && until !== null && new Date(until).getTime() > now && viewer.appealsLeft > 0;
+    const appeal = runAppeal(latest);
+    const until = appealUntil(latest);
+    const canAppeal = canAppealRun(latest);
     return (
       <Frame tone="no" badge={<Badge tone="err" icon="close">{c.fail.badge}</Badge>} line={snap(latest)}>
         <ScoreBlock tone="err" value={`${latest.passedCount ?? 0} / ${latest.totalCount}`} note={fill(c.fail.scoreNote, { score: latest.score ?? 0 })} />
@@ -374,6 +408,7 @@ export function EntryCard({ item, viewer, now, onAppeal }: EntryCardProps) {
             {c.fail.appeal}
           </button>
         )}
+        {earlierRuns}
       </Frame>
     );
   }
@@ -389,6 +424,7 @@ export function EntryCard({ item, viewer, now, onAppeal }: EntryCardProps) {
         {startButton(fill(c.joined.start, { fee }), 'play')}
         <span className="bt-fine">{viewer.runsLeft === 0 ? c.fail.noRuns : [left, pay, c.joined.place].filter(Boolean).join(' · ')}</span>
       </div>
+      {earlierRuns}
     </Frame>
   );
 }

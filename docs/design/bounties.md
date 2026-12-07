@@ -24,7 +24,7 @@
 | O4 | **评分标准的形式** | 第 47 版：评分标准是几条，"每条都满足才算这题通过"；另有准确度 ≥ 7、出处 ≥ 6 的门槛（上一版 Q2） | 两个都用：评分模型逐条判断评分标准，再打准确度和出处两个分。**每条标准都满足，并且两个分都达到门槛**，这题才算通过。门槛可以按悬赏调整（Q2 已定），公开规则里不写数字 |
 | O5 | **「关注中」**（第 47 版「我的悬赏」新画的） | 「我的悬赏」里有一张"关注中 · 还没选 Ree"的卡；但详情页没画「关注」按钮 | 第一期不做关注。「我的悬赏」只列参加过的悬赏。要做的话，详情页右栏得先补画一个按钮，之后另开一期 |
 | O6 | **盲测费从哪个余额扣** | 第 47 版参加框写"先用赠送的（注册礼、兑换码），不够再用充值的" | 照账本现在的顺序扣（`lib/domain/credits.ts` 的 `spendOrder`：Plan → 赠送 → Pack），不为悬赏另排顺序。确认框按这次实际要扣的写，例如"从赠送余额扣 200（剩 1,800）"。设计稿的例子里没有 Plan，所以写出来和设计稿一样 |
-| O7 | **谁能参加** | 上一版：自己的 Ree，管理员和官方账号的 Ree 不能参加 | 任何登录、没被停用、没被禁止参加悬赏（§11.1）的用户都能参加；不要求 KYC、认证或账号年龄。`role = 'official'` 的账号和管理员本人的账号不能参加 |
+| O7 | **谁能参加** | 上一版：自己的 Ree，管理员和官方账号的 Ree 不能参加 | 任何登录、没被停用、没被禁止参加悬赏（§11.1）的用户都能参加；不要求 KYC、认证或账号年龄。re0 自己的账号不能参加，满足任一条就算：`role = 'official'`；在后台「悬赏设置」的「不能参加悬赏的网站账号」里（`bounty_settings.excluded_user_ids`，填邮箱或账号 ID，保存时换成 ID，找不到的拒绝保存，记审计）；邮箱和一个没停用的管理员相同（只是补充检查，不靠它）。参加、开始盲测、发奖时都查一次：参加后才变成官方账号或被列进去的，开始盲测时拒绝（`staff`），发奖时也拒绝（`staff`） |
 | O8 | **谁能发布悬赏** | 只有管理员（已定） | 只有管理员，第一期不让用户提议或出资（已定，列在这里方便确认） |
 | O9 | **默认数值和全站预算上限** | 设计稿的例子：奖励 8,000–30,000，名额 3–10，盲测费 100–300 | 后台新建悬赏时的默认值：奖励 20,000、名额 5、盲测费 200、每人 3 次、间隔 6 小时、领奖后公开 90 天（盲测费、次数、间隔、公开天数这四项已定，奖励和名额是新建时的默认值，管理员每次都可以改）。全站上限 `max_open_budget`（所有没结束的悬赏还没发出的预算加起来）默认 **1,000,000 credits（100 美元）**，在后台可以改 |
 | O10 | **一个人被驳回后能不能换一个 Ree 再参加** | 上一版："这个 Ree 不能再参加这个悬赏"；没说能不能换 Ree | 能：每人同时只能有 1 个有效参赛（`entered`、`pending_review`、`approved`、`awarded`），被驳回或撤回后可以换一个 Ree 再参加。次数按人算（3 次不变），所以换 Ree 不会多出次数 |
@@ -126,6 +126,8 @@ entered ──盲测过关──▶ pending_review ──确认过关──▶ a
 - `approved`：管理员确认过关，名额继续占着，等「奖励发放」（O2）。在发放页「暂缓」只写原因（`payout_hold_note`），状态不变。
 - `awarded`：奖励写进账本，名额永久占用，开始算 90 天保持公开期（`keep_public_until`）。
 - 每人同时只能有 1 个有效参赛（`entered`、`pending_review`、`approved`、`awarded`，O10）。
+- 参加时必须勾选参加框里的确认（`acceptTerms: true`，否则 `422 terms_required`）。参赛记下 `terms_accepted_at` 和当时的条款版本 `terms_version_at`（那一刻的 `bounty_settings.terms_confirmed_at`；条款没确认时为空，只会出现在非正式环境）。
+- re0 自己的账号（O7）不能参加，参加后才变成的，开始盲测和发奖时拒绝。
 - 撤回（`withdrawn`）以后，这个 Ree 也不能再参加这个悬赏：`unique (bounty_id, ree_id)` 不分状态。撤回的确认框要写明这一点。
 - 参赛和发奖都要锁 `ree` 行，顺序是 `bounty` → `ree` → 参赛。这样它们不会和转私有、暂停发布、删除、下架同时发生。不经过悬赏的改动（用户自己把 Ree 转私有、暂停发布、删除）是 `ree` → 参赛；下架拿过奖励的 Ree 之后还要拿这个人的提现锁，再锁提现申请和 credits；申请提现先拿提现锁，再锁账号和 credits。全部顺序写在 `lib/services/bounty-places.ts` 开头。
 
@@ -324,7 +326,7 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 
 **`bounty_question`**（不公开）：`id`、`bounty_id`（cascade）、`ordinal`（1–10）、`kind`（`answer` / `decline`）、`question`（≤ 300 字）、`variants` jsonb `[{text, draft}]`（≤ 3，check）、`reference_answer`（≤ 4,000 字，拒答题为空）、`rubric` text[]（1–6 条，每条 ≤ 200 字、不换行，check）、`created_at`、`updated_at`。`unique (bounty_id, ordinal)`。发布时检查：5–10 道，`decline` 最多 2 道，`answer` 题都有参考答案和至少 1 条标准，每题至少 1 个不是草稿的改写。
 
-**`bounty_entry`**：`id`、`bounty_id`、`ree_id`、`user_id`、`status`（`entered` `pending_review` `approved` `awarded` `rejected` `withdrawn` `disqualified`）、`passing_run_id`、`slot_held_until`、`review_due_at`、`review_note`、`reviewed_by`、`reviewed_at`、`approved_by`、`approved_at`、`payout_hold_note`、`awarded_by`、`awarded_at`、`award_grant_id`（→ `credit_grant.id`）、`keep_public_until`、`keep_public_broken_at`、`clawed_back_credits`、`rejections`（驳回过几次）、`created_at`、`withdrawn_at`。`passing_run_id` → `bounty_run.id`（两张表互相引用，外键在两张表都建好后再加）。
+**`bounty_entry`**：`id`、`bounty_id`、`ree_id`、`user_id`、`status`（`entered` `pending_review` `approved` `awarded` `rejected` `withdrawn` `disqualified`）、`passing_run_id`、`slot_held_until`、`review_due_at`、`review_note`、`reviewed_by`、`reviewed_at`、`approved_by`、`approved_at`、`payout_hold_note`、`awarded_by`、`awarded_at`、`award_grant_id`（→ `credit_grant.id`）、`keep_public_until`、`keep_public_broken_at`、`clawed_back_credits`、`rejections`（驳回过几次）、`terms_accepted_at`、`terms_version_at`（§2.2）、`created_at`、`withdrawn_at`。`passing_run_id` → `bounty_run.id`（两张表互相引用，外键在两张表都建好后再加）。
 - `unique (bounty_id, ree_id)`：驳回或撤回后，这个 Ree 不能再参加这个悬赏。
 - 部分唯一 `(bounty_id, user_id) where status in ('entered', 'pending_review', 'approved', 'awarded')`：每人一个有效参赛（O10），也保证每人最多拿一次奖励。
 - 部分唯一 `(ree_id) where status in ('entered', 'pending_review', 'approved')`：一个 Ree 同一时间只参加一个悬赏。拿过奖励的 Ree 不能再参加，由服务端查 `awarded` 记录挡住。
@@ -341,7 +343,7 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 
 **`bounty_ban`**：`user_id` pk、`reason`（`keep_public` `violation` `multi_account`）、`entry_id`、`created_by`（管理员，主人自己触发时为空）、`created_at`。有这一行的账号不能参加、不能开始盲测；已经 `entered` 的参赛变 `disqualified`，进行中的盲测跑完，但不发奖。
 
-**`bounty_settings`**（一行）：`max_open_budget`、默认盲测费、默认次数、默认冷却、默认保持公开天数、`terms_confirmed_at`、`terms_confirmed_by`、`revision`。
+**`bounty_settings`**（一行）：`max_open_budget`、默认盲测费、默认次数、默认冷却、默认保持公开天数、`terms_confirmed_at`、`terms_confirmed_by`、`excluded_user_ids`（不能参加的网站账号，O7）、`revision`。
 
 ### 6.3 现有表和代码的改动
 
@@ -452,7 +454,7 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 | `/admin/bounties/payouts` | `admin-payout` | 统计（待批准、本月已发、各悬赏的预算用量）；表格（用户、悬赏、金额、KYC 状态、审核人）；批准发放、暂缓（写原因）。"KYC 没完成也能批准" | `bounty.award` `bounty.payout_hold` |
 | `/admin/rees/[id]` 下架框 | `console-rees` 下架 | 拿过奖励的 Ree 多一步"理由类别"（§5.4 A） | `bounty.takedown_clawback` `bounty.takedown_keep` |
 | `/admin/payouts/[id]` | 提现详情 | 资金来源多一项「悬赏奖励」；"悬赏奖励走同一个提现流程"的说明链到奖励发放；重复领奖时的扣回（§5.4 B） | `bounty.duplicate_clawback` |
-| 悬赏设置（`/admin/bounties` 右上角） | 设计稿没画，按后台设置页的样子做 | 全站预算上限、默认值、条款已确认 | `bounty.settings` |
+| 悬赏设置（`/admin/bounties` 右上角） | 设计稿没画，按后台设置页的样子做 | 全站预算上限、默认值、不能参加悬赏的网站账号（O7）、条款已确认 | `bounty.settings` |
 | `/admin/audit` | `aud-d` | 悬赏的审计记录照现有的方式显示 | — |
 
 所有改动都先锁行，按 `revision` 防止两个标签页互相覆盖；要写理由的操作走确认框。题目只在出题页、审核页、申诉页显示。

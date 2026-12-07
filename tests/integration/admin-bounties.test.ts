@@ -3,7 +3,8 @@
  * drafts, saving against a revision, questions while nobody has entered and
  * none after (Q24), the publish checks (O1, O3, O9), the budget cap under
  * concurrent publishes, pausing, resuming, ending, cancelling, the home
- * page's one bounty, deleting drafts, the settings, and paraphrase drafts
+ * page's one bounty, deleting drafts, the settings (the accounts that may
+ * not enter among them, by email or id), and paraphrase drafts
  * from the model. The audit records every write and never a question's text.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -38,6 +39,7 @@ const statusRoute = await import('@/app/api/admin/bounties/[id]/status/route');
 const publishRoute = await import('@/app/api/admin/bounties/[id]/publish/route');
 const featureRoute = await import('@/app/api/admin/bounties/[id]/feature/route');
 const paraphrasesRoute = await import('@/app/api/admin/bounties/paraphrases/route');
+const settingsRoute = await import('@/app/api/admin/bounty-settings/route');
 
 let fake: FakeOpenAi;
 /* The terms gate's test needs no database; the rest skip without one, and so do these. */
@@ -441,6 +443,57 @@ describeWithDb('the list and the settings', () => {
       termsConfirmed: false,
       revision: now.revision + 1,
     });
+  });
+
+  it('takes the accounts that may not enter by email or id, stores their ids, refuses ones it cannot find, and audits the list', async () => {
+    const admin = await consoleAdministrator();
+    const account = async () => {
+      const subject = uniqueName('excluded');
+      const email = `${subject}@example.test`;
+      const { userId } = await createSession({ provider: 'github', subject, handle: subject, email, displayName: 'X', avatarUrl: null }, 'en', '/');
+      return { userId, email };
+    };
+    const [one, two] = [await account(), await account()];
+    const current = await bounties.readBountySettings(admin);
+    const values = {
+      maxOpenBudget: current.maxOpenBudget,
+      defaultRunFee: current.defaultRunFee,
+      defaultMaxRuns: current.defaultMaxRuns,
+      defaultCooldownMinutes: current.defaultCooldownMinutes,
+      defaultKeepPublicDays: current.defaultKeepPublicDays,
+      termsConfirmed: current.termsConfirmedAt !== null,
+    };
+    const kept = current.excludedUsers.map((user) => user.id);
+    const { revision } = await bounties.saveBountySettings(admin.id, { ...values, excludedAccounts: [...kept, ` ${one.email.toUpperCase()} `, two.userId, one.userId], revision: current.revision });
+    const saved = await bounties.readBountySettings(admin);
+    expect(saved.excludedUsers.map((user) => user.id)).toEqual([...kept, one.userId, two.userId]);
+    expect(saved.excludedUsers.at(-1)).toMatchObject({ id: two.userId, email: two.email });
+    const [row] = await db().select({ ids: schema.bountySettings.excludedUserIds }).from(schema.bountySettings);
+    expect(row!.ids).toEqual([...kept, one.userId, two.userId]);
+    const audited = (await db().select().from(schema.adminAudit).where(and(eq(schema.adminAudit.action, 'bounty.settings'), eq(schema.adminAudit.administratorId, admin.id)))).at(-1)!;
+    expect((audited.before as { excludedUserIds: string[] }).excludedUserIds).toEqual(kept);
+    expect((audited.after as { excludedUserIds: string[] }).excludedUserIds).toEqual([...kept, one.userId, two.userId]);
+
+    /* Left out, the list stays; an unknown email or id is refused by name, and nothing is saved. */
+    const { revision: next } = await bounties.saveBountySettings(admin.id, { ...values, revision });
+    expect((await bounties.readBountySettings(admin)).excludedUsers).toHaveLength(kept.length + 2);
+    const unknown = await bounties.saveBountySettings(admin.id, { ...values, excludedAccounts: [one.email, 'nobody@example.test', crypto.randomUUID()], revision: next }).catch((error: unknown) => error);
+    expect(unknown).toBeInstanceOf(bounties.ExcludedAccountsError);
+    expect((unknown as InstanceType<typeof bounties.ExcludedAccountsError>).code).toBe('unknown_accounts');
+    expect((unknown as InstanceType<typeof bounties.ExcludedAccountsError>).accounts).toEqual(['nobody@example.test', expect.any(String)]);
+    await refused(bounties.saveBountySettings(admin.id, { ...values, excludedAccounts: 'x', revision: next }), 'invalid_settings');
+    expect((await bounties.readBountySettings(admin)).revision).toBe(next);
+
+    /* Through the route, the refusal names them. */
+    vi.stubEnv('APP_BASE_URL', 'http://localhost:3000');
+    session.token = (await openAdminSession(admin.id)).token;
+    const put = (payload: unknown) =>
+      settingsRoute.PUT(new NextRequest('http://localhost:3000/api/admin/bounty-settings', { method: 'PUT', headers: { origin: 'http://localhost:3000', 'content-type': 'application/json' }, body: JSON.stringify(payload) }));
+    const response = await put({ ...values, excludedAccounts: ['ghost@example.test'], revision: next });
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({ error: 'unknown_accounts', accounts: ['ghost@example.test'] });
+    expect((await put({ ...values, excludedAccounts: kept, revision: next })).status).toBe(200);
+    expect((await bounties.readBountySettings(admin)).excludedUsers.map((user) => user.id)).toEqual(kept);
   });
 });
 

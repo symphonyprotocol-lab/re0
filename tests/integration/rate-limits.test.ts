@@ -1,7 +1,8 @@
 /**
  * The user-route limiter (lib/http/rate-limit.ts): once an account's window
  * is full, asking (a private question), upload tokens, domain checks,
- * browsing and starting a self-test answer 429 before doing any work, and another account is
+ * browsing, starting a self-test, publishing, and entering or withdrawing
+ * from a bounty answer 429 before doing any work, and another account is
  * unaffected.
  */
 import { freezeDateAtWindowStart, TEST_DATABASE_URL, uniqueName } from './setup';
@@ -18,6 +19,8 @@ import { POST as verifyDomain } from '@/app/api/domains/[id]/verify/route';
 import { GET as browse } from '@/app/api/explore/route';
 import { POST as startSelfTest } from '@/app/api/rees/[id]/self-tests/route';
 import { POST as publishRee } from '@/app/api/rees/[id]/publication/route';
+import { POST as enterBounty } from '@/app/api/bounties/[slug]/entries/route';
+import { DELETE as withdrawEntry } from '@/app/api/bounties/entries/[id]/route';
 import type { RateLimitName } from '@/lib/http/rate-limit';
 
 let token: string | undefined;
@@ -52,13 +55,15 @@ function post(path: string, payload: unknown, method = 'POST') {
 }
 
 const domainId = '0c8f4f43-1f0a-4cf5-9f44-8a4c7bd5e222';
-const routes: [RateLimitName, () => Promise<Response>][] = [
+const routes: [RateLimitName, () => Promise<Response>, string?][] = [
   ['ask', () => ask(post('/api/posts/private', { question: 'hi', reeIds: [] }))],
   ['uploadToken', () => uploadToken(post('/api/upload-token', { purpose: 'avatar', contentType: 'image/png', size: 10 }))],
   ['domainVerify', () => verifyDomain(post(`/api/domains/${domainId}/verify`, {}), { params: Promise.resolve({ id: domainId }) })],
   ['browse', () => browse(new NextRequest(`${base}/api/explore?sort=answers`))],
   ['selfTest', () => startSelfTest(post(`/api/rees/${domainId}/self-tests`, { maxCost: 0 }), { params: Promise.resolve({ id: domainId }) })],
   ['publish', () => publishRee(post(`/api/rees/${domainId}/publication`, { isPublished: true }), { params: Promise.resolve({ id: domainId }) })],
+  ['bountyEntry', () => enterBounty(post('/api/bounties/no-such-bounty/entries', { reeId: domainId, acceptTerms: true }), { params: Promise.resolve({ slug: 'no-such-bounty' }) }), 'entering'],
+  ['bountyEntry', () => withdrawEntry(post(`/api/bounties/entries/${domainId}`, {}, 'DELETE'), { params: Promise.resolve({ id: domainId }) }), 'withdrawing'],
 ];
 
 suite('user route rate limits', () => {
@@ -80,8 +85,8 @@ suite('user route rate limits', () => {
     if (ids.length) await db().delete(schema.user).where(inArray(schema.user.id, ids));
   });
 
-  for (const [name, call] of routes) {
-    it(`${name}: refuses a full window before doing any work`, async () => {
+  for (const [name, call, label] of routes) {
+    it(`${label ? `${name} (${label})` : name}: refuses a full window before doing any work`, async () => {
       const fresh = await signedInUser();
       const before = await call();
       expect(before.status).not.toBe(429);

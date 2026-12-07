@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { BOUNTY_LIMITS } from '@/lib/domain/bounty';
 import type { PublicBounty, SpendSource, ViewerRee, ViewerState } from '@/lib/services/bounties';
 import { gapWords, textIn } from '@/components/bounties/words';
@@ -9,7 +9,7 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { Dialog } from '@/components/ui/kit/dialog';
 import { Button, Checkbox, Field, Note, ReeMarkAvatar, Textarea } from '@/components/ui/kit/parts';
-import { ChoiceCards } from '@/components/ui/kit/records';
+import { ChoiceCards, SearchField } from '@/components/ui/kit/records';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber, formatShortDate } from '@/i18n/format';
 import type { Messages } from '@/i18n';
@@ -54,28 +54,72 @@ function whyNot(ree: ViewerRee, b: Words, locale: Locale): string {
 }
 
 /**
+ * More of the viewer's Rees than the page carried: a search by name or
+ * handle, and the next page. Only someone with more than one page of Rees
+ * sees it (`viewer.reesMore`).
+ */
+function useReePages(slug: string, first: ViewerRee[], firstMore: boolean) {
+  const [query, setQuery] = useState('');
+  const [list, setList] = useState(first);
+  const [more, setMore] = useState(firstMore);
+  const [loading, setLoading] = useState(false);
+  const asked = useRef(0);
+  const load = async (q: string, offset: number) => {
+    const ask = ++asked.current;
+    setLoading(true);
+    const answer = await api<{ rees?: ViewerRee[]; more?: boolean }>(`/api/bounties/${encodeURIComponent(slug)}/rees?${new URLSearchParams({ q, offset: String(offset) })}`);
+    if (ask !== asked.current) return;
+    setLoading(false);
+    if (!answer.ok || !answer.data.rees) return;
+    const rees = answer.data.rees;
+    setList((current) => (offset ? [...current, ...rees.filter((one) => !current.some((had) => had.id === one.id))] : rees));
+    setMore(Boolean(answer.data.more));
+  };
+  useEffect(() => {
+    if (!firstMore) return;
+    const q = query.trim();
+    if (!q) {
+      asked.current += 1;
+      setList(first);
+      setMore(firstMore);
+      setLoading(false);
+      return;
+    }
+    const timer = setTimeout(() => void load(q, 0), 250);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- searches again only when the query changes
+  }, [query]);
+  return { searchable: firstMore, query, setQuery, list, more, loading, loadMore: () => void load(query.trim(), list.length) };
+}
+
+/**
  * 参加框 (v47 `enter`, `enter-none`): pick one of your Rees -- those that
  * may not enter are greyed with the reason -- see what a run costs and where
  * it is paid from, and say you understand. With none that may enter, the
- * two ways to build one.
+ * two ways to build one. The page carries the first `REE_PAGE` Rees, those
+ * that may enter first; past that, a search and 「显示更多」.
  */
 export function EnterDialog({ open, onClose, item, viewer }: { open: boolean; onClose: () => void; item: PublicBounty; viewer: ViewerState }) {
   const { t, locale } = useI18n();
   const b = t.bounties;
   const e = b.enter;
   const router = useRouter();
+  const pages = useReePages(item.slug, viewer.rees, viewer.reesMore);
   const eligible = viewer.rees.filter((ree) => ree.refusal === null);
   const [picked, setPicked] = useState(eligible[0]?.id ?? '');
+  const seen = useRef(new Map<string, ViewerRee>());
+  for (const one of pages.list) seen.current.set(one.id, one);
+  const shown = [...pages.list.filter((one) => one.refusal === null), ...pages.list.filter((one) => one.refusal !== null)];
   const [ack, setAck] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const none = eligible.length === 0;
-  const ree = viewer.rees.find((one) => one.id === picked) ?? null;
+  const ree = seen.current.get(picked) ?? null;
   const submit = async () => {
     if (!ree || !ack) return;
     setBusy(true);
     setError(null);
-    const answer = await api<{ entryId?: string; error?: string }>(`/api/bounties/${encodeURIComponent(item.slug)}/entries`, { method: 'POST', json: { reeId: ree.id } });
+    const answer = await api<{ entryId?: string; error?: string }>(`/api/bounties/${encodeURIComponent(item.slug)}/entries`, { method: 'POST', json: { reeId: ree.id, acceptTerms: ack } });
     setBusy(false);
     if (answer.ok) {
       onClose();
@@ -132,13 +176,15 @@ export function EnterDialog({ open, onClose, item, viewer }: { open: boolean; on
         </div>
       ) : (
         <div className="bt-dlg">
+          {pages.searchable && <SearchField className="bt-ree-search" placeholder={e.search} value={pages.query} onChange={(event) => pages.setQuery(event.target.value)} />}
+          {pages.searchable && pages.query.trim() && !pages.loading && shown.length === 0 && <p className="bt-fine">{e.noMatch}</p>}
           <ChoiceCards
             name="bounty-ree"
             column
             label={e.pick}
             value={picked}
             onChange={setPicked}
-            items={[...eligible, ...viewer.rees.filter((one) => one.refusal !== null)].map((one) => ({
+            items={shown.map((one) => ({
               value: one.id,
               lead: <ReeMarkAvatar ree={one} size={34} />,
               label: one.name,
@@ -152,6 +198,11 @@ export function EnterDialog({ open, onClose, item, viewer }: { open: boolean; on
               ) : undefined,
             }))}
           />
+          {pages.more && (
+            <Button look="white" small busy={pages.loading} onClick={pages.loadMore}>
+              {e.more}
+            </Button>
+          )}
           {ree && !(ree.isPublic && ree.isPublished) && (
             <Note tone="warn" icon="globe">
               {fill(e.privateNote, { days: item.keepPublicDays })}

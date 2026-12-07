@@ -7,6 +7,10 @@
 .bt-quiet { color: var(--color-re-muted); font-size: 13.5px; font-weight: 700; }
 .bt-textlink { display: inline-flex; align-items: center; gap: 4px; justify-self: start; color: var(--color-re-coral-600); font-weight: 800; text-align: left; cursor: pointer; }
 .bt-textlink:hover { text-decoration: underline; text-underline-offset: 3px; }
+.bt-earlier { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--color-re-line); font-size: 13px; }
+.bt-earlier > b { font-size: 12.5px; font-weight: 800; }
+.bt-earlier ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.bt-earlier li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; color: var(--color-re-muted); font-weight: 700; }
 .bt-textlink > svg { flex: none; width: 14px; height: 14px; }
 .bt-textlink.is-quiet { justify-self: center; color: var(--color-re-muted); font-size: 12.5px; }
 
@@ -90,6 +94,8 @@
 
 /* ---- the dialogs ---- */
 .bt-dlg { display: grid; gap: 14px; }
+.bt-dlg .bt-ree-search { flex: none; height: 38px; border: 1px solid var(--color-re-line); box-shadow: none; }
+.bt-dlg > .ui-btn { justify-self: start; }
 .bt-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .bt-opt { display: grid; gap: 6px; padding: 14px 16px; border-radius: 20px; background: var(--color-re-card); box-shadow: var(--shadow-re-md); color: var(--color-re-muted); font-size: 13px; font-weight: 600; text-align: left; transition: transform 0.15s; }
 .bt-opt:hover { transform: translateY(-2px); }

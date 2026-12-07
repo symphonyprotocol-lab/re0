@@ -9,7 +9,7 @@
  * writes the entry (§2.2), so it never races a takedown, a delete or another
  * entry of the same Ree or person.
  */
-import { and, asc, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import {
   ACTIVE_ENTRY_STATUSES,
   BOUNTY_DEFAULTS,
@@ -31,9 +31,10 @@ import {
   type RunStatus,
 } from '@/lib/domain/bounty';
 import { allocate, availableOf, InsufficientCredits, type SpendableGrant } from '@/lib/domain/credits';
+import { likePattern } from '@/lib/domain/list';
 import type { GrantSource } from '@/lib/constants';
 import { db, schema, type Executor } from '@/lib/infra/db';
-import { lockEntry } from '@/lib/services/bounty-places';
+import { isBountyStaff, lockEntry } from '@/lib/services/bounty-places';
 import { grantsOf } from '@/lib/services/credits';
 import { publicRee } from '@/lib/services/explore';
 import { answerable } from '@/lib/services/retrieval';
@@ -318,7 +319,9 @@ export interface ViewerState {
   cooldownEndsAt: string | null;
   appeals: ViewerAppeal[];
   appealsLeft: number;
+  /** The first page of their Rees, those that may enter first (`REE_PAGE`); `reesMore` when there are more, which `viewerRees` pages and searches. */
   rees: ViewerRee[];
+  reesMore: boolean;
   /** What can pay a run now, by source. */
   balance: Record<SpendSource, number>;
   /** Where the fee would come from now and what each source keeps; null when the balance cannot cover it. */
@@ -326,18 +329,6 @@ export interface ViewerState {
 }
 
 const isoOrNull = (value: Date | string | null) => (value ? new Date(value).toISOString() : null);
-
-/** re0's own accounts may not enter (O7): an official account, or one with the email an active administrator signs in with. */
-async function isStaff(executor: Executor, userId: string): Promise<boolean> {
-  const [row] = await executor
-    .select({
-      role: schema.user.role,
-      admin: sql<boolean>`exists (select 1 from ${schema.administrator} a where lower(a.email) = lower(${schema.user}.email) and a.disabled_at is null)`,
-    })
-    .from(schema.user)
-    .where(eq(schema.user.id, userId));
-  return !row || row.role === 'official' || Boolean(row.admin);
-}
 
 /** Where `fee` would come from now, by source in the spend order (O6), and what each source keeps after. */
 export function payFromOf(grants: readonly SpendableGrant[], fee: number, now: Date): ViewerState['payFrom'] {
@@ -352,6 +343,103 @@ export function payFromOf(grants: readonly SpendableGrant[], fee: number, now: D
 }
 
 type ViewerBounty = Pick<PublicBounty, 'id' | 'status' | 'deadlineAt' | 'runFeeCredits' | 'maxRunsPerUser' | 'runCooldownMinutes'>;
+
+/** The enter dialog shows this many of a person's Rees at a time. */
+export const REE_PAGE = 50;
+
+/** What entering checks of the person, whichever Ree. */
+interface Entrant {
+  userId: string;
+  staff: boolean;
+  banned: boolean;
+  hasActiveEntry: boolean;
+}
+
+async function entrantOf(executor: Executor, userId: string, hasActiveEntry: boolean): Promise<Entrant> {
+  const staff = await isBountyStaff(executor, userId);
+  const [ban] = await executor.select({ userId: bountyBan.userId }).from(bountyBan).where(eq(bountyBan.userId, userId)).limit(1);
+  return { userId, staff, banned: Boolean(ban), hasActiveEntry };
+}
+
+type ContextOf = (overrides?: Partial<EntryContext['ree']>) => EntryContext;
+
+/** `entryRefusal`'s input for this person and bounty, with one of their Rees, or a Ree that may enter. */
+function contextFor(item: Pick<ViewerBounty, 'status' | 'deadlineAt'>, who: Entrant): ContextOf {
+  return (overrides = {}) => ({
+    bounty: { status: item.status, deadlineAt: new Date(item.deadlineAt) },
+    user: { id: who.userId, role: who.staff ? 'official' : 'normal', disabled: false, banned: who.banned, administrator: false },
+    hasActiveEntry: who.hasActiveEntry,
+    ree: { ownerId: who.userId, deletedAt: null, moderatedAt: null, readySources: 1, inOtherBounty: false, hasWon: false, enteredHereBefore: false, ...overrides },
+  });
+}
+
+/**
+ * A page of the person's Rees for the enter dialog, each with why it may
+ * not enter: those that may first (so the first page has one if any can),
+ * then the most recently changed. `q` matches the name or the handle.
+ */
+async function reePage(
+  executor: Executor,
+  userId: string,
+  item: Pick<ViewerBounty, 'id'>,
+  context: ContextOf,
+  page: { q?: string; offset?: number },
+  now: Date,
+): Promise<{ rees: ViewerRee[]; more: boolean }> {
+  const q = page.q?.trim() ?? '';
+  const mayEnter = sql`case when ${ree}.moderated_at is null
+    and exists (select 1 from ${knowledge} k where k.ree_id = ${ree}.id and k.status = 'ready' and k.enabled and k.deleted_at is null)
+    and not exists (select 1 from ${bountyEntry} e where e.ree_id = ${ree}.id and (e.bounty_id = ${item.id} or e.status in (${sql.join(
+      ACTIVE_ENTRY_STATUSES.map((status) => sql`${status}`),
+      sql`, `,
+    )})))
+    then 0 else 1 end`;
+  const rows = await executor
+    .select({
+      id: ree.id,
+      name: ree.name,
+      avatar: ree.avatarBlob,
+      color: ree.color,
+      isPublic: ree.isPublic,
+      isPublished: ree.isPublished,
+      moderatedAt: ree.moderatedAt,
+      sources: sql<number>`(select count(*)::int from ${knowledge} k where k.ree_id = ${ree}.id and k.deleted_at is null)`,
+      ready: sql<number>`(select count(*)::int from ${knowledge} k where k.ree_id = ${ree}.id and k.status = 'ready' and k.enabled and k.deleted_at is null)`,
+    })
+    .from(ree)
+    .where(and(eq(ree.ownerId, userId), isNull(ree.deletedAt), q ? or(ilike(ree.name, likePattern(q)), ilike(ree.slug, likePattern(q.replace(/^@/, '')))) : undefined))
+    .orderBy(mayEnter, desc(ree.updatedAt), asc(ree.id))
+    .offset(Math.max(0, Math.floor(page.offset ?? 0)))
+    .limit(REE_PAGE + 1);
+  const reeRows = rows.slice(0, REE_PAGE);
+  const ids = reeRows.map((row) => row.id);
+  const elsewhere = ids.length
+    ? await executor
+        .select({ reeId: bountyEntry.reeId, bountyId: bountyEntry.bountyId, status: bountyEntry.status, title: bounty.title })
+        .from(bountyEntry)
+        .innerJoin(bounty, eq(bounty.id, bountyEntry.bountyId))
+        .where(inArray(bountyEntry.reeId, ids))
+    : [];
+  const rees = reeRows.map((row) => {
+    const other = elsewhere.find((entry) => entry.reeId === row.id && entry.bountyId !== item.id && OPEN_ENTRY_STATUSES.includes(entry.status));
+    const won = elsewhere.find((entry) => entry.reeId === row.id && entry.status === 'awarded');
+    const enteredHereBefore = elsewhere.some((entry) => entry.reeId === row.id && entry.bountyId === item.id);
+    const refusal = entryRefusal(context({ moderatedAt: row.moderatedAt, readySources: row.ready, inOtherBounty: Boolean(other), hasWon: Boolean(won), enteredHereBefore }), now);
+    return { id: row.id, name: row.name, avatar: row.avatar, color: row.color, sources: row.sources, ready: row.ready, isPublic: row.isPublic, isPublished: row.isPublished, refusal, other: (won ?? other)?.title ?? null };
+  });
+  return { rees, more: rows.length > REE_PAGE };
+}
+
+/** More of the person's Rees for the enter dialog (`GET /api/bounties/[slug]/rees`): the page from `offset`, or those matching `q`. */
+export async function viewerRees(userId: string, item: ViewerBounty, page: { q?: string; offset?: number }, now = new Date()): Promise<{ rees: ViewerRee[]; more: boolean }> {
+  const executor = db();
+  const [active] = await executor
+    .select({ id: bountyEntry.id })
+    .from(bountyEntry)
+    .where(and(eq(bountyEntry.bountyId, item.id), eq(bountyEntry.userId, userId), inArray(bountyEntry.status, [...ACTIVE_ENTRY_STATUSES])))
+    .limit(1);
+  return reePage(executor, userId, item, contextFor(item, await entrantOf(executor, userId, Boolean(active))), page, now);
+}
 
 /** Everything a signed-in person sees of their own part in a bounty (§7.1): their entry, its runs and appeals, and which of their Rees may enter. */
 export async function viewerState(userId: string, item: ViewerBounty, now = new Date()): Promise<ViewerState> {
@@ -450,45 +538,9 @@ export async function viewerState(userId: string, item: ViewerBounty, now = new 
     .orderBy(desc(bountyAppeal.createdAt));
 
   /* Their Rees, and for each whether it may enter. */
-  const staff = await isStaff(executor, userId);
-  const [ban] = await executor.select({ userId: bountyBan.userId }).from(bountyBan).where(eq(bountyBan.userId, userId)).limit(1);
-  const reeRows = await executor
-    .select({
-      id: ree.id,
-      name: ree.name,
-      avatar: ree.avatarBlob,
-      color: ree.color,
-      isPublic: ree.isPublic,
-      isPublished: ree.isPublished,
-      moderatedAt: ree.moderatedAt,
-      sources: sql<number>`(select count(*)::int from ${knowledge} k where k.ree_id = ${ree}.id and k.deleted_at is null)`,
-      ready: sql<number>`(select count(*)::int from ${knowledge} k where k.ree_id = ${ree}.id and k.status = 'ready' and k.enabled and k.deleted_at is null)`,
-    })
-    .from(ree)
-    .where(and(eq(ree.ownerId, userId), isNull(ree.deletedAt)))
-    .orderBy(desc(ree.updatedAt))
-    .limit(50);
-  const ids = reeRows.map((row) => row.id);
-  const elsewhere = ids.length
-    ? await executor
-        .select({ reeId: bountyEntry.reeId, bountyId: bountyEntry.bountyId, status: bountyEntry.status, title: bounty.title })
-        .from(bountyEntry)
-        .innerJoin(bounty, eq(bounty.id, bountyEntry.bountyId))
-        .where(inArray(bountyEntry.reeId, ids))
-    : [];
-  const context = (overrides: Partial<EntryContext['ree']> = {}): EntryContext => ({
-    bounty: { status: item.status, deadlineAt: new Date(item.deadlineAt) },
-    user: { id: userId, role: staff ? 'official' : 'normal', disabled: false, banned: Boolean(ban), administrator: false },
-    hasActiveEntry: entries.some((entry) => isActive(entry.status)),
-    ree: { ownerId: userId, deletedAt: null, moderatedAt: null, readySources: 1, inOtherBounty: false, hasWon: false, enteredHereBefore: false, ...overrides },
-  });
-  const rees: ViewerRee[] = reeRows.map((row) => {
-    const other = elsewhere.find((entry) => entry.reeId === row.id && entry.bountyId !== item.id && OPEN_ENTRY_STATUSES.includes(entry.status));
-    const won = elsewhere.find((entry) => entry.reeId === row.id && entry.status === 'awarded');
-    const enteredHereBefore = elsewhere.some((entry) => entry.reeId === row.id && entry.bountyId === item.id);
-    const refusal = entryRefusal(context({ moderatedAt: row.moderatedAt, readySources: row.ready, inOtherBounty: Boolean(other), hasWon: Boolean(won), enteredHereBefore }), now);
-    return { id: row.id, name: row.name, avatar: row.avatar, color: row.color, sources: row.sources, ready: row.ready, isPublic: row.isPublic, isPublished: row.isPublished, refusal, other: (won ?? other)?.title ?? null };
-  });
+  const who = await entrantOf(executor, userId, entries.some((entry) => isActive(entry.status)));
+  const context = contextFor(item, who);
+  const { rees, more: reesMore } = await reePage(executor, userId, item, context, {}, now);
 
   const grants = await grantsOf(executor, userId, false);
   const runsUsed = used?.n ?? 0;
@@ -531,6 +583,7 @@ export async function viewerState(userId: string, item: ViewerBounty, now = new 
     appeals: appealRows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString(), decidedAt: isoOrNull(row.decidedAt) })),
     appealsLeft: Math.max(0, BOUNTY_LIMITS.appealsPerBounty - appealRows.length),
     rees,
+    reesMore,
     balance: { plan: availableOf(grants, now, ['plan']), welcome: availableOf(grants, now, ['welcome']), pack: availableOf(grants, now, ['pack']) },
     payFrom: payFromOf(grants, item.runFeeCredits, now),
   };
@@ -554,7 +607,9 @@ function refusalOfConflict(error: unknown): EntryRefusal | null {
  * Enters `reeId` in the bounty at `slug` for this person (§2.2, §8.1), in one
  * transaction: locks the bounty, then the Ree, checks every rule
  * (`entryRefusal`), writes the entry and, for the first one, `locked_at`
- * under the bounty's lock. Entering is free.
+ * under the bounty's lock. Entering is free. The caller has had the person
+ * accept the terms: the entry records when, and which terms
+ * (`bounty_settings.terms_confirmed_at` then).
  */
 export async function enterBounty(userId: string, slug: string, reeId: string, now = new Date()): Promise<EnterResult> {
   const [head] = await db().select({ id: bounty.id }).from(bounty).where(eq(bounty.slug, slug)).limit(1);
@@ -574,7 +629,7 @@ export async function enterBounty(userId: string, slug: string, reeId: string, n
         .limit(1);
       const others = await tx.select({ bountyId: bountyEntry.bountyId, status: bountyEntry.status }).from(bountyEntry).where(eq(bountyEntry.reeId, target.id));
       const [ready] = await tx.select({ n: count() }).from(knowledge).where(and(eq(knowledge.reeId, target.id), ...answerable()));
-      const staff = person ? await isStaff(tx, userId) : false;
+      const staff = person ? await isBountyStaff(tx, userId) : false;
       const refusal = entryRefusal(
         {
           bounty: row,
@@ -593,7 +648,11 @@ export async function enterBounty(userId: string, slug: string, reeId: string, n
         now,
       );
       if (refusal) return { ok: false, reason: refusal } as const;
-      const [entry] = await tx.insert(bountyEntry).values({ bountyId: row.id, reeId: target.id, userId, createdAt: now }).returning({ id: bountyEntry.id });
+      const [terms] = await tx.select({ confirmedAt: schema.bountySettings.termsConfirmedAt }).from(schema.bountySettings).limit(1);
+      const [entry] = await tx
+        .insert(bountyEntry)
+        .values({ bountyId: row.id, reeId: target.id, userId, termsAcceptedAt: now, termsVersionAt: terms?.confirmedAt ?? null, createdAt: now })
+        .returning({ id: bountyEntry.id });
       /* From the first entry on, the questions are fixed (Q24). */
       if (!row.lockedAt) await tx.update(bounty).set({ lockedAt: now, updatedAt: now }).where(eq(bounty.id, row.id));
       return { ok: true, entryId: entry!.id } as const;
@@ -662,13 +721,14 @@ export async function runProgress(userId: string, runId: string): Promise<RunPro
 
 /* ---------------------------------------------------------------- 首页 */
 
-/** 首页's bounty card (O13): how many are live, and the one it names -- the featured one, else the live one with places left that ends first. */
+/** 首页's bounty card (O13): how many are live, and the one it names -- the featured one while its deadline is ahead, else the live one with places left that ends first. */
 export async function homeBounty(now = new Date()): Promise<{ live: number; featured: PublicBountyCard | null }> {
   const [live] = await db().select({ n: count() }).from(bounty).where(eq(bounty.status, 'live'));
   const [featured] = await db()
     .select(cardColumns)
     .from(bounty)
-    .where(and(inArray(bounty.status, ['live', 'full']), sql`${bounty.featuredAt} is not null`))
+    .where(and(inArray(bounty.status, ['live', 'full']), sql`${bounty.featuredAt} is not null`, sql`${bounty.deadlineAt} > ${now}`))
+    .orderBy(desc(bounty.featuredAt))
     .limit(1);
   const [soonest] = featured
     ? [featured]
