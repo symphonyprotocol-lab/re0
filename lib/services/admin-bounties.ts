@@ -254,9 +254,16 @@ function columnsOf(fields: BountyFields) {
   };
 }
 
+/** JSON with object keys sorted: Postgres hands jsonb back in its own key order, so plain JSON.stringify would see a change where there is none. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, item: unknown) =>
+    item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : item,
+  );
+}
+
 /** The fields that changed, before and after: the audit's record of an update (never a question's text). */
 function fieldChanges(before: BountyFields, after: BountyFields): { before: Record<string, unknown>; after: Record<string, unknown> } {
-  const changed = (Object.keys(after) as (keyof BountyFields)[]).filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
+  const changed = (Object.keys(after) as (keyof BountyFields)[]).filter((key) => canonical(before[key]) !== canonical(after[key]));
   return { before: Object.fromEntries(changed.map((key) => [key, before[key]])), after: Object.fromEntries(changed.map((key) => [key, after[key]])) };
 }
 
@@ -264,8 +271,8 @@ const sameQuestion = (stored: StoredQuestion, next: QuestionInput, lang: 'zh' | 
   stored.kind === next.kind &&
   stored.question === next.question &&
   stored.referenceAnswer === next.referenceAnswer &&
-  JSON.stringify(stored.variants) === JSON.stringify(next.variants) &&
-  JSON.stringify(stored.rubric) === JSON.stringify(storedRubric(next, lang));
+  canonical(stored.variants) === canonical(next.variants) &&
+  canonical(stored.rubric) === canonical(storedRubric(next, lang));
 
 /**
  * Writes the questions as sent, in order. Questions left out are deleted

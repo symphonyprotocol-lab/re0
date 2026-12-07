@@ -34,6 +34,14 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 afterAll(async () => {
+  /* Later files delete administrators: take away every bounty this file's administrator made (questions and runs go with them). */
+  const admin = await consoleAdministrator();
+  const mine = (await db().select({ id: schema.bounty.id }).from(schema.bounty).where(eq(schema.bounty.createdBy, admin.id))).map((row) => row.id);
+  if (mine.length > 0) {
+    await db().delete(schema.bountyRun).where(inArray(schema.bountyRun.bountyId, mine));
+    await db().delete(schema.bountyEntry).where(inArray(schema.bountyEntry.bountyId, mine));
+    await db().delete(schema.bounty).where(inArray(schema.bounty.id, mine));
+  }
   await db().update(schema.bountySettings).set({ maxOpenBudget: BOUNTY_DEFAULTS.maxOpenBudget, termsConfirmedAt: null, termsConfirmedBy: null }).where(eq(schema.bountySettings.id, 1));
   await fake?.close();
 });
