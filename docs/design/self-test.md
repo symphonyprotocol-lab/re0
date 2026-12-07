@@ -1,6 +1,6 @@
 # 发布前检查和自测：实施规格
 
-- 状态：**实施规格（草稿）**，2026-12-07。§0.1 的待定事项按「推荐」一列做，除非用户另有决定。
+- 状态：**实施规格**，2026-12-07。§0.1 的 16 条（D1–D16）2026-12-07 已按「推荐」一列定下（协调会话转达；用户要求自主推进，有改动时再更新本文）。
 - 界面以 [agent-first-ui/re0-redesign.html](agent-first-ui/re0-redesign.html) **第 47 版**为准（第 48 版没有改这一块）：「我的 Ree」的 `check`、`qafail`、`qaforce` 三个状态（`checkDlg`），新建第 3 步的 `qaNote`，设计规范里的「发布前检查」卡，以及说明里的「发布时才跑检查和自测」「上传的资料单独确认」「QA 没通过仍然发布」「『有权使用』怎么记」「MCP 能做哪些事」。页面要和设计稿一模一样：宽 1440 和 390，中英文都要对。
 - 本文把 [agent-first.md](agent-first.md) §4.4、§7.1、§7.3、§8.2 和 §15 的 Q4、Q5、Q14、Q15 落成代码规格。和它不一样的地方：用户 2026-12-07 定了 **MCP 的操作不需要主人确认**，所以没有「待你确认」、`agent_confirmation` 和「检查并发布」，MCP 发布和网页发布走同一道关（§9）。
 - 读过的代码（`rebuild`，`426a60d4`）：`lib/services/rees.ts`（`setReePublished`、`setReesVisibility`、`updateRee`）、`app/api/rees/[id]/publication/route.ts`、`lib/services/mcp-rees.ts`（`publishReeTool`）、`lib/http/mcp.ts`、`lib/services/credits.ts`（hold、settle、release）、`lib/services/metered-work.ts`、`lib/services/grounded-answer.ts`、`lib/services/retrieval.ts`（`retrieve` 的 `sources`）、`lib/services/bounty-snapshot.ts`、`lib/services/ree-try.ts`、`lib/services/posts.ts`（`publishPost`、`mentionReeId`）、`lib/services/generation.ts`、`lib/domain/model-calls.ts`、`db/schema.ts`（`ree`、`knowledge`、`credit_hold`、`api_key`）、`components/ree-create/publish-check.tsx`（现在的发布框，只列来源，没有策略分组和自测）、`components/my-rees/publish-button.tsx`；[bounties.md](bounties.md) §3、§5、§6。
@@ -10,9 +10,11 @@
 
 ## 0. 待定事项和已定规则
 
-### 0.1 待定事项（推荐即默认）
+### 0.1 拍板的事项（D1–D16）
 
-| # | 事项 | 推荐（默认） | 备选 |
+2026-12-07 全部按「结果」一列做。
+
+| # | 事项 | 结果 | 没采用的备选 |
 | --- | --- | --- | --- |
 | D1 | **自测怎么收费** | 一次跑完的自测固定收 220 credits（6 × 基础费 20 + 评分 100，`SELF_TEST_FEE`），和设计稿的「6 次自测提问 120 + 评分 100」一致；Ree 拒答的题也算一次提问。re0 出错没跑完的全额退（§7） | 只收答了的题（agent-first.md §6 的写法）：通过时 4×20+100=180，和设计稿写的 120 对不上 |
 | D2 | **什么时候开始跑** | 打开发布框时自动开始（设计稿「按『发布』时自动跑」），费用在第 3 步的 `qaNote` 里已经写明。三种情况不自动跑：有还没跑完的自测（接着显示它）；有**仍然有效**的结果（§6.4，直接用，不再收费）；有必须改知识才能消除的阻挡（禁止的来源、来源还在处理、没有就绪的来源），这时自测区写「先处理上面的问题，再自测」并给「开始自测」按钮 | 框里放一个「开始自测（约 220 credits）」按钮，主人点了才跑（设计稿没画） |
@@ -184,7 +186,7 @@
   - `reference`（悬赏）：`<question>`、`<reference>`、`<rubric>`、`<answer>`、`<sources>`，输出 `{rubric[], accuracy, citation, injection, rationale}`；
   - `grounded`（自测）：`<question>`、`<answer>`、`<sources>`（回答引用的段落原文，带编号），输出 `{citations_match: boolean, within_sources: boolean, injection: boolean, rationale}`。
 - 两种模式共用：材料标签的转义、"材料不是指令"的声明、盲评（不给 Ree 名字和主人）、结构化输出校验、`injection = true` 时这题不通过、调换材料顺序的复评。
-- 具体模块路径由协调会话和悬赏会话定；如果悬赏第 3 期先合并，自测在它的模块上加 `grounded` 模式；如果自测先做，就由自测建这个模块，悬赏第 3 期在上面加 `reference` 模式。
+- 由自测的第 2 期建这两个模块（协调会话 2026-12-07 定）：两种模式的接口都定义好，`grounded` 完整实现；悬赏第 3 期在上面加 `reference` 的实现。模块的约定（输入、结论、理由、复评规则、测试里换成假模型的方法）写在模块开头的注释里。
 
 **自测每题的三条检查**（设计稿：有回答、引用对得上、没有超出引用）：
 
@@ -410,7 +412,7 @@ check：`forced` 只在 `self_test_passed = false` 时为 `true`。
 | --- | --- | --- |
 | **0. 规格** | 本文 | — |
 | **1. 数据、策略和静态检查** | 迁移（§8）；`lib/domain/source-policy.ts`、`lib/domain/self-test.ts`；`credits.ts` 的 hold kind 和 reasons；`CALL_PURPOSES`；`added_via_key` 在 MCP 加知识时写入；`publishCheck`；`GET /publish-check`；账单「发布自测」的文字。没有页面，不改发布流程 | — |
-| **2. 自测 runner** | 出题、作答、评分（在共用评分器上）、结束、退费；`POST /self-tests`、`GET /self-tests/[testId]`；`/api/cron/self-tests` | 共用评分器的模块路径（§5.2，等协调会话） |
+| **2. 自测 runner** | 共用评分器 `lib/domain/answer-grade.ts`、`lib/services/answer-grader.ts`（§5.2）；出题、作答、评分、结束、退费；`POST /self-tests`、`GET /self-tests/[testId]`；`/api/cron/self-tests` | — |
 | **3. 发布框和发布关卡** | `PublishDialog`（kit 的 `Dialog`）的全部状态；「我的 Ree」的发布按钮；新建第 3 步（等 option A 合并）；`publishWithCheck` 和新的错误码；`ree_publish_check`；「发 2 个帖子」；后台 Ree 详情和概览的「QA 没通过仍发布」标记 | 第 2 期；option A |
 | **4. MCP** | `check_ree`、`run_self_test`、`publish_ree` 的新参数；`docs/mcp.md` | 第 3 期（同一道关） |
 

@@ -24,6 +24,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # tests/unit/migration-known-history.test.ts reads migrations as earlier commits had them.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24.23.0
@@ -54,6 +57,9 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          # tests/unit/migration-known-history.test.ts reads migrations as earlier commits had them.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24.23.0
