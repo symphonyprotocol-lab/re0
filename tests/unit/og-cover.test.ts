@@ -142,10 +142,18 @@ describe('a Ree’s avatar in a link preview', () => {
     expect(tile({ id: 'r1', name: 'x', image: 'data:image/png;base64,AA', size: 36 })).toMatchObject({ type: 'img', props: { src: 'data:image/png;base64,AA' } });
   });
 
+  /* Fetching the web font fails here, as it can in production: the previews still draw, in the built-in font. */
+  const isPng = async (image: Response) => Array.from(new Uint8Array(await image.arrayBuffer()).slice(1, 4), (byte) => String.fromCharCode(byte)).join('') === 'PNG';
+
   it('renders in the site’s link preview', async () => {
     const { siteOpenGraphImage } = await import('@/lib/og/site-image');
-    const image = await siteOpenGraphImage('en');
-    const bytes = new Uint8Array(await image.arrayBuffer());
-    expect(Array.from(bytes.slice(1, 4), (byte) => String.fromCharCode(byte)).join('')).toBe('PNG');
+    expect(await isPng(await siteOpenGraphImage('en'))).toBe(true);
+  });
+
+  it('renders in a Ree’s link preview', async () => {
+    vi.doMock('@/lib/services/public-rees', () => ({ publicReeBySlug: async () => ({ name: 'Rent Law Helper', description: 'Answers on tenancy law.', queryFee: 5, sources: 12, answers: 40 }) }));
+    const { reeOpenGraphImage } = await import('@/lib/og/ree-image');
+    expect(await isPng(await reeOpenGraphImage('rent-law'))).toBe(true);
+    vi.doUnmock('@/lib/services/public-rees');
   });
 });
