@@ -36,7 +36,9 @@ export async function PayoutCard({ userId }: { userId: string }) {
   const blocked =
     stage === 'review' || stage === 'payment'
       ? c.blocked.payout_open
-      : stage === 'hold' && overview.paypalHoldUntil
+      : stage === 'bounty_banned'
+        ? c.blocked.bounty_banned
+        : stage === 'hold' && overview.paypalHoldUntil
         ? fill(c.blocked.hold, { date: formatDate(overview.paypalHoldUntil, locale) })
         : stage === 'paypal'
           ? c.blocked.paypal
@@ -111,7 +113,11 @@ export async function PayoutCard({ userId }: { userId: string }) {
             {overview.locked > 0 && fill(c.locked, { amount: usd(overview.locked) })}
           </p>
         )}
-        {blocked && verified && <Note tone="warn" icon="clock">{blocked}</Note>}
+        {blocked && (verified || stage === 'bounty_banned') && (
+          <Note tone="warn" icon={stage === 'bounty_banned' ? 'ban' : 'clock'}>
+            {blocked}
+          </Note>
+        )}
         {open && <Progress t={t} locale={locale} payout={open} />}
         <p className="acct-fine">{c.flow}</p>
       </Section>

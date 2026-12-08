@@ -102,11 +102,11 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClose
         p.status === 'approved'
           ? fill(k.approved, { usd })
           : p.status === 'rejected'
-            ? fill(k.payoutRejected, { usd })
+            ? fill(p.bountyBanned ? k.payoutBanned : k.payoutRejected, { usd })
             : p.status === 'paid'
               ? fill(k.paid, { paid })
               : p.status === 'failed'
-                ? fill(k.failed, { usd })
+                ? fill(p.bountyBanned ? k.failedBanned : k.failed, { usd })
                 : l.payout;
       return { line, icon: 'wallet', href: '/settings?tab=payouts', action: o.billing, reason };
     }

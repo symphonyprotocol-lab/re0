@@ -775,6 +775,13 @@
     {
       "idx": 111,
       "version": "7",
+      "when": 1796696315000,
+      "tag": "0112_bounty_clawback_budget",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
       "when": 1796701668705,
       "tag": "0113_post_follow",
       "breakpoints": true

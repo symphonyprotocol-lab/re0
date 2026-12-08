@@ -110,6 +110,7 @@ export const zh = {
     verify: '完成身份验证',
     blocked: {
       payout_open: '已有进行中的提现，完成后可再次申请。',
+      bounty_banned: '你的账号因违反悬赏规则被禁止参加悬赏，解除前不能申请提现。credits 仍在你的余额里。',
       hold: '收款邮箱更换后有 7 天保护期，{date} 前暂不能提现。',
       paypal: '请先绑定 PayPal 个人账户邮箱。',
       threshold: '收入达到 {min} credits（{usd}）后可申请。',
@@ -164,6 +165,7 @@ export const zh = {
       over_balance: '超过可提现的收入余额。',
       debt_open: '你还有未清的退款欠款，清偿后才能提现。',
       disabled: '账号已停用。',
+      bounty_banned: '账号被禁止参加悬赏期间不能申请提现。',
       payout_open: '已有进行中的提现。',
       paypal_hold: '收款邮箱更换后 7 天内不能提现。',
       paypal_required: '请先绑定 PayPal 收款邮箱。',
@@ -188,6 +190,7 @@ export const zh = {
       eligible: { title: '已满足提现条件', body: '身份与收款信息已就绪，可前往余额与计费申请提现。', action: '前往申请提现' },
       review: { title: '提现申请待审核', body: '申请金额已冻结，管理员审核后安排人工打款。', action: '查看提现进度' },
       payment: { title: '等待人工打款', body: '提现申请已批准，等待管理员完成 PayPal 转账。', action: '查看提现进度' },
+      bounty_banned: { title: '暂时不能提现', body: '账号被禁止参加悬赏期间不能申请提现，credits 仍在你的余额里。', action: '查看详情' },
     },
   },
   notices: {
@@ -200,6 +203,8 @@ export const zh = {
     payoutRejected: '你的 {usd} 提现申请已驳回，冻结的 credits 已退回。',
     paid: '你的提现已打款：实付 {paid}。',
     failed: '你的 {usd} 提现打款失败，冻结的 credits 已退回。',
+    payoutBanned: '你的 {usd} 提现申请已被拒绝：账号被禁止参加悬赏，解除前不能提现。冻结的 credits 已退回余额。',
+    failedBanned: '你的 {usd} 提现没有打款：它用到了被收回的悬赏奖励。冻结的 credits 先退回余额，再扣回这笔奖励还没提现的部分；账号解除封禁前不能提现。',
     identity: '查看身份验证',
   },
 };
@@ -313,6 +318,7 @@ export const en: Shape<typeof zh> = {
     verify: 'Verify identity',
     blocked: {
       payout_open: 'A payout is in progress. Wait for it to finish before requesting another.',
+      bounty_banned: 'Your account is barred from bounties for breaking the bounty rules, so you can’t request a payout until that is lifted. Your credits stay in your balance.',
       hold: 'Payouts are paused for 7 days after changing your payout email, until {date}.',
       paypal: 'Connect your personal PayPal account email first.',
       threshold: 'You can request a payout once earnings reach {min} credits ({usd}).',
@@ -367,6 +373,7 @@ export const en: Shape<typeof zh> = {
       over_balance: 'That is more than your available earnings.',
       debt_open: 'You still owe credits from a refund; clear it before requesting a payout.',
       disabled: 'This account is disabled.',
+      bounty_banned: 'No payout requests while the account is barred from bounties.',
       payout_open: 'A payout is already in progress.',
       paypal_hold: 'Payouts are paused for 7 days after changing the email.',
       paypal_required: 'Connect a PayPal email first.',
@@ -391,6 +398,7 @@ export const en: Shape<typeof zh> = {
       eligible: { title: 'Ready to request a payout', body: 'Identity and payout details are ready. Request a payout in billing.', action: 'Request a payout' },
       review: { title: 'Payout awaiting review', body: 'Requested earnings are held for review and manual payment.', action: 'View payout status' },
       payment: { title: 'Awaiting manual payment', body: 'Your payout was approved and is awaiting a manual PayPal transfer.', action: 'View payout status' },
+      bounty_banned: { title: 'Payouts on hold', body: 'No payout requests while your account is barred from bounties. Your credits stay in your balance.', action: 'View details' },
     },
   },
   notices: {
@@ -403,6 +411,8 @@ export const en: Shape<typeof zh> = {
     payoutRejected: 'Your {usd} payout was rejected; the held credits were returned.',
     paid: 'Your payout was paid: {paid} net.',
     failed: 'Your {usd} payout could not be paid; the held credits were returned.',
+    payoutBanned: 'Your {usd} payout was rejected: your account is barred from bounties and can’t withdraw until that is lifted. The held credits were returned to your balance.',
+    failedBanned: 'Your {usd} payout was not paid: it drew on a bounty reward that was taken back. The held credits went back to your balance, then what was left of that reward was taken back; your account can’t withdraw until the ban is lifted.',
     identity: 'View identity',
   },
 };

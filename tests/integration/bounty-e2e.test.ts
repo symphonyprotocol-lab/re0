@@ -7,8 +7,9 @@
  * terms; a blind test holds the fee and passes on the cron's ticks; the pass
  * is confirmed and paid; part of the reward is withdrawn and paid out, a
  * second payout waits; then the Ree is taken down for a violation: the
- * waiting payout is released, only what is left of the reward is taken back,
- * the account is barred, its other earnings stay. The person's credits are
+ * waiting payout is released, only what is left of the reward is taken back
+ * and returns to the bounty's budget, the account is barred from bounties
+ * and payouts, its other earnings stay in the balance. The person's credits are
  * summed from the ledger at every step, and no question, reference answer
  * or rubric line reaches anything the person is shown or any log line.
  */
@@ -452,7 +453,7 @@ describeWithDb('a bounty from authoring to a clawback', () => {
     await expectLedger(state.userId, state.start - FEE + REWARD - FIRST_PAYOUT, 'the payment');
   });
 
-  it('7. clawback: a violation takedown releases the waiting payout, takes back only what is left, bars the account and leaves its other earnings', async () => {
+  it('7. clawback: a violation takedown releases the waiting payout, takes back only what is left into the bounty’s budget, bars the account from bounties and payouts and leaves its other earnings in the balance', async () => {
     session.user = state.userToken;
     const asked = await read(await billingRoute.POST(request('/api/billing/payouts', 'POST', { credits: SECOND_PAYOUT })), true);
     expect(asked).toMatchObject({ status: 201, body: { payout: { status: 'pending', credits: SECOND_PAYOUT } } });
@@ -485,7 +486,8 @@ describeWithDb('a bounty from authoring to a clawback', () => {
       { reason: 'bounty_reward_clawback', delta: -reclaim },
     ]);
     expect((await linesFor(state.secondPayoutId)).map((line) => line.delta).sort((a, b) => a - b)).toEqual([-SECOND_PAYOUT, SECOND_PAYOUT]);
-    expect(await bountyRow(state.bountyId)).toMatchObject({ awardedCredits: REWARD });
+    /* What was taken back returns to the bounty's budget; the winner's place stays taken. */
+    expect(await bountyRow(state.bountyId)).toMatchObject({ awardedCredits: FIRST_PAYOUT, slotsTaken: 1 });
     /* What was paid out left with the payment; the rest of the reward is gone again, so only the fee is spent. */
     await expectLedger(state.userId, state.start - FEE, 'the clawback');
 
@@ -509,11 +511,14 @@ describeWithDb('a bounty from authoring to a clawback', () => {
     expect(runAgain).toMatchObject({ status: 409, body: { error: 'banned' } });
     expect(await db().select().from(schema.bountyRun).where(eq(schema.bountyRun.entryId, state.secondEntryId))).toHaveLength(0);
 
-    /* The other earnings and the spendable credits are untouched, and the earnings may still be withdrawn. */
+    /* The other earnings and the spendable credits stay in the balance, but nothing can be withdrawn while the ban lasts. */
     expect(await grantRow(state.otherGrantId)).toMatchObject({ remaining: OTHER_EARNINGS, clawedBackEntryId: null });
     expect(await balanceOf(db(), state.userId)).toBe(state.spendable - FEE);
     const overview = await read(await billingRoute.GET(request('/api/billing/payouts', 'GET')), true);
-    expect(overview).toMatchObject({ status: 200, body: { stage: 'eligible', withdrawable: OTHER_EARNINGS } });
+    expect(overview).toMatchObject({ status: 200, body: { stage: 'bounty_banned', withdrawable: OTHER_EARNINGS } });
+    const refusedPayout = await read(await billingRoute.POST(request('/api/billing/payouts', 'POST', { credits: OTHER_EARNINGS })), true);
+    expect(refusedPayout).toMatchObject({ status: 409, body: { error: 'bounty_banned' } });
+    expect((await db().select().from(schema.payout).where(eq(schema.payout.userId, state.userId))).map((row) => row.status).sort()).toEqual(['paid', 'rejected']);
     expect((await earnedBalance(db(), state.userId)).withdrawable).toBe(OTHER_EARNINGS);
     expect(await payouts.payoutOverview(state.userId)).toMatchObject({ withdrawable: OTHER_EARNINGS, open: null });
     const page = await read(await bountyRoute.GET(request(`/api/bounties/${state.slug}`, 'GET'), bySlug(state.slug)), true);

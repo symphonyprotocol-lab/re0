@@ -71,8 +71,8 @@ export const zh = {
     takedownViolation: '你的 Ree「{ree}」因违规被管理员下架：{reason}。',
     takedownClawback: '悬赏「{bounty}」的奖励中，还没提现的 {amount} credits 已扣回。',
     takedownNothing: '悬赏「{bounty}」的奖励没有可扣回的部分。',
-    takedownBanned: '你的账号以后不能再参加悬赏。',
-    takedownPayout: '这笔奖励有一部分在还没打款的提现申请里；那笔申请已被拒绝，冻结的 credits 先放回，再扣回奖励。',
+    takedownBanned: '你的账号以后不能再参加悬赏，解除前也不能申请提现。',
+    takedownPayout: '你的提现申请中，还在等审核的已被拒绝，用到这笔奖励的已批准申请不再打款；冻结的 credits 先退回余额，再扣回这笔奖励还没提现的部分。',
   },
   open: {
     ree: '查看 Ree',
@@ -157,8 +157,8 @@ export const en: Shape<typeof zh> = {
     takedownViolation: '“{ree}” was taken down for a violation: {reason}.',
     takedownClawback: '{amount} credits of your “{bounty}” reward that had not been withdrawn were taken back.',
     takedownNothing: 'There was nothing left to take back from your “{bounty}” reward.',
-    takedownBanned: 'Your account can no longer enter bounties.',
-    takedownPayout: 'Part of the reward was in a payout request that had not been paid. That request was rejected and its credits were released before the reward was taken back.',
+    takedownBanned: 'Your account can no longer enter bounties, and can’t request a payout until that is lifted.',
+    takedownPayout: 'Of your payout requests, those still waiting for review were rejected, and an approved one drawing on this reward won’t be paid. Their credits went back to your balance before what was left of the reward was taken back.',
   },
   open: {
     ree: 'View Ree',
