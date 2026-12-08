@@ -74,7 +74,8 @@ export function Round({ round, brief = false, number, postId, isPrivate, first, 
   const added = isPrivate && round.answers.some((entry) => !first.has(entry.reeId));
   const asked = round.answerState === 'done' ? round.candidates - round.skipped : round.candidates;
   const how = round.mentions.length > 0 ? w.byMention : added ? w.added : asked > 0 ? fill(plural(asked, w.byRelevance), { n: formatNumber(asked, locale) }) : null;
-  const author = round.author.name ? ({ kind: 'user', name: round.author.name, avatar: round.author.avatar, mine } as const) : ({ kind: 'hidden', mine } as const);
+  /* v48: a round shows who asked only to that asker; everyone else sees 「?」. */
+  const author = mine && round.author.name ? ({ kind: 'user', name: round.author.name, avatar: round.author.avatar, mine } as const) : ({ kind: 'hidden', mine } as const);
   const aiRound = (note?: ReactNode, view = ai!) => <AiRound ai={view} postId={postId} followupId={round.id} note={note} onChange={onAi} onRefresh={onRefresh} />;
   const quiet = (words: ReactNode) => <p className="postpg-fine">{words}</p>;
   /* A brief answer reads without its source numbers. */
