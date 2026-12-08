@@ -111,7 +111,7 @@ describeWithDb('这些 Ree 可能知道', () => {
     const offPosts = await makeRee(30);
     await db().update(schema.ree).set({ answersPosts: false }).where(eq(schema.ree.id, offPosts.reeId));
     const privateOne = await makeRee();
-    await db().update(schema.ree).set({ isPublic: false }).where(eq(schema.ree.id, privateOne.reeId));
+    await db().update(schema.ree).set({ isPublic: false, isPublished: false }).where(eq(schema.ree.id, privateOne.reeId));
     const empty = await makeRee();
     await db().update(schema.knowledge).set({ enabled: false }).where(eq(schema.knowledge.reeId, empty.reeId));
     const [first, second, third] = [await makeRee(), await makeRee(), await makeRee()];
@@ -176,12 +176,13 @@ describeWithDb('我的 Ree 能答', () => {
   it('has a free Ree of the reader’s answer at once, the author’s base fee held, settled when it answers, and tells the author', async () => {
     const author = await user('un-author', 300);
     const id = await unansweredPost(author);
-    const owner = await user('un-owner', 0);
+    const owner = await user('un-owner', 1_000);
     const free = await makeRee(0, owner);
     const paid = await makeRee(30, owner);
     const empty = await makeRee(0, owner);
     await db().update(schema.knowledge).set({ enabled: false }).where(eq(schema.knowledge.reeId, empty.reeId));
     const someoneElses = await makeRee();
+    const ownerBalance = await balanceOf(db(), owner);
     /* What 我的 Ree 能答 lists: the reader's public Rees, and whether each may answer. */
     const options = (await help.offerOptions(owner, id))!;
     expect(options.map((entry) => [entry.reeId, entry.state, entry.paid]).sort()).toEqual([[free.reeId, 'ok', false], [paid.reeId, 'ok', true], [empty.reeId, 'no_knowledge', false]].sort());
@@ -199,7 +200,7 @@ describeWithDb('我的 Ree 能答', () => {
     later.length = 0;
     /* The author pays, as for any answer to their post; the owner pays nothing. */
     expect(await balanceOf(db(), author)).toBe(300 - AI_ANSWER_FEE - BASE);
-    expect(await balanceOf(db(), owner)).toBe(0);
+    expect(await balanceOf(db(), owner)).toBe(ownerBalance);
     expect((await holdsOf(answerId)).map((hold) => [hold.userId, hold.amount, hold.status])).toEqual([[author, BASE, 'held']]);
     /* Asked once: again is refused. */
     expect((await offerRoute(request(`/api/posts/${id}/my-rees`, { reeId: free.reeId }), params(id))).status).toBe(409);
