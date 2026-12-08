@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { OfferRee, PostView } from '@/lib/domain/post';
 import { useOneAtATime } from '@/components/content/one-at-a-time';
 import { postLoginHref } from '@/components/content/post-parts';
@@ -13,7 +13,8 @@ import { fill } from '@/i18n/format';
 
 /*
  * v48 `.pc-acts` under an unanswered post in Explore: 建一个讲这个的 Ree,
- * 我的 Ree 能答 (signed in, with a public Ree of one's own) and 有答案时通知我.
+ * 我的 Ree 能答 (signed in, with a public Ree of one's own, on someone
+ * else's post) and 有答案时通知我.
  */
 
 type Reply = { error?: string; following?: boolean; state?: string; rees?: OfferRee[] };
@@ -27,7 +28,7 @@ async function send(url: string, method: string, body?: unknown): Promise<{ ok: 
   }
 }
 
-/** 有答案时通知我: pressed while following; pressed again, no longer. Signed out, it goes to sign in. Not on one's own post. */
+/** 有答案时通知我: one label (the design's), pressed while following; pressed again, no longer. Signed out, it goes to sign in. Not on one's own post. */
 function FollowButton({ post, signedIn, onChange }: { post: PostView; signedIn: boolean; onChange: (following: boolean) => void }) {
   const { t } = useI18n();
   const x = t.explore;
@@ -51,74 +52,116 @@ function FollowButton({ post, signedIn, onChange }: { post: PostView; signedIn: 
     toast(reply.error === 'answered' ? x.followAnswered : t.common.errors.generic);
   }
   return (
-    <Button look="secondary" small icon="bell" aria-pressed={post.following} busy={busy} onClick={() => void run(toggle)}>
-      {post.following ? x.following : x.follow}
+    <Button look="secondary" small icon="bell" className="xpl-follow" aria-pressed={post.following} busy={busy} onClick={() => void run(toggle)}>
+      {x.follow}
     </Button>
   );
 }
 
 const mineId = (postId: string) => `mine-${postId}`;
 
+/** What the panel shows for the Rees' answer: the list, or why there is none (`not_found` for a 404: the post no longer waits for one; `failed`: try again). */
+export type MineRees = OfferRee[] | { error: string };
+
+export function mineReply({ ok, status, reply }: { ok: boolean; status: number; reply: Reply }, known: Readonly<Record<string, string>>): MineRees {
+  if (ok) return reply.rees ?? [];
+  if (status === 404) return { error: 'not_found' };
+  return { error: reply.error && reply.error in known ? reply.error : 'failed' };
+}
+
 /**
- * 我的 Ree 能答: a list of the reader's public Rees under the card, each
- * with whether it may answer; one picked answers the post (the asker pays,
- * as for any answer to their post).
+ * 我的 Ree 能答: the reader's public Rees under the card, each with whether
+ * it may offer to answer; one picked is offered, and answers once the
+ * post's author agrees (they pay, as for any answer to their post). Focus
+ * moves into it when it opens and back to `trigger` when it closes.
  */
-function MinePanel({ post, onClose }: { post: PostView; onClose: () => void }) {
+export function MinePanel({ post, trigger, onClose }: { post: PostView; trigger: RefObject<HTMLButtonElement | null>; onClose: () => void }) {
   const { t } = useI18n();
   const x = t.explore;
   const toast = useToast();
-  const [rees, setRees] = useState<OfferRee[] | 'failed' | null>(null);
+  const [rees, setRees] = useState<MineRees | null>(null);
   const [tries, setTries] = useState(0);
   const { busy, run } = useOneAtATime();
+  const panel = useRef<HTMLDivElement>(null);
+  const words: Record<string, string> = x.mineErrors;
+
   useEffect(() => {
     let live = true;
     setRees(null);
-    void send(`/api/posts/${post.id}/my-rees`, 'GET').then(({ ok, status, reply }) => {
-      if (!live) return;
-      /* The post no longer waits for a Ree: nothing of theirs can answer it. */
-      if (status === 404) return setRees([]);
-      setRees(ok ? (reply.rees ?? []) : 'failed');
+    void send(`/api/posts/${post.id}/my-rees`, 'GET').then((result) => {
+      if (live) setRees(mineReply(result, words));
     });
     return () => {
       live = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `words` is the locale's, fixed for the page
   }, [post.id, tries]);
 
-  async function answer(ree: OfferRee) {
+  /* Into the panel once its contents are there: the first Ree that may be picked, else the panel itself. */
+  useEffect(() => {
+    if (rees === null) return;
+    const first = panel.current?.querySelector<HTMLButtonElement>('.xpl-mine-pick:not(:disabled)');
+    (first ?? panel.current)?.focus();
+  }, [rees]);
+
+  function close() {
+    onClose();
+    trigger.current?.focus();
+  }
+
+  async function offer(ree: OfferRee) {
     const { ok, reply } = await send(`/api/posts/${post.id}/my-rees`, 'POST', { reeId: ree.reeId });
     if (ok) {
-      onClose();
-      return toast(fill(reply.state === 'awaiting' ? x.mineAwaiting : x.mineAnswering, { name: ree.reeName }));
+      close();
+      return toast(fill(x.mineSent, { name: ree.reeName }));
     }
-    const words: Record<string, string> = x.mineErrors;
     toast(words[reply.error ?? ''] ?? t.common.errors.generic);
     if (reply.error === 'already') setRees((current) => (Array.isArray(current) ? current.map((entry) => (entry.reeId === ree.reeId ? { ...entry, state: 'asked' } : entry)) : current));
   }
 
   return (
     <div
+      ref={panel}
       id={mineId(post.id)}
       role="group"
+      tabIndex={-1}
       aria-label={x.mineTitle}
       className="xpl-mine"
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         event.preventDefault();
-        onClose();
+        close();
       }}
     >
       <p className="xpl-mine-t">{x.mineTitle}</p>
       <p className="xpl-mine-note">{x.mineNote}</p>
+      <MineBody rees={rees} busy={busy} onRetry={() => setTries((count) => count + 1)} onOffer={(ree) => void run(() => offer(ree))} />
+    </div>
+  );
+}
+
+/** The panel's list, or why there is none: loading, a reason (`MineRees`), 重试 after a failure, or no public Rees yet. */
+export function MineBody({ rees, busy, onRetry, onOffer }: { rees: MineRees | null; busy: boolean; onRetry: () => void; onOffer: (ree: OfferRee) => void }) {
+  const { t } = useI18n();
+  const x = t.explore;
+  const words: Record<string, string> = x.mineErrors;
+  return (
+    <>
       {rees === null ? (
         <Loading>{t.common.actions.loading}</Loading>
-      ) : rees === 'failed' ? (
-        <p role="alert">
-          {t.common.errors.generic}{' '}
-          <Button look="white" small onClick={() => setTries((count) => count + 1)}>
-            {t.common.actions.retry}
-          </Button>
-        </p>
+      ) : !Array.isArray(rees) ? (
+        rees.error === 'failed' ? (
+          <p role="alert">
+            {t.common.errors.generic}{' '}
+            <Button look="white" small onClick={onRetry}>
+              {t.common.actions.retry}
+            </Button>
+          </p>
+        ) : (
+          <p className="xpl-mine-note" role="status">
+            {words[rees.error]}
+          </p>
+        )
       ) : rees.length === 0 ? (
         <p className="xpl-mine-note" role="status">
           {x.mineEmpty}
@@ -126,7 +169,7 @@ function MinePanel({ post, onClose }: { post: PostView; onClose: () => void }) {
       ) : (
         <div className="xpl-mine-list">
           {rees.map((ree) => (
-            <button key={ree.reeId} type="button" className="xpl-mine-pick" disabled={ree.state !== 'ok' || busy} onClick={() => void run(() => answer(ree))}>
+            <button key={ree.reeId} type="button" className="xpl-mine-pick" disabled={ree.state !== 'ok' || busy} onClick={() => onOffer(ree)}>
               <ReeMarkAvatar ree={{ id: ree.reeId, name: ree.reeName, avatar: ree.reeAvatar, color: ree.reeColor }} size={26} />
               <span>{ree.reeName}</span>
               <small>{ree.state === 'ok' ? (ree.paid ? x.minePaid : null) : x.mineState[ree.state]}</small>
@@ -134,7 +177,7 @@ function MinePanel({ post, onClose }: { post: PostView; onClose: () => void }) {
           ))}
         </div>
       )}
-    </div>
+    </>
   );
 }
 
@@ -143,10 +186,10 @@ export function UnansweredActions({ post, signedIn, hasRees, onFollow }: { post:
   const { t } = useI18n();
   const x = t.explore;
   const mine = 'mine' in post.author && post.author.mine;
-  /* Only a post with an author to pay for the answer (not RE0's examples or a visitor's question). */
-  const answerable = post.author.kind === 'user' || post.author.kind === 'hidden';
-  const offer = signedIn && hasRees && answerable;
+  /* Someone else's post with an author to agree and pay (not RE0's examples or a visitor's question); on their own, the author asks a Ree from the post's page. */
+  const offer = signedIn && hasRees && !mine && (post.author.kind === 'user' || post.author.kind === 'hidden');
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
     <div className="xpl-pc-acts">
       <Link href={signedIn ? '/rees/new' : `/login?returnTo=${encodeURIComponent('/rees/new')}`} rel={signedIn ? undefined : 'nofollow'} className={buttonClass('secondary', { small: true })}>
@@ -154,12 +197,12 @@ export function UnansweredActions({ post, signedIn, hasRees, onFollow }: { post:
         {x.buildForIt}
       </Link>
       {offer && (
-        <Button look="secondary" small icon="msg" aria-expanded={open} aria-controls={open ? mineId(post.id) : undefined} onClick={() => setOpen(!open)}>
+        <Button ref={trigger} look="secondary" small icon="msg" aria-expanded={open} aria-controls={open ? mineId(post.id) : undefined} onClick={() => setOpen(!open)}>
           {x.myReeCan}
         </Button>
       )}
       {!mine && <FollowButton post={post} signedIn={signedIn} onChange={onFollow} />}
-      {offer && open && <MinePanel post={post} onClose={() => setOpen(false)} />}
+      {offer && open && <MinePanel post={post} trigger={trigger} onClose={() => setOpen(false)} />}
     </div>
   );
 }

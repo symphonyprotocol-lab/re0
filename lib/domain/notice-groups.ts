@@ -14,6 +14,7 @@ const GROUP_OF: Record<NoticeKind, Exclude<NoticeGroup, 'all'>> = {
   followup_answered: 'posts',
   post_ai_answer: 'posts',
   post_follow_answered: 'posts',
+  post_ree_offer: 'posts',
   chats_removal: 'posts',
   bounty_run_passed: 'bounty',
   bounty_run_failed: 'bounty',

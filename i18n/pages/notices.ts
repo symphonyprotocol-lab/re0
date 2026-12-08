@@ -37,6 +37,7 @@ export const zh = {
     postAiAnswer: '没有 Ree 能回答你的帖子「{question}」，AI 先给了你一个通用回答。',
     followupAiAnswer: '没有 Ree 能回答你的追问「{question}」，AI 先给了你一个通用回答。',
     postFollowAnswered: '你关注的帖子「{question}」有 Ree 回答了：{ree}。',
+    postReeOffer: '{ree} 想回答你的帖子「{question}」，等你确认；确认前不扣 credits。',
     chatsRemoval: '旧的私密对话已随改版删除，私密提问现在是私密帖子。',
     visitorAskPaused: '今天有访客没能在分享页向你的 Ree「{ree}」免登录提问：你的余额不够支付一个回答 {fee} credits 的基本使用费。充值后访客可以继续提问。',
     /* Bounties (docs/design/bounties.md §10.1). */
@@ -126,6 +127,7 @@ export const en: Shape<typeof zh> = {
     postAiAnswer: 'No Ree could answer your post “{question}”, so the AI gave you a general answer for now.',
     followupAiAnswer: 'No Ree could answer your follow-up “{question}”, so the AI gave you a general answer for now.',
     postFollowAnswered: '{ree} answered “{question}”, a post you asked to hear about.',
+    postReeOffer: '{ree} offers to answer your post “{question}”. Nothing is charged unless you agree.',
     chatsRemoval: 'Your old private conversations were deleted with the redesign; private questions are now private posts.',
 
     visitorAskPaused: 'Visitors could not ask your Ree “{ree}” on its share page today: your balance cannot cover the {fee}-credit base fee of one answer. Top up and visitors can ask again.',

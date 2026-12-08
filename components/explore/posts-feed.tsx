@@ -36,7 +36,7 @@ function ExplorePostCard({ post: initial, now, signedIn, hasRees }: { post: Post
   const shown = post.status === 'published' && !post.deleted;
   const top = post.answers[0];
   const ai = post.answerState === 'done' && (post.aiAnswer?.state === 'answered' || post.aiAnswer?.state === 'skipped_balance') ? post.aiAnswer : null;
-  /* No Ree has answered it (an AI answer, if any, is shown in its place): the unanswered card's actions instead of the foot. */
+  /* No Ree has answered it (the AI's answer, if any, shown in its place): the unanswered card's actions. */
   const waiting = shown && post.answerState === 'done' && post.answered === 0 && post.visibility === 'public';
   const unanswered = waiting && !ai;
   const n = (value: number) => formatNumber(value, locale);
@@ -83,9 +83,9 @@ function ExplorePostCard({ post: initial, now, signedIn, hasRees }: { post: Post
       ) : (
         <PostState post={post} />
       )}
-      {waiting ? (
-        <UnansweredActions post={post} signedIn={signedIn} hasRees={hasRees} onFollow={(following) => setPost((current) => ({ ...current, following }))} />
-      ) : (
+      {waiting && <UnansweredActions post={post} signedIn={signedIn} hasRees={hasRees} onFollow={(following) => setPost((current) => ({ ...current, following }))} />}
+      {/* The design's unanswered card has its actions in place of the foot; one with the AI's answer keeps its foot under them. */}
+      {!unanswered && (
         <div className="pcard-foot">
           {post.answered > 0 ? (
             <Link href={`${href}#answers`} className="xpl-more">

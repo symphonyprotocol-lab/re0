@@ -6,7 +6,8 @@
  *     one goes through "请 Ree 回答" (posts.ts `requestReeAnswer`), at its
  *     price and on its rules.
  *   - "我的 Ree 能答": for a reader with public Rees of their own, which of
- *     them may answer it (posts.ts `offerReeAnswer` does the answering).
+ *     them may offer to answer it (posts.ts `offerReeAnswer`: the offer
+ *     waits for the post's author to agree).
  */
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { isUuid } from '@/lib/domain/list';
@@ -29,16 +30,22 @@ export const searchSuggest: Suggest = async (question, exclude) => {
   return (await searchRees({ question, vector, exclude, limit: POST_CANDIDATES })).map((hit) => hit.reeId);
 };
 
-/** A post that still waits for a Ree: public, visible, settled, an author's own (`source = 'post'`), and no Ree's answer readable. */
-async function waitingPost(postId: string) {
+/** A public, visible, settled post of an author's own (`source = 'post'`), with whether a Ree's answer can be read on it. */
+async function settledPost(postId: string) {
   if (!isUuid(postId)) return null;
   const [row] = await db()
     .select({ id: post.id, userId: post.userId, question: post.question, detail: post.detail, imageText: post.imageText, answerState: post.answerState, source: post.source, shown: sql<boolean>`${hasShownAnswer()}` })
     .from(post)
     .where(and(eq(post.id, postId), visiblePost()))
     .limit(1);
-  if (!row || row.answerState !== 'done' || row.source !== 'post' || !row.userId || row.shown) return null;
-  return row;
+  if (!row || row.answerState !== 'done' || row.source !== 'post' || !row.userId) return null;
+  return { ...row, userId: row.userId };
+}
+
+/** A post that still waits for a Ree: `settledPost` with no Ree's answer readable. */
+async function waitingPost(postId: string) {
+  const row = await settledPost(postId);
+  return row && !row.shown ? row : null;
 }
 
 /** The Rees asked on the post's first round already, in any state: matched, @-ed, requested or offered. */
@@ -84,29 +91,37 @@ export async function suggestedRees(userId: string, postId: string, deps: { sugg
     }));
 }
 
+export type OfferOptions = { ok: true; rees: OfferRee[] } | { ok: false; error: 'not_found' | 'own' | 'answered' };
+
 /**
  * "我的 Ree 能答": the reader's public Rees, by name, each with whether it
- * may answer this post now. Null when the post no longer waits for a Ree.
+ * may answer this post now. `own`: the reader asked it (they ask a Ree with
+ * 请 Ree 回答); `answered`: a Ree's answer can be read; `not_found`: no
+ * such post waits for a Ree.
  */
-export async function offerOptions(userId: string, postId: string): Promise<OfferRee[] | null> {
-  const target = await waitingPost(postId);
-  if (!target) return null;
+export async function offerOptions(userId: string, postId: string): Promise<OfferOptions> {
+  const target = await settledPost(postId);
+  if (!target) return { ok: false, error: 'not_found' };
+  if (target.userId === userId) return { ok: false, error: 'own' };
+  if (target.shown) return { ok: false, error: 'answered' };
   const rows = await db()
     .select({ id: ree.id, slug: ree.slug, name: ree.name, avatar: ree.avatarBlob, color: ree.color, queryFee: ree.queryFee, takes: sql<boolean>`${takesPosts()}` })
     .from(ree)
     .where(and(eq(ree.ownerId, userId), publicRee()))
     .orderBy(asc(ree.name), asc(ree.id));
   const [asked, ready] = await Promise.all([askedHere(postId), readyRees(rows.map((row) => row.id))]);
-  return rows.map((row) => ({
-    reeId: row.id,
-    reeSlug: row.slug,
-    reeName: row.name,
-    reeAvatar: row.avatar,
-    reeColor: row.color,
-    /* Paid to the author: their own paid Ree waives its fee on their own post. */
-    paid: row.queryFee > 0 && target.userId !== userId,
-    state: asked.has(row.id) ? 'asked' : !row.takes ? 'off_posts' : !ready.has(row.id) ? 'no_knowledge' : 'ok',
-  }));
+  return {
+    ok: true,
+    rees: rows.map((row) => ({
+      reeId: row.id,
+      reeSlug: row.slug,
+      reeName: row.name,
+      reeAvatar: row.avatar,
+      reeColor: row.color,
+      paid: row.queryFee > 0,
+      state: asked.has(row.id) ? 'asked' : !row.takes ? 'off_posts' : !ready.has(row.id) ? 'no_knowledge' : 'ok',
+    })),
+  };
 }
 
 /** Whether the reader has a public Ree of their own: Explore shows "我的 Ree 能答" only then. */

@@ -1,31 +1,54 @@
 /**
  * "有答案时通知我" (v48, Explore's unanswered cards): a signed-in reader
  * follows a public post no Ree has answered yet, and is told once, by a
- * notice in 帖子, when its first Ree answer arrives. The row goes then, so
- * nobody is told twice about one post. Moving the post to the trash drops
- * its rows; deleting it or the account deletes them with it.
+ * notice in 帖子, when a Ree's answer to it can first be read. The row goes
+ * then, so nobody is told twice about one post. Moving the post to the
+ * trash drops its rows; deleting it or the account deletes them with it;
+ * the hourly sweep drops those of posts no longer shown.
  *
  * Its own module, apart from posts.ts, which calls in here when an answer is
- * written and when a post goes to the trash.
+ * written and when a post goes to the trash; the paths that make an answer
+ * readable later (an answer or post restored, a Ree going public) call in
+ * here too.
  */
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { isUuid } from '@/lib/domain/list';
 import { db, schema, type Executor } from '@/lib/infra/db';
 import { notify } from '@/lib/services/notices';
 
-const { post, postFollow: follow } = schema;
+const { post, postAnswer: answer, ree, postFollow: follow } = schema;
 
 /** Public, published, out of the trash (posts.ts `visiblePost`, repeated here so this module needs nothing of posts.ts). */
-const visible = () => and(eq(post.visibility, 'public'), eq(post.status, 'published'), sql`${post.deletedAt} is null`)!;
+const visible = (): SQL => and(eq(post.visibility, 'public'), eq(post.status, 'published'), isNull(post.deletedAt))!;
 
 /**
- * Whether a Ree has answered it where anyone can read it: an answer of the
- * first round, given, not hidden, its Ree public (posts.ts `hasShownAnswer`).
+ * An answer of the post's first round anyone may read: given, not hidden,
+ * its Ree public (posts.ts `shownAnswer`). Needs `post_answer` and `ree`.
  */
-const answered = () => sql`exists (select 1 from ${schema.postAnswer} sa join ${schema.ree} r on r.id = sa.ree_id
-  where sa.post_id = ${post.id} and sa.followup_id is null and sa.state = 'answered' and sa.hidden_by is null
-    and r.is_public and r.is_published and r.moderated_at is null and r.deleted_at is null
-    and (sa.legacy_qa_id is null or r.public_qa_enabled))`;
+const readable = (): SQL =>
+  and(
+    isNull(answer.followupId),
+    eq(answer.state, 'answered'),
+    isNull(answer.hiddenBy),
+    eq(ree.isPublic, true),
+    eq(ree.isPublished, true),
+    isNull(ree.moderatedAt),
+    isNull(ree.deletedAt),
+    sql`(${answer.legacyQaId} is null or ${ree.publicQaEnabled})`,
+  )!;
+
+/** Whether a Ree has answered the post where anyone can read it (posts.ts `hasShownAnswer`). */
+const answered = (): SQL => sql`exists (select 1 from ${answer} join ${ree} on ${ree.id} = ${answer.reeId} where ${answer.postId} = ${post.id} and ${readable()})`;
+
+/**
+ * Following and telling take turns per post: a follow that read "no answer
+ * yet" is in before the answer's followers are taken, or it reads the answer.
+ * An advisory lock, not the post row's, so it orders nothing against the
+ * row locks the answer's transaction already holds.
+ */
+async function lockFollows(tx: Executor, postId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`re0:post-follow:${postId}`}))`);
+}
 
 export type FollowOutcome =
   | { ok: true; following: boolean }
@@ -44,16 +67,19 @@ export async function setPostFollowed(userId: string, postId: string, on: boolea
     await db().delete(follow).where(and(eq(follow.userId, userId), eq(follow.postId, postId)));
     return { ok: true, following: false };
   }
-  const [target] = await db()
-    .select({ userId: post.userId, answerState: post.answerState, answered: sql<boolean>`${answered()}` })
-    .from(post)
-    .where(and(eq(post.id, postId), visible()))
-    .limit(1);
-  if (!target || target.answerState !== 'done') return { ok: false, error: 'not_found' };
-  if (target.userId === userId) return { ok: false, error: 'own' };
-  if (target.answered) return { ok: false, error: 'answered' };
-  await db().insert(follow).values({ userId, postId, createdAt: now }).onConflictDoNothing();
-  return { ok: true, following: true };
+  return db().transaction(async (tx) => {
+    await lockFollows(tx, postId);
+    const [target] = await tx
+      .select({ userId: post.userId, answerState: post.answerState, answered: sql<boolean>`${answered()}` })
+      .from(post)
+      .where(and(eq(post.id, postId), visible()))
+      .limit(1);
+    if (!target || target.answerState !== 'done') return { ok: false, error: 'not_found' } as const;
+    if (target.userId === userId) return { ok: false, error: 'own' } as const;
+    if (target.answered) return { ok: false, error: 'answered' } as const;
+    await tx.insert(follow).values({ userId, postId, createdAt: now }).onConflictDoNothing();
+    return { ok: true, following: true } as const;
+  });
 }
 
 /** The posts of `ids` this viewer follows. */
@@ -64,29 +90,70 @@ export async function followedBy(viewerId: string | undefined, ids: readonly str
 }
 
 /**
- * Called in the transaction that wrote an answer of the post's first round:
- * once the post is visible and a Ree's answer can be read, each follower is
- * told (`post_follow_answered`) and their row taken, in one statement, so
- * two answers written at once tell nobody twice. While the post is taken
- * down, or the answer is not readable (its Ree gone private), the rows stay
- * for a later answer. Answers how many were told.
+ * Tells the post's followers that a Ree answered it (`post_follow_answered`)
+ * and takes their rows, in one statement, so nobody is told twice. Only
+ * while the post is shown and the answer can be read: `answerId`, the
+ * answer just written, which must itself be readable (a private Ree's is
+ * never named); without it, the first readable answer (one restored, or a
+ * Ree gone public). Otherwise the rows stay for a later answer. Answers how
+ * many were told.
  */
-export async function tellFollowers(tx: Executor, postId: string, reeName: string): Promise<number> {
+export async function tellFollowers(tx: Executor, postId: string, answerId?: string): Promise<number> {
+  await lockFollows(tx, postId);
   const [target] = await tx
-    .select({ question: post.question })
+    .select({ question: post.question, reeName: ree.name })
     .from(post)
-    .where(and(eq(post.id, postId), visible(), answered()))
+    .innerJoin(answer, eq(answer.postId, post.id))
+    .innerJoin(ree, eq(ree.id, answer.reeId))
+    .where(and(eq(post.id, postId), visible(), readable(), answerId ? eq(answer.id, answerId) : undefined))
+    .orderBy(asc(answer.answeredAt), asc(answer.createdAt))
     .limit(1);
   if (!target) return 0;
   const told = await tx.delete(follow).where(eq(follow.postId, postId)).returning({ userId: follow.userId });
   for (const row of told) {
-    await notify(tx, { userId: row.userId, kind: 'post_follow_answered', params: { question: target.question.slice(0, 80), ree: reeName.slice(0, 80) }, refId: postId });
+    await notify(tx, { userId: row.userId, kind: 'post_follow_answered', params: { question: target.question.slice(0, 80), ree: target.reeName.slice(0, 80) }, refId: postId });
   }
   return told.length;
+}
+
+/** A Ree's answers may have become readable (it went public, or was restored): the followers of the posts it answered are told. */
+export async function tellFollowersOfRee(tx: Executor, reeId: string): Promise<number> {
+  const posts = await tx
+    .selectDistinct({ id: follow.postId })
+    .from(follow)
+    .innerJoin(answer, and(eq(answer.postId, follow.postId), eq(answer.reeId, reeId), isNull(answer.followupId), eq(answer.state, 'answered')));
+  let told = 0;
+  for (const row of posts) told += await tellFollowers(tx, row.id);
+  return told;
 }
 
 /** Drops every follow of a post: it went to the trash, or is no longer public. */
 export async function dropFollows(executor: Executor, postId: string): Promise<number> {
   const dropped = await executor.delete(follow).where(eq(follow.postId, postId)).returning({ userId: follow.userId });
   return dropped.length;
+}
+
+/**
+ * Hourly: follows of posts no longer shown (in the trash, taken down,
+ * hidden) go; those of posts whose answer can be read without anyone having
+ * been told (a path that missed it) are told now and go. At most `limit`
+ * posts a run. Answers how many follows went.
+ */
+export async function sweepFollows(limit = 500): Promise<number> {
+  const gone = await db()
+    .selectDistinct({ id: follow.postId })
+    .from(follow)
+    .innerJoin(post, eq(post.id, follow.postId))
+    .where(sql`not (${visible()})`)
+    .limit(limit);
+  let swept = 0;
+  for (const row of gone) swept += await dropFollows(db(), row.id);
+  const late = await db()
+    .selectDistinct({ id: follow.postId })
+    .from(follow)
+    .innerJoin(post, eq(post.id, follow.postId))
+    .where(and(visible(), answered()))
+    .limit(limit);
+  for (const row of late) swept += await db().transaction((tx) => tellFollowers(tx, row.id));
+  return swept;
 }

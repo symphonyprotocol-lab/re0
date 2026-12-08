@@ -1832,6 +1832,8 @@ export const postAnswer = pgTable(
     /** The best passage's similarity when the search picked it; null for a mention or a copied Q&A. */
     similarity: real('similarity'),
     mentioned: boolean('mentioned').notNull().default(false),
+    /** A Ree its owner offered (我的 Ree 能答): it waits for the post's author to agree. */
+    offered: boolean('offered').notNull().default(false),
     state: text('state').$type<AnswerState>().notNull().default('queued'),
     text: text('text').notNull().default(''),
     citations: jsonb('citations').$type<CitationSnapshot[]>().notNull().default([]),
@@ -2080,7 +2082,7 @@ export const verificationRequest = pgTable(
   ],
 );
 
-export const NOTICE_KINDS = ['takedown', 'restore', 'credits_adjust', 'kyc', 'payout', 'role', 'verification', 'post_answered', 'post_quoted', 'post_paid_requests', 'post_followup', 'followup_answered', 'chats_removal', 'post_ai_answer', 'visitor_ask_paused', 'bounty_run_passed', 'bounty_run_failed', 'bounty_run_error', 'bounty_awarded', 'bounty_rejected', 'bounty_appeal_decided', 'bounty_cooldown_over', 'post_follow_answered'] as const;
+export const NOTICE_KINDS = ['takedown', 'restore', 'credits_adjust', 'kyc', 'payout', 'role', 'verification', 'post_answered', 'post_quoted', 'post_paid_requests', 'post_followup', 'followup_answered', 'chats_removal', 'post_ai_answer', 'visitor_ask_paused', 'bounty_run_passed', 'bounty_run_failed', 'bounty_run_error', 'bounty_awarded', 'bounty_rejected', 'bounty_appeal_decided', 'bounty_cooldown_over', 'post_follow_answered', 'post_ree_offer'] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
 /**

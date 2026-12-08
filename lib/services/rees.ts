@@ -30,6 +30,7 @@ import { reeBountyMarkSql, type ReeBountyMark } from '@/lib/services/my-bounties
 import { guardKeepPublic, settleGoneRee, type KeepPublicMode } from '@/lib/services/bounty-keep-public';
 import { votesByOthers } from '@/lib/services/ree-feedback';
 import { grantTaskReward } from '@/lib/services/task-rewards';
+import { tellFollowersOfRee } from '@/lib/services/post-follows';
 
 export type Ree = typeof schema.ree.$inferSelect;
 
@@ -370,8 +371,9 @@ export async function updateRee(
       .set({ ...reeValues(fields), isPublic: sql`(${fields.isPublic} and "ree"."moderated_at" is null)`, isPublished: sql`(${fields.isPublic} and "ree"."is_published" and "ree"."moderated_at" is null)`, avatarBlob, coverBlob, ...(fields.publicQaEnabled === undefined ? {} : { publicQaEnabled: fields.publicQaEnabled }), ...(typeof fields.answersPosts === 'boolean' ? { answersPosts: fields.answersPosts } : {}), ...(fields.visitorAskSettings ? { visitorAsks: fields.visitorAskSettings.enabled, visitorAsksPerVisitor: fields.visitorAskSettings.perVisitor, visitorAsksPerDay: fields.visitorAskSettings.perDay } : {}), ...(fields.shareStyle ? { shareStyle: fields.shareStyle } : {}), ...(fields.productSheet ? { productSheet: fields.productSheet } : {}), updatedAt: new Date() })
       .where(and(eq(schema.ree.id, id), ownedLive(ownerId)))
       .returning();
-    /* Private now: out of discovery (8.2). */
+    /* Private now: out of discovery (8.2). Public: its answers may be the first some followers can read (有答案时通知我). */
     if (row && !row.isPublished) await hide(tx, row.id);
+    else if (row) await tellFollowersOfRee(tx, row.id);
     return row ?? null;
   });
   await afterBan(banned);
@@ -413,6 +415,7 @@ export async function setReesVisibility(ownerId: string, ids: readonly string[],
         .set({ isPublic: sql`(${isPublic} and "ree"."moderated_at" is null)`, isPublished: sql`(${isPublic} and "ree"."is_published" and "ree"."moderated_at" is null)`, updatedAt: new Date() })
         .where(inArray(schema.ree.id, plan.changes));
       if (!isPublic) for (const id of plan.changes) await hide(tx, id);
+      else for (const id of plan.changes) await tellFollowersOfRee(tx, id);
     }
     return plan;
   });
@@ -462,6 +465,7 @@ export async function setReePublished(ownerId: string, id: string, isPublished: 
 export async function markPublished(tx: Tx, ownerId: string, id: string, now = new Date()): Promise<Ree> {
   const [ree] = await tx.update(schema.ree).set({ isPublished: true, updatedAt: now }).where(eq(schema.ree.id, id)).returning();
   await grantTaskReward(tx, ownerId, 'first_ree', id);
+  await tellFollowersOfRee(tx, id);
   return ree!;
 }
 

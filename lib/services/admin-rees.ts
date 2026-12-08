@@ -23,6 +23,7 @@ import { TAKEDOWN_CATEGORIES, takedownWinner, wonEntryOf, type TakedownCategory 
 import { notify } from '@/lib/services/notices';
 import { refreshProfile } from '@/lib/services/profile';
 import { sourceState, sourceSummary } from '@/lib/services/statistics';
+import { tellFollowersOfRee } from '@/lib/services/post-follows';
 
 export type { ReeVisibility } from '@/lib/domain/admin-lists';
 
@@ -341,6 +342,7 @@ export async function restoreRee(administratorId: string, reeId: string, rawReas
       .update(schema.ree)
       .set({ isPublic: true, isPublished: published, moderatedAt: null, moderatedBy: null, moderatedReason: null, updatedAt: now })
       .where(eq(schema.ree.id, reeId));
+    if (published) await tellFollowersOfRee(tx, reeId);
     await audit(tx, {
       administratorId,
       action: 'ree.restore',

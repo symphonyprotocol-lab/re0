@@ -13,10 +13,10 @@ import { groupOf } from '@/lib/domain/notice-groups';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/zh/explore', useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {}, prefetch: () => {} }), useSearchParams: () => new URLSearchParams() }));
 
-const { UnansweredActions } = await import('@/components/explore/unanswered-actions');
+const { UnansweredActions, MineBody, mineReply } = await import('@/components/explore/unanswered-actions');
 const { PostsFeed } = await import('@/components/explore/posts-feed');
 const { NoticesTab } = await import('@/components/settings/notices-tab');
-const { SuggestedRees, SuggestedRows } = await import('@/components/post-page/suggested-rees');
+const { SuggestedRail, SuggestedRees, SuggestedRows } = await import('@/components/post-page/suggested-rees');
 
 const NOW = Date.parse('2026-12-08T12:00:00Z');
 const none = () => {};
@@ -46,10 +46,12 @@ describe('the unanswered card’s actions', () => {
     }
   });
 
-  it('says it will notify a reader who follows it, pressed', () => {
-    const out = actions(post({ following: true }));
-    expect(out).toMatch(/aria-pressed="true"/);
-    expect(out).toContain(messages('zh').explore.following);
+  it('keeps the design’s one label for a reader who follows it, pressed', () => {
+    const x = messages('zh').explore;
+    const on = actions(post({ following: true }));
+    expect(on).toMatch(/aria-pressed="true"[^>]*>.*有答案时通知我/);
+    expect(on.match(new RegExp(x.follow, 'g'))).toHaveLength(1);
+    expect(actions(post({ following: false }))).toMatch(/aria-pressed="false"[^>]*>.*有答案时通知我/);
   });
 
   it('leaves 我的 Ree 能答 out without a public Ree, on RE0’s examples and visitors’ questions, and signed out', () => {
@@ -64,8 +66,12 @@ describe('the unanswered card’s actions', () => {
     expect(out).toContain(`href="/login?returnTo=${encodeURIComponent('/rees/new')}"`);
   });
 
-  it('does not offer its author to follow their own post', () => {
-    expect(actions(post({ author: { kind: 'user', name: 'Me', avatar: null, mine: true } }))).not.toContain(messages('zh').explore.follow);
+  it('offers its author neither to follow nor to offer a Ree on their own post', () => {
+    const x = messages('zh').explore;
+    const own = actions(post({ author: { kind: 'user', name: 'Me', avatar: null, mine: true } }));
+    expect(own).not.toContain(x.follow);
+    expect(own).not.toContain(x.myReeCan);
+    expect(own).toContain(x.buildForIt);
   });
 
   it('draws the card with them in place of the foot, the AI’s answer shown when there is one', () => {
@@ -74,12 +80,49 @@ describe('the unanswered card’s actions', () => {
     const empty = feed(post());
     expect(empty).toContain(x.noAnswerYet);
     expect(empty).toContain(x.myReeCan);
+    /* The design's card: the actions in place of the foot. */
+    expect(empty).not.toContain('pcard-foot');
     const withAi = feed(post({ aiAnswer: { id: 'ai1', state: 'answered', text: 'About three days.', truncated: false, vote: null, cost: 0, retry: false, folded: false, mine: false, review: 'passed', private: false } }));
     expect(withAi).toContain('About three days.');
     expect(withAi).toContain(x.follow);
+    /* With the AI's answer, its foot (有帮助, 收藏, 分享) stays, under the actions. */
+    expect(withAi.indexOf('xpl-pc-acts')).toBeLessThan(withAi.indexOf('pcard-foot'));
+    expect(withAi).toContain(messages('zh').posts.card.share);
     /* An answered card keeps its foot. */
     const answered = feed(post({ answered: 1, answers: [{ id: 'a1', reeId: 'r1', reeSlug: 'dive', reeName: 'Dive desk', reeAvatar: null, reeColor: 'default', ownerName: 'O', price: 20, official: false, similarity: 0.8, state: 'answered', text: 'Three days.', truncated: false, citations: [], helpful: 0, voted: false, pinned: false, paid: false, unhelpful: 0, unvoted: false, cost: null }] }));
     expect(answered).not.toContain(x.follow);
+  });
+});
+
+describe('我的 Ree 能答’s list', () => {
+  const words = messages('zh').explore.mineErrors;
+  const body = (rees: Parameters<typeof MineBody>[0]['rees'], locale: 'zh' | 'en' = 'zh') => html(createElement(MineBody, { rees, busy: false, onRetry: none, onOffer: none }), locale);
+
+  it('says why there is nothing to pick when the post no longer waits (404), not that the reader has no Rees', () => {
+    const x = messages('zh').explore;
+    expect(mineReply({ ok: false, status: 404, reply: { error: 'not_found' } }, words)).toEqual({ error: 'not_found' });
+    expect(mineReply({ ok: false, status: 409, reply: { error: 'answered' } }, words)).toEqual({ error: 'answered' });
+    expect(mineReply({ ok: false, status: 409, reply: { error: 'own' } }, words)).toEqual({ error: 'own' });
+    expect(mineReply({ ok: false, status: 500, reply: {} }, words)).toEqual({ error: 'failed' });
+    expect(mineReply({ ok: false, status: 0, reply: {} }, words)).toEqual({ error: 'failed' });
+    expect(mineReply({ ok: true, status: 200, reply: { rees: [] } }, words)).toEqual([]);
+    const gone = body({ error: 'not_found' });
+    expect(gone).toContain(words.not_found);
+    expect(gone).not.toContain(x.mineEmpty);
+    expect(body({ error: 'answered' })).toContain(words.answered);
+    expect(body({ error: 'answered' }, 'en')).toContain(messages('en').explore.mineErrors.answered);
+    expect(body({ error: 'failed' })).toContain(messages('zh').common.actions.retry);
+    expect(body([])).toContain(x.mineEmpty);
+  });
+
+  it('lists the reader’s Rees, those that cannot offer disabled with why', () => {
+    const x = messages('zh').explore;
+    const out = body([
+      { reeId: 'r1', reeSlug: 'a', reeName: 'Dive desk', reeAvatar: null, reeColor: 'default', paid: true, state: 'ok' },
+      { reeId: 'r2', reeSlug: 'b', reeName: 'Old notes', reeAvatar: null, reeColor: 'default', paid: false, state: 'asked' },
+    ]);
+    expect(out).toContain(x.minePaid);
+    expect(out).toMatch(new RegExp(`disabled=""[^>]*>.*Old notes.*${x.mineState.asked}`));
   });
 });
 
@@ -93,11 +136,27 @@ describe('the follower’s notice', () => {
     const en = html(createElement(NoticesTab, { items: [item], total: 1, page: 1, size: 20, unread: 1, now: NOW }), 'en');
     expect(en).toContain('Dive desk answered “PADI in Phuket?”, a post you asked to hear about.');
   });
+
+  it('tells an author a Ree offers to answer, in 帖子, linking to the post, in zh and en', () => {
+    expect(groupOf('post_ree_offer')).toBe('posts');
+    const item = { id: 'n2', kind: 'post_ree_offer', text: '', params: { question: 'PADI in Phuket?', ree: 'Dive desk' }, refId: '00000000-0000-4000-8000-000000000001', readAt: null, createdAt: '2026-12-08T10:00:00.000Z' };
+    const zh = html(createElement(NoticesTab, { items: [item], total: 1, page: 1, size: 20, unread: 1, now: NOW }));
+    expect(zh).toContain('Dive desk 想回答你的帖子「PADI in Phuket?」，等你确认；确认前不扣 credits。');
+    expect(zh).toContain('href="/zh/p/00000000-0000-4000-8000-000000000001"');
+    const en = html(createElement(NoticesTab, { items: [item], total: 1, page: 1, size: 20, unread: 1, now: NOW }), 'en');
+    expect(en).toContain('Dive desk offers to answer your post “PADI in Phuket?”. Nothing is charged unless you agree.');
+  });
 });
 
 describe('这些 Ree 可能知道', () => {
-  it('draws nothing until the suggestions arrive', () => {
-    expect(html(createElement(SuggestedRees, { postId: '00000000-0000-4000-8000-000000000002', busy: () => false, onAsk: none }))).toBe('');
+  it('shows the shapes of rows while the suggestions load, in the guide and the rail', () => {
+    const loading = html(createElement(SuggestedRees, { postId: '00000000-0000-4000-8000-000000000002', busy: () => false, onAsk: none }));
+    expect(loading).toContain('这些 Ree 可能知道');
+    expect(loading).toContain('aria-busy="true"');
+    expect(loading.match(/ui-skeleton is-person is-row/g)).toHaveLength(2);
+    const rail = html(createElement(SuggestedRail, { postId: '00000000-0000-4000-8000-000000000002' }));
+    expect(rail).toContain('ui-skeleton is-person is-row');
+    expect(rail).not.toContain('postpg-rel-none');
   });
 
   it('names each Ree, whose it is, and asks it at its price, in zh and en', () => {

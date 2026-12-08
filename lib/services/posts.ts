@@ -1692,9 +1692,10 @@ export async function requestReeAnswer(userId: string, postId: string, reeId: st
   const made = await db().transaction(async (tx) => {
     /* The post's own lock order (as `finishPost`): two requests at once take turns. */
     await tx.select({ id: post.id }).from(post).where(eq(post.id, postId)).for('update');
-    const round = await tx.select({ reeId: answer.reeId, state: answer.state }).from(answer).where(and(eq(answer.postId, postId), firstRound()));
+    const round = await tx.select({ reeId: answer.reeId, state: answer.state, offered: answer.offered, decidedAt: answer.decidedAt }).from(answer).where(and(eq(answer.postId, postId), firstRound()));
     if (round.some((entry) => entry.reeId === reeId)) return 'already' as const;
-    if (round.some((entry) => ['queued', 'answering', 'awaiting'].includes(entry.state))) return 'busy' as const;
+    /* An offer still waiting for the author (我的 Ree 能答) is not theirs to wait on: they may still ask a Ree. */
+    if (round.some((entry) => ['queued', 'answering', 'awaiting'].includes(entry.state) && !(entry.state === 'awaiting' && entry.offered && entry.decidedAt === null))) return 'busy' as const;
     /* The base fee is held in this transaction: no row is left answering without one (review S1). */
     const [row] = await tx
       .insert(answer)
@@ -1707,25 +1708,22 @@ export async function requestReeAnswer(userId: string, postId: string, reeId: st
   return { ok: true, id: made.id, state: made.state };
 }
 
-export type ReeOfferOutcome =
-  | { ok: true; id: string; state: 'answering' | 'awaiting' }
-  | { ok: false; error: 'not_found' | 'unavailable' | 'already' | 'answered' | 'full' };
+export type ReeOfferOutcome = { ok: true; id: string } | { ok: false; error: 'not_found' | 'own' | 'unavailable' | 'already' | 'answered' | 'full' };
 
 /**
- * "我的 Ree 能答" (v48, Explore's unanswered cards): a Ree's owner has one of
- * their own Rees answer a public post no Ree has answered yet -- what the
- * matching would have done had it found that Ree ("Rees answering public
- * posts" in the terms), so by the same rules. The post's author pays, as for
- * every answer to their post: a free Ree (or the author's own) holds their
- * base fee and answers at once (`answerPaid`, run by the caller), settled
- * only if it answers from its sources and given back otherwise; a paid Ree,
- * or a free one the author's balance cannot cover, becomes a request the
- * author agrees to or not (`agreePaidAnswer`), and they are told of it. The
- * Ree must be the caller's, public, taking posts and with ready knowledge
- * (`unavailable`). Refused once a Ree's answer can be read (`answered`), for
- * a Ree already asked here (`already`), and when the round already has
- * `POST_MAX_ANSWERS` Rees answering, waiting or answered (`full`). Only
- * posts with an author to pay (not RE0's examples or visitors' questions).
+ * "我的 Ree 能答" (v48, Explore's unanswered cards): a Ree's owner offers one
+ * of their own Rees to answer a public post no Ree has answered yet. Nothing
+ * is taken from the post's author without asking: the offer waits for them
+ * (`awaiting`, `offered`) like a paid Ree's request, they are told of it
+ * (`post_ree_offer`), and they agree (`agreePaidAnswer`: the base fee, and a
+ * paid Ree's fee, held then) or decline. What the offerer learns does not
+ * depend on the author's side. The Ree must be the caller's, public, taking
+ * posts and with ready knowledge (`unavailable`). Refused on the caller's
+ * own post (`own`: they ask a Ree with 请 Ree 回答), once a Ree's answer can
+ * be read (`answered`), for a Ree already asked here (`already`), and when
+ * the round already has `POST_MAX_ANSWERS` Rees answering, waiting or
+ * answered (`full`). Only posts with an author (not RE0's examples or
+ * visitors' questions).
  */
 export async function offerReeAnswer(ownerId: string, postId: string, reeId: string, now = new Date()): Promise<ReeOfferOutcome> {
   if (!isUuid(postId) || !isUuid(reeId)) return { ok: false, error: 'not_found' };
@@ -1735,28 +1733,23 @@ export async function offerReeAnswer(ownerId: string, postId: string, reeId: str
     .where(and(eq(post.id, postId), visiblePost()))
     .limit(1);
   if (!target || target.answerState !== 'done' || target.source !== 'post' || !target.userId) return { ok: false, error: 'not_found' };
-  if (target.shown) return { ok: false, error: 'answered' };
   const author = target.userId;
-  const [candidate] = await db().select({ id: ree.id, ownerId: ree.ownerId, queryFee: ree.queryFee }).from(ree).where(and(eq(ree.id, reeId), eq(ree.ownerId, ownerId), requestOpen())).limit(1);
+  if (author === ownerId) return { ok: false, error: 'own' };
+  if (target.shown) return { ok: false, error: 'answered' };
+  const [candidate] = await db().select({ id: ree.id, name: ree.name }).from(ree).where(and(eq(ree.id, reeId), eq(ree.ownerId, ownerId), requestOpen())).limit(1);
   if (!candidate || !(await readyRees([reeId])).has(reeId)) return { ok: false, error: 'unavailable' };
-  const paid = candidate.queryFee > 0 && candidate.ownerId !== author;
   const made = await db().transaction(async (tx) => {
     /* The post's own lock order (as `requestReeAnswer`): offers and requests at once take turns. */
     await tx.select({ id: post.id }).from(post).where(eq(post.id, postId)).for('update');
     const round = await tx.select({ reeId: answer.reeId, state: answer.state }).from(answer).where(and(eq(answer.postId, postId), firstRound()));
     if (round.some((entry) => entry.reeId === reeId)) return 'already' as const;
     if (round.filter((entry) => ['queued', 'answering', 'awaiting', 'answered'].includes(entry.state)).length >= POST_MAX_ANSWERS) return 'full' as const;
-    const [row] = await tx
-      .insert(answer)
-      .values({ postId, reeId, mentioned: false, similarity: null, state: paid ? 'awaiting' : 'answering', createdAt: now })
-      .returning({ id: answer.id });
-    /* The base fee is held in this transaction, from the author: no row is left answering without one (review S1). */
-    const state = !paid && (await holdBaseFeeIn(tx, author, row!.id, reeId, now)) ? ('answering' as const) : ('awaiting' as const);
-    if (state === 'awaiting') await notify(tx, { userId: author, kind: 'post_paid_requests', params: { question: target.question.slice(0, 80), n: 1 }, refId: postId });
-    return { id: row!.id, state };
+    const [row] = await tx.insert(answer).values({ postId, reeId, mentioned: false, offered: true, similarity: null, state: 'awaiting', createdAt: now }).returning({ id: answer.id });
+    await notify(tx, { userId: author, kind: 'post_ree_offer', params: { question: target.question.slice(0, 80), ree: candidate.name.slice(0, 80) }, refId: postId });
+    return { id: row!.id };
   });
   if (made === 'already' || made === 'full') return { ok: false, error: made };
-  return { ok: true, id: made.id, state: made.state };
+  return { ok: true, id: made.id };
 }
 
 /** The author does not want this Ree's answer: it is gone for good. Nothing was charged for it. */
@@ -1813,7 +1806,7 @@ export async function answerPaid(id: string, deps: { answerOne?: AnswerOne; now?
 export async function closeAnswer(id: string, result: AnswerResult, now: Date): Promise<void> {
   await db().transaction(async (tx) => {
     const [target] = await tx
-      .select({ id: answer.id, postId: answer.postId, reeId: answer.reeId, baseHoldId: answer.baseHoldId, feeHoldId: answer.feeHoldId, price: answer.price, reeName: ree.name, ownerId: ree.ownerId, source: post.source, followupId: answer.followupId, mentioned: answer.mentioned, decidedAt: answer.decidedAt, postState: post.answerState, visibility: post.visibility, authorId: post.userId, question: post.question })
+      .select({ id: answer.id, postId: answer.postId, reeId: answer.reeId, baseHoldId: answer.baseHoldId, feeHoldId: answer.feeHoldId, price: answer.price, reeName: ree.name, ownerId: ree.ownerId, source: post.source, followupId: answer.followupId })
       .from(answer)
       .innerJoin(ree, eq(ree.id, answer.reeId))
       .innerJoin(post, eq(post.id, answer.postId))
@@ -1828,15 +1821,8 @@ export async function closeAnswer(id: string, result: AnswerResult, now: Date): 
       if (paid && paid.charged > 0) await creditQueryFee(tx, { ownerId: target.ownerId, reeId: target.reeId, reeName: target.reeName, replyId: id, allocations: paid.chargedAllocations }, now);
       const text = result.text.slice(0, 20_000);
       await tx.update(answer).set({ state: 'answered', text, citations: result.citations, model: result.model, uncovered: result.uncovered === true || readsAsUncovered(text), answeredAt: now }).where(eq(answer.id, id));
-      /* After the post settled: the answers its matching started are told by `finishPost`. */
-      if (target.followupId === null && target.postState === 'done') {
-        /* "有答案时通知我": its followers, once, at its first readable Ree answer. */
-        await tellFollowers(tx, target.postId, target.reeName);
-        /* "我的 Ree 能答": a Ree its owner offered (never @-ed, never agreed to) answered; the author did nothing to start it, so they are told. */
-        if (!target.mentioned && target.decidedAt === null && target.source === 'post' && target.visibility === 'public' && target.authorId) {
-          await notify(tx, { userId: target.authorId, kind: 'post_answered', params: { question: target.question.slice(0, 80), answers: 1 }, refId: target.postId });
-        }
-      }
+      /* "有答案时通知我": its followers, once, when this answer is the first they can read. */
+      if (target.followupId === null) await tellFollowers(tx, target.postId, id);
     } else {
       if (target.baseHoldId) await releaseHold(tx, target.baseHoldId, { ...holds, ledger: 'post_answer' }, now);
       if (target.feeHoldId) await releaseHold(tx, target.feeHoldId, { ...holds, ledger: 'chat_fee' }, now);
@@ -2204,6 +2190,8 @@ export async function adminSetPost(administratorId: string, id: string, show: bo
     if (show) {
       await tx.update(post).set({ status: 'published', hiddenBy: null, reportCount: 0 }).where(eq(post.id, id));
       await tx.delete(schema.postReport).where(eq(schema.postReport.postId, id));
+      /* Shown again: those still waiting on it hear of an answer it has (有答案时通知我). */
+      await tellFollowers(tx, id);
     } else {
       await tx.update(post).set({ status: 'hidden', hiddenBy: 'admin' }).where(eq(post.id, id));
       await flagQuoting(tx, id);

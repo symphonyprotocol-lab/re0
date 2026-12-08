@@ -4,7 +4,7 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import type { SuggestedRee } from '@/lib/domain/post';
 import { answerRee } from '@/components/content/answer';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
-import { Button, ReeMarkAvatar } from '@/components/ui/kit/parts';
+import { Button, ReeMarkAvatar, SkeletonRow } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
 
@@ -66,8 +66,8 @@ export function useSuggestedRees(postId: string, enabled = true) {
 
 /**
  * The guide's rows: each Ree, who made it, and 请它回答 · {price}, which asks
- * it through "请 Ree 回答" (`onAsk`). Nothing while loading or when none was
- * found; a line and 重试 when the search failed.
+ * it through "请 Ree 回答" (`onAsk`). Rows' shapes while loading; nothing
+ * when none was found; a line and 重试 when the search failed.
  */
 export function SuggestedRees({ postId, busy, onAsk }: { postId: string; busy: (reeId: string) => boolean; onAsk: (ree: SuggestedRee, asked: () => void) => void }) {
   const { t } = useI18n();
@@ -82,7 +82,23 @@ export function SuggestedRees({ postId, busy, onAsk }: { postId: string; busy: (
       </p>
     );
   }
+  if (entry.state === 'loading') return <SuggestedLoading />;
   return <SuggestedRows rees={entry.rees} busy={busy} onAsk={(ree) => onAsk(ree, () => drop(ree.reeId))} />;
+}
+
+/** While the search runs: the label and the shapes of rows, said once for the list. */
+function SuggestedLoading() {
+  const { t } = useI18n();
+  return (
+    <div aria-busy="true">
+      <p className="ans-guide-label">{t.postPage.recTitle}</p>
+      <span className="ui-sr" role="status">
+        {t.common.actions.loading}
+      </span>
+      <SkeletonRow />
+      <SkeletonRow />
+    </div>
+  );
 }
 
 /** The rows themselves (v48 `.g-l` and `.qp-row`), under 这些 Ree 可能知道; nothing without any. */
@@ -111,15 +127,20 @@ export function SuggestedRows({ rees, busy, onAsk }: { rees: readonly SuggestedR
   );
 }
 
-/** The rail's "这些 Ree 可能知道": the same Rees, with what each costs; — while there are none. */
+/** The rail's "这些 Ree 可能知道": the same Rees, with what each costs; rows' shapes while loading, — when there are none. */
 export function SuggestedRail({ postId }: { postId: string }) {
   const { t, locale } = useI18n();
   const w = t.postPage;
   const { entry } = useSuggestedRees(postId);
   return (
-    <section className="postpg-rel">
+    <section className="postpg-rel" aria-busy={entry.state === 'loading' || undefined}>
       <h2>{w.recTitle}</h2>
-      {entry.rees.length === 0 ? (
+      {entry.state === 'loading' ? (
+        <>
+          <SkeletonRow />
+          <SkeletonRow />
+        </>
+      ) : entry.rees.length === 0 ? (
         <p className="postpg-rel-none">—</p>
       ) : (
         entry.rees.map((ree) => (
