@@ -1353,10 +1353,15 @@ export async function setPostTrashed(userId: string, id: string, trashed: boolea
 
 /** Trashed posts older than 30 days go for good, with their answers. Hourly cron. */
 export async function purgePostTrash(now = new Date(), limit = 500): Promise<number> {
-  const old = await db().select({ id: post.id }).from(post).where(lt(post.deletedAt, new Date(now.getTime() - 30 * 86_400_000))).limit(limit);
+  const cutoff = new Date(now.getTime() - 30 * 86_400_000);
+  const old = await db().select({ id: post.id }).from(post).where(lt(post.deletedAt, cutoff)).limit(limit);
   if (old.length === 0) return 0;
-  await db().delete(post).where(inArray(post.id, old.map((row) => row.id)));
-  return old.length;
+  /* Still in the trash and still that old when deleted: one restored in between stays. */
+  const gone = await db()
+    .delete(post)
+    .where(and(inArray(post.id, old.map((row) => row.id)), lt(post.deletedAt, cutoff)))
+    .returning({ id: post.id });
+  return gone.length;
 }
 
 export async function setPostSaved(userId: string, id: string, saved: boolean): Promise<boolean> {
