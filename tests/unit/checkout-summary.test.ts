@@ -10,6 +10,7 @@ import { CheckoutSummary, type CheckoutSummaryProps } from '@/components/checkou
 import { orderTotals, type EarnedOffer } from '@/components/checkout/order';
 import { messages } from '@/i18n';
 import { I18nProvider } from '@/i18n/client';
+import { fill } from '@/i18n/format';
 import { defaultPrice } from '@/lib/domain/pricing';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/checkout', useRouter: () => ({}), useSearchParams: () => new URLSearchParams() }));
@@ -46,6 +47,15 @@ describe('the checkout summary', () => {
       expect(label).toMatch(new RegExp(`href="(/en)?/legal/terms"[^>]*>${c.terms}<`));
       expect(label).toMatch(new RegExp(`href="(/en)?/legal/privacy"[^>]*>${c.privacy}<`));
     }
+  });
+
+  it('shows the Plan’s consent for what Earned pays, with the links still in it', () => {
+    const label = (input: string) => /<label class="ui-check buy-consent">[\s\S]*?<\/label>/.exec(show({ earned: offer, useEarned: true, earnedInput: input }))![0];
+    const full = label('99');
+    expect(full.replace(/<[^>]*>/g, '')).toBe(fill(c.consentPlanEarned, { credits: '100,000', usd: '$10.00' }));
+    expect(full).toMatch(new RegExp(`href="(/en)?/legal/terms"[^>]*>${c.terms}<`));
+    expect(full).toMatch(new RegExp(`href="(/en)?/legal/privacy"[^>]*>${c.privacy}<`));
+    expect(label('2.50').replace(/<[^>]*>/g, '')).toBe(fill(c.consentPlanPart, { credits: '25,000', usd: '$2.50', pay: '$7.50' }));
   });
 
   it('can be paid only when signed in, with payments set up and Paddle loaded', () => {

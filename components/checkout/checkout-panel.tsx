@@ -5,7 +5,7 @@ import Script from 'next/script';
 import { useNavigationRouter as useRouter } from '@/components/shell/navigation-provider';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/i18n/client';
-import { afterCheckout, checkoutBody, orderTotals, type CheckoutReply, type EarnedOffer } from '@/components/checkout/order';
+import { afterCheckout, checkoutBody, consentText, consentTick, orderTotals, type ConsentTick, type CheckoutReply, type EarnedOffer } from '@/components/checkout/order';
 import { CheckoutSummary, type Phase } from '@/components/checkout/checkout-summary';
 
 interface PaddleEvent {
@@ -61,7 +61,6 @@ export function CheckoutPanel({
   const c = t.site.checkout;
   const router = useRouter();
   const [quantity, setQuantity] = useState(initialQuantity);
-  const [consent, setConsent] = useState(false);
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -74,6 +73,13 @@ export function CheckoutPanel({
   const [useEarned, setUseEarned] = useState(false);
   const [earnedInput, setEarnedInput] = useState('');
   const totals = orderTotals({ price, quantity, earned, useEarned, input: earnedInput });
+  /* Any change to the consent's words (the Earned toggle or amount) clears the box for good, so the buyer agrees to what is on screen. */
+  const words = consentText(kind, totals, c, locale);
+  const [tick, setTick] = useState<ConsentTick>({ ticked: false, words });
+  const current = consentTick(tick, words);
+  if (current !== tick) setTick(current);
+  const consent = current.ticked;
+  const setConsent = (on: boolean) => setTick({ ticked: on, words });
   const startEarned = (on: boolean) => {
     setUseEarned(on);
     if (on) setEarnedInput((totals.maxEarnedMinor / 100).toFixed(2));

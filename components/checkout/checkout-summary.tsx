@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, type ReactNode } from 'react';
-import type { EarnedOffer, Totals } from '@/components/checkout/order';
+import { consentText, type EarnedOffer, type Totals } from '@/components/checkout/order';
 import { Promotion } from '@/components/site/price';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
@@ -118,7 +118,7 @@ export function CheckoutSummary(props: CheckoutSummaryProps) {
         <>
           {/* A link in the label opens its page and leaves the box as it is. */}
           <Checkbox className="buy-consent" checked={consent} disabled={!signedIn || !paymentsOn || working} onChange={(event) => props.onConsent(event.target.checked)}>
-            <LegalLinks text={kind === 'plan' ? c.consentPlan : c.consentPack} terms={c.terms} privacy={c.privacy} />
+            <LegalLinks text={consentText(kind, totals, c, locale)} terms={c.terms} privacy={c.privacy} />
           </Checkbox>
           {!paymentsOn && signedIn && (
             <Note tone="err" icon="alert" role="alert">
