@@ -9,17 +9,21 @@
  *   (`lockEntry`), then the appeal or the run;
  * - taking a reward back (a violation takedown, a second reward): the won
  *   entry's bounty → Ree → entry → the ban (bounty-bans.ts `writeBan`): the
- *   account's payout lock (payouts.ts `lockPayoutsOf`) → all its open
- *   payouts → in one pass, the reward's grant and the grants their holds
- *   give back to; then the reward is taken back and the bounty's
- *   `awarded_credits` lowered (the bounty is held already). A reward taken
- *   back already is not locked again;
+ *   account's payout lock (payouts.ts `lockPayoutsOf`) → its open payout
+ *   rows (pending and approved) → in one pass, the reward's grant and the
+ *   grants the released holds give back to (the pending ones, and approved
+ *   ones drawing on the reward); then the reward is taken back and the
+ *   bounty's `awarded_credits` set again from its entries (credits.ts
+ *   `recountAwarded`; the bounty is held already);
  * - any ban that stops payouts (`violation`, `multi_account`) is written
- *   that way: the payout lock → the open payouts → their grants, then the
- *   ban row;
- * - credits coming back into a reward taken back (a refund, a released
- *   hold): the grants → the reward's bounty → its entry, where what is taken
- *   back again is counted;
+ *   that way: the payout lock → the open payout rows → the released
+ *   payouts' grants, then the ban row;
+ * - credits coming back into a reward taken back: a refund that gives back
+ *   a deduction locks the rewards' bounties first, in id order, then the
+ *   grants, then the entry, where what is taken back again is counted, and
+ *   recounts `awarded_credits`; a released payout or deduction hold reaches
+ *   the grants first and so only counts it on the entry (grants → entry),
+ *   leaving the bounty for its next recount;
  * - starting a run: bounty → Ree → entry → the fee's grants; the runner's
  *   steps and sweeps: bounty → run → entry; a bounty ending or cancelled
  *   (the deadline sweep, the console, the last reward): bounty → its
@@ -31,11 +35,10 @@
  *   `lockEntry`, bounties in id order;
  * - a payout request: the account's payout lock → the user row (`no key
  *   update`), where the ban is read → its grants with credits left;
- *   deciding, paying or failing one: the payout → its hold → its grants.
+ *   deciding, paying or failing one: the payout → its hold → its grants
+ *   (approving reads the ban; paying checks no grant was taken back).
  * Every path that takes a bounty takes it first, so what follows it is
- * serialised by it, except credits coming back into a reward taken back,
- * which only update the bounty's `awarded_credits` after the grants; the
- * paths that skip it take Ree before entry. A payout
+ * serialised by it; the paths that skip it take Ree before entry. A payout
  * request and a ban meet at the payout lock, a payout decision and a ban at
  * the payout row, both before any grant. Every other change to
  * an account's earned credits (holds, refunds, checkouts, conversions,

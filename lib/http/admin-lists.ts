@@ -81,6 +81,7 @@ const STATUS: Record<string, number> = {
   transfer_used: 409,
   debt_open: 409,
   bounty_banned: 409,
+  reward_clawed_back: 409,
   /* Redeem codes. */
   custom_code_taken: 409,
   sealed: 409,

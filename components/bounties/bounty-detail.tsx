@@ -82,7 +82,7 @@ export function BountyDetail({ item, viewer, now }: { item: PublicBounty; viewer
 
   /* The brief, or why there is none to act on any more. */
   const ended = item.status === 'ended' ? (item.awarded >= item.maxWinners ? fill(d.ended, { n: item.maxWinners }) : fill(d.endedSome, { n: item.maxWinners, won: item.awarded })) : null;
-  const cancelled = item.status === 'cancelled' ? (item.cancelReason ? fill(d.cancelledWhy, { reason: item.cancelReason }) : d.cancelled) : null;
+  const cancelled = item.status === 'cancelled' ? (item.cancelReason ? fill(d.cancelledWhy, { reason: item.cancelReason.trim().replace(/[。．.!！?？]+$/u, '') }) : d.cancelled) : null;
 
   const rules = d.rulesList.map(([icon = 'check', text = '']) => ({
     icon: icon as IconName,
@@ -91,11 +91,27 @@ export function BountyDetail({ item, viewer, now }: { item: PublicBounty; viewer
 
   /* 参加, or why not. */
   let action;
+  const enteredNote = activeEntry && (
+    <>
+      <Note tone="info" icon="check">
+        {fill(s.entered, { ree: activeEntry.reeName })}
+      </Note>
+      {activeEntry.status === 'entered' && !openRun && (
+        <button type="button" className="bt-textlink is-quiet" onClick={() => setWithdrawing(true)}>
+          {s.withdraw}
+        </button>
+      )}
+    </>
+  );
   if (closed) {
+    /* A paused bounty keeps its entries: still say which Ree is in. */
     action = (
-      <Button look="secondary" className="bt-full" disabled>
-        {item.status === 'paused' ? s.closed.paused : item.status === 'cancelled' ? s.closed.cancelled : s.closed.ended}
-      </Button>
+      <>
+        {enteredNote}
+        <Button look="secondary" className="bt-full" disabled>
+          {item.status === 'paused' ? s.closed.paused : item.status === 'cancelled' ? s.closed.cancelled : s.closed.ended}
+        </Button>
+      </>
     );
   } else if (!viewer) {
     action = (
@@ -108,20 +124,13 @@ export function BountyDetail({ item, viewer, now }: { item: PublicBounty; viewer
       </>
     );
   } else if (activeEntry) {
-    action = (
-      <>
-        <Note tone="info" icon="check">
-          {fill(s.entered, { ree: activeEntry.reeName })}
-        </Note>
-        {activeEntry.status === 'entered' && !openRun && (
-          <button type="button" className="bt-textlink is-quiet" onClick={() => setWithdrawing(true)}>
-            {s.withdraw}
-          </button>
-        )}
-      </>
-    );
+    action = enteredNote;
   } else if (viewer.refusal === 'staff' || viewer.refusal === 'banned') {
-    action = <Note tone="warn">{s[viewer.refusal]}</Note>;
+    action = (
+      <Note tone="warn" icon="ban">
+        {s[viewer.refusal]}
+      </Note>
+    );
   } else {
     action = (
       <>
@@ -139,7 +148,7 @@ export function BountyDetail({ item, viewer, now }: { item: PublicBounty; viewer
     );
   }
 
-  const placesValue = item.status === 'ended' ? (item.awarded >= item.maxWinners ? s.allWon : fill(s.wonSome, { won: item.awarded, total: item.maxWinners })) : placesWords(item, b, locale);
+  const placesValue = item.status === 'ended' || item.status === 'cancelled' ? (item.awarded >= item.maxWinners ? s.allWon : fill(s.wonSome, { won: item.awarded, total: item.maxWinners })) : placesWords(item, b, locale);
   const posted = [item.publishedAt ? fill(d.postedBy, { date: formatShortDate(item.publishedAt, now, locale) }) : null, item.briefUpdatedAt ? fill(d.updated, { date: formatShortDate(item.briefUpdatedAt, now, locale) }) : null].filter(Boolean).join(' · ');
 
   return (

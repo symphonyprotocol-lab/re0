@@ -1,7 +1,7 @@
 -- 0112_bounty_clawback_budget: what is taken back from a bounty reward goes back to the bounty's
 -- budget (docs/design/bounties.md §5.3, §5.4). `bounty.awarded_credits` is what its awarded entries
--- were paid, less what was taken back from them; from now on every takeback lowers it in its own
--- transaction (credits.ts `takeRemaining`). This brings the bounties whose rewards were taken back
+-- were paid, less what was taken back from them; from now on every takeback sets it again from the
+-- entries in its own transaction (credits.ts `recountAwarded`). This brings the bounties whose rewards were taken back
 -- before up to that. The figure is set from the entries, not subtracted, so the statement can run
 -- again and changes nothing the second time; a bounty with an awarded entry whose reward grant is
 -- missing is left as it is.
