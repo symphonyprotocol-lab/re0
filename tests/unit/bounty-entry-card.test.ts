@@ -119,7 +119,7 @@ describe('a failed run’s appeal on the entry card', () => {
     expect(page).toContain(t.fail.appeal);
     expect(page).toContain(t.fail.earlier);
     expect(page).toContain('第 2 次 · 过了 5 / 8 题');
-    expect(page).toContain('申诉这一次（12 月 18 日 前）');
+    expect(page).toContain('申诉这一次（12 月 18 日前）');
     expect(page).not.toContain('第 1 次 · 过了 3 / 8 题');
   });
 
@@ -149,7 +149,7 @@ describe('an entry closed with its bounty on the entry card', () => {
     expect(page).toContain('「海洋爬行动物笔记」没有过关的盲测，不会获奖，除非申诉改变了某次结果。');
     expect(page).toContain(t.closed.freeAppeal);
     expect(page).toContain(t.fail.appeal);
-    expect(page).toContain('申诉这一次（12 月 18 日 前）');
+    expect(page).toContain('申诉这一次（12 月 18 日前）');
     /* No more runs: nothing to start, retry or wait for. */
     expect(page).not.toContain('再试一次');
     expect(page).not.toContain(t.fail.knowledge);

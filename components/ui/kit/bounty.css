@@ -27,7 +27,7 @@
 .ui-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .ui-steps.is-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .ui-steps li { display: grid; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: 16px; background: var(--color-re-bg); }
-.ui-steps-ic { display: grid; place-items: center; width: 22px; height: 22px; border: 2px dashed #cfd3e3; border-radius: 50%; }
+.ui-steps-ic { display: grid; place-items: center; width: 22px; height: 22px; border: 2px dashed #cfd3e3; border-radius: 50%; font-size: 12px; font-weight: 900; }
 .ui-steps-ic svg { width: 12px; height: 12px; stroke-width: 3; }
 .ui-steps li.is-done .ui-steps-ic { border: 0; background: var(--color-re-ok-bg); color: var(--color-re-ok-text); }
 .ui-steps li.is-active .ui-steps-ic { border: 0; background: var(--color-re-warn-bg); color: var(--color-re-warn-text); }

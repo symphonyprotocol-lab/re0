@@ -28,7 +28,7 @@ describe('the bounty notices', () => {
     const items = [item('bounty_run_passed', { ...head, ree: '海洋笔记', score: 100, passed: 8, total: 8, public: 1, until: null }), item('bounty_run_passed', { ...head, ree: '海洋笔记', score: 100, passed: 8, total: 8, public: 0, until: '2026-12-15T02:00:00.000Z' })];
     const zh = render(items, 'zh');
     expect(zh).toContain('「海洋笔记」通过了悬赏「白垩纪海洋爬行动物」的盲测，我们会在 7 天内审核。');
-    expect(zh).toContain('「海洋笔记」通过了悬赏「白垩纪海洋爬行动物」的盲测。请在 12 月 15 日 前公开并发布它，之后我们会在 7 天内审核；到期没有公开并发布，会自动驳回并放回名额。');
+    expect(zh).toContain('「海洋笔记」通过了悬赏「白垩纪海洋爬行动物」的盲测。请在 12 月 15 日前公开并发布它，之后我们会在 7 天内审核；到期没有公开并发布，会自动驳回并放回名额。');
     const en = render(items, 'en');
     expect(en).toContain('“海洋笔记” passed the blind test for “Cretaceous marine reptiles”. We will review it within 7 days.');
     expect(en).toContain('Make it public and publish it by 15 Dec, and we will then review it within 7 days. Otherwise it is rejected automatically and its slot is released.');
