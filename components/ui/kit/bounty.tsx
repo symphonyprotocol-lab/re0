@@ -84,13 +84,16 @@ export function BountyCard({ href, subject, badge, title, scope, reward, rewardN
 
 export type StepState = 'done' | 'active' | 'todo';
 
-/** Steps in a row (`.bsteps`): done ones ticked, the current one a clock, the rest dashed. Four go two to a row on a tablet. */
-export function StepList({ steps, label }: { steps: readonly { label: string; note?: string; state: StepState }[]; label?: string }) {
+/**
+ * Steps in a row (`.bsteps`): done ones ticked, the current one a clock, the rest dashed. Four go two to a row on a tablet.
+ * `numbered` puts each unfinished step's number in its circle instead (v47 payout progress `po-m`).
+ */
+export function StepList({ steps, label, numbered = false }: { steps: readonly { label: string; note?: string; state: StepState }[]; label?: string; numbered?: boolean }) {
   return (
     <ol className={`ui-steps${steps.length === 4 ? ' is-four' : ''}`} aria-label={label}>
-      {steps.map((step) => (
-        <li key={step.label} className={`is-${step.state}`}>
-          <span className="ui-steps-ic">{step.state === 'done' ? <Icon name="check" className="" /> : step.state === 'active' ? <Icon name="clock" className="" /> : null}</span>
+      {steps.map((step, index) => (
+        <li key={step.label} className={`is-${step.state}`} aria-current={step.state === 'active' ? 'step' : undefined}>
+          <span className="ui-steps-ic">{step.state === 'done' ? <Icon name="check" className="" /> : numbered ? index + 1 : step.state === 'active' ? <Icon name="clock" className="" /> : null}</span>
           <b>{step.label}</b>
           {step.note ? <small>{step.note}</small> : null}
         </li>
