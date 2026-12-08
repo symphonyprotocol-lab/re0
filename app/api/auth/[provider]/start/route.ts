@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { isIdentityProvider } from '@/lib/domain/auth';
+import { isIdentityProvider, loginRetryPath } from '@/lib/domain/auth';
 import { appBaseUrl } from '@/lib/http/cookies';
 import { callbackUrl, sameOrigin, setHandshakeCookie } from '@/lib/http/session';
 import { beginOAuth } from '@/lib/services/auth';
@@ -9,9 +9,9 @@ import { normalizeInviteCode } from '@/lib/domain/invites';
 export async function POST(request: NextRequest, context: { params: Promise<{ provider: string }> }) {
   const { provider } = await context.params;
   const form = await request.formData().catch(() => null);
-  /* A failed start keeps the invite on the way back, so the next try still carries it. */
+  /* A failed start keeps the invite and the page to come back to on the way back, so the next try still carries them. */
   const invite = normalizeInviteCode(form?.get('invite'));
-  const back = (error: string) => NextResponse.redirect(new URL(`/login?error=${error}${invite ? `&invite=${invite}` : ''}`, appBaseUrl()), 303);
+  const back = (error: string) => NextResponse.redirect(new URL(loginRetryPath(error, invite, form?.get('returnTo')), appBaseUrl()), 303);
   if (!isIdentityProvider(provider)) return back('oauth_failed');
   if (!sameOrigin(request.headers)) return new NextResponse('cross-origin request refused', { status: 403 });
   try {
