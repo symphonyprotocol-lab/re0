@@ -1,4 +1,5 @@
 import type { Messages } from '@/i18n';
+import { fill, formatNumber, formatUsd } from '@/i18n/format';
 import type { PriceView } from '@/lib/domain/pricing';
 import { DEFAULT_EARNED_SETTINGS, maxDeductionMinor } from '@/lib/domain/earned';
 
@@ -44,6 +45,19 @@ export function orderTotals({ price, quantity, earned, useEarned, input }: { pri
   if (adjusted && rules) earnedMinor = Math.max(0, subtotal - rules.deductMinChargeMinor);
   const payMinor = subtotal - earnedMinor;
   return { subtotal, maxEarnedMinor, earnedMinor, earnedCredits: earned ? earnedMinor * earned.creditsPerCent : 0, adjusted, payMinor, paidByEarned: earnedMinor > 0 && payMinor === 0 };
+}
+
+/**
+ * The consent's words for the order as it stands. A Plan that Earned pays in
+ * full is one month that does not renew; one Earned pays part of has that
+ * taken off its first charge only, and Paddle renews it at the full price.
+ * Both name the Earned credits taken now.
+ */
+export function consentText(kind: 'plan' | 'pack', totals: Totals, c: Messages['site']['checkout'], locale: 'zh' | 'en'): string {
+  if (kind === 'pack') return c.consentPack;
+  if (totals.earnedMinor === 0) return c.consentPlan;
+  const values = { credits: formatNumber(totals.earnedCredits, locale), usd: formatUsd(totals.earnedMinor, locale), pay: formatUsd(totals.payMinor, locale) };
+  return fill(totals.paidByEarned ? c.consentPlanEarned : c.consentPlanPart, values);
 }
 
 /** The body of `POST /api/billing/checkout`. Earned credits are named only when they pay something, with the rate the page showed. */

@@ -4,7 +4,7 @@
  * given, as app/api/billing/checkout gives them.
  */
 import { describe, expect, it } from 'vitest';
-import { afterCheckout, checkoutBody, orderTotals, type EarnedOffer } from '@/components/checkout/order';
+import { afterCheckout, checkoutBody, consentText, orderTotals, type EarnedOffer } from '@/components/checkout/order';
 import { messages } from '@/i18n';
 import { defaultPrice, priceView } from '@/lib/domain/pricing';
 
@@ -75,5 +75,39 @@ describe('what the server’s answer does', () => {
       const step = afterCheckout(409, { error });
       expect(step, error).toEqual({ do: 'refused', error, clearConsent: error === 'price_changed', resetEarned: resets.includes(error), refresh: error === 'price_changed' || resets.includes(error) });
     }
+  });
+});
+
+describe('the consent’s words', () => {
+  const pay = (input: string, useEarned = true) => orderTotals({ price: price(1_000), quantity: 1, earned: offer(), useEarned, input });
+
+  it('says a Plan renews only when Earned pays none of it, and never for a Pack', () => {
+    for (const locale of ['zh', 'en'] as const) {
+      const c = messages(locale).site.checkout;
+      expect(consentText('plan', pay('', false), c, locale)).toBe(c.consentPlan);
+      expect(consentText('pack', pay('99'), c, locale)).toBe(c.consentPack);
+      expect(consentText('pack', pay('2.50'), c, locale)).toBe(c.consentPack);
+    }
+  });
+
+  it('names what Earned pays now for a Plan it pays in full: one month, no renewal', () => {
+    expect(consentText('plan', pay('99'), messages('zh').site.checkout, 'zh')).toBe('我已阅读并同意服务条款与隐私政策，了解现在从收入中扣除 100,000 credits（$10.00）支付 1 个月 Plan：自付款起有效一个月，不自动续费，这个月的 credits 在到期时失效。');
+    const en = consentText('plan', pay('99'), messages('en').site.checkout, 'en');
+    expect(en).toBe('I accept the Terms and Privacy Policy, and understand that 100,000 Earned credits ($10.00) are deducted now for one month of Plan from payment, that it does not renew, and that its credits expire when the month ends.');
+    expect(en).not.toMatch(/renews monthly/);
+  });
+
+  it('names what Earned pays off the first charge of a Plan, what Paddle charges, and the renewal at the full price', () => {
+    expect(consentText('plan', pay('2.50'), messages('zh').site.checkout, 'zh')).toBe('我已阅读并同意服务条款与隐私政策，了解现在从收入中扣除 25,000 credits（$2.50），只抵扣首月，其余 $7.50 通过 Paddle 支付（税费另计）；之后 Plan 按原价每月自动续费、可随时关闭续费，当期 credits 在周期结束时失效。');
+    expect(consentText('plan', pay('2.50'), messages('en').site.checkout, 'en')).toBe('I accept the Terms and Privacy Policy, and understand that 25,000 Earned credits ($2.50) are deducted now from the first month only, that Paddle charges the other $7.50 (before tax), and that the Plan then renews monthly at the full price until I turn renewal off, with each cycle’s credits expiring at its end.');
+  });
+
+  it('changes with the amount, so a tick given for other words does not carry over', () => {
+    const c = messages('en').site.checkout;
+    const words = ['', '2.50', '3', '9.50', '99'].map((input) => consentText('plan', pay(input), c, 'en'));
+    expect(new Set(words).size).toBe(words.length);
+    /* 9.50 leaves Paddle’s minimum: the words name the adjusted amount. */
+    expect(words[3]).toContain('90,000 Earned credits ($9.00)');
+    expect(words[3]).toContain('the other $1.00');
   });
 });
