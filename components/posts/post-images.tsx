@@ -143,6 +143,15 @@ export function usePostImages() {
     });
   }, []);
 
+  /** The server no longer takes the images it was sent (v48 c-imgx): each is marked, and the post waits until they are removed. */
+  const expire = useCallback(
+    (message: string) => {
+      setItems((current) => current.map((item) => (item.state === 'done' ? { ...item, state: 'failed', pathname: null } : item)));
+      setProblem(message);
+    },
+    [],
+  );
+
   const clear = useCallback(() => {
     live.current.forEach((item) => URL.revokeObjectURL(item.preview));
     setItems([]);
@@ -167,6 +176,7 @@ export function usePostImages() {
     items,
     add,
     remove,
+    expire,
     clear,
     onPaste,
     uploading,

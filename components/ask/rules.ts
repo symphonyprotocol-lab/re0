@@ -114,14 +114,14 @@ export function withPrices(rees: readonly PrivateReeOption[], prices: readonly {
 /* ---- What the form says ---- */
 
 /** What is wrong with the words before they are sent, or null: the same limits as the server's. */
-export function askTextProblem(t: Messages, { question, detail }: { question: string; detail: string }): string | null {
+export function askTextProblem(t: Messages, locale: Locale, { question, detail }: { question: string; detail: string }): string | null {
   const c = t.posts.composer;
   if (!question.trim()) return c.empty;
-  return question.trim().length > POST_QUESTION_MAX || detail.trim().length > POST_DETAIL_MAX ? tooLong(t) : null;
+  return question.trim().length > POST_QUESTION_MAX || detail.trim().length > POST_DETAIL_MAX ? tooLong(t, locale) : null;
 }
 
-function tooLong(t: Messages): string {
-  return fill(t.posts.composer.tooLong, { question: POST_QUESTION_MAX, detail: POST_DETAIL_MAX });
+function tooLong(t: Messages, locale: Locale): string {
+  return fill(t.posts.composer.tooLong, { question: formatNumber(POST_QUESTION_MAX, locale), detail: formatNumber(POST_DETAIL_MAX, locale) });
 }
 
 /** A refusal of either endpoint. */
@@ -143,7 +143,7 @@ export function askRefusalText(t: Messages, locale: Locale, body: AskRefusal): s
     case 'daily_limit':
       return c.dailyLimit;
     case 'too_long':
-      return tooLong(t);
+      return tooLong(t, locale);
     case 'empty':
       return c.empty;
     case 'no_rees':

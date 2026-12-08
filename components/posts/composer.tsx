@@ -144,7 +144,7 @@ export function PublicPostForm({ mention: initialMention = null, quote = null, a
 
   async function publish() {
     if (busy) return;
-    const wrong = askTextProblem(t, { question, detail });
+    const wrong = askTextProblem(t, locale, { question, detail });
     if (wrong) return setError(wrong);
     /* Cmd/Ctrl+Enter reaches here with uploads running or failed: say so rather than do nothing. */
     if (!images.ready) return setError(images.uploading ? c.imageUploading : c.imageFailed);
@@ -344,7 +344,7 @@ export function PrivatePostForm({ reeIds = null, rees = null, question: initialQ
 
   async function send() {
     if (busy) return;
-    const wrong = askTextProblem(t, { question, detail });
+    const wrong = askTextProblem(t, locale, { question, detail });
     if (wrong) return setError(wrong);
     if (!images.ready) return setError(images.uploading ? c.imageUploading : c.imageFailed);
     setBusy(true);

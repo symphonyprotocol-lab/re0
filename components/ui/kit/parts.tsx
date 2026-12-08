@@ -134,7 +134,7 @@ export function Badge({ tone, icon, children }: { tone?: Tone | 'mute' | 'privat
   );
 }
 
-const NOTE_ICON: Record<Tone, IconName> = { ok: 'check', warn: 'info', err: 'info', info: 'info' };
+const NOTE_ICON: Record<Tone, IconName> = { ok: 'check', warn: 'alert', err: 'alert', info: 'info' };
 
 /**
  * The one-line message (`.note` in the mockup): an icon or an avatar, then a

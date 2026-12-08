@@ -51,11 +51,11 @@ describe('what is sent', () => {
 
 describe('what it says', () => {
   it('checks the words against the server’s limits', () => {
-    const check = (question: string, detail = '') => rules.askTextProblem(t, { question, detail });
+    const check = (question: string, detail = '') => rules.askTextProblem(t, 'zh', { question, detail });
     expect(check('  ')).toBe(c.empty);
     expect(check('问'.repeat(POST_QUESTION_MAX), '详'.repeat(POST_DETAIL_MAX))).toBeNull();
     expect(check('问'.repeat(POST_QUESTION_MAX + 1))).toContain(String(POST_QUESTION_MAX));
-    expect(check('问', '详'.repeat(POST_DETAIL_MAX + 1))).toContain(String(POST_DETAIL_MAX));
+    expect(check('问', '详'.repeat(POST_DETAIL_MAX + 1))).toContain(POST_DETAIL_MAX.toLocaleString('en-US'));
   });
 
   it('has its own words for every refusal, and one for anything else', () => {

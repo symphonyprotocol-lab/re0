@@ -21,7 +21,7 @@ export const zh = {
     dismiss: '不用了',
     dropped: '已清掉刚才的内容。',
     draft: {
-      public: '你会回到刚才的页面，问题已经填好。登录不会发出它，要你再点一次发送。',
+      public: '你会回到刚才的页面，问题已经填好。登录不会发出它，要你再点一次发送：发帖不收费，每个回答 {fee} credits。',
       private: '你会回到刚才的页面，问题已经填好，仍然是私密的。登录不会发出它，要你再点一次发送。',
     },
     redeemCode: '兑换码',
@@ -127,7 +127,7 @@ export const en: Shape<typeof zh> = {
     dismiss: 'Never mind',
     dropped: 'Your draft is gone.',
     draft: {
-      public: 'You go back to where you were, with your question filled in. Signing in doesn’t send it: you press send yourself.',
+      public: 'You go back to where you were, with your question filled in. Signing in doesn’t send it: you press send yourself. Posting is free; each answer costs {fee} credits.',
       private: 'You go back to where you were, with your question filled in and still private. Signing in doesn’t send it: you press send yourself.',
     },
     redeemCode: 'Redeem code',

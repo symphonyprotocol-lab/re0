@@ -4,13 +4,13 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { Icon } from '@/components/ui/icons';
 import { isEnterKey } from '@/lib/client/ime';
 import { useI18n } from '@/i18n/client';
-import { fill } from '@/i18n/format';
+import { fill, plural } from '@/i18n/format';
 import './explore.css';
 
 const PLACEHOLDER_MS = 3_500;
 
 /** What the box says under itself: what it is for, or what the search shown found. */
-export type BoxStatus = { kind: 'idle' } | { kind: 'found'; n: string } | { kind: 'none' };
+export type BoxStatus = { kind: 'idle' } | { kind: 'found'; n: string; count: number } | { kind: 'none' };
 
 /**
  * Explore's box, the same on both tabs (v47's compact box): a question goes
@@ -87,7 +87,7 @@ export function ExploreBox({ value, busy = false, status, onSearch }: {
         ) : (
           <span className="xpl-intent">
             <Icon name="search" className="" />
-            {status.kind === 'found' ? fill(t.explore.found, { n: status.n }) : h.none}
+            {status.kind === 'found' ? fill(plural(status.count, t.explore.found), { n: status.n }) : h.none}
           </span>
         )}
       </div>

@@ -30,7 +30,7 @@ describe('loading states under 我的 Ree', () => {
     const fresh = mine.filter(isNew);
     expect(fresh.length).toBeGreaterThanOrEqual(7);
     expect(fresh.filter((page) => !isWide(page)).map((page) => relative(workspace, page))).toEqual([]);
-    for (const file of ['page-loading.tsx', 'list-states.tsx']) expect(readFileSync(join(__dirname, '../../components/my-rees', file), 'utf8')).toContain('`${UI_ROOT} ui-page`');
+    for (const file of ['page-loading.tsx', 'list-states.tsx']) expect(readFileSync(join(__dirname, '../../components/my-rees', file), 'utf8')).toContain('`${UI_ROOT} ui-page is-glow`');
   });
 
   it('are the shared one for the rest', () => {

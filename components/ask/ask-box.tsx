@@ -277,7 +277,7 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
   async function send() {
     /* Cmd/Ctrl+Enter reaches here with the button disabled. What is wrong with the words or the images is said; the rest the form already shows. */
     if (!canSend({ ...ready, form: { visibility, question: 'any' }, imagesReady: true })) return;
-    const wrong = askTextProblem(t, { question, detail });
+    const wrong = askTextProblem(t, locale, { question, detail });
     if (wrong) return setProblem({ text: wrong, tone: 'err' });
     if (!images.ready) return;
     setBusy(true);
@@ -300,6 +300,8 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
         return;
       }
       setBusy(false);
+      /* The images are what is wrong: they say so themselves, and the post waits until they are removed. */
+      if (reply.error === 'invalid_images') return images.expire(c.imageInvalid);
       const after = afterRefusal(t, locale, chosen, reply);
       setChosen(after.rees);
       setProblem(after.problem);
@@ -512,7 +514,20 @@ function AskQuote({ quote, onRetry }: { quote: QuoteState; onRetry: () => void }
       </p>
     );
   }
-  if (quote.state === 'gone') return <Note tone="err" role="alert">{q.unavailable}</Note>;
+  if (quote.state === 'gone') {
+    /* v48 c-gone: the quote's place says it is gone, and the note under it why the post cannot go. */
+    return (
+      <>
+        <div className="ask-quote">
+          <small>{q.quoting}</small>
+          <span>{q.gone}</span>
+        </div>
+        <Note tone="err" role="alert">
+          {q.unavailable}
+        </Note>
+      </>
+    );
+  }
   if (quote.state === 'failed') {
     return (
       <Note tone="warn" role="status">
@@ -611,7 +626,6 @@ function AddImage({ images, disabled }: { images: PostImagesState; disabled: boo
       <button type="button" className="ui-chip" disabled={disabled || count >= POST_IMAGE_MAX} title={fill(c.addImageTitle, { max: POST_IMAGE_MAX, mb: POST_IMAGE_MAX_BYTES / 1024 / 1024 })} onClick={() => input.current?.click()}>
         <Icon name="camera" className="" />
         {c.addImage}
-        {count > 0 && ` ${count}/${POST_IMAGE_MAX}`}
       </button>
       <input
         ref={input}
@@ -642,6 +656,7 @@ function Images({ images, disabled }: { images: PostImagesState; disabled: boole
               {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, not an optimisable asset */}
               <img src={item.preview} alt={fill(t.posts.images.alt, { n: index + 1 })} />
               {item.state === 'uploading' && <i className="ui-spinner" aria-hidden="true" />}
+              {item.state !== 'done' && <em>{item.state === 'uploading' ? c.imageUploadingTag : c.imageFailedTag}</em>}
               <button type="button" aria-label={`${c.removeImage} ${index + 1}`} title={c.removeImage} disabled={disabled} onClick={() => images.remove(item.key)}>
                 <Icon name="close" className="" />
               </button>
@@ -649,14 +664,14 @@ function Images({ images, disabled }: { images: PostImagesState; disabled: boole
           ))}
         </ul>
       )}
-      {images.notice ? (
+      {/* v48 keeps the hint, and says what went wrong under it. */}
+      <p className="ui-small" role={images.uploading ? 'status' : undefined}>
+        {images.uploading ? c.imageUploading : c.imageHint}
+      </p>
+      {images.notice && (
         <Note tone="err" role="alert">
           {images.notice}
         </Note>
-      ) : (
-        <p className="ui-small" role={images.uploading ? 'status' : undefined}>
-          {images.uploading ? c.imageUploading : c.imageHint}
-        </p>
       )}
     </div>
   );

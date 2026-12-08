@@ -130,6 +130,9 @@ export const zh = {
     imageType: '只支持 JPG、PNG、WebP 图片。',
     imageSize: '单张图片不能超过 {mb} MB。',
     imageUploading: '图片上传中…',
+    /** On the image itself (v48 c-up, c-img). */
+    imageUploadingTag: '上传中',
+    imageFailedTag: '失败',
     imageFailed: '有图片上传失败，请移除后重新添加。',
     imageInvalid: '图片已失效，请移除后重新添加。',
     imageUnsupported: '当前回答用的模型还不支持图片，暂时不能发带图的帖子。请移除图片后再发。',
@@ -643,6 +646,8 @@ export const en: Shape<typeof zh> = {
     imageType: 'Only JPG, PNG and WebP images are supported.',
     imageSize: 'Each image must be {mb} MB or smaller.',
     imageUploading: 'Uploading images…',
+    imageUploadingTag: 'Uploading',
+    imageFailedTag: 'Failed',
     imageFailed: 'An image failed to upload. Remove it and add it again.',
     imageInvalid: 'An image is no longer available. Remove it and add it again.',
     imageUnsupported: 'The models answering right now cannot read images, so posts with images are not available yet. Remove the images and post again.',
