@@ -114,11 +114,21 @@ describe('the bounty notices', () => {
     const nothing = takedown({ bountyClawback: 0, paidOut: 20000, payoutRejected: 0 });
     const other = item('takedown', { ree: '海洋笔记', reeId, ...head, bountyClawback: null }, '内容过时。');
     const zh = render([taken, nothing, other], 'zh');
-    expect(zh).toContain('你的 Ree「海洋笔记」因违规被管理员下架：知识是抄来的。悬赏「白垩纪海洋爬行动物」的奖励中，还没提现的 15,000 credits 已扣回。你的账号以后不能再参加悬赏。这笔奖励有一部分在还没打款的提现申请里；那笔申请已被拒绝，冻结的 credits 先放回，再扣回奖励。');
-    expect(zh).toContain('你的 Ree「海洋笔记」因违规被管理员下架：知识是抄来的。悬赏「白垩纪海洋爬行动物」的奖励没有可扣回的部分。你的账号以后不能再参加悬赏。');
+    expect(zh).toContain('你的 Ree「海洋笔记」因违规被管理员下架：知识是抄来的。悬赏「白垩纪海洋爬行动物」的奖励中，还没提现的 15,000 credits 已扣回。你的账号以后不能再参加悬赏，解除前也不能申请提现。你的提现申请中，还在等审核的已被拒绝，用到这笔奖励的已批准申请不再打款；冻结的 credits 先退回余额，再扣回这笔奖励还没提现的部分。');
+    expect(zh).toContain('你的 Ree「海洋笔记」因违规被管理员下架：知识是抄来的。悬赏「白垩纪海洋爬行动物」的奖励没有可扣回的部分。你的账号以后不能再参加悬赏，解除前也不能申请提现。');
     expect(zh).toContain(messages('zh').notices.lines.takedown.replace('{ree}', '海洋笔记'));
     expect(zh).toContain('内容过时。');
     const en = render([taken], 'en');
-    expect(en).toContain('“海洋笔记” was taken down for a violation: 知识是抄来的. 15,000 credits of your “Cretaceous marine reptiles” reward that had not been withdrawn were taken back. Your account can no longer enter bounties. Part of the reward was in a payout request that had not been paid.');
+    expect(en).toContain('“海洋笔记” was taken down for a violation: 知识是抄来的. 15,000 credits of your “Cretaceous marine reptiles” reward that had not been withdrawn were taken back. Your account can no longer enter bounties, and can’t request a payout until that is lifted. Of your payout requests, those still waiting for review were rejected, and an approved one drawing on this reward won’t be paid.');
+  });
+
+  it('says a pending payout was rejected by a bounty ban, and an approved one drawing on the reward taken back was not paid', () => {
+    const banned = (status: string) => item('payout', { status, credits: 50_000, bountyBanned: 1 }, '知识是抄来的。');
+    const zh = render([banned('rejected'), banned('failed')], 'zh');
+    expect(zh).toContain('你的 $5.00 提现申请已被拒绝：账号被禁止参加悬赏，解除前不能提现。冻结的 credits 已退回余额。');
+    expect(zh).toContain('你的 $5.00 提现没有打款：它用到了被收回的悬赏奖励。冻结的 credits 先退回余额，再扣回这笔奖励还没提现的部分；账号解除封禁前不能提现。');
+    expect(render([item('payout', { status: 'failed', credits: 50_000 }, '账户受限。')], 'zh')).toContain('你的 $5.00 提现打款失败，冻结的 credits 已退回。');
+    expect(render([banned('rejected')], 'en')).toContain('Your $5.00 payout was rejected: your account is barred from bounties and can’t withdraw until that is lifted.');
+    expect(render([item('payout', { status: 'rejected', credits: 50_000 }, '资料不符。')], 'zh')).toContain('你的 $5.00 提现申请已驳回，冻结的 credits 已退回。');
   });
 });
