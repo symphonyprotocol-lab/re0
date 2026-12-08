@@ -4,7 +4,7 @@ import { NOTICE_KINDS } from '@/db/schema';
 import { groupOf, kindsIn, noticeGroup, NOTICE_GROUPS, noticePageSize, noticesHref } from '@/lib/domain/notice-groups';
 import { periodFilter, periodParams, type Period, type PeriodFilter } from '@/lib/domain/statistics';
 import { choosePeriod, stepPeriod, typedDate, typedRange } from '@/components/account/ledger-dates';
-import { codexConfig, connectSnippets } from '@/components/settings/api-keys-tab';
+import { claudeCommand, codexConfig, expiresIn, freshKeySnippet } from '@/components/settings/api-keys-tab';
 
 const TODAY = '2026-12-01';
 const now = new Date(`${TODAY}T04:00:00Z`);
@@ -83,9 +83,28 @@ describe('connecting a client', () => {
     expect(codexConfig(url)).not.toContain('re0_sk_');
   });
 
-  it('keeps the Claude Code line as it was', () => {
-    const snippets = connectSnippets('https://re0.example/api/mcp', 're0_sk_…');
-    expect(snippets.claude).toBe('claude mcp add --transport http re0 https://re0.example/api/mcp --header "Authorization: Bearer re0_sk_…"');
-    expect(snippets).not.toHaveProperty('json');
+  it('reads the key from RE0_API_KEY in the Claude Code command (v48)', () => {
+    const url = 'https://re0.example/api/mcp';
+    expect(claudeCommand(url)).toBe('claude mcp add --transport http re0 https://re0.example/api/mcp \\\n  --header "Authorization: Bearer $RE0_API_KEY"');
+    expect(claudeCommand(url)).not.toContain('re0_sk_');
+    expect(freshKeySnippet(url, 're0_sk_abc')).toBe(`export RE0_API_KEY=re0_sk_abc\n${claudeCommand(url)}`);
+  });
+
+  it('says how many days a key has left', () => {
+    const now = Date.parse('2026-12-08T00:00:00Z');
+    const a = { expiresIn: { one: 'expires in {n} day', other: 'expires in {n} days' } };
+    expect(expiresIn('2027-03-08T00:00:00Z', now, a)).toBe('expires in 90 days');
+    expect(expiresIn('2026-12-08T12:00:00Z', now, a)).toBe('expires in 1 day');
+    expect(expiresIn('2026-12-10T00:00:00Z', now, a)).toBe('expires in 2 days');
+  });
+});
+
+describe('the payout request amount', () => {
+  it('is checked as it is typed, as v48 draws po-int, po-min and po-over', async () => {
+    const { payoutAmountError } = await import('@/components/payouts/payout-dialogs');
+    expect(payoutAmountError(0, 500_000, 624_000)).toBe('amount');
+    expect(payoutAmountError(200_000, 500_000, 624_000)).toBe('below_minimum');
+    expect(payoutAmountError(900_000, 500_000, 624_000)).toBe('over_balance');
+    expect(payoutAmountError(624_000, 500_000, 624_000)).toBeNull();
   });
 });

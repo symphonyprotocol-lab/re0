@@ -5,7 +5,8 @@ import { useRef, useState } from 'react';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDate, formatNumber } from '@/i18n/format';
 import { Section } from '@/components/account/parts';
-import { Button, Input, Note } from '@/components/ui/kit/parts';
+import { Button, buttonClass, Input, Note } from '@/components/ui/kit/parts';
+import { WorkspaceLink } from '@/components/shell/workspace-link';
 
 interface Redeemed {
   kind: 'plan' | 'pack';
@@ -30,8 +31,9 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
   const router = useRouter();
   const [code, setCode] = useState(shape(initialCode));
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [message, setMessage] = useState<{ ok: boolean; text: string; code?: string } | null>(null);
   const request = useRef<{ code: string; id: string } | null>(null);
+  const lockedCode = useRef('');
   const n = (value: number) => formatNumber(value, locale);
   const date = (value: string) => formatDate(value, locale);
 
@@ -55,6 +57,7 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
     if (request.current?.code !== value) request.current = { code: value, id: crypto.randomUUID() };
     setBusy(true);
     setMessage(null);
+    lockedCode.current = value;
     try {
       const response = await fetch('/api/billing/redeem', {
         method: 'POST',
@@ -65,7 +68,7 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
       /* Only a definite answer retires the id: after a 5xx or a timeout the redemption may have committed, and a retry must replay it. */
       if (response.status < 500) request.current = null;
       if (!response.ok) {
-        setMessage({ ok: false, text: failure(body) });
+        setMessage({ ok: false, text: failure(body), code: body.error });
         return;
       }
       setMessage({ ok: true, text: success(body) });
@@ -105,12 +108,23 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
           spellCheck={false}
           maxLength={60}
         />
-        <Button type="submit" look="primary" small busy={busy} disabled={!code.trim()}>
+        {/* v48 rd-rate: 兑换 waits while too many tries are locked out; a new code may be tried. */}
+        <Button type="submit" look="primary" small busy={busy} disabled={!code.trim() || (message?.code === 'too_many_attempts' && code === lockedCode.current)}>
           {busy ? r.submitting : r.submit}
         </Button>
       </form>
       {message && (
-        <Note tone={message.ok ? 'ok' : 'err'} role={message.ok ? 'status' : 'alert'}>
+        <Note
+          tone={message.ok ? 'ok' : 'err'}
+          role={message.ok ? 'status' : 'alert'}
+          action={
+            message.code === 'plan_subscription_renewing' ? (
+              <WorkspaceLink href="/settings?tab=balance" className={buttonClass('secondary', { small: true })}>
+                {t.billing.plan.manage}
+              </WorkspaceLink>
+            ) : undefined
+          }
+        >
           {message.text}
         </Note>
       )}

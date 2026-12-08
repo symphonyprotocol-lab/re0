@@ -4,7 +4,7 @@ import { useNavigationRouter as useRouter } from '@/components/shell/navigation-
 import { useState } from 'react';
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
-import { fill, formatDate, formatDateTime, formatNumber } from '@/i18n/format';
+import { fill, formatNumber, formatTodayOrDate, plural } from '@/i18n/format';
 import { Section } from '@/components/account/parts';
 import { Icon } from '@/components/ui/icons';
 import { Segmented } from '@/components/ui/kit/choices';
@@ -36,8 +36,6 @@ const EXPIRIES = [
   ['d365', 365],
 ] as const;
 
-const PLACEHOLDER = 're0_sk_…';
-
 function statusOf(key: ApiKeyView, now: number): 'active' | 'expired' | 'revoked' {
   if (key.revokedAt) return 'revoked';
   if (key.expiresAt && new Date(key.expiresAt).getTime() <= now) return 'expired';
@@ -46,16 +44,25 @@ function statusOf(key: ApiKeyView, now: number): 'active' | 'expired' | 'revoked
 
 type Client = 'claude' | 'codex';
 
+/** 「90 天后过期」/ "expires in 90 days" (v48), counted in whole days left. */
+export function expiresIn(at: string, now: number, a: { expiresIn: { one: string; other: string } }) {
+  const days = Math.max(1, Math.ceil((new Date(at).getTime() - now) / 86_400_000));
+  return fill(plural(days, a.expiresIn), { n: days });
+}
+
 /** Codex's entry in `~/.codex/config.toml`. It reads the key from the environment, so no key is ever in it. */
 export function codexConfig(url: string) {
   return `[mcp_servers.re0]\nurl = ${JSON.stringify(url)}\nbearer_token_env_var = "RE0_API_KEY"`;
 }
 
-/** The `claude mcp add` line, with the key or a placeholder. */
-export function connectSnippets(url: string, secret: string) {
-  return {
-    claude: `claude mcp add --transport http re0 ${url} --header "Authorization: Bearer ${secret}"`,
-  };
+/** The `claude mcp add` command (v48): it reads the key from RE0_API_KEY, so no key is ever in it. */
+export function claudeCommand(url: string) {
+  return `claude mcp add --transport http re0 ${url} \\\n  --header "Authorization: Bearer $RE0_API_KEY"`;
+}
+
+/** What the new-key dialog shows once: the key set in RE0_API_KEY, then the command. */
+export function freshKeySnippet(url: string, secret: string) {
+  return `export RE0_API_KEY=${secret}\n${claudeCommand(url)}`;
 }
 
 /**
@@ -73,7 +80,7 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [expiry, setExpiry] = useState<(typeof EXPIRIES)[number][0]>('d90');
-  const [canWrite, setCanWrite] = useState(false);
+  const [canWrite, setCanWrite] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [secret, setSecret] = useState<string | null>(null);
@@ -99,7 +106,7 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
     setCreating(false);
     setName('');
     setExpiry('d90');
-    setCanWrite(false);
+    setCanWrite(true);
     setSecret(result.data.secret);
     await reload();
   };
@@ -108,8 +115,8 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
     await navigator.clipboard.writeText(value).then(() => toast(a.created.copied), () => toast(t.common.errors.generic));
   };
 
-  const snippets: Record<Client, string> = { ...connectSnippets(mcpUrl, PLACEHOLDER), codex: codexConfig(mcpUrl) };
-  const fresh = secret ? connectSnippets(mcpUrl, secret) : null;
+  const snippets: Record<Client, string> = { claude: claudeCommand(mcpUrl), codex: codexConfig(mcpUrl) };
+  const fresh = secret ? freshKeySnippet(mcpUrl, secret) : null;
   const full = keys.filter((key) => statusOf(key, now) === 'active').length >= API_KEY_MAX_ACTIVE;
 
   const code = (value: string) => (
@@ -160,9 +167,9 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
           <ul className="set-rows">
             {keys.map((key) => {
               const status = statusOf(key, now);
-              const used = key.lastUsedAt ? `${a.columns.lastUsed} ${formatDateTime(key.lastUsedAt, locale)}` : a.never;
+              const used = key.lastUsedAt ? `${a.columns.lastUsed} ${formatTodayOrDate(key.lastUsedAt, now, locale)}` : a.never;
               const usage = fill(a.usage, { questions: formatNumber(key.questions, locale), spent: formatNumber(key.spent, locale) });
-              const ends = status === 'revoked' ? null : status === 'expired' ? a.status.expired : key.expiresAt ? fill(a.expires, { date: formatDate(key.expiresAt, locale) }) : a.noExpiry;
+              const ends = status === 'revoked' ? null : status === 'expired' ? a.status.expired : key.expiresAt ? expiresIn(key.expiresAt, now, a) : a.noExpiry;
               return (
                 <li key={key.id} className="set-row set-key">
                   <div>
@@ -251,7 +258,7 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
             <div className="set-secret">
               <CopyField label="" value={secret} copyLabel={a.created.copy} copied={a.created.copied} failed={t.common.errors.generic} />
             </div>
-            {code(fresh.claude)}
+            {code(fresh)}
             <p className="acct-fine">{a.created.warn}</p>
           </div>
         )}
@@ -263,7 +270,8 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
         body={revoking ? fill(a.revokeBody, { name: revoking.name }) : ''}
         confirmLabel={a.revoke}
         danger
-        icon="key"
+        solid
+        icon="ban"
         onClose={() => setRevoking(null)}
         onConfirm={async () => {
           const key = revoking!;

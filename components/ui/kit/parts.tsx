@@ -142,11 +142,13 @@ const NOTE_ICON: Record<Tone, IconName> = { ok: 'check', warn: 'info', err: 'inf
  * `role="status"` for a change that can wait; none for text that was there
  * from the start.
  */
-export function Note({ tone = 'info', icon, avatar, role, children }: { tone?: Tone; icon?: IconName; avatar?: ReactNode; role?: 'alert' | 'status'; children: ReactNode }) {
+/** `action`: a button or link after the text, inside the note (the mockup's acNote extra). */
+export function Note({ tone = 'info', icon, avatar, role, action, children }: { tone?: Tone; icon?: IconName; avatar?: ReactNode; role?: 'alert' | 'status'; action?: ReactNode; children: ReactNode }) {
   return (
     <div className={`ui-note is-${tone}`} role={role}>
       {avatar ?? <Icon name={icon ?? NOTE_ICON[tone]} className="" />}
       <span>{children}</span>
+      {action}
     </div>
   );
 }

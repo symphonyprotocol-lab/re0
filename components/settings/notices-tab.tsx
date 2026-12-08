@@ -14,7 +14,7 @@ import { NOTICE_PAGE_SIZES } from '@/lib/constants';
 import { groupOfNotice, NOTICE_GROUPS, noticesHref, type NoticeGroup } from '@/lib/domain/notice-groups';
 import { Icon, type IconName } from '@/components/ui/icons';
 import { ListPager } from '@/components/ui/kit/list-pager';
-import { Button, buttonClass, StateCard } from '@/components/ui/kit/parts';
+import { Button, StateCard } from '@/components/ui/kit/parts';
 
 export interface NoticeItem {
   id: string;
@@ -69,7 +69,7 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClose
       const bucket = p.bucket === 'plan' ? t.notices.buckets.plan : t.notices.buckets.pack;
       return {
         line: fill(delta >= 0 ? l.creditsAdd : l.creditsDeduct, { n: formatNumber(Math.abs(delta), locale), bucket }),
-        icon: 'layers',
+        icon: 'coins',
         href: '/settings?tab=balance',
         action: o.billing,
         reason,
@@ -126,7 +126,7 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClose
       /* Paid Rees wait for the reader to agree before answering their post (2026-11-19), or their follow-up (追问, `followup` set). */
       return {
         line: fill(plural(Number(p.n) || 0, p.followup ? l.followupPaidRequests : l.postPaidRequests), { question: String(p.question ?? ''), n: formatNumber(Number(p.n) || 0, locale) }),
-        icon: 'chat',
+        icon: 'coins',
         href: notice.refId ? `/p/${notice.refId}${p.followup ? `#f-${String(p.followup)}` : ''}` : null,
         action: o.post,
         reason: null,
@@ -162,7 +162,7 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClose
       /* Visitors could not ask the reader's Ree on its share page today: the balance cannot cover one answer's base fee (once a day per Ree). */
       return {
         line: fill(l.visitorAskPaused, { ree: String(p.ree ?? ''), fee: formatNumber(Number(p.fee) || 0, locale) }),
-        icon: 'layers',
+        icon: 'coins',
         href: '/settings?tab=balance',
         action: o.topUp,
         reason: null,
@@ -290,7 +290,7 @@ export function NoticesTab({ items, total, page, size, unread, group = 'all', id
         group === 'all' ? (
           <StateCard icon="bell" title={nt.empty} body={nt.emptyBody} />
         ) : (
-          <StateCard icon="bell" title={words.emptyGroup} body={words.emptyGroupBody} actions={<Link href={noticesHref('all')} className={buttonClass('secondary')}>{words.showAll}</Link>} />
+          <StateCard icon="bell" title={words.emptyGroup} body={words.emptyGroupBody} />
         )
       ) : (
         <ul className="acct-notices">

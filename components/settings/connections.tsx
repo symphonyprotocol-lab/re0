@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { dnsRecordName, wellKnownUrl } from '@/lib/domain/sources';
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
+import { ProviderMark } from '@/components/settings/provider-mark';
 import { fill, formatRelative } from '@/i18n/format';
 import { Section } from '@/components/account/parts';
 import { Icon } from '@/components/ui/icons';
@@ -36,7 +37,7 @@ export function Connections({
   domains: initialDomains,
   outcome,
 }: {
-  github: { login: string } | null;
+  github: { login: string; stale?: boolean } | null;
   githubAccess: { app: boolean; url: string };
   domains: DomainRow[];
   /** `?github=` after the connect flow returned. */
@@ -118,12 +119,12 @@ export function Connections({
         <div className="set-row">
           <div>
             <b>
-              <Icon name="github" className="" />
+              <ProviderMark provider="github" />
               {github ? github.login : 'GitHub'}
             </b>
-            <small>{github ? `${c.connected} · ${fill(c.githubConnected, { login: github.login })}` : c.githubIdle}</small>
+            <small>{github?.stale ? t.knowledge.addModal.githubStale : github ? `${c.connected} · ${fill(c.githubConnected, { login: github.login })}` : c.githubIdle}</small>
           </div>
-          {github ? (
+          {github && !github.stale ? (
             <>
               <a className={buttonClass('secondary', { small: true })} href={githubAccess.url} target="_blank" rel="noreferrer">
                 {c.githubManage}
@@ -136,7 +137,7 @@ export function Connections({
             <form method="post" action="/api/auth/github/connect">
               <input type="hidden" name="returnTo" value="/settings?tab=connections" />
               <Button type="submit" look="primary" small>
-                {c.connect}
+                {github ? c.githubReconnect : c.connect}
               </Button>
             </form>
           )}

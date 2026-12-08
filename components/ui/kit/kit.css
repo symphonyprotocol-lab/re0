@@ -287,6 +287,8 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
 .ui-note { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 14px; border-radius: 14px; font-size: 13px; font-weight: 700; line-height: 1.55; }
 .ui-note > svg { flex: none; width: 16px; height: 16px; }
 .ui-note > span:not(.ui-avatar) { min-width: 0; overflow-wrap: anywhere; }
+.ui-note > span:not(.ui-avatar):has(+ *) { flex: 1 1 auto; }
+.ui-note > .ui-btn { flex: none; }
 .ui-note b { font-weight: 900; }
 .ui-note a { font-weight: 900; text-decoration: underline; text-underline-offset: 2px; }
 .ui-note.is-ok { background: var(--color-re-ok-bg); color: var(--color-re-ok-text); }

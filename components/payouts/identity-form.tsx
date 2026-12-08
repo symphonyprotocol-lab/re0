@@ -226,7 +226,7 @@ export function IdentityForm({ open, state, record, today }: { open: boolean; st
           {error && <Note tone="err" role="alert">{error}</Note>}
           {!locked && (
             <div className="acct-acts is-right">
-              <Link href="/settings?tab=balance" className={buttonClass('white')}>
+              <Link href="/settings?tab=payouts" className={buttonClass('white')}>
                 {f.cancel}
               </Link>
               <Button type="submit" look="primary" busy={busy} disabled={uploading}>
@@ -300,7 +300,7 @@ function IdentityClosed({ state, record, interrupted }: { state: KycState; recor
             title={c.title}
             body={body}
             actions={
-              <Link href="/settings?tab=balance" className={buttonClass('white', { small: true })}>
+              <Link href="/settings?tab=payouts" className={buttonClass('white', { small: true })}>
                 {c.back}
               </Link>
             }

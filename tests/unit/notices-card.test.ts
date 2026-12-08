@@ -34,7 +34,7 @@ describe('the notices card', () => {
     expect(html).not.toMatch(new RegExp(`<button[^>]*disabled=""[^>]*>(?:<svg.*?</svg>)?${t.notices.markAll}</button>`));
   });
 
-  it('keeps the filter on every page of it, and an empty one leads back to all of them', () => {
+  it('keeps the filter on every page of it; an empty one says so, as v48 draws it, with the chips to switch', () => {
     const html = render({ items: [notice('a', 'payout')], total: 45, page: 2, size: 20, unread: 0, group: 'money', now: NOW });
     expect(html).toMatch(/<a aria-current="page"[^>]*href="\/notifications\?type=money"/);
     /* ListPager's steps: links that keep the type. */
@@ -44,7 +44,8 @@ describe('the notices card', () => {
     const none = render({ items: [], total: 0, page: 1, size: 20, unread: 0, group: 'posts', now: NOW });
     expect(none).toContain(t.account.notices.emptyGroup);
     expect(none).not.toContain(t.notices.empty);
-    expect(none).toMatch(new RegExp(`href="/notifications">${t.account.notices.showAll}`));
+    expect(none).toContain(t.account.notices.emptyGroupBody);
+    expect(none).toMatch(/href="\/notifications"[^>]*>/);
   });
 
   it('tells an owner visitors could not ask, with links to top up and to the Ree\'s visitor-ask settings', () => {
