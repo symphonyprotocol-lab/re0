@@ -85,6 +85,7 @@ import { generationForUser } from '@/lib/services/generation';
 import { audit } from '@/lib/services/admin';
 import { adminAiAnswers, aiAnswersFor, aiRoundKey, answerWithAi, type AdminAiAnswer, type AiAnswerer } from '@/lib/services/ai-answers';
 import { notify } from '@/lib/services/notices';
+import { dropFollows, followedBy, tellFollowers } from '@/lib/services/post-follows';
 import { grantTaskReward } from '@/lib/services/task-rewards';
 import { modelJudge, type Judge } from '@/lib/services/public-qa';
 import { questionRewriter } from '@/lib/services/question-rewrite';
@@ -958,7 +959,7 @@ export function answerView(row: AnswerRow, voted: Set<string>, whole: boolean, o
  */
 async function viewsOf(rows: PostRow[], viewerId: string | undefined, options: { whole: boolean; onlyRee?: string }): Promise<PostView[]> {
   const ids = rows.map((row) => row.id);
-  const [answers, saved, postVoted] = await Promise.all([answersFor(ids), savedBy(viewerId, ids), postVotedBy(viewerId, ids)]);
+  const [answers, saved, postVoted, followed] = await Promise.all([answersFor(ids), savedBy(viewerId, ids), postVotedBy(viewerId, ids), followedBy(viewerId, ids)]);
   const voted = await votedBy(viewerId, answers.map((row) => row.id));
   /* A private post is only ever read by its author (the queries above made sure). */
   const ownPrivate = new Set(rows.filter((row) => row.visibility === 'private' && viewerId && row.userId === viewerId).map((row) => row.id));
@@ -1010,6 +1011,7 @@ async function viewsOf(rows: PostRow[], viewerId: string | undefined, options: {
       helpful: shown.reduce((sum, entry) => sum + entry.helpful, 0) + row.helpfulCount,
       voted: postVoted.has(row.id),
       saved: saved.has(row.id),
+      following: followed.has(row.id),
       createdAt: (row.publishedAt ?? row.createdAt).toISOString(),
       answers: listed.map((entry) => answerView(entry, voted, options.whole, ownPrivate.has(row.id) ? { unvoted } : null, viewerId, unvoted)),
       quote: row.quoteKind ? (quotes.get(row.id) ?? { kind: row.quoteKind, available: false }) : null,
@@ -1335,12 +1337,16 @@ export async function listSavedPosts(userId: string, page = 1, size = POST_PAGE_
 /** The author moves a post to the trash (gone for everyone else at once) or back. */
 export async function setPostTrashed(userId: string, id: string, trashed: boolean, now = new Date()): Promise<boolean> {
   if (!isUuid(id)) return false;
-  const rows = await db()
-    .update(post)
-    .set({ deletedAt: trashed ? now : null })
-    .where(and(eq(post.id, id), authoredBy(userId), trashed ? isNull(post.deletedAt) : isNotNull(post.deletedAt)))
-    .returning({ id: post.id });
-  return rows.length > 0;
+  return db().transaction(async (tx) => {
+    const rows = await tx
+      .update(post)
+      .set({ deletedAt: trashed ? now : null })
+      .where(and(eq(post.id, id), authoredBy(userId), trashed ? isNull(post.deletedAt) : isNotNull(post.deletedAt)))
+      .returning({ id: post.id });
+    /* Nobody waits for answers to a post in the trash ("有答案时通知我"): restoring it does not bring them back. */
+    if (rows.length > 0 && trashed) await dropFollows(tx, id);
+    return rows.length > 0;
+  });
 }
 
 /** Trashed posts older than 30 days go for good, with their answers. Hourly cron. */
@@ -1701,6 +1707,58 @@ export async function requestReeAnswer(userId: string, postId: string, reeId: st
   return { ok: true, id: made.id, state: made.state };
 }
 
+export type ReeOfferOutcome =
+  | { ok: true; id: string; state: 'answering' | 'awaiting' }
+  | { ok: false; error: 'not_found' | 'unavailable' | 'already' | 'answered' | 'full' };
+
+/**
+ * "我的 Ree 能答" (v48, Explore's unanswered cards): a Ree's owner has one of
+ * their own Rees answer a public post no Ree has answered yet -- what the
+ * matching would have done had it found that Ree ("Rees answering public
+ * posts" in the terms), so by the same rules. The post's author pays, as for
+ * every answer to their post: a free Ree (or the author's own) holds their
+ * base fee and answers at once (`answerPaid`, run by the caller), settled
+ * only if it answers from its sources and given back otherwise; a paid Ree,
+ * or a free one the author's balance cannot cover, becomes a request the
+ * author agrees to or not (`agreePaidAnswer`), and they are told of it. The
+ * Ree must be the caller's, public, taking posts and with ready knowledge
+ * (`unavailable`). Refused once a Ree's answer can be read (`answered`), for
+ * a Ree already asked here (`already`), and when the round already has
+ * `POST_MAX_ANSWERS` Rees answering, waiting or answered (`full`). Only
+ * posts with an author to pay (not RE0's examples or visitors' questions).
+ */
+export async function offerReeAnswer(ownerId: string, postId: string, reeId: string, now = new Date()): Promise<ReeOfferOutcome> {
+  if (!isUuid(postId) || !isUuid(reeId)) return { ok: false, error: 'not_found' };
+  const [target] = await db()
+    .select({ id: post.id, userId: post.userId, source: post.source, question: post.question, answerState: post.answerState, shown: sql<boolean>`${hasShownAnswer()}` })
+    .from(post)
+    .where(and(eq(post.id, postId), visiblePost()))
+    .limit(1);
+  if (!target || target.answerState !== 'done' || target.source !== 'post' || !target.userId) return { ok: false, error: 'not_found' };
+  if (target.shown) return { ok: false, error: 'answered' };
+  const author = target.userId;
+  const [candidate] = await db().select({ id: ree.id, ownerId: ree.ownerId, queryFee: ree.queryFee }).from(ree).where(and(eq(ree.id, reeId), eq(ree.ownerId, ownerId), requestOpen())).limit(1);
+  if (!candidate || !(await readyRees([reeId])).has(reeId)) return { ok: false, error: 'unavailable' };
+  const paid = candidate.queryFee > 0 && candidate.ownerId !== author;
+  const made = await db().transaction(async (tx) => {
+    /* The post's own lock order (as `requestReeAnswer`): offers and requests at once take turns. */
+    await tx.select({ id: post.id }).from(post).where(eq(post.id, postId)).for('update');
+    const round = await tx.select({ reeId: answer.reeId, state: answer.state }).from(answer).where(and(eq(answer.postId, postId), firstRound()));
+    if (round.some((entry) => entry.reeId === reeId)) return 'already' as const;
+    if (round.filter((entry) => ['queued', 'answering', 'awaiting', 'answered'].includes(entry.state)).length >= POST_MAX_ANSWERS) return 'full' as const;
+    const [row] = await tx
+      .insert(answer)
+      .values({ postId, reeId, mentioned: false, similarity: null, state: paid ? 'awaiting' : 'answering', createdAt: now })
+      .returning({ id: answer.id });
+    /* The base fee is held in this transaction, from the author: no row is left answering without one (review S1). */
+    const state = !paid && (await holdBaseFeeIn(tx, author, row!.id, reeId, now)) ? ('answering' as const) : ('awaiting' as const);
+    if (state === 'awaiting') await notify(tx, { userId: author, kind: 'post_paid_requests', params: { question: target.question.slice(0, 80), n: 1 }, refId: postId });
+    return { id: row!.id, state };
+  });
+  if (made === 'already' || made === 'full') return { ok: false, error: made };
+  return { ok: true, id: made.id, state: made.state };
+}
+
 /** The author does not want this Ree's answer: it is gone for good. Nothing was charged for it. */
 export async function declinePaidAnswer(userId: string, id: string, now = new Date()): Promise<boolean> {
   if (!isUuid(id)) return false;
@@ -1755,7 +1813,7 @@ export async function answerPaid(id: string, deps: { answerOne?: AnswerOne; now?
 export async function closeAnswer(id: string, result: AnswerResult, now: Date): Promise<void> {
   await db().transaction(async (tx) => {
     const [target] = await tx
-      .select({ id: answer.id, postId: answer.postId, reeId: answer.reeId, baseHoldId: answer.baseHoldId, feeHoldId: answer.feeHoldId, price: answer.price, reeName: ree.name, ownerId: ree.ownerId, source: post.source, followupId: answer.followupId })
+      .select({ id: answer.id, postId: answer.postId, reeId: answer.reeId, baseHoldId: answer.baseHoldId, feeHoldId: answer.feeHoldId, price: answer.price, reeName: ree.name, ownerId: ree.ownerId, source: post.source, followupId: answer.followupId, mentioned: answer.mentioned, decidedAt: answer.decidedAt, postState: post.answerState, visibility: post.visibility, authorId: post.userId, question: post.question })
       .from(answer)
       .innerJoin(ree, eq(ree.id, answer.reeId))
       .innerJoin(post, eq(post.id, answer.postId))
@@ -1770,6 +1828,15 @@ export async function closeAnswer(id: string, result: AnswerResult, now: Date): 
       if (paid && paid.charged > 0) await creditQueryFee(tx, { ownerId: target.ownerId, reeId: target.reeId, reeName: target.reeName, replyId: id, allocations: paid.chargedAllocations }, now);
       const text = result.text.slice(0, 20_000);
       await tx.update(answer).set({ state: 'answered', text, citations: result.citations, model: result.model, uncovered: result.uncovered === true || readsAsUncovered(text), answeredAt: now }).where(eq(answer.id, id));
+      /* After the post settled: the answers its matching started are told by `finishPost`. */
+      if (target.followupId === null && target.postState === 'done') {
+        /* "有答案时通知我": its followers, once, at its first readable Ree answer. */
+        await tellFollowers(tx, target.postId, target.reeName);
+        /* "我的 Ree 能答": a Ree its owner offered (never @-ed, never agreed to) answered; the author did nothing to start it, so they are told. */
+        if (!target.mentioned && target.decidedAt === null && target.source === 'post' && target.visibility === 'public' && target.authorId) {
+          await notify(tx, { userId: target.authorId, kind: 'post_answered', params: { question: target.question.slice(0, 80), answers: 1 }, refId: target.postId });
+        }
+      }
     } else {
       if (target.baseHoldId) await releaseHold(tx, target.baseHoldId, { ...holds, ledger: 'post_answer' }, now);
       if (target.feeHoldId) await releaseHold(tx, target.feeHoldId, { ...holds, ledger: 'chat_fee' }, now);

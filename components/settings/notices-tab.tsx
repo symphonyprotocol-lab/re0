@@ -158,6 +158,9 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClose
         action: o.post,
         reason: null,
       };
+    case 'post_follow_answered':
+      /* The first Ree answer to a post the reader followed ("有答案时通知我"); once per post. */
+      return { line: fill(l.postFollowAnswered, { question: String(p.question ?? ''), ree: String(p.ree ?? '') }), icon: 'bell', href: notice.refId ? `/p/${notice.refId}#answers` : null, action: o.post, reason: null };
     case 'visitor_ask_paused':
       /* Visitors could not ask the reader's Ree on its share page today: the balance cannot cover one answer's base fee (once a day per Ree). */
       return {

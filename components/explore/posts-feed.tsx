@@ -9,6 +9,7 @@ import { Action } from '@/components/content/bits';
 import { PostImageThumb } from '@/components/content/post-images';
 import { ChannelChips, PostHelpful, PostMeta, PostSave, PostState, QuoteCard, useCopyPostLink } from '@/components/content/post-parts';
 import { useMore } from '@/components/content/use-more';
+import { UnansweredActions } from '@/components/explore/unanswered-actions';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { TileSkeleton } from '@/components/ui/kit/discover';
@@ -21,10 +22,11 @@ import './explore.css';
 /**
  * A post in Explore's 帖子 (v47 `.pcard`): who asked, the question, the top
  * answer (else the AI's, else where the post stands), and how many Rees
- * answered. One nobody has answered yet offers to build a Ree for it.
- * The card keeps its own votes and saves.
+ * answered. One no Ree has answered yet (v48 unanswered card) offers to
+ * build a Ree for it, to have one's own Ree answer it, and to be told when
+ * one does. The card keeps its own votes, saves and follow.
  */
-function ExplorePostCard({ post: initial, now, signedIn }: { post: PostView; now: number; signedIn: boolean }) {
+function ExplorePostCard({ post: initial, now, signedIn, hasRees }: { post: PostView; now: number; signedIn: boolean; hasRees: boolean }) {
   const { t, locale } = useI18n();
   const x = t.explore;
   const c = t.posts.card;
@@ -34,7 +36,9 @@ function ExplorePostCard({ post: initial, now, signedIn }: { post: PostView; now
   const shown = post.status === 'published' && !post.deleted;
   const top = post.answers[0];
   const ai = post.answerState === 'done' && (post.aiAnswer?.state === 'answered' || post.aiAnswer?.state === 'skipped_balance') ? post.aiAnswer : null;
-  const unanswered = shown && post.answerState === 'done' && post.answered === 0 && !ai && post.visibility === 'public';
+  /* No Ree has answered it (an AI answer, if any, is shown in its place): the unanswered card's actions instead of the foot. */
+  const waiting = shown && post.answerState === 'done' && post.answered === 0 && post.visibility === 'public';
+  const unanswered = waiting && !ai;
   const n = (value: number) => formatNumber(value, locale);
   return (
     <article className="ui-card pcard xpl-pcard" aria-label={post.question}>
@@ -79,13 +83,8 @@ function ExplorePostCard({ post: initial, now, signedIn }: { post: PostView; now
       ) : (
         <PostState post={post} />
       )}
-      {unanswered ? (
-        <div className="xpl-pc-acts">
-          <Link href={signedIn ? '/rees/new' : `/login?returnTo=${encodeURIComponent('/rees/new')}`} rel={signedIn ? undefined : 'nofollow'} className={buttonClass('secondary', { small: true })}>
-            <Icon name="plus" className="" />
-            {x.buildForIt}
-          </Link>
-        </div>
+      {waiting ? (
+        <UnansweredActions post={post} signedIn={signedIn} hasRees={hasRees} onFollow={(following) => setPost((current) => ({ ...current, following }))} />
       ) : (
         <div className="pcard-foot">
           {post.answered > 0 ? (
@@ -121,7 +120,7 @@ function ExplorePostCard({ post: initial, now, signedIn }: { post: PostView; now
  * rest as it scrolls. `q` searches them. For another tab or search, give it
  * a new `key`.
  */
-export function PostsFeed({ tab, q, initial, now, signedIn, empty }: { tab: FeedTab; q: string | null; initial: PostPage; now: number; signedIn: boolean; empty: ReactNode }) {
+export function PostsFeed({ tab, q, initial, now, signedIn, hasRees = false, empty }: { tab: FeedTab; q: string | null; initial: PostPage; now: number; signedIn: boolean; hasRees?: boolean; empty: ReactNode }) {
   const { t } = useI18n();
   const x = t.explore;
   const { page, foot } = useMore<PostView>(
@@ -139,7 +138,7 @@ export function PostsFeed({ tab, q, initial, now, signedIn, empty }: { tab: Feed
     <>
       <div className="xpl-plist" aria-busy={foot.loading || undefined}>
         {page.items.map((post) => (
-          <ExplorePostCard key={post.id} post={post} now={now} signedIn={signedIn} />
+          <ExplorePostCard key={post.id} post={post} now={now} signedIn={signedIn} hasRees={hasRees} />
         ))}
       </div>
       <div ref={foot.sentinel} className="xpl-lend is-posts">

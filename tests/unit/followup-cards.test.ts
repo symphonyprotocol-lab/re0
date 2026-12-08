@@ -36,7 +36,7 @@ const someone = { name: 'Mei', avatar: null, poster: false, mine: false };
 const base: PostView = {
   id: '00000000-0000-4000-8000-000000000001', visibility: 'public', title: null, pinned: false, archived: false, publishedCopyId: null, question: '试用期能延长吗？', detail: '', lang: 'zh', category: null,
   author: { kind: 'user', name: '林夏', avatar: null, mine: true }, status: 'published', answerState: 'done', answered: 1, candidates: 1, skipped: 0,
-  helpful: 0, voted: false, saved: false, createdAt: '2026-11-20T00:00:00.000Z', answers: [answer('a0', '社保顾问', '可以延长。')],
+  helpful: 0, voted: false, saved: false, following: false, createdAt: '2026-11-20T00:00:00.000Z', answers: [answer('a0', '社保顾问', '可以延长。')],
   summary: null, summaryStale: false, summaryRewriteFree: false, hiddenBy: null, quote: null, quotes: 0, images: [], channels: [], paidRequests: [], spent: null,
   aiAnswer: null, followupCount: 0, followups: [], followupCandidates: [], followupBlocked: null, followupAiOnly: false, deleted: false,
 };

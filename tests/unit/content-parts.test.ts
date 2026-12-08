@@ -47,7 +47,7 @@ const answer = (over: Partial<PostAnswerView> = {}): PostAnswerView => ({
 
 const post = (over: Partial<PostView> = {}): PostView => ({
   id: 'p1', visibility: 'public', title: null, pinned: false, archived: false, publishedCopyId: null, question: 'How much leave do I get? #leave', detail: '', lang: 'en', category: 'professional',
-  author: { kind: 'user', name: 'Grace Liu', avatar: null, mine: false }, status: 'published', answerState: 'done', answered: 1, candidates: 3, skipped: 2, helpful: 7, voted: false, saved: false,
+  author: { kind: 'user', name: 'Grace Liu', avatar: null, mine: false }, status: 'published', answerState: 'done', answered: 1, candidates: 3, skipped: 2, helpful: 7, voted: false, saved: false, following: false,
   createdAt: '2026-12-01T09:00:00Z', answers: [answer()], summary: null, summaryStale: false, summaryRewriteFree: false, hiddenBy: null, quote: null, quotes: 0, images: [], channels: [],
   followupCount: 0, followups: [], followupCandidates: [], followupBlocked: null, followupAiOnly: false, paidRequests: [], spent: null, aiAnswer: null, deleted: false, ...over,
 });
