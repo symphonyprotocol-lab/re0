@@ -131,4 +131,12 @@ describe('the bounty notices', () => {
     expect(render([banned('rejected')], 'en')).toContain('Your $5.00 payout was rejected: your account is barred from bounties and can’t withdraw until that is lifted.');
     expect(render([item('payout', { status: 'rejected', credits: 50_000 }, '资料不符。')], 'zh')).toContain('你的 $5.00 提现申请已驳回，冻结的 credits 已退回。');
   });
+
+  it('says a payout failed by hand that drew on a reward taken back had that part taken back again', () => {
+    const failed = item('payout', { status: 'failed', credits: 50_000, rewardClawedBack: 1 }, '奖励已收回。');
+    const zh = render([failed], 'zh');
+    expect(zh).toContain('你的 $5.00 提现打款失败：它用到了已被收回的悬赏奖励。冻结的 credits 已退回余额，其中这笔奖励的部分已再次扣回。');
+    expect(zh).not.toContain('你的 $5.00 提现打款失败，冻结的 credits 已退回。');
+    expect(render([failed], 'en')).toContain('Your $5.00 payout could not be paid: it drew on a bounty reward that had been taken back. The held credits went back to your balance, and that reward’s part of them was taken back again.');
+  });
 });
