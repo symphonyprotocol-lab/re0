@@ -24,6 +24,8 @@
 .rhead-tabs .ui-tab svg { width: 15px; height: 15px; }
 
 @media (max-width: 680px) {
+  /* The name takes the first line; 预览 · 分享 · 公开页 keep to one row under it, on the right (v48 .rm-id .bt2), instead of 分享 wrapping alone. */
+  .rhead-id > div { flex: 1 1 calc(100% - 44px); }
   .rhead-tabs .ui-tab { padding: 7px 13px; font-size: 14px; }
 }
 @media (max-width: 560px) {
