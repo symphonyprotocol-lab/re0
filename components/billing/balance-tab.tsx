@@ -8,6 +8,8 @@ import { ArrivalNotice } from '@/components/billing/arrival';
 import { RenewalControl } from '@/components/billing/renewal';
 import { ConvertEarned } from '@/components/billing/convert-earned';
 import { earnedSettings } from '@/lib/services/earned';
+import { rewardsHeld } from '@/lib/services/my-bounties';
+import { textIn } from '@/components/bounties/words';
 import { Section } from '@/components/account/parts';
 import { Icon } from '@/components/ui/icons';
 import './billing.css';
@@ -36,7 +38,7 @@ function Rules({ items }: { items: string[] }) {
 export async function BalanceTab({ userId, query }: { userId: string; query: Record<string, string | undefined> }) {
   const { t, locale } = await serverMessages();
   const b = t.billing;
-  const [summary, prices, earnedRules] = await Promise.all([billingSummary(userId), currentPricing(), earnedSettings()]);
+  const [summary, prices, earnedRules, rewards] = await Promise.all([billingSummary(userId), currentPricing(), earnedSettings(), rewardsHeld(userId)]);
   const earned = summary.earned;
   const plan = summary.plan;
   const now = Date.now();
@@ -87,6 +89,7 @@ export async function BalanceTab({ userId, query }: { userId: string; query: Rec
             </p>
             <strong>{n(summary.buckets.earned)}</strong>
             <small>{b.total.earned.note}</small>
+            {rewards.amount > 0 && <small>{fill(b.total.earned.bounty, { n: n(rewards.amount), titles: rewards.titles.map((title) => textIn(title, locale)).join(locale === 'zh' ? '、' : ', ') })}</small>}
           </li>
         )}
       </ul>

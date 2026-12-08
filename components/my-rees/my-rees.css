@@ -156,6 +156,14 @@ a.myr-kr:hover { text-decoration: underline; text-underline-offset: 3px; }
 .myr-share-noqr svg { width: 32px; height: 32px; }
 .myr-share-qr > div { display: grid; justify-items: start; gap: 8px; min-width: 0; }
 
+/* A row's badges in the list view: who can see it, and its bounty mark. */
+.myr-badges { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; }
+
+/* 我的悬赏's way to the open bounties (v47 `.wz-tip`). */
+.myr-bounty-tip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
+.myr-bounty-tip > svg { flex: none; width: 14px; height: 14px; color: var(--color-re-ok); }
+.myr-bounty-tip .ui-link { font-size: 12.5px; }
+
 /* ---- Smaller windows -------------------------------------------------- */
 
 @media (max-width: 880px) {

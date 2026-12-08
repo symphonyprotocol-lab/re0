@@ -16,6 +16,7 @@ import { DataTable } from '@/components/ui/kit/data-table';
 import { ListPager } from '@/components/ui/kit/list-pager';
 import { Badge, Button } from '@/components/ui/kit/parts';
 import { StatTiles } from '@/components/ui/kit/stat-tiles';
+import { textIn } from '@/components/bounties/words';
 import './billing.css';
 
 /** A row's day as the design writes it (2026-11-30), on the site's clock; the full time stays in its tooltip. */
@@ -91,8 +92,12 @@ export function Entries({
 
   const sourceName = (source: string) => b.sources[source as keyof typeof b.sources] ?? source;
 
-  /* What the row was, and for which Ree (v47: 「提问 · 新加坡雇佣法问答」). */
-  const titleOf = (entry: EntryRow) => (entry.reeName ? `${b.reasons[entry.reason]} · ${entry.reeName}` : b.reasons[entry.reason]);
+  /* What the row was, and for which Ree (v47: 「提问 · 新加坡雇佣法问答」) or which bounty (「悬赏奖励 · 白垩纪海洋爬行动物」). */
+  const titleOf = (entry: EntryRow) => {
+    const bountyHead = b.bountyRows[entry.reason as keyof typeof b.bountyRows];
+    if (bountyHead && entry.bountyTitle) return `${bountyHead} · ${textIn(entry.bountyTitle, locale)}`;
+    return entry.reeName ? `${b.reasons[entry.reason]} · ${entry.reeName}` : b.reasons[entry.reason];
+  };
 
   const charged = (entry: EntryRow) => {
     const amount = entry.reason === 'knowledge_settle' || entry.reason === 'query_base' || entry.reason === 'query_fee_paid' || entry.reason === 'bounty_run_fee' || entry.reason === 'self_test_fee' ? chargedFromNote(entry.note) : null;
@@ -107,8 +112,9 @@ export function Entries({
         <StatTiles
           label={b.activity.title}
           className="bill-figures"
-          items={(['spend', 'income', 'purchases'] as const)
-            .filter((key) => !official || key !== 'income')
+          items={(['spend', 'income', 'purchases', 'bounty'] as const)
+            /* Official accounts earn nothing: no 收入 and no 悬赏奖励 (v47). */
+            .filter((key) => !official || (key !== 'income' && key !== 'bounty'))
             .map((key) => ({ value: formatNumber(summary[key], locale), label: b.reporting[key] }))}
         />
       </div>

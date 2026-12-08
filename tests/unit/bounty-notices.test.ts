@@ -1,0 +1,89 @@
+/** The bounty notices phase 6 words (docs/design/bounties.md §10.1): runs passed, failed and errored, appeals decided, cooldowns over, and a winner's takedown. */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { I18nProvider } from '@/i18n/client';
+import { messages } from '@/i18n';
+
+vi.mock('next/navigation', () => ({ usePathname: () => '/notifications', useRouter: () => ({ refresh: () => {}, push: () => {} }), useSearchParams: () => new URLSearchParams() }));
+
+const { NoticesTab } = await import('@/components/settings/notices-tab');
+
+/* 2026-12-08 10:00 in UTC+8. */
+const NOW = Date.parse('2026-12-08T02:00:00.000Z');
+const bounty = '00000000-0000-4000-8000-0000000000c1';
+const reeId = '00000000-0000-4000-8000-0000000000b1';
+const head = { bounty, titleZh: '白垩纪海洋爬行动物', titleEn: 'Cretaceous marine reptiles' };
+
+const item = (kind: string, params: Record<string, string | number | null>, text = '') => ({ id: crypto.randomUUID(), kind, text, params, refId: null, readAt: null, createdAt: '2026-12-08T01:00:00.000Z' });
+
+function render(items: ReturnType<typeof item>[], locale: 'zh' | 'en') {
+  const html = renderToStaticMarkup(createElement(I18nProvider, { locale, t: messages(locale), children: createElement(NoticesTab, { items, total: items.length, page: 1, size: 20, unread: 0, now: NOW }) }));
+  /* Quotes as text, so the lines can be compared as written. */
+  return html.replaceAll('&quot;', '"').replaceAll('&#x27;', "'");
+}
+
+describe('the bounty notices', () => {
+  it('says a run passed: review within 7 days, or make it public by the date first', () => {
+    const items = [item('bounty_run_passed', { ...head, ree: '海洋笔记', score: 100, passed: 8, total: 8, public: 1, until: null }), item('bounty_run_passed', { ...head, ree: '海洋笔记', score: 100, passed: 8, total: 8, public: 0, until: '2026-12-15T02:00:00.000Z' })];
+    const zh = render(items, 'zh');
+    expect(zh).toContain('「海洋笔记」通过了悬赏「白垩纪海洋爬行动物」的盲测，我们会在 7 天内审核。');
+    expect(zh).toContain('「海洋笔记」通过了悬赏「白垩纪海洋爬行动物」的盲测。请在 12 月 15 日 前公开并发布它，之后我们会在 7 天内审核；到期没有公开并发布，会自动驳回并放回名额。');
+    const en = render(items, 'en');
+    expect(en).toContain('“海洋笔记” passed the blind test for “Cretaceous marine reptiles”. We will review it within 7 days.');
+    expect(en).toContain('Make it public and publish it by 15 Dec, and we will then review it within 7 days. Otherwise it is rejected automatically and its slot is released.');
+    expect(zh.match(new RegExp(`href="[^"]*/bounties/${bounty}"`, 'g'))).toHaveLength(2);
+  });
+
+  it('says a run failed: with runs left and when the next can start, or with none left', () => {
+    const left = item('bounty_run_failed', { ...head, ree: '海洋笔记', score: 81, passed: 6, total: 8, left: 2, after: '2026-12-08T13:11:00.000Z' });
+    const later = item('bounty_run_failed', { ...head, ree: '海洋笔记', score: 81, passed: 6, total: 8, left: 1, after: '2026-12-09T00:30:00.000Z' });
+    const none = item('bounty_run_failed', { ...head, ree: '海洋笔记', score: 64, passed: 7, total: 10, left: 0, after: null });
+    const zh = render([left, later, none], 'zh');
+    expect(zh).toContain('「海洋笔记」没有通过悬赏「白垩纪海洋爬行动物」的盲测：81 分，通过 6 / 8 题。还能再跑 2 次，21:11 之后可以再跑。');
+    expect(zh).toContain('还能再跑 1 次，12 月 9 日 08:30 之后可以再跑。');
+    expect(zh).toContain('「海洋笔记」没有通过悬赏「白垩纪海洋爬行动物」的盲测：64 分，通过 7 / 10 题。你在这个悬赏里的次数已经用完。');
+    const en = render([left, none], 'en');
+    expect(en).toContain('“海洋笔记” did not pass the blind test for “Cretaceous marine reptiles”: 81 points, 6 of 8 questions passed. You have 2 runs left; you can run again after 21:11.');
+    expect(en).toContain('64 points, 7 of 10 questions passed. You have no runs left for this bounty.');
+  });
+
+  it('says a run that broke on re0 was refunded and does not count', () => {
+    const items = [item('bounty_run_error', { ...head, fee: 200 })];
+    expect(render(items, 'zh')).toContain('盲测因为 re0 的故障没能跑完，200 credits 已退回，不计次数。');
+    expect(render(items, 'en')).toContain('The run could not finish because of a problem on re0. Your 200 credits have been refunded and the run does not count.');
+  });
+
+  it('says how an appeal was decided, each outcome, with the admin’s note after it', () => {
+    const outcomes = ['upheld', 'passed', 'partial', 'overturned'] as const;
+    const items = outcomes.map((outcome) => item('bounty_appeal_decided', { ...head, ree: '海洋笔记', outcome }, '核对后，那 9 条笔记都标了论文出处。'));
+    for (const locale of ['zh', 'en'] as const) {
+      const m = messages(locale).notices.lines;
+      const html = render(items, locale);
+      for (const outcome of outcomes) expect(html).toContain(m.bountyAppealDecided.replace('{bounty}', locale === 'zh' ? '白垩纪海洋爬行动物' : 'Cretaceous marine reptiles').replace('{outcome}', m.bountyAppealOutcome[outcome]));
+      expect(html.match(/核对后，那 9 条笔记都标了论文出处。/g)).toHaveLength(4);
+    }
+    expect(render(items.slice(3), 'zh')).toContain('你对「白垩纪海洋爬行动物」的申诉已处理：撤销驳回。');
+  });
+
+  it('says the cooldown is over, with the runs left and the fee', () => {
+    const items = [item('bounty_cooldown_over', { ...head, ree: '海洋笔记', left: 2, fee: 200 })];
+    expect(render(items, 'zh')).toContain('悬赏「白垩纪海洋爬行动物」的冷却时间到了，「海洋笔记」可以再跑一次盲测。还剩 2 次，每次 200 credits。开始时要有空余名额。');
+    expect(render(items, 'en')).toContain('The cooldown for “Cretaceous marine reptiles” is over, so “海洋笔记” can take the blind test again. Runs left: 2. Each run costs 200 credits. A slot must be free when you start.');
+  });
+
+  it('says what a violation takedown took back from a reward, a payout it rejected, or that nothing was left; another takedown stays as it was', () => {
+    const takedown = (extra: Record<string, string | number | null>) => item('takedown', { ree: '海洋笔记', reeId, ...head, ...extra }, '知识是抄来的。');
+    const taken = takedown({ bountyClawback: 15000, paidOut: 5000, payoutRejected: 1 });
+    const nothing = takedown({ bountyClawback: 0, paidOut: 20000, payoutRejected: 0 });
+    const other = item('takedown', { ree: '海洋笔记', reeId, ...head, bountyClawback: null }, '内容过时。');
+    const zh = render([taken, nothing, other], 'zh');
+    expect(zh).toContain('你的 Ree「海洋笔记」因违规被管理员下架：知识是抄来的。悬赏「白垩纪海洋爬行动物」的奖励中，还没提现的 15,000 credits 已扣回。你的账号以后不能再参加悬赏。这笔奖励有一部分在还没打款的提现申请里；那笔申请已被拒绝，冻结的 credits 先放回，再扣回奖励。');
+    expect(zh).toContain('你的 Ree「海洋笔记」因违规被管理员下架：知识是抄来的。悬赏「白垩纪海洋爬行动物」的奖励没有可扣回的部分。你的账号以后不能再参加悬赏。');
+    expect(zh).toContain(messages('zh').notices.lines.takedown.replace('{ree}', '海洋笔记'));
+    expect(zh).toContain('内容过时。');
+    const en = render([taken], 'en');
+    expect(en).toContain('“海洋笔记” was taken down for a violation: 知识是抄来的. 15,000 credits of your “Cretaceous marine reptiles” reward that had not been withdrawn were taken back. Your account can no longer enter bounties. Part of the reward was in a payout request that had not been paid.');
+    expect(zh).toMatch(new RegExp(`href="[^"]*/rees/${reeId}/settings"`));
+  });
+});

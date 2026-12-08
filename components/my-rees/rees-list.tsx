@@ -7,6 +7,7 @@ import { DraftCard, McpCard, OwnerReeCard } from '@/components/my-rees/owner-car
 import { ReesTabs } from '@/components/my-rees/rees-page-head';
 import { ReesTools } from '@/components/my-rees/rees-tools';
 import { ReeStateBadge } from '@/components/my-rees/state-badge';
+import { BountyMark } from '@/components/ui/kit/bounty';
 import { useStuck } from '@/components/my-rees/use-stuck';
 import { useKeepPublic } from '@/components/my-rees/keep-public-dialog';
 import { useNavigationRouter } from '@/components/shell/navigation-provider';
@@ -85,13 +86,15 @@ function FirstRee({ connect }: { connect: McpConnect | null }) {
  * the page size, and is cleared when the search, the filter or the view
  * changes, so nothing hidden is changed by mistake.
  */
-export function MyRees({ result, totals, figures, query, draft, favorites, connect }: {
+export function MyRees({ result, totals, figures, query, draft, favorites, bounties, connect }: {
   result: ListResult<ReeListItem>;
   totals: { rees: number; public: number; private: number; sources: number; readySources: number; answers: number };
   figures: MyReeFigures;
   query: MyReesQuery;
   draft: { name: string; step: number } | null;
   favorites: number;
+  /** How many bounties the owner entered (我的悬赏's count). */
+  bounties: number;
   connect: McpConnect | null;
 }) {
   const { t, locale } = useI18n();
@@ -282,7 +285,17 @@ export function MyRees({ result, totals, figures, query, draft, favorites, conne
               </Link>
             ),
           },
-          { label: r.columns.visibility, content: <ReeStateBadge state={reeState(ree)} t={t} /> },
+          {
+            label: r.columns.visibility,
+            content: ree.bounty ? (
+              <span className="myr-badges">
+                <ReeStateBadge state={reeState(ree)} t={t} />
+                <BountyMark kind={ree.bounty}>{t.myBounties.mark[ree.bounty]}</BountyMark>
+              </span>
+            ) : (
+              <ReeStateBadge state={reeState(ree)} t={t} />
+            ),
+          },
           {
             label: r.columns.sources,
             content: (
@@ -376,7 +389,7 @@ export function MyRees({ result, totals, figures, query, draft, favorites, conne
       )}
       <section className={`ui-sticky myr-bar${stuck && totals.rees ? ' is-stuck' : ''}`} aria-label={r.toolbar}>
         <div className="myr-bar-tabs">
-          <ReesTabs t={t} created={totals.rees} favorites={favorites} current="created" />
+          <ReesTabs t={t} created={totals.rees} favorites={favorites} bounties={bounties} current="created" />
         </div>
         {totals.rees > 0 && <ReesTools query={query} go={go} />}
       </section>

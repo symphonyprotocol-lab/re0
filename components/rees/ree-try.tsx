@@ -276,6 +276,21 @@ export function ReeTry({ ree, readiness, initial }: { ree: TryRee; readiness: { 
             </b>
             <p className="rtry-fine">{y.differ.visitorBody}</p>
           </div>
+          {/* v47: a try is neither the publish self-test nor a bounty's blind test. */}
+          <div>
+            <b>
+              <Icon name="flask" className="" />
+              {t.myBounties.differ.selfTest}
+            </b>
+            <p className="rtry-fine">{t.myBounties.differ.selfTestNote}</p>
+          </div>
+          <div>
+            <b>
+              <Icon name="trophy" className="" />
+              {t.myBounties.differ.bounty}
+            </b>
+            <p className="rtry-fine">{t.myBounties.differ.bountyNote}</p>
+          </div>
         </section>
       </aside>
 

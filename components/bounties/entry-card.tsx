@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { BOUNTY_LIMITS, OPEN_RUN_STATUSES, type RunStatus } from '@/lib/domain/bounty';
 import type { PublicBounty, RunProgress, SpendSource, ViewerAppeal, ViewerRun, ViewerState } from '@/lib/services/bounties';
-import { gapWords } from '@/components/bounties/words';
+import { clockOrDate, gapWords } from '@/components/bounties/words';
 import { useNavigationRouter as useRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
@@ -22,14 +22,6 @@ const DAY = 86_400_000;
 const POLL_MS = 5_000;
 const isOpen = (status: RunStatus) => (OPEN_RUN_STATUSES as readonly RunStatus[]).includes(status);
 const SPEND_ORDER: readonly SpendSource[] = ['plan', 'welcome', 'pack'];
-
-/** 「21:11」 for a time later today (UTC+8), else 「12 月 9 日 08:00」-style words from `formatTodayOrDate`. */
-function clockOrDate(value: string, now: number, locale: Locale): string {
-  const day = (at: Date | number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuching', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
-  const at = new Date(value);
-  if (day(at) !== day(now)) return formatTodayOrDate(at, now, locale);
-  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuching', hour: '2-digit', minute: '2-digit', hour12: false }).format(at);
-}
 
 /** Where this fee comes from now, by source: 「这次从赠送余额扣 200（剩 1,800）」. */
 export function payWords(payFrom: ViewerState['payFrom'], b: Words, locale: Locale): string | null {

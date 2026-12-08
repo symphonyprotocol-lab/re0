@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { FavoriteRees } from '@/components/my-rees/favorites';
+import { MyBountiesView } from '@/components/my-rees/my-bounties';
 import type { McpConnect } from '@/components/my-rees/mcp-dialog';
 import { MyRees } from '@/components/my-rees/rees-list';
 import { ReesHead, ReesTabs } from '@/components/my-rees/rees-page-head';
@@ -12,6 +13,7 @@ import { favoriteReesHref, myReesQuery } from '@/lib/domain/my-rees';
 import { currentUser } from '@/lib/http/session';
 import { listApiKeys } from '@/lib/services/api-keys';
 import { myReeFigures } from '@/lib/services/my-rees';
+import { myBounties, myBountyCount } from '@/lib/services/my-bounties';
 import { listFavoriteRees } from '@/lib/services/ree-favorites';
 import { getDraft, listRees, reeTotals } from '@/lib/services/rees';
 import '@/components/my-rees/my-rees.css';
@@ -33,27 +35,40 @@ async function mcpConnect(userId: string): Promise<McpConnect> {
   };
 }
 
-/** `/rees`: the owner's Rees (`lib/domain/my-rees.ts` reads the address), or `?tab=favorites`. */
+/** `/rees`: the owner's Rees (`lib/domain/my-rees.ts` reads the address), or `?tab=favorites`, or `?tab=bounties` (我的悬赏). */
 export default async function ReesPage({ searchParams }: { searchParams: Promise<Search> }) {
-  const [user, search, { t }] = await Promise.all([currentUser(), searchParams, serverMessages()]);
+  const [user, search, { t, locale }] = await Promise.all([currentUser(), searchParams, serverMessages()]);
   if (!user) redirect('/login?returnTo=%2Frees');
   const query = myReesQuery(search);
 
   if (param(search, 'tab') === 'favorites') {
-    const [result, totals, connect] = await Promise.all([listFavoriteRees(user.id, query.page), reeTotals(user.id), mcpConnect(user.id)]);
+    const [result, totals, connect, bounties] = await Promise.all([listFavoriteRees(user.id, query.page), reeTotals(user.id), mcpConnect(user.id), myBountyCount(user.id)]);
     if (result.page !== query.page) redirect(favoriteReesHref(result.page));
     return (
       <main className={`${UI_ROOT} ui-page`}>
         <div className="ui-page-in">
           <ReesHead t={t} connect={connect} />
-          <ReesTabs t={t} created={totals.rees} favorites={result.total} current="favorites" />
+          <ReesTabs t={t} created={totals.rees} favorites={result.total} bounties={bounties} current="favorites" />
           <FavoriteRees result={result} t={t} />
         </div>
       </main>
     );
   }
 
-  const [result, totals, figures, draft, favorites, connect] = await Promise.all([
+  if (param(search, 'tab') === 'bounties') {
+    const [mine, totals, favorites, connect] = await Promise.all([myBounties(user.id), reeTotals(user.id), listFavoriteRees(user.id, 1), mcpConnect(user.id)]);
+    return (
+      <main className={`${UI_ROOT} ui-page`}>
+        <div className="ui-page-in">
+          <ReesHead t={t} connect={connect} />
+          <ReesTabs t={t} created={totals.rees} favorites={favorites.total} bounties={mine.entries.length} current="bounties" />
+          <MyBountiesView data={mine} t={t} locale={locale} now={Date.now()} />
+        </div>
+      </main>
+    );
+  }
+
+  const [result, totals, figures, draft, favorites, connect, bounties] = await Promise.all([
     listRees(user.id, query),
     reeTotals(user.id),
     /* An official owner's income is only in the console (2.7). */
@@ -61,6 +76,7 @@ export default async function ReesPage({ searchParams }: { searchParams: Promise
     getDraft(user.id),
     listFavoriteRees(user.id, 1),
     mcpConnect(user.id),
+    myBountyCount(user.id),
   ]);
   return (
     <main className={`${UI_ROOT} ui-page`}>
@@ -73,6 +89,7 @@ export default async function ReesPage({ searchParams }: { searchParams: Promise
           query={query}
           draft={draft && { name: draft.name, step: draft.step }}
           favorites={favorites.total}
+          bounties={bounties}
           connect={connect}
         />
       </div>

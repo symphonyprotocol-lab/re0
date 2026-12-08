@@ -86,6 +86,7 @@ export function KnowledgePreview({
   knowledgeId,
   initialTime,
   initialChild,
+  inBounty = false,
   onChanged,
   onChildChange,
 }: {
@@ -94,6 +95,8 @@ export function KnowledgePreview({
   /** Seconds to start the audio at (a citation's `?t=`). */
   initialTime?: number | null;
   initialChild?: number;
+  /** The Ree is in a bounty (the trash dialog says so). */
+  inBounty?: boolean;
   /** Something about the source changed (renamed, moved, paused, trashed…). */
   onChanged?: () => void;
   onChildChange?: (index: number) => void;
@@ -600,6 +603,7 @@ export function KnowledgePreview({
       <KnowledgeDialogs
         reeId={reeId}
         dialog={dialog}
+        inBounty={inBounty}
         onClose={() => setDialog(null)}
         onDone={(message) => {
           setDialog(null);

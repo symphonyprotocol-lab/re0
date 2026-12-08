@@ -7,6 +7,7 @@ import { CoverImage } from '@/components/ree-form/cover-image';
 import { DefaultCover } from '@/components/rees/default-cover';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
+import { BountyMark } from '@/components/ui/kit/bounty';
 import { ReeTile, TileNote } from '@/components/ui/kit/discover';
 import { Menu } from '@/components/ui/kit/menu';
 import { Button, buttonClass, ReeMarkAvatar } from '@/components/ui/kit/parts';
@@ -24,10 +25,15 @@ import type { ReeListItem } from '@/lib/services/rees';
  * kit's TileNote.
  */
 
-/** On the cover: who can see it. (来自 MCP · client: no record of which client made a Ree yet.) */
+/** On the cover: who can see it, and its bounty mark (v47 「参加悬赏中」/「拿过悬赏奖励」). (来自 MCP · client: no record of which client made a Ree yet.) */
 export function OwnerCoverBadges({ ree }: { ree: ReeListItem }) {
   const { t } = useI18n();
-  return <ReeStateBadge state={reeState(ree)} t={t} />;
+  return (
+    <>
+      <ReeStateBadge state={reeState(ree)} t={t} />
+      {ree.bounty && <BountyMark kind={ree.bounty}>{t.myBounties.mark[ree.bounty]}</BountyMark>}
+    </>
+  );
 }
 
 /** The one line about its sources, or that it was taken down. */

@@ -64,6 +64,7 @@ export function KnowledgeDialogs({
   reeId,
   dialog,
   folders,
+  inBounty = false,
   onClose,
   onDone,
 }: {
@@ -71,6 +72,8 @@ export function KnowledgeDialogs({
   dialog: Dialog | null;
   /** Known folders; fetched when moving if not given. */
   folders?: { id: string; name: string }[];
+  /** The Ree is in a bounty: moving sources to trash says what that means for its runs (v47). */
+  inBounty?: boolean;
   onClose: () => void;
   onDone: (message: string) => void;
 }) {
@@ -323,6 +326,11 @@ export function KnowledgeDialogs({
           </div>
         ) : (
           <p>{action === 'pause' ? k.confirm.pauseBody : action === 'resume' ? k.confirm.enableBody : action === 'trash' ? k.confirm.trashBody : k.confirm.restoreBody}</p>
+        )}
+        {action === 'trash' && inBounty && (
+          <Note tone="info" icon="trophy">
+            {t.myBounties.ree.trash}
+          </Note>
         )}
         {errorBox}
       </div>

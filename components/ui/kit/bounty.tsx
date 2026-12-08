@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { BountySubject } from '@/lib/domain/bounty';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon, type IconName } from '@/components/ui/icons';
+import { Badge } from '@/components/ui/kit/parts';
 import './bounty.css';
 
 /* Bounty parts (v47 悬赏, docs/design/bounties.md §7): the subject tag, the card, the step list, the score, the rules and the grid of a run's questions. They take words, never fetch them. */
@@ -119,6 +120,94 @@ export function RulesList({ items, tone = 'coral' }: { items: readonly { icon: I
         </li>
       ))}
     </ul>
+  );
+}
+
+/** A Ree's bounty mark (v47 `reeMgmtHead`): 「拿过悬赏奖励」 in green, 「参加悬赏中」 in amber, both with the trophy. */
+export function BountyMark({ kind, children }: { kind: 'entered' | 'won'; children: ReactNode }) {
+  return (
+    <Badge tone={kind === 'won' ? 'ok' : 'warn'} icon="trophy">
+      {children}
+    </Badge>
+  );
+}
+
+export interface RunRow {
+  n: number;
+  when: string;
+  score: ReactNode;
+  passed: string;
+  credits: string;
+  result: string;
+  tone?: 'ok' | 'err';
+}
+
+/**
+ * A person's runs in one bounty (`.runs` / `.rr`): number, time, score, how
+ * many passed, the fee and the result. On a phone the head row goes and
+ * each run wraps to two lines.
+ */
+export function RunTable({ label, head, rows }: { label: string; head: { n: string; when: string; score: string; passed: string; credits: string; result: string }; rows: readonly RunRow[] }) {
+  return (
+    <div className="ui-runs" role="table" aria-label={label}>
+      <div className="ui-rr is-head" role="row">
+        {[head.n, head.when, head.score, head.passed, head.credits, head.result].map((cell, index) => (
+          <span key={index} role="columnheader">
+            {cell}
+          </span>
+        ))}
+      </div>
+      {rows.map((row) => (
+        <div key={row.n} className="ui-rr" role="row">
+          <span role="cell">#{row.n}</span>
+          <span role="cell">{row.when}</span>
+          <span role="cell">{row.score}</span>
+          <span role="cell">{row.passed}</span>
+          <span role="cell">{row.credits}</span>
+          <span role="cell" className={row.tone ? `is-${row.tone}` : undefined}>
+            {row.result}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * One bounty a person entered (`.bent`): the subject and a badge, the title
+ * (a link to the bounty), the Ree with its snapshot, the runs, and a foot
+ * with a line and an action.
+ */
+export function EntryCard({ subject, badge, title, href, snap, runs, foot, action }: {
+  subject: ReactNode;
+  badge: ReactNode;
+  title: string;
+  href: string;
+  snap: string;
+  runs?: ReactNode;
+  foot: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <article className="ui-bent">
+      <div className="ui-bent-head">
+        {subject}
+        {badge}
+      </div>
+      <Link className="ui-bent-title" href={href}>
+        {title}
+      </Link>
+      <p className="ui-bent-snap">
+        <Icon name="camera" className="" />
+        {snap}
+      </p>
+      {runs}
+      <div className="ui-bent-foot">
+        <span>{foot}</span>
+        <span className="ui-bcard-sp" />
+        {action}
+      </div>
+    </article>
   );
 }
 

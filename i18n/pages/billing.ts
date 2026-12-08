@@ -34,6 +34,8 @@ export const zh = {
       laterMaturing: '之后还有 {k} 笔',
       locked: '不可提现（免费点数支付）',
       invite: '其中邀请奖励',
+      /** v47: the part of Earned that came from bounty rewards, withdrawable on arrival. */
+      bounty: '其中悬赏奖励 {n}（{titles}）· 奖励到账就能提现',
       checkoutHeld: '付款占用中（未完成的结账，未付款的通常 1 小时内释放）',
       convert: '换成 Pack credits',
     },
@@ -180,10 +182,13 @@ export const zh = {
   notes: { post: '公开帖子', postAnswer: '帖子回答', visitorAnswer: '分享页访客提问', postSummary: '帖子圆桌总结', aiAnswer: 'AI 通用回答', charged: '实扣 {charged} / 预扣 {held}' },
   sources: { plan: 'Plan', welcome: '赠送', pack: 'Pack', earned: '收入' },
   charged: '实收 {n}',
+  /** A bounty row's title before the bounty's name (v47 「悬赏奖励 · 白垩纪海洋爬行动物」). */
+  bountyRows: { bounty_run_hold: '悬赏盲测 · 预扣', bounty_run_fee: '悬赏盲测', bounty_run_refund: '悬赏盲测 · 退回', bounty_reward: '悬赏奖励', bounty_reward_clawback: '悬赏奖励 · 扣回' },
   reporting: {
     spend: '已结算消费',
     income: '查询收入',
     purchases: '充值到账',
+    bounty: '悬赏奖励',
     search: '搜索 Ree 名称或事项备注',
     note: '汇总按所选日期和搜索条件统计，涵盖所有明细分类。消费按结算时间计入实收金额，不含预扣；预扣与退回可在下方流水中查看。',
   },
@@ -264,6 +269,7 @@ export const en: Shape<typeof zh> = {
       laterMaturing: '{k} more after that',
       locked: 'Not withdrawable (paid with free credits)',
       invite: 'From invitations',
+      bounty: 'Includes {n} from bounty rewards ({titles}) · withdrawable on arrival',
       checkoutHeld: 'Held by an unfinished checkout (usually released within an hour if unpaid)',
       convert: 'Convert to Pack credits',
     },
@@ -409,10 +415,12 @@ export const en: Shape<typeof zh> = {
   notes: { post: 'Public post', postAnswer: 'Post answer', visitorAnswer: 'Share-page visitor question', postSummary: 'Post summary', aiAnswer: 'AI general answer', charged: 'charged {charged} of {held}' },
   sources: { plan: 'Plan', welcome: 'Gift', pack: 'Pack', earned: 'Earned' },
   charged: 'charged {n}',
+  bountyRows: { bounty_run_hold: 'Bounty test · held', bounty_run_fee: 'Bounty test', bounty_run_refund: 'Bounty test · refunded', bounty_reward: 'Bounty reward', bounty_reward_clawback: 'Bounty reward · taken back' },
   reporting: {
     spend: 'Settled spending',
     income: 'Query earnings',
     purchases: 'Credits purchased',
+    bounty: 'Bounty rewards',
     search: 'Search Ree names or activity notes',
     note: 'Totals use the selected dates and search across all activity categories. Spending counts actual charges at settlement, excluding reservations. Reservations and returns appear in the ledger below.',
   },

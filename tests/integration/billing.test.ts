@@ -575,7 +575,7 @@ describeWithDb('billing reporting periods', () => {
     expect((await billing.listEntries(userId, { ...base, period: 'month', date: '2026-11-01' })).total).toBe(3);
     expect((await billing.listEntries(userId, { ...base, period: 'custom', date: '2026-11-02', start: '2026-11-01', end: '2026-11-02' })).total).toBe(3);
     expect((await billing.listEntries(userId, { ...base, q: '100%' })).total).toBe(4);
-    expect((await billing.listEntries(userId, { ...base, q: 'missing' })).summary).toEqual({ spend: 0, income: 0, purchases: 0 });
+    expect((await billing.listEntries(userId, { ...base, q: 'missing' })).summary).toEqual({ spend: 0, income: 0, purchases: 0, bounty: 0 });
     const page = await billing.listEntries(userId, { ...base, period: 'day', date: '2026-11-01', size: 1, page: 2 });
     expect(page).toMatchObject({ total: 2, page: 2, summary: { spend: 10 } });
     expect(page.items).toHaveLength(1);
@@ -597,12 +597,12 @@ describeWithDb('billing reporting periods', () => {
     const base = { activity: 'all' as const, page: 1, size: 20, period: 'day' as const, date: '2026-11-03', q: 'Reporting Ree' };
     expect((await billing.listEntries(userId, { ...base, date: '2026-11-02', q: '' })).summary.spend).toBe(0);
     const result = await billing.listEntries(userId, base);
-    expect(result.summary).toEqual({ spend: 27, income: 50, purchases: 1000 });
+    expect(result.summary).toEqual({ spend: 27, income: 50, purchases: 1000, bounty: 0 });
     expect(result.items.every((entry) => entry.reeName === 'Reporting Ree')).toBe(true);
     expect((await billing.listEntries(userId, { ...base, activity: 'income' })).summary).toEqual(result.summary);
     await db().update(schema.user).set({ role: 'official' }).where(eq(schema.user.id, userId));
     const official = await billing.listEntries(userId, { ...base, activity: 'income' });
     expect(official.activity).toBe('all');
-    expect(official.summary).toEqual({ spend: 27, income: 0, purchases: 1000 });
+    expect(official.summary).toEqual({ spend: 27, income: 0, purchases: 1000, bounty: 0 });
   });
 });

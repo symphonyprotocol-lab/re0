@@ -4,10 +4,12 @@ import { ShareRee } from '@/components/my-rees/share-ree';
 import { ReeStateBadge } from '@/components/my-rees/state-badge';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon, type IconName } from '@/components/ui/icons';
+import { BountyMark } from '@/components/ui/kit/bounty';
 import { LinkTabs } from '@/components/ui/kit/choices';
 import { buttonClass, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { serverMessages } from '@/i18n/server';
 import { reeState } from '@/lib/domain/my-rees';
+import { reeBounty, type ReeBounty } from '@/lib/services/my-bounties';
 import './ree-header.css';
 
 /**
@@ -16,14 +18,17 @@ import './ree-header.css';
  * the tabs 知识库 / 设置 / 统计 / 试问, each with its icon. The page's `h1`
  * is its own, so the Ree's name is not one. It needs a `.ui` root around it.
  */
-export async function ReeHeader({ ree, active, actions }: {
+export async function ReeHeader({ ree, active, actions, bounty }: {
   ree: { id: string; name: string; slug: string; avatarBlob: string | null; color: string; isPublic: boolean; isPublished: boolean; moderatedAt: Date | null };
   active: 'knowledge' | 'settings' | 'statistics' | 'chat';
   /** More buttons after the standard ones. */
   actions?: ReactNode;
+  /** The bounty it is in or won, when the page already read it; read here otherwise. */
+  bounty?: ReeBounty | null;
 }) {
-  const { t } = await serverMessages();
+  const [{ t }, inBounty] = await Promise.all([serverMessages(), bounty === undefined ? reeBounty(ree.id) : bounty]);
   const state = reeState(ree);
+  const mark = inBounty && (inBounty.kind === 'won' ? 'won' : 'entered');
   const base = `/rees/${ree.id}`;
   const tab = (icon: IconName, label: string) => (
     <>
@@ -43,6 +48,7 @@ export async function ReeHeader({ ree, active, actions }: {
           <b>{ree.name}</b>
           <small>
             <ReeStateBadge state={state} t={t} />
+            {mark && <BountyMark kind={mark}>{t.myBounties.mark[mark]}</BountyMark>}
           </small>
         </div>
         <span className="rhead-sp" />
