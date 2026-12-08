@@ -15,7 +15,7 @@ import { useToast } from '@/components/ui/toast';
 import { SourceAudio, SourcePdf } from '@/components/knowledge/source-file';
 import { StatusBadge, failureLabel } from '@/components/knowledge/status-badge';
 import { KnowledgeDialogs, reprocessCost, type ActionItem, type Dialog } from '@/components/knowledge/knowledge-dialogs';
-import { activityLabel, clock, errorText, highlight, shortWhen } from '@/components/knowledge/shared';
+import { activityLabel, clock, emptyChildrenTitle, errorText, highlight, shortWhen } from '@/components/knowledge/shared';
 
 export interface KnowledgeDetail {
   id: string;
@@ -316,7 +316,7 @@ export function KnowledgePreview({
         {detail.chunks.map((chunk) => (
           <article key={chunk.id} className="rkn-doc">
             <p className="rkn-u">{[fill(k.chunk, { n: String(chunk.ordinal + 1).padStart(3, '0') }), locatorLabel(chunk.locator, locale), fill(V.chunkChars, { n: n(chunk.content.length) })].filter(Boolean).join(' · ')}</p>
-            <p className="rkn-pre">{highlight(chunk.content, find)}</p>
+            <p className="rkn-pre">{chunk.content}</p>
           </article>
         ))}
         <p className="rkn-fine">{fill(V.chunksMax, { n: n(PREVIEW_CHUNKS_MAX) })}</p>
@@ -401,7 +401,7 @@ export function KnowledgePreview({
             />
           ) : detail.children.length === 0 ? (
             /* A ready site or repository with nothing in it: nothing is coming, so no skeleton. */
-            <StateCard icon="file" title={k.children.empty} />
+            <StateCard icon="file" title={emptyChildrenTitle(t, detail.kind)} />
           ) : childText === null ? (
             skeleton
           ) : (
@@ -527,7 +527,7 @@ export function KnowledgePreview({
     <div className="rkn-pv-g">
       <section className="rkn-main">
         <div className="rkn-pv-tabs">
-          <Tabs id={tabsId} label={k.preview} items={tabs.map((key) => ({ key, label: k.previewTabs[key] }))} value={tab} onChange={setTab} />
+          <Tabs id={tabsId} label={k.preview} items={tabs.map((key) => ({ key, label: k.previewTabs[key] }))} value={tab} onChange={(next) => { setTab(next); setFind(''); setHit(0); }} />
         </div>
         {findable && (
           <div className="rkn-kfind">

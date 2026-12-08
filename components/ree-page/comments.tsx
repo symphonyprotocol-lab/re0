@@ -17,6 +17,11 @@ export function publishIssue(status: number): CommentIssue {
   return status === 401 ? 'expired' : status === 404 ? 'unavailable' : status === 422 ? 'invalid' : status === 429 ? 'rateLimited' : 'publishError';
 }
 
+/** What an unsent comment says before it goes (v48 cinvalid): nothing to send is the invalid note, the button stays pressable. */
+export function draftIssue(draft: string): CommentIssue | null {
+  return reeCommentContent(draft) ? null : 'invalid';
+}
+
 /** With a new comment on top, once: sending again after a lost answer gives the same one back. */
 export function withComment(page: ReeCommentPage, comment: ReeComment): ReeCommentPage {
   return page.items.some((item) => item.id === comment.id) ? page : { ...page, items: [comment, ...page.items], total: page.total + 1 };
@@ -49,7 +54,7 @@ export function ReeComments({ reeId, initial, signedIn, loginHref, now: rendered
     if (pending) return;
     /* v48 cinvalid: 发表评论 stays pressable, and an empty comment says what is wanted. */
     if (!content) {
-      setIssue('invalid');
+      setIssue(draftIssue(draft));
       return input.current?.focus({ preventScroll: true });
     }
     setPending('post');
@@ -132,11 +137,14 @@ export function ReeComments({ reeId, initial, signedIn, loginHref, now: rendered
               maxLength={REE_COMMENT_MAX_LENGTH}
               placeholder={c.placeholder}
               aria-describedby={fieldNote('reepg-comment')}
+              aria-invalid={issue === 'invalid' ? true : undefined}
               readOnly={pending === 'post'}
               value={draft}
               onChange={(event) => {
                 setDraft(event.target.value);
                 setPosted(false);
+                /* Typing answers the invalid note. */
+                if (issue === 'invalid') setIssue(null);
               }}
             />
           </Field>

@@ -84,6 +84,11 @@ function payload(draft: Draft) {
   };
 }
 
+/** Whether the new-batch form may close on its own: not while it sends, nor once its codes are made (they show next, once). */
+export function formMayClose(busy: boolean, result: unknown): boolean {
+  return !busy && !result;
+}
+
 /* Which field a refusal is about, so that field is marked as well as the message shown. */
 const FIELD_OF: Record<string, keyof Draft | 'limits'> = {
   invalid_name: 'name',
@@ -131,7 +136,7 @@ export function CreateBatchButton({ planCredits, packCredits }: { planCredits: n
   };
   /* The form's own close. It closes by itself once the codes are made (its `open` turns false), and that close must not take the codes away before they are shown. */
   const closeForm = () => {
-    if (busy || result) return;
+    if (!formMayClose(busy, result)) return;
     setOpen(false);
   };
   const submit = async () => {

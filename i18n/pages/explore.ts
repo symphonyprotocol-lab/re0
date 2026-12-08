@@ -110,7 +110,7 @@ export const en: Shape<typeof zh> = {
   loadMore: 'Load more',
   loadingMore: 'Loading more Rees…',
   loadFailed: 'Could not load more Rees.',
-  end: { one: 'That’s the {n} in this category', other: 'That’s all {n} in this category' },
+  end: { one: 'That’s the only Ree in this category', other: 'That’s all {n} in this category' },
   loading: 'Loading',
   searchHeadCount: { one: '“{q}” · {n} Ree can answer', other: '“{q}” · {n} Rees can answer' },
   searchNote: 'Matched on what each Ree knows; the quote is the passage that matched. Best match first.',

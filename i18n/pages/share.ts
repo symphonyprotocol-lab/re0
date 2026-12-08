@@ -159,7 +159,7 @@ export const en: Shape<typeof zh> = {
     picksCount: { one: 'Picked from {n} public post', other: 'Picked from {n} public posts' },
     helpful: '{n} found this helpful',
     readPost: 'Read the post',
-    allAnswers: { one: 'See the {n} post', other: 'See all {n} posts' },
+    allAnswers: { one: 'See the post', other: 'See all {n} posts' },
     closing: {
       body: 'Post a public question that names it and it answers first, where everyone can see. Or ask privately, so only you can see it.',
       privateOnly: 'It takes private questions only. Only you can see the answer.',

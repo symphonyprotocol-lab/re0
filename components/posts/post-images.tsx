@@ -82,12 +82,17 @@ async function uploadPostImage(file: File): Promise<{ pathname: string } | { err
   return uploaded;
 }
 
-interface Attachment {
+export interface Attachment {
   key: string;
   /** The file in the browser, shown until the post exists (`/media` serves an image only once a post names it). */
   preview: string;
   state: 'uploading' | 'done' | 'failed';
   pathname: string | null;
+}
+
+/** After the server refused the post's images (`invalid_images`): every uploaded one is failed and sends nothing, so the post waits until they are removed. */
+export function expiredImages(items: readonly Attachment[]): Attachment[] {
+  return items.map((item) => (item.state === 'done' ? { ...item, state: 'failed', pathname: null } : item));
 }
 
 /**
@@ -146,7 +151,7 @@ export function usePostImages() {
   /** The server no longer takes the images it was sent (v48 c-imgx): each is marked, and the post waits until they are removed. */
   const expire = useCallback(
     (message: string) => {
-      setItems((current) => current.map((item) => (item.state === 'done' ? { ...item, state: 'failed', pathname: null } : item)));
+      setItems(expiredImages);
       setProblem(message);
     },
     [],

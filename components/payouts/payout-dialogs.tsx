@@ -150,7 +150,7 @@ export function RequestPayoutButton({ withdrawable, minimum, enabled }: { withdr
             void submit();
           }}
         >
-          <p className="acct-fine">{fill(r.lede, { min: n(minimum), usd: usd(minimum), max: n(withdrawable) })}</p>
+          <p id="payout-lede" className="acct-fine">{fill(r.lede, { min: n(minimum), usd: usd(minimum), max: n(withdrawable) })}</p>
           <Field id="payout-credits" label={r.credits}>
             <InlineFields>
               <Input
@@ -162,12 +162,20 @@ export function RequestPayoutButton({ withdrawable, minimum, enabled }: { withdr
                 required
                 value={credits}
                 aria-invalid={shown ? true : undefined}
+                aria-describedby={shown ? 'payout-error payout-lede' : 'payout-lede'}
                 onChange={(event) => (setError(''), setCredits(event.target.value))}
               />
               {fill(r.equals, { usd: usd(amount) })}
             </InlineFields>
           </Field>
-          {shown && <Note tone="err" icon="alert" role="alert">{shown}</Note>}
+          {/* Checked as typed, so a polite status rather than an alert on every key. */}
+          {shown && (
+            <div id="payout-error">
+              <Note tone="err" icon="alert" role="status">
+                {shown}
+              </Note>
+            </div>
+          )}
           <p className="acct-fine">{r.note}</p>
         </form>
       </Dialog>

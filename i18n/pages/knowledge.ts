@@ -281,6 +281,9 @@ export const zh = {
     find: '查找页面或路径…',
     findLabel: '查找子页面或文件',
     empty: '没有匹配的页面或文件',
+    /* A ready site or repository that holds nothing (not a search that missed). */
+    noPages: '这个网站没有抓到页面',
+    noFiles: '这个仓库里没有可读的文件',
     previous: '上一页目录',
     next: '下一页目录',
   },
@@ -705,6 +708,8 @@ export const en: Shape<typeof zh> = {
     find: 'Find a page or path…',
     findLabel: 'Find pages or files',
     empty: 'No matching pages or files',
+    noPages: 'No pages were fetched from this site',
+    noFiles: 'This repository has no readable files',
     previous: 'Previous directory page',
     next: 'Next directory page',
   },
