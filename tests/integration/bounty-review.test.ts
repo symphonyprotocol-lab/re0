@@ -1160,7 +1160,8 @@ describeWithDb('封禁期间不能提现', () => {
     expect((await earnedBalance(db(), userId)).withdrawable).toBe(1_000);
     expect((await noticesOf(userId)).filter((row) => row.kind === 'payout' && row.params.bountyBanned === 1)).toEqual([]);
     expect(await payouts.payoutDetail(asked.id)).toMatchObject({ payable: true, approvable: false, rewardClawedBack: false, user: { bountyBanned: true } });
-    expect(await payouts.payoutOverview(userId)).toMatchObject({ stage: 'bounty_banned' });
+    /* The card follows the open payout first, as before the ban. */
+    expect(await payouts.payoutOverview(userId)).toMatchObject({ stage: 'payment' });
 
     expect(await payouts.recordPayment(admin.id, asked.id, { transferId: uniqueName('T'), paid: '0.40' })).toMatchObject({ status: 'paid', paidCents: 40 });
     expect((await holdOf(asked.holdId!)).status).toBe('settled');
