@@ -45,6 +45,8 @@ const { forgetModelCache } = await import('@/lib/infra/ai/models');
 const { BOUNTY_DEFAULTS, budgetOf, deadlineFor } = await import('@/lib/domain/bounty');
 
 const SECRET = 'QSECRET';
+/** The person accepted the bounty terms, as the enter dialog has them do. */
+const ACCEPT = { acceptTerms: true } as const;
 const PAGE = 'Mosasaurs were marine reptiles of the Late Cretaceous. Mosasaurs swam by moving their tails, like sharks, through warm shallow seas.';
 const ASK = 'How did mosasaurs swim, these marine reptiles of the Late Cretaceous seas?';
 
@@ -194,7 +196,7 @@ describeWithDb('what the public sees of a bounty', () => {
     const row = await liveBounty();
     const userId = await person();
     const ree = await reeOf(userId);
-    const entered = await bounties.enterBounty(userId, row.slug, ree.id);
+    const entered = await bounties.enterBounty(userId, row.slug, ree.id, ACCEPT);
     expect(entered.ok).toBe(true);
     const entryId = entered.ok ? entered.entryId : '';
     const start = await runs.startBountyRun(userId, entryId, { feeShown: 200 });
@@ -308,7 +310,7 @@ describeWithDb('entering', () => {
     const won = await liveBounty({ status: 'ended' });
     const userId = await person();
     const [inOther, hasWon, notReady, takenDown, gone, good] = [await reeOf(userId), await reeOf(userId), await reeOf(userId, { ready: false }), await reeOf(userId), await reeOf(userId), await reeOf(userId)];
-    expect((await bounties.enterBounty(userId, other.slug, inOther.id)).ok).toBe(true);
+    expect((await bounties.enterBounty(userId, other.slug, inOther.id, ACCEPT)).ok).toBe(true);
     const { grantId } = await db().transaction((tx) => addGrant(tx, { userId, source: 'earned', amount: 1, reason: 'admin_adjust', refId: won.id }));
     await db().insert(schema.bountyEntry).values({ bountyId: won.id, userId, reeId: hasWon.id, status: 'awarded', awardedAt: new Date(), awardGrantId: grantId });
     await db().update(schema.ree).set({ moderatedAt: new Date() }).where(eq(schema.ree.id, takenDown.id));
@@ -317,7 +319,7 @@ describeWithDb('entering', () => {
     const strangers = await reeOf(stranger);
 
     const reasons = async (reeId: string) => {
-      const result = await bounties.enterBounty(userId, row.slug, reeId);
+      const result = await bounties.enterBounty(userId, row.slug, reeId, ACCEPT);
       return result.ok ? 'ok' : result.reason;
     };
     expect(await reasons(inOther.id)).toBe('ree_in_other_bounty');
@@ -363,7 +365,7 @@ describeWithDb('entering', () => {
       const row = await liveBounty(changes);
       const userId = await person();
       const ree = await reeOf(userId);
-      const result = await bounties.enterBounty(userId, row.slug, ree.id);
+      const result = await bounties.enterBounty(userId, row.slug, ree.id, ACCEPT);
       expect(result.ok ? 'ok' : result.reason, label).toBe(expected);
       if (expected !== 'ok') expect((await bountyOf(row.id)).lockedAt, label).toBeNull();
     }
@@ -372,20 +374,20 @@ describeWithDb('entering', () => {
     const barred = await person();
     const barredRee = await reeOf(barred);
     await db().insert(schema.bountyBan).values({ userId: barred, reason: 'violation' });
-    expect(await bounties.enterBounty(barred, row.slug, barredRee.id)).toEqual({ ok: false, reason: 'banned' });
+    expect(await bounties.enterBounty(barred, row.slug, barredRee.id, ACCEPT)).toEqual({ ok: false, reason: 'banned' });
     expect((await bounties.viewerState(barred, (await bounties.publicBounty(row.slug))!)).refusal).toBe('banned');
 
     const official = await person();
     const officialRee = await reeOf(official);
     await db().update(schema.user).set({ role: 'official' }).where(eq(schema.user.id, official));
-    expect(await bounties.enterBounty(official, row.slug, officialRee.id)).toEqual({ ok: false, reason: 'staff' });
+    expect(await bounties.enterBounty(official, row.slug, officialRee.id, ACCEPT)).toEqual({ ok: false, reason: 'staff' });
 
     const email = `${uniqueName('staff')}@example.test`;
     const [administrator] = await db().insert(schema.administrator).values({ name: 'Staff', email, passwordHash: 'x', totpSecretCipher: 'x' }).returning();
     administrators.push(administrator!.id);
     const staff = await person(10_000, email.toUpperCase());
     const staffRee = await reeOf(staff);
-    expect(await bounties.enterBounty(staff, row.slug, staffRee.id)).toEqual({ ok: false, reason: 'staff' });
+    expect(await bounties.enterBounty(staff, row.slug, staffRee.id, ACCEPT)).toEqual({ ok: false, reason: 'staff' });
     expect((await bounties.viewerState(staff, (await bounties.publicBounty(row.slug))!)).refusal).toBe('staff');
     expect((await bountyOf(row.id)).lockedAt).toBeNull();
 
@@ -403,14 +405,14 @@ describeWithDb('entering', () => {
     const [a, b] = [await liveBounty(), await liveBounty()];
     const userId = await person();
     const ree = await reeOf(userId);
-    const both = await Promise.all([bounties.enterBounty(userId, a.slug, ree.id), bounties.enterBounty(userId, b.slug, ree.id)]);
+    const both = await Promise.all([bounties.enterBounty(userId, a.slug, ree.id, ACCEPT), bounties.enterBounty(userId, b.slug, ree.id, ACCEPT)]);
     expect(both.filter((result) => result.ok)).toHaveLength(1);
     expect(both.find((result) => !result.ok)).toMatchObject({ ok: false, reason: 'ree_in_other_bounty' });
 
     const c = await liveBounty();
     const other = await person();
     const [one, two] = [await reeOf(other), await reeOf(other)];
-    const pair = await Promise.all([bounties.enterBounty(other, c.slug, one.id), bounties.enterBounty(other, c.slug, two.id)]);
+    const pair = await Promise.all([bounties.enterBounty(other, c.slug, one.id, ACCEPT), bounties.enterBounty(other, c.slug, two.id, ACCEPT)]);
     expect(pair.filter((result) => result.ok)).toHaveLength(1);
     expect(pair.find((result) => !result.ok)).toMatchObject({ ok: false, reason: 'already_entered' });
     expect((await db().select().from(schema.bountyEntry).where(eq(schema.bountyEntry.bountyId, c.id)))).toHaveLength(1);
@@ -422,7 +424,7 @@ describeWithDb('starting a run and withdrawing', () => {
     const row = await liveBounty();
     const userId = await person();
     const ree = await reeOf(userId);
-    const entered = await bounties.enterBounty(userId, row.slug, ree.id);
+    const entered = await bounties.enterBounty(userId, row.slug, ree.id, ACCEPT);
     if (!entered.ok) throw new Error(entered.reason);
     await signIn(userId);
     const start = (fee: number) => startRoute.POST(request(`/api/bounties/entries/${entered.entryId}/runs`, { method: 'POST', body: { fee } }), { params: Promise.resolve({ id: entered.entryId }) });
@@ -437,7 +439,7 @@ describeWithDb('starting a run and withdrawing', () => {
     const row = await liveBounty();
     const userId = await person();
     const ree = await reeOf(userId);
-    const entered = await bounties.enterBounty(userId, row.slug, ree.id);
+    const entered = await bounties.enterBounty(userId, row.slug, ree.id, ACCEPT);
     if (!entered.ok) throw new Error(entered.reason);
     const withdraw = (id: string) => entryRoute.DELETE(request(`/api/bounties/entries/${id}`, { method: 'DELETE' }), { params: Promise.resolve({ id }) });
 
@@ -473,7 +475,7 @@ describeWithDb('a rejected pass', () => {
     const row = await liveBounty();
     const userId = await person();
     const ree = await reeOf(userId);
-    const entered = await bounties.enterBounty(userId, row.slug, ree.id);
+    const entered = await bounties.enterBounty(userId, row.slug, ree.id, ACCEPT);
     if (!entered.ok) throw new Error(entered.reason);
     const reviewedAt = new Date(Date.now() - 86_400_000);
     await db().update(schema.bountyEntry).set({ status: 'rejected', rejections: 1, reviewNote: 'Add sources, please.', reviewedAt }).where(eq(schema.bountyEntry.id, entered.entryId));
@@ -521,6 +523,11 @@ describeWithDb('the terms on entering', () => {
       expect(refused.status).toBe(422);
       expect((await refused.json()).error).toBe('terms_required');
     }
+    /* The service refuses on its own too, whoever calls it, before reading or writing anything. */
+    for (const terms of [{ acceptTerms: false }, {} as { acceptTerms: boolean }, undefined as unknown as { acceptTerms: boolean }]) {
+      expect(await bounties.enterBounty(userId, row.slug, ree.id, terms)).toEqual({ ok: false, reason: 'terms_required' });
+    }
+    expect(await bounties.enterBounty(userId, 'no-such-bounty', ree.id, { acceptTerms: false })).toEqual({ ok: false, reason: 'terms_required' });
     expect(await db().select().from(schema.bountyEntry).where(eq(schema.bountyEntry.bountyId, row.id))).toHaveLength(0);
     expect((await bountyOf(row.id)).lockedAt).toBeNull();
 
@@ -550,7 +557,7 @@ describeWithDb('re0’s own accounts (O7)', () => {
     expect(admins.some((one) => one.email.toLowerCase() === account!.email?.toLowerCase())).toBe(false);
     await listAccount(listed, true);
     try {
-      expect(await bounties.enterBounty(listed, row.slug, ree.id)).toEqual({ ok: false, reason: 'staff' });
+      expect(await bounties.enterBounty(listed, row.slug, ree.id, ACCEPT)).toEqual({ ok: false, reason: 'staff' });
       expect((await bounties.viewerState(listed, (await bounties.publicBounty(row.slug))!)).refusal).toBe('staff');
       await signIn(listed);
       const refused = await enterVia(row.slug, ree.id);
@@ -559,7 +566,7 @@ describeWithDb('re0’s own accounts (O7)', () => {
     } finally {
       await listAccount(listed, false);
     }
-    expect((await bounties.enterBounty(listed, row.slug, ree.id)).ok).toBe(true);
+    expect((await bounties.enterBounty(listed, row.slug, ree.id, ACCEPT)).ok).toBe(true);
   });
 
   it('refuses a run and the reward to an account made official, or listed, after it entered', async () => {
@@ -572,7 +579,7 @@ describeWithDb('re0’s own accounts (O7)', () => {
       const row = await liveBounty();
       const userId = await person();
       const ree = await reeOf(userId);
-      const entered = await bounties.enterBounty(userId, row.slug, ree.id);
+      const entered = await bounties.enterBounty(userId, row.slug, ree.id, ACCEPT);
       if (!entered.ok) throw new Error(entered.reason);
       if (how === 'official') await db().update(schema.user).set({ role: 'official' }).where(eq(schema.user.id, userId));
       else await listAccount(userId, true);
@@ -603,7 +610,7 @@ describeWithDb('appealing an earlier failed run', () => {
     const row = await liveBounty();
     const userId = await person();
     const ree = await reeOf(userId);
-    const entered = await bounties.enterBounty(userId, row.slug, ree.id);
+    const entered = await bounties.enterBounty(userId, row.slug, ree.id, ACCEPT);
     if (!entered.ok) throw new Error(entered.reason);
     const entry = { id: entered.entryId, bountyId: row.id, reeId: ree.id, userId };
     const stale = await failedRun(entry, 20);

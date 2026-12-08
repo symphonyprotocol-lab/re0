@@ -166,6 +166,70 @@ export async function listPublicBounties(options: { subject?: BountySubject | nu
   };
 }
 
+/** A listed bounty with its brief: its card and what a Ree is built from (MCP `list_bounties`). Never a question. */
+export type BountyBrief = PublicBountyCard &
+  Pick<PublicBounty, 'brief' | 'knowledgePoints' | 'lang' | 'runCooldownMinutes' | 'keepPublicDays' | 'publishedAt' | 'briefUpdatedAt' | 'cancelReason'>;
+
+/**
+ * The listed bounties of `statuses`, with their briefs, in one query: only
+ * `subject`'s when given, and with `query` those whose title, scope or a
+ * knowledge point contains it, in either language. `total` counts every
+ * match, `items` the first `limit` in `sort` order; `live` and `subjects`
+ * are the whole list's, as `listPublicBounties` gives them.
+ */
+export async function listBountyBriefs(options: {
+  statuses: readonly (typeof LISTED_STATUSES)[number][];
+  subject?: BountySubject | null;
+  query?: string;
+  sort?: BountySort;
+  limit: number;
+}): Promise<{ items: BountyBrief[]; total: number; live: number; subjects: BountySubject[] }> {
+  const pattern = options.query ? likePattern(options.query) : null;
+  const rows = await db()
+    .select({
+      ...cardColumns,
+      brief: bounty.brief,
+      knowledgePoints: bounty.knowledgePoints,
+      lang: bounty.lang,
+      runCooldownMinutes: bounty.runCooldownMinutes,
+      keepPublicDays: bounty.keepPublicDays,
+      publishedAt: bounty.publishedAt,
+      briefUpdatedAt: bounty.briefUpdatedAt,
+      cancelReason: bounty.cancelReason,
+    })
+    .from(bounty)
+    .where(
+      and(
+        inArray(bounty.status, [...options.statuses]),
+        options.subject ? eq(bounty.subject, options.subject) : undefined,
+        pattern
+          ? sql`(${bounty.title}->>'zh' ilike ${pattern} or ${bounty.title}->>'en' ilike ${pattern} or ${bounty.scope}->>'zh' ilike ${pattern} or ${bounty.scope}->>'en' ilike ${pattern}
+              or exists (select 1 from jsonb_array_elements(${bounty.knowledgePoints}) point where point->>'zh' ilike ${pattern} or point->>'en' ilike ${pattern}))`
+          : undefined,
+      ),
+    )
+    .orderBy(asc(bounty.deadlineAt))
+    .limit(500);
+  const items = rows.map((row) => ({
+    ...cardOf(row),
+    brief: row.brief,
+    knowledgePoints: row.knowledgePoints,
+    lang: row.lang,
+    runCooldownMinutes: row.runCooldownMinutes,
+    keepPublicDays: row.keepPublicDays,
+    publishedAt: isoOrNull(row.publishedAt),
+    briefUpdatedAt: isoOrNull(row.briefUpdatedAt),
+    cancelReason: row.status === 'cancelled' ? row.cancelReason : null,
+  }));
+  const listed = await db().select({ status: bounty.status, subject: bounty.subject }).from(bounty).where(inArray(bounty.status, [...LISTED_STATUSES]));
+  return {
+    items: orderBounties(items, options.sort ?? 'deadline').slice(0, options.limit),
+    total: items.length,
+    live: listed.filter((row) => row.status === 'live').length,
+    subjects: [...new Set(listed.map((row) => row.subject))],
+  };
+}
+
 /** One bounty's public page, by its address; null for a draft or none. */
 export async function publicBounty(slug: string): Promise<PublicBounty | null> {
   const [row] = await db()
@@ -591,7 +655,7 @@ export async function viewerState(userId: string, item: ViewerBounty, now = new 
 
 /* --------------------------------------------------------------- entering */
 
-export type EnterResult = { ok: true; entryId: string } | { ok: false; reason: EntryRefusal | 'not_found' };
+export type EnterResult = { ok: true; entryId: string } | { ok: false; reason: EntryRefusal | 'not_found' | 'terms_required' };
 
 /** Which refusal a unique index stands for, when two requests got past the checks at once. */
 function refusalOfConflict(error: unknown): EntryRefusal | null {
@@ -607,11 +671,13 @@ function refusalOfConflict(error: unknown): EntryRefusal | null {
  * Enters `reeId` in the bounty at `slug` for this person (§2.2, §8.1), in one
  * transaction: locks the bounty, then the Ree, checks every rule
  * (`entryRefusal`), writes the entry and, for the first one, `locked_at`
- * under the bounty's lock. Entering is free. The caller has had the person
- * accept the terms: the entry records when, and which terms
- * (`bounty_settings.terms_confirmed_at` then).
+ * under the bounty's lock. Entering is free. Only once the person accepted
+ * the terms (`acceptTerms: true`, checked here too, before anything is
+ * read or written: `terms_required` otherwise); the entry records when, and
+ * which terms (`bounty_settings.terms_confirmed_at` then).
  */
-export async function enterBounty(userId: string, slug: string, reeId: string, now = new Date()): Promise<EnterResult> {
+export async function enterBounty(userId: string, slug: string, reeId: string, terms: { acceptTerms: boolean }, now = new Date()): Promise<EnterResult> {
+  if (terms?.acceptTerms !== true) return { ok: false, reason: 'terms_required' };
   const [head] = await db().select({ id: bounty.id }).from(bounty).where(eq(bounty.slug, slug)).limit(1);
   if (!head) return { ok: false, reason: 'not_found' };
   try {
