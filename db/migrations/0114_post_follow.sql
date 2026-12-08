@@ -1,4 +1,4 @@
--- 0113_post_follow: "有答案时通知我" and "我的 Ree 能答" on an unanswered public post (mock-up v48).
+-- 0114_post_follow: "有答案时通知我" and "我的 Ree 能答" on an unanswered public post (mock-up v48).
 -- `post_follow`: one row per follower and post; the follower is told once, when a Ree's answer to the
 -- post can first be read (notice kind `post_follow_answered`), and the row goes then. Moving the post
 -- to the trash drops its rows. `post_answer.offered`: a Ree its owner offered, waiting for the post's
