@@ -21,7 +21,7 @@ import { Button, buttonClass, Note, ReeMarkAvatar, Select, StateCard } from '@/c
 import { StatTiles } from '@/components/ui/kit/stat-tiles';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber } from '@/i18n/format';
+import { fill, formatNumber, plural } from '@/i18n/format';
 import { api } from '@/lib/client/upload';
 import { REE_PAGE_SIZES } from '@/lib/constants';
 import type { ListResult } from '@/lib/domain/list';
@@ -173,7 +173,7 @@ export function MyRees({ result, totals, figures, query, draft, favorites, bount
     if (keepPublic.check(response, () => confirmBatch(true))) return;
     if (!response.ok) return toast(r.batch.failed);
     const skipped = response.data.blocked.length;
-    toast(fill(skipped ? r.batch.doneSkipped : r.batch.done, { n: n(response.data.changes.length), label: review.isPublic ? r.batch.labels.public : r.batch.labels.private, skipped: n(skipped) }));
+    toast(fill(plural(response.data.changes.length, skipped ? r.batch.doneSkipped : r.batch.done), { n: n(response.data.changes.length), label: review.isPublic ? r.batch.labels.public : r.batch.labels.private, skipped: n(skipped) }));
     setSelected(new Map());
     setCapped(false);
     start(() => router.refresh());
@@ -425,11 +425,11 @@ export function MyRees({ result, totals, figures, query, draft, favorites, bount
       <ConfirmDialog
         open={review !== null}
         icon={review?.isPublic ? 'globe' : 'lock'}
-        title={review ? fill(review.isPublic ? r.batch.titlePublic : r.batch.titlePrivate, { n: n(review.plan.changes.length) }) : ''}
+        title={review ? fill(plural(review.plan.changes.length, review.isPublic ? r.batch.titlePublic : r.batch.titlePrivate), { n: n(review.plan.changes.length) }) : ''}
         body={
           review && (
             <div className="myr-review">
-              <p>{fill(r.batch.summary, { selected: n(selected.size), n: n(review.plan.changes.length) })}</p>
+              <p>{fill(plural(selected.size, r.batch.summary), { selected: n(selected.size), n: n(review.plan.changes.length) })}</p>
               <ul>
                 {review.plan.changes.slice(0, 5).map((id) => (
                   <li key={id}>{selected.get(id)?.name}</li>

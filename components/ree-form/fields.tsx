@@ -236,7 +236,7 @@ export function TagsField({ value, onChange }: Props) {
             if (isEnterKey(event)) add(input);
           }}
         />
-        <Button small icon="plus" disabled={!query || full} onClick={() => add(input)}>
+        <Button small icon="plus" disabled={!query} onClick={() => add(input)}>
           {f.tagAdd}
         </Button>
       </div>

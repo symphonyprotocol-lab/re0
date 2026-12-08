@@ -198,7 +198,7 @@ export function FilterSelect({ label, className, children, ...rest }: ComponentP
 /** A row of chips (`ui-chip`) to choose one of, with a note after them: a list's period, say. */
 export function ChipBar({ label, note, children, className }: { label: string; note?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <div className={cx('ui-chipbar', className)}>
+    <div className={cx('ui-chipbar is-wrap', className)}>
       <div role="group" aria-label={label}>
         {children}
       </div>

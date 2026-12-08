@@ -204,7 +204,7 @@ export function KnowledgePreview({
     const result = await api<{ knowledge: KnowledgeDetail; error?: string }>(`/api/rees/${reeId}/knowledge/${detail.id}`, { method: 'PATCH', json: { enabled: !detail.enabled } });
     if (!result.ok) return toast(errorText(t, result.data.error));
     setDetail(result.data.knowledge);
-    toast(fill(k.done.scope, { n: 1 }));
+    toast(fill(plural(1, k.done.scope), { n: 1 }));
     onChanged?.();
   };
 
@@ -254,8 +254,8 @@ export function KnowledgePreview({
   }
 
   const uploaded = detail.kind === 'document' || detail.kind === 'audio' || detail.kind === 'text';
-  /* Find-in-content is for one text (mock-up: the parsed document only); a site, a repository and a transcript have their own lists. */
-  const findable = tab === 'chunks' || (tab === 'content' && !perChild && detail.kind !== 'audio' && !busy && detail.status !== 'failed');
+  /* Find-in-content is for one text (mock-up: the parsed document's 内容预览 only); a site, a repository and a transcript have their own lists. */
+  const findable = tab === 'content' && !perChild && detail.kind !== 'audio' && !busy && detail.status !== 'failed';
   const ext = detail.fileName?.match(/\.([a-z0-9]+)$/i)?.[1]?.toUpperCase();
   /* A document's page count, as the list gives it, over its file (mock-up: 「Russell-1967-notes.pdf · 1 / 18」; a frame cannot say which page is showing). */
   const pages = detail.kind === 'document' ? documentPages(detail.activity) : null;
@@ -399,6 +399,9 @@ export function KnowledgePreview({
                 </Button>
               }
             />
+          ) : detail.children.length === 0 ? (
+            /* A ready site or repository with nothing in it: nothing is coming, so no skeleton. */
+            <StateCard icon="file" title={k.children.empty} />
           ) : childText === null ? (
             skeleton
           ) : (
@@ -542,7 +545,7 @@ export function KnowledgePreview({
               />
             </label>
             <span className="rkn-fine" role="status">
-              {find ? fill(k.matches, { count: matches }) : ''}
+              {find ? fill(plural(matches, k.matches), { count: matches }) : ''}
             </span>
             <button
               type="button"
@@ -568,7 +571,10 @@ export function KnowledgePreview({
         <StatusBadge status={detail.status} progress={crawl} />
         {detail.deletedAt ? (
           <Note tone="warn" icon="trash">
-            {fill(k.details.inTrash, { days: Math.max(0, TRASH_RETENTION_DAYS - Math.floor((Date.now() - new Date(detail.deletedAt).getTime()) / 86_400_000)) })}
+            {(() => {
+              const days = Math.max(0, TRASH_RETENTION_DAYS - Math.floor((Date.now() - new Date(detail.deletedAt).getTime()) / 86_400_000));
+              return fill(plural(days, k.details.inTrash), { days });
+            })()}
           </Note>
         ) : (
           <Switch className="rkn-use" aria-label={k.details.scopeToggle} checked={detail.enabled} onChange={() => void toggle()}>
@@ -588,7 +594,7 @@ export function KnowledgePreview({
           {(detail.kind === 'document' || detail.kind === 'audio') && actLink('arrow', V.acts.downloadOriginal, `${fileUrl}?download=1`)}
           {detail.status === 'ready' && actLink('file', V.acts.downloadText, `/api/rees/${reeId}/knowledge/${detail.id}/text`)}
           {detail.deletedAt ? (
-            act('refresh', V.acts.restore, () => setDialog({ type: 'confirm', action: 'restore', items: [item!] }))
+            act('undo', V.acts.restore, () => setDialog({ type: 'confirm', action: 'restore', items: [item!] }))
           ) : (
             <>
               {act('book', V.acts.move, () => setDialog({ type: 'move', items: [item!], one: true }))}

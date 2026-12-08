@@ -77,7 +77,7 @@ export function ShareStyleFields({ style, sheet, onChange, shareHref, page = fal
           <h3 className="ui-h3">{p.heading}</h3>
           <p className={page ? 'rform-fine' : 'ui-small'}>{p.hint}</p>
           {error && (
-            <Note tone="err" icon="info" role="alert">
+            <Note tone="err" role="alert">
               {error.text}
             </Note>
           )}
