@@ -7,7 +7,7 @@
  * question onto it.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { pointModelsAt, TEST_DATABASE_URL, uniqueName, uniqueWord } from './setup';
+import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { and, asc, eq } from 'drizzle-orm';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
 import { handbookPages, makePdf } from '../fixtures/pdf';
@@ -72,11 +72,18 @@ async function setUp(withKnowledge: boolean) {
 
 /**
  * Asks the user's own Ree privately and waits for the answer row; the
- * refusal instead when the ask is refused. A random tag keeps each ask its
- * own question.
+ * refusal instead when the ask is refused.
+ *
+ * The question goes as written, with no random tag: the duplicate window
+ * only folds one author's asks, and each test asks once as a user of its
+ * own. A tag is searched too, and the fake embeds words by hash into 1536
+ * places. The cross-lingual rewrite of `明天火星的天气 <tag>` is the tag
+ * alone, so about one tag in two thousand landed on a place where a
+ * handbook passage holds two of its words (cosine 0.39, over the 0.3
+ * threshold) and the Ree answered a question about the weather on Mars.
  */
 async function ask(userId: string, reeId: string, question: string) {
-  const made = await privatePosts.publishPrivatePost(userId, { question: `${question} ${uniqueWord('ask')}`, reeIds: [reeId], fees: { [reeId]: 20 }, lang: 'zh' });
+  const made = await privatePosts.publishPrivatePost(userId, { question, reeIds: [reeId], fees: { [reeId]: 20 }, lang: 'zh' });
   if (!made.ok) return { refused: made, answer: null };
   await privatePosts.processPrivatePost(made.id, noAi);
   const [answer] = await db().select().from(schema.postAnswer).where(eq(schema.postAnswer.postId, made.id));
