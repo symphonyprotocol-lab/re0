@@ -39,7 +39,7 @@ export function VerificationDecisionDialog({ id, name, decision, onClose }: { id
       footer={
         <>
           <Button onClick={close}>{t.common.actions.cancel}</Button>
-          <Button type="submit" form={formId} look={approve ? 'primary' : 'danger'} busy={busy}>
+          <Button type="submit" form={formId} look={approve ? 'primary' : 'danger'} className={approve ? undefined : 'is-solid'} busy={busy}>
             {approve ? v.approveConfirm : v.rejectConfirm}
           </Button>
         </>

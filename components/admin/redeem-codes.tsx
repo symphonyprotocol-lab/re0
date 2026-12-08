@@ -129,6 +129,11 @@ export function CreateBatchButton({ planCredits, packCredits }: { planCredits: n
       router.refresh();
     }
   };
+  /* The form's own close. It closes by itself once the codes are made (its `open` turns false), and that close must not take the codes away before they are shown. */
+  const closeForm = () => {
+    if (busy || result) return;
+    setOpen(false);
+  };
   const submit = async () => {
     setBusy(true);
     setError(null);
@@ -160,7 +165,7 @@ export function CreateBatchButton({ planCredits, packCredits }: { planCredits: n
         error={error}
         planCredits={planCredits}
         packCredits={packCredits}
-        onClose={close}
+        onClose={closeForm}
         onSubmit={() => void submit()}
       />
       <MadeCodesDialog result={open ? result : null} onClose={close} onView={() => { setOpen(false); setResult(null); }} />
@@ -209,6 +214,8 @@ export function NewBatchDialog({ open, draft, set, busy, error, planCredits, pac
       <form
         id="redeem-batch-form"
         className="cn-dialog-form"
+        /* The server's answer is the note in the form (v48 rf-bad), not the browser's bubble. */
+        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           onSubmit();
@@ -227,7 +234,7 @@ export function NewBatchDialog({ open, draft, set, busy, error, planCredits, pac
           </Field>
         ) : (
           <Field id="redeem-quantity" label={f.quantity} hint={fill(f.creditsPack, { credits: n(packCredits * (Number(draft.quantity) || 0)) })}>
-            <Input id="redeem-quantity" type="number" min={1} max={10} required aria-invalid={invalid('months')} value={draft.quantity} onChange={(event) => set({ quantity: event.target.value })} />
+            <Input id="redeem-quantity" type="number" min={1} max={10} required aria-invalid={invalid('quantity')} value={draft.quantity} onChange={(event) => set({ quantity: event.target.value })} />
           </Field>
         )}
         <div className="ui-field">

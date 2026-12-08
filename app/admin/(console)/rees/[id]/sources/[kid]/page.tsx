@@ -145,7 +145,7 @@ export default async function AdminSourcePage({ params, searchParams }: Props) {
   const previous = found.position ? neighbour(found.previous, found.position - 1) : null;
   const next = found.position ? neighbour(found.next, found.position + 1) : null;
   const childLabel = source.kind === 'site' || source.kind === 'github' || source.kind === 'audio' ? s.children[source.kind] : s.children.other;
-  const notice = source.state === 'failed' ? source.error || s.failed : source.state === 'processing' ? s.processing : '';
+  const notice = source.state === 'failed' ? s.failed : source.state === 'processing' ? s.processing : '';
   const origin = source.source;
   const adjacent = (href: string | null, label: string, direction: 'previous' | 'next') => {
     const content =

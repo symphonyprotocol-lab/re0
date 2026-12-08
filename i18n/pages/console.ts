@@ -345,7 +345,7 @@ export const en: Shape<typeof zh> = {
     generic: 'Could not complete the operation. Check and try again.',
   },
   actions: {
-    'admin.bootstrap': 'Initialise console',
+    'admin.bootstrap': 'Initialize console',
     'admin.login': 'Administrator sign-in',
     'admin.create': 'Add administrator',
     'admin.enrol': 'Administrator enrolment',

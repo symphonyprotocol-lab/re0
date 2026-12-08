@@ -8,6 +8,7 @@ import type { NoticeRow } from '@/lib/services/notices';
 import type { Locale, Messages } from '@/i18n';
 import { fill, formatNumber } from '@/i18n/format';
 import { shortTime } from '@/components/admin/payout-kit';
+import { describeNotice, type NoticeItem } from '@/components/settings/notice-lines';
 import { Badge } from '@/components/ui/kit/parts';
 import { DataTable, Panel, RowTitle } from '@/components/ui/kit/records';
 
@@ -56,7 +57,8 @@ function noticeLine(t: Messages, locale: Locale, notice: NoticeRow): { line: str
       return { line, reason };
     }
     default:
-      return { line: l.other, reason };
+      // Every other kind reads exactly as the user's own notices list words it.
+      return { line: describeNotice(t, locale, { ...notice, params: notice.params as NoticeItem['params'], readAt: notice.readAt?.toISOString() ?? null, createdAt: notice.createdAt.toISOString() }, false, Date.now()).line, reason };
   }
 }
 
