@@ -95,7 +95,7 @@ describe('the publish dialog’s sources', () => {
     expect(markup).toContain(fill(c.domainRights, { domain: 'many.example' }));
   });
 
-  it('keeps the boxes: no table, no definition list, and the web sources in mono under their titles', () => {
+  it('keeps the boxes: no table, no definition list, and each web source’s address on the line under its title', () => {
     expect(markup).not.toMatch(/<(table|dl|tr|td|dt|dd)\b/);
     expect(markup).toContain('<span class="ui-srow-u">closed.example/a</span>');
     expect(markup).not.toContain('is-mono');

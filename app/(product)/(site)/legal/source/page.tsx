@@ -58,7 +58,6 @@ export default async function SourcePolicyPage() {
                   <SourceRow
                     key={row.domain}
                     as="tr"
-                    mono
                     title={row.domain}
                     pol={<PolicyPill tone={TONES[row.rule]}>{s.table.rule[row.rule]}</PolicyPill>}
                     sub={<RowNote row={row} t={t} labelled={locale !== 'en'} />}

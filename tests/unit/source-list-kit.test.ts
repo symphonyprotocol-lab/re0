@@ -22,9 +22,8 @@ describe('source rows', () => {
     expect(markup).toContain('<button type="button" class="ui-srow is-more">2 more</button>');
   });
 
-  it('leave out a missing pill and line, and set a domain in mono when asked', () => {
+  it('leave out a missing pill and line', () => {
     expect(html(h(SourceRow, { title: 'x' }))).toBe('<div class="ui-srow"><span class="ui-srow-t">x</span></div>');
-    expect(html(h(SourceRow, { title: 'a.example', mono: true }))).toContain('<span class="ui-srow-t is-mono">a.example</span>');
   });
 
   it('make a definition list: each group a term and its meaning', () => {
@@ -34,10 +33,10 @@ describe('source rows', () => {
 
   it('make a table: a header row that is read but not shown, and rows of three cells', () => {
     const markup = html(
-      h(SourceList, { as: 'table', columns: ['Domain', 'Rule', 'Reason'] }, h(SourceRow, { as: 'tr', mono: true, title: 'a.example', pol: h(PolicyPill, { tone: 'deny' }, 'Not allowed'), sub: 'Why.', meta: 'note' }), h(SourceRow, { as: 'tr', title: 'b.example', pol: 'ok', meta: 'note' })),
+      h(SourceList, { as: 'table', columns: ['Domain', 'Rule', 'Reason'] }, h(SourceRow, { as: 'tr', title: 'a.example', pol: h(PolicyPill, { tone: 'deny' }, 'Not allowed'), sub: 'Why.', meta: 'note' }), h(SourceRow, { as: 'tr', title: 'b.example', pol: 'ok', meta: 'note' })),
     );
     expect(markup).toContain('<table class="ui-srcs" role="table"><thead class="ui-sr" role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Domain</th><th scope="col" role="columnheader">Rule</th><th scope="col" role="columnheader">Reason</th></tr></thead><tbody role="rowgroup">');
-    expect(markup).toContain('<tr class="ui-srow" role="row"><td class="ui-srow-t is-mono" role="cell">a.example</td><td class="ui-srow-a" role="cell"><span class="ui-pol is-deny">Not allowed</span></td><td class="ui-srow-u is-note" role="cell">Why.</td></tr>');
+    expect(markup).toContain('<tr class="ui-srow" role="row"><td class="ui-srow-t" role="cell">a.example</td><td class="ui-srow-a" role="cell"><span class="ui-pol is-deny">Not allowed</span></td><td class="ui-srow-u is-note" role="cell">Why.</td></tr>');
     /* The third cell is there with nothing in it, so every row has three. */
     expect(markup).toContain('<td class="ui-srow-u is-note" role="cell"></td></tr>');
     expect(markup.match(/<td\b/g)).toHaveLength(6);

@@ -16,7 +16,6 @@ table.ui-srcs, table.ui-srcs > tbody { display: block; width: 100%; border-colla
 .ui-sg.is-upl, .ui-sg.is-upl b { background: var(--color-re-coral-50); color: var(--color-re-coral-700); }
 .ui-srow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 8px 12px; border-top: 1px solid var(--color-re-line); background: var(--color-re-card); font-size: 13.5px; font-weight: 700; }
 .ui-srow-t { display: flex; align-items: flex-start; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
-.ui-srow-t.is-mono { font-family: var(--font-mono), ui-monospace, monospace; font-size: 13px; }
 .ui-srow-t svg { flex: none; width: 14px; height: 14px; margin-top: 3px; color: var(--color-re-muted); }
 .ui-srow-u { grid-column: 1 / -1; color: var(--color-re-muted); font: 11px 'JetBrains Mono', ui-monospace, monospace; overflow-wrap: anywhere; }
 .ui-srow-u.is-file { padding-left: 20px; font-family: inherit; font-size: 12px; font-weight: 700; }

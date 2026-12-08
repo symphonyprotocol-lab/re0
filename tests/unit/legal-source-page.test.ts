@@ -98,14 +98,15 @@ describe('/legal/source', () => {
     expect(table).not.toContain(t.emptyTitle);
   });
 
-  it('is a real table with column headers, the domain in mono, and the rules a definition list', async () => {
+  it('is a real table with column headers, the domain as v48 sets it, and the rules a definition list', async () => {
     const t = messages('zh').legalSource;
     const markup = await render();
     const table = markup.slice(markup.indexOf('id="table"'), markup.indexOf('id="fetching"'));
     expect(table).toContain('<table class="ui-srcs" role="table">');
     expect([...table.matchAll(/<th scope="col"[^>]*>([^<]*)<\/th>/g)].map((match) => match[1])).toEqual([t.table.columns.domain, t.table.columns.rule, t.table.columns.reason]);
     expect(table).toContain('<thead class="ui-sr" role="rowgroup">');
-    expect(table.match(/<td class="ui-srow-t is-mono" role="cell">/g)).toHaveLength(ROWS.length);
+    expect(table.match(/<td class="ui-srow-t" role="cell">/g)).toHaveLength(ROWS.length);
+    expect(table).not.toContain('is-mono');
     const rules = markup.slice(markup.indexOf('id="rules"'), markup.indexOf('id="table"'));
     expect(rules).toContain('<dl class="ui-srcs">');
     expect([...rules.matchAll(/<dt>[\s\S]*?<b>([^<]*)<\/b><\/dt><dd>([^<]*)<\/dd>/g)].map((match) => [match[1], match[2]])).toEqual([

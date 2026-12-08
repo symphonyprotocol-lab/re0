@@ -87,23 +87,22 @@ export function PolicyPill({ tone, icon, children }: { tone: PolicyTone; icon?: 
 }
 
 /**
- * One source: its title (an icon before it if given; `mono` for a domain),
+ * One source: its title (an icon before it if given),
  * its pill and an action on the right, and a line under it across the row.
  * `meta` is how that line reads: `url` an address in mono, `file` an
  * upload's size and status, `note` a sentence. As `tr` (in a `table` list)
  * the three are cells, and the last is there even when empty.
  */
-export function SourceRow({ icon, title, mono = false, pol, action, sub, meta = 'url', as = 'div' }: {
+export function SourceRow({ icon, title, pol, action, sub, meta = 'url', as = 'div' }: {
   icon?: IconName;
   title: ReactNode;
-  mono?: boolean;
   pol?: ReactNode;
   action?: ReactNode;
   sub?: ReactNode;
   meta?: 'url' | 'file' | 'note';
   as?: 'div' | 'tr';
 }) {
-  const titleClass = cx('ui-srow-t', mono && 'is-mono');
+  const titleClass = 'ui-srow-t';
   const subClass = cx('ui-srow-u', meta !== 'url' && `is-${meta}`);
   const heading = (
     <>
