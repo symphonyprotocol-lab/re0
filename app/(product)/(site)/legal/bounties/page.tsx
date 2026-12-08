@@ -14,8 +14,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * `/legal/bounties` (悬赏条款, docs/design/bounties.md §7.1, O1): the legal
- * pages' fourth tab, the mock-up's text. Until the terms are confirmed in
- * the console it says it is a placeholder.
+ * pages' fourth tab, the final text. Until the terms are confirmed in the
+ * console it is marked as pending (待确认).
  */
 export default async function BountyTermsPage() {
   const [{ t }, terms] = await Promise.all([serverMessages(), bountyTerms()]);

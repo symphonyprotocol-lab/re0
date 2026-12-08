@@ -8,7 +8,7 @@ import { fail } from '@/lib/http/respond';
 import { KycRefused } from '@/lib/services/kyc';
 import { PayoutRefused } from '@/lib/services/payouts';
 
-const CONFLICT = new Set(['kyc_closed', 'kyc_pending', 'kyc_verified', 'kyc_required', 'payout_open', 'paypal_required', 'paypal_hold', 'not_found']);
+const CONFLICT = new Set(['kyc_closed', 'kyc_pending', 'kyc_verified', 'kyc_required', 'payout_open', 'paypal_required', 'paypal_hold', 'bounty_banned', 'not_found']);
 
 export function refusal(error: unknown): NextResponse {
   if (error instanceof KycRefused || error instanceof PayoutRefused) {

@@ -19,7 +19,6 @@
 .bt-fbar { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .bt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; transition: opacity 0.15s; }
 .bt-grid[aria-busy='true'] { opacity: 0.6; }
-.bt-empty { padding: 28px 16px; border: 2px dashed #dfe2ee; border-radius: var(--radius-re-card); color: var(--color-re-muted); font-size: 14px; font-weight: 700; text-align: center; }
 .bt-how { padding: 16px 18px; border-radius: var(--radius-re-card); background: var(--color-re-card); box-shadow: var(--shadow-re-sm); }
 .bt-how h2 { margin-bottom: 10px; font-size: 17px; font-weight: 900; }
 .bt-how ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }

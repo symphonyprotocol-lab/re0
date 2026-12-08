@@ -175,13 +175,21 @@ describe('/bounties/[slug]', () => {
 });
 
 describe('/legal/bounties', () => {
-  it('is the legal pages’ fourth tab, marked as a placeholder until the terms are confirmed', async () => {
+  it('is the legal pages’ fourth tab, marked as pending until the terms are confirmed', async () => {
     const t = messages('zh').bounties.legal;
     const page = html(await legal.default());
+    expect(t.placeholder).toBe('待确认');
+    expect(messages('en').bounties.legal.placeholder).toBe('Pending confirmation');
     expect(page).toContain(t.placeholder);
     expect(page).toContain(t.note);
-    expect(page.match(/<ol class="law-list">[\s\S]*?<\/ol>/)?.[0].match(/<li>/g)).toHaveLength(9);
+    expect(page.match(/<ol class="law-list">[\s\S]*?<\/ol>/)?.[0].match(/<li>/g)).toHaveLength(12);
     expect(page).toContain('领奖后至少保持公开 90 天。90 天内');
+    expect(page).toContain('封禁解除前，账号不能申请提现，提现也不会被批准：还在等审核的提现申请会被拒绝');
+    expect(page).toContain('已经提现、转成 Pack credits 或在 re0 里花掉的部分不追。');
+    expect(page).toContain('一个人只能用一个账号参加悬赏。');
+    expect(page).toContain('悬赏结束或取消时，还没过关的参赛会关闭');
+    expect(page).toContain('你参加时同意的条款版本会被记下；条款修改会在生效前公告。');
+    expect(page).not.toContain('修改只对之后参加的参赛生效');
     expect(links(page)).toEqual(expect.arrayContaining(['/zh/legal/terms', '/zh/legal/privacy', '/zh/legal/source', '/zh/legal/bounties']));
     state.terms = { confirmed: true, keepPublicDays: 60 };
     const confirmed = html(await legal.default());

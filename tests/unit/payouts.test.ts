@@ -20,6 +20,7 @@ import {
   payoutStage,
   paypalOnHold,
   releasesHold,
+  STAGE_REFUSALS,
 } from '@/lib/domain/payouts';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -140,12 +141,17 @@ describe('PayPal address', () => {
 });
 
 describe('where a user stands', () => {
-  const base = { official: false, kyc: 'verified' as const, open: null, paypalEmail: 'a@b.co', paypalChangedAt: null, withdrawable: 500_000, minimum: 500_000, now: new Date() };
+  const base = { official: false, kyc: 'verified' as const, open: null, bountyBanned: false, paypalEmail: 'a@b.co', paypalChangedAt: null, withdrawable: 500_000, minimum: 500_000, now: new Date() };
   it('follows the prototype order', () => {
     expect(payoutStage(base)).toBe('eligible');
     expect(payoutStage({ ...base, official: true })).toBe('official');
     expect(payoutStage({ ...base, open: 'pending' })).toBe('review');
     expect(payoutStage({ ...base, open: 'approved' })).toBe('payment');
+    /* A bounty ban that stops payouts comes before identity, the address and the threshold, and refuses a request. */
+    expect(payoutStage({ ...base, bountyBanned: true })).toBe('bounty_banned');
+    expect(payoutStage({ ...base, bountyBanned: true, kyc: 'none', paypalEmail: null, withdrawable: 0 })).toBe('bounty_banned');
+    expect(payoutStage({ ...base, bountyBanned: true, official: true })).toBe('official');
+    expect(STAGE_REFUSALS.bounty_banned).toBe('bounty_banned');
     expect(payoutStage({ ...base, kyc: 'pending' })).toBe('identity_pending');
     expect(payoutStage({ ...base, kyc: 'rejected' })).toBe('identity_required');
     expect(payoutStage({ ...base, kyc: 'reset' })).toBe('identity_required');

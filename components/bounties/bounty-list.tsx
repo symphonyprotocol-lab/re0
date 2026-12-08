@@ -11,7 +11,7 @@ import { BountyCard, SubjectTag } from '@/components/ui/kit/bounty';
 import { LinkTabs } from '@/components/ui/kit/choices';
 import { ChipBar, SortPill } from '@/components/ui/kit/discover';
 import { PageHead } from '@/components/ui/kit/page';
-import { Badge, buttonClass } from '@/components/ui/kit/parts';
+import { Badge, buttonClass, StateCard } from '@/components/ui/kit/parts';
 import { UI_ROOT } from '@/components/ui/kit/root';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
@@ -136,7 +136,17 @@ export function BountyList({ items, live, subjects, subject, sort, signedIn, now
             ))}
           </div>
         ) : (
-          <p className="bt-empty">{subject ? b.empty : b.emptyAll}</p>
+          <StateCard
+            icon="trophy"
+            title={subject ? b.empty : b.emptyAll}
+            actions={
+              subject ? (
+                <Link href={bountiesPath(null, sort)} scroll={false} className={buttonClass('secondary', { small: true })}>
+                  {b.emptyReset}
+                </Link>
+              ) : undefined
+            }
+          />
         )}
         <section className="bt-how" aria-labelledby="bt-how-title">
           <h2 id="bt-how-title">{b.how.title}</h2>
