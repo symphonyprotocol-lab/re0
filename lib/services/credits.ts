@@ -408,7 +408,13 @@ async function retakeClawedBack(tx: Tx, grantIds: readonly string[], now: Date):
   for (const grant of clawed) await takeRemaining(tx, grant.id, grant.entryId!, 'returned after the reward was taken back', now);
 }
 
-/** Locks one grant, empties it into a `bounty_reward_clawback` entry naming only it, marks it, and counts it on the entry. */
+/**
+ * Locks one grant, empties it into a `bounty_reward_clawback` entry naming
+ * only it, marks it, counts it on the entry and takes it off the bounty's
+ * `awarded_credits`. The takeback holds the bounty already; credits coming
+ * back later reach the entry and the bounty after the grants (bounty-places.ts
+ * lists the lock orders).
+ */
 export async function takeRemaining(tx: Tx, grantId: string, entryId: string, note: string | null, now: Date): Promise<number> {
   const [grant] = await tx
     .select({ userId: schema.creditGrant.userId, source: schema.creditGrant.source, remaining: schema.creditGrant.remaining })
@@ -427,6 +433,14 @@ export async function takeRemaining(tx: Tx, grantId: string, entryId: string, no
     allocations: [{ grantId, source: grant.source, amount: grant.remaining }],
     createdAt: now,
   });
+  /* What is taken back goes back to the bounty's budget (docs/design/bounties.md §5.3, §5.4): the bounty before the entry, as everywhere. */
+  const [entry] = await tx.select({ bountyId: schema.bountyEntry.bountyId }).from(schema.bountyEntry).where(eq(schema.bountyEntry.id, entryId));
+  if (entry) {
+    await tx
+      .update(schema.bounty)
+      .set({ awardedCredits: sql`greatest(${schema.bounty.awardedCredits} - ${grant.remaining}, 0)` })
+      .where(eq(schema.bounty.id, entry.bountyId));
+  }
   await tx
     .update(schema.bountyEntry)
     .set({ clawedBackCredits: sql`${schema.bountyEntry.clawedBackCredits} + ${grant.remaining}` })

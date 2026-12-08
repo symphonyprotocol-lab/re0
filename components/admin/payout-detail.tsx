@@ -59,7 +59,9 @@ export async function PayoutDetailPage({ administrator, id, payment, query }: { 
         ? d.blocked.official
         : user.disabled
           ? d.blocked.disabled
-          : fill(d.blocked.debt, { credits: n(user.debt) });
+          : user.bountyBanned
+            ? d.blocked.bountyBanned
+            : fill(d.blocked.debt, { credits: n(user.debt) });
   const paypalChanged = !finished && user.paypalEmail && user.paypalEmail !== payout.paypalEmail ? fill(d.paypalChanged, { email: user.paypalEmail }) : undefined;
   const identity = [kyc?.legalName, payout.taxForm ? fill(d.taxValue, { form: payout.taxForm }) : null].filter(Boolean).join(' · ') || '—';
   const kycLink = kyc && <OpenLink href={`/admin/kyc/${kyc.id}?from=${self}`}>{d.viewKyc}</OpenLink>;

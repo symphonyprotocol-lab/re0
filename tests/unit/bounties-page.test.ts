@@ -175,13 +175,19 @@ describe('/bounties/[slug]', () => {
 });
 
 describe('/legal/bounties', () => {
-  it('is the legal pages’ fourth tab, marked as a placeholder until the terms are confirmed', async () => {
+  it('is the legal pages’ fourth tab, marked as pending until the terms are confirmed', async () => {
     const t = messages('zh').bounties.legal;
     const page = html(await legal.default());
+    expect(t.placeholder).toBe('待确认');
+    expect(messages('en').bounties.legal.placeholder).toBe('Pending confirmation');
     expect(page).toContain(t.placeholder);
     expect(page).toContain(t.note);
-    expect(page.match(/<ol class="law-list">[\s\S]*?<\/ol>/)?.[0].match(/<li>/g)).toHaveLength(9);
+    expect(page.match(/<ol class="law-list">[\s\S]*?<\/ol>/)?.[0].match(/<li>/g)).toHaveLength(12);
     expect(page).toContain('领奖后至少保持公开 90 天。90 天内');
+    expect(page).toContain('在封禁解除前，账号里所有 credits 都不能提现');
+    expect(page).toContain('一个人只能用一个账号参加悬赏。');
+    expect(page).toContain('悬赏结束或取消时，还没过关的参赛会关闭');
+    expect(page).toContain('你参加时的条款版本会被记下。');
     expect(links(page)).toEqual(expect.arrayContaining(['/zh/legal/terms', '/zh/legal/privacy', '/zh/legal/bounties']));
     state.terms = { confirmed: true, keepPublicDays: 60 };
     const confirmed = html(await legal.default());

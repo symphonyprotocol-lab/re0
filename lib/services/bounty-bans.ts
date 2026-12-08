@@ -5,25 +5,51 @@
  * through several accounts (`multi_account`). A barred account may not enter
  * or start a run (the runner and entering check the row); its open entries
  * are settled here: an entry still running is disqualified, a pass waiting
- * for review or payout is rejected and gives its place back. An
- * administrator may lift a ban, with a reason (`bounty.unban`).
+ * for review or payout is rejected and gives its place back. A `violation`
+ * or `multi_account` ban also stops every payout of the account while it
+ * lasts (§5.4, `writeBan`). An administrator may lift a ban, with a reason
+ * (`bounty.unban`); the account may then enter and request payouts again.
  */
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { parseAdminReason } from '@/lib/domain/adjustments';
-import type { BanReason, EntryStatus } from '@/lib/domain/bounty';
+import { banBlocksPayouts, type BanReason, type EntryStatus } from '@/lib/domain/bounty';
 import { db, schema, type Tx } from '@/lib/infra/db';
 import { AdminInputError, audit } from '@/lib/services/admin';
 import { actingAdministrator, givePlace, lockEntry, noticeHead } from '@/lib/services/bounty-places';
+import { lockGrants } from '@/lib/services/credits';
 import { notify } from '@/lib/services/notices';
+import { releasePayoutsForBan } from '@/lib/services/payouts';
 
 const { bounty, bountyBan, bountyEntry, ree } = schema;
 
 /**
  * Bars the account. An account already barred keeps its first reason, except
  * that a `keep_public` ban becomes the graver `violation` or `multi_account`
- * one. True when this wrote or raised the row.
+ * one. `written` when this wrote or raised the row.
+ *
+ * A `violation` or `multi_account` ban also stops every payout of the
+ * account while it lasts (§5.4): before the row is written, under the
+ * account's payout lock, its open payouts are rejected (pending) or failed
+ * (approved) with `note`, their credits released back to the balance and
+ * the owner told (payouts.ts `releasePayoutsForBan`); a payout request reads
+ * the ban under the same lock. This is the one place that happens, for every
+ * path that writes or raises such a ban. `alsoLock` names grants the caller
+ * changes next (a reward taken back), locked in the same pass as the
+ * payouts' grants. A `keep_public` ban leaves payouts alone.
  */
-export async function writeBan(tx: Tx, input: { userId: string; reason: BanReason; entryId: string | null; createdBy: string | null }, now: Date): Promise<boolean> {
+export async function writeBan(
+  tx: Tx,
+  input: { userId: string; reason: BanReason; entryId: string | null; createdBy: string | null; note?: string },
+  now: Date,
+  options: { alsoLock?: readonly string[] } = {},
+): Promise<{ written: boolean; payoutsReleased: number }> {
+  let payoutsReleased = 0;
+  if (banBlocksPayouts(input.reason)) {
+    if (!input.createdBy) throw new Error('writeBan: a ban that stops payouts is written by an administrator');
+    payoutsReleased = await releasePayoutsForBan(tx, { userId: input.userId, administratorId: input.createdBy, note: input.note?.trim() || 'bounty ban', alsoLock: options.alsoLock }, now);
+  } else if (options.alsoLock?.length) {
+    await lockGrants(tx, options.alsoLock);
+  }
   const values = { userId: input.userId, reason: input.reason, entryId: input.entryId, createdBy: input.createdBy, createdAt: now };
   const written =
     input.reason === 'keep_public'
@@ -37,7 +63,7 @@ export async function writeBan(tx: Tx, input: { userId: string; reason: BanReaso
             setWhere: eq(bountyBan.reason, 'keep_public'),
           })
           .returning({ userId: bountyBan.userId });
-  return written.length > 0;
+  return { written: written.length > 0, payoutsReleased };
 }
 
 const OPEN: EntryStatus[] = ['entered', 'pending_review', 'approved'];
@@ -120,7 +146,11 @@ export async function banOf(userId: string) {
   return row ?? null;
 }
 
-/** Lifts a ban with a 3–300 character reason (§11.1); entries it settled stay as they are. */
+/**
+ * Lifts a ban with a 3–300 character reason (§11.1): the account may enter
+ * bounties and request payouts again. Entries it settled, payouts it
+ * rejected and a reward taken back stay as they are.
+ */
 export async function liftBan(administratorId: string, userId: string, rawReason: unknown, now = new Date()): Promise<void> {
   const reason = parseAdminReason(rawReason);
   if (!reason) throw new AdminInputError('reason');

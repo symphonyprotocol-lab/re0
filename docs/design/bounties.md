@@ -18,7 +18,7 @@
 
 | # | 事项 | 设计稿 / 上一版怎么写 | 结果 |
 | --- | --- | --- | --- |
-| O1 | **悬赏条款的正文**（上一版 Q10） | 法律页「悬赏条款」和详情页的条款都标「占位 · 待用户或律师确认」 | 代码照设计稿的文字上线，但加一道关：后台「悬赏设置」里有「条款已确认」（`bounty_settings.terms_confirmed_at`），没确认时**正式环境不能发布悬赏**（发布按钮不可用，写明原因），条款页继续显示「占位」标记。确认后去掉标记。这样代码可以先合进 `rebuild`、发到 `main`，等条款确认后再开放 |
+| O1 | **悬赏条款的正文**（上一版 Q10） | 法律页「悬赏条款」和详情页的条款都标「占位 · 待用户或律师确认」 | 代码照设计稿的文字上线，但加一道关：后台「悬赏设置」里有「条款已确认」（`bounty_settings.terms_confirmed_at`），没确认时**正式环境不能发布悬赏**（发布按钮不可用，写明原因），条款页显示「待确认」标记。确认后去掉标记。这样代码可以先合进 `rebuild`、发到 `main`，等条款确认后再开放。**2026-12-08 更新**：条款正文已经定稿（12 条，见 `i18n/pages/bounties.ts` 的 `legal.items`），标记从「占位 · 待用户或律师确认」改成「待确认」；只剩用户自己在后台点「条款已确认」 |
 | O2 | **审核分一步还是两步** | 第 47 版后台画了两步：「盲测审核」点「确认过关」后进「奖励发放」，再点「批准发放」（还能「暂缓」）。上一版是"批准即发奖"，只有一步 | 照设计稿做两步。参赛加一个状态 `approved`（审核通过、等发放），「奖励发放」页上批准才写账本。用户那边，`approved` 显示成第 3 步「管理员审核 · 已通过」、第 4 步「进可提现余额 · 处理中」，不加新的通知种类。后台只有一个人也一样两步，第二步顺手核对预算和这个账号的悬赏资格 |
 | O3 | **「不该答」的题**（第 47 版新加） | 出题卡上每道题标「应该能答」或「不该答」；知识点下写"有的题故意超出范围，Ree 要会拒答" | 每个悬赏 0–2 道「不该答」的题，算在 5–10 道里。Ree 拒答（`NO_ANSWER_SENTINEL`，或检索没有证据）就算这题通过；如果它作答了，评分模型判断有没有给出超出范围的论断，给了就不通过。拒答题没有参考答案，评分标准固定一条"拒答，不给出超出范围的论断" |
 | O4 | **评分标准的形式** | 第 47 版：评分标准是几条，"每条都满足才算这题通过"；另有准确度 ≥ 7、出处 ≥ 6 的门槛（上一版 Q2） | 两个都用：评分模型逐条判断评分标准，再打准确度和出处两个分。**每条标准都满足，并且两个分都达到门槛**，这题才算通过。门槛可以按悬赏调整（Q2 已定），公开规则里不写数字 |
@@ -48,7 +48,8 @@
 - 名额在开始盲测时占，没过关、出错、取消时放回；名额都被占着时不能开始新的盲测（Q14）。只按名额限额，奖励池 = 奖励 × 名额（Q15）。
 - 一个 Ree 同一时间只能参加一个悬赏；拿过奖励的 Ree 不能再参加别的悬赏（Q6）。
 - 报名和跑盲测时 Ree 可以是私有的；领奖前必须公开并发布，领奖后至少保持公开 90 天（Q17）。90 天内主人自己转私有、暂停发布或删除：奖励不追回，但这个账号以后不能再参加悬赏（Q7）。
-- 发奖后被管理员下架（U29、D2、D3）：理由是违规（知识是抄来的或编造的）时，扣回这笔奖励里还没提现的部分（包括还没打款的提现申请里的部分），这个账号以后也不能再参加悬赏；其他理由（例如知识已经过时、按法律要求下架）不扣回。
+- 发奖后被管理员下架（U29、D2、D3）：理由是违规（知识是抄来的或编造的）时，扣回这笔奖励里还没提现的部分（包括还没打款的提现申请里的部分），这个账号以后也不能再参加悬赏；其他理由（例如知识已经过时、按法律要求下架）不扣回。扣回的部分回到这个悬赏的预算（`awarded_credits` 减去它）。
+- **2026-12-08 拍板**：因违规（`violation`）或一人多账号（`multi_account`）被禁止参加悬赏的账号，在封禁解除前**整个账号都不能提现**，不只是悬赏奖励：新的提现申请一律拒绝（`bounty_banned`），写封禁的那一刻还没打款的提现申请被拒绝（`pending`）或按失败处理（`approved`），冻结的 credits 退回余额。除了扣回违规的那笔奖励，不没收别的 credits。`keep_public` 封禁不影响提现。管理员解除封禁后照常提现。只影响这一个账号，其他用户的收入（包括用悬赏奖励付的查询费）照常提现。
 - 管理员 7 天内审核；驳回要写理由，驳回后这个 Ree 不能再参加这个悬赏，盲测费不退，次数照算；14 天内可以申诉一次，每人每个悬赏最多申诉 3 次（Q20–Q22）。
 - 申诉改判过关时如果名额已经满了，管理员先给悬赏加一个名额，再改判；加的这个名额只给这次改判用（§12.1 的补充决定）。
 - 有人报名后：题目、参考答案、评分标准、改写都锁定；奖励和盲测费只能加不能减；名额只能加，或者减到不少于已占用的数；截止时间只能延后；次数限制只能放宽（Q24）。
@@ -132,7 +133,7 @@ entered ──盲测过关──▶ pending_review ──确认过关──▶ a
 - 参加时必须勾选参加框里的确认（`acceptTerms: true`，否则 `422 terms_required`）。参赛记下 `terms_accepted_at` 和当时的条款版本 `terms_version_at`（那一刻的 `bounty_settings.terms_confirmed_at`；条款没确认时为空，只会出现在非正式环境）。
 - re0 自己的账号（O7）不能参加，参加后才变成的，开始盲测和发奖时拒绝。
 - 撤回（`withdrawn`）以后，这个 Ree 也不能再参加这个悬赏：`unique (bounty_id, ree_id)` 不分状态。撤回的确认框要写明这一点。
-- 参赛和发奖都要锁 `ree` 行，顺序是 `bounty` → `ree` → 参赛。这样它们不会和转私有、暂停发布、删除、下架同时发生。不经过悬赏的改动（用户自己把 Ree 转私有、暂停发布、删除）是 `ree` → 参赛；下架拿过奖励的 Ree 之后还要拿这个人的提现锁，再锁提现申请和 credits；申请提现先拿提现锁，再锁账号和 credits。全部顺序写在 `lib/services/bounty-places.ts` 开头。
+- 参赛和发奖都要锁 `ree` 行，顺序是 `bounty` → `ree` → 参赛。这样它们不会和转私有、暂停发布、删除、下架同时发生。不经过悬赏的改动（用户自己把 Ree 转私有、暂停发布、删除）是 `ree` → 参赛；下架拿过奖励的 Ree 之后还要拿这个人的提现锁，再锁提现申请和 credits；写一条会停止提现的封禁（`violation`、`multi_account`）都是这样：提现锁 → 这个账号所有还没打款的提现申请 → 一次锁上它们冻结的 credits（和要扣回的奖励 grant）→ 写封禁；申请提现先拿提现锁，再锁账号、读封禁，再锁 credits。扣回之后改 `bounty.awarded_credits`：下架和重复领奖时悬赏已经锁着；扣回之后又回到奖励里的 credits（退款、放回的冻结）是先锁 credits，再改悬赏，再改参赛。全部顺序写在 `lib/services/bounty-places.ts` 开头。
 
 ### 2.3 盲测 `bounty_run.status`
 
@@ -263,7 +264,8 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 
 ### 5.3 预算
 
-- `bounty.budget_credits = reward_credits × max_winners`，发布时写入，加名额或提高奖励时跟着改；`bounty.awarded_credits` 记已经发出的。
+- `bounty.budget_credits = reward_credits × max_winners`，发布时写入，加名额或提高奖励时跟着改；`bounty.awarded_credits` 记已经发出的，减去从这些奖励里扣回的（§5.4）：扣回在同一个事务里把扣回的数从 `awarded_credits` 减掉，以后再回到这笔奖励里又被扣回的也一样。迁移 0112 按参赛重算了以前扣回过的悬赏（`奖励 − clawed_back_credits` 之和）。
+- 扣回不放回名额：`awarded` 的参赛名额永久占用（§2.2），`slots_taken` 不变，悬赏的状态也不变。所以扣回后多出来的预算不会让别人多拿一笔奖励：还没发的名额照常用 `awarded_credits + reward_credits <= budget_credits` 检查，申诉加名额（§4）仍然按一整笔奖励加预算。读 `awarded_credits` 的地方都用同一个数：发奖的预算检查；全站上限和「已承诺」（`budget_credits − awarded_credits`，悬赏没结束时，扣回的部分算回剩余预算，偏保守）；后台列表的「已发奖励」（扣回后的净额）；奖励发放页的预算用量。公开页和 MCP 的 `list_bounties` 只显示奖励池 `budget_credits`，不读它。
 - 全站上限：`bounty_settings.max_open_budget`（O9）。所有 `live`、`paused`、`full` 的悬赏的 `budget_credits − awarded_credits` 加起来不能超过它。发布、加名额、提高奖励时，在 `pg_advisory_xact_lock(hashtext('bounty:budget'))` 下检查。
 - 后台财务概览加一行"悬赏：已承诺 / 已发出"。已承诺 = 没结束的悬赏的剩余预算，加上已结束、但还有 `approved` 或 `pending_review` 的名额。
 
@@ -273,16 +275,24 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 
 **A. 发奖后因违规被下架**（U29、D3）。后台下架框（`console-rees`）对拿过奖励的 Ree 多一步"理由类别"：
 - 选「违规（抄来的或编造的知识）」时，系统算出：奖励 grant 的 `remaining`（还没花、没换、没提现的），加上正在冻结它的提现申请。确认框列出"已经打款的 n 不追；还没提现的 m 扣回；其中 k 在一笔还没打款的提现申请里，那笔申请会被拒绝"，管理员勾选确认后，**在同一个事务里**：
-  1. 找出所有还没打款（`pending` 或 `approved`）、而且 allocations 里有这笔 grant 的提现申请：`pending` 按拒绝处理，`approved` 按失败处理（`releaseHold`，写 `payout_release`，`payout.review_note` 写明原因），冻结的 credits 回到各自的 grant。这笔申请里其他来源的 credits 也一起退回，用户以后可以重新申请。
-  2. 锁这笔奖励 grant，把它的 `remaining` 全部扣回：写一条 `bounty_reward_clawback`（`delta = −remaining`，allocations 只有这笔 grant，`ref_id` 是参赛 id），`bounty_entry.clawed_back_credits` 加上 `remaining`。这笔 grant 记下 `clawed_back_entry_id`。以后再回到它里面的 credits 也马上扣回，并且加进 `clawed_back_credits`：用它抵扣过的 Plan 或 Pack 退款、没付款的结账被放弃、提现被放回。退款时如果新建一笔和它一样的 grant，新的那笔也带 `bounty_funded`，也马上扣回。
-  3. 下架 Ree（照现有的 `takeDownRee`），账号写进 `bounty_ban`（`reason = 'violation'`）。
+  1. 账号写进 `bounty_ban`（`reason = 'violation'`，已经有 `keep_public` 的改成 `violation`）。写封禁时（`writeBan`）找出这个账号所有还没打款（`pending` 或 `approved`）的提现申请，不管有没有用到这笔奖励：`pending` 按拒绝处理，`approved` 按失败处理（`releaseHold`，写 `payout_release`，`payout.review_note` 写明原因），冻结的 credits 回到各自的 grant，通知用户（`payout` 通知带 `bountyBanned`）。封禁解除前不能再申请提现（§5.4 C）。
+  2. 锁这笔奖励 grant，把它的 `remaining` 全部扣回：写一条 `bounty_reward_clawback`（`delta = −remaining`，allocations 只有这笔 grant，`ref_id` 是参赛 id），`bounty_entry.clawed_back_credits` 加上 `remaining`，`bounty.awarded_credits` 减去 `remaining`（§5.3）。这笔 grant 记下 `clawed_back_entry_id`。以后再回到它里面的 credits 也马上扣回，并且加进 `clawed_back_credits`、从 `awarded_credits` 减掉：用它抵扣过的 Plan 或 Pack 退款、没付款的结账被放弃、提现被放回。退款时如果新建一笔和它一样的 grant，新的那笔也带 `bounty_funded`，也马上扣回。
+  3. 下架 Ree（照现有的 `takeDownRee`）。
   4. `admin_audit`（`bounty.takedown_clawback`），用现有的 `takedown` 通知写明扣回了多少（§10.1）。
 - 选其他理由：照常下架，不扣回，不禁止参加悬赏，`admin_audit`（`bounty.takedown_keep`）。
 - 已经打款（`paid`）的、换成 Pack 的（O18）、在 re0 里花掉的都不追，也不扣用户的其他收入。
-- 扣回先拿这个账号的提现锁（申请提现也是先拿它），再锁提现申请，再一次锁上奖励 grant 和这些申请冻结的 credits。所以和申请提现同时发生时一个等另一个：申请先到，下架会看到它并按第 1 步拒绝；下架先到，申请看到的是已经扣回的奖励 grant，只能从其他收入里提。
-- 违规下架只扣回这笔奖励还没提现的部分，并禁止这个账号参加悬赏。其他收入，包括其他悬赏的奖励，都不动，照常可以提现；已经提交的其他提现申请照常审核。
+- 写封禁先拿这个账号的提现锁（申请提现也是先拿它，并在锁下读封禁），再锁提现申请，再一次锁上奖励 grant 和这些申请冻结的 credits。所以和申请提现同时发生时一个等另一个：申请先到，封禁会看到它并按第 1 步拒绝；封禁先到，申请被拒绝（`bounty_banned`）。不会有提现申请在封禁期间还等着打款。
+- 违规下架只扣回这笔奖励还没提现的部分。其他收入，包括其他悬赏的奖励，都不扣，留在余额里，可以在 re0 里花，也可以换成 Pack credits；只是封禁解除前不能提现（C）。
 
-**B. 同一个人用多个账号在同一个悬赏里领了不止一笔**（§11.2）：提现审核时发现，只保留最早的一笔。其余的那笔提现申请拒绝、冻结放回，再照 A 的第 2 步扣回（`bounty_reward_clawback`，`admin_audit` 记 `bounty.duplicate_clawback`），这些账号写进 `bounty_ban`（`reason = 'multi_account'`）。核对的办法不写进本文。
+**C. 封禁期间不能提现**（2026-12-08 拍板）。`bounty_ban` 的 `reason` 是 `violation` 或 `multi_account` 时：
+- 新的提现申请一律拒绝，错误码 `bounty_banned`（409）；提现卡、首页的收入卡、`GET /api/billing/payouts` 的 `stage` 是 `bounty_banned`，写明"账号被禁止参加悬赏，解除前不能提现，credits 仍在余额里"。MCP 没有提现工具，不用改。
+- 写这条封禁的同一个事务里，这个账号所有还没打款的提现申请按 A 第 1 步处理。写这种封禁的路径只有违规下架（A）和重复领奖（B），包括把 `keep_public` 升级的情况；都走 `writeBan`，拒绝提现只在这里做。
+- 后台批准和登记打款也会检查（`bounty_banned`），提现详情页写明原因；拒绝照常可以。
+- 管理员解除封禁（`bounty.unban`）后马上可以再申请；被拒绝的申请不恢复，扣回的奖励不退。
+- `keep_public` 封禁只禁止参加悬赏，不影响提现。
+- 只看这一个账号的封禁行：别人的收入，包括用悬赏奖励付的查询费变成的收入、别的悬赏奖励，都不受影响。管理员账号和网站账号是分开的，不受影响。
+
+**B. 同一个人用多个账号在同一个悬赏里领了不止一笔**（§11.2）：提现审核时发现，只保留最早的一笔。领这笔奖励的账号写进 `bounty_ban`（`reason = 'multi_account'`），这个账号还没打款的提现申请照 A 第 1 步拒绝、冻结放回，再照 A 的第 2 步扣回（`bounty_reward_clawback`，`awarded_credits` 减去扣回的数，`admin_audit` 记 `bounty.duplicate_clawback`）；封禁期间不能提现（C）。核对的办法不写进本文。
 
 除此之外，已经到账的奖励不会被收回：主人自己提前转私有或删除不追回（Q7）。
 
@@ -344,7 +354,7 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 
 **`bounty_appeal`**：`id`、`bounty_id`、`entry_id`、`run_id`（驳回的申诉为空）、`user_id`、`kind`（`run` / `rejection`）、`note`、`status`（`open` `upheld` `overturned` `partial`）、`decided_by`、`decision_note`、`created_at`、`decided_at`、`rejection_no`（驳回的申诉才有，§2.4）。部分唯一 `(run_id) where kind = 'run'`、`(entry_id, rejection_no) where kind = 'rejection'`：每次只能申诉一次。
 
-**`bounty_ban`**：`user_id` pk、`reason`（`keep_public` `violation` `multi_account`）、`entry_id`、`created_by`（管理员，主人自己触发时为空）、`created_at`。有这一行的账号不能参加、不能开始盲测；已经 `entered` 的参赛变 `disqualified`，进行中的盲测跑完，但不发奖。
+**`bounty_ban`**：`user_id` pk、`reason`（`keep_public` `violation` `multi_account`）、`entry_id`、`created_by`（管理员，主人自己触发时为空）、`created_at`。有这一行的账号不能参加、不能开始盲测；已经 `entered` 的参赛变 `disqualified`，进行中的盲测跑完，但不发奖。`reason` 是 `violation` 或 `multi_account` 时，这个账号也不能提现（§5.4 C）。
 
 **`bounty_settings`**（一行）：`max_open_budget`、默认盲测费、默认次数、默认冷却、默认保持公开天数、`terms_confirmed_at`、`terms_confirmed_by`、`excluded_user_ids`（不能参加的网站账号，O7）、`revision`。
 
@@ -380,7 +390,7 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 | `/bounties/[slug]` | `detail`、`ended` | 返回链接、头图块（学科、状态、"re0 管理员发布 · 日期"、标题、范围）、公告、范围和知识点、规则（12 条）、拿到奖励的 Ree（`n / 名额`）、悬赏条款（折叠）；右栏：奖励、每次盲测、题目数、名额、截止、每人次数、参加人数、奖励池，以及「参加」或「你已参加」。右栏在桌面上吸顶，手机上挪到正文后面 |
 | 同页，参加框 | `enter`、`enter-none` | 选 Ree（不能选的显示成灰色并写原因：正在参加别的悬赏、拿过奖励、没有就绪的知识、已下架）；私有 Ree 的提示；快照、每次盲测、次数、从哪扣；"我知道…"勾选；没有合适的 Ree 时给「去新建 Ree」「用 Claude / Codex 建」 |
 | 同页，参赛卡 | `joined` `run` `pass` `review` `paid` `fail` `cooldown` `nocredit` `error` `rejected` `appeal` `appeal-sent` `appeal-ok` `appeal-no` | 正文最上面一张卡，按参赛和最近一次盲测的状态显示（§2）。`run` 每 5 秒刷新一次进度，跑完自动换卡。`approved` 显示成 `review` 的样子，第 3 步打勾（O2） |
-| `/legal/bounties` | 法律页 `bounty` | 法律页的第四个标签「悬赏条款」，正文照设计稿；`terms_confirmed_at` 为空时显示「占位」标记（O1）。页脚加链接 |
+| `/legal/bounties` | 法律页 `bounty` | 法律页的第四个标签「悬赏条款」，正文是定稿的 12 条（设计稿的 9 条，第 8 条改写成违规扣回加封禁期间不能提现，再加一人一个账号、悬赏结束或取消后的参赛、条款修改三条）；`terms_confirmed_at` 为空时显示「待确认」标记和说明（O1），正文不再是占位。详情页折叠的条款用同样的第 8 条和一人一个账号那条。页脚加链接 |
 
 现在的 `BountiesSoon` 和各处"即将上线"的写法（首页、价格页、`rees-page-head`、`explore-head`、`console-shell` 的 `soon`）在公开页那一期换掉。
 
@@ -502,9 +512,13 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 {结论} 的四种：维持原结果 / The original decision stands；改为过关 / Your run now passes；部分题目已改判，但仍没有过关 / Some questions were changed, but your run still does not pass；撤销驳回 / The rejection was overturned。
 
 **违规下架**用现有的 `takedown` 通知，`params` 加 `bountyClawback`、`bounty`、`paidOut`、`payoutRejected`，页面按这些拼出（O16）：
-- 有扣回：「你的 Ree「{Ree}」因违规被管理员下架：{理由}。悬赏「{悬赏}」的奖励中，还没提现的 {扣回} credits 已扣回。你的账号以后不能再参加悬赏。」/ `"{ree}" was taken down for a violation: {reason}. {amount} credits of your "{bounty}" reward that had not been withdrawn were taken back. Your account can no longer enter bounties.`
-- 有提现申请被拒绝时再加一句：「这笔奖励有一部分在还没打款的提现申请里；那笔申请已被拒绝，冻结的 credits 先放回，再扣回奖励。」/ `Part of the reward was in a payout request that had not been paid. That request was rejected and its credits were released before the reward was taken back.`
+- 有扣回：「你的 Ree「{Ree}」因违规被管理员下架：{理由}。悬赏「{悬赏}」的奖励中，还没提现的 {扣回} credits 已扣回。你的账号以后不能再参加悬赏，解除前也不能提现。」/ `"{ree}" was taken down for a violation: {reason}. {amount} credits of your "{bounty}" reward that had not been withdrawn were taken back. Your account can no longer enter bounties, and can’t withdraw until that is lifted.`
+- 有提现申请被拒绝时再加一句：「你还没打款的提现申请已被拒绝，冻结的 credits 先退回余额，再扣回这笔奖励还没提现的部分。」/ `Your payout request that had not been paid was rejected. Its credits went back to your balance before what was left of the reward was taken back.`
 - 没有可扣回的：「悬赏「{悬赏}」的奖励没有可扣回的部分。」/ `There was nothing left to take back from your "{bounty}" reward.`
+
+**封禁时被拒绝的提现**用现有的 `payout` 通知，`params` 加 `bountyBanned: 1`，正文是管理员写的理由（§5.4 C）：
+- 拒绝（原来是 `pending`）：「你的 {金额} 提现申请已被拒绝：账号被禁止参加悬赏，解除前不能提现。冻结的 credits 已退回余额。」/ `Your {usd} payout was rejected: your account is barred from bounties and can’t withdraw until that is lifted. The held credits were returned to your balance.`
+- 失败（原来是 `approved`）：「你的 {金额} 提现没有打款：账号被禁止参加悬赏，解除前不能提现。冻结的 credits 已退回余额。」/ `Your {usd} payout was not paid: your account is barred from bounties and can’t withdraw until that is lifted. The held credits were returned to your balance.`
 
 网站的结果页和 MCP 的返回用同一套文字。
 
@@ -527,7 +541,7 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 
 ### 11.1 禁止参加悬赏（`bounty_ban`）
 
-三种情况会写进去：保持公开期内主人自己转私有、暂停发布或删除（`keep_public`）；违规下架（`violation`）；一人多账号重复领奖（`multi_account`）。一个账号只有一行：已经因为 `keep_public` 写过的，再因为 `violation` 或 `multi_account` 写时改成后者；反过来不会降回 `keep_public`。写进去之后不能参加、不能开始盲测；已经 `entered` 的参赛变 `disqualified`；`pending_review` 和 `approved` 的自动驳回，理由写明。管理员可以在用户详情里看到，也可以解除（写理由，`bounty.unban`）。这些参赛在写禁止记录的事务提交之后逐个处理；cron 每分钟也扫一遍，补上中途没处理完的。Ree 删除、下架之后它的参赛也一样。
+三种情况会写进去：保持公开期内主人自己转私有、暂停发布或删除（`keep_public`）；违规下架（`violation`）；一人多账号重复领奖（`multi_account`）。一个账号只有一行：已经因为 `keep_public` 写过的，再因为 `violation` 或 `multi_account` 写时改成后者；反过来不会降回 `keep_public`。写进去之后不能参加、不能开始盲测；已经 `entered` 的参赛变 `disqualified`；`pending_review` 和 `approved` 的自动驳回，理由写明。`violation` 和 `multi_account` 还停止这个账号的所有提现，写封禁的同一个事务里拒绝还没打款的提现申请（§5.4 C）；`keep_public` 不影响提现。管理员可以在用户详情里看到，也可以解除（写理由，`bounty.unban`），解除后可以再参加，也可以再提现。这些参赛在写禁止记录的事务提交之后逐个处理；cron 每分钟也扫一遍，补上中途没处理完的。Ree 删除、下架之后它的参赛也一样。
 
 ### 11.2 防作弊
 
@@ -595,7 +609,7 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 
 ## 附录 A. 文案
 
-页面上的文字（列表、详情页的 12 条规则、参加框、参赛卡的 14 种状态、悬赏条款的 9 条、后台的提示）**以设计稿第 47 版为准**，逐字搬进 `i18n/pages/bounties.ts`，不在这里重复。设计稿里写死的数字（200 credits、3 次、6 小时、90 天、8 道题、日期）都换成这个悬赏自己的值。公开规则里不写评分门槛的数字（Q2）。
+页面上的文字（列表、详情页的 12 条规则、参加框、参赛卡的 14 种状态、后台的提示）**以设计稿第 47 版为准**（悬赏条款除外：2026-12-08 定稿成 12 条，见 §7.1 和 O1），逐字搬进 `i18n/pages/bounties.ts`，不在这里重复。设计稿里写死的数字（200 credits、3 次、6 小时、90 天、8 道题、日期）都换成这个悬赏自己的值。公开规则里不写评分门槛的数字（Q2）。
 
 ## 附录 B. 拍板记录
 
@@ -606,3 +620,5 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 **2026-11-30**：U29 管理员下架拿过奖励的 Ree，违规扣回还没提现的，其他理由不扣回；D2 规则和条款写上这条；D3 违规的账号以后不能参加，奖励在还没打款的提现申请里时先拒绝申请再扣回；D5 保留冷却结束通知（发送条件见 O15）。
 
 **2026-12-07**：不做转让；MCP 的操作不需要主人确认；悬赏由 re0 出资。O1–O18（§0.1）全部按本文写的结果做。
+
+**2026-12-08**：`violation` 或 `multi_account` 封禁期间整个账号不能提现，写封禁时拒绝还没打款的提现申请，credits 退回余额，解除后恢复（§5.4 C）；扣回的奖励回到悬赏的预算（`awarded_credits` 减去扣回的数，名额不放回，§5.3）；悬赏条款定稿成 12 条，只剩后台确认（O1）。

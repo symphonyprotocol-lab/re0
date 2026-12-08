@@ -36,11 +36,12 @@ import {
 } from '@/lib/domain/payouts';
 import type { UserRole } from '@/lib/domain/roles';
 import { isWithdrawable } from '@/lib/domain/credits';
+import { banBlocksPayouts } from '@/lib/domain/bounty';
 import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 import { AdminInputError, audit } from '@/lib/services/admin';
 import { bucketStart, trendOf } from '@/lib/services/admin-finance';
 import { effectivePayoutMinimum } from '@/lib/services/payout-minimum';
-import { grantsOf, placeHold, releaseHold, settleHold } from '@/lib/services/credits';
+import { grantsOf, lockGrants, placeHold, releaseHold, settleHold } from '@/lib/services/credits';
 import { latestKyc } from '@/lib/services/kyc';
 import { notify } from '@/lib/services/notices';
 
@@ -65,12 +66,67 @@ export async function withdrawable(executor: Executor, userId: string, lock = fa
 }
 
 /**
- * The per-account lock a payout request takes first, and a bounty takeback
- * before it looks for the payouts drawing on a reward: the two run one after
- * the other (bounty-places.ts lists the lock orders).
+ * The per-account lock a payout request takes first, and a bounty ban that
+ * stops payouts (a takeback writes one) before it looks for the account's
+ * open payouts: the two run one after the other (bounty-places.ts lists the
+ * lock orders).
  */
 export async function lockPayoutsOf(tx: Tx, userId: string): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`payout:${userId}`}))`);
+}
+
+/**
+ * Whether the account has a bounty ban that stops its payouts (`violation`
+ * or `multi_account`, docs/design/bounties.md §5.4). A payout request reads
+ * it under the payout lock, which a ban takes before it is written, so a
+ * request either sees the ban or is there for the ban to reject.
+ */
+export async function payoutsBlocked(executor: Executor, userId: string): Promise<boolean> {
+  const [row] = await executor.select({ reason: schema.bountyBan.reason }).from(schema.bountyBan).where(eq(schema.bountyBan.userId, userId)).limit(1);
+  return banBlocksPayouts(row?.reason);
+}
+
+/**
+ * A bounty ban that stops payouts, inside the ban's transaction (§5.4): the
+ * account's payout lock, then its open payouts, then in one pass the grants
+ * their holds draw on with `alsoLock` (a reward being taken back). Each
+ * payout is rejected (pending) or failed (approved) with `note`, its whole
+ * hold released back to the balance, audited, and its owner told why.
+ * Returns how many there were.
+ */
+export async function releasePayoutsForBan(tx: Tx, input: { userId: string; administratorId: string; note: string; alsoLock?: readonly string[] }, now: Date): Promise<number> {
+  await lockPayoutsOf(tx, input.userId);
+  const rows = await tx
+    .select()
+    .from(schema.payout)
+    .where(and(eq(schema.payout.userId, input.userId), inArray(schema.payout.status, [...OPEN_PAYOUT_STATUSES])))
+    .orderBy(asc(schema.payout.id))
+    .for('update');
+  const holdIds = rows.map((row) => row.holdId).filter((id): id is string => id !== null);
+  const holds = holdIds.length ? await tx.select({ allocations: schema.creditHold.allocations }).from(schema.creditHold).where(inArray(schema.creditHold.id, holdIds)) : [];
+  await lockGrants(tx, [...(input.alsoLock ?? []), ...holds.flatMap((hold) => hold.allocations.map((entry) => entry.grantId))]);
+  const note = input.note;
+  for (const row of rows) {
+    const status = row.status === 'pending' ? ('rejected' as const) : ('failed' as const);
+    if (row.holdId) await releaseHold(tx, row.holdId, { note: `${status} · ${note}` }, now);
+    await tx
+      .update(schema.payout)
+      .set(
+        status === 'rejected'
+          ? { status, reviewNote: note, reviewedBy: input.administratorId, reviewedAt: now, resolvedBy: input.administratorId, resolvedAt: now }
+          : { status, failureReason: note, reviewNote: note, resolvedBy: input.administratorId, resolvedAt: now },
+      )
+      .where(eq(schema.payout.id, row.id));
+    await audit(tx, {
+      administratorId: input.administratorId,
+      action: status === 'rejected' ? 'payout.rejected' : 'payout.failed',
+      target: row.id,
+      before: { status: row.status, user: row.userId, credits: row.credits },
+      after: { status, note, released: row.credits, bountyBan: true },
+    });
+    await notify(tx, { userId: row.userId, kind: 'payout', text: note, params: { status, credits: row.credits, bountyBanned: 1 }, refId: row.id });
+  }
+  return rows.length;
 }
 
 /**
@@ -129,6 +185,7 @@ async function standing(executor: Executor, userId: string, now: Date, lock = fa
     official: account.role === 'official',
     kyc,
     open: open?.status ?? null,
+    bountyBanned: await payoutsBlocked(executor, userId),
     paypalEmail: account.paypalEmail,
     paypalChangedAt: account.paypalEmailChangedAt,
     withdrawable: available,
@@ -212,8 +269,9 @@ export async function setPaypalEmail(userId: string, raw: unknown, now = new Dat
 
 /**
  * Requests a payout of `credits` (default: all withdrawable). Every gate is
- * checked again here under a per-user lock: not official, identity
- * verified, an address past its hold, no payout in progress, a whole number
+ * checked again here under a per-user lock: not official, no bounty ban
+ * that stops payouts (read under the payout lock the ban takes too),
+ * identity verified, an address past its hold, no payout in progress, a whole number
  * from the account's effective minimum up to the earned balance. The credits leave the earned grants
  * in the same transaction (`payout_hold`).
  */
@@ -439,6 +497,7 @@ export async function payoutDetail(id: string) {
   if (!row) return null;
   const latest = await latestKyc(database, row.payout.userId);
   const debt = await openDebt(database, row.payout.userId);
+  const bountyBanned = await payoutsBlocked(database, row.payout.userId);
   const item = listItem(row);
   return {
     payout: item,
@@ -451,10 +510,12 @@ export async function payoutDetail(id: string) {
       paypalEmail: row.account.paypalEmail,
       /** Credits still owed from refunds or chargebacks; approval and payment wait until it is cleared. */
       debt,
+      /** A `violation` or `multi_account` bounty ban: no payout until it is lifted (docs/design/bounties.md §5.4). */
+      bountyBanned,
     },
     kyc: latest ? { id: latest.id, status: latest.status, taxForm: latest.taxForm, declared: Boolean(latest.taxDeclaredAt), legalName: latest.legalName } : null,
-    /** Approval and payment need verified identity, a non-official, active account and no open refund debt (8.4 step 6, review M10). */
-    payable: item.kyc === 'verified' && row.account.role !== 'official' && !row.account.disabledAt && debt === 0,
+    /** Approval and payment need verified identity, a non-official, active account, no open refund debt (8.4 step 6, review M10) and no bounty ban that stops payouts. */
+    payable: item.kyc === 'verified' && row.account.role !== 'official' && !row.account.disabledAt && debt === 0 && !bountyBanned,
   };
 }
 
@@ -471,6 +532,8 @@ async function assertPayable(tx: Tx, userId: string): Promise<void> {
   /* A disabled account, or one that still owes a refund, is not paid (review M10); rejecting it stays possible. */
   if (account?.disabledAt) throw new AdminInputError('disabled');
   if ((await openDebt(tx, userId)) > 0) throw new AdminInputError('debt_open');
+  /* A bounty ban that stops payouts rejects the open ones when it is written; this keeps it so (§5.4). */
+  if (await payoutsBlocked(tx, userId)) throw new AdminInputError('bounty_banned');
   if (kycState(await latestKyc(tx, userId)) !== 'verified') throw new AdminInputError('kyc_required');
 }
 
