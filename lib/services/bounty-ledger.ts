@@ -7,7 +7,7 @@
  */
 import { and, eq } from 'drizzle-orm';
 import { schema, type Tx } from '@/lib/infra/db';
-import { addGrant, clawBackGrant, placeHold, releaseHold, settleHold } from '@/lib/services/credits';
+import { addGrant, clawBackGrant, placeHold, recountAwarded, releaseHold, settleHold } from '@/lib/services/credits';
 
 /**
  * Holds a run's fee from the person's spendable credits (Plan, then welcome,
@@ -91,10 +91,14 @@ export async function grantReward(
  * a violation): only the reward's own grant, only what is still in it, and
  * whatever comes back into it later. The caller releases any open payout
  * drawing on it first, so those credits are back in the grant. Adds what it
- * took to `bounty_entry.clawed_back_credits`.
+ * took to `bounty_entry.clawed_back_credits`, then sets the bounty's
+ * `awarded_credits` again from its entries (credits.ts `recountAwarded`):
+ * the caller holds the bounty's lock.
  */
 export async function clawBackReward(tx: Tx, entryId: string, note: string | null = null, now = new Date()): Promise<number> {
-  const [entry] = await tx.select({ grantId: schema.bountyEntry.awardGrantId }).from(schema.bountyEntry).where(eq(schema.bountyEntry.id, entryId));
+  const [entry] = await tx.select({ grantId: schema.bountyEntry.awardGrantId, bountyId: schema.bountyEntry.bountyId }).from(schema.bountyEntry).where(eq(schema.bountyEntry.id, entryId));
   if (!entry?.grantId) return 0;
-  return clawBackGrant(tx, entry.grantId, entryId, note, now);
+  const taken = await clawBackGrant(tx, entry.grantId, entryId, note, now);
+  await recountAwarded(tx, entry.bountyId);
+  return taken;
 }

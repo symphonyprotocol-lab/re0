@@ -9,6 +9,7 @@
  * them, payout requests included, in both orders; the routes' 401 / 403 /
  * stale; no question in any audit entry or log line.
  */
+import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
@@ -49,6 +50,7 @@ const adminUsers = await import('@/lib/services/admin-users');
 const { settleLeftovers, sweepHeldPlaces } = await import('@/lib/services/bounty-runs');
 const { takeSnapshot } = await import('@/lib/services/bounty-snapshot');
 const { addGrant, placeHold, settleHold } = await import('@/lib/services/credits');
+const { clawBackReward } = await import('@/lib/services/bounty-ledger');
 const apiKeys = await import('@/lib/services/api-keys');
 const { deleteReeTool, updateReeTool } = await import('@/lib/services/mcp-rees');
 const { publishReeTool } = await import('@/lib/services/mcp-publish');
@@ -1114,37 +1116,127 @@ describeWithDb('提现和违规下架同时发生', () => {
 
 describeWithDb('封禁期间不能提现', () => {
   const statusOf = async (payoutId: string) => (await db().select().from(schema.payout).where(eq(schema.payout.id, payoutId)))[0]!;
+  const holdOf = async (holdId: string) => (await db().select().from(schema.creditHold).where(eq(schema.creditHold.id, holdId)))[0]!;
   const ban = (userId: string, reason: 'keep_public' | 'violation' | 'multi_account', createdBy: string | null, note = 'Copied from a book') => {
     barred.push(userId);
     return db().transaction((tx) => bans.writeBan(tx, { userId, reason, entryId: null, createdBy, note }, new Date()));
   };
 
-  it('a violation ban rejects a waiting payout, fails an approved one, gives the credits back, says why, and refuses new requests until it is lifted', async () => {
+  it('a violation ban rejects a waiting payout, gives the credits back, says why, and refuses new requests until it is lifted', async () => {
     const admin = await consoleAdministrator();
-    for (const waiting of ['pending', 'approved'] as const) {
-      const { userId } = await person();
-      await payable(userId);
-      await earned(userId, 5_000);
-      const asked = await payouts.requestPayout(userId, 4_000);
-      if (waiting === 'approved') await payouts.decidePayout(admin.id, asked.id, 'approved', '');
-      expect(await ban(userId, 'violation', admin.id)).toEqual({ written: true, payoutsReleased: 1 });
+    const { userId } = await person();
+    await payable(userId);
+    await earned(userId, 5_000);
+    const asked = await payouts.requestPayout(userId, 4_000);
+    expect(await ban(userId, 'violation', admin.id)).toEqual({ written: true, payoutsReleased: 1 });
 
-      const after = await statusOf(asked.id);
-      expect(after).toMatchObject(waiting === 'pending' ? { status: 'rejected', reviewNote: 'Copied from a book' } : { status: 'failed', failureReason: 'Copied from a book' });
-      expect((await db().select().from(schema.creditHold).where(eq(schema.creditHold.id, asked.holdId!)))[0]!.status).toBe('released');
-      expect((await earnedBalance(db(), userId)).withdrawable).toBe(5_000);
-      const notice = (await noticesOf(userId)).find((row) => row.kind === 'payout' && row.refId === asked.id && row.params.bountyBanned === 1);
-      expect(notice).toMatchObject({ text: 'Copied from a book', params: { status: after.status, credits: 4_000 } });
-      expect((await auditsOf(asked.id)).map((row) => row.action)).toContain(waiting === 'pending' ? 'payout.rejected' : 'payout.failed');
+    expect(await statusOf(asked.id)).toMatchObject({ status: 'rejected', reviewNote: 'Copied from a book' });
+    expect((await holdOf(asked.holdId!)).status).toBe('released');
+    expect((await earnedBalance(db(), userId)).withdrawable).toBe(5_000);
+    const notice = (await noticesOf(userId)).find((row) => row.kind === 'payout' && row.refId === asked.id && row.params.bountyBanned === 1);
+    expect(notice).toMatchObject({ text: 'Copied from a book', params: { status: 'rejected', credits: 4_000 } });
+    expect((await auditsOf(asked.id)).map((row) => row.action)).toContain('payout.rejected');
 
-      expect(await payouts.payoutOverview(userId)).toMatchObject({ stage: 'bounty_banned', withdrawable: 5_000, open: null });
-      expect(await payouts.payoutStanding(userId)).toMatchObject({ stage: 'bounty_banned' });
-      expect(codeOf(await settle(payouts.requestPayout(userId, 4_000)))).toBe('bounty_banned');
+    expect(await payouts.payoutOverview(userId)).toMatchObject({ stage: 'bounty_banned', withdrawable: 5_000, open: null });
+    expect(await payouts.payoutStanding(userId)).toMatchObject({ stage: 'bounty_banned' });
+    expect(codeOf(await settle(payouts.requestPayout(userId, 4_000)))).toBe('bounty_banned');
 
-      await bans.liftBan(admin.id, userId, 'Lifted on appeal: the sources were the owner’s');
-      expect(await payouts.payoutOverview(userId)).toMatchObject({ stage: 'eligible', withdrawable: 5_000 });
-      expect(await payouts.requestPayout(userId, 4_000)).toMatchObject({ status: 'pending', credits: 4_000 });
-    }
+    await bans.liftBan(admin.id, userId, 'Lifted on appeal: the sources were the owner’s');
+    expect(await payouts.payoutOverview(userId)).toMatchObject({ stage: 'eligible', withdrawable: 5_000 });
+    expect(await payouts.requestPayout(userId, 4_000)).toMatchObject({ status: 'pending', credits: 4_000 });
+  });
+
+  it('an approved payout survives a ban, still approved with its hold intact, and can still be recorded as paid', async () => {
+    const admin = await consoleAdministrator();
+    const { userId } = await person();
+    await payable(userId);
+    await earned(userId, 5_000);
+    const asked = await payouts.requestPayout(userId, 4_000);
+    await payouts.decidePayout(admin.id, asked.id, 'approved', '');
+    expect(await ban(userId, 'violation', admin.id)).toEqual({ written: true, payoutsReleased: 0 });
+
+    expect(await statusOf(asked.id)).toMatchObject({ status: 'approved', failureReason: null });
+    expect((await holdOf(asked.holdId!)).status).toBe('held');
+    expect((await earnedBalance(db(), userId)).withdrawable).toBe(1_000);
+    expect((await noticesOf(userId)).filter((row) => row.kind === 'payout' && row.params.bountyBanned === 1)).toEqual([]);
+    expect(await payouts.payoutDetail(asked.id)).toMatchObject({ payable: true, approvable: false, rewardClawedBack: false, user: { bountyBanned: true } });
+    expect(await payouts.payoutOverview(userId)).toMatchObject({ stage: 'bounty_banned' });
+
+    expect(await payouts.recordPayment(admin.id, asked.id, { transferId: uniqueName('T'), paid: '0.40' })).toMatchObject({ status: 'paid', paidCents: 40 });
+    expect((await holdOf(asked.holdId!)).status).toBe('settled');
+    expect(await payouts.payoutOverview(userId)).toMatchObject({ stage: 'bounty_banned', withdrawable: 1_000 });
+  });
+
+  it('an approved payout can be recorded as failed under a ban: the credits come back, but can’t be requested while it lasts', async () => {
+    const admin = await consoleAdministrator();
+    const { userId } = await person();
+    await payable(userId);
+    await earned(userId, 5_000);
+    const asked = await payouts.requestPayout(userId, 4_000);
+    await payouts.decidePayout(admin.id, asked.id, 'approved', '');
+    await ban(userId, 'violation', admin.id);
+
+    expect(await payouts.failPayout(admin.id, asked.id, 'PayPal account limited')).toMatchObject({ status: 'failed', failureReason: 'PayPal account limited' });
+    expect((await holdOf(asked.holdId!)).status).toBe('released');
+    expect((await earnedBalance(db(), userId)).withdrawable).toBe(5_000);
+    expect(await payouts.payoutOverview(userId)).toMatchObject({ stage: 'bounty_banned', withdrawable: 5_000 });
+    expect(codeOf(await settle(payouts.requestPayout(userId, 4_000)))).toBe('bounty_banned');
+  });
+
+  it('nothing new is approved under a ban; a request still waiting can be rejected', async () => {
+    const admin = await consoleAdministrator();
+    const { userId } = await person();
+    await payable(userId);
+    await earned(userId, 5_000);
+    await ban(userId, 'multi_account', admin.id);
+    /* Written directly: the ban refuses new requests. */
+    const waiting = await payoutOf(userId, 2_000, 'pending');
+    await refused(payouts.decidePayout(admin.id, waiting.id, 'approved', ''), 'bounty_banned');
+    expect(await payouts.payoutDetail(waiting.id)).toMatchObject({ payable: true, approvable: false });
+    expect(await statusOf(waiting.id)).toMatchObject({ status: 'pending' });
+    expect(await payouts.decidePayout(admin.id, waiting.id, 'rejected', 'Not while barred')).toMatchObject({ status: 'rejected' });
+    expect((await earnedBalance(db(), userId)).withdrawable).toBe(5_000);
+  });
+
+  it('a violation takedown fails an approved payout drawing on the reward: the reward comes back whole and is taken back, and the payout is never recorded as paid', async () => {
+    const admin = await consoleAdministrator();
+    const b = await liveBounty();
+    const winner = await entryIn(b, 'awarded');
+    const reward = b.rewardCredits;
+    const approved = await payoutOf(winner.userId, 6_000, 'approved');
+    expect((await holdOf(approved.holdId!)).allocations.map((part) => part.grantId)).toEqual([winner.awardGrantId]);
+    expect(await takedown.rewardStanding(db(), winner.id)).toMatchObject({ inPayouts: 6_000, reclaim: reward });
+    await takeDownRee(admin.id, winner.reeId, 'Copied from a book', new Date(), violation);
+
+    expect(await statusOf(approved.id)).toMatchObject({ status: 'failed', failureReason: 'Copied from a book' });
+    expect((await holdOf(approved.holdId!)).status).toBe('released');
+    expect(await grantRow(winner.awardGrantId!)).toMatchObject({ remaining: 0, clawedBackEntryId: winner.id });
+    expect((await entryRow(winner.id)).clawedBackCredits).toBe(reward);
+    expect((await bountyRow(b.id)).awardedCredits).toBe(0);
+    const notice = (await noticesOf(winner.userId)).find((row) => row.kind === 'payout' && row.refId === approved.id);
+    expect(notice).toMatchObject({ text: 'Copied from a book', params: { status: 'failed', credits: 6_000, bountyBanned: 1 } });
+    expect((await noticesOf(winner.userId)).find((row) => row.kind === 'takedown')?.params).toMatchObject({ bountyClawback: reward, payoutRejected: 1 });
+    expect((await auditsOf(approved.id)).map((row) => row.action)).toContain('payout.failed');
+    await refused(payouts.recordPayment(admin.id, approved.id, { transferId: uniqueName('T'), paid: '0.60' }), 'stale');
+  });
+
+  it('a payout drawing on a reward taken back is refused as paid and can only fail; what comes back is taken back again', async () => {
+    const admin = await consoleAdministrator();
+    const b = await liveBounty();
+    const winner = await entryIn(b, 'awarded');
+    const reward = b.rewardCredits;
+    await payable(winner.userId);
+    const approved = await payoutOf(winner.userId, 6_000, 'approved');
+    /* A takeback that left the payout alone: only what was not held is taken. */
+    expect(await db().transaction((tx) => clawBackReward(tx, winner.id, 'copied knowledge'))).toBe(reward - 6_000);
+
+    expect(await payouts.payoutDetail(approved.id)).toMatchObject({ payable: false, approvable: false, rewardClawedBack: true });
+    await refused(payouts.recordPayment(admin.id, approved.id, { transferId: uniqueName('T'), paid: '0.60' }), 'reward_clawed_back');
+    expect(await statusOf(approved.id)).toMatchObject({ status: 'approved', transferId: null });
+    expect(await payouts.failPayout(admin.id, approved.id, 'Reward taken back')).toMatchObject({ status: 'failed' });
+    expect(await grantRow(winner.awardGrantId!)).toMatchObject({ remaining: 0, clawedBackEntryId: winner.id });
+    expect((await entryRow(winner.id)).clawedBackCredits).toBe(reward);
+    expect((await earnedBalance(db(), winner.userId)).withdrawable).toBe(0);
   });
 
   it('a second reward taken back (multi_account) stops payouts too', async () => {
@@ -1216,6 +1308,143 @@ describeWithDb('封禁期间不能提现', () => {
     /* Taking it back again takes nothing and lowers nothing. */
     await refused(takedown.clawBackDuplicate(admin.id, winner.id, 'Same person again'), 'stale');
     expect((await bountyRow(b.id)).awardedCredits).toBe(8_000 + reward);
+  });
+});
+
+describeWithDb('封禁和批准、登记打款同时发生（在提现申请行上相遇）', () => {
+  const statusOf = async (payoutId: string) => (await db().select().from(schema.payout).where(eq(schema.payout.id, payoutId)))[0]!;
+  /** The stand-in: the payout row, held, so both changes queue on it in the order they came. */
+  const rowOf = (payoutId: string) => (tx: TxOf) => tx.select({ id: schema.payout.id }).from(schema.payout).where(eq(schema.payout.id, payoutId)).for('update');
+  const ban = (userId: string, createdBy: string) => {
+    barred.push(userId);
+    return db().transaction((tx) => bans.writeBan(tx, { userId, reason: 'violation', entryId: null, createdBy, note: 'Copied from a book' }, new Date()));
+  };
+
+  it('a ban and an approval, in either order: approved first, it stays approved; the ban first, it is rejected and the approval is stale', async () => {
+    const admin = await consoleAdministrator();
+    for (const order of ['approve first', 'ban first'] as const) {
+      const { userId } = await person();
+      await payable(userId);
+      await earned(userId, 5_000);
+      const asked = await payouts.requestPayout(userId, 4_000);
+      const approve = () => payouts.decidePayout(admin.id, asked.id, 'approved', '');
+      const bar = () => ban(userId, admin.id);
+      if (order === 'approve first') {
+        const [approved, barredNow] = await inTurn(rowOf(asked.id), approve, bar);
+        expect(approved).toMatchObject({ ok: true, value: { status: 'approved' } });
+        expect(barredNow).toMatchObject({ ok: true, value: { written: true, payoutsReleased: 0 } });
+        expect(await statusOf(asked.id)).toMatchObject({ status: 'approved' });
+        expect((await earnedBalance(db(), userId)).withdrawable).toBe(1_000);
+      } else {
+        const [barredNow, approved] = await inTurn(rowOf(asked.id), bar, approve);
+        expect(barredNow).toMatchObject({ ok: true, value: { written: true, payoutsReleased: 1 } });
+        expect(codeOf(approved)).toBe('stale');
+        expect(await statusOf(asked.id)).toMatchObject({ status: 'rejected' });
+        expect((await earnedBalance(db(), userId)).withdrawable).toBe(5_000);
+      }
+    }
+  });
+
+  it('a ban and recording an approved payout as paid, in either order: it is paid', async () => {
+    const admin = await consoleAdministrator();
+    for (const order of ['paid first', 'ban first'] as const) {
+      const { userId } = await person();
+      await payable(userId);
+      await earned(userId, 5_000);
+      const asked = await payouts.requestPayout(userId, 4_000);
+      await payouts.decidePayout(admin.id, asked.id, 'approved', '');
+      const pay = () => payouts.recordPayment(admin.id, asked.id, { transferId: uniqueName('T'), paid: '0.40' });
+      const bar = () => ban(userId, admin.id);
+      const [first, second] = order === 'paid first' ? await inTurn(rowOf(asked.id), pay, bar) : await inTurn(rowOf(asked.id), bar, pay);
+      expect(first.ok).toBe(true);
+      expect(second.ok).toBe(true);
+      expect(await statusOf(asked.id)).toMatchObject({ status: 'paid', paidCents: 40 });
+      expect((await earnedBalance(db(), userId)).withdrawable).toBe(1_000);
+      expect(await payouts.payoutOverview(userId)).toMatchObject({ stage: 'bounty_banned' });
+    }
+  });
+
+  it('a violation takedown and recording a payout drawing on the reward as paid, in either order: paid and the rest taken back, or failed and all of it taken back', async () => {
+    const admin = await consoleAdministrator();
+    for (const order of ['paid first', 'takedown first'] as const) {
+      const b = await liveBounty();
+      const winner = await entryIn(b, 'awarded');
+      const reward = b.rewardCredits;
+      await payable(winner.userId);
+      const approved = await payoutOf(winner.userId, 6_000, 'approved');
+      const pay = () => payouts.recordPayment(admin.id, approved.id, { transferId: uniqueName('T'), paid: '0.60' });
+      const take = () => takeDownRee(admin.id, winner.reeId, 'Copied from a book', new Date(), violation);
+      if (order === 'paid first') {
+        const [paid, taken] = await inTurn(rowOf(approved.id), pay, take);
+        expect(paid.ok).toBe(true);
+        expect(taken.ok).toBe(true);
+        expect(await statusOf(approved.id)).toMatchObject({ status: 'paid' });
+        expect((await entryRow(winner.id)).clawedBackCredits).toBe(reward - 6_000);
+        expect((await bountyRow(b.id)).awardedCredits).toBe(6_000);
+      } else {
+        const [taken, paid] = await inTurn(rowOf(approved.id), take, pay);
+        expect(taken.ok).toBe(true);
+        expect(codeOf(paid)).toBe('stale');
+        expect(await statusOf(approved.id)).toMatchObject({ status: 'failed' });
+        expect((await entryRow(winner.id)).clawedBackCredits).toBe(reward);
+        expect((await bountyRow(b.id)).awardedCredits).toBe(0);
+      }
+      expect(await grantRow(winner.awardGrantId!)).toMatchObject({ remaining: 0, clawedBackEntryId: winner.id });
+    }
+  });
+});
+
+describeWithDb('扣回后的预算', () => {
+  it('the console’s rewards-paid figure is net of what was taken back', async () => {
+    const admin = await consoleAdministrator();
+    const b = await liveBounty();
+    const winner = await entryIn(b, 'awarded');
+    await payoutOf(winner.userId, 8_000, 'paid');
+    const before = (await adminBounties.bountyFigures(admin)).rewardsPaid;
+    await takeDownRee(admin.id, winner.reeId, 'Copied from a book', new Date(), violation);
+    expect(before - (await adminBounties.bountyFigures(admin)).rewardsPaid).toBe(b.rewardCredits - 8_000);
+  });
+
+  it('0112 sets awarded_credits from the entries, and leaves a bounty with a missing reward grant or a figure out of range alone', async () => {
+    const won: { b: Bounty; entry: Awaited<ReturnType<typeof entryIn>> }[] = [];
+    for (let n = 0; n < 5; n += 1) {
+      const b = await liveBounty();
+      won.push({ b, entry: await entryIn(b, 'awarded') });
+    }
+    const [taken, missing, negative, over, untouched] = won;
+    const reward = taken!.b.rewardCredits;
+    const ids = won.map((one) => one.b.id);
+    const update = readFileSync('db/migrations/0112_bounty_clawback_budget.sql', 'utf8');
+    expect(update.match(/^UPDATE/gm)).toHaveLength(1);
+    const rollback = new Error('rollback');
+    let seen: Record<string, number> = {};
+    let again: Record<string, number> = {};
+    const awarded = async (executor: Pick<TxOf, 'select'>) =>
+      Object.fromEntries((await executor.select({ id: schema.bounty.id, n: schema.bounty.awardedCredits }).from(schema.bounty).where(inArray(schema.bounty.id, ids))).map((row) => [row.id, row.n]));
+    await expect(
+      db().transaction(async (tx) => {
+        const clawed = (entryId: string, n: number) => tx.update(schema.bountyEntry).set({ clawedBackCredits: n }).where(eq(schema.bountyEntry.id, entryId));
+        await clawed(taken!.entry.id, 3_000);
+        /* A reward grant gone: only with the check that ties it to `awarded` dropped, rolled back with the rest. */
+        await tx.execute(sql.raw(`alter table "bounty_entry" drop constraint "bounty_entry_award_check"`));
+        await clawed(missing!.entry.id, 3_000);
+        await tx.update(schema.bountyEntry).set({ awardGrantId: null }).where(eq(schema.bountyEntry.id, missing!.entry.id));
+        /* Below 0, and above the budget. */
+        await clawed(negative!.entry.id, reward + 1_000);
+        await tx.update(schema.creditGrant).set({ amount: over!.b.budgetCredits + 10_000 }).where(eq(schema.creditGrant.id, over!.entry.awardGrantId!));
+        await clawed(over!.entry.id, 1_000);
+        await tx.execute(sql.raw(update));
+        seen = await awarded(tx);
+        await tx.execute(sql.raw(update));
+        again = await awarded(tx);
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
+    expect(seen).toEqual({ [taken!.b.id]: reward - 3_000, [missing!.b.id]: reward, [negative!.b.id]: reward, [over!.b.id]: reward, [untouched!.b.id]: reward });
+    expect(again).toEqual(seen);
+    /* Nothing of it stayed. */
+    expect(await awarded(db())).toEqual(Object.fromEntries(ids.map((id) => [id, reward])));
+    expect((await entryRow(taken!.entry.id)).clawedBackCredits).toBe(0);
   });
 });
 

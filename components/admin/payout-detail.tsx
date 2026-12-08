@@ -50,8 +50,8 @@ export async function PayoutDetailPage({ administrator, id, payment, query }: { 
   const crumb = from.startsWith('/admin/payout-history') ? t.console.nav['payout-history'] : from.startsWith('/admin/users') ? t.console.nav.users : t.console.nav.payouts;
   const payee = { name: user.name, paypal: payout.paypalEmail };
   const amount = creditsUsd(payout.credits);
-  /* Why approving or paying is not possible now, most basic reason first (the service's `payable`). */
-  const blocked = data.payable
+  /* Why approving is not possible now, most basic reason first (the service's `approvable`); paying needs `payable` only. */
+  const blocked = data.approvable
     ? undefined
     : payout.kyc !== 'verified'
       ? d.blocked.kyc
@@ -59,9 +59,11 @@ export async function PayoutDetailPage({ administrator, id, payment, query }: { 
         ? d.blocked.official
         : user.disabled
           ? d.blocked.disabled
-          : user.bountyBanned
-            ? d.blocked.bountyBanned
-            : fill(d.blocked.debt, { credits: n(user.debt) });
+          : user.debt > 0
+            ? fill(d.blocked.debt, { credits: n(user.debt) })
+            : data.rewardClawedBack
+              ? d.blocked.rewardClawedBack
+              : d.blocked.bountyBanned;
   const paypalChanged = !finished && user.paypalEmail && user.paypalEmail !== payout.paypalEmail ? fill(d.paypalChanged, { email: user.paypalEmail }) : undefined;
   const identity = [kyc?.legalName, payout.taxForm ? fill(d.taxValue, { form: payout.taxForm }) : null].filter(Boolean).join(' · ') || '—';
   const kycLink = kyc && <OpenLink href={`/admin/kyc/${kyc.id}?from=${self}`}>{d.viewKyc}</OpenLink>;
@@ -176,9 +178,14 @@ export async function PayoutDetailPage({ administrator, id, payment, query }: { 
           <div className="cn-steps">{steps}</div>
           {payment ? (
             <>
-              {blocked && (
+              {!data.payable && (
                 <Note tone="warn" role="status">
-                  {d.paymentPaused}
+                  {data.rewardClawedBack ? d.blocked.rewardClawedBack : d.paymentPaused}
+                </Note>
+              )}
+              {data.payable && user.bountyBanned && (
+                <Note tone="warn" role="status">
+                  {d.blocked.bountyBannedApproved}
                 </Note>
               )}
               <div className="cn-2">
@@ -191,7 +198,7 @@ export async function PayoutDetailPage({ administrator, id, payment, query }: { 
               <FundingSummaryCard t={t} locale={locale} data={funding} />
               <div className="cn-stack">
                 {applicant}
-                <PayoutReview id={payout.id} credits={payout.credits} payee={payee} allowed={data.payable} blocked={blocked} notice={paypalChanged} paymentHref={`/admin/payouts/${payout.id}/payment${suffix}`} />
+                <PayoutReview id={payout.id} credits={payout.credits} payee={payee} allowed={data.approvable} blocked={blocked} notice={paypalChanged} paymentHref={`/admin/payouts/${payout.id}/payment${suffix}`} />
               </div>
             </div>
           )}

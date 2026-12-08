@@ -2,11 +2,14 @@
  * Taking back a bounty reward (docs/design/bounties.md §5.4): after a
  * takedown for a violation (A), or when one person won one bounty twice
  * through several accounts (B). The account is barred from bounties, and
- * the ban stops every payout of it until it is lifted: a payout request not
- * paid yet is rejected (pending) or failed (approved) first, its whole hold
- * released back to the balance. Then everything left in the reward's own
- * grant is taken back, and the bounty's `awarded_credits` drops by as much.
- * What was paid out, converted to Pack credits (O18) or spent on re0 is not
+ * until that is lifted it can't request a payout and none of its payouts is
+ * approved. A payout request waiting for review is rejected, and an approved
+ * one whose hold draws on the reward is failed, each hold released back to
+ * the balance whole; an approved payout drawing only on other earnings stays
+ * for an administrator to record as paid or failed. Then everything left in
+ * the reward's own grant is taken back, and the bounty's `awarded_credits` is
+ * set again from its entries, so what came back returns to its budget. What
+ * was paid out, converted to Pack credits (O18) or spent on re0 is not
  * pursued, and the owner's other earnings stay in the balance.
  *
  * Takedowns for any other reason take nothing back and bar nobody.
@@ -19,6 +22,7 @@ import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 import { AdminInputError, assertConsole, audit, type Administrator } from '@/lib/services/admin';
 import { writeBan, settleBan } from '@/lib/services/bounty-bans';
 import { clawBackReward } from '@/lib/services/bounty-ledger';
+import { recountAwarded } from '@/lib/services/credits';
 import { actingAdministrator, lockEntry, noticeHead } from '@/lib/services/bounty-places';
 
 const { bounty, bountyEntry, creditGrant, creditHold, creditEntry, payout } = schema;
@@ -54,7 +58,7 @@ export interface RewardStanding {
   reward: number;
   /** Still in the grant, not held by anything. */
   remaining: number;
-  /** Held by payout requests not paid yet: rejected first, then taken back. */
+  /** Held by open payout requests (waiting for review, or approved and drawing on this reward): rejected or failed first, then taken back. */
   inPayouts: number;
   payouts: { id: string; status: 'pending' | 'approved'; credits: number }[];
   /** Withdrawn: paid out by PayPal. Not pursued. */
@@ -129,21 +133,27 @@ async function takenBack(executor: Executor, grantId: string): Promise<boolean> 
 }
 
 /**
- * Bars the account, which rejects or fails every payout of it not paid yet
- * and releases their holds (bounty-bans.ts `writeBan`), then takes back what
- * is left of the reward. The caller holds the bounty's lock, then the
- * entry's. The ban takes the account's payout lock first, so a payout
- * request runs wholly before or after this one; then the open payouts, then,
- * in one pass, the reward's grant and every grant their holds give back to
- * (credits.ts `lockGrants`). Taking the reward back lowers the bounty's
- * `awarded_credits` by what it took (credits.ts `takeRemaining`). A reward
- * taken back already has nothing left to take: only the bar is written.
+ * Bars the account (bounty-bans.ts `writeBan`): its payout requests waiting
+ * for review are rejected, and an approved one whose hold draws on this
+ * reward is failed, their holds released back to the balance; approved
+ * payouts drawing only on other earnings stay for an administrator. Then
+ * what is left of the reward is taken back, the part those payouts held
+ * included, and the bounty's `awarded_credits` is set again from its
+ * entries (credits.ts `recountAwarded`). The caller holds the bounty's lock,
+ * then the entry's. The ban takes the account's payout lock first, so a
+ * payout request runs wholly before or after this one; then the open payout
+ * rows, then, in one pass, the reward's grant and every grant the released
+ * holds give back to (credits.ts `lockGrants`). A reward taken back already
+ * has nothing left to take: the bar is written, and a payout still holding
+ * part of it is failed (what comes back is taken back again).
  */
-async function takeBack(tx: Tx, administratorId: string, won: Pick<WonEntry, 'entryId' | 'userId' | 'grantId'>, why: 'violation' | 'multi_account', reason: string, now: Date) {
+async function takeBack(tx: Tx, administratorId: string, won: Pick<WonEntry, 'entryId' | 'bountyId' | 'userId' | 'grantId'>, why: 'violation' | 'multi_account', reason: string, now: Date) {
   const already = await takenBack(tx, won.grantId);
-  const { payoutsReleased } = await writeBan(tx, { userId: won.userId, reason: why, entryId: won.entryId, createdBy: administratorId, note: reason }, now, { alsoLock: already ? [] : [won.grantId] });
+  const { payoutsReleased } = await writeBan(tx, { userId: won.userId, reason: why, entryId: won.entryId, createdBy: administratorId, note: reason }, now, { alsoLock: [won.grantId], failHolding: won.grantId });
   const before = await rewardStanding(tx, won.entryId);
   const reclaimed = already ? 0 : await clawBackReward(tx, won.entryId, why === 'violation' ? 'taken down for a violation' : 'a second reward in one bounty', now);
+  /* Taken back before: a payout failed above may have brought some of it back, taken back again on the entry only. */
+  if (already) await recountAwarded(tx, won.bountyId);
   return { reclaimed, payoutsReleased, paidOut: before?.paidOut ?? 0, converted: before?.converted ?? 0 };
 }
 
@@ -200,8 +210,9 @@ export async function payoutRewards(payoutId: string): Promise<PayoutReward[]> {
 
 /**
  * §5.4 B: a reward found to be one person's second in one bounty, through
- * another account. The payout requests holding it are rejected, what is left
- * of it is taken back, and the account is barred (`multi_account`); audited
+ * another account. The payout requests holding it are rejected (pending) or
+ * failed (approved), what is left of it is taken back, and the account is
+ * barred (`multi_account`); audited
  * `bounty.duplicate_clawback`. How the accounts were matched is the
  * administrator's call, recorded in the reason (3–300 characters).
  */
@@ -215,7 +226,7 @@ export async function clawBackDuplicate(administratorId: string, entryId: string
     const { entry, row } = locked;
     if (entry.status !== 'awarded' || !entry.awardGrantId) throw new AdminInputError('stale');
     if (await takenBack(tx, entry.awardGrantId)) throw new AdminInputError('stale');
-    const done = await takeBack(tx, administratorId, { entryId: entry.id, userId: entry.userId, grantId: entry.awardGrantId }, 'multi_account', reason, now);
+    const done = await takeBack(tx, administratorId, { entryId: entry.id, bountyId: entry.bountyId, userId: entry.userId, grantId: entry.awardGrantId }, 'multi_account', reason, now);
     await audit(tx, { administratorId, action: 'bounty.duplicate_clawback', target: row.id, before: { entry: entry.id, user: entry.userId, paidOut: done.paidOut }, after: { reason, reclaimed: done.reclaimed, payoutsReleased: done.payoutsReleased } });
     return { reclaimed: done.reclaimed, payoutsReleased: done.payoutsReleased, userId: entry.userId };
   });
