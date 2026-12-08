@@ -7,10 +7,11 @@ import { api } from '@/lib/client/upload';
 import { formatCentsUsd, formatCreditsUsd } from '@/lib/domain/payouts';
 import type { Messages } from '@/i18n';
 import { useI18n } from '@/i18n/client';
-import { fill, formatDateTime, formatNumber, formatRelative, plural } from '@/i18n/format';
+import { fill, formatDateTime, formatNumber, formatRelative, formatShortDate, plural } from '@/i18n/format';
+import { momentWords } from '@/components/bounties/words';
 import type { Locale } from '@/i18n/locale';
 import { NOTICE_PAGE_SIZES } from '@/lib/constants';
-import { groupOf, NOTICE_GROUPS, noticesHref, type NoticeGroup } from '@/lib/domain/notice-groups';
+import { groupOfNotice, NOTICE_GROUPS, noticesHref, type NoticeGroup } from '@/lib/domain/notice-groups';
 import { Icon, type IconName } from '@/components/ui/icons';
 import { ListPager } from '@/components/ui/kit/list-pager';
 import { Button, buttonClass, StateCard } from '@/components/ui/kit/parts';
@@ -25,11 +26,14 @@ export interface NoticeItem {
   createdAt: string;
 }
 
+/** The icon's tint by group (v47 `.g-money .ni`, `.g-bounty .ni`); the rest stay grey. */
+const TINT: Partial<Record<NoticeGroup, string>> = { money: ' is-done', bounty: ' is-warn' };
+
 const ROLES = ['normal', 'verified', 'official'] as const;
 const roleName = (t: Messages, value: unknown) => ((ROLES as readonly unknown[]).includes(value) ? t.roles.roles[value as (typeof ROLES)[number]] : String(value ?? ''));
 
 /** One notice in the reader's language, from its kind and params; the administrator's words follow it. */
-function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClosed: boolean): { line: string; icon: IconName; href: string | null; action: string | null; reason: string | null; more?: { href: string; action: string } } {
+function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClosed: boolean, now: number): { line: string; icon: IconName; href: string | null; action: string | null; reason: string | null; more?: { href: string; action: string } } {
   const l = t.notices.lines;
   const o = t.notices.open;
   const p = notice.params;
@@ -37,6 +41,21 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClose
   const reeId = typeof p.reeId === 'string' ? p.reeId : notice.refId;
   switch (notice.kind) {
     case 'takedown':
+      /* A bounty winner taken down for a violation: what of the reward was taken back (§10.1, O16). */
+      if (p.bountyClawback !== undefined && p.bountyClawback !== null) {
+        const bounty = String((locale === 'zh' ? p.titleZh : p.titleEn) ?? p.titleZh ?? '');
+        const amount = Number(p.bountyClawback) || 0;
+        const why = (reason ?? '').trim().replace(/[。．.!！]+$/u, '');
+        const line = [
+          fill(l.takedownViolation, { ree: String(p.ree ?? ''), reason: why }),
+          amount > 0 ? fill(l.takedownClawback, { bounty, amount: formatNumber(amount, locale) }) : fill(l.takedownNothing, { bounty }),
+          l.takedownBanned,
+          Number(p.payoutRejected) === 1 ? l.takedownPayout : '',
+        ].filter(Boolean).join(locale === 'zh' ? '' : ' ');
+        /* v47: to the balance the reward left, and to the terms that say why. */
+        return { line, icon: 'lock', href: '/settings?tab=balance', action: o.billing, reason: null, more: { href: '/legal/bounties', action: o.bountyTerms } };
+      }
+    // falls through
     case 'restore':
       return {
         line: fill(notice.kind === 'takedown' ? l.takedown : l.restore, { ree: String(p.ree ?? '') }),
@@ -162,6 +181,39 @@ function describe(t: Messages, locale: Locale, notice: NoticeItem, identityClose
       const why = key === 'review' && reason ? reason.trim().replace(/[。．.!！]+$/u, '') : (l.bountyRejectedWhy[key] ?? l.bountyRejectedWhy.review);
       return { line: fill(l.bountyRejected, { ree: String(p.ree ?? ''), bounty, reason: why }), icon: 'trophy', href, action: o.bounty, reason: null };
     }
+    case 'bounty_run_passed':
+    case 'bounty_run_failed':
+    case 'bounty_run_error':
+    case 'bounty_appeal_decided':
+    case 'bounty_cooldown_over': {
+      const bounty = String((locale === 'zh' ? p.titleZh : p.titleEn) ?? p.titleZh ?? '');
+      const href = typeof p.bounty === 'string' ? `/bounties/${p.bounty}` : null;
+      const n = (value: unknown) => formatNumber(Number(value) || 0, locale);
+      const ree = String(p.ree ?? '');
+      /* Icons and links as v47's notices: a pass wears the trophy; a failure with runs left asks to try again; a cooldown over sends back to the bounty. */
+      const base = { icon: 'trophy' as IconName, href, action: o.viewBounty, reason: null };
+      switch (notice.kind) {
+        case 'bounty_run_passed':
+          return { ...base, line: Number(p.public) === 1 || typeof p.until !== 'string' ? fill(l.bountyRunPassed, { ree, bounty }) : fill(l.bountyRunPassedPrivate, { ree, bounty, date: formatShortDate(p.until, now, locale) }) };
+        case 'bounty_run_failed': {
+          const left = Number(p.left) || 0;
+          const counts = { ree, bounty, score: n(p.score), n: n(p.passed), total: n(p.total), left: n(left) };
+          const line = left === 0 ? fill(l.bountyRunFailedLast, counts) : typeof p.after === 'string' ? fill(plural(left, l.bountyRunFailed), { ...counts, time: momentWords(p.after, now, locale) }) : fill(plural(left, l.bountyRunFailedNow), counts);
+          return { ...base, icon: 'close', line, action: left > 0 ? o.retry : o.viewBounty };
+        }
+        case 'bounty_run_error':
+          return { ...base, icon: 'alert', line: fill(l.bountyRunError, { fee: n(p.fee) }) };
+        case 'bounty_appeal_decided': {
+          const outcome = l.bountyAppealOutcome[String(p.outcome) as keyof typeof l.bountyAppealOutcome] ?? l.bountyAppealOutcome.upheld;
+          /* v47: the admin's note reads on in the line itself (「撤销驳回。核对后，……」). */
+          const note = (reason ?? '').trim();
+          const line = fill(l.bountyAppealDecided, { bounty, outcome });
+          return { ...base, icon: p.outcome === 'upheld' ? 'info' : 'check', line: note ? `${line}${locale === 'zh' ? '' : ' '}${note}` : line };
+        }
+        default:
+          return { ...base, icon: 'clock', line: fill(l.bountyCooldownOver, { bounty, ree, left: n(p.left), fee: n(p.fee) }), action: o.goBounty };
+      }
+    }
     case 'chats_removal':
       /* Once, by migration 0067: private conversations became private posts, and the old ones go a week later. */
       return { line: l.chatsRemoval, icon: 'info', href: '/me/posts?tab=private', action: o.privatePosts, reason: null };
@@ -243,11 +295,11 @@ export function NoticesTab({ items, total, page, size, unread, group = 'all', id
       ) : (
         <ul className="acct-notices">
           {items.map((item) => {
-            const notice = describe(t, locale, item, identityClosed);
+            const notice = describe(t, locale, item, identityClosed, now);
             const isNew = fresh.has(item.id);
             return (
               <li key={item.id} className={isNew ? 'is-new' : undefined}>
-                <span className={`acct-row-icon${groupOf(item.kind) === 'money' ? ' is-done' : ''}`}>
+                <span className={`acct-row-icon${TINT[groupOfNotice(item) ?? 'all'] ?? ''}`}>
                   <Icon name={notice.icon} className="" />
                 </span>
                 <div className="acct-row-text">

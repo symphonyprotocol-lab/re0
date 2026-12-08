@@ -45,4 +45,22 @@ describeWithDb('the notices by group', () => {
     expect((await listNoticesIn(other, 'posts', 1)).unread).toBe(1);
     expect(await listNoticesIn(other, 'money', 1)).toMatchObject({ total: 0, page: 1, items: [] });
   });
+
+  it('lists a takedown that took a bounty reward back under 悬赏, not 账号; any other takedown stays under 账号', async () => {
+    const reader = await account();
+    const at = (minute: number) => new Date(Date.UTC(2026, 10, 2, 0, minute));
+    await db().insert(schema.notice).values([
+      { userId: reader, kind: 'takedown' as const, params: { ree: 'r', bountyClawback: 15_000 }, createdAt: at(1) },
+      { userId: reader, kind: 'takedown' as const, params: { ree: 'r', bountyClawback: 0 }, createdAt: at(2) },
+      { userId: reader, kind: 'takedown' as const, params: { ree: 'r', bountyClawback: null }, createdAt: at(3) },
+      { userId: reader, kind: 'takedown' as const, createdAt: at(4) },
+      { userId: reader, kind: 'bounty_run_error' as const, params: { fee: 200 }, createdAt: at(5) },
+    ]);
+    const bounty = await listNoticesIn(reader, 'bounty', 1);
+    expect(bounty.total).toBe(3);
+    expect(bounty.items.map((item) => [item.kind, item.params.bountyClawback ?? null])).toEqual([['bounty_run_error', null], ['takedown', 0], ['takedown', 15_000]]);
+    const others = await listNoticesIn(reader, 'account', 1);
+    expect(others.total).toBe(2);
+    expect(others.items.map((item) => item.createdAt.getTime())).toEqual([at(4).getTime(), at(3).getTime()]);
+  });
 });

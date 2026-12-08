@@ -50,6 +50,7 @@ import * as reePage from './pages/ree-page';
 import * as content from './pages/content';
 import * as explore from './pages/explore';
 import * as myRees from './pages/my-rees';
+import * as myBounties from './pages/my-bounties';
 import * as reeCreate from './pages/ree-create';
 import type { Locale } from './locale';
 
@@ -80,6 +81,7 @@ const redesign = {
   explore,
   home,
   keepPublic,
+  myBounties,
   publicPages,
   myRees,
   reeCreate,

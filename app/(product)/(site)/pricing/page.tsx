@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import type { ReactNode } from 'react';
 import { CREDIT_USD, EARNED_MATURITY_DAYS, KNOWLEDGE_INITIAL_HOLD, QUERY_BASE_FEE, QUERY_FEE } from '@/lib/constants';
+import { BOUNTY_DEFAULTS } from '@/lib/domain/bounty';
 import { welcomeCredits } from '@/lib/services/signup-reward';
 import { publicCopyValues } from '@/lib/services/public-copy';
 import { currentUser } from '@/lib/http/session';
@@ -139,7 +140,7 @@ export default async function PricingPage() {
           ))}
           <div>
             <dt>{c.bountyCost.activity}</dt>
-            <dd>{c.bountyCost.cost}</dd>
+            <dd>{fill(c.bountyCost.cost, { fee: n(BOUNTY_DEFAULTS.runFeeCredits) })}</dd>
           </div>
         </dl>
       </section>

@@ -51,6 +51,17 @@ export function groupOf(kind: string): Exclude<NoticeGroup, 'all'> | null {
   return Object.hasOwn(GROUP_OF, kind) ? GROUP_OF[kind as NoticeKind] : null;
 }
 
+/** A takedown that took a bounty reward back (§10.1, O16) is about the bounty: v47 lists it under 悬赏, not 账号. */
+export function isBountyTakedown(notice: { kind: string; params: unknown }): boolean {
+  const params = notice.params as Record<string, unknown> | null;
+  return notice.kind === 'takedown' && typeof params === 'object' && params !== null && params.bountyClawback !== undefined && params.bountyClawback !== null;
+}
+
+/** The group a stored notice is in: its kind's, except a bounty takedown's. */
+export function groupOfNotice(notice: { kind: string; params: unknown }): Exclude<NoticeGroup, 'all'> | null {
+  return isBountyTakedown(notice) ? 'bounty' : groupOf(notice.kind);
+}
+
 /** The page's address: the first page of everything, 20 a page, is plain `/notifications`. */
 export function noticesHref(group: NoticeGroup, page = 1, size: number = NOTICE_PAGE_SIZE): string {
   const query = new URLSearchParams();

@@ -84,7 +84,8 @@ describe('价格', () => {
   it('says what a bounty run costs and what a reward pays, no longer as coming soon', async () => {
     const html = await page();
     const t = messages('zh').publicPages.pricing;
-    for (const line of [t.bountyCost.cost, t.bountyEarn]) expect(html, line).toContain(line);
+    /* v47: the fee by example (the console's default for a new bounty), and rewards withdrawable on arrival in the FAQ. */
+    for (const line of [t.bountyCost.cost.replace('{fee}', '200'), t.bountyEarn, '悬赏奖励到账就能提']) expect(html, line).toContain(line);
     expect(html).not.toMatch(/即将上线|视频|盲测费/);
   });
 

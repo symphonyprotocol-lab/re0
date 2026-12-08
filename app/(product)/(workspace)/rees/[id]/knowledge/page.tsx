@@ -7,6 +7,7 @@ import { serverMessages } from '@/i18n/server';
 import { currentUser } from '@/lib/http/session';
 import { db } from '@/lib/infra/db';
 import { knowledgeFolders } from '@/lib/services/knowledge';
+import { reeBounty, RUNS_AHEAD } from '@/lib/services/my-bounties';
 import { ownedRee } from '@/lib/services/rees';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -19,12 +20,13 @@ export default async function KnowledgePage({ params, searchParams }: { params: 
   const user = (await currentUser())!;
   const ree = await ownedRee(db(), user.id, (await params).id);
   if (!ree) notFound();
-  const folders = await knowledgeFolders(ree.id, (await searchParams).view === 'trash');
+  const [folders, bounty] = await Promise.all([knowledgeFolders(ree.id, (await searchParams).view === 'trash'), reeBounty(ree.id)]);
   return (
     <main className={`${UI_ROOT} ui-page`}>
       <div className="ui-page-in">
-        <ReeHeader ree={ree} active="knowledge" />
-        <KnowledgeManager reeId={ree.id} initialFolders={folders} />
+        <ReeHeader ree={ree} active="knowledge" bounty={bounty} />
+        {/* Only while runs can still come: after a pass, or with no runs left, what it adds counts for nothing. */}
+        <KnowledgeManager reeId={ree.id} initialFolders={folders} bounty={bounty?.kind === 'entered' && RUNS_AHEAD.has(bounty.state) ? { slug: bounty.slug, title: bounty.title } : null} />
       </div>
     </main>
   );

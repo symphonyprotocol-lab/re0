@@ -15,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { cache } from 'react';
 import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm';
 import { CHECKOUT_REUSE_MS, EARNED_CHECKOUT_HOLD_MS, EARNED_MATURITY_DAYS, PACK, PLAN_EXPIRY_BATCH } from '@/lib/constants';
+import type { BountyText } from '@/lib/domain/bounty';
 import {
   ACTIVITY_REASONS,
   addMonths,
@@ -1508,13 +1509,25 @@ export interface EntryRow {
   sources: { source: string; amount: number }[];
   createdAt: string;
   reeName: string | null;
+  /** A bounty's row (a run's fee, a reward, a reward taken back): the bounty's title, so it reads 「悬赏盲测 · {悬赏名}」 (docs/design/bounties.md §7.3). */
+  bountyTitle: BountyText | null;
 }
 
 export interface ActivitySummary {
   spend: number;
   income: number;
   purchases: number;
+  /** Bounty rewards received in the period (v47 账单「悬赏奖励」). */
+  bounty: number;
 }
+
+/** The bounty a ledger row is about: a run's, by its run, or a reward's, by its entry. Built when asked, so importing this file reads no table. */
+const bountyTitleOf = () => sql<BountyText | null>`case
+  when ${schema.creditEntry.reason} in ('bounty_run_hold', 'bounty_run_fee', 'bounty_run_refund')
+    then (select b.title from ${schema.bountyRun} r join ${schema.bounty} b on b.id = r.bounty_id where r.id = ${schema.creditEntry.refId})
+  when ${schema.creditEntry.reason} in ('bounty_reward', 'bounty_reward_clawback')
+    then (select b.title from ${schema.bountyEntry} e join ${schema.bounty} b on b.id = e.bounty_id where e.id = ${schema.creditEntry.refId})
+  end`;
 
 /**
  * `GET /api/billing/entries`: the user's ledger, newest first, filtered by
@@ -1553,12 +1566,14 @@ export async function listEntries(
       spend: sql<number>`coalesce(sum(${charged}), 0)::bigint`,
       income: sql<number>`coalesce(sum(case when ${schema.creditEntry.reason} = 'query_fee_earned' then ${schema.creditEntry.delta} else 0 end), 0)::bigint`,
       purchases: sql<number>`coalesce(sum(case when ${schema.creditEntry.reason} = 'purchase' then ${schema.creditEntry.delta} else 0 end), 0)::bigint`,
+      /* Rewards net of what a takedown took back (a clawback's delta is negative). */
+      bounty: sql<number>`coalesce(sum(case when ${schema.creditEntry.reason} in ('bounty_reward', 'bounty_reward_clawback') then ${schema.creditEntry.delta} else 0 end), 0)::bigint`,
     }).from(schema.creditEntry).leftJoin(schema.ree, eq(schema.ree.id, schema.creditEntry.reeId)).where(scope),
   ]);
   const total = counted?.total ?? 0;
   const page = clampPage(query.page, total, query.size);
   const rows = await database
-    .select({ entry: schema.creditEntry, reeName: schema.ree.name })
+    .select({ entry: schema.creditEntry, reeName: schema.ree.name, bountyTitle: bountyTitleOf() })
     .from(schema.creditEntry)
     .leftJoin(schema.ree, eq(schema.ree.id, schema.creditEntry.reeId))
     .where(where)
@@ -1566,7 +1581,7 @@ export async function listEntries(
     .limit(query.size)
     .offset((page - 1) * query.size);
   return {
-    items: rows.map(({ entry: row, reeName }) => {
+    items: rows.map(({ entry: row, reeName, bountyTitle }) => {
       const sources = new Map<string, number>();
       for (const allocation of row.allocations) sources.set(allocation.source, (sources.get(allocation.source) ?? 0) + allocation.amount);
       return {
@@ -1579,12 +1594,13 @@ export async function listEntries(
         sources: [...sources].map(([source, amount]) => ({ source, amount })),
         createdAt: row.createdAt.toISOString(),
         reeName,
+        bountyTitle: bountyTitle ?? null,
       };
     }),
     total,
     page,
     size: query.size,
     activity,
-    summary: { spend: Number(summary?.spend ?? 0), income: Number(summary?.income ?? 0), purchases: Number(summary?.purchases ?? 0) },
+    summary: { spend: Number(summary?.spend ?? 0), income: Number(summary?.income ?? 0), purchases: Number(summary?.purchases ?? 0), bounty: Number(summary?.bounty ?? 0) },
   };
 }

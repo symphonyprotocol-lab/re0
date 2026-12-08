@@ -14,7 +14,8 @@ const CONCURRENCY = 4;
  * Vercel Cron (vercel.json, every minute; the server's cron container calls
  * the same table): bounties past their deadline end, queued runs that can no
  * longer run are refunded, runs stuck past six hours become errors, passes
- * held for a private Ree open for review or lapse, and then blind tests are
+ * held for a private Ree open for review or lapse, cooldown notices go out
+ * (§10.2), and then blind tests are
  * answered and graded a step at a time (docs/design/bounties.md §3.3).
  * Same `CRON_SECRET` gate as the other jobs; every step is idempotent.
  */

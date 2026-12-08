@@ -52,6 +52,24 @@
 .ui-gridbar i.is-done { background: #8f93b3; }
 .ui-gridbar i.is-active { background: linear-gradient(90deg, var(--color-re-info) 50%, #cfe0ff 50%); }
 
+/* 我的悬赏 (`.bents` / `.bent` / `.runs` / `.rr`). */
+.ui-bents { display: grid; gap: 14px; }
+.ui-bent { display: grid; gap: 8px; min-width: 0; padding: 16px 18px; border-radius: var(--radius-re-card); background: var(--color-re-card); box-shadow: var(--shadow-re-md); }
+.ui-bent-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.ui-bent-title { justify-self: start; color: var(--color-re-ink); font-size: 17px; font-weight: 900; overflow-wrap: anywhere; }
+.ui-bent-title:hover { color: var(--color-re-coral-600); }
+.ui-bent-title:focus-visible { outline: 3px solid var(--color-re-coral-600); outline-offset: 2px; border-radius: 6px; }
+.ui-bent-snap { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--color-re-muted); font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.ui-bent-snap svg { flex: none; width: 14px; height: 14px; }
+.ui-bent-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ui-bent-foot > span:first-child { color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
+.ui-runs { overflow: hidden; border-radius: 16px; background: var(--color-re-bg); }
+.ui-rr { display: grid; grid-template-columns: 36px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 1.4fr); align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--color-re-line); background: var(--color-re-card); font-size: 13px; font-weight: 700; }
+.ui-rr > span { min-width: 0; overflow-wrap: anywhere; }
+.ui-rr.is-head { border-top: 0; background: transparent; color: var(--color-re-muted); font-size: 12px; }
+.ui-rr .is-ok { color: var(--color-re-ok-text); font-weight: 800; }
+.ui-rr .is-err { color: var(--color-re-err-text); font-weight: 800; }
+
 @media (max-width: 1100px) {
   .ui-steps.is-four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -59,6 +77,9 @@
   .ui-steps, .ui-steps.is-four { grid-template-columns: minmax(0, 1fr); }
   .ui-bcard-figures { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .ui-bcard-figures div:last-child { grid-column: 1 / -1; }
+  .ui-bent { padding: 14px; border-radius: 22px; }
+  .ui-rr.is-head { display: none; }
+  .ui-rr { grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr); row-gap: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ui-bcard { transition: none; }
