@@ -201,6 +201,11 @@ describeWithDb('MCP tools: Rees', () => {
     const updated = await ok(client, 'update_ree', { ree: created.slug, system_prompt: 'Answer briefly.' });
     expect(updated).toMatchObject({ name: 'Refund desk', intro: 'Refund rules.', tags: ['Refunds'], query_fee: 5, system_prompt: 'Answer briefly.' });
     expect(errorOf(await call(client, 'update_ree', { ree: created.id, query_fee: 10_001 }))).toMatchObject({ error: 'invalid_input', reason: 'fee' });
+    /* Five sample questions fit (v48); a sixth is refused, as on the web. */
+    const five = ['One?', 'Two?', 'Three?', 'Four?', 'Five?'];
+    expect(await ok(client, 'update_ree', { ree: created.id, sample_questions: five })).toMatchObject({ sample_questions: five });
+    expect(errorOf(await call(client, 'update_ree', { ree: created.id, sample_questions: [...five, 'Six?'] }))).toMatchObject({ error: 'invalid_input', reason: 'samples' });
+    await ok(client, 'update_ree', { ree: created.id, sample_questions: ['When are refunds paid?'] });
 
     expect(errorOf(await call(client, 'publish_ree', { ree: created.id }))).toMatchObject({ error: 'invalid_input', reason: 'not_public' });
     await ok(client, 'update_ree', { ree: created.id, is_public: true });

@@ -42,6 +42,7 @@ withKycSubmissionsOpen();
 
 const { createSession } = await import('@/lib/services/auth');
 const { db, schema } = await import('@/lib/infra/db');
+const { KYC_CSV } = await import('@/lib/http/admin-lists');
 const kyc = await import('@/lib/services/kyc');
 const payouts = await import('@/lib/services/payouts');
 const roles = await import('@/lib/services/roles');
@@ -182,7 +183,13 @@ describeWithDb('identity verification', () => {
     ]);
     const audits = await adminAudit.listAudit(await consoleAdministrator(), auditView({ q: second.id }));
     expect(audits.items.map((row) => row.action)).toEqual(['kyc.verified']);
-    expect((await kyc.listKyc(kycView({ q: userId }))).items.map((row) => row.status)).toEqual(['rejected', 'verified']);
+    const listed = await kyc.listKyc(kycView({ q: userId }));
+    expect(listed.items.map((row) => row.status)).toEqual(['rejected', 'verified']);
+    /* The list and its export carry no identity details (v48); the history behind the user page keeps them. */
+    for (const row of listed.items) for (const key of ['legalName', 'country', 'documentLast4', 'documentExpires']) expect(row).not.toHaveProperty(key);
+    expect(KYC_CSV.headers.join(',')).not.toMatch(/Legal name|Country|last4|Expires/);
+    expect(JSON.stringify(listed.items.map(KYC_CSV.row))).not.toContain('Mei Lin');
+    expect((await kyc.kycHistory(userId))[0]).toMatchObject({ legalName: 'Mei Lin', country: 'Malaysia' });
     const users = await adminUsers.listUsers(usersView({ q: userId, kyc: 'verified' }));
     expect(users.items.map((row) => [row.id, row.kyc])).toEqual([[userId, 'verified']]);
   });

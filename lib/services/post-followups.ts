@@ -607,12 +607,13 @@ export async function threadFor(row: PostRow, viewerId: string | undefined): Pro
   return {
     followups: rows.map(({ followup: entry, name, avatar }) => {
       const asker = entry.userId === viewerId;
-      const poster = posterId !== null && entry.userId === posterId;
+      /* Whether the asker wrote the post, for that asker only: anyone else could match it to the post's named author. */
+      const poster = asker && posterId !== null && entry.userId === posterId;
       const hiddenToViewer = entry.status === 'hidden' && !asker;
       return {
         id: entry.id,
-        /* The post's author stays anonymous on an anonymous post: "发帖人", no name. */
-        author: { name: poster && row.anonymous ? null : name, avatar: poster && row.anonymous ? null : avatar, poster, mine: asker },
+        /* Who asked a round is shown only to that asker (v48: everyone else sees 「?」 · 一位用户, in short rounds and long threads alike). */
+        author: { name: asker ? name : null, avatar: asker ? avatar : null, poster, mine: asker },
         question: hiddenToViewer ? '' : entry.question,
         mentions: hiddenToViewer ? [] : entry.mentionReeIds.map((reeId) => ({ reeId, reeName: named.find((other) => other.id === reeId)?.name ?? '' })).filter((other) => other.reeName),
         status: entry.status,

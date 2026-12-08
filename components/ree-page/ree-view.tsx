@@ -22,7 +22,7 @@ import { Tag } from '@/components/ui/kit/showcase';
 import { StatTiles } from '@/components/ui/kit/stat-tiles';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber, formatRelative, plural } from '@/i18n/format';
-import { QUERY_BASE_FEE } from '@/lib/constants';
+import { QUERY_BASE_FEE, REE_LIMITS } from '@/lib/constants';
 import { publicTags } from '@/lib/domain/explore';
 import { knowledgeReadiness, type KnowledgeState, type ReeState } from '@/lib/domain/my-rees';
 import { askOption, REE_ASK_ANCHOR } from '@/lib/domain/post';
@@ -33,7 +33,8 @@ import type { SourceMix } from '@/lib/services/share-landing';
 import './ree-page.css';
 
 const RELATED = 3;
-const SAMPLES = 3;
+/** Every sample question the owner wrote (v48: they show on the Ree page). */
+const SAMPLES = REE_LIMITS.sampleQuestions;
 
 export interface ReeViewProps {
   ree: PublicRee;

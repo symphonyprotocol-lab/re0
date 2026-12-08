@@ -4,7 +4,7 @@ import { useNavigationRouter as useRouter } from '@/components/shell/navigation-
 import { useOptimistic, useTransition } from 'react';
 import { LIST_PAGE_SIZES } from '@/lib/constants';
 import type { Activity } from '@/lib/domain/billing';
-import { chargedFromNote } from '@/lib/domain/credits';
+import { ledgerCharge } from '@/lib/domain/credits';
 import type { ActivitySummary, EntryRow } from '@/lib/services/billing';
 import { periodParams, type PeriodFilter } from '@/lib/domain/statistics';
 import { useI18n } from '@/i18n/client';
@@ -74,20 +74,17 @@ export function Entries({
 
   /*
    * The note as the reader reads it: the fixed English labels the ledger
-   * stores ('post summary', 'post answer', 'visitor answer', 'ai answer',
-   * 'charged X of Y') in their language. The Ree's name is in the row's
-   * title (`titleOf`), so a note that only named the Ree adds nothing.
+   * stores ('post summary', 'post answer', 'visitor answer', 'ai answer') in
+   * their language. The Ree's name is in the row's title (`titleOf`), so a
+   * note that only named the Ree adds nothing. The stored 'charged X of Y'
+   * tail is shown once, by `charged`.
    */
   const noteOf = (entry: EntryRow): string | null => {
     const raw = entry.note ?? '';
-    const tail = /(?:^| · )charged (\d+) of (\d+)$/.exec(raw);
+    const tail = /(?:^| · )charged \d+ of \d+$/.exec(raw);
     const label = tail ? raw.slice(0, tail.index) : raw;
     const known = ({ post: b.notes.post, 'post answer': b.notes.postAnswer, 'visitor answer': b.notes.visitorAnswer, 'post summary': b.notes.postSummary, 'ai answer': b.notes.aiAnswer } as Record<string, string>)[label];
-    const head = entry.reeName ? (label === 'post answer' || label === 'visitor answer' ? known : null) : (known ?? (label || null));
-    /* The charge of a question's or a knowledge run's settlement is shown apart (`charged`); any other keeps it in the note. */
-    const shownApart = entry.reason === 'knowledge_settle' || entry.reason === 'query_base' || entry.reason === 'query_fee_paid';
-    const charge = tail && !shownApart ? fill(b.notes.charged, { charged: formatNumber(Number(tail[1]), locale), held: formatNumber(Number(tail[2]), locale) }) : null;
-    return [head, charge].filter(Boolean).join(' · ') || null;
+    return entry.reeName ? (label === 'post answer' || label === 'visitor answer' ? (known ?? null) : null) : (known ?? (label || null));
   };
 
   const sourceName = (source: string) => b.sources[source as keyof typeof b.sources] ?? source;
@@ -99,9 +96,12 @@ export function Entries({
     return entry.reeName ? `${b.reasons[entry.reason]} · ${entry.reeName}` : b.reasons[entry.reason];
   };
 
+  /* A settlement's charge, once (v47 rows carry no 实扣/预扣 pair); what went back only when it charged less than it held. Only settlement rows: a hold's note can quote a title. */
   const charged = (entry: EntryRow) => {
-    const amount = entry.reason === 'knowledge_settle' || entry.reason === 'query_base' || entry.reason === 'query_fee_paid' || entry.reason === 'bounty_run_fee' || entry.reason === 'self_test_fee' ? chargedFromNote(entry.note) : null;
-    return amount === null ? null : fill(b.charged, { n: formatNumber(amount, locale) });
+    const charge = ledgerCharge(entry.reason, entry.note, entry.delta);
+    if (!charge) return null;
+    const n = formatNumber(charge.charged, locale);
+    return charge.back > 0 ? fill(b.chargedBack, { n, back: formatNumber(charge.back, locale) }) : fill(b.charged, { n });
   };
 
   return (

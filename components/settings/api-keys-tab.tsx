@@ -29,8 +29,8 @@ export interface ApiKeyView {
   spent: number;
 }
 
+/* v48: every new key expires, a year at most. */
 const EXPIRIES = [
-  ['never', null],
   ['d30', 30],
   ['d90', 90],
   ['d365', 365],
@@ -170,7 +170,7 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
               const status = statusOf(key, now);
               const used = key.lastUsedAt ? `${a.columns.lastUsed} ${formatTodayOrDate(key.lastUsedAt, now, locale)}` : a.never;
               const usage = fill(plural(key.questions, a.usage), { questions: formatNumber(key.questions, locale), spent: formatNumber(key.spent, locale) });
-              const ends = status === 'revoked' ? null : status === 'expired' ? a.status.expired : key.expiresAt ? expiresIn(key.expiresAt, now, a) : a.noExpiry;
+              const ends = status === 'revoked' ? null : status === 'expired' ? a.status.expired : key.expiresAt ? expiresIn(key.expiresAt, now, a) : a.rotateHint;
               return (
                 <li key={key.id} className="set-row set-key">
                   <div>
@@ -178,6 +178,8 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
                     <p>
                       <code>re0_sk_…{key.tail}</code>
                       <Badge tone="mute">{key.canWrite ? a.access.write : a.access.read}</Badge>
+                      {/* A key made before keys had to expire: still works, but its owner should replace it. */}
+                      {status === 'active' && !key.expiresAt && <Badge tone="warn">{a.rotate}</Badge>}
                     </p>
                     <small>{[used, usage, ends].filter(Boolean).join(' · ')}</small>
                   </div>

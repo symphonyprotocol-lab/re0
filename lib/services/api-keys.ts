@@ -56,16 +56,17 @@ export function keyIsLive(key: Pick<ApiKeyRow, 'revokedAt' | 'expiresAt'>, now =
   return !key.revokedAt && (!key.expiresAt || key.expiresAt.getTime() > now.getTime());
 }
 
-/** `{name, expiresInDays?, canWrite?}` → the new key, whose `secret` is never readable again. Only `canWrite: true` makes a key that may write. */
+/**
+ * `{name, expiresInDays?, canWrite?}` → the new key, whose `secret` is never readable again. Only `canWrite: true` makes a key that may write.
+ * Every new key expires (v48: at most a year); without a choice it gets the full year. Older keys made without an expiry keep working.
+ */
 export async function createApiKey(userId: string, raw: { name?: unknown; expiresInDays?: unknown; canWrite?: unknown }, now = new Date()): Promise<{ key: ApiKeyItem; secret: string }> {
   const name = typeof raw.name === 'string' ? raw.name.trim() : '';
   if (!name || Array.from(name).length > API_KEY_NAME_MAX) throw new ApiKeyError('invalid_name');
-  let expiresAt: Date | null = null;
-  if (raw.expiresInDays !== undefined && raw.expiresInDays !== null && raw.expiresInDays !== '') {
-    const days = Number(raw.expiresInDays);
-    if (!Number.isInteger(days) || days < 1 || days > API_KEY_MAX_DAYS) throw new ApiKeyError('invalid_expiry');
-    expiresAt = new Date(now.getTime() + days * 86_400_000);
-  }
+  const chosen = raw.expiresInDays !== undefined && raw.expiresInDays !== null && raw.expiresInDays !== '';
+  const days = chosen ? Number(raw.expiresInDays) : API_KEY_MAX_DAYS;
+  if (!Number.isInteger(days) || days < 1 || days > API_KEY_MAX_DAYS) throw new ApiKeyError('invalid_expiry');
+  const expiresAt = new Date(now.getTime() + days * 86_400_000);
   const secret = `${API_KEY_PREFIX}${randomHex(32)}`;
   const keyDigest = await sha256(secret);
   const row = await db().transaction(async (tx) => {

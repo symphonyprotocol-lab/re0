@@ -13,7 +13,7 @@
  * credits at what it actually costs, as on the web.
  */
 import { randomUUID } from 'node:crypto';
-import { MCP_REE_CREATE_PER_DAY } from '@/lib/constants';
+import { MCP_REE_CREATE_PER_DAY, REE_LIMITS } from '@/lib/constants';
 import { InsufficientCredits } from '@/lib/domain/credits';
 import { holdFor } from '@/lib/domain/knowledge';
 import { isUuid } from '@/lib/domain/list';
@@ -69,7 +69,7 @@ const FIELD_MESSAGES: Record<string, string> = {
   length: 'Each tag is at most 20 characters.',
   limit: 'At most 3 tags.',
   prompt: 'system_prompt is at most 4000 characters.',
-  samples: 'At most 3 sample questions, each at most 160 characters.',
+  samples: `At most ${REE_LIMITS.sampleQuestions} sample questions, each at most ${REE_LIMITS.sampleQuestion} characters.`,
   fee: 'query_fee is a whole number of credits from 0 to 10000.',
   invalid_cover: 'The cover cannot be changed through MCP.',
 };
