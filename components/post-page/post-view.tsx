@@ -20,6 +20,7 @@ import { PublishDialog, RenameForm, ReportDialog } from '@/components/post-page/
 import { ReePicker } from '@/components/post-page/ree-picker';
 import { Round } from '@/components/post-page/round';
 import { answersComing, answersShown, isLive, isMine, isSettled, listedRounds, longThread, POLL_MS, shownState, threadOf, unfoldFor, withAi, withRequests, withVote } from '@/components/post-page/rules';
+import { SuggestedRees, useSuggestedRees } from '@/components/post-page/suggested-rees';
 import { Summary } from '@/components/post-page/summary';
 import { useCalls } from '@/components/post-page/use-calls';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
@@ -31,7 +32,7 @@ import { useI18n } from '@/i18n/client';
 import { fill, formatNumber, formatRelative, plural } from '@/i18n/format';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import type { CitationSnapshot } from '@/lib/domain/answer';
-import { POST_TITLE_MAX, type FollowupView, type PaidRequestView, type PostAnswerView, type PostPage, type PostView as Post, type PrivateReeOption } from '@/lib/domain/post';
+import { POST_TITLE_MAX, type FollowupView, type PaidRequestView, type PostAnswerView, type PostPage, type PostView as Post, type PrivateReeOption, type SuggestedRee } from '@/lib/domain/post';
 import './post-page.css';
 
 type Reply = Record<string, unknown>;
@@ -327,6 +328,9 @@ export function PostView({ initial, quoting, viewerId, now }: {
   /* ---- The ways from an AI answer to one with sources ---- */
 
   const [requesting, setRequesting] = useState(false);
+  /* The author's own public post no Ree answered, the AI's answer under it: the Rees that may know (v48 `.qa-guide`). */
+  const suggesting = mine && live && !isPrivate && shown.length === 0 && ai?.state === 'answered';
+  const suggested = useSuggestedRees(post.id, suggesting);
   const requestRee = (option: PrivateReeOption) => {
     setRequesting(false);
     const words: Record<string, string> = a.requestErrors;
@@ -343,6 +347,18 @@ export function PostView({ initial, quoting, viewerId, now }: {
       openingAsk(event);
     },
   });
+  /* "这些 Ree 可能知道": asked through "请 Ree 回答" like a Ree from the picker, at its price; one asked leaves the list. */
+  const askSuggested = (ree: SuggestedRee, asked: () => void) => {
+    const words: Record<string, string> = a.requestErrors;
+    void call(ree.reeId, `/api/posts/${post.id}/ree-request`, 'POST', { reeId: ree.reeId }, (reply) => {
+      asked();
+      toast(fill(reply.state === 'awaiting' ? a.requestWaiting : a.requestSent, { name: ree.reeName }));
+      void refresh();
+    }, (error) => {
+      if (error === 'already') asked();
+      return words[error] ?? null;
+    });
+  };
   const question = [post.question, post.detail].filter(Boolean).join('\n');
   /* Back to the box under it; where there is none, a new public post with the question in it. */
   const rephrase: AiGuideItem = { icon: 'pen', title: w.rephrase, body: w.rephraseBody, ...(hasBox && signedIn ? { onClick: () => box.current?.focus() } : anew(question)) };
@@ -350,12 +366,18 @@ export function PostView({ initial, quoting, viewerId, now }: {
     { icon: 'plus', title: a.addRee, body: a.addReeBody, onClick: () => box.current?.addRee() },
     { icon: 'globe', title: a.postAnew, body: a.postAnewBody, ...anew(question) },
   ];
+  /*
+   * v48: 换个说法再问 and 自己建一个讲这个的 Ree under the suggested Rees. Where
+   * the search suggests none (or cannot run), "@ 一个 Ree" stays, so a Ree
+   * can still be picked by name.
+   */
+  const noSuggestions = suggested.entry.state === 'failed' || (suggested.entry.state === 'ready' && suggested.entry.rees.length === 0);
   const guide: AiGuideItem[] = isPrivate
     ? [rephrase]
     : [
         rephrase,
         { icon: 'plus', title: w.build, body: w.buildBody, href: '/rees/new' },
-        { icon: 'at', title: a.mention, body: a.mentionBody, onClick: () => setRequesting((current) => !current) },
+        ...(noSuggestions ? [{ icon: 'at', title: a.mention, body: a.mentionBody, onClick: () => setRequesting((current) => !current) } satisfies AiGuideItem] : []),
       ];
   const roundGuide = (round: FollowupView): AiGuideItem[] =>
     isPrivate
@@ -621,6 +643,7 @@ export function PostView({ initial, quoting, viewerId, now }: {
           <AiRound ai={ai} postId={post.id} onChange={(next) => change((current) => withAi(current, null, next))} onRefresh={() => void refresh()} />
           {mine && live && ai.state === 'answered' && (
             <AiGuide lead={isPrivate ? privateLead : []} items={guide}>
+              {suggesting && <SuggestedRees postId={post.id} busy={busy} onAsk={askSuggested} />}
               {requesting && <ReePicker title={a.requestTitle} exclude={[]} scope="post" onPick={requestRee} onClose={() => setRequesting(false)} />}
             </AiGuide>
           )}

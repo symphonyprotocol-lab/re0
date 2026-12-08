@@ -5,6 +5,7 @@ import { timingSafeEqual } from '@/lib/infra/crypto/tokens';
 import { releaseLegacyChatHolds } from '@/lib/services/credits';
 import { processStalePosts, purgePostTrash } from '@/lib/services/posts';
 import { syncPublicQa } from '@/lib/services/public-qa-sync';
+import { sweepFollows } from '@/lib/services/post-follows';
 
 export const maxDuration = 300;
 
@@ -33,7 +34,8 @@ export async function GET(request: NextRequest) {
   };
   const copied = await syncPublicQa().catch(quiet('public answer copy'));
   const purged = await purgePostTrash().catch(quiet('post trash purge'));
+  const follows = await sweepFollows().catch(quiet('post follow sweep'));
   const chatHolds = await releaseLegacyChatHolds().catch(quiet('legacy chat holds'));
   const posts = await processStalePosts({}, { budgetMs: POST_SWEEP_BUDGET_MS, concurrency: POST_SWEEP_CONCURRENCY }).catch(quiet('post sweep'));
-  return json({ copied, purged, chatHolds, posts });
+  return json({ copied, purged, follows, chatHolds, posts });
 }

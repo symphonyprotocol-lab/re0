@@ -19,7 +19,7 @@ const ai: AiAnswerView = { id: 'ai', state: 'answered', text: 'x', truncated: fa
 const request = (id: string, more: Partial<PaidRequestView> = {}): PaidRequestView => ({ id, reeId: id, reeSlug: id, reeName: id, reeAvatar: null, reeColor: 'default', ownerName: 'O', similarity: null, mentioned: false, price: 70, state: 'awaiting', ...more });
 const post = (more: Partial<PostView> = {}): PostView => ({
   id: 'p', visibility: 'public', title: null, pinned: false, archived: false, publishedCopyId: null, question: 'q', detail: '', lang: 'zh', category: null, author: { kind: 'user', name: 'A', avatar: null, mine: true }, status: 'published',
-  answerState: 'done', answered: 1, candidates: 1, skipped: 0, helpful: 5, voted: false, saved: false, createdAt: AT, answers: [answer('a1')], summary: null, summaryStale: false, summaryRewriteFree: false, hiddenBy: null, quote: null, quotes: 0,
+  answerState: 'done', answered: 1, candidates: 1, skipped: 0, helpful: 5, voted: false, saved: false, following: false, createdAt: AT, answers: [answer('a1')], summary: null, summaryStale: false, summaryRewriteFree: false, hiddenBy: null, quote: null, quotes: 0,
   images: [], channels: [], paidRequests: [], spent: null, aiAnswer: null, followupCount: 0, followups: [], followupCandidates: [], followupBlocked: null, followupAiOnly: false, deleted: false, ...more,
 });
 

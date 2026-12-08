@@ -479,6 +479,8 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
 .ui-skeleton.is-person > i:nth-of-type(1) { width: 100%; height: 12px; }
 .ui-skeleton.is-person > i:nth-of-type(2) { width: 70%; height: 12px; }
 .ui-skeleton.is-person > i:nth-of-type(3) { width: 40%; height: 26px; border-radius: 999px; }
+.ui-skeleton.is-row { padding: 8px 0; }
+.ui-skeleton.is-row b { width: 36px; height: 36px; }
 @keyframes ui-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
 .ui-state { display: grid; justify-items: center; gap: 8px; padding: 34px 20px; text-align: center; }

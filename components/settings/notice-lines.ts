@@ -152,6 +152,12 @@ export function describeNotice(t: Messages, locale: Locale, notice: NoticeItem, 
         action: o.post,
         reason: null,
       };
+    case 'post_ree_offer':
+      /* Another Ree's owner offered it to answer the reader's post (我的 Ree 能答): nothing is charged until they agree. */
+      return { line: fill(l.postReeOffer, { question: String(p.question ?? ''), ree: String(p.ree ?? '') }), icon: 'chat', href: notice.refId ? `/p/${notice.refId}` : null, action: o.post, reason: null };
+    case 'post_follow_answered':
+      /* The first Ree answer to a post the reader followed ("有答案时通知我"); once per post. */
+      return { line: fill(l.postFollowAnswered, { question: String(p.question ?? ''), ree: String(p.ree ?? '') }), icon: 'bell', href: notice.refId ? `/p/${notice.refId}#answers` : null, action: o.post, reason: null };
     case 'visitor_ask_paused':
       /* Visitors could not ask the reader's Ree on its share page today: the balance cannot cover one answer's base fee (once a day per Ree). */
       return {
