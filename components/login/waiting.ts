@@ -1,21 +1,24 @@
-import { askDraftKey, HOME_DRAFT } from '@/components/ask/drafts';
+import { askDraftKey, HOME_DRAFT, windowDraft } from '@/components/ask/drafts';
 import { stripLocale } from '@/i18n/paths';
 import { movedPostsPath } from '@/lib/domain/posts-view';
 
 /** What signing in goes back to: a question kept in this tab (`key` is where, components/ask/drafts.ts), or a redeem code to confirm. */
 export type Waiting = { kind: 'draft'; key: string } | { kind: 'redeem'; code: string };
 
-/** With any of these the post window opens on that instead of 首页's question (components/ask/ask-dialog.tsx). */
-const OPENS_ON = ['ree', 'quote', 'rees', 'ask'] as const;
-
 /** Where the post window does not stay open: a share page has none, and the others go to another address without `compose`. The posts feed's old addresses keep it (middleware.ts). */
 const NO_WINDOW = /^\/(?:s\/.*|dashboard|workspace|videos|chats(?:\/.*)?|talk|rees\/(?!new$)[^/]+(?:\/video)?)$/;
 
-/** 首页's question, if the post window puts it back at this address: exactly its own rule, the first of a repeated value counting. */
-function windowDraft(path: string, params: URLSearchParams): Waiting | null {
+/**
+ * The draft the post window puts back at this address, by the window's own
+ * rule (`windowDraft`, as components/ask/ask-dialog.tsx calls it): a
+ * handoff, else 首页's question unless the address names a Ree, quotes,
+ * brings its own Rees or carries its text in `ask`.
+ */
+function windowWaiting(path: string, params: URLSearchParams): Waiting | null {
   const compose = params.get('compose');
-  if ((compose !== 'public' && compose !== 'private') || OPENS_ON.some((name) => params.get(name)) || params.has('draft')) return null;
-  return NO_WINDOW.test(path) ? null : { kind: 'draft', key: HOME_DRAFT };
+  if ((compose !== 'public' && compose !== 'private') || NO_WINDOW.test(path)) return null;
+  const { key } = windowDraft(params, Boolean(params.get('ree') || params.get('quote') || params.get('rees')));
+  return key ? { kind: 'draft', key } : null;
 }
 
 /**
@@ -36,7 +39,7 @@ export function waitingAt(returnTo: string): Waiting | null {
     const code = searchParams.get('code')?.trim().slice(0, 60);
     return searchParams.get('tab') === 'redeem' && code && /^[\w\s-]+$/.test(code) ? { kind: 'redeem', code } : null;
   }
-  if (searchParams.has('compose')) return windowDraft(path, searchParams);
+  if (searchParams.has('compose')) return windowWaiting(path, searchParams);
   if (path === '/') return movedPostsPath(path, searchParams) ? null : { kind: 'draft', key: HOME_DRAFT };
   const slug = /^\/[rs]\/([^/]+)$/.exec(path)?.[1];
   if (!slug) return null;

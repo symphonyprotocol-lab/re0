@@ -6,7 +6,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { askDraftKey, HOME_DRAFT, keepAskDraft, readAskDraft } from '@/components/ask/drafts';
+import { askDraftKey, HANDOFF_DRAFT, HOME_DRAFT, keepAskDraft, readAskDraft } from '@/components/ask/drafts';
 import { HOME_LOGIN } from '@/components/ask/flow';
 import { waitingAt } from '@/components/login/waiting';
 import { safeReturnTo } from '@/lib/domain/auth';
@@ -141,6 +141,11 @@ describe('what waits for a visitor after signing in', () => {
     }
     /* The posts feed's old addresses go to Explore with `compose` kept, so the window opens there. */
     for (const back of ['/rees/new', '/rees/1/settings', '/workspace/answers', '/explore?tab=posts', '/en/explore?tab=unanswered', '/?tab=latest']) expect(at(`/login?returnTo=${encodeURIComponent(`${back}${back.includes('?') ? '&' : '?'}compose=public`)}`), back).toEqual({ kind: 'draft', key: HOME_DRAFT });
-    for (const value of ['handoff', '', 'x']) expect(at(`/login?returnTo=${encodeURIComponent(`/?compose=private&draft=${value}`)}`), value).toBeNull();
+    /* As the post window reads `draft`: a handoff is its own draft; anything else is no handoff, so 首页's question. */
+    expect(at(`/login?returnTo=${encodeURIComponent('/?compose=private&draft=handoff')}`)).toEqual({ kind: 'draft', key: HANDOFF_DRAFT });
+    for (const value of ['', 'x']) expect(at(`/login?returnTo=${encodeURIComponent(`/?compose=private&draft=${value}`)}`), value).toEqual({ kind: 'draft', key: HOME_DRAFT });
+    expect(at(`/login?returnTo=${encodeURIComponent('/?compose=private&draft=handoff&draft=handoff')}`)).toEqual({ kind: 'draft', key: HOME_DRAFT });
+    expect(at(`/login?returnTo=${encodeURIComponent('/?compose=public&draft=handoff&ree=r1')}`)).toEqual({ kind: 'draft', key: HANDOFF_DRAFT });
+    for (const opens of ['ree=r1', 'quote=p1', 'rees=a,b', 'ask=hi']) expect(at(`/login?returnTo=${encodeURIComponent(`/?compose=public&${opens}`)}`), opens).toBeNull();
   });
 });
