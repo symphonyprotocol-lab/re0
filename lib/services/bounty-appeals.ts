@@ -312,8 +312,8 @@ async function lockAppeal(tx: Tx, appealId: string) {
  * decision, or overturn it: a run's appeal names the questions to mark
  * passed (`questions`, ids of questions that failed), a rejection's appeal
  * overturns the rejection. An overturn that needs a place when none is free
- * answers `places_full` unless `addPlace` is set (§4); `entry_closed` when
- * the entry was withdrawn or disqualified; `ree_gone`, `banned` and
+ * answers `places_full` unless `addPlace` is set (§4); `entry_left` when
+ * the entry was withdrawn or disqualified (not `closed`, which may come back); `ree_gone`, `banned` and
  * `disabled` as `refuseClosedOwner`; `person_has_other_entry` and
  * `ree_in_other_bounty` when it would clash with another active entry
  * (`refuseClash`). A run of an entry closed with its bounty passes as one
@@ -337,7 +337,7 @@ export async function decideAppeal(administratorId: string, appealId: string, ra
       if (decision === 'overturn' && appeal.kind === 'run') {
         const [run] = await tx.select().from(bountyRun).where(eq(bountyRun.id, appeal.runId!)).for('update');
         if (!run || run.status !== 'failed') throw new AdminInputError('stale');
-        if (entry.status === 'withdrawn' || entry.status === 'disqualified') throw new AdminInputError('entry_closed');
+        if (entry.status === 'withdrawn' || entry.status === 'disqualified') throw new AdminInputError('entry_left');
         const answers = await tx.select().from(bountyRunAnswer).where(eq(bountyRunAnswer.runId, run.id)).orderBy(asc(bountyRunAnswer.position));
         const effective = (answer: (typeof answers)[number]) => (answer.override ? answer.override.passed : answer.passed) === true;
         const asked = Array.isArray(raw.questions) ? new Set(raw.questions.filter((id): id is string => typeof id === 'string')) : new Set<string>();

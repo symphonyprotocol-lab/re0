@@ -174,7 +174,10 @@ export const zh = {
       badge: '已结束',
       ended: '悬赏结束了，这次参加也结束了',
       cancelled: '悬赏取消了，这次参加也结束了',
-      body: '「{ree}」没有过关的盲测，不会获奖。现在它可以去参加别的悬赏。',
+      body: '「{ree}」没有过关的盲测，不会获奖。',
+      bodyAppeal: '「{ree}」没有过关的盲测，不会获奖，除非申诉改变了某次结果。',
+      free: '这个 Ree 现在可以去参加别的悬赏。',
+      freeAppeal: '这个 Ree 现在可以去参加别的悬赏；参加以后，申诉改判也不能让它回到这个悬赏。',
     },
     run: {
       badge: '盲测中',
@@ -524,7 +527,10 @@ export const en: Shape<typeof zh> = {
       badge: 'Closed',
       ended: 'The bounty ended, and so did this entry',
       cancelled: 'The bounty was cancelled, and so was this entry',
-      body: '“{ree}” has no passing run, so it won’t win. It can enter another bounty now.',
+      body: '“{ree}” has no passing run, so it won’t win.',
+      bodyAppeal: '“{ree}” has no passing run, so it won’t win, unless an appeal changes a run’s result.',
+      free: 'This Ree can enter another bounty now.',
+      freeAppeal: 'This Ree can enter another bounty now; once it does, an appeal can no longer bring it back to this one.',
     },
     run: {
       badge: 'Running',

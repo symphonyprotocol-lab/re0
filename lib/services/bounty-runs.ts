@@ -47,7 +47,7 @@ import type { ReferenceGradeInput } from '@/lib/domain/answer-grade';
 import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 import { audit } from '@/lib/services/admin';
 import { settleBan } from '@/lib/services/bounty-bans';
-import { closeOpenEntries, isBountyStaff, noticeHead } from '@/lib/services/bounty-places';
+import { closeOpenEntries, isBountyStaff, noRunGoing, noticeHead } from '@/lib/services/bounty-places';
 import { chargeRunFee, holdRunFee, refundRunFee } from '@/lib/services/bounty-ledger';
 import { gradeReference } from '@/lib/services/answer-grader';
 import { bountyModel, type BountyModel } from '@/lib/services/bounty-grader';
@@ -414,17 +414,56 @@ async function finishRun(runId: string, now: Date): Promise<boolean> {
 
 /* ---------------------------------------------------------------- sweeps */
 
-/** Bounties past their deadline end (§2.1); runs already started finish, and entries with none going close in the same transaction. */
+const RUNNING: readonly BountyStatus[] = ['live', 'paused', 'full'];
+
+/**
+ * Bounties past their deadline end (§2.1); runs already started finish, and
+ * entries with none going close in the same transaction. One bounty per
+ * transaction, each locked and read again first: two ticks at once never
+ * hold one bounty while waiting for another, and the second finds it ended.
+ */
 export async function endPastDeadlines(now = new Date()): Promise<number> {
-  return db().transaction(async (tx) => {
-    const ended = await tx
-      .update(bounty)
-      .set({ status: 'ended', endedAt: now, featuredAt: null, updatedAt: now, revision: sql`${bounty.revision} + 1` })
-      .where(and(inArray(bounty.status, ['live', 'paused', 'full'] satisfies BountyStatus[]), lt(bounty.deadlineAt, now)))
-      .returning({ id: bounty.id });
-    await closeOpenEntries(tx, ended.map((row) => row.id));
-    return ended.length;
-  });
+  const due = await db()
+    .select({ id: bounty.id })
+    .from(bounty)
+    .where(and(inArray(bounty.status, [...RUNNING]), lt(bounty.deadlineAt, now)))
+    .orderBy(asc(bounty.id));
+  let ended = 0;
+  for (const { id } of due) {
+    const done = await db().transaction(async (tx) => {
+      const row = await lockBounty(tx, id);
+      if (!row || !RUNNING.includes(row.status) || row.deadlineAt >= now) return false;
+      await tx.update(bounty).set({ status: 'ended', endedAt: now, featuredAt: null, updatedAt: now, revision: row.revision + 1 }).where(eq(bounty.id, id));
+      await closeOpenEntries(tx, [id]);
+      return true;
+    });
+    if (done) ended += 1;
+  }
+  return ended;
+}
+
+/**
+ * A backstop for entries a bounty that is over should have closed (§2.2):
+ * `entered`, no run going, in a bounty ended or cancelled -- left by the
+ * version running while migration 0111 was applied, say. A batch of bounties
+ * at a time, each locked first, then its entries (`closeOpenEntries`).
+ * Idempotent: a bounty with nothing left to close is not picked again.
+ */
+export async function closeLeftoverEntries(limit = 50): Promise<number> {
+  const rows = await db()
+    .selectDistinct({ bountyId: bountyEntry.bountyId })
+    .from(bountyEntry)
+    .innerJoin(bounty, eq(bounty.id, bountyEntry.bountyId))
+    .where(and(eq(bountyEntry.status, 'entered'), inArray(bounty.status, [...OVER_BOUNTY_STATUSES]), noRunGoing))
+    .limit(limit);
+  let closed = 0;
+  for (const { bountyId } of rows) {
+    closed += await db().transaction(async (tx) => {
+      const row = await lockBounty(tx, bountyId);
+      return row && isOver(row) ? closeOpenEntries(tx, [row.id]) : 0;
+    });
+  }
+  return closed;
 }
 
 /**
@@ -483,7 +522,8 @@ export async function failStaleRuns(now = new Date(), limit = 50): Promise<numbe
  * (`settleBan`, `settleGoneRee`, each in transactions of its own): open
  * entries still standing for a barred account, or for a Ree deleted or
  * taken down, are settled here, should the process have stopped in between.
- * Both are idempotent; a ban lifted meanwhile settles nothing.
+ * Both are idempotent; a ban lifted meanwhile settles nothing. Entries a
+ * bounty that is over left `entered` are closed too (`closeLeftoverEntries`).
  */
 export async function settleLeftovers(now = new Date(), limit = 50): Promise<number> {
   const open = inArray(bountyEntry.status, ['entered', 'pending_review', 'approved']);
@@ -505,6 +545,7 @@ export async function settleLeftovers(now = new Date(), limit = 50): Promise<num
     settled += done.disqualified + done.rejected;
   }
   for (const item of gone) settled += await settleGoneRee(item.reeId, item.deletedAt ? 'deleted' : 'taken_down', now);
+  settled += await closeLeftoverEntries(limit);
   return settled;
 }
 

@@ -77,15 +77,10 @@ describe('moves', () => {
     for (const from of ['pending_review', 'approved', 'awarded', 'rejected', 'withdrawn', 'disqualified'] as const) expect(canMoveEntry(from, 'closed')).toBe(false);
   });
 
-  it('keeps a Ree out of other bounties while a pass waits, and an entry only while its bounty still runs', () => {
-    for (const status of ['live', 'full', 'paused'] as const) expect(keepsReeOut({ status: 'entered' }, { status })).toBe(true);
-    for (const status of ['ended', 'cancelled', 'draft'] as const) expect(keepsReeOut({ status: 'entered' }, { status })).toBe(false);
-    for (const entry of ['pending_review', 'approved'] as const) {
-      for (const status of BOUNTY_STATUSES) expect(keepsReeOut({ status: entry }, { status })).toBe(true);
-    }
-    for (const entry of ['awarded', 'rejected', 'withdrawn', 'disqualified', 'closed'] as const) {
-      for (const status of BOUNTY_STATUSES) expect(keepsReeOut({ status: entry }, { status })).toBe(false);
-    }
+  it('keeps a Ree out of other bounties exactly as the open-Ree index does: entered, or a pass not yet decided', () => {
+    for (const status of ['entered', 'pending_review', 'approved'] as const) expect(keepsReeOut({ status })).toBe(true);
+    for (const status of ['awarded', 'rejected', 'withdrawn', 'disqualified', 'closed'] as const) expect(keepsReeOut({ status })).toBe(false);
+    expect(ENTRY_STATUSES.filter((status) => keepsReeOut({ status }))).toEqual(['entered', 'pending_review', 'approved']);
     expect(ACTIVE_ENTRY_STATUSES).not.toContain('closed');
   });
 

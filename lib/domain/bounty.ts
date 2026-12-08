@@ -26,8 +26,6 @@ export const ACTIVE_ENTRY_STATUSES = ['entered', 'pending_review', 'approved', '
 export const PLACE_ENTRY_STATUSES = ['pending_review', 'approved', 'awarded'] as const satisfies readonly EntryStatus[];
 /** The entries that keep their Ree out of every other bounty until they are decided (`bounty_entry_ree_open_key`). */
 export const OPEN_ENTRY_STATUSES = ['entered', 'pending_review', 'approved'] as const satisfies readonly EntryStatus[];
-/** The bounties an `entered` entry can still run in: running, full, or paused until it resumes. */
-export const RUNNING_BOUNTY_STATUSES = ['live', 'full', 'paused'] as const satisfies readonly BountyStatus[];
 /** Where an `entered` entry closes: its bounty is over. */
 export const OVER_BOUNTY_STATUSES = ['ended', 'cancelled'] as const satisfies readonly BountyStatus[];
 
@@ -149,13 +147,12 @@ export function canMoveEntry(from: EntryStatus, to: EntryStatus): boolean {
 }
 
 /**
- * Whether an entry keeps its Ree out of another bounty (§2.2): a pass until
- * it is decided, and an `entered` one only while its bounty still runs. An
- * `entered` entry of a bounty that ended or was cancelled is closed by then
- * (or will be once its last run ends); it never counts.
+ * Whether an entry keeps its Ree out of another bounty (§2.2): exactly what
+ * `bounty_entry_ree_open_key` holds, whatever its bounty's status, so the
+ * enter dialog never offers what the insert would refuse. An `entered` entry
+ * of a bounty that is over is closed with it, or when its last run ends.
  */
-export function keepsReeOut(entry: { status: EntryStatus }, bounty: { status: BountyStatus }): boolean {
-  if (entry.status === 'entered') return (RUNNING_BOUNTY_STATUSES as readonly BountyStatus[]).includes(bounty.status);
+export function keepsReeOut(entry: { status: EntryStatus }): boolean {
   return (OPEN_ENTRY_STATUSES as readonly EntryStatus[]).includes(entry.status);
 }
 

@@ -120,7 +120,7 @@ entered ──盲测过关──▶ pending_review ──确认过关──▶ a
    └──悬赏结束或取消（没有进行中的盲测）──▶ closed ──申诉改判过关──▶ pending_review
 ```
 
-- `closed`：悬赏变 `ended` 或 `cancelled` 时，还是 `entered`、又没有进行中盲测的参赛，在改悬赏状态的同一个事务里变 `closed`（截止的 cron、后台结束或取消、最后一个名额发奖，都一样）。有盲测还在跑的先保持 `entered`：过关照常进审核（§11.3），没过关、出错或被取消时在结束这次盲测的事务里变 `closed`。`pending_review`、`approved`、`awarded` 不受影响，照常审核和发奖。`closed` 不算有效参赛，也不占着 Ree，所以这个 Ree 可以马上参加别的悬赏；它仍然算参加过这个悬赏（`unique (bounty_id, ree_id)`）。悬赏结束前没过关的盲测仍然可以申诉，改判过关时参赛回到 `pending_review`，和 `entered` 一样；如果这个人在这个悬赏里有了别的有效参赛，或者这个 Ree 已经参加了别的悬赏，按 §4 拒绝。
+- `closed`：悬赏变 `ended` 或 `cancelled` 时，还是 `entered`、又没有进行中盲测的参赛，在改悬赏状态的同一个事务里变 `closed`（截止的 cron、后台结束或取消、最后一个名额发奖，都一样）。有盲测还在跑的先保持 `entered`：过关照常进审核（§11.3），没过关、出错或被取消时在结束这次盲测的事务里变 `closed`。cron 每分钟也扫一遍，补上漏掉的（例如上线迁移时旧版本留下的），一个悬赏一个事务，先锁悬赏。`pending_review`、`approved`、`awarded` 不受影响，照常审核和发奖。`closed` 不算有效参赛，也不占着 Ree，所以这个 Ree 可以马上参加别的悬赏；它仍然算参加过这个悬赏（`unique (bounty_id, ree_id)`）。悬赏结束前没过关的盲测仍然可以申诉，改判过关时参赛回到 `pending_review`，和 `entered` 一样；如果这个人在这个悬赏里有了别的有效参赛，或者这个 Ree 已经参加了别的悬赏，按 §4 拒绝。
 
 - `pending_review` 有两种情况，看 Ree 当时是否公开并发布：
   - 还没公开：页面显示「公开这个 Ree 才能领奖」，名额最多留 14 天（`slot_held_until`），到期自动驳回并放回名额。
@@ -222,7 +222,7 @@ queued ──cron 认领──▶ running ──全部答完──▶ grading �
 - **没过关的申诉**：后台显示没过的那几道题、两次（或三次）评分和用户的理由。管理员可以把某道题改判为通过（每道写理由，记在 `bounty_run_answer.override`）。改判后所有题都通过的，这次算过关：
   - 在 `bounty` 行锁下重新占一个名额。没有空余名额时，后台先提示"名额已满，改判需要加一个名额"，确认框写明名额 3 → 4、奖励池怎么变；确认后在同一个事务里把 `max_winners + 1`、`budget_credits + reward`（受全站上限约束），马上被这次改判占用，悬赏保持 `full`。加名额和改判各写一条 `admin_audit`。
   - 参赛转 `pending_review`，照常审核（Ree 还是要公开并发布）。盲测费不退。这次盲测的 `cooldown_notice` 清空：它已经不是没过关了。
-  - 只有参赛还是 `entered` 时才改变参赛的状态。参赛已经撤回或取消资格的，拒绝改判（`entry_closed`）。参赛已经由另一次盲测过关的，只记下改判，状态和名额都不动。
+  - 只有参赛是 `entered` 或 `closed`（悬赏结束或取消时关闭的，§2.2）时才改变参赛的状态；`closed` 的参赛回到 `pending_review` 之前，先按下面「和唯一约束冲突时拒绝」检查。参赛已经撤回或取消资格的，拒绝改判（`entry_left`）。参赛已经由另一次盲测过关的，只记下改判，状态和名额都不动。
 - **驳回的申诉**：管理员可以维持原结果，或者撤销驳回。撤销驳回时参赛转 `approved`（O17），进「奖励发放」；没有空余名额时，和上面一样先加一个名额。
 - **和唯一约束冲突时拒绝**：改判或撤销驳回会让参赛重新变成有效的。如果这个人在这个悬赏里已经有另一个有效参赛（`bounty_entry_user_key`），就返回 `person_has_other_entry`；如果这个 Ree 正在另一个悬赏里（`bounty_entry_ree_open_key`），就返回 `ree_in_other_bounty`。两种都不改任何东西，后台写明原因，由管理员请用户先撤回另一个。
 - **撤销驳回、改判过关之前再查一遍**：Ree 已经删除或被下架（`ree_gone`）、账号被禁止参加悬赏（`banned`）、账号已停用（`disabled`），都拒绝改判。
@@ -332,7 +332,7 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 **`bounty_entry`**：`id`、`bounty_id`、`ree_id`、`user_id`、`status`（`entered` `pending_review` `approved` `awarded` `rejected` `withdrawn` `disqualified` `closed`）、`passing_run_id`、`slot_held_until`、`review_due_at`、`review_note`、`reviewed_by`、`reviewed_at`、`approved_by`、`approved_at`、`payout_hold_note`、`awarded_by`、`awarded_at`、`award_grant_id`（→ `credit_grant.id`）、`keep_public_until`、`keep_public_broken_at`、`clawed_back_credits`、`rejections`（驳回过几次）、`terms_accepted_at`、`terms_version_at`（§2.2）、`created_at`、`withdrawn_at`。`passing_run_id` → `bounty_run.id`（两张表互相引用，外键在两张表都建好后再加）。
 - `unique (bounty_id, ree_id)`：驳回或撤回后，这个 Ree 不能再参加这个悬赏。
 - 部分唯一 `(bounty_id, user_id) where status in ('entered', 'pending_review', 'approved', 'awarded')`：每人一个有效参赛（O10），也保证每人最多拿一次奖励。
-- 部分唯一 `(ree_id) where status in ('entered', 'pending_review', 'approved')`：一个 Ree 同一时间只参加一个悬赏。拿过奖励的 Ree 不能再参加，由服务端查 `awarded` 记录挡住。悬赏结束或取消时 `entered` 变 `closed`（§2.2），Ree 就不再被挡住；服务端检查时也只把还在进行（`live`、`full`、`paused`）的悬赏里的 `entered` 算进去。
+- 部分唯一 `(ree_id) where status in ('entered', 'pending_review', 'approved')`：一个 Ree 同一时间只参加一个悬赏。拿过奖励的 Ree 不能再参加，由服务端查 `awarded` 记录挡住。悬赏结束或取消时 `entered` 变 `closed`（§2.2），Ree 就不再被挡住。参加框和 MCP 判断 Ree 是否「正在参加别的悬赏」时，用的就是这个索引的三个状态，不看悬赏状态，所以页面说能参加时插入不会被索引拒绝。
 - 索引 `(status, review_due_at)`、`(user_id, created_at desc)`。
 
 **`bounty_run`**：`id`、`bounty_id`（cascade：删草稿时带走它的试跑）、`entry_id`、`ree_id`、`user_id`、`trial_by`（→ `administrator.id`，后台试跑）、`status`（`queued` `running` `grading` `passed` `failed` `error` `cancelled`）、`slot_state`（`held` `kept` `released` `none`）、`fee_credits`、`hold_id`、`seed`、`snapshot` jsonb、`system_prompt`、`passed_count`、`total_count`、`score`、`via`（`web` / `mcp`）、`api_key_id`、`error_code`、`attempts`、`claimed_at`、`started_at`、`finished_at`、`cooldown_notice`（`pending` `sent` `skipped`，可空）、`cooldown_over_at`、`created_at`。

@@ -51,6 +51,12 @@ const OPEN_BUDGET_STATUSES = ['live', 'paused', 'full'] as const satisfies reado
 /** The lock publishing takes (admin-bounties.ts), so a place added here and a publish cannot both fit under the cap. */
 const BUDGET_LOCK = sql`hashtext('bounty:budget')`;
 
+/** An entry with no run of it queued, running or being graded; for a query on `bounty_entry`. */
+export const noRunGoing = sql`not exists (select 1 from ${schema.bountyRun} r where r.entry_id = ${bountyEntry}.id and r.status in (${sql.join(
+  OPEN_RUN_STATUSES.map((status) => sql`${status}`),
+  sql`, `,
+)}))`;
+
 /**
  * A bounty that ended or was cancelled (§2.2): its `entered` entries with no
  * run going are closed, in the transaction that changed its status, so their
@@ -65,16 +71,7 @@ export async function closeOpenEntries(tx: Tx, bountyIds: readonly string[]): Pr
   const closed = await tx
     .update(bountyEntry)
     .set({ status: 'closed' })
-    .where(
-      and(
-        inArray(bountyEntry.bountyId, [...bountyIds]),
-        eq(bountyEntry.status, 'entered'),
-        sql`not exists (select 1 from ${schema.bountyRun} r where r.entry_id = ${bountyEntry}.id and r.status in (${sql.join(
-          OPEN_RUN_STATUSES.map((status) => sql`${status}`),
-          sql`, `,
-        )}))`,
-      ),
-    )
+    .where(and(inArray(bountyEntry.bountyId, [...bountyIds]), eq(bountyEntry.status, 'entered'), noRunGoing))
     .returning({ id: bountyEntry.id });
   return closed.length;
 }
