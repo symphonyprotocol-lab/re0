@@ -52,7 +52,7 @@ export const zh = {
       banned: '你的账号不能再参加悬赏',
     },
     bountyRunPassed: '「{ree}」通过了悬赏「{bounty}」的盲测，我们会在 7 天内审核。',
-    bountyRunPassedPrivate: '「{ree}」通过了悬赏「{bounty}」的盲测。请在 {date} 前公开并发布它，之后我们会在 7 天内审核；到期没有公开并发布，会自动驳回并放回名额。',
+    bountyRunPassedPrivate: '「{ree}」通过了悬赏「{bounty}」的盲测。请在 {date}前公开并发布它，之后我们会在 7 天内审核；到期没有公开并发布，会自动驳回并放回名额。',
     /** `plural()` on {left}, as is the next. */
     bountyRunFailed: {
       one: '「{ree}」没有通过悬赏「{bounty}」的盲测：{score} 分，通过 {n} / {total} 题。还能再跑 {left} 次，{time} 之后可以再跑。',
