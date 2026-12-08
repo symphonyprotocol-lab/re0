@@ -204,6 +204,7 @@ export const zh = {
     failed: '你的 {usd} 提现打款失败，冻结的 credits 已退回。',
     payoutBanned: '你的 {usd} 提现申请已被拒绝：账号被禁止参加悬赏，解除前不能提现。冻结的 credits 已退回余额。',
     failedBanned: '你的 {usd} 提现没有打款：它用到了被收回的悬赏奖励。冻结的 credits 先退回余额，再扣回这笔奖励还没提现的部分；账号解除封禁前不能提现。',
+    failedClawedBack: '你的 {usd} 提现打款失败：它用到了已被收回的悬赏奖励。冻结的 credits 已退回余额，其中这笔奖励的部分已再次扣回。',
     identity: '查看身份验证',
   },
 };
@@ -411,6 +412,7 @@ export const en: Shape<typeof zh> = {
     failed: 'Your {usd} payout could not be paid; the held credits were returned.',
     payoutBanned: 'Your {usd} payout was rejected: your account is barred from bounties and can’t withdraw until that is lifted. The held credits were returned to your balance.',
     failedBanned: 'Your {usd} payout was not paid: it drew on a bounty reward that was taken back. The held credits went back to your balance, then what was left of that reward was taken back; your account can’t withdraw until the ban is lifted.',
+    failedClawedBack: 'Your {usd} payout could not be paid: it drew on a bounty reward that had been taken back. The held credits went back to your balance, and that reward’s part of them was taken back again.',
     identity: 'View identity',
   },
 };

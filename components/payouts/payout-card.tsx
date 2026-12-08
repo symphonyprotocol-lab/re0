@@ -12,6 +12,7 @@ import { OfficialNotice } from '@/components/settings/role-tab';
 import { Row, Section } from '@/components/account/parts';
 import { Icon, type IconName } from '@/components/ui/icons';
 import { Badge, Button, buttonClass, Note, StateCard } from '@/components/ui/kit/parts';
+import { StepList } from '@/components/ui/kit/bounty';
 import '@/components/billing/billing.css';
 
 /**
@@ -187,18 +188,11 @@ function Progress({ t, locale, payout }: { t: Awaited<ReturnType<typeof serverMe
       <p>
         <strong>{c.progress}</strong>
         <span>
-          {usd(payout.credits)} · {formatDate(payout.createdAt, locale)}
+          {/* v47 `po-m`: 「$62.40 · 11 月 30 日」/ "$62.40 · 30 Nov", the short date the history rows use. */}
+          {usd(payout.credits)} · {formatShortDate(payout.createdAt, Date.now(), locale)}
         </span>
       </p>
-      <ol>
-        {c.steps.map((step, index) => (
-          <li key={step.title} className={index < current ? 'is-done' : index === current ? 'is-now' : ''} aria-current={index === current ? 'step' : undefined}>
-            <span className={`acct-row-icon${index < current ? ' is-done' : ''}`}>{index < current ? <Icon name="check" className="" /> : index + 1}</span>
-            <strong>{step.title}</strong>
-            <small>{step.body}</small>
-          </li>
-        ))}
-      </ol>
+      <StepList numbered steps={c.steps.map((step, index) => ({ label: step.title, note: step.body, state: index < current ? 'done' : index === current ? 'active' : 'todo' }))} />
     </div>
   );
 }

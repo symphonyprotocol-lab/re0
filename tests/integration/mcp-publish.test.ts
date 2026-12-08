@@ -131,6 +131,11 @@ async function isPublished(reeId: string) {
   return row!.isPublished;
 }
 
+async function publishedAt(reeId: string) {
+  const [row] = await db().select({ publishedAt: schema.ree.publishedAt }).from(schema.ree).where(eq(schema.ree.id, reeId));
+  return row!.publishedAt;
+}
+
 describeWithDb('MCP: check_ree', () => {
   it('reads the publish check as the dialog does, with what rights must name and the next step; any key may read it', async () => {
     const userId = await person();
@@ -312,13 +317,17 @@ describeWithDb('MCP: publish_ree', () => {
       uploads: [{ id: upload, title: 'Handbook.pdf' }],
       domains: [{ domain: 'www.mcp-gate.test', rule: 'unverified', ticked: true, sources: [page] }],
     });
+    /* Dated as the web's publish is: the time of its record (settings' 「11 月 30 日发布」). */
+    expect(await publishedAt(ree.id)).toEqual(record!.createdAt);
 
     /* Published already: as it is, nothing recorded; unpublishing is not gated. */
     const again = await ok(client, 'publish_ree', { ree: ree.id });
     expect(again).toMatchObject({ is_published: true });
     expect(again).not.toHaveProperty('publish_check');
     expect(await records(ree.id)).toHaveLength(1);
+    expect(await publishedAt(ree.id)).toEqual(record!.createdAt);
     expect(await ok(client, 'publish_ree', { ree: ree.id, published: false })).toMatchObject({ is_published: false });
+    expect(await publishedAt(ree.id)).toBeNull();
     await drain();
     await client.close();
   });

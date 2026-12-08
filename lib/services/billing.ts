@@ -296,12 +296,15 @@ async function checkoutAttempt(
        * twice, and a stuck checkout never blocks a new one (round 2).
        */
       const holding = await openEarnedCheckouts(tx, userId);
+      const held = await holdGrantIds(tx, holding.map((other) => other.earnedHoldId));
+      /* The bounties of rewards taken back among them before any grant (the lock order, bounty-places.ts): what these give back to such a reward is taken back again, and its bounty recounted. */
+      const bounties = await lockClawedBounties(tx, held);
       /* What these may give back and this may hold, locked in one pass (credits.ts `lockUserGrants`). */
-      await lockUserGrants(tx, userId, await holdGrantIds(tx, holding.map((other) => other.earnedHoldId)));
+      await lockUserGrants(tx, userId, held);
       let freed = false;
       for (const other of holding) {
         if (other.paddleTransactionId === reuse || stuck.has(other.paddleTransactionId)) continue;
-        if (await tryAbandon(tx, config, other, deps, now)) freed = true;
+        if (await tryAbandon(tx, config, other, deps, now, bounties)) freed = true;
         else stuck.add(other.paddleTransactionId);
       }
       if (freed) return 'superseded' as const;
@@ -419,14 +422,20 @@ async function holdGrantIds(executor: Executor, holdIds: readonly (string | null
  * (`addGrant`) takes them before the grants it restores. What the
  * adjustment locks afterwards is already held, so two adjustments of
  * purchases whose buyers paid each other wait for each other without
- * crossing. Returns the locked grants.
+ * crossing. Before any grant, the bounties of the rewards taken back among
+ * those its deduction and ledger lines drew on are locked (the lock order,
+ * bounty-places.ts): what the refund gives back to such a reward is taken
+ * back again and that bounty recounted (`returnDeduction`). Returns the
+ * locked grants and those bounties.
  */
 async function lockAdjustmentGrants(tx: Tx, purchase: typeof schema.purchase.$inferSelect) {
-  await tx.select({ id: schema.creditDebt.id }).from(schema.creditDebt).where(eq(schema.creditDebt.purchaseId, purchase.id)).orderBy(asc(schema.creditDebt.createdAt), asc(schema.creditDebt.id)).for('update');
   const lines = await tx.select({ allocations: schema.creditEntry.allocations }).from(schema.creditEntry).where(eq(schema.creditEntry.refId, purchase.id));
   const ids = [...new Set([...lines.flatMap((line) => (line.allocations ?? []).map((entry) => entry.grantId)), ...(await holdGrantIds(tx, [purchase.earnedHoldId]))])];
+  /* Bounties first: an award holds its bounty, then pays the winner's debts from the reward. */
+  const bounties = await lockClawedBounties(tx, ids);
+  await tx.select({ id: schema.creditDebt.id }).from(schema.creditDebt).where(eq(schema.creditDebt.purchaseId, purchase.id)).orderBy(asc(schema.creditDebt.createdAt), asc(schema.creditDebt.id)).for('update');
   const { creditGrant } = schema;
-  return tx
+  const grants = await tx
     .select()
     .from(creditGrant)
     .where(
@@ -439,6 +448,7 @@ async function lockAdjustmentGrants(tx: Tx, purchase: typeof schema.purchase.$in
     )
     .orderBy(asc(creditGrant.createdAt), asc(creditGrant.id))
     .for('update');
+  return { grants, bounties };
 }
 
 /** The user's checkouts not yet replaced whose earned hold is still held. */
@@ -451,16 +461,22 @@ async function openEarnedCheckouts(executor: Executor, userId: string): Promise<
   return rows.map((row) => row.checkout);
 }
 
-/** Cancels a checkout in Paddle, then marks it replaced and gives back any earned credits it held. Cancelling first: a transaction that can still be paid keeps its hold. */
-async function abandonCheckout(tx: Tx, config: PaddleConfig, checkout: CheckoutRow, cancel: CheckoutDeps['cancel'], now: Date): Promise<void> {
+/**
+ * Cancels a checkout in Paddle, then marks it replaced and gives back any
+ * earned credits it held. Cancelling first: a transaction that can still be
+ * paid keeps its hold. Credits going back into a bounty reward taken back
+ * are taken back again, and the reward's bounty is recounted, so what is
+ * taken back returns to its budget: `bounties` are those the caller locked
+ * before any grant (the lock order, bounty-places.ts); without them, no
+ * grant is held yet, and they are locked here first.
+ */
+async function abandonCheckout(tx: Tx, config: PaddleConfig, checkout: CheckoutRow, cancel: CheckoutDeps['cancel'], now: Date, bounties?: readonly string[]): Promise<void> {
   await (cancel ?? cancelCheckoutTransaction)(config, checkout.paddleTransactionId);
   await tx.update(schema.paddleCheckout).set({ supersededAt: now }).where(eq(schema.paddleCheckout.paddleTransactionId, checkout.paddleTransactionId));
   if (!checkout.earnedHoldId) return;
-  /* Credits going back into a bounty reward taken back are taken back again: their bounty first (the lock order), so what is taken back returns to its budget. */
-  const [hold] = await tx.select({ allocations: schema.creditHold.allocations }).from(schema.creditHold).where(eq(schema.creditHold.id, checkout.earnedHoldId));
-  const bounties = await lockClawedBounties(tx, (hold?.allocations ?? []).map((entry) => entry.grantId));
+  const recount = bounties ?? (await lockClawedBounties(tx, await holdGrantIds(tx, [checkout.earnedHoldId])));
   await releaseHold(tx, checkout.earnedHoldId, { note: `checkout ${checkout.paddleTransactionId} replaced or left unpaid` }, now);
-  for (const bountyId of bounties) await recountAwarded(tx, bountyId);
+  for (const bountyId of recount) await recountAwarded(tx, bountyId);
 }
 
 /**
@@ -470,9 +486,9 @@ async function abandonCheckout(tx: Tx, config: PaddleConfig, checkout: CheckoutR
  * paid or completed that we never credited means its webhook was lost, which
  * someone has to look at.
  */
-async function tryAbandon(tx: Tx, config: PaddleConfig, checkout: CheckoutRow, deps: Pick<CheckoutDeps, 'cancel' | 'status'>, now: Date): Promise<boolean> {
+async function tryAbandon(tx: Tx, config: PaddleConfig, checkout: CheckoutRow, deps: Pick<CheckoutDeps, 'cancel' | 'status'>, now: Date, bounties?: readonly string[]): Promise<boolean> {
   try {
-    await abandonCheckout(tx, config, checkout, deps.cancel, now);
+    await abandonCheckout(tx, config, checkout, deps.cancel, now, bounties);
     return true;
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -938,7 +954,7 @@ async function applyAdjustment(tx: Tx, adjustment: PaddleAdjustment, now: Date):
   const credits = reversalCredits(purchase, minorUnits(adjustment.totals?.total));
   const chargeback = adjustment.action === 'chargeback';
   let debtId: string | null = null;
-  const locked = await lockAdjustmentGrants(tx, purchase);
+  const { grants: locked, bounties } = await lockAdjustmentGrants(tx, purchase);
   if (credits > 0) {
     const own = locked.find((grant) => grant.purchaseId === purchase.id);
     /* A Plan period that ended: what expired unused (or is left but no longer spendable) was never spent, so it is not owed. */
@@ -981,7 +997,7 @@ async function applyAdjustment(tx: Tx, adjustment: PaddleAdjustment, now: Date):
   }
   /* Earned credits that paid part of the price come back in the same share as the money. */
   const earnedBack = returnedEarned(purchase, minorUnits(adjustment.totals?.total));
-  if (earnedBack > 0) await returnDeduction(tx, purchase, earnedBack, debtId, `${adjustment.action} ${adjustment.id}`, now);
+  if (earnedBack > 0) await returnDeduction(tx, purchase, earnedBack, debtId, `${adjustment.action} ${adjustment.id}`, bounties, now);
   await tx
     .update(schema.purchase)
     .set({
@@ -1003,8 +1019,10 @@ async function applyAdjustment(tx: Tx, adjustment: PaddleAdjustment, now: Date):
  * matures like a fresh earning. When this refund left the buyer owing
  * (`debtId`), the returned credits pay that debt first (`debt_offset`), so
  * a buyer never both keeps a debt and gets the earned credits back.
+ * Credits given back to a bounty reward taken back are taken back again;
+ * `bounties`, locked by the caller before any grant, are then recounted.
  */
-async function returnDeduction(tx: Tx, purchase: typeof schema.purchase.$inferSelect, amount: number, debtId: string | null, label: string, now: Date): Promise<void> {
+async function returnDeduction(tx: Tx, purchase: typeof schema.purchase.$inferSelect, amount: number, debtId: string | null, label: string, bounties: readonly string[], now: Date): Promise<void> {
   const [hold] = purchase.earnedHoldId ? await tx.select({ allocations: schema.creditHold.allocations }).from(schema.creditHold).where(eq(schema.creditHold.id, purchase.earnedHoldId)) : [];
   /* Per grant: what the deduction took, less what was given back, plus what a chargeback reversal took again (`deduction_paid` with a negative delta). */
   const earlier = await tx
@@ -1018,8 +1036,7 @@ async function returnDeduction(tx: Tx, purchase: typeof schema.purchase.$inferSe
     for (const entry of row.allocations) outstanding.set(entry.grantId, (outstanding.get(entry.grantId) ?? 0) + sign * entry.amount);
   }
   const ids = [...outstanding].filter(([, left]) => left > 0).map(([grantId]) => grantId);
-  /* A bounty reward taken back among them: its bounty first (the lock order), so what is taken back again returns to that bounty's budget below. */
-  const bounties = await lockClawedBounties(tx, [...outstanding.keys()]);
+  /* Locked already, with the bounties of rewards taken back among them before (`lockAdjustmentGrants`); those bounties are recounted below. */
   const grants = await lockGrants(tx, ids);
   const allocations: Allocation[] = [];
   let left = amount;
@@ -1165,7 +1182,8 @@ async function reverseChargeback(tx: Tx, purchase: typeof schema.purchase.$infer
     : purchase.reversedCredits;
   const restore = Math.min(purchase.reversedCredits, Math.max(0, share));
   let left = restore;
-  await lockAdjustmentGrants(tx, purchase);
+  /* With the bounties of rewards taken back among its grants: what comes back into one is taken back again, and its bounty recounted below. */
+  const { bounties } = await lockAdjustmentGrants(tx, purchase);
   /* Newest first; locked above, oldest first. */
   const debts = await tx
     .select()
@@ -1209,6 +1227,7 @@ async function reverseChargeback(tx: Tx, purchase: typeof schema.purchase.$infer
   }
   const back = allocations.reduce((sum, entry) => sum + entry.amount, 0);
   await moveGrants(tx, allocations, 1, now);
+  for (const bountyId of bounties) await recountAwarded(tx, bountyId);
   await tx.insert(schema.creditEntry).values({
     userId: purchase.userId,
     delta: back,

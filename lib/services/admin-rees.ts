@@ -304,7 +304,7 @@ export async function takeDownRee(administratorId: string, reeId: string, rawRea
     if ((current?.entryId ?? null) !== (won?.entryId ?? null)) throw new AdminInputError(current ? 'category_required' : 'stale');
     await tx
       .update(schema.ree)
-      .set({ isPublic: false, isPublished: false, moderatedAt: now, moderatedBy: administratorId, moderatedReason: reason, updatedAt: now })
+      .set({ isPublic: false, isPublished: false, publishedAt: null, moderatedAt: now, moderatedBy: administratorId, moderatedReason: reason, updatedAt: now })
       .where(eq(schema.ree.id, reeId));
     await audit(tx, {
       administratorId,
@@ -337,9 +337,10 @@ export async function restoreRee(administratorId: string, reeId: string, rawReas
       .orderBy(desc(schema.adminAudit.createdAt))
       .limit(1);
     const published = (takedown?.before as { visibility?: string } | null)?.visibility !== 'unpublished';
+    /* Restored published, it is published again now: the takedown cleared the date of the publish before it. */
     await tx
       .update(schema.ree)
-      .set({ isPublic: true, isPublished: published, moderatedAt: null, moderatedBy: null, moderatedReason: null, updatedAt: now })
+      .set({ isPublic: true, isPublished: published, publishedAt: published ? now : null, moderatedAt: null, moderatedBy: null, moderatedReason: null, updatedAt: now })
       .where(eq(schema.ree.id, reeId));
     await audit(tx, {
       administratorId,

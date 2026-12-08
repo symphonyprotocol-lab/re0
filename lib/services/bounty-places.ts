@@ -18,12 +18,20 @@
  * - any ban that stops payouts (`violation`, `multi_account`) is written
  *   that way: the payout lock → the open payout rows → the released
  *   payouts' grants, then the ban row;
- * - credits coming back into a reward taken back: a refund that gives back
- *   a deduction locks the rewards' bounties first, in id order, then the
- *   grants, then the entry, where what is taken back again is counted, and
- *   recounts `awarded_credits`; a released payout or deduction hold reaches
- *   the grants first and so only counts it on the entry (grants → entry),
- *   leaving the bounty for its next recount;
+ * - credits coming back into a reward taken back: a refund or chargeback
+ *   (billing.ts `lockAdjustmentGrants`), a new checkout replacing one that
+ *   held earned credits (before `lockUserGrants`) and the sweep of unpaid
+ *   checkouts (`abandonCheckout`) lock the bounties of the rewards taken back
+ *   among the grants they may give back to first, in id order (credits.ts
+ *   `lockClawedBounties`), before any grant or debt; then the grants, then
+ *   the entry, where what is taken back again is counted; then they recount
+ *   `awarded_credits`. On the replacing-checkout path the bounty stays
+ *   locked across the Paddle call that cancels the old checkout
+ *   (`abandonCheckout`): rare (an open earned checkout, its reward taken
+ *   back since) and acceptable. A released payout or other hold reaches the grants
+ *   first (the payout row is locked after the bounty by a takedown) and so
+ *   only counts it on the entry (grants → entry), leaving the bounty for
+ *   its next recount;
  * - starting a run: bounty → Ree → entry → the fee's grants; the runner's
  *   steps and sweeps: bounty → run → entry; a bounty ending or cancelled
  *   (the deadline sweep, the console, the last reward): bounty → its

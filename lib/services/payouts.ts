@@ -672,6 +672,8 @@ export async function failPayout(administratorId: string, id: string, rawReason:
   return db().transaction(async (tx) => {
     const payout = await lockPayout(tx, id);
     if (!canMove(payout.status, 'failed')) throw new AdminInputError('stale');
+    /* What it held of a bounty reward taken back is taken back again as it is released; the owner is told why (§10.1). */
+    const clawedBack = await drawsOnClawedBack(tx, payout.holdId);
     if (releasesHold('failed') && payout.holdId) await releaseHold(tx, payout.holdId, { note: `failed · ${reason}` }, now);
     const [updated] = await tx
       .update(schema.payout)
@@ -683,9 +685,9 @@ export async function failPayout(administratorId: string, id: string, rawReason:
       action: 'payout.failed',
       target: id,
       before: { status: payout.status, user: payout.userId, credits: payout.credits },
-      after: { status: 'failed', reason, released: payout.credits },
+      after: { status: 'failed', reason, released: payout.credits, ...(clawedBack ? { rewardClawedBack: true } : {}) },
     });
-    await notify(tx, { userId: payout.userId, kind: 'payout', text: reason, params: { status: 'failed', credits: payout.credits }, refId: id });
+    await notify(tx, { userId: payout.userId, kind: 'payout', text: reason, params: { status: 'failed', credits: payout.credits, ...(clawedBack ? { rewardClawedBack: 1 } : {}) }, refId: id });
     return updated!;
   });
 }
