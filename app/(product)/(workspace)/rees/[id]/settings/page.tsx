@@ -4,6 +4,7 @@ import { currentUser } from '@/lib/http/session';
 import { db } from '@/lib/infra/db';
 import { ownedRee, reeSourceCount } from '@/lib/services/rees';
 import { visitorAsksToday } from '@/lib/services/visitor-asks';
+import { reeBounty } from '@/lib/services/my-bounties';
 import { serverMessages } from '@/i18n/server';
 import { ReeHeader } from '@/components/my-rees/ree-header';
 import { ReeSettings } from '@/components/ree-form/ree-settings';
@@ -18,11 +19,11 @@ export default async function ReeSettingsPage({ params }: { params: Promise<{ id
   const user = (await currentUser())!;
   const ree = await ownedRee(db(), user.id, (await params).id);
   if (!ree) notFound();
-  const [sources, visitorAsks] = await Promise.all([reeSourceCount(ree.id), visitorAsksToday(ree.id)]);
+  const [sources, visitorAsks, bounty] = await Promise.all([reeSourceCount(ree.id), visitorAsksToday(ree.id), reeBounty(ree.id)]);
   return (
     <main className={`${UI_ROOT} ui-page`}>
       <div className="ui-page-in">
-        <ReeSettings ree={JSON.parse(JSON.stringify(ree))} sources={sources} visitorAsksToday={visitorAsks} header={<ReeHeader ree={ree} active="settings" />} />
+        <ReeSettings ree={JSON.parse(JSON.stringify(ree))} sources={sources} visitorAsksToday={visitorAsks} bounty={bounty} header={<ReeHeader ree={ree} active="settings" bounty={bounty} />} />
       </div>
     </main>
   );

@@ -29,6 +29,9 @@ import { isShareStyle, parseProductSheet, productSheetOf } from '@/lib/domain/sh
 import { parseVisitorAskSettings } from '@/lib/domain/visitor-ask';
 import type { Ree } from '@/lib/services/rees';
 import { useKeepPublic } from '@/components/my-rees/keep-public-dialog';
+import { BountySideCard, BountyVisibilityNote } from '@/components/ree-form/bounty-side';
+import { textIn } from '@/components/bounties/words';
+import type { ReeBounty } from '@/lib/services/my-bounties';
 import './ree-form.css';
 
 /** Undefined: as saved. Null: removed. Otherwise a new file, with its pathname once it has been uploaded. */
@@ -71,7 +74,14 @@ function Section({ id, title, danger = false, children }: { id: string; title: s
  * of it again. Publishing and deleting are actions of their own and use
  * what is saved. Edits survive 预览 and coming back from it.
  */
-export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: Ree; sources: number; header: ReactNode; visitorAsksToday: number }) {
+export function ReeSettings({ ree, sources, header, visitorAsksToday, bounty = null }: {
+  ree: Ree;
+  sources: number;
+  header: ReactNode;
+  visitorAsksToday: number;
+  /** The bounty it won or is in (§7.2): a note under 谁能看, the 悬赏 card, and a line in the delete dialog. */
+  bounty?: ReeBounty | null;
+}) {
   const { t, locale } = useI18n();
   const s = t.reeSetup.settings;
   const more = t.myRees.settings;
@@ -282,6 +292,7 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
 
             <Section id="publishing" title={s.publishing}>
               <VisibilityField page value={form} onChange={update} moderated={moderated} />
+              {!moderated && <BountyVisibilityNote bounty={bounty} published={state === 'published'} />}
               {(state === 'published' || state === 'unpublished') && (
                 <div className="rform-pubrow">
                   {state === 'published' ? (
@@ -312,6 +323,16 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
             ) : null}
 
             <Section id="danger" title={w.danger} danger>
+              {/* A winner can be unpublished here too (v47); the keep-public warning comes first. */}
+              {bounty?.kind === 'won' && state === 'published' && (
+                <div className="rform-dz">
+                  <div>
+                    <b>{t.myBounties.ree.unpublish}</b>
+                    <small>{t.myBounties.ree.unpublishNote}</small>
+                  </div>
+                  <PublishButton ree={ree} />
+                </div>
+              )}
               <div className="rform-dz">
                 <div>
                   <b>{s.delete}</b>
@@ -374,6 +395,7 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
               )}
             </div>
           </section>
+          {bounty && !moderated && <BountySideCard bounty={bounty} />}
         </aside>
       </div>
       <Dialog
@@ -394,6 +416,11 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday }: { ree: R
           </>
         }
       >
+        {bounty?.kind === 'entered' && (
+          <Note tone="info" icon="trophy">
+            {fill(t.myBounties.ree.delete, { bounty: textIn(bounty.title, locale) })}
+          </Note>
+        )}
         <Field id="ree-delete-name" label={w.deleteConfirm}>
           <Input id="ree-delete-name" autoComplete="off" placeholder={ree.name} value={typed} onChange={(event) => setTyped(event.target.value)} />
         </Field>

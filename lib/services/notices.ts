@@ -3,7 +3,7 @@
  * nothing sent by email. Written in the same transaction as the change they
  * report, so a notice never describes something that did not happen.
  */
-import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { NOTICE_PAGE_SIZE } from '@/lib/constants';
 import { clampPage, type ListResult } from '@/lib/domain/list';
 import { db, schema, type Executor } from '@/lib/infra/db';
@@ -56,7 +56,10 @@ export async function listNotices(userId: string, page: number, size: number = N
 export async function listNoticesIn(userId: string, group: NoticeGroup, page: number, size: number = NOTICE_PAGE_SIZE): Promise<ListResult<NoticeRow> & { unread: number }> {
   if (group === 'all') return listNotices(userId, page, size);
   const database = db();
-  const inGroup = and(eq(schema.notice.userId, userId), inArray(schema.notice.kind, kindsIn(group)));
+  /* A takedown that took a bounty reward back is listed under 悬赏, not 账号 (`groupOfNotice`). */
+  const bountyTakedown = sql`(${schema.notice.kind} = 'takedown' and ${schema.notice.params}->>'bountyClawback' is not null)`;
+  const kinds = inArray(schema.notice.kind, kindsIn(group));
+  const inGroup = and(eq(schema.notice.userId, userId), group === 'bounty' ? or(kinds, bountyTakedown) : group === 'account' ? and(kinds, sql`not ${bountyTakedown}`) : kinds);
   const [[totals], unread] = await Promise.all([database.select({ total: count() }).from(schema.notice).where(inGroup), unreadNotices(userId)]);
   const total = totals?.total ?? 0;
   const per = noticePageSize(size);

@@ -26,6 +26,7 @@ import {
 import { blobSize } from '@/lib/infra/blob';
 import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 import { settleBan } from '@/lib/services/bounty-bans';
+import { reeBountyMarkSql, type ReeBountyMark } from '@/lib/services/my-bounties';
 import { guardKeepPublic, settleGoneRee, type KeepPublicMode } from '@/lib/services/bounty-keep-public';
 import { votesByOthers } from '@/lib/services/ree-feedback';
 import { grantTaskReward } from '@/lib/services/task-rewards';
@@ -74,6 +75,8 @@ export interface ReeListItem {
   answers: number;
   positiveRate: number | null;
   createdAt: Date;
+  /** In a bounty, or a winner (docs/design/bounties.md §7.2); null for neither. */
+  bounty: ReeBountyMark | null;
 }
 
 /**
@@ -160,6 +163,7 @@ export async function listRees(
       up: votesByOthers('up'),
       down: votesByOthers('down'),
       createdAt: schema.ree.createdAt,
+      bounty: reeBountyMarkSql(),
     })
     .from(schema.ree)
     .where(where)

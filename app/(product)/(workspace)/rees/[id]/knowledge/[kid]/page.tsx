@@ -12,6 +12,7 @@ import { knowledgeQuery } from '@/lib/http/knowledge';
 import { currentUser } from '@/lib/http/session';
 import { db } from '@/lib/infra/db';
 import { knowledgeHeader, matchingIds } from '@/lib/services/knowledge';
+import { reeBounty, RUNS_AHEAD } from '@/lib/services/my-bounties';
 import { ownedRee } from '@/lib/services/rees';
 import '@/components/knowledge/ree-knowledge.css';
 
@@ -35,7 +36,7 @@ export default async function KnowledgeSourcePage({ params, searchParams }: Prop
   if (!ree) notFound();
   const { t } = await serverMessages();
   const k = t.knowledge;
-  const header = await knowledgeHeader(ree.id, kid);
+  const [header, bounty] = await Promise.all([knowledgeHeader(ree.id, kid), reeBounty(ree.id)]);
 
   const filters = new URLSearchParams();
   for (const name of ['q', 'kind', 'folder', 'status', 'sort', 'size', 'page', 'view']) {
@@ -49,7 +50,7 @@ export default async function KnowledgeSourcePage({ params, searchParams }: Prop
     return (
       <main className={`${UI_ROOT} ui-page`}>
         <div className="ui-page-in">
-          <ReeHeader ree={ree} active="knowledge" />
+          <ReeHeader ree={ree} active="knowledge" bounty={bounty} />
           <h1 className="ui-sr">{k.page.title}</h1>
           <StateCard
             icon="file"
@@ -87,7 +88,7 @@ export default async function KnowledgeSourcePage({ params, searchParams }: Prop
   return (
     <main className={`${UI_ROOT} ui-page`}>
       <div className="ui-page-in">
-        <ReeHeader ree={ree} active="knowledge" />
+        <ReeHeader ree={ree} active="knowledge" bounty={bounty} />
         <div className="rkn-pv">
           <nav className="rkn-pv-h" aria-label={k.page.title}>
             <Link href={listHref} className="rkn-back">
@@ -114,6 +115,7 @@ export default async function KnowledgeSourcePage({ params, searchParams }: Prop
             initialChild={Number.isInteger(child) && child >= 0 ? child : 0}
             previousHref={previous}
             nextHref={next}
+            inBounty={bounty?.kind === 'entered' && RUNS_AHEAD.has(bounty.state)}
           />
         </div>
       </div>

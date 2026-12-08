@@ -31,19 +31,19 @@ export function ReesHead({ t, connect }: { t: Messages; connect: McpConnect | nu
   );
 }
 
-/**
- * 我创建的 / 我的收藏 / 我的悬赏. Each is an address; 我的悬赏 is the bounties
- * page until the list of one's own bounties exists (bounties.md §7.2, phase 6).
- */
-export function ReesTabs({ t, created, favorites, current }: { t: Messages; created?: number; favorites?: number; current: 'created' | 'favorites' }) {
+/** 我创建的 / 我的收藏 / 我的悬赏 (bounties.md §7.2). Each is an address. */
+export function ReesTabs({ t, created, favorites, bounties, current }: { t: Messages; created?: number; favorites?: number; bounties?: number; current: 'created' | 'favorites' | 'bounties' }) {
   return (
     <LinkTabs
       label={t.rees.tabs.label}
       items={[
         { href: '/rees', label: t.rees.tabs.created, current: current === 'created', count: created },
         { href: favoriteReesHref(), label: t.rees.tabs.favorites, current: current === 'favorites', count: favorites },
-        { href: '/bounties', label: t.myRees.bounties, current: false },
+        { href: MY_BOUNTIES_HREF, label: t.myRees.bounties, current: current === 'bounties', count: bounties },
       ]}
     />
   );
 }
+
+/** 我的悬赏's address. */
+export const MY_BOUNTIES_HREF = '/rees?tab=bounties';

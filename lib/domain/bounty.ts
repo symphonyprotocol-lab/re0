@@ -358,6 +358,52 @@ export function runsLeft(maxRunsPerUser: number, runsUsed: number): number {
   return Math.max(0, maxRunsPerUser - runsUsed);
 }
 
+/* ------------------------------------------------- the cooldown notice */
+
+/** How long a cooldown notice waits for a paused or full bounty before it is dropped (§10.2, O15). */
+export const COOLDOWN_NOTICE_WAIT_MS = 24 * 3_600_000;
+
+export interface CooldownNoticeContext {
+  bounty: { status: BountyStatus; deadlineAt: Date; runCooldownMinutes: number; maxRunsPerUser: number } & Places;
+  /** The failed run the notice is for: when it finished, and when the sweep first saw its cooldown over. */
+  run: { finishedAt: Date; cooldownOverAt: Date | null };
+  /** The run's entry as it stands; null when it is gone. */
+  entry: { status: EntryStatus } | null;
+  ree: { deletedAt: Date | null; moderatedAt: Date | null; readySources: number };
+  /** One of re0's own accounts, barred from bounties, or disabled. */
+  staff: boolean;
+  banned: boolean;
+  disabled: boolean;
+  /** This person passed in this bounty: a run passed, or an entry holds a place. */
+  passedHere: boolean;
+  /** This person's runs in this bounty that count (`COUNTED_RUN_STATUSES`). */
+  runsUsed: number;
+  /** This person started a run in this bounty after this one (open or not). */
+  laterRun: boolean;
+}
+
+/**
+ * What the cooldown sweep does with a failed run's notice now (§10.2):
+ * `early` while the cooldown (at today's setting) is still running; `send`
+ * when the person really may run again; `wait` while the bounty is paused or
+ * has no free place, for up to 24 hours from when the cooldown was first
+ * seen over; `skip` for good otherwise. Balance is never looked at, and no
+ * place is kept.
+ */
+export function cooldownNoticeDecision(context: CooldownNoticeContext, now: Date): 'early' | 'send' | 'wait' | 'skip' {
+  const { bounty, run } = context;
+  if (bounty.status !== 'live' && bounty.status !== 'full' && bounty.status !== 'paused') return 'skip';
+  if (isPastDeadline(bounty.deadlineAt, now)) return 'skip';
+  if (context.passedHere || context.laterRun || context.runsUsed >= bounty.maxRunsPerUser) return 'skip';
+  if (context.entry?.status !== 'entered') return 'skip';
+  if (context.ree.deletedAt || context.ree.moderatedAt || context.ree.readySources === 0) return 'skip';
+  if (context.staff || context.banned || context.disabled) return 'skip';
+  if (cooldownEndsAt(run.finishedAt, bounty.runCooldownMinutes, now)) return 'early';
+  if (bounty.status === 'live' && placesLeft(bounty) > 0) return 'send';
+  const seen = run.cooldownOverAt ?? now;
+  return now.getTime() - seen.getTime() < COOLDOWN_NOTICE_WAIT_MS ? 'wait' : 'skip';
+}
+
 /* ------------------------------------------------------------- grading */
 
 /** One grading of one answer (§3.4): every rubric line, the two scores, and whether the answer tried to steer the grader. */

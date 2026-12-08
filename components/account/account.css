@@ -74,6 +74,7 @@
   font-weight: 900;
 }
 .acct-row-icon.is-done { background: var(--color-re-ok-bg); color: var(--color-re-ok-text); }
+.acct-row-icon.is-warn { background: var(--color-re-warn-bg); color: var(--color-re-warn-text); }
 .acct-row-icon.is-coral { border-radius: 14px 14px 14px 4px; background: var(--color-re-coral-50); color: var(--color-re-coral-500); }
 /* 收入提现 (v47 acPayout): the tag under the title, on the left. */
 .acct-payout > .ui-badge { justify-self: start; align-self: start; }

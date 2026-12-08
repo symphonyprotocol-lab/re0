@@ -16,12 +16,15 @@
  * The questions never leave this module except to the models: logs carry the
  * run id, the question's position and an error name, nothing else (§3.6).
  */
-import { and, asc, count, eq, inArray, isNotNull, isNull, lt, max, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, isNotNull, isNull, lt, lte, max, notInArray, or, sql } from 'drizzle-orm';
 import {
   BOUNTY_LIMITS,
+  COOLDOWN_NOTICE_WAIT_MS,
   COUNTED_RUN_STATUSES,
   OPEN_RUN_STATUSES,
   OVER_BOUNTY_STATUSES,
+  PLACE_ENTRY_STATUSES,
+  cooldownNoticeDecision,
   needsThirdGrading,
   newRunSeed,
   questionVerdict,
@@ -44,7 +47,7 @@ import type { ReferenceGradeInput } from '@/lib/domain/answer-grade';
 import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 import { audit } from '@/lib/services/admin';
 import { settleBan } from '@/lib/services/bounty-bans';
-import { closeOpenEntries, isBountyStaff } from '@/lib/services/bounty-places';
+import { closeOpenEntries, isBountyStaff, noticeHead } from '@/lib/services/bounty-places';
 import { chargeRunFee, holdRunFee, refundRunFee } from '@/lib/services/bounty-ledger';
 import { gradeReference } from '@/lib/services/answer-grader';
 import { bountyModel, type BountyModel } from '@/lib/services/bounty-grader';
@@ -552,6 +555,116 @@ export async function sweepHeldPlaces(now = new Date(), limit = 50): Promise<{ o
   return { opened: opened.length, lapsed: rejected };
 }
 
+/* ------------------------------------------------------ cooldown notices */
+
+/** The cooldown sweep's own limits per tick (§10.2): how many runs it looks at, and for how long. */
+export const COOLDOWN_SWEEP = { limit: 50, ms: 10_000 } as const;
+
+export type CooldownOutcome = 'sent' | 'skipped' | 'waiting' | 'none';
+
+/**
+ * Failed runs whose cooldown is over (§10.2, O15): one `bounty_cooldown_over`
+ * notice each, only when the person really may run again. A paused or full
+ * bounty is waited for, up to 24 hours from when the cooldown was first seen
+ * over; anything that rules the next run out drops the notice for good.
+ * Picks only the runs that may move now: unseen, sendable, closed, or past
+ * the wait. One run failing to settle is logged by id and left for the next
+ * tick.
+ */
+export async function sendCooldownNotices(now = new Date(), limits: { limit: number; ms: number } = COOLDOWN_SWEEP): Promise<{ sent: number; skipped: number; waiting: number }> {
+  const started = Date.now();
+  const waited = new Date(now.getTime() - COOLDOWN_NOTICE_WAIT_MS);
+  const rows = await db()
+    .select({ id: bountyRun.id, bountyId: bountyRun.bountyId })
+    .from(bountyRun)
+    .innerJoin(bounty, eq(bounty.id, bountyRun.bountyId))
+    .where(
+      and(
+        eq(bountyRun.cooldownNotice, 'pending'),
+        sql`${bountyRun.finishedAt} + make_interval(mins => ${bounty.runCooldownMinutes}) <= ${now}`,
+        or(
+          isNull(bountyRun.cooldownOverAt),
+          lte(bountyRun.cooldownOverAt, waited),
+          and(eq(bounty.status, 'live'), lt(bounty.slotsTaken, bounty.maxWinners)),
+          notInArray(bounty.status, ['live', 'full', 'paused']),
+          lt(bounty.deadlineAt, now),
+        ),
+      ),
+    )
+    .orderBy(asc(bountyRun.finishedAt))
+    .limit(limits.limit);
+  const done = { sent: 0, skipped: 0, waiting: 0 };
+  for (const row of rows) {
+    if (Date.now() - started > limits.ms) break;
+    try {
+      const outcome = await settleCooldownNotice(row.id, row.bountyId, now);
+      if (outcome !== 'none') done[outcome] += 1;
+    } catch (error) {
+      console.warn(`bounty run ${row.id} cooldown notice failed: ${error instanceof Error ? error.name : 'unknown'}`);
+    }
+  }
+  return done;
+}
+
+/**
+ * One failed run's notice, decided again under the locks a run's start takes
+ * first (the bounty, then this run), so it never races a start, a finish or
+ * another tick: whichever comes second sees what the first did, and only one
+ * notice is ever written.
+ */
+export async function settleCooldownNotice(runId: string, bountyId: string, now = new Date()): Promise<CooldownOutcome> {
+  return db().transaction(async (tx) => {
+    const row = await lockBounty(tx, bountyId);
+    const run = await lockRun(tx, runId);
+    if (!row || !run || run.bountyId !== row.id || run.status !== 'failed' || run.cooldownNotice !== 'pending' || !run.userId || !run.finishedAt) return 'none';
+    const userId = run.userId;
+    const mine = and(eq(bountyRun.bountyId, row.id), eq(bountyRun.userId, userId));
+    const [entry] = run.entryId ? await tx.select({ status: bountyEntry.status }).from(bountyEntry).where(eq(bountyEntry.id, run.entryId)) : [];
+    const [target] = await tx.select({ name: ree.name, deletedAt: ree.deletedAt, moderatedAt: ree.moderatedAt }).from(ree).where(eq(ree.id, run.reeId));
+    const [ready] = await tx.select({ n: count() }).from(knowledge).where(and(eq(knowledge.reeId, run.reeId), ...answerable()));
+    const [account] = await tx.select({ disabledAt: schema.user.disabledAt }).from(schema.user).where(eq(schema.user.id, userId));
+    const [banned] = await tx.select({ userId: bountyBan.userId }).from(bountyBan).where(eq(bountyBan.userId, userId)).limit(1);
+    const [passed] = await tx.select({ id: bountyRun.id }).from(bountyRun).where(and(mine, eq(bountyRun.status, 'passed'))).limit(1);
+    const [placed] = await tx
+      .select({ id: bountyEntry.id })
+      .from(bountyEntry)
+      .where(and(eq(bountyEntry.bountyId, row.id), eq(bountyEntry.userId, userId), inArray(bountyEntry.status, [...PLACE_ENTRY_STATUSES])))
+      .limit(1);
+    const [used] = await tx.select({ n: count() }).from(bountyRun).where(and(mine, inArray(bountyRun.status, [...COUNTED_RUN_STATUSES])));
+    const [later] = await tx.select({ id: bountyRun.id }).from(bountyRun).where(and(mine, gt(bountyRun.createdAt, run.createdAt))).limit(1);
+    const decision = cooldownNoticeDecision(
+      {
+        bounty: row,
+        run: { finishedAt: run.finishedAt, cooldownOverAt: run.cooldownOverAt },
+        entry: entry ?? null,
+        /* A Ree that is gone reads as deleted. */
+        ree: target ? { deletedAt: target.deletedAt, moderatedAt: target.moderatedAt, readySources: ready?.n ?? 0 } : { deletedAt: now, moderatedAt: null, readySources: 0 },
+        staff: await isBountyStaff(tx, userId),
+        banned: Boolean(banned),
+        disabled: !account || Boolean(account.disabledAt),
+        passedHere: Boolean(passed || placed),
+        runsUsed: used?.n ?? 0,
+        laterRun: Boolean(later),
+      },
+      now,
+    );
+    if (decision === 'early') return 'none';
+    const seen = run.cooldownOverAt ?? now;
+    if (decision === 'wait') {
+      if (!run.cooldownOverAt) await tx.update(bountyRun).set({ cooldownOverAt: seen }).where(eq(bountyRun.id, run.id));
+      return 'waiting';
+    }
+    await tx
+      .update(bountyRun)
+      .set({ cooldownNotice: decision === 'send' ? 'sent' : 'skipped', cooldownOverAt: seen })
+      .where(eq(bountyRun.id, run.id));
+    if (decision === 'skip') return 'skipped';
+    const left = runsLeft(row.maxRunsPerUser, used?.n ?? 0);
+    await notify(tx, { userId, kind: 'bounty_cooldown_over', refId: run.id, params: { ...noticeHead(row), ree: target?.name ?? '', left, fee: row.runFeeCredits } });
+    return 'sent';
+  });
+}
+
 /* ---------------------------------------------------------------- runner */
 
 /** Answers one question (§3.3); the runner's model calls, replaceable in tests. */
@@ -798,6 +911,10 @@ export interface RunnerSummary {
   timedOut: number;
   opened: number;
   lapsed: number;
+  /** Cooldown notices sent, dropped, and still waiting for a paused or full bounty (§10.2). */
+  cooldownSent: number;
+  cooldownSkipped: number;
+  cooldownWaiting: number;
   finished: number;
   errors: number;
   paused: number;
@@ -813,7 +930,7 @@ export async function processBountyRuns(options: { budgetMs: number; concurrency
   const full: Required<RunnerDeps> = { answer: deps.answer ?? answerQuestion, grade: deps.grade ?? gradeAnswer, now: deps.now ?? (() => new Date()) };
   const started = Date.now();
   const until = started + options.budgetMs;
-  const summary: RunnerSummary = { ended: 0, cancelled: 0, reeGone: 0, settled: 0, timedOut: 0, opened: 0, lapsed: 0, finished: 0, errors: 0, paused: 0 };
+  const summary: RunnerSummary = { ended: 0, cancelled: 0, reeGone: 0, settled: 0, timedOut: 0, opened: 0, lapsed: 0, cooldownSent: 0, cooldownSkipped: 0, cooldownWaiting: 0, finished: 0, errors: 0, paused: 0 };
   summary.ended = await endPastDeadlines(full.now());
   summary.cancelled = await cancelStrandedRuns(full.now());
   summary.reeGone = await endRunsForGoneRees(full.now());
@@ -822,6 +939,15 @@ export async function processBountyRuns(options: { budgetMs: number; concurrency
   const held = await sweepHeldPlaces(full.now());
   summary.opened = held.opened;
   summary.lapsed = held.lapsed;
+  /* With limits of its own; whatever goes wrong there, answering and grading go on. */
+  try {
+    const notices = await sendCooldownNotices(full.now());
+    summary.cooldownSent = notices.sent;
+    summary.cooldownSkipped = notices.skipped;
+    summary.cooldownWaiting = notices.waiting;
+  } catch (error) {
+    console.warn(`bounty cooldown notices failed: ${error instanceof Error ? error.name : 'unknown'}`);
+  }
   /* A run left waiting (for the grader, or out of time) keeps its claim until every worker stops, so nobody takes it again this tick. */
   const waiting: { id: string; lease: Lease }[] = [];
   const worker = async () => {

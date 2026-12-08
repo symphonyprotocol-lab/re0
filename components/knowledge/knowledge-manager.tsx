@@ -23,6 +23,8 @@ import { api } from '@/lib/client/upload';
 import { KNOWLEDGE_BATCH_MAX, KNOWLEDGE_FOLDER_NAME_MAX, LIST_PAGE_SIZES, TRASH_RETENTION_DAYS } from '@/lib/constants';
 import { ADD_KNOWLEDGE_KINDS, KNOWLEDGE_KIND_LIST, type AddKnowledgeKind, type KnowledgeKind } from '@/lib/domain/knowledge';
 import type { KnowledgeListItem, KnowledgeTab } from '@/lib/services/knowledge';
+import type { BountyText } from '@/lib/domain/bounty';
+import { textIn } from '@/components/bounties/words';
 import './ree-knowledge.css';
 
 type Item = Omit<KnowledgeListItem, 'updatedAt' | 'deletedAt'> & { updatedAt: string; deletedAt: string | null };
@@ -60,7 +62,12 @@ function sourceLine(item: Item): string | null {
  * seconds. 加资料 opens the add card above the list (`?add=<kind>` opens it
  * at that kind). A title opens the source's own page.
  */
-export function KnowledgeManager({ reeId, initialFolders }: { reeId: string; initialFolders?: Pick<ListResponse, 'folders' | 'folderCounts'> }) {
+export function KnowledgeManager({ reeId, initialFolders, bounty = null }: {
+  reeId: string;
+  initialFolders?: Pick<ListResponse, 'folders' | 'folderCounts'>;
+  /** The bounty the Ree is in (§7.2): a banner says how its runs snapshot the knowledge. */
+  bounty?: { slug: string; title: BountyText } | null;
+}) {
   const { t, locale } = useI18n();
   const k = t.knowledge;
   const L = k.lib;
@@ -406,6 +413,16 @@ export function KnowledgeManager({ reeId, initialFolders }: { reeId: string; ini
         }
       />
 
+      {bounty && (
+        <Note tone="info" icon="trophy">
+          {fill(t.myBounties.ree.knowledge, { bounty: textIn(bounty.title, locale) })}{' '}
+          <Link className="ui-link" href={`/bounties/${bounty.slug}`}>
+            {t.myBounties.ree.view}
+            <Icon name="arrow" className="" />
+          </Link>
+        </Note>
+      )}
+
       {adding && (
         <AddKnowledgePanel
           key={adding}
@@ -641,6 +658,7 @@ export function KnowledgeManager({ reeId, initialFolders }: { reeId: string; ini
         reeId={reeId}
         dialog={dialog}
         folders={data?.folders}
+        inBounty={Boolean(bounty)}
         onClose={() => setDialog(null)}
         onDone={async (message) => {
           setDialog(null);

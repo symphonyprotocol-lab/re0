@@ -49,6 +49,29 @@ export const zh = {
       account_disabled: '你的账号被停用了',
       banned: '你的账号不能再参加悬赏',
     },
+    bountyRunPassed: '「{ree}」通过了悬赏「{bounty}」的盲测，我们会在 7 天内审核。',
+    bountyRunPassedPrivate: '「{ree}」通过了悬赏「{bounty}」的盲测。请在 {date} 前公开并发布它，之后我们会在 7 天内审核；到期没有公开并发布，会自动驳回并放回名额。',
+    /** `plural()` on {left}, as is the next. */
+    bountyRunFailed: {
+      one: '「{ree}」没有通过悬赏「{bounty}」的盲测：{score} 分，通过 {n} / {total} 题。还能再跑 {left} 次，{time} 之后可以再跑。',
+      other: '「{ree}」没有通过悬赏「{bounty}」的盲测：{score} 分，通过 {n} / {total} 题。还能再跑 {left} 次，{time} 之后可以再跑。',
+    },
+    /** A failure with runs left and no wait between runs. */
+    bountyRunFailedNow: {
+      one: '「{ree}」没有通过悬赏「{bounty}」的盲测：{score} 分，通过 {n} / {total} 题。还能再跑 {left} 次。',
+      other: '「{ree}」没有通过悬赏「{bounty}」的盲测：{score} 分，通过 {n} / {total} 题。还能再跑 {left} 次。',
+    },
+    bountyRunFailedLast: '「{ree}」没有通过悬赏「{bounty}」的盲测：{score} 分，通过 {n} / {total} 题。你在这个悬赏里的次数已经用完。',
+    bountyRunError: '盲测因为 re0 的故障没能跑完，{fee} credits 已退回，不计次数。',
+    bountyAppealDecided: '你对「{bounty}」的申诉已处理：{outcome}。',
+    bountyAppealOutcome: { upheld: '维持原结果', passed: '改为过关', partial: '部分题目已改判，但仍没有过关', overturned: '撤销驳回' },
+    bountyCooldownOver: '悬赏「{bounty}」的冷却时间到了，「{ree}」可以再跑一次盲测。还剩 {left} 次，每次 {fee} credits。开始时要有空余名额。',
+    /* A bounty winner taken down for a violation (§10.1, O16). */
+    takedownViolation: '你的 Ree「{ree}」因违规被管理员下架：{reason}。',
+    takedownClawback: '悬赏「{bounty}」的奖励中，还没提现的 {amount} credits 已扣回。',
+    takedownNothing: '悬赏「{bounty}」的奖励没有可扣回的部分。',
+    takedownBanned: '你的账号以后不能再参加悬赏。',
+    takedownPayout: '这笔奖励有一部分在还没打款的提现申请里；那笔申请已被拒绝，冻结的 credits 先放回，再扣回奖励。',
   },
   open: {
     ree: '查看 Ree',
@@ -59,6 +82,11 @@ export const zh = {
     topUp: '去充值',
     visitorAsks: '免登录提问设置',
     bounty: '查看悬赏',
+    /* The run notices' links (v47 notices): to the bounty, back to it after a cooldown, to try again, to the bounty terms. */
+    viewBounty: '看悬赏',
+    goBounty: '去悬赏',
+    retry: '再试一次',
+    bountyTerms: '悬赏条款',
   },
 };
 
@@ -109,6 +137,26 @@ export const en: Shape<typeof zh> = {
       account_disabled: 'your account was disabled',
       banned: 'your account can no longer enter bounties',
     },
+    bountyRunPassed: '“{ree}” passed the blind test for “{bounty}”. We will review it within 7 days.',
+    bountyRunPassedPrivate: '“{ree}” passed the blind test for “{bounty}”. Make it public and publish it by {date}, and we will then review it within 7 days. Otherwise it is rejected automatically and its slot is released.',
+    bountyRunFailed: {
+      one: '“{ree}” did not pass the blind test for “{bounty}”: {score} points, {n} of {total} questions passed. You have {left} run left; you can run again after {time}.',
+      other: '“{ree}” did not pass the blind test for “{bounty}”: {score} points, {n} of {total} questions passed. You have {left} runs left; you can run again after {time}.',
+    },
+    bountyRunFailedNow: {
+      one: '“{ree}” did not pass the blind test for “{bounty}”: {score} points, {n} of {total} questions passed. You have {left} run left.',
+      other: '“{ree}” did not pass the blind test for “{bounty}”: {score} points, {n} of {total} questions passed. You have {left} runs left.',
+    },
+    bountyRunFailedLast: '“{ree}” did not pass the blind test for “{bounty}”: {score} points, {n} of {total} questions passed. You have no runs left for this bounty.',
+    bountyRunError: 'The run could not finish because of a problem on re0. Your {fee} credits have been refunded and the run does not count.',
+    bountyAppealDecided: 'Your appeal on “{bounty}” has been decided: {outcome}.',
+    bountyAppealOutcome: { upheld: 'The original decision stands', passed: 'Your run now passes', partial: 'Some questions were changed, but your run still does not pass', overturned: 'The rejection was overturned' },
+    bountyCooldownOver: 'The cooldown for “{bounty}” is over, so “{ree}” can take the blind test again. Runs left: {left}. Each run costs {fee} credits. A slot must be free when you start.',
+    takedownViolation: '“{ree}” was taken down for a violation: {reason}.',
+    takedownClawback: '{amount} credits of your “{bounty}” reward that had not been withdrawn were taken back.',
+    takedownNothing: 'There was nothing left to take back from your “{bounty}” reward.',
+    takedownBanned: 'Your account can no longer enter bounties.',
+    takedownPayout: 'Part of the reward was in a payout request that had not been paid. That request was rejected and its credits were released before the reward was taken back.',
   },
   open: {
     ree: 'View Ree',
@@ -120,5 +168,9 @@ export const en: Shape<typeof zh> = {
     topUp: 'Top up',
     visitorAsks: 'Visitor question settings',
     bounty: 'View bounty',
+    viewBounty: 'View bounty',
+    goBounty: 'Go to bounty',
+    retry: 'Try again',
+    bountyTerms: 'Bounty terms',
   },
 };
