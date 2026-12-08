@@ -207,6 +207,11 @@ export const ree = pgTable(
     isPublic: boolean('is_public').notNull().default(false),
     /** Publication is a separate owner action; new Rees start unpublished. */
     isPublished: boolean('is_published').notNull().default(false),
+    /**
+     * When the current publish happened (settings' 「11 月 30 日发布」, v47): set by every publish, cleared
+     * whenever it stops being published. Null for a Ree published before 0113 with no publish check on record.
+     */
+    publishedAt: timestampTz('published_at'),
     queryFee: integer('query_fee').notNull().default(0),
     /** Taken down by an administrator (2.5): hidden from discovery and other people's conversations, and not republishable by its owner, until restored. */
     moderatedAt: timestampTz('moderated_at'),

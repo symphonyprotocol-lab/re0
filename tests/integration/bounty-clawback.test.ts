@@ -60,8 +60,8 @@ function transactionEvent(userId: string, options: { kind: 'plan' | 'pack'; tran
   };
 }
 
-function refundEvent(transactionId: string, total: string) {
-  return { event_id: id('evt'), event_type: 'adjustment.updated', occurred_at: new Date().toISOString(), data: { id: id('adj'), transaction_id: transactionId, action: 'refund', status: 'approved', totals: { total } } };
+function refundEvent(transactionId: string, total: string, action: 'refund' | 'chargeback_reverse' = 'refund') {
+  return { event_id: id('evt'), event_type: 'adjustment.updated', occurred_at: new Date().toISOString(), data: { id: id('adj'), transaction_id: transactionId, action, status: 'approved', totals: { total } } };
 }
 
 /** A Plan for the November period, bought through checkout like a user would. */
@@ -180,6 +180,29 @@ describeWithDb('a reward taken back stays taken back', () => {
     expect(await awardedOf(bountyId)).toBe(50_000);
     /* A day later the sweep releases the checkout's hold: 50,000 back into the reward, taken back at once. */
     expect(await billing.releaseStaleEarnedCheckouts(new Date(during.getTime() + 2 * DAY), { config: CONFIG, cancel: paddle.cancel })).toBeGreaterThanOrEqual(1);
+    expect((await grantOf(grantId)).remaining).toBe(0);
+    expect((await earnedOf(userId)).withdrawable).toBe(0);
+    expect(await clawedOf(entryId)).toBe(50_000);
+    expect(await awardedOf(bountyId)).toBe(0);
+  });
+
+  it('when a chargeback the merchant won gives back what the chargeback took from it after the clawback: taken back at once, the bounty recounted', async () => {
+    const { userId, entryId, grantId, bountyId } = await winnerOf(50_000);
+    /* A Pack charged back once its own credits were spent, so the chargeback took 20,000 from the reward: written as the chargeback leaves them. */
+    const at = new Date(during.getTime() - DAY / 2);
+    const transactionId = id('txn');
+    const [purchase] = await db()
+      .insert(schema.purchase)
+      .values({ userId, kind: 'pack', paddleTransactionId: transactionId, amountMinor: 1_000, credits: 20_000, status: 'chargeback', reversedCredits: 20_000, adjustmentIds: [id('adj')] })
+      .returning();
+    await db().insert(schema.creditGrant).values({ userId, source: 'pack', amount: 20_000, remaining: 0, purchaseId: purchase!.id, createdAt: at });
+    await db().update(schema.creditGrant).set({ remaining: 30_000 }).where(eq(schema.creditGrant.id, grantId));
+    await db().insert(schema.creditEntry).values({ userId, delta: -20_000, reason: 'chargeback', refId: purchase!.id, allocations: [{ grantId, source: 'earned', amount: 20_000 }], createdAt: at });
+
+    expect(await db().transaction((tx) => clawBackReward(tx, entryId, 'copied knowledge', during))).toBe(30_000);
+    expect(await awardedOf(bountyId)).toBe(20_000);
+    /* The merchant wins: the 20,000 go back into the reward, are taken back at once, and back to the budget too. */
+    expect(await billing.applyPaddleEvent(refundEvent(transactionId, '1000', 'chargeback_reverse') as never, PRICES, during)).toBe('chargeback_reversed');
     expect((await grantOf(grantId)).remaining).toBe(0);
     expect((await earnedOf(userId)).withdrawable).toBe(0);
     expect(await clawedOf(entryId)).toBe(50_000);

@@ -1182,7 +1182,8 @@ async function reverseChargeback(tx: Tx, purchase: typeof schema.purchase.$infer
     : purchase.reversedCredits;
   const restore = Math.min(purchase.reversedCredits, Math.max(0, share));
   let left = restore;
-  await lockAdjustmentGrants(tx, purchase);
+  /* With the bounties of rewards taken back among its grants: what comes back into one is taken back again, and its bounty recounted below. */
+  const { bounties } = await lockAdjustmentGrants(tx, purchase);
   /* Newest first; locked above, oldest first. */
   const debts = await tx
     .select()
@@ -1226,6 +1227,7 @@ async function reverseChargeback(tx: Tx, purchase: typeof schema.purchase.$infer
   }
   const back = allocations.reduce((sum, entry) => sum + entry.amount, 0);
   await moveGrants(tx, allocations, 1, now);
+  for (const bountyId of bounties) await recountAwarded(tx, bountyId);
   await tx.insert(schema.creditEntry).values({
     userId: purchase.userId,
     delta: back,

@@ -25,7 +25,10 @@
  *   among the grants they may give back to first, in id order (credits.ts
  *   `lockClawedBounties`), before any grant or debt; then the grants, then
  *   the entry, where what is taken back again is counted; then they recount
- *   `awarded_credits`. A released payout or other hold reaches the grants
+ *   `awarded_credits`. On the replacing-checkout path the bounty stays
+ *   locked across the Paddle call that cancels the old checkout
+ *   (`abandonCheckout`): rare (an open earned checkout, its reward taken
+ *   back since) and acceptable. A released payout or other hold reaches the grants
  *   first (the payout row is locked after the bounty by a takedown) and so
  *   only counts it on the entry (grants → entry), leaving the bounty for
  *   its next recount;

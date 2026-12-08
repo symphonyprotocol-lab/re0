@@ -342,6 +342,16 @@ async function afterBan(userId: string | null): Promise<void> {
   if (userId) await settleBan(userId);
 }
 
+/**
+ * Publication through a visibility change: still published only while public
+ * and not taken down, and its publish date goes with it -- kept while it
+ * stays published, cleared once it is not.
+ */
+function publicationIf(isPublic: boolean) {
+  const stillPublished = sql<boolean>`(${isPublic} and "ree"."is_published" and "ree"."moderated_at" is null)`;
+  return { isPublished: stillPublished, publishedAt: sql<Date | null>`case when ${stillPublished} then "ree"."published_at" end` };
+}
+
 export async function updateRee(
   ownerId: string,
   id: string,
@@ -367,7 +377,7 @@ export async function updateRee(
     const [row] = await tx
       .update(schema.ree)
       /* A Ree an administrator took down stays private until it is restored (2.5). */
-      .set({ ...reeValues(fields), isPublic: sql`(${fields.isPublic} and "ree"."moderated_at" is null)`, isPublished: sql`(${fields.isPublic} and "ree"."is_published" and "ree"."moderated_at" is null)`, avatarBlob, coverBlob, ...(fields.publicQaEnabled === undefined ? {} : { publicQaEnabled: fields.publicQaEnabled }), ...(typeof fields.answersPosts === 'boolean' ? { answersPosts: fields.answersPosts } : {}), ...(fields.visitorAskSettings ? { visitorAsks: fields.visitorAskSettings.enabled, visitorAsksPerVisitor: fields.visitorAskSettings.perVisitor, visitorAsksPerDay: fields.visitorAskSettings.perDay } : {}), ...(fields.shareStyle ? { shareStyle: fields.shareStyle } : {}), ...(fields.productSheet ? { productSheet: fields.productSheet } : {}), updatedAt: new Date() })
+      .set({ ...reeValues(fields), isPublic: sql`(${fields.isPublic} and "ree"."moderated_at" is null)`, ...publicationIf(fields.isPublic), avatarBlob, coverBlob, ...(fields.publicQaEnabled === undefined ? {} : { publicQaEnabled: fields.publicQaEnabled }), ...(typeof fields.answersPosts === 'boolean' ? { answersPosts: fields.answersPosts } : {}), ...(fields.visitorAskSettings ? { visitorAsks: fields.visitorAskSettings.enabled, visitorAsksPerVisitor: fields.visitorAskSettings.perVisitor, visitorAsksPerDay: fields.visitorAskSettings.perDay } : {}), ...(fields.shareStyle ? { shareStyle: fields.shareStyle } : {}), ...(fields.productSheet ? { productSheet: fields.productSheet } : {}), updatedAt: new Date() })
       .where(and(eq(schema.ree.id, id), ownedLive(ownerId)))
       .returning();
     /* Private now: out of discovery (8.2). */
@@ -410,7 +420,7 @@ export async function setReesVisibility(ownerId: string, ids: readonly string[],
     if (plan.changes.length) {
       await tx
         .update(schema.ree)
-        .set({ isPublic: sql`(${isPublic} and "ree"."moderated_at" is null)`, isPublished: sql`(${isPublic} and "ree"."is_published" and "ree"."moderated_at" is null)`, updatedAt: new Date() })
+        .set({ isPublic: sql`(${isPublic} and "ree"."moderated_at" is null)`, ...publicationIf(isPublic), updatedAt: new Date() })
         .where(inArray(schema.ree.id, plan.changes));
       if (!isPublic) for (const id of plan.changes) await hide(tx, id);
     }
@@ -446,7 +456,8 @@ export async function setReePublished(ownerId: string, id: string, isPublished: 
     if (current.isPublished === isPublished) return current;
     if (isPublished) throw new ReePublicationError('check_required');
     banned = await guardKeepPublic(tx, current, keepPublic, new Date());
-    const [ree] = await tx.update(schema.ree).set({ isPublished, updatedAt: new Date() }).where(eq(schema.ree.id, id)).returning();
+    /* Only ever unpublishing here: the date of the publish goes with it. */
+    const [ree] = await tx.update(schema.ree).set({ isPublished: false, publishedAt: null, updatedAt: new Date() }).where(eq(schema.ree.id, id)).returning();
     await hide(tx, id);
     return ree!;
   });
@@ -457,10 +468,11 @@ export async function setReePublished(ownerId: string, id: string, isPublished: 
 /**
  * Publishes a Ree whose publish check has just passed, inside that check's
  * transaction (the Ree row already locked). The owner's first published Ree
- * pays its 新手任务 reward once (task-rewards.ts).
+ * pays its 新手任务 reward once (task-rewards.ts). `now` is the publish
+ * date settings shows, the same time as the check's record.
  */
 export async function markPublished(tx: Tx, ownerId: string, id: string, now = new Date()): Promise<Ree> {
-  const [ree] = await tx.update(schema.ree).set({ isPublished: true, updatedAt: now }).where(eq(schema.ree.id, id)).returning();
+  const [ree] = await tx.update(schema.ree).set({ isPublished: true, publishedAt: now, updatedAt: now }).where(eq(schema.ree.id, id)).returning();
   await grantTaskReward(tx, ownerId, 'first_ree', id);
   return ree!;
 }
@@ -480,7 +492,7 @@ export async function deleteRee(ownerId: string, id: string, keepPublic: KeepPub
     banned = await guardKeepPublic(tx, current, keepPublic, new Date());
     const rows = await tx
       .update(schema.ree)
-      .set({ deletedAt: new Date(), isPublic: false, isPublished: false })
+      .set({ deletedAt: new Date(), isPublic: false, isPublished: false, publishedAt: null })
       .where(and(eq(schema.ree.id, id), ownedLive(ownerId)))
       .returning({ id: schema.ree.id });
     if (rows.length) await hide(tx, id);
