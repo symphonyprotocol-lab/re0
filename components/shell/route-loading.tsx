@@ -2,19 +2,22 @@
 
 import { useI18n } from '@/i18n/client';
 import { useRouteLoading } from '@/components/shell/navigation-provider';
+import { Loading, SkeletonCard } from '@/components/ui/kit/parts';
+import { Page } from '@/components/ui/kit/page';
 
-/** Shared route fallback, rendered inside each persistent page shell. */
+/**
+ * The workspace's route fallback, for a page with no loading state of its
+ * own: the new design's page with 加载中… and two placeholder cards, as the
+ * account and public pages draw theirs.
+ */
 export function RouteLoading() {
   useRouteLoading();
   const { t } = useI18n();
   return (
-    <section className="route-loading" aria-busy="true" aria-label={t.common.actions.loading}>
-      <p className="route-loading-status" role="status"><i className="spinner" aria-hidden="true" />{t.common.actions.loading}</p>
-      <div className="route-loading-heading" aria-hidden="true"><i /><i /></div>
-      <div className="route-loading-grid" aria-hidden="true">
-        <div className="route-loading-card"><i /><i /><i /></div>
-        <div className="route-loading-card"><i /><i /><i /></div>
-      </div>
-    </section>
+    <Page glow busy>
+      <Loading>{t.common.actions.loading}</Loading>
+      <SkeletonCard />
+      <SkeletonCard />
+    </Page>
   );
 }
