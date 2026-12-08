@@ -141,4 +141,11 @@ describe('a Ree’s avatar in a link preview', () => {
   it('shows an uploaded picture as it is', () => {
     expect(tile({ id: 'r1', name: 'x', image: 'data:image/png;base64,AA', size: 36 })).toMatchObject({ type: 'img', props: { src: 'data:image/png;base64,AA' } });
   });
+
+  it('renders in the site’s link preview', async () => {
+    const { siteOpenGraphImage } = await import('@/lib/og/site-image');
+    const image = await siteOpenGraphImage('en');
+    const bytes = new Uint8Array(await image.arrayBuffer());
+    expect(Array.from(bytes.slice(1, 4), (byte) => String.fromCharCode(byte)).join('')).toBe('PNG');
+  });
 });

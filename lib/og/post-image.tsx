@@ -40,7 +40,7 @@ export function PostCard({ cover, font }: { cover: CoverData; font: boolean }) {
   const stacked = cover.rees.slice(0, STACK);
   const extra = cover.answers - stacked.length;
   return (
-    <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '52px 64px 50px', position: 'relative', background: PAPER.background, color: PAPER.ink, fontFamily: font ? OG_FONT_FAMILY : undefined }}>
+    <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '52px 64px 50px', position: 'relative', background: PAPER.background, color: PAPER.ink, ...(font ? { fontFamily: OG_FONT_FAMILY } : {}) }}>
       <Rings />
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <OgWordmark size={30} color={PAPER.ink} />

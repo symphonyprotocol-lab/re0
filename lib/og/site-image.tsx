@@ -34,7 +34,7 @@ export const SITE_COPY: Record<Locale, { head: string; accent: string; body: str
 export function SiteCard({ lang, font }: { lang: Locale; font: boolean }) {
   const copy = SITE_COPY[lang];
   return (
-    <div style={{ width: '100%', height: '100%', display: 'flex', padding: 64, position: 'relative', background: PAPER.background, color: PAPER.ink, fontFamily: font ? OG_FONT_FAMILY : undefined }}>
+    <div style={{ width: '100%', height: '100%', display: 'flex', padding: 64, position: 'relative', background: PAPER.background, color: PAPER.ink, ...(font ? { fontFamily: OG_FONT_FAMILY } : {}) }}>
       <Rings />
       <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: 640 }}>
         <OgWordmark size={38} color={PAPER.ink} />
