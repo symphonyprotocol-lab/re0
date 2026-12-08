@@ -23,12 +23,10 @@ describe('Pending', () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.pending-dots i \{\s*animation: none;/);
   });
 
-  it('replaces the still spinners on the cards and the AI answer', () => {
-    for (const file of ['components/posts/post-card.tsx', 'components/posts/ai-answer.tsx']) {
-      const source = readFileSync(file, 'utf8');
-      expect(source).toContain('<Pending label=');
-      expect(source).not.toMatch(/is-gathering">\s*<i className="spinner" \/>/);
-    }
+  it('replaces the still spinners on the cards, and the AI answer preview has none', () => {
+    const card = readFileSync('components/posts/post-card.tsx', 'utf8');
+    expect(card).toContain('<Pending label=');
+    for (const file of ['components/posts/post-card.tsx', 'components/posts/ai-answer.tsx']) expect(readFileSync(file, 'utf8')).not.toMatch(/is-gathering">\s*<i className="spinner" \/>/);
   });
 
   it('shows 试问 waiting with the shared answer part (its dots)', () => {
