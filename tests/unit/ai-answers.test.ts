@@ -107,7 +107,9 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
     expect(html).toContain(`>${zh.postPage.copy}</button>`);
     expect(html).not.toContain(`>${zh.postPage.unhelpful}</button>`);
     expect(html).toContain(zh.postPage.guideTitle);
-    for (const label of [zh.postPage.rephrase, a.mention, zh.postPage.build]) expect(html).toContain(`${label}</b>`);
+    for (const label of [zh.postPage.rephrase, zh.postPage.build]) expect(html).toContain(`${label}</b>`);
+    /* 这些 Ree 可能知道 loads after the page; "@ 一个 Ree" only if it finds none (v48). */
+    expect(html).not.toContain(`${a.mention}</b>`);
     /* No box to go back to: 换个说法 opens the post window, the question kept in the tab, not in the address. */
     expect(html).toContain('compose=public&amp;draft=handoff"');
     expect(html).not.toContain('ask=');
