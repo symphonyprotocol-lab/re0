@@ -124,6 +124,8 @@ export function TileSkeleton({ post = false }: { post?: boolean }) {
 
 /** The chosen chip of a sideways-scrolling row: a link marked current or a pressed toggle. */
 const CHOSEN = '[aria-current="page"], [aria-pressed="true"]';
+/** A narrow screen, where the row scrolls (the kit's phone breakpoint). */
+const NARROW = '(max-width: 760px)';
 
 /**
  * A row of `.ui-chip` filters that scrolls sideways, fading at its end. Put links or buttons with `ui-chip` in it.
@@ -132,10 +134,14 @@ const CHOSEN = '[aria-current="page"], [aria-pressed="true"]';
  */
 export function ChipBar({ label, group = false, children }: { label: string; group?: boolean; children: ReactNode }) {
   const row = useRef<HTMLElement & HTMLDivElement>(null);
+  const shown = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const bar = row.current;
-    const chip = bar?.querySelector<HTMLElement>(CHOSEN);
-    if (!bar || !chip) return;
+    const chip = bar?.querySelector<HTMLElement>(CHOSEN) ?? null;
+    /* Only when the choice changes: typing, loading more or a favourite elsewhere re-renders the row without moving it. */
+    if (!bar || !chip || chip === shown.current) return;
+    shown.current = chip;
+    if (!window.matchMedia(NARROW).matches) return;
     const box = bar.getBoundingClientRect();
     const at = chip.getBoundingClientRect();
     const start = at.left - box.left + bar.scrollLeft;
