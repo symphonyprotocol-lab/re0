@@ -23,8 +23,7 @@ export async function POST(request: NextRequest, context: Context) {
   const input = await body(request);
   const reeId = input.reeId;
   if (typeof reeId !== 'string' || !isUuid(reeId)) return fail('invalid_ree', 400);
-  if (input.acceptTerms !== true) return fail('terms_required', 422);
-  const result = await enterBounty(user.id, slug, reeId);
-  if (!result.ok) return fail(result.reason, result.reason === 'not_found' ? 404 : 409);
+  const result = await enterBounty(user.id, slug, reeId, { acceptTerms: input.acceptTerms === true });
+  if (!result.ok) return fail(result.reason, result.reason === 'not_found' ? 404 : result.reason === 'terms_required' ? 422 : 409);
   return json({ entryId: result.entryId }, 201);
 }
