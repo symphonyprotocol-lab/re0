@@ -133,7 +133,7 @@ entered ──盲测过关──▶ pending_review ──确认过关──▶ a
 - 参加时必须勾选参加框里的确认（`acceptTerms: true`，否则 `422 terms_required`）。参赛记下 `terms_accepted_at` 和当时的条款版本 `terms_version_at`（那一刻的 `bounty_settings.terms_confirmed_at`；条款没确认时为空，只会出现在非正式环境）。
 - re0 自己的账号（O7）不能参加，参加后才变成的，开始盲测和发奖时拒绝。
 - 撤回（`withdrawn`）以后，这个 Ree 也不能再参加这个悬赏：`unique (bounty_id, ree_id)` 不分状态。撤回的确认框要写明这一点。
-- 参赛和发奖都要锁 `ree` 行，顺序是 `bounty` → `ree` → 参赛。这样它们不会和转私有、暂停发布、删除、下架同时发生。不经过悬赏的改动（用户自己把 Ree 转私有、暂停发布、删除）是 `ree` → 参赛；下架拿过奖励的 Ree 之后还要拿这个人的提现锁，再锁提现申请和 credits；写一条会停止提现的封禁（`violation`、`multi_account`）都是这样：提现锁 → 这个账号所有还没打款的提现申请行 → 一次锁上要放回的冻结用到的 credits（和要扣回的奖励 grant）→ 写封禁；申请提现先拿提现锁，再锁账号、读封禁，再锁 credits；批准、登记打款、登记失败先锁提现申请行，再锁冻结和 credits。扣回之后按参赛重算 `bounty.awarded_credits`：下架和重复领奖时悬赏已经锁着；退款退回抵扣时先锁被扣回奖励所在的悬赏，再锁 credits；放回的冻结先锁了 credits，只改参赛，不碰悬赏，等下一次重算（§5.3）。全部顺序写在 `lib/services/bounty-places.ts` 开头。
+- 参赛和发奖都要锁 `ree` 行，顺序是 `bounty` → `ree` → 参赛。这样它们不会和转私有、暂停发布、删除、下架同时发生。不经过悬赏的改动（用户自己把 Ree 转私有、暂停发布、删除）是 `ree` → 参赛；下架拿过奖励的 Ree 之后还要拿这个人的提现锁，再锁提现申请和 credits；写一条会停止提现的封禁（`violation`、`multi_account`）都是这样：提现锁 → 这个账号所有还没打款的提现申请行 → 一次锁上要放回的冻结用到的 credits（和要扣回的奖励 grant）→ 写封禁；申请提现先拿提现锁，再锁账号、读封禁，再锁 credits；批准、登记打款、登记失败先锁提现申请行，再锁冻结和 credits。扣回之后按参赛重算 `bounty.awarded_credits`：下架和重复领奖时悬赏已经锁着；退款或拒付、换一个新的结账而放回旧结账冻结的 credits、清理没付款的结账时，在锁任何 credits（和欠款）之前先锁被扣回奖励所在的悬赏（按 id 顺序），再锁 credits；提现和其他冻结被放回时已经先锁了 credits，只改参赛，不碰悬赏，等下一次重算（§5.3）。全部顺序写在 `lib/services/bounty-places.ts` 开头。
 
 ### 2.3 盲测 `bounty_run.status`
 
@@ -264,7 +264,7 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 
 ### 5.3 预算
 
-- `bounty.budget_credits = reward_credits × max_winners`，发布时写入，加名额或提高奖励时跟着改；`bounty.awarded_credits` 记已经发出的，减去从这些奖励里扣回的（§5.4），即 `awarded` 参赛的「奖励 grant 的 `amount` − `clawed_back_credits`」之和。扣回时拿着悬赏的锁，按参赛重算它（`recountAwarded`），不做减法，所以不会累积误差。以后再回到这笔奖励里又被扣回的：退款退回抵扣时知道是哪条参赛，先锁悬赏、再锁 grant，扣回后重算；提现或抵扣的冻结被放回时已经先锁了 grant，只把扣回的数加进 `clawed_back_credits`，不碰悬赏（锁的顺序是悬赏在 grant 前），等下一次重算（再次下架、退款）补上，在那之前 `awarded_credits` 偏高，预算偏保守。迁移 0112 按同一个算法重算了以前扣回过的悬赏。
+- `bounty.budget_credits = reward_credits × max_winners`，发布时写入，加名额或提高奖励时跟着改；`bounty.awarded_credits` 记已经发出的，减去从这些奖励里扣回的（§5.4），即 `awarded` 参赛的「奖励 grant 的 `amount` − `clawed_back_credits`」之和。扣回时拿着悬赏的锁，按参赛重算它（`recountAwarded`），不做减法，所以不会累积误差。以后再回到这笔奖励里又被扣回的：退款或拒付退回抵扣、结账被换掉或没付款而放回冻结时，事先就知道会回到哪些被扣回的奖励，先锁它们的悬赏、再锁 grant，扣回后重算；提现或其他冻结被放回时已经先锁了 grant，只把扣回的数加进 `clawed_back_credits`，不碰悬赏（锁的顺序是悬赏在 grant 前），等下一次重算（再次下架、退款）补上，在那之前 `awarded_credits` 偏高，预算偏保守。迁移 0112 按同一个算法重算了以前扣回过的悬赏。
 - 扣回不放回名额：`awarded` 的参赛名额永久占用（§2.2），`slots_taken` 不变，悬赏的状态也不变。所以扣回后多出来的预算不会让别人多拿一笔奖励：还没发的名额照常用 `awarded_credits + reward_credits <= budget_credits` 检查，申诉加名额（§4）仍然按一整笔奖励加预算。读 `awarded_credits` 的地方都用同一个数：发奖的预算检查；全站上限和「已承诺」（`budget_credits − awarded_credits`，悬赏没结束时，扣回的部分算回剩余预算，偏保守）；后台列表的「已发奖励」（扣回后的净额）；奖励发放页的预算用量。公开页和 MCP 的 `list_bounties` 只显示奖励池 `budget_credits`，不读它。
 - 全站上限：`bounty_settings.max_open_budget`（O9）。所有 `live`、`paused`、`full` 的悬赏的 `budget_credits − awarded_credits` 加起来不能超过它。发布、加名额、提高奖励时，在 `pg_advisory_xact_lock(hashtext('bounty:budget'))` 下检查。
 - 后台财务概览加一行"悬赏：已承诺 / 已发出"。已承诺 = 没结束的悬赏的剩余预算，加上已结束、但还有 `approved` 或 `pending_review` 的名额。
@@ -520,6 +520,7 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 - 拒绝（原来是 `pending`）：「你的 {金额} 提现申请已被拒绝：账号被禁止参加悬赏，解除前不能提现。冻结的 credits 已退回余额。」/ `Your {usd} payout was rejected: your account is barred from bounties and can’t withdraw until that is lifted. The held credits were returned to your balance.`
 - 失败（原来是 `approved`，冻结里用到被扣回的奖励）：「你的 {金额} 提现没有打款：它用到了被收回的悬赏奖励。冻结的 credits 先退回余额，再扣回这笔奖励还没提现的部分；账号解除封禁前不能提现。」/ `Your {usd} payout was not paid: it drew on a bounty reward that was taken back. The held credits went back to your balance, then what was left of that reward was taken back; your account can’t withdraw until the ban is lifted.`
 - 没用到这笔奖励的已批准提现不受封禁影响，照常收到打款或失败的通知。
+- 管理员手动登记失败的提现，冻结里有被扣回的奖励时（`params` 加 `rewardClawedBack: 1`）：「你的 {金额} 提现打款失败：它用到了已被收回的悬赏奖励。冻结的 credits 已退回余额，其中这笔奖励的部分已再次扣回。」/ `Your {usd} payout could not be paid: it drew on a bounty reward that had been taken back. The held credits went back to your balance, and that reward’s part of them was taken back again.`
 
 网站的结果页和 MCP 的返回用同一套文字。
 

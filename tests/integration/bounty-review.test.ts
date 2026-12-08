@@ -1178,6 +1178,9 @@ describeWithDb('封禁期间不能提现', () => {
     await ban(userId, 'violation', admin.id);
 
     expect(await payouts.failPayout(admin.id, asked.id, 'PayPal account limited')).toMatchObject({ status: 'failed', failureReason: 'PayPal account limited' });
+    /* Nothing of a reward taken back in it: the usual failed notice. */
+    const notice = (await noticesOf(userId)).find((row) => row.kind === 'payout' && row.refId === asked.id && row.params.status === 'failed');
+    expect(notice?.params).toEqual({ status: 'failed', credits: 4_000 });
     expect((await holdOf(asked.holdId!)).status).toBe('released');
     expect((await earnedBalance(db(), userId)).withdrawable).toBe(5_000);
     expect(await payouts.payoutOverview(userId)).toMatchObject({ stage: 'bounty_banned', withdrawable: 5_000 });
@@ -1235,6 +1238,9 @@ describeWithDb('封禁期间不能提现', () => {
     await refused(payouts.recordPayment(admin.id, approved.id, { transferId: uniqueName('T'), paid: '0.60' }), 'reward_clawed_back');
     expect(await statusOf(approved.id)).toMatchObject({ status: 'approved', transferId: null });
     expect(await payouts.failPayout(admin.id, approved.id, 'Reward taken back')).toMatchObject({ status: 'failed' });
+    const notice = (await noticesOf(winner.userId)).find((row) => row.kind === 'payout' && row.refId === approved.id);
+    expect(notice).toMatchObject({ text: 'Reward taken back', params: { status: 'failed', credits: 6_000, rewardClawedBack: 1 } });
+    expect((await auditsOf(approved.id)).find((row) => row.action === 'payout.failed')?.after).toMatchObject({ rewardClawedBack: true });
     expect(await grantRow(winner.awardGrantId!)).toMatchObject({ remaining: 0, clawedBackEntryId: winner.id });
     expect((await entryRow(winner.id)).clawedBackCredits).toBe(reward);
     expect((await earnedBalance(db(), winner.userId)).withdrawable).toBe(0);
