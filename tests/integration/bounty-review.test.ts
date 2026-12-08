@@ -46,7 +46,7 @@ const adminBounties = await import('@/lib/services/admin-bounties');
 const payouts = await import('@/lib/services/payouts');
 const { earnedBalance } = await import('@/lib/services/earned');
 const adminUsers = await import('@/lib/services/admin-users');
-const { settleLeftovers } = await import('@/lib/services/bounty-runs');
+const { settleLeftovers, sweepHeldPlaces } = await import('@/lib/services/bounty-runs');
 const { takeSnapshot } = await import('@/lib/services/bounty-snapshot');
 const { addGrant, placeHold, settleHold } = await import('@/lib/services/credits');
 const apiKeys = await import('@/lib/services/api-keys');
@@ -460,6 +460,54 @@ describeWithDb('申诉', () => {
     expect(await runRow(run.id)).toMatchObject({ status: 'passed', slotState: 'kept', passedCount: 5 });
     expect(await entryRow(entry.id)).toMatchObject({ status: 'pending_review', passingRunId: run.id });
     expect(await bountyRow(b.id)).toMatchObject({ status: 'cancelled', slotsTaken: 1 });
+  });
+
+  /* §2.1, `cancelled`: what waits for review is reviewed as usual, so a pass won on appeal after the cancel never keeps its Ree. */
+  async function passedAfterCancel(open = true) {
+    const admin = await consoleAdministrator();
+    const b = await liveBounty();
+    const entry = await entryIn(b, 'entered', { open });
+    const run = await runOf(b, entry, false, [4]);
+    await adminBounties.moveBounty(admin.id, b.id, { move: 'cancel', reason: 'Scope rewritten', revision: (await bountyRow(b.id)).revision });
+    const { appealId } = await appeals.fileAppeal(entry.userId, { runId: run.id, note: 'Question 5 was right' });
+    expect(await appeals.decideAppeal(admin.id, appealId, { decision: 'overturn', note: 'It was right', questions: [b.questions[4]] })).toEqual({ outcome: 'passed' });
+    expect(await entryRow(entry.id)).toMatchObject({ status: 'pending_review' });
+    return { admin, b, entry };
+  }
+
+  /** Whether the Ree is free again: the open-Ree index takes it into another bounty. */
+  async function reeTakenElsewhere(entry: { userId: string; reeId: string }) {
+    const d = await liveBounty();
+    const [moved] = await db().insert(schema.bountyEntry).values({ bountyId: d.id, userId: entry.userId, reeId: entry.reeId }).returning();
+    return moved!;
+  }
+
+  it('reviews and pays a pass won on appeal after its bounty was cancelled; the bounty stays cancelled', async () => {
+    const { admin, b, entry } = await passedAfterCancel();
+    expect((await review.reviewQueue(admin)).map((item) => item.entryId)).toContain(entry.id);
+    await review.approveEntry(admin.id, entry.id);
+    const { reward } = await awards.awardEntry(admin.id, entry.id);
+    expect(reward).toBe(b.rewardCredits);
+    expect(await entryRow(entry.id)).toMatchObject({ status: 'awarded' });
+    expect(await bountyRow(b.id)).toMatchObject({ status: 'cancelled', awardedCredits: b.rewardCredits });
+  });
+
+  it('frees the Ree when a pass won on appeal after the cancel is turned down', async () => {
+    const { admin, b, entry } = await passedAfterCancel();
+    await review.rejectEntry(admin.id, entry.id, 'The sources are one copied sheet');
+    expect(await entryRow(entry.id)).toMatchObject({ status: 'rejected' });
+    expect(await bountyRow(b.id)).toMatchObject({ status: 'cancelled' });
+    expect((await reeTakenElsewhere(entry)).status).toBe('entered');
+  });
+
+  it('frees a private Ree whose place, held after the cancel, lapses', async () => {
+    const { b, entry } = await passedAfterCancel(false);
+    expect((await entryRow(entry.id)).slotHeldUntil).not.toBeNull();
+    await db().update(schema.bountyEntry).set({ slotHeldUntil: new Date(Date.now() - 60_000) }).where(eq(schema.bountyEntry.id, entry.id));
+    await sweepHeldPlaces(new Date());
+    expect(await entryRow(entry.id)).toMatchObject({ status: 'rejected', slotHeldUntil: null });
+    expect(await bountyRow(b.id)).toMatchObject({ status: 'cancelled', slotsTaken: 0 });
+    expect((await reeTakenElsewhere(entry)).status).toBe('entered');
   });
 
   it('refuses to pass a run of a closed entry while its person has another active entry in the bounty', async () => {
