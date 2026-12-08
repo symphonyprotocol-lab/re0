@@ -413,6 +413,17 @@ export function EntryCard({ item, viewer, now, onAppeal }: EntryCardProps) {
     );
   }
 
+  /* ---- closed with the bounty before any run passed (§2.2): the Ree is free for another bounty ---- */
+  if (entry.status === 'closed') {
+    return (
+      <Frame tone="no" badge={<Badge tone="mute" icon="close">{c.closed.badge}</Badge>} line={reeLine}>
+        <h2>{item.status === 'cancelled' ? c.closed.cancelled : c.closed.ended}</h2>
+        <p>{fill(c.closed.body, { ree: entry.reeName })}</p>
+        {earlierRuns}
+      </Frame>
+    );
+  }
+
   /* ---- entered: ready to start ---- */
   const pay = payWords(viewer.payFrom, b, locale);
   return (

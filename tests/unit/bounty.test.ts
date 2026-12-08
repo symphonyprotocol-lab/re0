@@ -17,6 +17,7 @@ import {
   entryRefusal,
   gradePasses,
   isPastDeadline,
+  keepsReeOut,
   keepPublicDaysLeft,
   keepPublicUntil,
   needsThirdGrading,
@@ -69,7 +70,23 @@ describe('moves', () => {
       expect(canMoveEntry('awarded', to)).toBe(false);
       expect(canMoveEntry('withdrawn', to)).toBe(false);
       expect(canMoveEntry('disqualified', to)).toBe(false);
+      /* Closed with its bounty: only an appeal that passes one of its runs brings it back, to review. */
+      expect(canMoveEntry('closed', to)).toBe(to === 'pending_review');
     }
+    expect(canMoveEntry('entered', 'closed')).toBe(true);
+    for (const from of ['pending_review', 'approved', 'awarded', 'rejected', 'withdrawn', 'disqualified'] as const) expect(canMoveEntry(from, 'closed')).toBe(false);
+  });
+
+  it('keeps a Ree out of other bounties while a pass waits, and an entry only while its bounty still runs', () => {
+    for (const status of ['live', 'full', 'paused'] as const) expect(keepsReeOut({ status: 'entered' }, { status })).toBe(true);
+    for (const status of ['ended', 'cancelled', 'draft'] as const) expect(keepsReeOut({ status: 'entered' }, { status })).toBe(false);
+    for (const entry of ['pending_review', 'approved'] as const) {
+      for (const status of BOUNTY_STATUSES) expect(keepsReeOut({ status: entry }, { status })).toBe(true);
+    }
+    for (const entry of ['awarded', 'rejected', 'withdrawn', 'disqualified', 'closed'] as const) {
+      for (const status of BOUNTY_STATUSES) expect(keepsReeOut({ status: entry }, { status })).toBe(false);
+    }
+    expect(ACTIVE_ENTRY_STATUSES).not.toContain('closed');
   });
 
   it('runs forward only, and turns a failed run into a pass only on appeal', () => {

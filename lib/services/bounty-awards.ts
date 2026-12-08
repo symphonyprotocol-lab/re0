@@ -18,7 +18,7 @@ import { kycState, type KycState } from '@/lib/domain/kyc';
 import { db, schema } from '@/lib/infra/db';
 import { AdminInputError, assertConsole, audit, type Administrator } from '@/lib/services/admin';
 import { grantReward } from '@/lib/services/bounty-ledger';
-import { actingAdministrator, bountyTitle, isBanned, isBountyStaff, lockEntry, noticeHead, reeIsPublic } from '@/lib/services/bounty-places';
+import { actingAdministrator, bountyTitle, closeOpenEntries, isBanned, isBountyStaff, lockEntry, noticeHead, reeIsPublic } from '@/lib/services/bounty-places';
 import { latestKyc } from '@/lib/services/kyc';
 import { notify } from '@/lib/services/notices';
 import { effectivePayoutMinimum } from '@/lib/services/payout-minimum';
@@ -152,6 +152,8 @@ export async function awardEntry(administratorId: string, entryId: string, now =
       .update(bounty)
       .set({ awardedCredits, updatedAt: now, ...(allPaid ? { status: 'ended' as const, endedAt: now, featuredAt: null, revision: row.revision + 1 } : {}) })
       .where(eq(bounty.id, row.id));
+    /* Every place paid: entries still waiting for a run close with the bounty (§2.2). */
+    if (allPaid) await closeOpenEntries(tx, [row.id]);
     await audit(tx, {
       administratorId,
       action: 'bounty.award',

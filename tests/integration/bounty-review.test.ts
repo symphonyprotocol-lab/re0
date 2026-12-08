@@ -287,6 +287,7 @@ describeWithDb('奖励发放', () => {
   it('pays a confirmed entry once, as withdrawable bounty-funded earned credits, and ends the bounty with its last place', async () => {
     const admin = await consoleAdministrator();
     const b = await liveBounty({ maxWinners: 1 });
+    const waiting = await entryIn(b, 'entered');
     const entry = await entryIn(b, 'approved');
     await awards.holdAward(admin.id, entry.id, 'Checking the second account');
     expect((await entryRow(entry.id)).payoutHoldNote).toBe('Checking the second account');
@@ -301,6 +302,8 @@ describeWithDb('奖励发放', () => {
     const rewards = await db().select().from(schema.creditEntry).where(and(eq(schema.creditEntry.refId, entry.id), eq(schema.creditEntry.reason, 'bounty_reward')));
     expect(rewards).toHaveLength(1);
     expect(await bountyRow(b.id)).toMatchObject({ awardedCredits: b.rewardCredits, status: 'ended' });
+    /* An entry still waiting for a run closes with the bounty (§2.2). */
+    expect(await entryRow(waiting.id)).toMatchObject({ status: 'closed' });
     expect((await noticesOf(entry.userId)).find((row) => row.kind === 'bounty_awarded')?.params).toMatchObject({ reward: b.rewardCredits, minimum: expect.any(Number) });
     /* One paid entry per person in a bounty: a second active entry cannot exist. */
     const other = await reeOf(entry.userId);
@@ -390,6 +393,33 @@ describeWithDb('申诉', () => {
     expect(await bountyRow(b.id)).toMatchObject({ maxWinners: 2, slotsTaken: 2, budgetCredits: 2 * b.rewardCredits, status: 'full' });
     const audits = await auditsOf(b.id);
     expect(audits.map((row) => row.action)).toEqual(expect.arrayContaining(['bounty.slot.add', 'bounty.appeal.overturn']));
+  });
+
+  it('passes a failed run of an entry closed with its bounty, back to review, unless its Ree has entered another bounty since', async () => {
+    const admin = await consoleAdministrator();
+    const b = await liveBounty();
+    const entry = await entryIn(b, 'entered');
+    const run = await runOf(b, entry, false, [2]);
+    await adminBounties.moveBounty(admin.id, b.id, { move: 'end', revision: (await bountyRow(b.id)).revision });
+    expect(await entryRow(entry.id)).toMatchObject({ status: 'closed' });
+    const { appealId } = await appeals.fileAppeal(entry.userId, { runId: run.id, note: 'Question 3 was right' });
+    expect((await appeals.openAppeal(admin, appealId))?.needsPlace).toBe(false);
+    expect(await appeals.decideAppeal(admin.id, appealId, { decision: 'overturn', note: 'It was right', questions: [b.questions[2]] })).toEqual({ outcome: 'passed' });
+    expect(await entryRow(entry.id)).toMatchObject({ status: 'pending_review', passingRunId: run.id });
+    expect(await bountyRow(b.id)).toMatchObject({ status: 'ended', slotsTaken: 1 });
+
+    /* Closed, then its Ree entered another bounty: the pass would put it in two at once. */
+    const c = await liveBounty();
+    const moved = await entryIn(c, 'entered');
+    const late = await runOf(c, moved, false, [1]);
+    await adminBounties.moveBounty(admin.id, c.id, { move: 'cancel', reason: 'Duplicate', revision: (await bountyRow(c.id)).revision });
+    expect(await entryRow(moved.id)).toMatchObject({ status: 'closed' });
+    const d = await liveBounty();
+    await db().insert(schema.bountyEntry).values({ bountyId: d.id, userId: moved.userId, reeId: moved.reeId });
+    const filed = await appeals.fileAppeal(moved.userId, { runId: late.id, note: 'Question 2 was right' });
+    await refused(appeals.decideAppeal(admin.id, filed.appealId, { decision: 'overturn', note: 'It was right', questions: [c.questions[1]] }), 'ree_in_other_bounty');
+    expect(await entryRow(moved.id)).toMatchObject({ status: 'closed' });
+    expect(await runRow(late.id)).toMatchObject({ status: 'failed' });
   });
 
   it('overturns a rejection to 奖励发放, keeps one, and refuses what would clash with another active entry', async () => {

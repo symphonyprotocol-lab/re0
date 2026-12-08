@@ -7,8 +7,9 @@
  * places and stranded runs are swept; the trial run costs nobody anything;
  * nothing logged carries a question.
  */
+import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
 import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
@@ -30,6 +31,7 @@ const rees = await import('@/lib/services/rees');
 const runs = await import('@/lib/services/bounty-runs');
 const consoleRuns = await import('@/lib/services/admin-bounty-runs');
 const consoleBounties = await import('@/lib/services/admin-bounties');
+const bounties = await import('@/lib/services/bounties');
 const { takeDownRee } = await import('@/lib/services/admin-rees');
 const { AdminInputError } = await import('@/lib/services/admin');
 const { addGrant, balanceOf, InsufficientCredits } = await import('@/lib/services/credits');
@@ -455,7 +457,144 @@ describeWithDb('the sweeps', () => {
     await tick();
     expect(await bountyOf(row.id)).toMatchObject({ status: 'ended', featuredAt: null });
     expect((await runOf(runId)).status).toBe('passed');
+    /* A run started before the deadline that passes goes to review as usual (§11.3). */
+    expect(await entryOf(entry.id)).toMatchObject({ status: 'pending_review', passingRunId: runId });
     expect(await runs.startBountyRun(userId, entry.id, { feeShown: 200 })).toEqual({ ok: false, reason: 'ended' });
+  });
+});
+
+/** The person enters this Ree in the bounty at `slug`, as the enter dialog does. */
+const enterWith = (userId: string, slug: string, reeId: string) => bounties.enterBounty(userId, slug, reeId, { acceptTerms: true });
+
+describeWithDb('entries of a bounty that is over (§2.2)', () => {
+  it('the deadline closes entries with no run going; a run going finishes, and its entry closes when it fails; passes go on', async () => {
+    const row = await liveBounty([{}, {}, { text: `GRADE FAIL ${ASK}` }, {}, {}]);
+    const idle = await entrant(row.id);
+    const busy = await entrant(row.id);
+    const passed = await entrant(row.id);
+    await db().update(schema.bountyEntry).set({ status: 'pending_review' }).where(eq(schema.bountyEntry.id, passed.entry.id));
+    const runId = await started(row.id, busy.userId, busy.entry.id);
+    const next = await liveBounty();
+    /* While its bounty runs, the Ree may not enter another. */
+    expect(await enterWith(idle.userId, next.slug, idle.ree.id)).toEqual({ ok: false, reason: 'ree_in_other_bounty' });
+
+    await db().update(schema.bounty).set({ deadlineAt: new Date(Date.now() - 1_000) }).where(eq(schema.bounty.id, row.id));
+    expect(await runs.endPastDeadlines()).toBeGreaterThanOrEqual(1);
+    expect(await bountyOf(row.id)).toMatchObject({ status: 'ended' });
+    expect(await entryOf(idle.entry.id)).toMatchObject({ status: 'closed' });
+    expect(await entryOf(busy.entry.id)).toMatchObject({ status: 'entered' });
+    expect(await entryOf(passed.entry.id)).toMatchObject({ status: 'pending_review' });
+
+    await tick();
+    expect(await runOf(runId)).toMatchObject({ status: 'failed', slotState: 'released' });
+    expect(await entryOf(busy.entry.id)).toMatchObject({ status: 'closed' });
+    expect(await entryOf(passed.entry.id)).toMatchObject({ status: 'pending_review' });
+
+    /* Both Rees are free now; the closed entries are not entries of the person any more (O10) but stay on the page. */
+    expect(await enterWith(idle.userId, next.slug, idle.ree.id)).toMatchObject({ ok: true });
+    expect(await enterWith(busy.userId, next.slug, busy.ree.id)).toMatchObject({ ok: true });
+    const view = await bounties.viewerState(idle.userId, (await bounties.publicBounty(row.slug))!);
+    expect(view.entry).toMatchObject({ id: idle.entry.id, status: 'closed' });
+  });
+
+  it('cancelling or ending from the console closes them likewise, a queued run’s entry with its refund; a pass stays to be reviewed', async () => {
+    const admin = await consoleAdministrator();
+    const row = await liveBounty();
+    const idle = await entrant(row.id);
+    const queued = await entrant(row.id);
+    const passed = await entrant(row.id);
+    await db().update(schema.bountyEntry).set({ status: 'pending_review' }).where(eq(schema.bountyEntry.id, passed.entry.id));
+    const runId = await started(row.id, queued.userId, queued.entry.id);
+    await consoleBounties.moveBounty(admin.id, row.id, { move: 'cancel', reason: 'Duplicate', revision: (await bountyOf(row.id)).revision });
+    expect(await runOf(runId)).toMatchObject({ status: 'cancelled' });
+    expect(await entryOf(idle.entry.id)).toMatchObject({ status: 'closed' });
+    expect(await entryOf(queued.entry.id)).toMatchObject({ status: 'closed' });
+    expect(await entryOf(passed.entry.id)).toMatchObject({ status: 'pending_review' });
+    const [line] = await db().select().from(schema.adminAudit).where(and(eq(schema.adminAudit.target, row.id), eq(schema.adminAudit.action, 'bounty.cancel')));
+    /* The queued run's entry closed with its run; the idle one with the bounty. */
+    expect(line!.after).toMatchObject({ cancelledRuns: 1, closedEntries: 1 });
+
+    const ended = await liveBounty();
+    const left = await entrant(ended.id);
+    await consoleBounties.moveBounty(admin.id, ended.id, { move: 'end', revision: (await bountyOf(ended.id)).revision });
+    expect(await entryOf(left.entry.id)).toMatchObject({ status: 'closed' });
+    /* Pausing keeps them: the bounty may resume. */
+    const paused = await liveBounty();
+    const kept = await entrant(paused.id);
+    await consoleBounties.moveBounty(admin.id, paused.id, { move: 'pause', revision: (await bountyOf(paused.id)).revision });
+    expect(await entryOf(kept.entry.id)).toMatchObject({ status: 'entered' });
+
+    const next = await liveBounty();
+    for (const one of [idle, queued, left]) expect(await enterWith(one.userId, next.slug, one.ree.id)).toMatchObject({ ok: true });
+    expect(await enterWith(kept.userId, next.slug, kept.ree.id)).toEqual({ ok: false, reason: 'ree_in_other_bounty' });
+  });
+
+  it('counts an entry left `entered` in another bounty only while that bounty still runs; a pass in review always', async () => {
+    const other = await liveBounty();
+    const { userId, ree, entry } = await entrant(other.id);
+    const next = (await bounties.publicBounty((await liveBounty()).slug))!;
+    const refusalOf = async () => (await bounties.viewerRees(userId, next, {})).rees.find((one) => one.id === ree.id)?.refusal;
+    expect(await refusalOf()).toBe('ree_in_other_bounty');
+    await db().update(schema.bounty).set({ status: 'paused' }).where(eq(schema.bounty.id, other.id));
+    expect(await refusalOf()).toBe('ree_in_other_bounty');
+    /* Ended with the entry still `entered`, as before entries were closed: it no longer counts. */
+    await db().update(schema.bounty).set({ status: 'ended' }).where(eq(schema.bounty.id, other.id));
+    expect(await refusalOf()).toBeNull();
+    await db().update(schema.bounty).set({ status: 'cancelled' }).where(eq(schema.bounty.id, other.id));
+    expect(await refusalOf()).toBeNull();
+    /* The open-Ree index still holds it until the entry is closed (migration 0111 closes those left over). */
+    expect(await enterWith(userId, next.slug, ree.id)).toEqual({ ok: false, reason: 'ree_in_other_bounty' });
+    await db().update(schema.bountyEntry).set({ status: 'pending_review' }).where(eq(schema.bountyEntry.id, entry.id));
+    expect(await refusalOf()).toBe('ree_in_other_bounty');
+    await db().update(schema.bountyEntry).set({ status: 'closed' }).where(eq(schema.bountyEntry.id, entry.id));
+    expect(await refusalOf()).toBeNull();
+    expect(await enterWith(userId, next.slug, ree.id)).toMatchObject({ ok: true });
+  });
+
+  it('migration 0111 closes the entries left `entered` in bounties already over, but not one with a run going', async () => {
+    const ended = await liveBounty();
+    const idle = await entrant(ended.id);
+    const busy = await entrant(ended.id);
+    const passed = await entrant(ended.id);
+    await db().update(schema.bountyEntry).set({ status: 'pending_review' }).where(eq(schema.bountyEntry.id, passed.entry.id));
+    const runId = await started(ended.id, busy.userId, busy.entry.id);
+    const cancelled = await liveBounty();
+    const stuck = await entrant(cancelled.id);
+    const live = await liveBounty();
+    const stillLive = await entrant(live.id);
+    /* As the deadline sweep and the console left them before. */
+    await db().update(schema.bounty).set({ status: 'ended', endedAt: new Date() }).where(eq(schema.bounty.id, ended.id));
+    await db().update(schema.bounty).set({ status: 'cancelled', cancelledAt: new Date(), cancelReason: 'Duplicate' }).where(eq(schema.bounty.id, cancelled.id));
+
+    /* The migration's own UPDATE, in a transaction rolled back after looking (it touches every row). */
+    const updates = readFileSync('db/migrations/0111_bounty_closed_entries.sql', 'utf8')
+      .split('--> statement-breakpoint')
+      .filter((chunk) => /^UPDATE/m.test(chunk));
+    expect(updates).toHaveLength(1);
+    const ids = [idle.entry.id, busy.entry.id, passed.entry.id, stuck.entry.id, stillLive.entry.id];
+    const rollback = new Error('rollback');
+    let seen: Record<string, string> = {};
+    await expect(
+      db().transaction(async (tx) => {
+        await tx.execute(sql.raw(updates[0]!));
+        const rows = await tx.select({ id: schema.bountyEntry.id, status: schema.bountyEntry.status }).from(schema.bountyEntry).where(inArray(schema.bountyEntry.id, ids));
+        seen = Object.fromEntries(rows.map((one) => [one.id, one.status]));
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
+    expect(seen).toEqual({
+      [idle.entry.id]: 'closed',
+      [busy.entry.id]: 'entered',
+      [passed.entry.id]: 'pending_review',
+      [stuck.entry.id]: 'closed',
+      [stillLive.entry.id]: 'entered',
+    });
+    /* Its check takes `closed`. */
+    await db().update(schema.bountyEntry).set({ status: 'closed' }).where(eq(schema.bountyEntry.id, idle.entry.id));
+    expect(await entryOf(idle.entry.id)).toMatchObject({ status: 'closed' });
+    /* The run left queued in the ended bounty: cancelled here so later ticks have nothing of it to do. */
+    expect(await runs.abandonRun(runId, 'cancelled', 'cancelled')).toBe(true);
+    expect(await entryOf(busy.entry.id)).toMatchObject({ status: 'closed' });
   });
 });
 

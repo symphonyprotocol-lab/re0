@@ -116,8 +116,11 @@ draft ──发布──▶ live ◀──继续── paused
 entered ──盲测过关──▶ pending_review ──确认过关──▶ approved ──批准发放──▶ awarded
    │                      │  └──驳回 / 补充超时 / Ree 删除──▶ rejected ──申诉撤销驳回──▶ approved
    ├──用户撤回──▶ withdrawn                └──取消资格──▶ disqualified
-   └──取消资格（Ree 被下架、账号被禁止参加）──▶ disqualified
+   ├──取消资格（Ree 被下架、账号被禁止参加）──▶ disqualified
+   └──悬赏结束或取消（没有进行中的盲测）──▶ closed ──申诉改判过关──▶ pending_review
 ```
+
+- `closed`：悬赏变 `ended` 或 `cancelled` 时，还是 `entered`、又没有进行中盲测的参赛，在改悬赏状态的同一个事务里变 `closed`（截止的 cron、后台结束或取消、最后一个名额发奖，都一样）。有盲测还在跑的先保持 `entered`：过关照常进审核（§11.3），没过关、出错或被取消时在结束这次盲测的事务里变 `closed`。`pending_review`、`approved`、`awarded` 不受影响，照常审核和发奖。`closed` 不算有效参赛，也不占着 Ree，所以这个 Ree 可以马上参加别的悬赏；它仍然算参加过这个悬赏（`unique (bounty_id, ree_id)`）。悬赏结束前没过关的盲测仍然可以申诉，改判过关时参赛回到 `pending_review`，和 `entered` 一样；如果这个人在这个悬赏里有了别的有效参赛，或者这个 Ree 已经参加了别的悬赏，按 §4 拒绝。
 
 - `pending_review` 有两种情况，看 Ree 当时是否公开并发布：
   - 还没公开：页面显示「公开这个 Ree 才能领奖」，名额最多留 14 天（`slot_held_until`），到期自动驳回并放回名额。
@@ -326,10 +329,10 @@ re0 不是一个有余额的账户。奖励像邀请奖励（`invite_reward`）�
 
 **`bounty_question`**（不公开）：`id`、`bounty_id`（cascade）、`ordinal`（1–10）、`kind`（`answer` / `decline`）、`question`（≤ 300 字）、`variants` jsonb `[{text, draft}]`（≤ 3，check）、`reference_answer`（≤ 4,000 字，拒答题为空）、`rubric` text[]（1–6 条，每条 ≤ 200 字、不换行，check）、`created_at`、`updated_at`。`unique (bounty_id, ordinal)`。发布时检查：5–10 道，`decline` 最多 2 道，`answer` 题都有参考答案和至少 1 条标准，每题至少 1 个不是草稿的改写。
 
-**`bounty_entry`**：`id`、`bounty_id`、`ree_id`、`user_id`、`status`（`entered` `pending_review` `approved` `awarded` `rejected` `withdrawn` `disqualified`）、`passing_run_id`、`slot_held_until`、`review_due_at`、`review_note`、`reviewed_by`、`reviewed_at`、`approved_by`、`approved_at`、`payout_hold_note`、`awarded_by`、`awarded_at`、`award_grant_id`（→ `credit_grant.id`）、`keep_public_until`、`keep_public_broken_at`、`clawed_back_credits`、`rejections`（驳回过几次）、`terms_accepted_at`、`terms_version_at`（§2.2）、`created_at`、`withdrawn_at`。`passing_run_id` → `bounty_run.id`（两张表互相引用，外键在两张表都建好后再加）。
+**`bounty_entry`**：`id`、`bounty_id`、`ree_id`、`user_id`、`status`（`entered` `pending_review` `approved` `awarded` `rejected` `withdrawn` `disqualified` `closed`）、`passing_run_id`、`slot_held_until`、`review_due_at`、`review_note`、`reviewed_by`、`reviewed_at`、`approved_by`、`approved_at`、`payout_hold_note`、`awarded_by`、`awarded_at`、`award_grant_id`（→ `credit_grant.id`）、`keep_public_until`、`keep_public_broken_at`、`clawed_back_credits`、`rejections`（驳回过几次）、`terms_accepted_at`、`terms_version_at`（§2.2）、`created_at`、`withdrawn_at`。`passing_run_id` → `bounty_run.id`（两张表互相引用，外键在两张表都建好后再加）。
 - `unique (bounty_id, ree_id)`：驳回或撤回后，这个 Ree 不能再参加这个悬赏。
 - 部分唯一 `(bounty_id, user_id) where status in ('entered', 'pending_review', 'approved', 'awarded')`：每人一个有效参赛（O10），也保证每人最多拿一次奖励。
-- 部分唯一 `(ree_id) where status in ('entered', 'pending_review', 'approved')`：一个 Ree 同一时间只参加一个悬赏。拿过奖励的 Ree 不能再参加，由服务端查 `awarded` 记录挡住。
+- 部分唯一 `(ree_id) where status in ('entered', 'pending_review', 'approved')`：一个 Ree 同一时间只参加一个悬赏。拿过奖励的 Ree 不能再参加，由服务端查 `awarded` 记录挡住。悬赏结束或取消时 `entered` 变 `closed`（§2.2），Ree 就不再被挡住；服务端检查时也只把还在进行（`live`、`full`、`paused`）的悬赏里的 `entered` 算进去。
 - 索引 `(status, review_due_at)`、`(user_id, created_at desc)`。
 
 **`bounty_run`**：`id`、`bounty_id`（cascade：删草稿时带走它的试跑）、`entry_id`、`ree_id`、`user_id`、`trial_by`（→ `administrator.id`，后台试跑）、`status`（`queued` `running` `grading` `passed` `failed` `error` `cancelled`）、`slot_state`（`held` `kept` `released` `none`）、`fee_credits`、`hold_id`、`seed`、`snapshot` jsonb、`system_prompt`、`passed_count`、`total_count`、`score`、`via`（`web` / `mcp`）、`api_key_id`、`error_code`、`attempts`、`claimed_at`、`started_at`、`finished_at`、`cooldown_notice`（`pending` `sent` `skipped`，可空）、`cooldown_over_at`、`created_at`。

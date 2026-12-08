@@ -18,6 +18,7 @@ import {
   OPEN_RUN_STATUSES,
   cooldownEndsAt,
   entryRefusal,
+  keepsReeOut,
   placesLeft,
   runsLeft,
   type AppealKind,
@@ -44,8 +45,6 @@ const { bounty, bountyEntry, bountyRun, bountyRunAnswer, bountyAppeal, bountyBan
 /** Only these three are listed (§7.1). A paused or cancelled bounty keeps its page; a draft has none. */
 export const LISTED_STATUSES = ['live', 'full', 'ended'] as const satisfies readonly BountyStatus[];
 const VISIBLE_STATUSES = ['live', 'full', 'paused', 'ended', 'cancelled'] as const satisfies readonly BountyStatus[];
-/** An entry that keeps its Ree out of every other bounty until it is decided. */
-const OPEN_ENTRY_STATUSES: readonly EntryStatus[] = ['entered', 'pending_review', 'approved'];
 
 export const BOUNTY_SORTS = ['deadline', 'reward', 'fee'] as const;
 export type BountySort = (typeof BOUNTY_SORTS)[number];
@@ -479,13 +478,13 @@ async function reePage(
   const ids = reeRows.map((row) => row.id);
   const elsewhere = ids.length
     ? await executor
-        .select({ reeId: bountyEntry.reeId, bountyId: bountyEntry.bountyId, status: bountyEntry.status, title: bounty.title })
+        .select({ reeId: bountyEntry.reeId, bountyId: bountyEntry.bountyId, status: bountyEntry.status, bountyStatus: bounty.status, title: bounty.title })
         .from(bountyEntry)
         .innerJoin(bounty, eq(bounty.id, bountyEntry.bountyId))
         .where(inArray(bountyEntry.reeId, ids))
     : [];
   const rees = reeRows.map((row) => {
-    const other = elsewhere.find((entry) => entry.reeId === row.id && entry.bountyId !== item.id && OPEN_ENTRY_STATUSES.includes(entry.status));
+    const other = elsewhere.find((entry) => entry.reeId === row.id && entry.bountyId !== item.id && keepsReeOut(entry, { status: entry.bountyStatus }));
     const won = elsewhere.find((entry) => entry.reeId === row.id && entry.status === 'awarded');
     const enteredHereBefore = elsewhere.some((entry) => entry.reeId === row.id && entry.bountyId === item.id);
     const refusal = entryRefusal(context({ moderatedAt: row.moderatedAt, readySources: row.ready, inOtherBounty: Boolean(other), hasWon: Boolean(won), enteredHereBefore }), now);
@@ -531,8 +530,8 @@ export async function viewerState(userId: string, item: ViewerBounty, now = new 
     .where(and(eq(bountyEntry.bountyId, item.id), eq(bountyEntry.userId, userId)))
     .orderBy(desc(bountyEntry.createdAt));
   const isActive = (status: EntryStatus) => (ACTIVE_ENTRY_STATUSES as readonly EntryStatus[]).includes(status);
-  /* The entry the page is about: the active one, else the last rejected one (its appeal still matters). */
-  let shown = entries.find((entry) => isActive(entry.status)) ?? entries.find((entry) => entry.status === 'rejected') ?? null;
+  /* The entry the page is about: the active one, else the one closed when the bounty ended (its runs and their appeals still matter), else the last rejected one (its appeal still matters). */
+  let shown = entries.find((entry) => isActive(entry.status)) ?? entries.find((entry) => entry.status === 'closed') ?? entries.find((entry) => entry.status === 'rejected') ?? null;
 
   const mine = and(eq(bountyRun.bountyId, item.id), eq(bountyRun.userId, userId));
   const runsOf = (entryId: string) =>
@@ -693,7 +692,11 @@ export async function enterBounty(userId: string, slug: string, reeId: string, t
         .from(bountyEntry)
         .where(and(eq(bountyEntry.bountyId, row.id), eq(bountyEntry.userId, userId), inArray(bountyEntry.status, [...ACTIVE_ENTRY_STATUSES])))
         .limit(1);
-      const others = await tx.select({ bountyId: bountyEntry.bountyId, status: bountyEntry.status }).from(bountyEntry).where(eq(bountyEntry.reeId, target.id));
+      const others = await tx
+        .select({ bountyId: bountyEntry.bountyId, status: bountyEntry.status, bountyStatus: bounty.status })
+        .from(bountyEntry)
+        .innerJoin(bounty, eq(bounty.id, bountyEntry.bountyId))
+        .where(eq(bountyEntry.reeId, target.id));
       const [ready] = await tx.select({ n: count() }).from(knowledge).where(and(eq(knowledge.reeId, target.id), ...answerable()));
       const staff = person ? await isBountyStaff(tx, userId) : false;
       const refusal = entryRefusal(
@@ -706,7 +709,7 @@ export async function enterBounty(userId: string, slug: string, reeId: string, t
             deletedAt: target.deletedAt,
             moderatedAt: target.moderatedAt,
             readySources: ready?.n ?? 0,
-            inOtherBounty: others.some((entry) => entry.bountyId !== row.id && OPEN_ENTRY_STATUSES.includes(entry.status)),
+            inOtherBounty: others.some((entry) => entry.bountyId !== row.id && keepsReeOut(entry, { status: entry.bountyStatus })),
             hasWon: others.some((entry) => entry.status === 'awarded'),
             enteredHereBefore: others.some((entry) => entry.bountyId === row.id),
           },

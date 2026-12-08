@@ -13,7 +13,9 @@
  *   pass, the reward's grant and the grants their holds give back to. A
  *   reward taken back already is not locked again;
  * - starting a run: bounty → Ree → entry → the fee's grants; the runner's
- *   steps and sweeps: bounty → run → entry; a ban or a Ree gone, settled
+ *   steps and sweeps: bounty → run → entry; a bounty ending or cancelled
+ *   (the deadline sweep, the console, the last reward): bounty → its
+ *   entries with no run going (`closeOpenEntries`); a ban or a Ree gone, settled
  *   after it commits: bounty → (Ree →) entry, one entry per transaction;
  * - the owner making a winning Ree private, unpublished or deleted: Ree →
  *   its awarded entry (no bounty);
@@ -34,7 +36,7 @@
  * locks on it let through.
  */
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { BOUNTY_DEFAULTS, budgetOf, statusForPlaces, type BountyStatus } from '@/lib/domain/bounty';
+import { BOUNTY_DEFAULTS, OPEN_RUN_STATUSES, budgetOf, statusForPlaces, type BountyStatus } from '@/lib/domain/bounty';
 import { schema, type Executor, type Tx } from '@/lib/infra/db';
 import { AdminInputError, audit } from '@/lib/services/admin';
 
@@ -48,6 +50,34 @@ export type ReeRow = typeof schema.ree.$inferSelect;
 const OPEN_BUDGET_STATUSES = ['live', 'paused', 'full'] as const satisfies readonly BountyStatus[];
 /** The lock publishing takes (admin-bounties.ts), so a place added here and a publish cannot both fit under the cap. */
 const BUDGET_LOCK = sql`hashtext('bounty:budget')`;
+
+/**
+ * A bounty that ended or was cancelled (§2.2): its `entered` entries with no
+ * run going are closed, in the transaction that changed its status, so their
+ * Rees may enter another bounty. One with a run going stays `entered` until
+ * the run ends: a pass goes to review as usual (§11.3), anything else closes
+ * it then (bounty-runs.ts `closeIfOver`). Passes go on through review and
+ * payout. Callers have locked the bounties; the entries are locked after
+ * them, as every path that takes a bounty does.
+ */
+export async function closeOpenEntries(tx: Tx, bountyIds: readonly string[]): Promise<number> {
+  if (bountyIds.length === 0) return 0;
+  const closed = await tx
+    .update(bountyEntry)
+    .set({ status: 'closed' })
+    .where(
+      and(
+        inArray(bountyEntry.bountyId, [...bountyIds]),
+        eq(bountyEntry.status, 'entered'),
+        sql`not exists (select 1 from ${schema.bountyRun} r where r.entry_id = ${bountyEntry}.id and r.status in (${sql.join(
+          OPEN_RUN_STATUSES.map((status) => sql`${status}`),
+          sql`, `,
+        )}))`,
+      ),
+    )
+    .returning({ id: bountyEntry.id });
+  return closed.length;
+}
 
 /** The bounty's name in the ledger and notices: its title in its own language, else the other. */
 export function bountyTitle(row: Pick<BountyRow, 'title' | 'lang'>): string {
