@@ -62,7 +62,7 @@ import {
   type PaddleTransaction,
 } from '@/lib/infra/paddle';
 import { checkoutPrice, currentUnitCredits } from '@/lib/services/pricing';
-import { addGrant, expirePlanGrants, grantsOf, lockGrants, lockUserGrants, moveGrants, placeHold, releaseHold, restoreVoidedEarned, settleHold, takeRemaining } from '@/lib/services/credits';
+import { addGrant, expirePlanGrants, grantsOf, lockClawedBounties, lockGrants, lockUserGrants, moveGrants, placeHold, recountAwarded, releaseHold, restoreVoidedEarned, settleHold, takeRemaining } from '@/lib/services/credits';
 import { earnedBalance, earnedSettings, type EarnedBalance } from '@/lib/services/earned';
 
 export class WebhookRejected extends Error {
@@ -455,7 +455,12 @@ async function openEarnedCheckouts(executor: Executor, userId: string): Promise<
 async function abandonCheckout(tx: Tx, config: PaddleConfig, checkout: CheckoutRow, cancel: CheckoutDeps['cancel'], now: Date): Promise<void> {
   await (cancel ?? cancelCheckoutTransaction)(config, checkout.paddleTransactionId);
   await tx.update(schema.paddleCheckout).set({ supersededAt: now }).where(eq(schema.paddleCheckout.paddleTransactionId, checkout.paddleTransactionId));
-  if (checkout.earnedHoldId) await releaseHold(tx, checkout.earnedHoldId, { note: `checkout ${checkout.paddleTransactionId} replaced or left unpaid` }, now);
+  if (!checkout.earnedHoldId) return;
+  /* Credits going back into a bounty reward taken back are taken back again: their bounty first (the lock order), so what is taken back returns to its budget. */
+  const [hold] = await tx.select({ allocations: schema.creditHold.allocations }).from(schema.creditHold).where(eq(schema.creditHold.id, checkout.earnedHoldId));
+  const bounties = await lockClawedBounties(tx, (hold?.allocations ?? []).map((entry) => entry.grantId));
+  await releaseHold(tx, checkout.earnedHoldId, { note: `checkout ${checkout.paddleTransactionId} replaced or left unpaid` }, now);
+  for (const bountyId of bounties) await recountAwarded(tx, bountyId);
 }
 
 /**
@@ -1013,6 +1018,8 @@ async function returnDeduction(tx: Tx, purchase: typeof schema.purchase.$inferSe
     for (const entry of row.allocations) outstanding.set(entry.grantId, (outstanding.get(entry.grantId) ?? 0) + sign * entry.amount);
   }
   const ids = [...outstanding].filter(([, left]) => left > 0).map(([grantId]) => grantId);
+  /* A bounty reward taken back among them: its bounty first (the lock order), so what is taken back again returns to that bounty's budget below. */
+  const bounties = await lockClawedBounties(tx, [...outstanding.keys()]);
   const grants = await lockGrants(tx, ids);
   const allocations: Allocation[] = [];
   let left = amount;
@@ -1065,6 +1072,7 @@ async function returnDeduction(tx: Tx, purchase: typeof schema.purchase.$inferSe
     const [fresh] = await tx.select({ remaining: schema.creditGrant.remaining }).from(schema.creditGrant).where(eq(schema.creditGrant.id, grantId));
     if ((fresh?.remaining ?? 0) > 0) back.push({ grantId, source: 'earned', amount: fresh!.remaining });
   }
+  for (const bountyId of bounties) await recountAwarded(tx, bountyId);
   if (!debtId) return;
   const [debt] = await tx.select().from(schema.creditDebt).where(eq(schema.creditDebt.id, debtId)).for('update');
   if (!debt || debt.remaining <= 0) return;
