@@ -424,7 +424,8 @@ function failedList(c: Strings, items: readonly SelfTestItemView[], n: (value: n
 /** How many rows a long group shows before 「还有 n 个」; a denied group shows them all, each needs its button. */
 const GROUP_ROWS = 8;
 
-function Sources({ check, c, n, uploadsTicked, onUploads, domainsTicked, onDomain, trashing, onTrash, locked }: {
+/** Exported for its render test (tests/unit/publish-dialog-sources.test.ts); the dialog is its only caller. */
+export function Sources({ check, c, n, uploadsTicked, onUploads, domainsTicked, onDomain, trashing, onTrash, locked }: {
   check: PublishCheck;
   c: Strings;
   n: (value: number) => string;

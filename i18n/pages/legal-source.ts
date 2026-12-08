@@ -6,6 +6,24 @@ import type { Shape } from '@/i18n/format';
  * live from `source_policy`, so it is public), how re0 fetches pages,
  * uploads, site owners and changes. The tab, eyebrow and footer link are
  * in public-pages.ts and ui.ts with the other legal pages'.
+ *
+ * `fetch` states only what the code does today; change it with the code:
+ *   1. public addresses, no logins or cookies: lib/infra/connectors/http.ts
+ *      (`assertFetchable`, `publicOnlyDispatcher`, credentials dropped on a
+ *      change of origin); the GitHub exception: connectors/github.ts (the
+ *      owner's `github_connection` token for what it can see).
+ *   2. no bot checks solved, refused or throttled pages skipped: http.ts
+ *      (401/403 `source_forbidden`, 429 `rate_limited`) and
+ *      connectors/web.ts `crawlSite` (a failed page is left out).
+ *   3. a crawl stays under the starting path, at most {pages} pages,
+ *      noindex skipped: web.ts `inScope`, `SITE_MAX_PAGES`
+ *      (lib/constants.ts), `isNoIndex` (connectors/html.ts).
+ *   4. the User-Agent names re0-knowledge: http.ts `USER_AGENT`.
+ * robots.txt Disallow and stopping on a bot challenge are not done yet;
+ * add them here only with the code.
+ *
+ * `table.reasons`: a Chinese sentence for a seeded row's English `reason`,
+ * by domain; a row without one shows its English reason, labelled.
  */
 export const zh = {
   title: '来源策略',
@@ -20,18 +38,26 @@ export const zh = {
   table: {
     title: '现在的表',
     intro: '每一行对一个域名和它的所有子域名生效。这张表是公开的，这里显示的就是现在的表。',
+    allow: '可以用：不用署名，也不用勾选。',
+    columns: { domain: '域名', rule: '规则', reason: '原因' },
     rule: { deny: '禁止', attribution: '需要署名', allow: '可以用' },
+    credit: '简介里写其中一个：{names}',
+    nameJoin: '、',
+    englishReason: '原因（英文）：',
+    reasons: {
+      'mas.gov.sg': 'mas.gov.sg 的使用条款禁止转载它的内容。',
+      'sso.agc.gov.sg': 'Singapore Statutes Online 允许署名后使用。',
+    } as Record<string, string>,
     emptyTitle: '表里还没有网站',
     emptyNote: '所有网站都按「未核实」处理。',
   },
   fetch: {
     title: 're0 怎么抓网页',
     items: [
-      '只抓公开的网页。',
-      '遵守 robots.txt 和网站的使用条款。',
-      '抓得慢，一次一页。表里给网站定了抓取时间的，只在那个时间里抓。',
-      '遇到网站的机器人检查，就自动停抓这个网站，只有管理员能重新打开。',
-      '不登录，也不绕过付费墙。',
+      '只抓公开地址的网页，不登录，也不带 cookie。只有一个例外：你连接了 GitHub 的话，re0 用你自己的 GitHub 登录读取它能看到的仓库。',
+      '不破解机器人检查，也不绕过付费墙。被网站拒绝或限流的网页会被跳过。',
+      '抓整个网站时，只抓起始地址所在路径下的网页，最多 {pages} 页，标了 noindex 的网页不收。',
+      're0 在 User-Agent 里写明自己是 re0-knowledge。',
     ],
   },
   uploads: {
@@ -62,18 +88,24 @@ export const en: Shape<typeof zh> = {
   table: {
     title: 'Current table',
     intro: 'Each row covers a domain and all of its subdomains. The table is public, and this is the table as it is now.',
+    allow: 'Allowed: no credit and nothing to tick.',
+    columns: { domain: 'Domain', rule: 'Rule', reason: 'Reason' },
     rule: { deny: 'Not allowed', attribution: 'Attribution', allow: 'Allowed' },
+    credit: 'Credit one of these in the intro: {names}',
+    nameJoin: ', ',
+    englishReason: 'Reason (in English): ',
+    /* The reasons are written in English: nothing to translate. */
+    reasons: {},
     emptyTitle: 'No sites in the table yet',
     emptyNote: 'Every site counts as unverified.',
   },
   fetch: {
     title: 'How re0 fetches pages',
     items: [
-      'Only public pages.',
-      'It follows robots.txt and the site’s terms.',
-      'It fetches slowly, one page at a time. Where the table sets a schedule for a site, it fetches only then.',
-      'When a site shows a bot check, re0 stops fetching it automatically. Only an admin can turn it back on.',
-      'It never logs in or gets around paywalls.',
+      'Only public addresses. re0 never logs in or sends cookies, except that a GitHub source you connect is read with your own GitHub sign-in, for the repositories it can see.',
+      're0 doesn’t solve bot checks or get around paywalls. A page that is refused or throttled is skipped.',
+      'A site crawl stays under the starting path, fetches at most {pages} pages, and skips pages marked noindex.',
+      're0 names itself re0-knowledge in the User-Agent.',
     ],
   },
   uploads: {

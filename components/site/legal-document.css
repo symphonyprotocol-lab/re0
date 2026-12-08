@@ -138,3 +138,7 @@
 .law-list.is-dots {
   list-style: disc;
 }
+/* A table row's reason and, for 需要署名, the names to credit: one line each. */
+.law-reason {
+  display: block;
+}
