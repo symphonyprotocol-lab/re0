@@ -133,18 +133,22 @@ describe('/legal/source', () => {
     ]);
   });
 
-  it('says only what the fetching code does: no robots.txt, pacing, schedules or bot-check stops yet', async () => {
+  it('says only what the fetching code does: robots.txt and bot-check stops, but no pacing or schedules', async () => {
     for (const locale of ['zh', 'en'] as const) {
       state.locale = locale;
       const t = messages(locale).legalSource.fetch;
       const markup = await render();
       const section = text(markup.slice(markup.indexOf('id="fetching"'), markup.indexOf('id="uploads"')));
-      expect(t.items).toHaveLength(4);
+      expect(t.items).toHaveLength(5);
       for (const item of t.items) expect(section).toContain(fill(item, { pages: SITE_MAX_PAGES }));
       expect(section).toContain(String(SITE_MAX_PAGES));
       expect(section).toContain('re0-knowledge');
       expect(section).toContain('noindex');
-      expect(section).not.toMatch(/robots\.txt|一次一页|one page at a time|管理员|admin|schedule|抓取时间/i);
+      /* connectors/robots.ts and http.ts `botChallenge`. */
+      expect(section).toContain('robots.txt');
+      expect(section).toMatch(/(\*)/);
+      expect(section).toMatch(locale === 'zh' ? /机器人检查就停下/ : /A bot check stops re0/);
+      expect(section).not.toMatch(/一次一页|one page at a time|管理员|admin|schedule|抓取时间/i);
     }
   });
 
