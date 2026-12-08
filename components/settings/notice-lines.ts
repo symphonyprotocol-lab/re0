@@ -76,8 +76,11 @@ export function describeNotice(t: Messages, locale: Locale, notice: NoticeItem, 
         reason: notice.text || null,
       };
     }
-    case 'role':
-      return { line: fill(l.role, { from: roleName(t, p.from), to: roleName(t, p.to) }), icon: 'shield', href: '/settings?tab=role', action: o.role, reason };
+    case 'role': {
+      // A role this site no longer has (an old row) is not printed raw: the notice says only that the role changed.
+      const known = [p.from, p.to].every((value) => (ROLES as readonly unknown[]).includes(value));
+      return { line: known ? fill(l.role, { from: roleName(t, p.from), to: roleName(t, p.to) }) : l.other, icon: 'shield', href: '/settings?tab=role', action: o.role, reason };
+    }
     case 'kyc': {
       /* Step 6: an identity decision or a re-verification request. */
       const k = t.payouts.notices;
