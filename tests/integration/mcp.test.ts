@@ -113,6 +113,14 @@ describeWithDb('MCP server: API keys', () => {
     expect(JSON.stringify(await apiKeys.listApiKeys(userId))).not.toContain(secret);
     await expect(apiKeys.createApiKey(userId, { name: '' })).rejects.toMatchObject({ code: 'invalid_name' });
     await expect(apiKeys.createApiKey(userId, { name: 'x', expiresInDays: 0 })).rejects.toMatchObject({ code: 'invalid_expiry' });
+    /* v48: a key lasts a year at most, and one made without a choice gets the year. */
+    await expect(apiKeys.createApiKey(userId, { name: 'x', expiresInDays: 366 })).rejects.toMatchObject({ code: 'invalid_expiry' });
+    await expect(apiKeys.createApiKey(userId, { name: 'x', expiresInDays: 'never' })).rejects.toMatchObject({ code: 'invalid_expiry' });
+    const yearly = await apiKeys.createApiKey(userId, { name: 'Yearly' });
+    const lasts = new Date(yearly.key.expiresAt!).getTime() - Date.now();
+    expect(lasts).toBeGreaterThan(364 * 86_400_000);
+    expect(lasts).toBeLessThanOrEqual(365 * 86_400_000);
+    await apiKeys.revokeApiKey(userId, yearly.key.id);
   });
 
   it('answers 401 for a missing, unknown, revoked or expired key and a disabled account', async () => {
