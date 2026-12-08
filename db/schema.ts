@@ -82,6 +82,7 @@ import {
   BOUNTY_SUBJECTS,
   COOLDOWN_NOTICE_STATES,
   ENTRY_STATUSES,
+  OPEN_ENTRY_STATUSES,
   OPEN_RUN_STATUSES,
   QUESTION_KINDS,
   RUN_SOURCES,
@@ -3037,7 +3038,8 @@ export const bountyEntry = pgTable(
   (t) => [
     uniqueIndex('bounty_entry_ree_key').on(t.bountyId, t.reeId),
     uniqueIndex('bounty_entry_user_key').on(t.bountyId, t.userId).where(sql`status in (${sql.raw(ACTIVE_ENTRY_STATUSES.map((s) => `'${s}'`).join(', '))})`),
-    uniqueIndex('bounty_entry_ree_open_key').on(t.reeId).where(sql`status in ('entered', 'pending_review', 'approved')`),
+    /* The same statuses `keepsReeOut` counts, so the enter dialog and this index never disagree. */
+    uniqueIndex('bounty_entry_ree_open_key').on(t.reeId).where(sql`status in (${sql.raw(OPEN_ENTRY_STATUSES.map((s) => `'${s}'`).join(', '))})`),
     index('bounty_entry_review_idx').on(t.status, t.reviewDueAt),
     index('bounty_entry_user_idx').on(t.userId, t.createdAt.desc()),
     index('bounty_entry_ree_idx').on(t.reeId, t.status),

@@ -170,6 +170,15 @@ export const zh = {
       start: '开始盲测 · 扣 {fee} credits',
       place: '开始时占一个名额，没过关放回',
     },
+    closed: {
+      badge: '已结束',
+      ended: '悬赏结束了，这次参加也结束了',
+      cancelled: '悬赏取消了，这次参加也结束了',
+      body: '「{ree}」没有过关的盲测，不会获奖。',
+      bodyAppeal: '「{ree}」没有过关的盲测，不会获奖，除非申诉改变了某次结果。',
+      free: '这个 Ree 现在可以去参加别的悬赏。',
+      freeAppeal: '这个 Ree 现在可以去参加别的悬赏；参加以后，申诉改判也不能让它回到这个悬赏。',
+    },
     run: {
       badge: '盲测中',
       queued: '排队中，马上开始',
@@ -513,6 +522,15 @@ export const en: Shape<typeof zh> = {
       body: 'When it starts, your Ree’s knowledge is snapshotted and the {n} questions go to it one by one. You won’t see them or its answers. About 5–10 minutes.',
       start: 'Start · {fee} credits',
       place: 'holds a place while it runs',
+    },
+    closed: {
+      badge: 'Closed',
+      ended: 'The bounty ended, and so did this entry',
+      cancelled: 'The bounty was cancelled, and so was this entry',
+      body: '“{ree}” has no passing run, so it won’t win.',
+      bodyAppeal: '“{ree}” has no passing run, so it won’t win, unless an appeal changes a run’s result.',
+      free: 'This Ree can enter another bounty now.',
+      freeAppeal: 'This Ree can enter another bounty now; once it does, an appeal can no longer bring it back to this one.',
     },
     run: {
       badge: 'Running',

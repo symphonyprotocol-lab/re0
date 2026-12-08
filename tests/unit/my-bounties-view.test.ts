@@ -121,6 +121,7 @@ describe('an entry’s state', () => {
     expect(entryState({ ...base, lastRun: { status: 'error' } }, now)).toBe('joined');
     expect(entryState({ ...base, bounty: { status: 'ended', deadlineAt: base.bounty.deadlineAt } }, now)).toBe('closed');
     expect(entryState({ ...base, bounty: { status: 'live', deadlineAt: new Date(NOW - 1) } }, now)).toBe('closed');
+    expect(entryState({ ...base, status: 'closed', bounty: { status: 'ended', deadlineAt: base.bounty.deadlineAt }, lastRun: { status: 'failed' }, runsLeft: 2 }, now)).toBe('closed');
     expect(entryState({ ...base, status: 'pending_review', slotHeldUntil: new Date(NOW + HOUR) }, now)).toBe('pass_private');
     expect(entryState({ ...base, status: 'pending_review', reePublic: true }, now)).toBe('review');
     expect(entryState({ ...base, status: 'pending_review', reviewNote: '补一个示例问题' }, now)).toBe('more');

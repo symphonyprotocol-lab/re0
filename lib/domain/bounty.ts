@@ -13,13 +13,21 @@ import { regrade } from '@/lib/domain/answer-grade';
 export const BOUNTY_STATUSES = ['draft', 'live', 'paused', 'full', 'ended', 'cancelled'] as const;
 export type BountyStatus = (typeof BOUNTY_STATUSES)[number];
 
-/** An entry (§2.2): `approved` is confirmed by review and waits for the payout step (O2). */
-export const ENTRY_STATUSES = ['entered', 'pending_review', 'approved', 'awarded', 'rejected', 'withdrawn', 'disqualified'] as const;
+/**
+ * An entry (§2.2): `approved` is confirmed by review and waits for the
+ * payout step (O2). `closed`: still `entered`, with no run going, when its
+ * bounty ended or was cancelled; its Ree is free to enter another bounty.
+ */
+export const ENTRY_STATUSES = ['entered', 'pending_review', 'approved', 'awarded', 'rejected', 'withdrawn', 'disqualified', 'closed'] as const;
 export type EntryStatus = (typeof ENTRY_STATUSES)[number];
-/** The entries that count as a person's one entry in a bounty (O10), and that keep a Ree out of other bounties until they end. */
+/** The entries that count as a person's one entry in a bounty (O10). Which keep a Ree out of other bounties: `keepsReeOut`. */
 export const ACTIVE_ENTRY_STATUSES = ['entered', 'pending_review', 'approved', 'awarded'] as const satisfies readonly EntryStatus[];
 /** The entries that hold a place: a pass waiting for review or payout, and a winner. */
 export const PLACE_ENTRY_STATUSES = ['pending_review', 'approved', 'awarded'] as const satisfies readonly EntryStatus[];
+/** The entries that keep their Ree out of every other bounty until they are decided (`bounty_entry_ree_open_key`). */
+export const OPEN_ENTRY_STATUSES = ['entered', 'pending_review', 'approved'] as const satisfies readonly EntryStatus[];
+/** Where an `entered` entry closes: its bounty is over. */
+export const OVER_BOUNTY_STATUSES = ['ended', 'cancelled'] as const satisfies readonly BountyStatus[];
 
 /** A run (§2.3). */
 export const RUN_STATUSES = ['queued', 'running', 'grading', 'passed', 'failed', 'error', 'cancelled'] as const;
@@ -120,7 +128,8 @@ export function canMoveBounty(from: BountyStatus, to: BountyStatus): boolean {
 }
 
 const ENTRY_NEXT: Record<EntryStatus, readonly EntryStatus[]> = {
-  entered: ['pending_review', 'withdrawn', 'disqualified'],
+  /* Closed when its bounty ends or is cancelled with no run of it going (§2.2). */
+  entered: ['pending_review', 'withdrawn', 'disqualified', 'closed'],
   /* A pass: confirmed, rejected (by review, a lapsed hold, a deleted Ree or a ban), or disqualified. */
   pending_review: ['approved', 'rejected', 'disqualified'],
   approved: ['awarded', 'rejected', 'disqualified'],
@@ -129,10 +138,22 @@ const ENTRY_NEXT: Record<EntryStatus, readonly EntryStatus[]> = {
   rejected: ['approved'],
   withdrawn: [],
   disqualified: [],
+  /* An appeal that turns one of its failed runs into a pass sends it to review, as it would an `entered` one (§4). */
+  closed: ['pending_review'],
 };
 
 export function canMoveEntry(from: EntryStatus, to: EntryStatus): boolean {
   return ENTRY_NEXT[from].includes(to);
+}
+
+/**
+ * Whether an entry keeps its Ree out of another bounty (§2.2): exactly what
+ * `bounty_entry_ree_open_key` holds, whatever its bounty's status, so the
+ * enter dialog never offers what the insert would refuse. An `entered` entry
+ * of a bounty that is over is closed with it, or when its last run ends.
+ */
+export function keepsReeOut(entry: { status: EntryStatus }): boolean {
+  return (OPEN_ENTRY_STATUSES as readonly EntryStatus[]).includes(entry.status);
 }
 
 const RUN_NEXT: Record<RunStatus, readonly RunStatus[]> = {
@@ -237,11 +258,11 @@ export interface EntryContext {
     moderatedAt: Date | null;
     /** Sources answers may use: ready, enabled, not in the trash. */
     readySources: number;
-    /** An active entry of this Ree in another bounty. */
+    /** An entry of this Ree in another bounty that keeps it out (`keepsReeOut`). */
     inOtherBounty: boolean;
     /** This Ree won a bounty before (Q6). */
     hasWon: boolean;
-    /** This Ree was entered in this bounty before (rejected, withdrawn or disqualified): `unique (bounty_id, ree_id)`. */
+    /** This Ree was entered in this bounty before (rejected, withdrawn, disqualified or closed): `unique (bounty_id, ree_id)`. */
     enteredHereBefore: boolean;
   };
 }

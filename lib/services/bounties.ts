@@ -18,6 +18,7 @@ import {
   OPEN_RUN_STATUSES,
   cooldownEndsAt,
   entryRefusal,
+  keepsReeOut,
   placesLeft,
   runsLeft,
   type AppealKind,
@@ -44,8 +45,6 @@ const { bounty, bountyEntry, bountyRun, bountyRunAnswer, bountyAppeal, bountyBan
 /** Only these three are listed (§7.1). A paused or cancelled bounty keeps its page; a draft has none. */
 export const LISTED_STATUSES = ['live', 'full', 'ended'] as const satisfies readonly BountyStatus[];
 const VISIBLE_STATUSES = ['live', 'full', 'paused', 'ended', 'cancelled'] as const satisfies readonly BountyStatus[];
-/** An entry that keeps its Ree out of every other bounty until it is decided. */
-const OPEN_ENTRY_STATUSES: readonly EntryStatus[] = ['entered', 'pending_review', 'approved'];
 
 export const BOUNTY_SORTS = ['deadline', 'reward', 'fee'] as const;
 export type BountySort = (typeof BOUNTY_SORTS)[number];
@@ -485,7 +484,7 @@ async function reePage(
         .where(inArray(bountyEntry.reeId, ids))
     : [];
   const rees = reeRows.map((row) => {
-    const other = elsewhere.find((entry) => entry.reeId === row.id && entry.bountyId !== item.id && OPEN_ENTRY_STATUSES.includes(entry.status));
+    const other = elsewhere.find((entry) => entry.reeId === row.id && entry.bountyId !== item.id && keepsReeOut(entry));
     const won = elsewhere.find((entry) => entry.reeId === row.id && entry.status === 'awarded');
     const enteredHereBefore = elsewhere.some((entry) => entry.reeId === row.id && entry.bountyId === item.id);
     const refusal = entryRefusal(context({ moderatedAt: row.moderatedAt, readySources: row.ready, inOtherBounty: Boolean(other), hasWon: Boolean(won), enteredHereBefore }), now);
@@ -531,10 +530,49 @@ export async function viewerState(userId: string, item: ViewerBounty, now = new 
     .where(and(eq(bountyEntry.bountyId, item.id), eq(bountyEntry.userId, userId)))
     .orderBy(desc(bountyEntry.createdAt));
   const isActive = (status: EntryStatus) => (ACTIVE_ENTRY_STATUSES as readonly EntryStatus[]).includes(status);
-  /* The entry the page is about: the active one, else the last rejected one (its appeal still matters). */
-  let shown = entries.find((entry) => isActive(entry.status)) ?? entries.find((entry) => entry.status === 'rejected') ?? null;
-
   const mine = and(eq(bountyRun.bountyId, item.id), eq(bountyRun.userId, userId));
+  const appealRows = await executor
+    .select({
+      id: bountyAppeal.id,
+      kind: bountyAppeal.kind,
+      entryId: bountyAppeal.entryId,
+      runId: bountyAppeal.runId,
+      rejectionNo: bountyAppeal.rejectionNo,
+      status: bountyAppeal.status,
+      note: bountyAppeal.note,
+      decisionNote: bountyAppeal.decisionNote,
+      createdAt: bountyAppeal.createdAt,
+      decidedAt: bountyAppeal.decidedAt,
+    })
+    .from(bountyAppeal)
+    .where(and(eq(bountyAppeal.bountyId, item.id), eq(bountyAppeal.userId, userId)))
+    .orderBy(desc(bountyAppeal.createdAt));
+  const appealsLeft = Math.max(0, BOUNTY_LIMITS.appealsPerBounty - appealRows.length);
+  const failedRuns = await executor.select({ id: bountyRun.id, entryId: bountyRun.entryId, finishedAt: bountyRun.finishedAt }).from(bountyRun).where(and(mine, eq(bountyRun.status, 'failed')));
+  const withinAppealDays = (at: Date | null) => at !== null && now.getTime() < at.getTime() + BOUNTY_LIMITS.appealDays * 86_400_000;
+  /* Whether an entry that ended still has an appeal to make or waiting (§4): its rejection, or a failed run of a closed one. */
+  const appealable = (entry: (typeof entries)[number]) => {
+    if (entry.status === 'rejected') {
+      const mineHere = appealRows.filter((one) => one.kind === 'rejection' && one.entryId === entry.id);
+      return mineHere.some((one) => one.status === 'open') || (appealsLeft > 0 && withinAppealDays(entry.reviewedAt) && !mineHere.some((one) => one.rejectionNo === entry.rejections));
+    }
+    if (entry.status !== 'closed') return false;
+    return failedRuns.some((run) => {
+      if (run.entryId !== entry.id) return false;
+      const appeal = appealRows.find((one) => one.runId === run.id);
+      return appeal ? appeal.status === 'open' : appealsLeft > 0 && withinAppealDays(run.finishedAt);
+    });
+  };
+  /*
+   * The entry the page is about: the active one; else, of those that ended,
+   * the newest that can still be appealed (so a rejection is not hidden
+   * behind a closed card); else the one closed when the bounty ended, else
+   * the last rejected one.
+   */
+  const over = entries.filter((entry) => entry.status === 'closed' || entry.status === 'rejected');
+  let shown =
+    entries.find((entry) => isActive(entry.status)) ?? over.find(appealable) ?? over.find((entry) => entry.status === 'closed') ?? over.find((entry) => entry.status === 'rejected') ?? null;
+
   const runsOf = (entryId: string) =>
     executor
       .select({
@@ -584,22 +622,6 @@ export async function viewerState(userId: string, item: ViewerBounty, now = new 
   };
   const [used] = await executor.select({ n: count() }).from(bountyRun).where(and(mine, inArray(bountyRun.status, [...COUNTED_RUN_STATUSES])));
   const [failed] = await executor.select({ at: sql<string | null>`max(${bountyRun.finishedAt})` }).from(bountyRun).where(and(mine, eq(bountyRun.status, 'failed')));
-  const appealRows = await executor
-    .select({
-      id: bountyAppeal.id,
-      kind: bountyAppeal.kind,
-      entryId: bountyAppeal.entryId,
-      runId: bountyAppeal.runId,
-      rejectionNo: bountyAppeal.rejectionNo,
-      status: bountyAppeal.status,
-      note: bountyAppeal.note,
-      decisionNote: bountyAppeal.decisionNote,
-      createdAt: bountyAppeal.createdAt,
-      decidedAt: bountyAppeal.decidedAt,
-    })
-    .from(bountyAppeal)
-    .where(and(eq(bountyAppeal.bountyId, item.id), eq(bountyAppeal.userId, userId)))
-    .orderBy(desc(bountyAppeal.createdAt));
 
   /* Their Rees, and for each whether it may enter. */
   const who = await entrantOf(executor, userId, entries.some((entry) => isActive(entry.status)));
@@ -645,7 +667,7 @@ export async function viewerState(userId: string, item: ViewerBounty, now = new 
     runsLeft: runsLeft(item.maxRunsPerUser, runsUsed),
     cooldownEndsAt: cooldown?.toISOString() ?? null,
     appeals: appealRows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString(), decidedAt: isoOrNull(row.decidedAt) })),
-    appealsLeft: Math.max(0, BOUNTY_LIMITS.appealsPerBounty - appealRows.length),
+    appealsLeft,
     rees,
     reesMore,
     balance: { plan: availableOf(grants, now, ['plan']), welcome: availableOf(grants, now, ['welcome']), pack: availableOf(grants, now, ['pack']) },
@@ -706,7 +728,7 @@ export async function enterBounty(userId: string, slug: string, reeId: string, t
             deletedAt: target.deletedAt,
             moderatedAt: target.moderatedAt,
             readySources: ready?.n ?? 0,
-            inOtherBounty: others.some((entry) => entry.bountyId !== row.id && OPEN_ENTRY_STATUSES.includes(entry.status)),
+            inOtherBounty: others.some((entry) => entry.bountyId !== row.id && keepsReeOut(entry)),
             hasWon: others.some((entry) => entry.status === 'awarded'),
             enteredHereBefore: others.some((entry) => entry.bountyId === row.id),
           },

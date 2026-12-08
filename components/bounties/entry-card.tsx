@@ -351,6 +351,36 @@ export function EntryCard({ item, viewer, now, onAppeal }: EntryCardProps) {
     );
   }
 
+  /*
+   * ---- closed with the bounty before any run passed (§2.2) ----
+   * No more runs; the latest one's score and its appeal stay, and so do the
+   * earlier ones still within their 14 days. The Ree is free for another
+   * bounty now.
+   */
+  if (entry.status === 'closed') {
+    const failedRun = latest?.status === 'failed' ? latest : null;
+    const appeal = failedRun ? runAppeal(failedRun) : undefined;
+    const canAppeal = failedRun ? canAppealRun(failedRun) : false;
+    /* Some failed run may still be appealed, or an appeal is waiting: a pass would bring the entry back to review (§4). */
+    const pending = viewer.runs.some((run) => run.status === 'failed' && (canAppealRun(run) || runAppeal(run)?.status === 'open'));
+    return (
+      <Frame tone="no" badge={<Badge tone="mute" icon="close">{c.closed.badge}</Badge>} line={failedRun ? snap(failedRun) : reeLine}>
+        {failedRun && <ScoreBlock tone="err" value={`${failedRun.passedCount ?? 0} / ${failedRun.totalCount}`} note={fill(c.fail.scoreNote, { score: failedRun.score ?? 0 })} />}
+        <h2>{item.status === 'cancelled' ? c.closed.cancelled : c.closed.ended}</h2>
+        <p>{fill(pending ? c.closed.bodyAppeal : c.closed.body, { ree: entry.reeName })}</p>
+        <p className="bt-fine">{pending ? c.closed.freeAppeal : c.closed.free}</p>
+        {appeal && <RunAppeal appeal={appeal} />}
+        {canAppeal && (
+          <button type="button" className="bt-textlink" onClick={() => onAppeal({ runId: failedRun!.id }, appealUntil(failedRun!)!)}>
+            <Icon name="msg" className="" />
+            {c.fail.appeal}
+          </button>
+        )}
+        {earlierRuns}
+      </Frame>
+    );
+  }
+
   /* ---- a system error: refunded, not counted ---- */
   if (latest?.status === 'error') {
     const title = latest.errorCode === 'queue_timeout' ? c.error.queueTitle : fill(c.error.title, { i: Math.min(latest.done + 1, latest.totalCount), n: latest.totalCount });

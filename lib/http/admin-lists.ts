@@ -111,7 +111,7 @@ const STATUS: Record<string, number> = {
   banned: 409,
   staff: 409,
   places_full: 409,
-  entry_closed: 409,
+  entry_left: 409,
   person_has_other_entry: 409,
   ree_in_other_bounty: 409,
   ree_gone: 409,

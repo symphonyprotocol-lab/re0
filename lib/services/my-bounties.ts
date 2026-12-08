@@ -143,6 +143,9 @@ export function entryState(input: {
       return 'withdrawn';
     case 'disqualified':
       return 'disqualified';
+    /* Closed with its bounty (§2.2): never a run going, never another to come. */
+    case 'closed':
+      return 'closed';
     default:
       break;
   }

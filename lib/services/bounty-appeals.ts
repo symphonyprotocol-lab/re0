@@ -222,7 +222,7 @@ export async function openAppeal(admin: Administrator, appealId: string, now = n
     }
     rejection = { reason: extra.entry.reviewNote, by: by?.name ?? null, at: extra.entry.reviewedAt, snapshot: { sources: run?.snapshot.knowledge.length ?? 0, chars, kinds } };
   }
-  const takesPlace = item.kind === 'rejection' ? extra.entry.status === 'rejected' : extra.entry.status === 'entered';
+  const takesPlace = item.kind === 'rejection' ? extra.entry.status === 'rejected' : extra.entry.status === 'entered' || extra.entry.status === 'closed';
   return {
     ...item,
     note: extra.note,
@@ -276,6 +276,27 @@ async function refuseClosedOwner(tx: Tx, userId: string, ree: { deletedAt: Date 
   if (!owner || owner.disabledAt) throw new AdminInputError('disabled');
 }
 
+/**
+ * An entry that ended (rejected, or closed with its bounty) and would count
+ * again: refused while its person has another active entry in this bounty
+ * (`person_has_other_entry`, `bounty_entry_user_key`), or its Ree another
+ * open entry or a win (`ree_in_other_bounty`, `bounty_entry_ree_open_key`).
+ */
+async function refuseClash(tx: Tx, entry: { id: string; bountyId: string; userId: string; reeId: string }): Promise<void> {
+  const [mine] = await tx
+    .select({ id: bountyEntry.id })
+    .from(bountyEntry)
+    .where(and(eq(bountyEntry.bountyId, entry.bountyId), eq(bountyEntry.userId, entry.userId), ne(bountyEntry.id, entry.id), inArray(bountyEntry.status, ['entered', 'pending_review', 'approved', 'awarded'])))
+    .limit(1);
+  if (mine) throw new AdminInputError('person_has_other_entry');
+  const [elsewhere] = await tx
+    .select({ id: bountyEntry.id })
+    .from(bountyEntry)
+    .where(and(eq(bountyEntry.reeId, entry.reeId), ne(bountyEntry.id, entry.id), inArray(bountyEntry.status, ['entered', 'pending_review', 'approved', 'awarded'])))
+    .limit(1);
+  if (elsewhere) throw new AdminInputError('ree_in_other_bounty');
+}
+
 async function lockAppeal(tx: Tx, appealId: string) {
   const [head] = await tx.select({ entryId: bountyAppeal.entryId }).from(bountyAppeal).where(eq(bountyAppeal.id, appealId)).limit(1);
   if (!head) throw new AdminInputError('not_found');
@@ -291,10 +312,12 @@ async function lockAppeal(tx: Tx, appealId: string) {
  * decision, or overturn it: a run's appeal names the questions to mark
  * passed (`questions`, ids of questions that failed), a rejection's appeal
  * overturns the rejection. An overturn that needs a place when none is free
- * answers `places_full` unless `addPlace` is set (§4); `entry_closed` when
- * the entry was withdrawn or disqualified; `ree_gone`, `banned` and
+ * answers `places_full` unless `addPlace` is set (§4); `entry_left` when
+ * the entry was withdrawn or disqualified (not `closed`, which may come back); `ree_gone`, `banned` and
  * `disabled` as `refuseClosedOwner`; `person_has_other_entry` and
- * `ree_in_other_bounty` when it would clash with another active entry.
+ * `ree_in_other_bounty` when it would clash with another active entry
+ * (`refuseClash`). A run of an entry closed with its bounty passes as one
+ * still `entered` would.
  */
 export async function decideAppeal(administratorId: string, appealId: string, raw: Record<string, unknown>, now = new Date()): Promise<{ outcome: AppealOutcome }> {
   if (!isUuid(appealId)) throw new AdminInputError('not_found');
@@ -314,7 +337,7 @@ export async function decideAppeal(administratorId: string, appealId: string, ra
       if (decision === 'overturn' && appeal.kind === 'run') {
         const [run] = await tx.select().from(bountyRun).where(eq(bountyRun.id, appeal.runId!)).for('update');
         if (!run || run.status !== 'failed') throw new AdminInputError('stale');
-        if (entry.status === 'withdrawn' || entry.status === 'disqualified') throw new AdminInputError('entry_closed');
+        if (entry.status === 'withdrawn' || entry.status === 'disqualified') throw new AdminInputError('entry_left');
         const answers = await tx.select().from(bountyRunAnswer).where(eq(bountyRunAnswer.runId, run.id)).orderBy(asc(bountyRunAnswer.position));
         const effective = (answer: (typeof answers)[number]) => (answer.override ? answer.override.passed : answer.passed) === true;
         const asked = Array.isArray(raw.questions) ? new Set(raw.questions.filter((id): id is string => typeof id === 'string')) : new Set<string>();
@@ -328,8 +351,10 @@ export async function decideAppeal(administratorId: string, appealId: string, ra
         const passedCount = answers.filter((answer) => effective(answer) || asked.has(answer.questionId)).length;
         const allPass = passedCount === answers.length && answers.length > 0;
         outcome = allPass ? 'passed' : 'partial';
-        if (allPass && entry.status === 'entered') {
+        /* A run from before the bounty ended still passes on appeal (§2.1); its entry, closed with the bounty, comes back to review unless its person or Ree moved on. */
+        if (allPass && (entry.status === 'entered' || entry.status === 'closed')) {
           await refuseClosedOwner(tx, entry.userId, locked.ree);
+          if (entry.status === 'closed') await refuseClash(tx, entry);
           if (placesLeft(row) === 0) {
             if (raw.addPlace !== true) throw new AdminInputError('places_full');
             row = await addPlace(tx, administratorId, row, appeal.id, now);
@@ -348,18 +373,7 @@ export async function decideAppeal(administratorId: string, appealId: string, ra
       } else if (decision === 'overturn') {
         if (entry.status !== 'rejected' || appeal.rejectionNo !== entry.rejections) throw new AdminInputError('stale');
         await refuseClosedOwner(tx, entry.userId, locked.ree);
-        const [mine] = await tx
-          .select({ id: bountyEntry.id })
-          .from(bountyEntry)
-          .where(and(eq(bountyEntry.bountyId, entry.bountyId), eq(bountyEntry.userId, entry.userId), ne(bountyEntry.id, entry.id), inArray(bountyEntry.status, ['entered', 'pending_review', 'approved', 'awarded'])))
-          .limit(1);
-        if (mine) throw new AdminInputError('person_has_other_entry');
-        const [elsewhere] = await tx
-          .select({ id: bountyEntry.id })
-          .from(bountyEntry)
-          .where(and(eq(bountyEntry.reeId, entry.reeId), ne(bountyEntry.id, entry.id), inArray(bountyEntry.status, ['entered', 'pending_review', 'approved', 'awarded'])))
-          .limit(1);
-        if (elsewhere) throw new AdminInputError('ree_in_other_bounty');
+        await refuseClash(tx, entry);
         if (placesLeft(row) === 0) {
           if (raw.addPlace !== true) throw new AdminInputError('places_full');
           row = await addPlace(tx, administratorId, row, appeal.id, now);

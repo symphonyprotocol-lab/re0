@@ -69,7 +69,7 @@ const RUN_MESSAGES: Record<RunRefusal, string> = {
   banned: 'This account may no longer enter bounties.',
   paused: 'This bounty is paused; runs can start again once it resumes.',
   ended: 'This bounty has ended, was cancelled or is past its deadline.',
-  not_entered: 'This entry can no longer run: it passed, or was withdrawn, rejected or disqualified. get_bounty shows its status.',
+  not_entered: 'This entry can no longer run: it passed, was withdrawn, rejected or disqualified, or closed when the bounty ended. get_bounty shows its status.',
   ree_gone: 'The entered Ree was deleted.',
   ree_taken_down: 'The entered Ree was taken down by re0.',
   ree_not_ready: 'The entered Ree has no ready knowledge: add some with add_knowledge and wait until it is ready.',

@@ -17,6 +17,7 @@ import {
   entryRefusal,
   gradePasses,
   isPastDeadline,
+  keepsReeOut,
   keepPublicDaysLeft,
   keepPublicUntil,
   needsThirdGrading,
@@ -69,7 +70,18 @@ describe('moves', () => {
       expect(canMoveEntry('awarded', to)).toBe(false);
       expect(canMoveEntry('withdrawn', to)).toBe(false);
       expect(canMoveEntry('disqualified', to)).toBe(false);
+      /* Closed with its bounty: only an appeal that passes one of its runs brings it back, to review. */
+      expect(canMoveEntry('closed', to)).toBe(to === 'pending_review');
     }
+    expect(canMoveEntry('entered', 'closed')).toBe(true);
+    for (const from of ['pending_review', 'approved', 'awarded', 'rejected', 'withdrawn', 'disqualified'] as const) expect(canMoveEntry(from, 'closed')).toBe(false);
+  });
+
+  it('keeps a Ree out of other bounties exactly as the open-Ree index does: entered, or a pass not yet decided', () => {
+    for (const status of ['entered', 'pending_review', 'approved'] as const) expect(keepsReeOut({ status })).toBe(true);
+    for (const status of ['awarded', 'rejected', 'withdrawn', 'disqualified', 'closed'] as const) expect(keepsReeOut({ status })).toBe(false);
+    expect(ENTRY_STATUSES.filter((status) => keepsReeOut({ status }))).toEqual(['entered', 'pending_review', 'approved']);
+    expect(ACTIVE_ENTRY_STATUSES).not.toContain('closed');
   });
 
   it('runs forward only, and turns a failed run into a pass only on appeal', () => {
