@@ -140,13 +140,31 @@ describe('the wildcard matcher', () => {
     expect(written.length).toBeGreaterThan(2000);
     const body = `User-agent: *\n${Array.from({ length: 240 }, () => `Disallow: ${written}`).join('\n')}`;
     const robots = { ...parseRobots(body), unreachable: false };
-    /* The group keeps at most 128 KiB of patterns. */
-    expect(robots.rules.reduce((sum, rule) => sum + rule.pattern.length, 0)).toBeLessThanOrEqual(128 * 1024);
-    expect(robots.rules.length).toBeGreaterThan(0);
+    /* The group keeps at most 128 KiB of whole patterns; the rest are Disallow prefixes. */
+    const whole = robots.rules.filter((rule) => rule.segments.length > 1);
+    expect(whole.reduce((sum, rule) => sum + rule.pattern.length, 0)).toBeLessThanOrEqual(128 * 1024);
+    expect(whole.length).toBeGreaterThan(0);
+    expect(robots.rules).toHaveLength(240);
+    /* The whole rules all fail at their final `b` after a full scan; a prefix rule then matches. */
     const url = new URL(`https://docs.example.com/${'a'.repeat(32 * 1024)}`);
     const started = performance.now();
-    for (let round = 0; round < 10; round += 1) expect(robotsAllow(robots, url)).toBe(true);
+    for (let round = 0; round < 10; round += 1) expect(robotsAllow(robots, url)).toBe(false);
     expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  it('past the group budget, drops an Allow and keeps a Disallow by its literal prefix', () => {
+    const filler = Array.from({ length: 70 }, (_, index) => `Disallow: /filler${index}/${'f'.repeat(2000)}`).join('\n');
+    const body = `User-agent: *\n${filler}\nAllow: /late/open/\nDisallow: /late/*.pdf$\nDisallow: /late/plain`;
+    const robots = { ...parseRobots(body), unreachable: false };
+    const tail = robots.rules.slice(-2);
+    expect(tail).toMatchObject([{ allow: false, pattern: '/late/', anchored: false }, { allow: false, pattern: '/late/plain' }]);
+    expect(robots.rules.some((rule) => rule.allow)).toBe(false);
+    /* Still blocked, and wider: the cut rule now covers all of /late/. */
+    const url = (path: string) => new URL(path, 'https://docs.example.com');
+    expect(robotsAllow(robots, url('/late/plain/x'))).toBe(false);
+    expect(robotsAllow(robots, url('/late/a.pdf'))).toBe(false);
+    expect(robotsAllow(robots, url('/late/open/a.html'))).toBe(false);
+    expect(robotsAllow(robots, url('/elsewhere'))).toBe(true);
   });
 
   it('stays fast on a rule built to make a backtracking matcher slow', () => {
@@ -336,7 +354,7 @@ describe('a site crawl', () => {
     expect(pages.map((item) => new URL(item.url).pathname).sort()).toEqual(['/docs/', '/docs/a']);
     expect(asked(long)).toBe(false);
     requested.length = 0;
-    await expect(fetchPage(`https://docs.example.com${long}`)).rejects.toMatchObject({ code: 'source_forbidden' });
+    await expect(fetchPage(`https://docs.example.com${long}`)).rejects.toMatchObject({ code: 'url_too_long' });
     expect(requested).toEqual([]);
   });
 

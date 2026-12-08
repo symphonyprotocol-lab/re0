@@ -42,7 +42,13 @@ const ROBOTS_TIMEOUT_MS = 10_000;
  */
 const MAX_PATTERN_LENGTH = 2048;
 const MAX_WILDCARDS = 64;
-/** The rules kept per group, by their patterns' total length; the rest are dropped. */
+/**
+ * The patterns kept whole per group, by total length, in file order. From
+ * the first rule that does not fit, an `Allow` is dropped and a `Disallow`
+ * keeps only its literal prefix, the part before its first `*`,
+ * unanchored: that only widens what it disallows, and is a plain prefix
+ * check.
+ */
 const MAX_GROUP_PATTERN_BYTES = 128 * 1024;
 /** Links and redirects longer than this are not fetched (web.ts, `robotsCheck`). */
 export const MAX_URL_LENGTH = 4096;
@@ -111,6 +117,12 @@ function compile(allow: boolean, written: string): Rule | null {
   return { allow, pattern, anchored, segments: pattern.split('*'), length: written.length };
 }
 
+/** A `Disallow` past the group budget: its literal prefix, unanchored (see `MAX_GROUP_PATTERN_BYTES`). */
+function prefixOnly(rule: Rule): Rule {
+  const pattern = rule.segments[0]!;
+  return { ...rule, pattern, anchored: false, segments: [pattern] };
+}
+
 /** Turns robots.txt into the rules that apply to `agent`. */
 export function parseRobots(body: string, agent: string = ROBOTS_AGENT): Pick<Robots, 'rules' | 'sitemaps'> {
   const name = token(agent);
@@ -151,14 +163,18 @@ export function parseRobots(body: string, agent: string = ROBOTS_AGENT): Pick<Ro
     if (!forOwn && !forAny) continue;
     const rule = compile(key === 'allow', value);
     if (!rule) continue;
-    if (forOwn && kept.own + rule.pattern.length <= MAX_GROUP_PATTERN_BYTES) {
-      own.push(rule);
-      kept.own += rule.pattern.length;
-    }
-    if (forAny && kept.any + rule.pattern.length <= MAX_GROUP_PATTERN_BYTES) {
-      any.push(rule);
-      kept.any += rule.pattern.length;
-    }
+    const within = (used: number) => used + rule.pattern.length <= MAX_GROUP_PATTERN_BYTES;
+    const keep = (rules: Rule[], used: number): number => {
+      if (within(used)) {
+        rules.push(rule);
+        return used + rule.pattern.length;
+      }
+      if (!rule.allow) rules.push(prefixOnly(rule));
+      /* Spent: every later rule of the group is past it too, however short. */
+      return Infinity;
+    };
+    if (forOwn) kept.own = keep(own, kept.own);
+    if (forAny) kept.any = keep(any, kept.any);
   }
   return { rules: ownSeen ? own : any, sitemaps };
 }
@@ -256,7 +272,7 @@ export function assertRobotsAllow(robots: Robots, url: URL): void {
 /** A `beforeRequest` hook (http.ts) that asks each hop's robots.txt first, and refuses an overlong URL. */
 export function robotsCheck(robots: (url: URL) => Promise<Robots>): (url: URL) => Promise<void> {
   return async (url) => {
-    if (url.href.length > MAX_URL_LENGTH) throw new ProcessingFailure('source_forbidden', `${url.host}: a URL over ${MAX_URL_LENGTH} characters is not fetched`);
+    if (url.href.length > MAX_URL_LENGTH) throw new ProcessingFailure('url_too_long', `${url.host}: a URL over ${MAX_URL_LENGTH} characters is not fetched`);
     assertRobotsAllow(await robots(url), url);
   };
 }

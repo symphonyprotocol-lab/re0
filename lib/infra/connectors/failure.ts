@@ -15,6 +15,7 @@ export type ProcessingFailureCode =
   | 'robots_disallowed'
   | 'robots_unreachable'
   | 'bot_challenge'
+  | 'url_too_long'
   | 'github_not_connected'
   | 'github_repo_not_found'
   | 'github_ref_not_found'
