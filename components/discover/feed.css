@@ -2,7 +2,7 @@
  * The feed redesign (docs/design/discover-feed.html, v3): explore's single
  * column of Rees with its side column, and the Ree page's public Q&A and
  * question box. Written against the existing tokens and the values
- * explore.css, ree-cover-card.css and the answers' stylesheet (posts/answer-parts.css) already use.
+ * * explore.css and ree-cover-card.css already use.
  */
 
 /* ---------------------------------------------------------------- /explore */

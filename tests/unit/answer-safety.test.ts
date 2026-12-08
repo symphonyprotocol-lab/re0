@@ -1,13 +1,11 @@
 /**
- * What a model or a person writes is only ever text. The new answers and
- * posts allow exactly what the old renderer did: no markup, and no links at
- * all in an answer; in a post, only its own channels.
+ * What a model or a person writes is only ever text: no markup, and no
+ * links at all in an answer; in a post, only its own channels.
  */
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { AnswerSources, AnswerText } from '@/components/content/answer-text';
-import { Markdown } from '@/components/posts/markdown';
 import { HashtagText as OldHashtagText } from '@/components/posts/hashtags';
 import { I18nProvider } from '@/i18n/client';
 import { messages } from '@/i18n';
@@ -30,14 +28,11 @@ const TABLES = ['| <img src=x onerror=1> |\n| --- |\n| [x](javascript:alert(1)) 
 
 describe('an answer’s text', () => {
   const now = (source: string) => html(createElement(AnswerText, { text: source, citations: [] }));
-  const before = (source: string) => html(createElement(Markdown, { text: source, citation: (index, key) => createElement('sup', { key }, `[${index}]`) }));
 
-  it.each(HOSTILE)('is text in both renderers, and the same text: %j', (source) => {
-    for (const out of [now(source), before(source)]) {
-      for (const tag of ['script', 'img', 'a', 'svg', 'iframe', 'style', 'b', 'object', 'form']) expect(tags(out), tag).not.toContain(tag);
-      expect(out).not.toMatch(/<[^>]*\s(on\w+|href|src|srcdoc)=/i);
-    }
-    expect(text(now(source))).toBe(text(before(source)));
+  it.each(HOSTILE)('is text: %j', (source) => {
+    const out = now(source);
+    for (const tag of ['script', 'img', 'a', 'svg', 'iframe', 'style', 'b', 'object', 'form']) expect(tags(out), tag).not.toContain(tag);
+    expect(out).not.toMatch(/<[^>]*\s(on\w+|href|src|srcdoc)=/i);
   });
 
   it.each(TABLES)('is text in a table too: %j', (source) => {

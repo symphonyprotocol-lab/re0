@@ -158,7 +158,7 @@ const [source, setSource] = useState<CitationSnapshot | null>(null);
 - 回答最多 3 段、没有标题、列表、代码和表格时用气泡，否则用文章排版，由 `lib/domain/answer-blocks.ts` 自动判断。AI 回答和总结也用 `AnswerText`：AI 回答加 `plain` 和 `dashed`；总结用 `marker` 画出 `[A2]`，并且不显示 `[1]` 这样的数字，不用再加 `plain`。
 - 表格最多 20 列；同一条回答里，所有表格加起来最多 1,000 格（表头也算，所有行按最宽的一行补齐，多出来的内容不会丢）。超过时原样显示文字，内容不会少。
 - 这些按钮发出的请求都在 `requests.ts`，不在组件里。新的按钮也这样写，再用 `useOneAtATime` 防止连按。
-- 旧的同类组件（`components/posts/post-card`、`answer-parts` 等）还给没换的页面用，新页面不要引入。
+- 旧的同类组件（`components/posts/post-card` 等）还给没换的页面用，新页面不要引入。
 
 ### Ree 封面
 
@@ -296,7 +296,7 @@ Next 换页后不会卸载上一页的 CSS，所以两边都不能影响对方�
 - **首页和气泡墙：** `app/(product)/page.tsx`、`components/home/**`、`lib/services/home.ts`、`lib/domain/home.ts`、`lib/home-metadata.ts`
 - **配置：** `package.json`、锁文件、`next.config.mjs`、`vercel.json`、`vitest.config.mts`、`db/**`、`lib/http/csp.ts`、定时任务和后台
 - **几组都在用的旧组件和样式：** 不要直接在里面换样式，也不要删，否则会影响还没换的页面。主要有：
-  - **帖子和回答：** `components/posts/` 的 `post-card`、`post-feed`、`posts.css`、`answer-parts`（组件和 CSS）、`ai-answer`、`markdown`、`hashtags`、`pending`、`post-images`、`composer`、`ree-ask`、`ree-picker`、`ree-posts`、`visitor-ask`
+  - **帖子和回答：** `components/posts/` 的 `post-card`、`post-feed`、`posts.css`、`ai-answer`（只剩 `AiPreview`）、`hashtags`、`pending`、`post-images`、`composer`、`ree-ask`、`ree-picker`、`ree-posts`、`visitor-ask`
   - **Ree：** `components/discover/` 的 `ree-card`、`ree-card-metrics`、`ree-cover-card.css`、`feed-ree`、`feed.css`、`explore.css`、`explore-pages`、`ree-detail`、`ree-detail-view`、`ree-comments`、`author-profile`、`public-list`、`public-visit`、`role-badge`；`components/rees/` 的 `default-cover`（组件和 CSS）、`ree-card-cover`、`ree-identity-cover`（组件和 CSS）、`ree-favorite-button`、`avatar-editor`、`proto-icon`、`owned-rees.css`、`ree-pages.css`
   - **其他：** `share/share-button`、`site/site-nav`、`site/json-ld`、`site/product-price`、`site/site.css`、`knowledge/kind-icons`、`statistics/shared`（后台也在用）
 
