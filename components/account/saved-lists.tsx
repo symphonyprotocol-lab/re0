@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import type { PostView } from '@/lib/domain/post';
 import { PUBLIC_QA_ASK_ANCHOR } from '@/lib/domain/public-qa';
 import { PostCard } from '@/components/content/post-card';
@@ -32,6 +33,21 @@ export function SavedRees({ rees, viewerId, now, page, pages, hrefs }: { rees: (
   const shown = rees.filter((ree) => !gone.has(ree.id));
   const n = (value: number) => formatNumber(value, locale);
   const ago = (value: Date | string) => formatRelative(value, now, locale, t.discover.public.qa.justNow);
+  const router = useRouter();
+  /* Every card on this page taken out while others are saved on other pages: go back a page, or reload this one to bring the next ones up. */
+  const emptied = shown.length === 0 && rees.length > 0 && pages > 1;
+  useEffect(() => {
+    if (!emptied) return;
+    if (hrefs.previous) router.replace(hrefs.previous);
+    else router.refresh();
+  }, [emptied, hrefs.previous, router]);
+  if (emptied) {
+    return said ? (
+      <Note tone={said.ok ? 'ok' : 'err'} role={said.ok ? 'status' : 'alert'}>
+        {said.text}
+      </Note>
+    ) : null;
+  }
   if (shown.length === 0) {
     return (
       <>

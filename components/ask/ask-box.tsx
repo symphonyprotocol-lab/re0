@@ -404,7 +404,7 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
         <>
           <p className="ui-small">{t.posts.ask.visitorHint}</p>
           <div className="ask-foot">
-            <span className="ui-small">{fill(t.posts.ask.visitorCost, { fee: isPrivate && ree ? ree.option.price : QUERY_BASE_FEE })}</span>
+            <span className="ui-small">{fill(t.posts.ask.visitorCost, { fee: formatNumber(isPrivate && ree ? ree.option.price : QUERY_BASE_FEE, locale) })}</span>
             <Link rel="nofollow" href={loginHref} className={buttonClass('primary', { className: 'ask-send' })}>
               <Icon name="door" className="" />
               {t.posts.ask.signIn}

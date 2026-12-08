@@ -82,6 +82,37 @@ export function ConfirmAction({ icon, label, question, confirmLabel = label, dis
     );
   }
   return (
+    <ConfirmPrompt
+      question={question}
+      confirmLabel={confirmLabel}
+      disabled={disabled}
+      primary={primary}
+      onCancel={cancel}
+      onConfirm={() => {
+        /* Disabled while it was open (a save under way): the press does nothing. */
+        if (disabled) return;
+        setAsking(false);
+        setBack(true);
+        onConfirm();
+      }}
+    />
+  );
+}
+
+/**
+ * ConfirmAction once pressed: the question and a danger confirm, or with `primary`
+ * (v48 ree-own-hide) no question and a small primary confirm; 取消 beside it.
+ */
+export function ConfirmPrompt({ question, confirmLabel, disabled, primary = false, onConfirm, onCancel }: {
+  question: string;
+  confirmLabel: string;
+  disabled?: boolean;
+  primary?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const { t } = useI18n();
+  return (
     <span
       className="content-confirm"
       role="group"
@@ -89,7 +120,7 @@ export function ConfirmAction({ icon, label, question, confirmLabel = label, dis
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         event.stopPropagation();
-        cancel();
+        onCancel();
       }}
     >
       {!primary && <span>{question}</span>}
@@ -97,16 +128,11 @@ export function ConfirmAction({ icon, label, question, confirmLabel = label, dis
         type="button"
         className={primary ? buttonClass('primary', { small: true }) : actionClass('is-danger')}
         aria-disabled={disabled || undefined}
-        onClick={() => {
-          if (disabled) return;
-          setAsking(false);
-          setBack(true);
-          onConfirm();
-        }}
+        onClick={() => !disabled && onConfirm()}
       >
         {confirmLabel}
       </button>
-      <button type="button" className={actionClass()} autoFocus onClick={cancel}>
+      <button type="button" className={actionClass()} autoFocus onClick={onCancel}>
         {t.common.actions.cancel}
       </button>
     </span>

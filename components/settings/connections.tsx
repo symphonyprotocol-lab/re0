@@ -134,12 +134,20 @@ export function Connections({
               </button>
             </>
           ) : (
-            <form method="post" action="/api/auth/github/connect">
-              <input type="hidden" name="returnTo" value="/settings?tab=connections" />
-              <Button type="submit" look="primary" small>
-                {github ? c.githubReconnect : c.connect}
-              </Button>
-            </form>
+            <>
+              <form method="post" action="/api/auth/github/connect">
+                <input type="hidden" name="returnTo" value="/settings?tab=connections" />
+                <Button type="submit" look="primary" small>
+                  {github ? c.githubReconnect : c.connect}
+                </Button>
+              </form>
+              {/* A connection that no longer works can still be removed, next to 重新授权 (v48 gh-stale). */}
+              {github && (
+                <button type="button" className="set-text-btn is-err" onClick={() => setDisconnecting(true)}>
+                  {c.disconnect}
+                </button>
+              )}
+            </>
           )}
         </div>
         <p className="acct-fine">{c.githubNote}</p>

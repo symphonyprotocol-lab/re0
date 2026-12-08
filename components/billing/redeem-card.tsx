@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDate, formatNumber } from '@/i18n/format';
 import { Section } from '@/components/account/parts';
@@ -25,6 +25,14 @@ function shape(value: string): string {
  * then what it gave or why not. Each submission carries its own request id,
  * so a double click or a retry after a dropped response redeems once.
  */
+/**
+ * Until when 兑换 waits after a refusal: the server counts tries per person and
+ * per address (v48 rd-rate), so any code waits out `retryAfter`, a new one too.
+ */
+export function redeemLockedUntil(body: { error?: string; retryAfter?: number }, now: number): number | null {
+  return body.error === 'too_many_attempts' ? now + Math.max(1, body.retryAfter ?? 60) * 1000 : null;
+}
+
 export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
   const { t, locale } = useI18n();
   const r = t.billing.redeem;
@@ -33,7 +41,13 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string; code?: string } | null>(null);
   const request = useRef<{ code: string; id: string } | null>(null);
-  const lockedCode = useRef('');
+  const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+  /* The lock lifts by itself when its time is up. */
+  useEffect(() => {
+    if (lockedUntil === null) return;
+    const timer = window.setTimeout(() => setLockedUntil(null), Math.max(0, lockedUntil - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [lockedUntil]);
   const n = (value: number) => formatNumber(value, locale);
   const date = (value: string) => formatDate(value, locale);
 
@@ -52,12 +66,11 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
 
   const submit = async () => {
     const value = code.trim();
-    if (!value || busy) return;
+    if (!value || busy || lockedUntil !== null) return;
     /* The same code submitted again keeps its request id until it gets a definite answer. */
     if (request.current?.code !== value) request.current = { code: value, id: crypto.randomUUID() };
     setBusy(true);
     setMessage(null);
-    lockedCode.current = value;
     try {
       const response = await fetch('/api/billing/redeem', {
         method: 'POST',
@@ -69,6 +82,7 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
       if (response.status < 500) request.current = null;
       if (!response.ok) {
         setMessage({ ok: false, text: failure(body), code: body.error });
+        setLockedUntil(redeemLockedUntil(body, Date.now()));
         return;
       }
       setMessage({ ok: true, text: success(body) });
@@ -108,8 +122,8 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
           spellCheck={false}
           maxLength={60}
         />
-        {/* v48 rd-rate: 兑换 waits while too many tries are locked out; a new code may be tried. */}
-        <Button type="submit" look="primary" small busy={busy} disabled={!code.trim() || (message?.code === 'too_many_attempts' && code === lockedCode.current)}>
+        {/* v48 rd-rate: 兑换 waits out the lock, whatever code is in the box. */}
+        <Button type="submit" look="primary" small busy={busy} disabled={!code.trim() || lockedUntil !== null}>
           {busy ? r.submitting : r.submit}
         </Button>
       </form>

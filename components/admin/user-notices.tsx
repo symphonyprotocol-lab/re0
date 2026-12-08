@@ -12,12 +12,6 @@ import { describeNotice, type NoticeItem } from '@/components/settings/notice-li
 import { Badge } from '@/components/ui/kit/parts';
 import { DataTable, Panel, RowTitle } from '@/components/ui/kit/records';
 
-const ROLES = ['normal', 'verified', 'official'] as const;
-
-function roleName(t: Messages, value: unknown): string {
-  return (ROLES as readonly unknown[]).includes(value) ? t.roles.roles[value as (typeof ROLES)[number]] : String(value ?? '');
-}
-
 function noticeLine(t: Messages, locale: Locale, notice: NoticeRow): { line: string; reason: string | null } {
   const l = t.notices.lines;
   const p = notice.params;
@@ -35,8 +29,6 @@ function noticeLine(t: Messages, locale: Locale, notice: NoticeRow): { line: str
       const approved = p.decision === 'approved';
       return { line: approved ? l.approved : l.rejected, reason: notice.text ? fill(approved ? t.notices.note : t.notices.reason, { text: notice.text }) : null };
     }
-    case 'role':
-      return { line: fill(l.role, { from: roleName(t, p.from), to: roleName(t, p.to) }), reason };
     case 'kyc': {
       const k = t.payouts.notices;
       return { line: p.decision === 'verified' ? k.verified : p.decision === 'rejected' ? k.rejected : p.decision === 'reset' ? k.reset : l.kyc, reason };

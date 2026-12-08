@@ -80,7 +80,8 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [expiry, setExpiry] = useState<(typeof EXPIRIES)[number][0]>('d90');
-  const [canWrite, setCanWrite] = useState(true);
+  /* Off unless chosen: a key gets only what it is asked to do. */
+  const [canWrite, setCanWrite] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [secret, setSecret] = useState<string | null>(null);
@@ -106,7 +107,7 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
     setCreating(false);
     setName('');
     setExpiry('d90');
-    setCanWrite(true);
+    setCanWrite(false);
     setSecret(result.data.secret);
     await reload();
   };
@@ -168,7 +169,7 @@ export function ApiKeysTab({ keys: initialKeys, mcpUrl }: { keys: ApiKeyView[]; 
             {keys.map((key) => {
               const status = statusOf(key, now);
               const used = key.lastUsedAt ? `${a.columns.lastUsed} ${formatTodayOrDate(key.lastUsedAt, now, locale)}` : a.never;
-              const usage = fill(a.usage, { questions: formatNumber(key.questions, locale), spent: formatNumber(key.spent, locale) });
+              const usage = fill(plural(key.questions, a.usage), { questions: formatNumber(key.questions, locale), spent: formatNumber(key.spent, locale) });
               const ends = status === 'revoked' ? null : status === 'expired' ? a.status.expired : key.expiresAt ? expiresIn(key.expiresAt, now, a) : a.rotateHint;
               return (
                 <li key={key.id} className="set-row set-key">
