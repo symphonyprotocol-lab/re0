@@ -6,7 +6,7 @@ import { KNOWLEDGE_FOLDER_NAME_MAX, KNOWLEDGE_TITLE_MAX } from '@/lib/constants'
 import { holdFor, type KnowledgeKind } from '@/lib/domain/knowledge';
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber } from '@/i18n/format';
+import { fill, formatNumber, plural } from '@/i18n/format';
 import { Icon } from '@/components/ui/icons';
 import { Dialog as Window } from '@/components/ui/kit/dialog';
 import { Button, Field, Input, Note, Select } from '@/components/ui/kit/parts';
@@ -285,9 +285,9 @@ export function KnowledgeDialogs({
   const titles: Record<BulkAction, string> = {
     pause: k.confirm.pauseTitle,
     resume: k.confirm.enableTitle,
-    trash: fill(k.confirm.trashTitle, { n: items.length }),
-    reprocess: fill(k.confirm.reprocessTitle, { n: items.length }),
-    restore: fill(k.confirm.restoreTitle, { n: items.length }),
+    trash: fill(plural(items.length, k.confirm.trashTitle), { n: items.length }),
+    reprocess: fill(plural(items.length, k.confirm.reprocessTitle), { n: items.length }),
+    restore: fill(plural(items.length, k.confirm.restoreTitle), { n: items.length }),
   };
   const labels: Record<BulkAction, string> = {
     pause: k.confirm.confirm,

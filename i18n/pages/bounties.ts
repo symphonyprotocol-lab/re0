@@ -240,7 +240,7 @@ export const zh = {
       appeal: '对结果有异议？14 天内可以申诉一次',
       earlier: '之前没过关的盲测',
       earlierRun: '第 {n} 次 · 过了 {passed} / {total} 题 · {date}',
-      earlierAppeal: '申诉这一次（{date} 前）',
+      earlierAppeal: '申诉这一次（{date}前）',
       reeGone: '这次盲测进行中，Ree 被删除了，后面的题没能回答。盲测费不退，这次参加也作废了。',
     },
     nocredit: {

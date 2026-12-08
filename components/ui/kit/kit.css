@@ -289,6 +289,9 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
 .ui-note > span:not(.ui-avatar) { min-width: 0; overflow-wrap: anywhere; }
 .ui-note b { font-weight: 900; }
 .ui-note a { font-weight: 900; text-decoration: underline; text-underline-offset: 2px; }
+/* A coral text link in a note (mock-up `.text-l`, e.g. the knowledge page's bounty banner) keeps its own look: underlined only on hover. */
+.ui-note a.ui-link { font-weight: 800; text-decoration: none; }
+.ui-note a.ui-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ui-note.is-ok { background: var(--color-re-ok-bg); color: var(--color-re-ok-text); }
 .ui-note.is-warn { background: var(--color-re-warn-bg); color: var(--color-re-warn-text); }
 .ui-note.is-err { background: var(--color-re-err-bg); color: var(--color-re-err-text); }

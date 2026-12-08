@@ -88,7 +88,8 @@ export function BountySideCard({ bounty }: { bounty: ReeBounty }) {
         {words && last ? fill(words, { passed: last.passedCount ?? 0, total: last.totalCount, n: formatNumber(bounty.runsLeft, locale) }) : entryBadgeWords({ state: bounty.state, runsLeft: bounty.runsLeft, reward: null }, m, locale)}
       </Badge>
       <p className="rform-fine">
-        {waiting && `${fill(c.retryAt, { when: momentWords(waiting, now, locale) })} `}
+        {/* v47: Chinese sentences run on without a space (「21:11 后可以再试。每次…」); English ones take one. */}
+        {waiting && `${fill(c.retryAt, { when: momentWords(waiting, now, locale) })}${locale === 'zh' ? '' : ' '}`}
         {c.snapshot}
       </p>
       <Link className="ui-link" href={`/bounties/${bounty.slug}`}>
