@@ -88,7 +88,7 @@ export function ShareAsk({ slug, ree, owner, heading, lede, topicsLabel, topics,
     <section id={REE_ASK_ANCHOR} className="shp-card" aria-labelledby="shp-ask">
       <h2 id="shp-ask">{heading}</h2>
       <p className="pub-fine">{lede}</p>
-      {ready && <AskBox owner={owner} ree={ree} draftKey={askDraftKey(slug)} loginHref={owner ? null : loginHref} onPublished={published} />}
+      {ready && <AskBox owner={owner} ree={ree} draftKey={askDraftKey(slug)} loginHref={owner ? null : loginHref} onPublished={published} shareLabels />}
       <Topics slug={slug} label={topicsLabel} topics={topics} live={ready} />
     </section>
   );

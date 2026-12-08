@@ -54,6 +54,8 @@ export interface AskBoxProps {
   onPublished?: (id: string) => void;
   /** How to leave for the new post's page (the post window has to know: `composerExit`). */
   leave?: (navigate: () => void) => void;
+  /** The share page's box: its sides are 公开帖子 / Ask privately (v48 share page, `posts.ask`), not the composer's. */
+  shareLabels?: boolean;
 }
 
 /** The question that, unchanged this long, asks for suggested Rees. */
@@ -90,7 +92,7 @@ export function AskBox(props: AskBoxProps) {
   return <Box key={props.owner ?? 'visitor'} {...props} />;
 }
 
-function Box({ owner, ree = null, mention: initialMention = null, quote = null, reeIds = null, visibility: initialVisibility = 'public', question: initialQuestion = '', draftKey = null, loginHref = null, autoFocus = false, onPublished, leave }: AskBoxProps) {
+function Box({ owner, ree = null, mention: initialMention = null, quote = null, reeIds = null, visibility: initialVisibility = 'public', question: initialQuestion = '', draftKey = null, loginHref = null, autoFocus = false, onPublished, leave, shareLabels = false }: AskBoxProps) {
   const { t, locale } = useI18n();
   const c = t.posts.composer;
   const router = useRouter();
@@ -360,8 +362,8 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
         onChange={turn}
         disabled={busy}
         items={[
-          { key: 'public', label: c.public, icon: 'globe', disabled: closed, title: closed ? fill(t.posts.ask.noPosts, { name: ree.name }) : undefined },
-          { key: 'private', label: c.private, icon: 'lock' },
+          { key: 'public', label: shareLabels ? t.posts.ask.public : c.public, icon: 'globe', disabled: closed, title: closed ? fill(t.posts.ask.noPosts, { name: ree.name }) : undefined },
+          { key: 'private', label: shareLabels ? t.posts.ask.private : c.private, icon: 'lock' },
         ]}
       />
       {closed && <p className="ui-small">{fill(t.posts.ask.noPosts, { name: ree.name })}</p>}
@@ -400,7 +402,7 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
         <>
           <p className="ui-small">{t.posts.ask.visitorHint}</p>
           <div className="ask-foot">
-            <span className="ui-small">{fill(t.posts.ask.visitorCost, { fee: QUERY_BASE_FEE })}</span>
+            <span className="ui-small">{fill(t.posts.ask.visitorCost, { fee: isPrivate && ree ? ree.option.price : QUERY_BASE_FEE })}</span>
             <Link rel="nofollow" href={loginHref} className={buttonClass('primary', { className: 'ask-send' })}>
               <Icon name="door" className="" />
               {t.posts.ask.signIn}

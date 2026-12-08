@@ -16,7 +16,7 @@ export default function ShareError({ error, reset }: { error: Error & { digest?:
     <ShareFrame powered={t.share.page.powered} signedIn={false}>
       <StateCard
         error
-        icon="info"
+        icon="alert"
         title={f.title}
         body={f.body}
         actions={

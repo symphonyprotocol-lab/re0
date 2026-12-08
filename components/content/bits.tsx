@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '@/components/ui/icons';
-import { Badge } from '@/components/ui/kit/parts';
+import { Badge, buttonClass } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
 import { fill } from '@/i18n/format';
 import './bits.css';
@@ -44,13 +44,16 @@ export function Action({ icon, pressed, disabled, title, label, onClick, childre
  * the first press shows `question` with the action's name and 取消, focus
  * on 取消. Confirming, cancelling or Escape gives the focus back to the
  * action, which stays focusable while it happens (`disabled`).
+ * `primary`: no question on screen (it still names the group) and the
+ * confirming step is a small primary button (v48 ree-own-hide's 确认隐藏).
  */
-export function ConfirmAction({ icon, label, question, confirmLabel = label, disabled, onConfirm }: {
+export function ConfirmAction({ icon, label, question, confirmLabel = label, disabled, primary = false, onConfirm }: {
   icon?: IconName;
   label: string;
   question: string;
   confirmLabel?: string;
   disabled?: boolean;
+  primary?: boolean;
   onConfirm: () => void;
 }) {
   const { t } = useI18n();
@@ -89,10 +92,10 @@ export function ConfirmAction({ icon, label, question, confirmLabel = label, dis
         cancel();
       }}
     >
-      <span>{question}</span>
+      {!primary && <span>{question}</span>}
       <button
         type="button"
-        className={actionClass('is-danger')}
+        className={primary ? buttonClass('primary', { small: true }) : actionClass('is-danger')}
         aria-disabled={disabled || undefined}
         onClick={() => {
           if (disabled) return;
@@ -131,7 +134,7 @@ export function RoleTag({ role }: { role: string | null | undefined }) {
   const label = t.discover.roles[role];
   return (
     <span title={fill(t.discover.roles.title, { role: label })} className="content-role">
-      <Badge tone={role === 'official' ? 'ok' : 'info'} icon={role === 'official' ? 'globe' : 'shield'}>
+      <Badge tone={role === 'official' ? 'ok' : 'info'} icon={role === 'official' ? undefined : 'check'}>
         {label}
       </Badge>
     </span>

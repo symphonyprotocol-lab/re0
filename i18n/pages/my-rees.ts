@@ -1,6 +1,6 @@
 import type { Shape } from '@/i18n/format';
 
-/** What the new 我的 Ree pages (components/my-rees) add to `rees`, `reeSetup`, `knowledge` and `share`. */
+/** What the new 我的 Ree pages (components/my-rees) add to `rees`, `reeSetup` and `knowledge`. */
 export const zh = {
   tabs: { knowledge: '知识库', stats: '统计' },
   lede: '在这里手动建 Ree；也可以让 Claude、Codex 整理好资料，通过 MCP 来建。',
@@ -115,11 +115,6 @@ export const zh = {
     danger: '危险区',
   },
   stats: { detail: '明细', previous: '上一段时间', next: '下一段时间' },
-  share: {
-    unpublishedTitle: '发布后才能分享',
-    unpublishedBody: '这个 Ree 还没有发布，分享页打不开。在设置里发布它，就能分享了。',
-    moderatedTitle: '已下架，不能分享',
-  },
 };
 
 export const en: Shape<typeof zh> = {
@@ -236,9 +231,4 @@ export const en: Shape<typeof zh> = {
     danger: 'Danger zone',
   },
   stats: { detail: 'Details', previous: 'Previous period', next: 'Next period' },
-  share: {
-    unpublishedTitle: 'Publish it to share it',
-    unpublishedBody: 'This Ree is not published, so its share page cannot be opened. Publish it in its settings first.',
-    moderatedTitle: 'Taken down, so it can’t be shared',
-  },
 };

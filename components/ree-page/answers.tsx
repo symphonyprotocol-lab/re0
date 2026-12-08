@@ -9,7 +9,7 @@ import { useMore } from '@/components/content/use-more';
 import { Badge } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber } from '@/i18n/format';
+import { fill, formatNumber, plural } from '@/i18n/format';
 import './ree-page.css';
 
 export interface AnsweredPosts {
@@ -65,7 +65,7 @@ export function ReeAnswers({ reeId, initial, signedIn, owner, now }: { reeId: st
   if (page.items.length === 0) return null;
   return (
     <div className="reepg-answers">
-      {owner && <p className="reepg-fine">{fill(t.reePage.answeredCount, { n: formatNumber(Math.max(0, initial.total - hidden), locale) })}</p>}
+      {owner && <p className="reepg-fine">{fill(plural(Math.max(0, initial.total - hidden), t.reePage.answeredCount), { n: formatNumber(Math.max(0, initial.total - hidden), locale) })}</p>}
       <div className="post-list" role="group" aria-label={q.list} aria-busy={foot.loading || undefined}>
         {page.items.map((post) => {
           const pinned = Boolean(post.answers[0]?.pinned);
@@ -74,17 +74,17 @@ export function ReeAnswers({ reeId, initial, signedIn, owner, now }: { reeId: st
               {owner && post.answers[0] && (
                 <div className="reepg-owner-row">
                   {pinned && <Badge tone="info">{q.pinned}</Badge>}
-                  <Action icon="pin" disabled={busy === post.id} onClick={() => void act(post, pinned ? 'unpin' : 'pin')}>
+                  <Action disabled={busy === post.id} onClick={() => void act(post, pinned ? 'unpin' : 'pin')}>
                     {pinned ? q.unpin : q.pin}
                   </Action>
-                  <ConfirmAction icon="eyeOff" label={q.hide} question={`${q.hide}?`} confirmLabel={q.hideConfirm} disabled={busy === post.id} onConfirm={() => void act(post, 'hide')} />
+                  <ConfirmAction icon="eyeOff" primary label={q.hide} question={`${q.hide}?`} confirmLabel={q.hideConfirm} disabled={busy === post.id} onConfirm={() => void act(post, 'hide')} />
                 </div>
               )}
               <PostCard post={post} now={now} signedIn={signedIn} />
             </div>
           );
         })}
-        <ListFoot {...foot} labels={{ more: q.more, loading: q.loading, failed: q.loadError, end: foot.grew ? q.end : null }} />
+        <ListFoot {...foot} skeleton labels={{ more: q.more, loading: q.loading, failed: q.loadError, end: foot.grew ? q.end : null }} />
       </div>
     </div>
   );

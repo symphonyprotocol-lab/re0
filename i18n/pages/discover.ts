@@ -179,7 +179,7 @@ export const zh = {
     },
     comments: {
       heading: '评论',
-      count: '{n} 条评论',
+      count: { one: '{n} 条评论', other: '{n} 条评论' },
       description: '分享你使用这个 Ree 的体验，或给创作者提个建议。',
       signInHeading: '登录后发表评论',
       signInHint: '评论会公开显示你的昵称。',
@@ -409,7 +409,7 @@ export const en: Shape<typeof zh> = {
     },
     comments: {
       heading: 'Comments',
-      count: '{n} comments',
+      count: { one: '{n} comment', other: '{n} comments' },
       description: 'Share your experience with this Ree or leave a suggestion for its creator.',
       signInHeading: 'Sign in to leave a comment',
       signInHint: 'Your display name will appear with your comment.',

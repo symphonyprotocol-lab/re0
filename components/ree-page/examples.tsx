@@ -7,16 +7,16 @@ import './ree-page.css';
 
 const MARKER = /(\[\d{1,2}\])/;
 
-/** The summary, each `[n]` titled with the source it stands for. */
+/** The summary, each `[n]` titled with the source it stands for, in the text's own type (v48: " [1]"). */
 function withMarkers(summary: string, titles: Map<number, string>): ReactNode[] {
   return summary
-    .replace(/\s+(?=\[\d)/g, '')
+    .replace(/\s*(?=\[\d)/g, ' ')
     .split(MARKER)
     .map((part, at) =>
       MARKER.test(part) ? (
-        <sup key={at} title={titles.get(Number(part.slice(1, -1)))}>
+        <span key={at} title={titles.get(Number(part.slice(1, -1)))}>
           {part}
-        </sup>
+        </span>
       ) : (
         part
       ),
