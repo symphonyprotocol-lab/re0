@@ -81,11 +81,11 @@ export function formatTodayOrDate(value: Date | string, now: number, locale: 'zh
   return locale === 'zh' ? `今天 ${time}` : `today ${time}`;
 }
 
-/** 「11 月 27 日」/ "27 Nov" this year, 「2025 年 11 月 27 日」/ "27 Nov 2025" otherwise (v47). */
-export function formatShortDate(value: Date | string, now: number, locale: 'zh' | 'en'): string {
+/** 「11 月 27 日」/ "27 Nov" this year, 「2025 年 11 月 27 日」/ "27 Nov 2025" otherwise (v47); `alwaysYear` says the year in any case. */
+export function formatShortDate(value: Date | string, now: number, locale: 'zh' | 'en', options: { alwaysYear?: boolean } = {}): string {
   const parts = (date: Date | number) => Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuching', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(date).map((part) => [part.type, part.value]));
   const at = parts(new Date(value));
-  const thisYear = at.year === parts(now).year;
+  const thisYear = !options.alwaysYear && at.year === parts(now).year;
   if (locale === 'zh') return `${thisYear ? '' : `${at.year} 年 `}${Number(at.month)} 月 ${Number(at.day)} 日`;
   const month = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuching', month: 'short' }).format(new Date(value));
   return `${Number(at.day)} ${month}${thisYear ? '' : ` ${at.year}`}`;

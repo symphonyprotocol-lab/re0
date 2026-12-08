@@ -1,6 +1,6 @@
 import type { BountyText } from '@/lib/domain/bounty';
 import type { Messages } from '@/i18n';
-import { fill, formatNumber, formatShortDate, formatTodayOrDate } from '@/i18n/format';
+import { fill, formatNumber, formatShortDate, formatTodayOrDate, plural } from '@/i18n/format';
 
 /* Words the bounty pages share (docs/design/bounties.md §7.1): a bounty's own text in the reader's language, and the numbers its rules quote. */
 
@@ -35,13 +35,17 @@ export function momentWords(value: string | Date, now: number, locale: Locale): 
 /** What is left of a wait, rounded up: 「6 小时」/ "6 hours" from the first hour, else minutes (at least one). */
 export function waitWords(until: string | Date, now: number, b: Words): string {
   const minutes = Math.max(1, Math.ceil((new Date(until).getTime() - now) / 60_000));
-  return minutes >= 60 ? fill(b.gap.hours, { n: Math.ceil(minutes / 60) }) : fill(b.gap.minutes, { n: minutes });
+  if (minutes < 60) return fill(plural(minutes, b.gap.minutes), { n: minutes });
+  const hours = Math.ceil(minutes / 60);
+  return fill(plural(hours, b.gap.hours), { n: hours });
 }
 
 /** The wait between runs: 「6 小时」/ "6 hours", or minutes when it is not whole hours; `adjective` for "a 6-hour wait". */
 export function gapWords(minutes: number, b: Words, adjective = false): string {
-  const forms = adjective ? b.gapAdj : b.gap;
-  return minutes % 60 === 0 ? fill(forms.hours, { n: minutes / 60 }) : fill(forms.minutes, { n: minutes });
+  const whole = minutes % 60 === 0;
+  const n = whole ? minutes / 60 : minutes;
+  if (adjective) return fill(whole ? b.gapAdj.hours : b.gapAdj.minutes, { n });
+  return fill(plural(n, whole ? b.gap.hours : b.gap.minutes), { n });
 }
 
 /** 「名额 5 · 剩 3」/ "3 of 5 places left". */

@@ -88,8 +88,8 @@ export async function BalanceTab({ userId, query }: { userId: string; query: Rec
               <Badge tone="ok">{b.total.earned.tag}</Badge>
             </p>
             <strong>{n(summary.buckets.earned)}</strong>
-            <small>{b.total.earned.note}</small>
-            {rewards.amount > 0 && <small>{fill(b.total.earned.bounty, { n: n(rewards.amount), titles: rewards.titles.map((title) => textIn(title, locale)).join(locale === 'zh' ? '、' : ', ') })}</small>}
+            {/* v47: with a bounty reward in it, the card says that in place of its usual note. */}
+            <small>{rewards.amount > 0 ? fill(b.total.earned.bounty, { n: n(rewards.amount), titles: rewards.titles.map((title) => textIn(title, locale)).join(locale === 'zh' ? '、' : ', ') }) : b.total.earned.note}</small>
           </li>
         )}
       </ul>

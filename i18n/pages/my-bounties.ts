@@ -13,11 +13,11 @@ export const zh = {
   noSnap: '{ree} · 还没跑过盲测',
   runs: { label: '盲测记录', n: '#', when: '时间', score: '得分', passed: '过了几道', credits: 'credits', result: '结果' },
   result: { passed: '过关', failed: '没过', error: '退回 · 系统出错', cancelled: '退回', open: '盲测中' },
+  /** 「没过关」 with runs left: `plural()` on how many. */
+  failedLeft: { one: '没过关 · 还能跑 {n} 次', other: '没过关 · 还能跑 {n} 次' },
   badge: {
     joined: '已参加 · 还没开始盲测',
     running: '盲测中',
-    failed: '没过关 · 还能跑 {n} 次',
-    failedOne: '没过关 · 还能跑 1 次',
     no_runs: '没过关 · 次数用完',
     closed: '悬赏已结束',
     pass_private: '过关 · 公开后领奖',
@@ -30,7 +30,8 @@ export const zh = {
     disqualified: '参加作废',
   },
   foot: {
-    used: '用了 {used} / {max} 次',
+    /** `plural()` on {max}. */
+    used: { one: '用了 {used} / {max} 次', other: '用了 {used} / {max} 次' },
     retryIn: '{gap}后可以再试',
     ends: '{date}截止',
     ended: '{date}结束',
@@ -55,13 +56,14 @@ export const zh = {
     card: {
       title: '悬赏',
       won: '拿到奖励 {reward} · {date}',
-      keep: '要公开到 {date} · 还剩 {days} 天',
+      /** `plural()` on {days}. */
+      keep: { one: '要公开到 {date} · 还剩 {days} 天', other: '要公开到 {date} · 还剩 {days} 天' },
       kept: '公开要求已经满了',
       noMore: '拿过奖励的 Ree 不能再参加别的悬赏。',
       snapshot: '每次盲测开始时拍知识快照。',
       retryAt: '{when} 后可以再试。',
-      failed: '没过关 {passed} / {total} · 还能跑 {n} 次',
-      failedOne: '没过关 {passed} / {total} · 还能跑 1 次',
+      /** `plural()` on {n}. */
+      failed: { one: '没过关 {passed} / {total} · 还能跑 {n} 次', other: '没过关 {passed} / {total} · 还能跑 {n} 次' },
       noRuns: '没过关 {passed} / {total} · 次数用完',
     },
   },
@@ -80,11 +82,10 @@ export const en: Shape<typeof zh> = {
   noSnap: '{ree} · no run yet',
   runs: { label: 'Runs', n: '#', when: 'When', score: 'Score', passed: 'Passed', credits: 'credits', result: 'Result' },
   result: { passed: 'Passed', failed: 'Failed', error: 'Refunded · error', cancelled: 'Refunded', open: 'Running' },
+  failedLeft: { one: 'Not passed · {n} run left', other: 'Not passed · {n} runs left' },
   badge: {
     joined: 'Entered · no run yet',
     running: 'Running',
-    failed: 'Not passed · {n} runs left',
-    failedOne: 'Not passed · 1 run left',
     no_runs: 'Not passed · no runs left',
     closed: 'Bounty ended',
     pass_private: 'Passed · make public to collect',
@@ -97,7 +98,7 @@ export const en: Shape<typeof zh> = {
     disqualified: 'Entry void',
   },
   foot: {
-    used: '{used} of {max} runs used',
+    used: { one: '{used} of {max} run used', other: '{used} of {max} runs used' },
     retryIn: 'Try again in {gap}',
     ends: 'ends {date}',
     ended: 'ended {date}',
@@ -120,13 +121,12 @@ export const en: Shape<typeof zh> = {
     card: {
       title: 'Bounty',
       won: 'Won {reward} · {date}',
-      keep: 'Public until {date} · {days} days to go',
+      keep: { one: 'Public until {date} · {days} day to go', other: 'Public until {date} · {days} days to go' },
       kept: 'It has stayed public as long as required',
       noMore: 'A Ree that has won can’t enter another bounty.',
       snapshot: 'Each run snapshots the knowledge when it starts.',
       retryAt: 'Next run after {when}.',
-      failed: 'Failed {passed}/{total} · {n} runs left',
-      failedOne: 'Failed {passed}/{total} · 1 run left',
+      failed: { one: 'Failed {passed}/{total} · {n} run left', other: 'Failed {passed}/{total} · {n} runs left' },
       noRuns: 'Failed {passed}/{total} · no runs left',
     },
   },

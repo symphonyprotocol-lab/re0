@@ -61,7 +61,10 @@ export default async function ReesPage({ searchParams }: { searchParams: Promise
       <main className={`${UI_ROOT} ui-page`}>
         <div className="ui-page-in">
           <ReesHead t={t} connect={connect} />
-          <ReesTabs t={t} created={totals.rees} favorites={favorites.total} bounties={mine.entries.length} current="bounties" />
+          {/* v47: with no toolbar under them, the tabs sit on a rule (`.ptabs.left`). */}
+          <div className="myr-tabs-rule">
+            <ReesTabs t={t} created={totals.rees} favorites={favorites.total} bounties={mine.entries.length} current="bounties" />
+          </div>
           <MyBountiesView data={mine} t={t} locale={locale} now={Date.now()} />
         </div>
       </main>

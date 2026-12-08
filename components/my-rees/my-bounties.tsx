@@ -1,11 +1,11 @@
-import { clockOrDate, deadlineWords, textIn, waitWords } from '@/components/bounties/words';
+import { deadlineWords, textIn, waitWords } from '@/components/bounties/words';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon, type IconName } from '@/components/ui/icons';
 import { EntryCard, RunTable, SubjectTag, type RunRow } from '@/components/ui/kit/bounty';
 import { Badge, buttonClass, StateCard } from '@/components/ui/kit/parts';
 import { StatTiles } from '@/components/ui/kit/stat-tiles';
 import type { Messages } from '@/i18n';
-import { fill, formatNumber, formatShortDate } from '@/i18n/format';
+import { fill, formatNumber, formatShortDate, formatTodayOrDate, plural } from '@/i18n/format';
 import { OPEN_RUN_STATUSES, type RunStatus } from '@/lib/domain/bounty';
 import type { MyBounties, MyBountyEntry, MyBountyRun, MyEntryState } from '@/lib/services/my-bounties';
 
@@ -32,9 +32,10 @@ const isOpen = (status: RunStatus) => (OPEN_RUN_STATUSES as readonly RunStatus[]
 
 /** The badge's words for an entry. */
 export function entryBadgeWords(entry: Pick<MyBountyEntry, 'state' | 'runsLeft' | 'reward'>, m: Messages['myBounties'], locale: Locale): string {
-  if (entry.state === 'failed') return entry.runsLeft === 1 ? m.badge.failedOne : fill(m.badge.failed, { n: entry.runsLeft });
-  if (entry.state === 'awarded') return fill(m.badge.awarded, { reward: formatNumber(entry.reward ?? 0, locale) });
-  return m.badge[entry.state];
+  const state = entry.state;
+  if (state === 'failed') return fill(plural(entry.runsLeft, m.failedLeft), { n: formatNumber(entry.runsLeft, locale) });
+  if (state === 'awarded') return fill(m.badge.awarded, { reward: formatNumber(entry.reward ?? 0, locale) });
+  return m.badge[state];
 }
 
 /** A run as a row of the card's table. */
@@ -42,7 +43,8 @@ function runRow(run: MyBountyRun, m: Messages['myBounties'], now: number, locale
   const result = run.status === 'passed' ? m.result.passed : run.status === 'failed' ? m.result.failed : run.status === 'error' ? m.result.error : run.status === 'cancelled' ? m.result.cancelled : m.result.open;
   return {
     n: run.n,
-    when: clockOrDate(run.createdAt, now, locale),
+    /* v47: 「今天 15:08」 / "today 15:08" for a run today, else its date. */
+    when: formatTodayOrDate(run.createdAt, now, locale),
     score: (
       <>
         {m.runs.score} <b>{run.score ?? '—'}</b>
@@ -60,7 +62,7 @@ export function entryFootWords(entry: MyBountyEntry, m: Messages['myBounties'], 
   const parts: string[] = [];
   if (entry.state === 'awarded' && entry.awardedAt) parts.push(fill(m.foot.awarded, { date: formatShortDate(entry.awardedAt, now, locale) }));
   else if (entry.cooldownEndsAt && new Date(entry.cooldownEndsAt).getTime() > now) parts.push(fill(m.foot.retryIn, { gap: waitWords(entry.cooldownEndsAt, now, b) }));
-  else parts.push(fill(m.foot.used, { used: entry.runsUsed, max: entry.bounty.maxRunsPerUser }));
+  else parts.push(fill(plural(entry.bounty.maxRunsPerUser, m.foot.used), { used: formatNumber(entry.runsUsed, locale), max: formatNumber(entry.bounty.maxRunsPerUser, locale) }));
   if (entry.state === 'joined' || entry.state === 'failed' || entry.state === 'running') parts.push(fill(m.foot.ends, { date: deadlineWords(entry.bounty.deadlineAt, now, locale) }));
   else if (entry.state === 'closed') parts.push(fill(m.foot.ended, { date: deadlineWords(entry.bounty.deadlineAt, now, locale) }));
   return parts.join(' · ');

@@ -41,7 +41,8 @@ export const zh = {
       ['全部答对拿奖励', 'Ree 公开后由管理员审核，奖励进可提现余额。'],
     ],
   },
-  gap: { hours: '{n} 小时', minutes: '{n} 分钟' },
+  /** `plural()` on {n}. */
+  gap: { hours: { one: '{n} 小时', other: '{n} 小时' }, minutes: { one: '{n} 分钟', other: '{n} 分钟' } },
   gapAdj: { hours: '{n} 小时', minutes: '{n} 分钟' },
   detail: {
     back: '悬赏',
@@ -386,7 +387,7 @@ export const en: Shape<typeof zh> = {
       ['Pass every question', 'Make the Ree public; after an admin review the reward goes to your withdrawable credits.'],
     ],
   },
-  gap: { hours: '{n} hours', minutes: '{n} minutes' },
+  gap: { hours: { one: '{n} hour', other: '{n} hours' }, minutes: { one: '{n} minute', other: '{n} minutes' } },
   gapAdj: { hours: '{n}-hour', minutes: '{n}-minute' },
   detail: {
     back: 'Bounties',

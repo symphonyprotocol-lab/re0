@@ -63,7 +63,43 @@ describe('the bounty notices', () => {
       for (const outcome of outcomes) expect(html).toContain(m.bountyAppealDecided.replace('{bounty}', locale === 'zh' ? '白垩纪海洋爬行动物' : 'Cretaceous marine reptiles').replace('{outcome}', m.bountyAppealOutcome[outcome]));
       expect(html.match(/核对后，那 9 条笔记都标了论文出处。/g)).toHaveLength(4);
     }
-    expect(render(items.slice(3), 'zh')).toContain('你对「白垩纪海洋爬行动物」的申诉已处理：撤销驳回。');
+    /* v47: the note reads on in the line itself. */
+    expect(render(items.slice(3), 'zh')).toContain('你对「白垩纪海洋爬行动物」的申诉已处理：撤销驳回。核对后，那 9 条笔记都标了论文出处。');
+    expect(render(items.slice(3), 'en')).toContain('has been decided: The rejection was overturned. 核对后');
+  });
+
+  it('says “1 run left” in English for one, as in Chinese', () => {
+    const later = item('bounty_run_failed', { ...head, ree: '海洋笔记', score: 81, passed: 6, total: 8, left: 1, after: '2026-12-08T13:11:00.000Z' });
+    const now = item('bounty_run_failed', { ...head, ree: '海洋笔记', score: 81, passed: 6, total: 8, left: 1, after: null });
+    const en = render([later, now], 'en');
+    expect(en).toContain('6 of 8 questions passed. You have 1 run left; you can run again after 21:11.');
+    expect(en).toContain('6 of 8 questions passed. You have 1 run left.');
+    expect(en).not.toContain('1 runs');
+    expect(render([later], 'zh')).toContain('还能再跑 1 次，21:11 之后可以再跑。');
+  });
+
+  it('links as v47: 看悬赏, 再试一次 while runs are left, 去悬赏 after a cooldown; tinted amber like the 悬赏 group', () => {
+    const passed = item('bounty_run_passed', { ...head, ree: '海洋笔记', public: 1, until: null });
+    const failed = item('bounty_run_failed', { ...head, ree: '海洋笔记', score: 81, passed: 6, total: 8, left: 2, after: null });
+    const last = item('bounty_run_failed', { ...head, ree: '海洋笔记', score: 64, passed: 7, total: 10, left: 0, after: null });
+    const cooldown = item('bounty_cooldown_over', { ...head, ree: '海洋笔记', left: 2, fee: 200 });
+    const zh = render([passed, failed, last, cooldown], 'zh');
+    const links = [...zh.matchAll(/<a [^>]*class="[^"]*\bui-link"[^>]*>([^<]+)</g)].map((match) => match[1]);
+    expect(links).toEqual(['看悬赏', '再试一次', '看悬赏', '去悬赏']);
+    expect(zh.match(/acct-row-icon is-warn/g)).toHaveLength(4);
+    expect(render([passed, failed, last, cooldown], 'en')).toContain('>Try again<');
+  });
+
+  it('sends a winner’s takedown to the balance and the bounty terms, under 悬赏; another takedown keeps its Ree link and stays grey', () => {
+    const taken = item('takedown', { ree: '海洋笔记', reeId, ...head, bountyClawback: 15000, paidOut: 5000, payoutRejected: 0 }, '知识是抄来的。');
+    const other = item('takedown', { ree: '海洋笔记', reeId, ...head, bountyClawback: null }, '内容过时。');
+    const zh = render([taken], 'zh');
+    expect(zh).toMatch(/href="[^"]*\/settings\?tab=balance"[^>]*>查看余额</);
+    expect(zh).toMatch(/href="[^"]*\/legal\/bounties"[^>]*>悬赏条款</);
+    expect(zh).toContain('acct-row-icon is-warn');
+    const plain = render([other], 'zh');
+    expect(plain).toMatch(new RegExp(`href="[^"]*/rees/${reeId}/settings"`));
+    expect(plain).not.toContain('is-warn');
   });
 
   it('says the cooldown is over, with the runs left and the fee', () => {
@@ -84,6 +120,5 @@ describe('the bounty notices', () => {
     expect(zh).toContain('内容过时。');
     const en = render([taken], 'en');
     expect(en).toContain('“海洋笔记” was taken down for a violation: 知识是抄来的. 15,000 credits of your “Cretaceous marine reptiles” reward that had not been withdrawn were taken back. Your account can no longer enter bounties. Part of the reward was in a payout request that had not been paid.');
-    expect(zh).toMatch(new RegExp(`href="[^"]*/rees/${reeId}/settings"`));
   });
 });

@@ -51,9 +51,16 @@ export const zh = {
     },
     bountyRunPassed: '「{ree}」通过了悬赏「{bounty}」的盲测，我们会在 7 天内审核。',
     bountyRunPassedPrivate: '「{ree}」通过了悬赏「{bounty}」的盲测。请在 {date} 前公开并发布它，之后我们会在 7 天内审核；到期没有公开并发布，会自动驳回并放回名额。',
-    bountyRunFailed: '「{ree}」没有通过悬赏「{bounty}」的盲测：{score} 分，通过 {n} / {total} 题。还能再跑 {left} 次，{time} 之后可以再跑。',
+    /** `plural()` on {left}, as is the next. */
+    bountyRunFailed: {
+      one: '「{ree}」没有通过悬赏「{bounty}」的盲测：{score} 分，通过 {n} / {total} 题。还能再跑 {left} 次，{time} 之后可以再跑。',
+      other: '「{ree}」没有通过悬赏「{bounty}」的盲测：{score} 分，通过 {n} / {total} 题。还能再跑 {left} 次，{time} 之后可以再跑。',
+    },
     /** A failure with runs left and no wait between runs. */
-    bountyRunFailedNow: '「{ree}」没有通过悬赏「{bounty}」的盲测：{score} 分，通过 {n} / {total} 题。还能再跑 {left} 次。',
+    bountyRunFailedNow: {
+      one: '「{ree}」没有通过悬赏「{bounty}」的盲测：{score} 分，通过 {n} / {total} 题。还能再跑 {left} 次。',
+      other: '「{ree}」没有通过悬赏「{bounty}」的盲测：{score} 分，通过 {n} / {total} 题。还能再跑 {left} 次。',
+    },
     bountyRunFailedLast: '「{ree}」没有通过悬赏「{bounty}」的盲测：{score} 分，通过 {n} / {total} 题。你在这个悬赏里的次数已经用完。',
     bountyRunError: '盲测因为 re0 的故障没能跑完，{fee} credits 已退回，不计次数。',
     bountyAppealDecided: '你对「{bounty}」的申诉已处理：{outcome}。',
@@ -75,6 +82,11 @@ export const zh = {
     topUp: '去充值',
     visitorAsks: '免登录提问设置',
     bounty: '查看悬赏',
+    /* The run notices' links (v47 notices): to the bounty, back to it after a cooldown, to try again, to the bounty terms. */
+    viewBounty: '看悬赏',
+    goBounty: '去悬赏',
+    retry: '再试一次',
+    bountyTerms: '悬赏条款',
   },
 };
 
@@ -127,8 +139,14 @@ export const en: Shape<typeof zh> = {
     },
     bountyRunPassed: '“{ree}” passed the blind test for “{bounty}”. We will review it within 7 days.',
     bountyRunPassedPrivate: '“{ree}” passed the blind test for “{bounty}”. Make it public and publish it by {date}, and we will then review it within 7 days. Otherwise it is rejected automatically and its slot is released.',
-    bountyRunFailed: '“{ree}” did not pass the blind test for “{bounty}”: {score} points, {n} of {total} questions passed. You have {left} runs left; you can run again after {time}.',
-    bountyRunFailedNow: '“{ree}” did not pass the blind test for “{bounty}”: {score} points, {n} of {total} questions passed. You have {left} runs left.',
+    bountyRunFailed: {
+      one: '“{ree}” did not pass the blind test for “{bounty}”: {score} points, {n} of {total} questions passed. You have {left} run left; you can run again after {time}.',
+      other: '“{ree}” did not pass the blind test for “{bounty}”: {score} points, {n} of {total} questions passed. You have {left} runs left; you can run again after {time}.',
+    },
+    bountyRunFailedNow: {
+      one: '“{ree}” did not pass the blind test for “{bounty}”: {score} points, {n} of {total} questions passed. You have {left} run left.',
+      other: '“{ree}” did not pass the blind test for “{bounty}”: {score} points, {n} of {total} questions passed. You have {left} runs left.',
+    },
     bountyRunFailedLast: '“{ree}” did not pass the blind test for “{bounty}”: {score} points, {n} of {total} questions passed. You have no runs left for this bounty.',
     bountyRunError: 'The run could not finish because of a problem on re0. Your {fee} credits have been refunded and the run does not count.',
     bountyAppealDecided: 'Your appeal on “{bounty}” has been decided: {outcome}.',
@@ -150,5 +168,9 @@ export const en: Shape<typeof zh> = {
     topUp: 'Top up',
     visitorAsks: 'Visitor question settings',
     bounty: 'View bounty',
+    viewBounty: 'View bounty',
+    goBounty: 'Go to bounty',
+    retry: 'Try again',
+    bountyTerms: 'Bounty terms',
   },
 };

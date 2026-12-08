@@ -22,6 +22,7 @@ const mine = await import('@/lib/services/my-bounties');
 const rees = await import('@/lib/services/rees');
 const { listEntries } = await import('@/lib/services/billing');
 const { awardEntry } = await import('@/lib/services/bounty-awards');
+const { clawBackReward } = await import('@/lib/services/bounty-ledger');
 const { addGrant } = await import('@/lib/services/credits');
 const { newReeDraft } = await import('@/lib/domain/ree');
 const { BOUNTY_DEFAULTS, COOLDOWN_NOTICE_WAIT_MS, budgetOf, deadlineFor } = await import('@/lib/domain/bounty');
@@ -382,6 +383,51 @@ describeWithDb('我的悬赏 and a Ree’s bounty', () => {
     const hold = ledger.items.find((item) => item.reason === 'bounty_run_hold' && item.refId === start.runId);
     expect(hold).toMatchObject({ delta: -200, bountyTitle: { zh: '悬赏乙', en: 'Bounty B' } });
     expect(ledger.items.filter((item) => item.reason === 'admin_adjust').every((item) => item.bountyTitle === null)).toBe(true);
+  });
+
+  it('nets a reward taken back: part of it lowers the figures, all of it drops the win; a run still going has cost nothing yet', async () => {
+    const admin = await consoleAdministrator();
+    const userId = await person(10_000);
+    const partly = await reeOf(userId, 'Partly Ree');
+    const wholly = await reeOf(userId, 'Wholly Ree');
+    const running = await reeOf(userId, 'Running Ree');
+    const won = async (ree: typeof partly, title: string, rewardCredits: number) => {
+      const row = await liveBounty({ title: { zh: title, en: title }, rewardCredits });
+      await db().update(schema.ree).set({ isPublic: true, isPublished: true }).where(eq(schema.ree.id, ree.id));
+      const [entry] = await db().insert(schema.bountyEntry).values({ bountyId: row.id, userId, reeId: ree.id, status: 'approved' }).returning();
+      await runOf(row.id, { userId, ree, entry: entry! }, { status: 'passed', score: 100, passed: 3 });
+      await awardEntry(admin.id, entry!.id);
+      return entry!;
+    };
+
+    /* P: 1,500 of its 5,000 had been spent when it was taken back, so only the rest came back. W: all 4,000 taken back. */
+    const p = await won(partly, 'Bounty P', 5_000);
+    await db().update(schema.bountyEntry).set({ clawedBackCredits: 1_500 }).where(eq(schema.bountyEntry.id, p.id));
+    const w = await won(wholly, 'Bounty W', 4_000);
+    expect(await db().transaction((tx) => clawBackReward(tx, w.id, 'copied knowledge'))).toBe(4_000);
+
+    /* R: a run still going, its fee held. */
+    const r = await liveBounty({ title: { zh: 'Bounty R', en: 'Bounty R' } });
+    const [rEntry] = await db().insert(schema.bountyEntry).values({ bountyId: r.id, userId, reeId: running.id }).returning();
+    const run = await runOf(r.id, { userId, ree: running, entry: rEntry! }, { status: 'passed' });
+    await db().update(schema.bountyRun).set({ status: 'running', slotState: 'held', score: null, passedCount: null, finishedAt: null, cooldownNotice: null }).where(eq(schema.bountyRun.id, run.id));
+
+    const data = await mine.myBounties(userId);
+    /* Paid: 3,500 of P's and nothing of W's. Spent: P's and W's graded runs, not R's still running. */
+    expect(data.stats).toMatchObject({ paidOut: 3_500, spent: 400 });
+    const card = (bountyId: string) => data.entries.find((entry) => entry.bounty.id === bountyId);
+    expect(card(p.bountyId)).toMatchObject({ state: 'awarded', reward: 3_500 });
+    expect(card(w.bountyId)).toMatchObject({ reward: 0 });
+
+    expect(await mine.reeBounty(partly.id)).toMatchObject({ kind: 'won', reward: 3_500 });
+    expect(await mine.reeBounty(wholly.id)).toBeNull();
+    const listed = await rees.listRees(userId, { q: '', visibility: 'all', sort: 'default', size: 50, page: 1 });
+    const markOf = (id: string) => listed.items.find((item) => item.id === id)?.bounty;
+    expect([markOf(partly.id), markOf(wholly.id), markOf(running.id)]).toEqual(['won', null, 'entered']);
+
+    /* The ledger's bounty figure: both rewards, less the one taken back. */
+    expect((await listEntries(userId, { activity: 'all', page: 1, size: 50 })).summary.bounty).toBe(5_000);
+    expect(await mine.rewardsHeld(userId)).toEqual({ amount: 5_000, titles: [{ zh: 'Bounty P', en: 'Bounty P' }] });
   });
 
   it('shows nothing for a person who never entered', async () => {

@@ -1566,7 +1566,8 @@ export async function listEntries(
       spend: sql<number>`coalesce(sum(${charged}), 0)::bigint`,
       income: sql<number>`coalesce(sum(case when ${schema.creditEntry.reason} = 'query_fee_earned' then ${schema.creditEntry.delta} else 0 end), 0)::bigint`,
       purchases: sql<number>`coalesce(sum(case when ${schema.creditEntry.reason} = 'purchase' then ${schema.creditEntry.delta} else 0 end), 0)::bigint`,
-      bounty: sql<number>`coalesce(sum(case when ${schema.creditEntry.reason} = 'bounty_reward' then ${schema.creditEntry.delta} else 0 end), 0)::bigint`,
+      /* Rewards net of what a takedown took back (a clawback's delta is negative). */
+      bounty: sql<number>`coalesce(sum(case when ${schema.creditEntry.reason} in ('bounty_reward', 'bounty_reward_clawback') then ${schema.creditEntry.delta} else 0 end), 0)::bigint`,
     }).from(schema.creditEntry).leftJoin(schema.ree, eq(schema.ree.id, schema.creditEntry.reeId)).where(scope),
   ]);
   const total = counted?.total ?? 0;

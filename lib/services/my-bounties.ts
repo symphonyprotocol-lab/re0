@@ -82,7 +82,7 @@ export interface MyBountyEntry {
   runsUsed: number;
   runsLeft: number;
   cooldownEndsAt: string | null;
-  /** The reward paid, when awarded. */
+  /** The reward paid, when awarded, less what a takedown took back. */
   reward: number | null;
   awardedAt: string | null;
 }
@@ -91,9 +91,9 @@ export interface MyBounties {
   stats: {
     /** Rewards of passes waiting for review or payout. */
     inReview: number;
-    /** Rewards paid. */
+    /** Rewards paid, less what a takedown took back. */
     paidOut: number;
-    /** Fees of the runs that count: charged, or held while they run. */
+    /** Fees of the runs that were graded (passed or failed); a run still going has cost nothing yet (as `spent` in api-keys.ts `usageOf`). */
     spent: number;
     /** Bounties with an entry still open. */
     entered: number;
@@ -103,6 +103,9 @@ export interface MyBounties {
 }
 
 const iso = (value: Date | null) => (value ? value.toISOString() : null);
+
+/** A reward as it stands: what was granted (else the bounty's reward) less what a takedown took back. */
+const netReward = (granted: number | null, rewardCredits: number, clawedBack: number) => Math.max(0, Number(granted ?? rewardCredits) - Number(clawedBack));
 
 /**
  * The run an entry's state reads, of runs oldest first: one still open, else
@@ -162,6 +165,7 @@ export async function myBounties(userId: string, now = new Date()): Promise<MyBo
       reviewNote: bountyEntry.reviewNote,
       awardedAt: bountyEntry.awardedAt,
       reward: creditGrant.amount,
+      clawedBack: bountyEntry.clawedBackCredits,
       reeId: ree.id,
       reeName: ree.name,
       reePublic: sql<boolean>`(${ree.isPublic} and ${ree.isPublished} and ${ree.moderatedAt} is null and ${ree.deletedAt} is null)`,
@@ -206,10 +210,11 @@ export async function myBounties(userId: string, now = new Date()): Promise<MyBo
 
   const stats = { inReview: 0, paidOut: 0, spent: 0, entered: 0 };
   const counted = (status: RunStatus) => (COUNTED_RUN_STATUSES as readonly RunStatus[]).includes(status);
-  for (const run of runs) if (counted(run.status)) stats.spent += run.feeCredits;
+  /* Only graded runs have cost anything: one queued, running or grading may still be refunded (as phase 7's `spent`). */
+  for (const run of runs) if (run.status === 'passed' || run.status === 'failed') stats.spent += run.feeCredits;
   for (const row of rows) {
     if (row.status === 'pending_review' || row.status === 'approved') stats.inReview += row.rewardCredits;
-    if (row.status === 'awarded') stats.paidOut += Number(row.reward ?? row.rewardCredits);
+    if (row.status === 'awarded') stats.paidOut += netReward(row.reward, row.rewardCredits, row.clawedBack);
   }
 
   const entries: MyBountyEntry[] = [];
@@ -248,7 +253,7 @@ export async function myBounties(userId: string, now = new Date()): Promise<MyBo
       runsUsed: used,
       runsLeft: left,
       cooldownEndsAt: state === 'failed' ? iso(cooldownEndsAt(lastFailed, row.runCooldownMinutes, now)) : null,
-      reward: row.status === 'awarded' ? Number(row.reward ?? row.rewardCredits) : null,
+      reward: row.status === 'awarded' ? netReward(row.reward, row.rewardCredits, row.clawedBack) : null,
       awardedAt: iso(row.awardedAt),
     });
   }
@@ -271,10 +276,12 @@ export type ReeBountyMark = 'entered' | 'won';
 /**
  * The mark of a Ree on its owner's pages: a winner, or in a bounty -- a pass
  * waiting for review or payout, or an entry in a bounty still running. A
- * winner's mark comes first. Built when asked, so importing this file reads no table.
+ * winner's mark comes first; a reward a takedown took back in full is no win
+ * left to show. Built when asked, so importing this file reads no table.
  */
 export const reeBountyMarkSql = () => sql<ReeBountyMark | null>`case
-  when exists (select 1 from ${bountyEntry} e where e.ree_id = ${ree}.id and e.status = 'awarded') then 'won'
+  when exists (select 1 from ${bountyEntry} e join ${bounty} b on b.id = e.bounty_id left join ${creditGrant} g on g.id = e.award_grant_id
+    where e.ree_id = ${ree}.id and e.status = 'awarded' and e.clawed_back_credits < coalesce(g.amount, b.reward_credits)) then 'won'
   when exists (select 1 from ${bountyEntry} e join ${bounty} b on b.id = e.bounty_id where e.ree_id = ${ree}.id
     and (e.status in ('pending_review', 'approved') or (e.status = 'entered' and b.status in ('live', 'full', 'paused') and b.deadline_at > now()))) then 'entered'
   end`;
@@ -303,14 +310,22 @@ export type ReeBounty =
 export async function reeBounty(reeId: string, now = new Date()): Promise<ReeBounty | null> {
   const executor = db();
   const [won] = await executor
-    .select({ slug: bounty.slug, title: bounty.title, reward: creditGrant.amount, rewardCredits: bounty.rewardCredits, awardedAt: bountyEntry.awardedAt, keepPublicUntil: bountyEntry.keepPublicUntil })
+    .select({ slug: bounty.slug, title: bounty.title, reward: creditGrant.amount, rewardCredits: bounty.rewardCredits, clawedBack: bountyEntry.clawedBackCredits, awardedAt: bountyEntry.awardedAt, keepPublicUntil: bountyEntry.keepPublicUntil })
     .from(bountyEntry)
     .innerJoin(bounty, eq(bounty.id, bountyEntry.bountyId))
     .leftJoin(creditGrant, eq(creditGrant.id, bountyEntry.awardGrantId))
-    .where(and(eq(bountyEntry.reeId, reeId), eq(bountyEntry.status, 'awarded'), isNotNull(bountyEntry.awardedAt)))
+    .where(
+      and(
+        eq(bountyEntry.reeId, reeId),
+        eq(bountyEntry.status, 'awarded'),
+        isNotNull(bountyEntry.awardedAt),
+        /* As the mark: a reward taken back in full is no win left to show. */
+        sql`${bountyEntry.clawedBackCredits} < coalesce(${creditGrant.amount}, ${bounty.rewardCredits})`,
+      ),
+    )
     .orderBy(desc(bountyEntry.awardedAt))
     .limit(1);
-  if (won) return { kind: 'won', slug: won.slug, title: won.title, reward: Number(won.reward ?? won.rewardCredits), awardedAt: won.awardedAt!.toISOString(), keepPublicUntil: iso(won.keepPublicUntil) };
+  if (won) return { kind: 'won', slug: won.slug, title: won.title, reward: netReward(won.reward, won.rewardCredits, won.clawedBack), awardedAt: won.awardedAt!.toISOString(), keepPublicUntil: iso(won.keepPublicUntil) };
   const [open] = await executor
     .select({
       userId: bountyEntry.userId,

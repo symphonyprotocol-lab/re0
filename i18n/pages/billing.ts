@@ -269,7 +269,7 @@ export const en: Shape<typeof zh> = {
       laterMaturing: '{k} more after that',
       locked: 'Not withdrawable (paid with free credits)',
       invite: 'From invitations',
-      bounty: 'Includes {n} from bounty rewards ({titles}) · withdrawable on arrival',
+      bounty: 'incl. {n} bounty reward ({titles}) · rewards are withdrawable on arrival',
       checkoutHeld: 'Held by an unfinished checkout (usually released within an hour if unpaid)',
       convert: 'Convert to Pack credits',
     },
