@@ -43,13 +43,14 @@ export function Rings() {
  * on each other.
  */
 export function ReeTile({ id, name, color, image, size, ring }: { id: string; name: string; color?: string | null; image?: string | null; size: number; ring?: string }) {
-  const border = ring ? `3px solid ${ring}` : undefined;
+  /* Satori reads every style value as a string: no key at all without a ring. */
+  const border = ring ? { border: `3px solid ${ring}` } : {};
   if (image) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={image} alt="" width={size} height={size} style={{ width: size, height: size, borderRadius: 999, border, objectFit: 'cover', flexShrink: 0 }} />;
+    return <img src={image} alt="" width={size} height={size} style={{ width: size, height: size, borderRadius: 999, ...border, objectFit: 'cover', flexShrink: 0 }} />;
   }
   return (
-    <div style={{ width: size, height: size, borderRadius: 999, background: MARK_COLORS[avatarColor({ id, color })], border, color: '#ffffff', fontSize: Math.round(size * 0.32), fontWeight: 700, lineHeight: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+    <div style={{ width: size, height: size, borderRadius: 999, background: MARK_COLORS[avatarColor({ id, color })], ...border, color: '#ffffff', fontSize: Math.round(size * 0.32), fontWeight: 700, lineHeight: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
       {reeInitials(name)}
     </div>
   );

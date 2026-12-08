@@ -127,6 +127,9 @@ describe('a Ree’s avatar in a link preview', () => {
     const drawn = tile({ id: 'r1', name: '租房法律助手', color: 'sage', size: 42 });
     expect(drawn.props.children).toBe('租房');
     expect(drawn.props.style).toMatchObject({ background: '#12b886', color: '#ffffff', borderRadius: 999 });
+    /* Satori reads every style value as a string: without a ring there is no border key at all. */
+    expect(drawn.props.style).not.toHaveProperty('border');
+    expect(tile({ id: 'r1', name: 'x', size: 36, ring: '#ffffff' }).props.style).toMatchObject({ border: '3px solid #ffffff' });
     expect(tile({ id: 'r2', name: 'Japan Road Trips', color: 'slate', size: 34 }).props).toMatchObject({ children: 'JT', style: { background: '#3b8cff' } });
   });
 
