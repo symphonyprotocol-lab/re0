@@ -80,7 +80,7 @@ export function ConfirmDialog({ open, onClose, onConfirm, title, body, confirmLa
       danger={danger}
       footer={
         <>
-          <Button look="white" data-autofocus="" onClick={onClose}>
+          <Button look="secondary" data-autofocus="" onClick={onClose}>
             {t.common.actions.cancel}
           </Button>
           <Button look={danger ? 'danger' : 'primary'} className={danger && solid ? 'is-solid' : undefined} busy={busy} onClick={onConfirm}>

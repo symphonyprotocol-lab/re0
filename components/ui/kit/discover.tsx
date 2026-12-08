@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon, type IconName } from '@/components/ui/icons';
 import './discover.css';
@@ -122,20 +122,38 @@ export function TileSkeleton({ post = false }: { post?: boolean }) {
   );
 }
 
+/** The chosen chip of a sideways-scrolling row: a link marked current or a pressed toggle. */
+const CHOSEN = '[aria-current="page"], [aria-pressed="true"]';
+
 /**
  * A row of `.ui-chip` filters that scrolls sideways, fading at its end. Put links or buttons with `ui-chip` in it.
- * Links are a `nav`; `group` makes it a group of toggle buttons instead.
+ * Links are a `nav`; `group` makes it a group of toggle buttons instead. On a narrow screen the chosen chip is
+ * scrolled into the row's view (sideways only, the page stays where it is) whenever it is out of sight.
  */
 export function ChipBar({ label, group = false, children }: { label: string; group?: boolean; children: ReactNode }) {
+  const row = useRef<HTMLElement & HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = row.current;
+    const chip = bar?.querySelector<HTMLElement>(CHOSEN);
+    if (!bar || !chip) return;
+    const box = bar.getBoundingClientRect();
+    const at = chip.getBoundingClientRect();
+    const start = at.left - box.left + bar.scrollLeft;
+    const end = start + at.width;
+    // The row fades its last 8%, so a chip under the fade counts as out of sight.
+    const visibleEnd = bar.scrollLeft + bar.clientWidth * 0.92;
+    if (start >= bar.scrollLeft && end <= visibleEnd) return;
+    bar.scrollLeft = Math.max(0, start - (bar.clientWidth - at.width) / 2);
+  });
   if (group) {
     return (
-      <div className="ui-chipbar" role="group" aria-label={label}>
+      <div ref={row} className="ui-chipbar" role="group" aria-label={label}>
         {children}
       </div>
     );
   }
   return (
-    <nav className="ui-chipbar" aria-label={label}>
+    <nav ref={row} className="ui-chipbar" aria-label={label}>
       {children}
     </nav>
   );
