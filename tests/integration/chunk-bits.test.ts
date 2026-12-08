@@ -78,9 +78,19 @@ type PlanNode = {
 const nodesOf = (node: PlanNode): PlanNode[] => [node, ...(node.Plans ?? []).flatMap(nodesOf)];
 
 /* The statement run (EXPLAIN ANALYZE, VERBOSE for each node's output columns), as a tree; seq scans off as in `planOf`. */
+/*
+ * The plan as production's sizes make it: there, a hundred candidates out of a
+ * million passages are only ever fetched by key. On these few hundred rows the
+ * planner may instead walk the whole primary key for a merge or hash join, more
+ * so when other files' rows or a late autovacuum move the statistics (seen
+ * under full-suite load), so with fresh statistics only key lookups are left.
+ */
 async function runPlanOf(statement: SQL): Promise<PlanNode> {
+  await db().execute(sql`analyze chunk_bit, chunk, knowledge`);
   return db().transaction(async (tx) => {
     await tx.execute(sql`set local enable_seqscan = off`);
+    await tx.execute(sql`set local enable_mergejoin = off`);
+    await tx.execute(sql`set local enable_hashjoin = off`);
     const { rows } = await tx.execute<{ 'QUERY PLAN': unknown }>(sql`explain (analyze, verbose, format json) ${statement}`);
     const raw = rows[0]!['QUERY PLAN'];
     return ((typeof raw === 'string' ? JSON.parse(raw) : raw) as { Plan: PlanNode }[])[0]!.Plan;
