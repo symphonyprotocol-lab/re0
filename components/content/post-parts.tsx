@@ -15,7 +15,7 @@ import { avatarInitials, imageUrl } from '@/components/ui/ree-avatar';
 import { useToast } from '@/components/ui/toast';
 import type { Messages } from '@/i18n';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber, formatRelative } from '@/i18n/format';
+import { fill, formatNumber, formatRelative, plural } from '@/i18n/format';
 import './post.css';
 
 /*
@@ -311,7 +311,7 @@ export function PostState({ post }: { post: PostView }) {
   if (post.answerState !== 'done') return <Pending>{post.answered > 0 ? fill(c.answeringSome, { n: post.answered }) : c.answering}</Pending>;
   if (post.answered > 0) return null;
   /* Only the author has these: they wait for the author, not for a Ree. */
-  if (post.paidRequests.length > 0) return <Note tone="warn" icon="wallet">{fill(t.posts.page.paidWaiting, { n: post.paidRequests.length })}</Note>;
+  if (post.paidRequests.length > 0) return <Note tone="warn" icon="wallet">{fill(plural(post.paidRequests.length, t.posts.page.paidWaiting), { n: post.paidRequests.length })}</Note>;
   /* A private question is never listed under 待回答. */
   if (post.visibility === 'private') return <NoAnswer title={t.content.post.privateNoAnswer} body={t.content.post.privateNoAnswerBody} />;
   return (

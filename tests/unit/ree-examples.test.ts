@@ -97,7 +97,8 @@ describe('the Answered questions section', () => {
     expect(html).not.toContain('<h1');
     expect(html.match(/<h3\b/g)).toHaveLength(2);
     expect(html).toContain('>How do I shut down a Tokio runtime?</h3>');
-    expect(html).toContain('<sup title="Runtime">[1]</sup>');
+    /* v48 writes the marker in the text's own type, after a space. */
+    expect(html).toContain(' <span title="Runtime">[1]</span>');
     expect(html).toContain('Sources: ');
     expect(html).toContain('Cancellation');
     expect(html).not.toContain('Unused');

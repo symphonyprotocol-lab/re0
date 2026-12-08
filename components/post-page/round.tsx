@@ -12,7 +12,7 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { buttonClass, Note } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber } from '@/i18n/format';
+import { fill, formatNumber, plural } from '@/i18n/format';
 
 /**
  * One follow-up (追问): a line with its round and how its Rees were chosen,
@@ -73,7 +73,7 @@ export function Round({ round, brief = false, number, postId, isPrivate, first, 
   const mentioned = new Set(round.mentions.map((entry) => entry.reeId));
   const added = isPrivate && round.answers.some((entry) => !first.has(entry.reeId));
   const asked = round.answerState === 'done' ? round.candidates - round.skipped : round.candidates;
-  const how = round.mentions.length > 0 ? w.byMention : added ? w.added : asked > 0 ? fill(w.byRelevance, { n: formatNumber(asked, locale) }) : null;
+  const how = round.mentions.length > 0 ? w.byMention : added ? w.added : asked > 0 ? fill(plural(asked, w.byRelevance), { n: formatNumber(asked, locale) }) : null;
   const author = round.author.name ? ({ kind: 'user', name: round.author.name, avatar: round.author.avatar, mine } as const) : ({ kind: 'hidden', mine } as const);
   const aiRound = (note?: ReactNode, view = ai!) => <AiRound ai={view} postId={postId} followupId={round.id} note={note} onChange={onAi} onRefresh={onRefresh} />;
   const quiet = (words: ReactNode) => <p className="postpg-fine">{words}</p>;
@@ -138,7 +138,7 @@ export function Round({ round, brief = false, number, postId, isPrivate, first, 
   const foldButton = folded && (
     <button type="button" className="ans-fold" aria-expanded="false" onClick={() => setPressed(true)}>
       <Icon name="chevronDown" className="" />
-      {fill(f.moreAnswers, { n: formatNumber(shown.length - FOLLOWUP_ROUND_ANSWERS, locale) })}
+      {fill(plural(shown.length - FOLLOWUP_ROUND_ANSWERS, f.moreAnswers), { n: formatNumber(shown.length - FOLLOWUP_ROUND_ANSWERS, locale) })}
     </button>
   );
   const unanswered = nothing && round.paidRequests.length === 0 && round.awaiting === 0;

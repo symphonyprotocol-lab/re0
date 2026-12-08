@@ -21,7 +21,7 @@ export default async function WorkspaceSourcesPage({ searchParams }: { searchPar
   const query = workspaceQuery(await searchParams, rees.map((ree) => ree.id), false);
   const list = await workspaceSources(user.id, query);
   return (
-    <Page>
+    <Page glow>
       <WorkspaceSourcesView t={t} locale={locale} data={{ query, rees: rees.map((ree) => ({ id: ree.id, name: ree.name, moderated: Boolean(ree.moderatedAt) })), list }} />
     </Page>
   );

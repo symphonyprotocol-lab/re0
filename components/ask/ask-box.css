@@ -213,6 +213,17 @@
 .ask-images li.is-failed {
   outline: 2px solid var(--color-re-err-text);
 }
+/* 上传中 / 失败 along the image's foot (v48 `.abx-i em`). */
+.ask-images li > em {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 1px 4px;
+  background: rgb(32 34 58 / 0.72);
+  color: #fff;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+}
 .ask-images button {
   position: absolute;
   top: 3px;

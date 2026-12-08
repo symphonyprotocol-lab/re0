@@ -49,3 +49,5 @@
 .set-key code { padding: 1px 6px; border-radius: 6px; background: var(--color-re-bg); font: 600 12px var(--font-mono), ui-monospace, monospace; }
 .set-key small { font-size: 12px; }
 .set-secret .ui-copy-field > span:empty { display: none; }
+/* v48: on a phone the key's text takes the row; its badge and 吊销 go together under it. */
+@media (max-width: 560px) { .set-key > div { flex-basis: 100%; } }

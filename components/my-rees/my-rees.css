@@ -1,5 +1,5 @@
 /*
- * 我的 Ree: the list, 我的收藏, a Ree's header and the share dialog
+ * 我的 Ree: the list, 我的收藏 and a Ree's header
  * (components/my-rees), inside a `.ui` root. Values are the `--*-re-*`
  * tokens (app/globals.css). Every class starts with `myr-`.
  */
@@ -148,16 +148,6 @@ a.myr-kr:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ui-icon-btn.myr-fav { background: var(--color-re-coral-50); color: var(--color-re-coral-600); }
 .myr-fav svg { fill: currentcolor; }
 
-/* ---- The share dialog ------------------------------------------------- */
-
-.myr-share { display: grid; gap: 16px; }
-.myr-share-link { display: flex; gap: 8px; min-width: 0; }
-.myr-share-qr { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: var(--radius-re-action); background: var(--color-re-bg); }
-.myr-share-qr > img, .myr-share-noqr { flex: none; width: 132px; height: 132px; border-radius: var(--radius-re-icon); background: var(--color-re-card); }
-.myr-share-noqr { display: grid; place-items: center; color: var(--color-re-faint); }
-.myr-share-noqr svg { width: 32px; height: 32px; }
-.myr-share-qr > div { display: grid; justify-items: start; gap: 8px; min-width: 0; }
-
 /* A row's badges in the list view: who can see it, and its bounty mark. */
 .myr-badges { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; }
 
@@ -188,8 +178,6 @@ a.myr-kr:hover { text-decoration: underline; text-underline-offset: 3px; }
   .myr-bar.is-stuck .myr-search { flex-basis: 100%; }
   .myr-key { grid-template-columns: minmax(0, 1fr) auto; }
   .myr-key .myr-cli { grid-column: 1 / -1; }
-  .myr-share-link, .myr-share-qr { flex-direction: column; align-items: stretch; }
-  .myr-share-qr > img, .myr-share-noqr { align-self: center; }
 }
 @media (pointer: coarse) {
   .myr-views button { width: 44px; height: 44px; }

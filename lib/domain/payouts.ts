@@ -108,6 +108,12 @@ export function formatCreditsUsd(credits: number): string {
   return formatCentsUsd(credits * CREDIT_USD * 100);
 }
 
+/** The same in running text ("满 $50 可申请"): whole dollars lose their ".00" (v48), anything else keeps two decimals. */
+export function formatCreditsUsdInText(credits: number): string {
+  const usd = formatCreditsUsd(credits);
+  return usd.endsWith('.00') ? usd.slice(0, -3) : usd;
+}
+
 export function formatCentsUsd(cents: number): string {
   return `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }

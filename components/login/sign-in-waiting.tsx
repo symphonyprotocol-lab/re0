@@ -7,6 +7,8 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { QuestionBubble } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
+import { fill, formatNumber } from '@/i18n/format';
+import { QUERY_BASE_FEE } from '@/lib/constants';
 
 /**
  * What the visitor was doing, on the sign-in card: the question they typed
@@ -15,7 +17,7 @@ import { useI18n } from '@/i18n/client';
  * question; for a code it signs in without it (`plainHref`).
  */
 export function SignInWaiting({ returnTo, plainHref, titleId }: { returnTo: string; plainHref: string; titleId: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const l = t.publicPages.login;
   const waiting = waitingAt(returnTo);
   const key = waiting?.kind === 'draft' ? waiting.key : null;
@@ -71,7 +73,7 @@ export function SignInWaiting({ returnTo, plainHref, titleId }: { returnTo: stri
       <QuestionBubble start>
         <span className="signin-question">{draft.text.trim()}</span>
       </QuestionBubble>
-      <small>{l.draft[draft.visibility]}</small>
+      <small>{fill(l.draft[draft.visibility], { fee: formatNumber(QUERY_BASE_FEE, locale) })}</small>
     </section>
   );
 }

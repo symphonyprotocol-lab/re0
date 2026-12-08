@@ -21,7 +21,7 @@ export function WorkspaceLoading({ list }: { list: WorkspaceList }) {
   useRouteLoading();
   const { t, title, lede } = useHead(list);
   return (
-    <Page busy>
+    <Page glow busy>
       <div className="wsl">
         <WorkspaceHead t={t} title={title} lede={lede} />
         <SkeletonCard />
@@ -37,7 +37,7 @@ export function WorkspaceError({ list, error, reset }: { list: WorkspaceList; er
   const { t, title, lede } = useHead(list);
   useEffect(() => console.error(error), [error]);
   return (
-    <Page>
+    <Page glow>
       <div className="wsl">
         <WorkspaceHead t={t} title={title} lede={lede} />
         <StateCard

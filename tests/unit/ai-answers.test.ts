@@ -102,8 +102,8 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
     expect(html).not.toContain(a.reviewPendingNote);
     expect(html).toContain(zh.postPage.aiNote);
     expect(html).toContain('<strong>又卷边</strong>');
-    expect(html).toContain(`</svg>${a.helpful}</button>`);
-    /* The design's card: 有帮助 and 复制, no 没帮助. */
+    /* The design's card: 有帮助 with its count and 复制, no 没帮助. */
+    expect(html).toContain('</svg>有帮助 0</button>');
     expect(html).toContain(`>${zh.postPage.copy}</button>`);
     expect(html).not.toContain(`>${zh.postPage.unhelpful}</button>`);
     expect(html).toContain(zh.postPage.guideTitle);
@@ -267,7 +267,7 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
       followups: [{ ...round, aiAnswer: { ...round.aiAnswer!, folded: true } }],
       followupCandidates: [{ reeId: 'r1', reeSlug: 'plants', reeName: '绿植顾问', reeAvatar: null, reeColor: 'default', price: QUERY_BASE_FEE, paid: false }],
     });
-    expect(folded).toContain(fill(a.aiRoundsFolded, { n: '1' }));
+    expect(folded).toContain(fill(a.aiRoundsFolded.one, { n: '1' }));
     expect(folded).not.toContain('冬天要少浇水吗？');
     expect(folded).not.toContain(a.askMore);
     /* The box is the public one again: the first round's Ree to @. */

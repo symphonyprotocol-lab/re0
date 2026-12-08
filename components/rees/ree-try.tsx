@@ -15,7 +15,7 @@ import type { CitationSnapshot } from '@/lib/domain/answer';
 import { POST_QUESTION_MAX, type PostAnswerView, type PostView } from '@/lib/domain/post';
 import { isSendKey } from '@/lib/client/ime';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber } from '@/i18n/format';
+import { fill, formatNumber, plural } from '@/i18n/format';
 import './ree-try.css';
 
 /** How often the list is read again while a question is being answered. */
@@ -127,7 +127,7 @@ export function ReeTry({ ree, readiness, initial }: { ree: TryRee; readiness: { 
   const note = !ready ? (
     readiness.processing ? (
       <Note tone="info" icon="loader" role="status">
-        <span className="rtry-grow">{fill(y.processing, { n: n(readiness.processing) })}</span>
+        <span className="rtry-grow">{fill(plural(readiness.processing, y.processing), { n: n(readiness.processing) })}</span>
         <Link href={knowledgeHref} className={buttonClass('white', { small: true })}>
           {y.toKnowledge}
         </Link>
@@ -316,7 +316,7 @@ export function ReeTry({ ree, readiness, initial }: { ree: TryRee; readiness: { 
       >
         <ul className="rtry-rules">
           <Rule icon="trash">{y.clearDialog.followups}</Rule>
-          <Rule icon="clock">{y.clearDialog.keep}</Rule>
+          <Rule icon="loader">{y.clearDialog.keep}</Rule>
           <Rule icon="coins">{y.clearDialog.ledger}</Rule>
         </ul>
       </Dialog>

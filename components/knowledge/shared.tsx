@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import type { KnowledgeActivity } from '@/lib/domain/knowledge';
+import type { KnowledgeActivity, KnowledgeKind } from '@/lib/domain/knowledge';
 import type { Messages } from '@/i18n';
 import { fill, formatNumber } from '@/i18n/format';
 import { failureLabel } from '@/components/knowledge/status-badge';
@@ -13,6 +13,11 @@ export { KIND_ICONS, SOURCE_ICONS } from '@/components/knowledge/kind-icons';
 export { clock } from '@/components/ui/kit/audio-player';
 
 /** `text` with every occurrence of `query` marked, case-insensitively (prototype `mark`). */
+/** A ready site or repository with nothing in it: said as such, not as a search that found nothing. */
+export function emptyChildrenTitle(t: Messages, kind: KnowledgeKind): string {
+  return kind === 'github' ? t.knowledge.children.noFiles : t.knowledge.children.noPages;
+}
+
 export function highlight(text: string, query: string): ReactNode {
   if (!query) return text;
   const lower = text.toLowerCase();

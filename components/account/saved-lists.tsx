@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import type { PostView } from '@/lib/domain/post';
 import { PUBLIC_QA_ASK_ANCHOR } from '@/lib/domain/public-qa';
 import { PostCard } from '@/components/content/post-card';
@@ -18,7 +19,8 @@ type Pages = { page: number; pages: number; hrefs: { previous: string | null; ne
 /**
  * 收藏's Rees (v47): each card as Rees shows it, with 问它, and under it
  * what is new -- its last answer, its public answers, its sources -- and
- * 复制分享链接. Taking one out of 收藏 says so above the grid.
+ * 复制分享链接. Taking one out of 收藏 takes its card away and says so above
+ * the grid, as a failure does (v48 saved-removed, saved-fail).
  */
 export function SavedRees({ rees, viewerId, now, page, pages, hrefs }: { rees: (ReeCardData & { question?: string })[]; viewerId: string; now: number } & Pages) {
   const { t, locale } = useI18n();
@@ -26,15 +28,32 @@ export function SavedRees({ rees, viewerId, now, page, pages, hrefs }: { rees: (
   const s = t.posts.saved;
   const f = t.rees.favorite;
   const toast = useToast();
-  const [removed, setRemoved] = useState(false);
+  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
+  const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
+  const shown = rees.filter((ree) => !gone.has(ree.id));
   const n = (value: number) => formatNumber(value, locale);
   const ago = (value: Date | string) => formatRelative(value, now, locale, t.discover.public.qa.justNow);
-  if (rees.length === 0) {
+  const router = useRouter();
+  /* Every card on this page taken out while others are saved on other pages: go back a page, or reload this one to bring the next ones up. */
+  const emptied = shown.length === 0 && rees.length > 0 && pages > 1;
+  useEffect(() => {
+    if (!emptied) return;
+    if (hrefs.previous) router.replace(hrefs.previous);
+    else router.refresh();
+  }, [emptied, hrefs.previous, router]);
+  if (emptied) {
+    return said ? (
+      <Note tone={said.ok ? 'ok' : 'err'} role={said.ok ? 'status' : 'alert'}>
+        {said.text}
+      </Note>
+    ) : null;
+  }
+  if (shown.length === 0) {
     return (
       <>
-        {removed && (
-          <Note tone="ok" role="status">
-            {f.removed}
+        {said && (
+          <Note tone={said.ok ? 'ok' : 'err'} role={said.ok ? 'status' : 'alert'}>
+            {said.text}
           </Note>
         )}
         <StateCard
@@ -52,13 +71,13 @@ export function SavedRees({ rees, viewerId, now, page, pages, hrefs }: { rees: (
   }
   return (
     <>
-      {removed && (
-        <Note tone="ok" role="status">
-          {f.removed}
+      {said && (
+        <Note tone={said.ok ? 'ok' : 'err'} role={said.ok ? 'status' : 'alert'}>
+          {said.text}
         </Note>
       )}
       <div className="rcard-grid">
-        {rees.map((ree) => {
+        {shown.map((ree) => {
           const href = `/r/${ree.slug}`;
           const when = ree.lastAnsweredAt ? fill(c.answeredAgo, { time: ago(ree.lastAnsweredAt) }) : ree.createdAt ? fill(c.listedAgo, { time: ago(ree.createdAt) }) : null;
           return (
@@ -70,7 +89,8 @@ export function SavedRees({ rees, viewerId, now, page, pages, hrefs }: { rees: (
                 viewerId={viewerId}
                 now={now}
                 question={ree.question}
-                onFavorite={(favorite) => setRemoved(!favorite)}
+                onFavorite={(favorite) => !favorite && setGone((ids) => new Set(ids).add(ree.id))}
+                onFavoriteSay={setSaid}
                 actions={
                   <Link href={`${href}#${PUBLIC_QA_ASK_ANCHOR}`} className={buttonClass('primary', { small: true })} aria-label={fill(c.askTitle, { name: ree.name })}>
                     <Icon name="chat" className="" />
@@ -81,7 +101,7 @@ export function SavedRees({ rees, viewerId, now, page, pages, hrefs }: { rees: (
               <div className="acct-saved-x">
                 {when && <span>{when}</span>}
                 {ree.publicQa !== undefined && <span>{ree.publicQa > 0 ? fill(plural(ree.publicQa, c.publicQa), { n: n(ree.publicQa) }) : c.noPublicQa}</span>}
-                {ree.sources !== undefined && <span>{fill(c.sources, { n: n(ree.sources) })}</span>}
+                {ree.sources !== undefined && <span>{fill(plural(ree.sources, c.sources), { n: n(ree.sources) })}</span>}
                 <button
                   type="button"
                   className="ui-link"

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Dialog } from '@/components/ui/kit/dialog';
 import { Button } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
-import { fill } from '@/i18n/format';
+import { fill, plural } from '@/i18n/format';
 import './post-images.css';
 
 /**
@@ -20,7 +20,7 @@ export function PostImages({ images }: { images: readonly { url: string }[] }) {
   const step = (by: number) => setAt((current) => (current === null ? null : Math.min(images.length - 1, Math.max(0, current + by))));
   return (
     <>
-      <ul className="pimg-grid" aria-label={fill(m.count, { n: images.length })}>
+      <ul className="pimg-grid" aria-label={fill(plural(images.length, m.count), { n: images.length })}>
         {images.map((image, index) => (
           <li key={image.url}>
             <a
@@ -75,13 +75,13 @@ export function PostImageThumb({ images }: { images: readonly { url: string; thu
   const { t } = useI18n();
   if (images.length === 0) return null;
   return (
-    <span className="pimg-thumb" title={fill(t.posts.images.count, { n: images.length })}>
+    <span className="pimg-thumb" title={fill(plural(images.length, t.posts.images.count), { n: images.length })}>
       {/* eslint-disable-next-line @next/next/no-img-element -- private media, served per viewer */}
       <img src={images[0]!.thumbUrl} alt={fill(t.posts.images.alt, { n: 1 })} loading="lazy" />
       {images.length > 1 && (
         <small>
           <span aria-hidden="true">{images.length}</span>
-          <span className="ui-sr">{fill(t.posts.images.count, { n: images.length })}</span>
+          <span className="ui-sr">{fill(plural(images.length, t.posts.images.count), { n: images.length })}</span>
         </small>
       )}
     </span>

@@ -179,7 +179,7 @@ export function KnowledgeManager({ reeId, initialFolders, bounty = null }: {
   const toggle = async (item: Item) => {
     const result = await api<{ error?: string }>(`/api/rees/${reeId}/knowledge/${item.id}`, { method: 'PATCH', json: { enabled: !item.enabled } });
     if (!result.ok) return toast(errorText(t, result.data.error));
-    toast(fill(k.done.scope, { n: 1 }));
+    toast(fill(plural(1, k.done.scope), { n: 1 }));
     await load();
   };
 
@@ -191,7 +191,7 @@ export function KnowledgeManager({ reeId, initialFolders, bounty = null }: {
     setScoping(false);
     if (!result.ok) return toast(errorText(t, result.data.error));
     setSelected(new Map());
-    toast(fill(k.done.scope, { n: formatNumber(items.length, locale) }));
+    toast(fill(plural(items.length, k.done.scope), { n: formatNumber(items.length, locale) }));
     await refreshAll();
   };
 
@@ -324,7 +324,7 @@ export function KnowledgeManager({ reeId, initialFolders, bounty = null }: {
         </div>
         <span className="rkn-state">
           {trash && item.deletedAt ? (
-            <Badge icon="trash">{fill(L.purge, { days: n(daysLeft(item.deletedAt)) })}</Badge>
+            <Badge icon="trash">{fill(plural(daysLeft(item.deletedAt), L.purge), { days: n(daysLeft(item.deletedAt)) })}</Badge>
           ) : (
             <StatusBadge status={item.status} />
           )}
@@ -377,7 +377,7 @@ export function KnowledgeManager({ reeId, initialFolders, bounty = null }: {
     </div>
   );
 
-  const bulkButton = (icon: 'book' | 'refresh' | 'pause' | 'play' | 'trash', label: string, action: BulkAction | 'move', danger = false) => (
+  const bulkButton = (icon: 'book' | 'refresh' | 'undo' | 'stop' | 'play' | 'trash', label: string, action: BulkAction | 'move', danger = false) => (
     <button
       type="button"
       className={`rkn-ict${danger ? ' is-err' : ''}`}
@@ -551,18 +551,18 @@ export function KnowledgeManager({ reeId, initialFolders, bounty = null }: {
                 </label>
                 {selected.size ? (
                   <>
-                    <b role="status">{fill(k.selection.count, { n: n(selected.size) })}</b>
+                    <b role="status">{fill(plural(selected.size, k.selection.count), { n: n(selected.size) })}</b>
                     <button type="button" className="ui-link" onClick={() => setSelected(new Map())}>
                       {k.selection.clear}
                     </button>
                     <span className="rkn-grow" />
                     {query.trash ? (
-                      bulkButton('refresh', k.selection.restore, 'restore')
+                      bulkButton('undo', k.selection.restore, 'restore')
                     ) : (
                       <>
                         {bulkButton('book', k.selection.move, 'move')}
                         {bulkButton('refresh', k.selection.reprocess, 'reprocess')}
-                        {bulkButton('pause', k.selection.pause, 'pause')}
+                        {bulkButton('stop', k.selection.pause, 'pause')}
                         {bulkButton('play', k.selection.enable, 'resume')}
                         {bulkButton('trash', k.selection.trash, 'trash', true)}
                       </>

@@ -21,7 +21,7 @@ export function AccountLoading({ width, page }: { width?: PageWidth; page?: Acco
   useRouteLoading();
   const title = useTitle(page);
   return (
-    <Page width={width} className="acct-page is-tight" busy>
+    <Page glow width={width} className="acct-page is-tight" busy>
       {page ? <PageHead title={title} /> : <h1 className="ui-sr">{title}</h1>}
       <SkeletonCard />
       <SkeletonCard />
@@ -36,7 +36,7 @@ export function AccountError({ error, reset, width = 'narrow', page }: { error: 
   const title = useTitle(page);
   useEffect(() => console.error(error), [error]);
   return (
-    <Page width={width} className="acct-page is-tight">
+    <Page glow width={width} className="acct-page is-tight">
       {page ? <PageHead title={title} /> : <h1 className="ui-sr">{title}</h1>}
       <StateCard
         error

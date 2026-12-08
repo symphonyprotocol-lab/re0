@@ -230,7 +230,7 @@ export default async function SharePage({ params }: Props) {
       {picks && listed.length > 0 && (
         <section className="shp-card" aria-labelledby="shp-picks">
           <h2 id="shp-picks">{s.picks}</h2>
-          <p className="pub-fine">{fill(s.picksCount, { n: n(picks.total) })}</p>
+          <p className="pub-fine">{fill(plural(picks.total, s.picksCount), { n: n(picks.total) })}</p>
           {listed.map((post) => (
             <Link key={post.id} href={`/p/${post.id}`} className="shp-q">
               <b>{post.question}</b>
@@ -239,7 +239,7 @@ export default async function SharePage({ params }: Props) {
             </Link>
           ))}
           <Link href={`/r/${ree.slug}`} className="ui-link">
-            {fill(s.allAnswers, { n: n(picks.total) })}
+            {fill(plural(picks.total, s.allAnswers), { n: n(picks.total) })}
             <Icon name="arrow" className="" />
           </Link>
         </section>
@@ -359,7 +359,7 @@ function Knowledge({ ree, mix, cited, t, n }: { ree: PublicRee; mix: Awaited<Ret
   return (
     <section className="shp-card" aria-labelledby="shp-knows">
       <h2 id="shp-knows">{k.heading}</h2>
-      <p className="pub-fine">{fill(k.lede, { name: ree.name, n: n(ree.sources) })}</p>
+      <p className="pub-fine">{fill(plural(ree.sources, k.lede), { name: ree.name, n: n(ree.sources) })}</p>
       {total > 0 && (
         <>
           <div className="shp-kbar" role="img" aria-label={k.mix}>

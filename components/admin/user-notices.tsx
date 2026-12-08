@@ -8,14 +8,9 @@ import type { NoticeRow } from '@/lib/services/notices';
 import type { Locale, Messages } from '@/i18n';
 import { fill, formatNumber } from '@/i18n/format';
 import { shortTime } from '@/components/admin/payout-kit';
+import { describeNotice, type NoticeItem } from '@/components/settings/notice-lines';
 import { Badge } from '@/components/ui/kit/parts';
 import { DataTable, Panel, RowTitle } from '@/components/ui/kit/records';
-
-const ROLES = ['normal', 'verified', 'official'] as const;
-
-function roleName(t: Messages, value: unknown): string {
-  return (ROLES as readonly unknown[]).includes(value) ? t.roles.roles[value as (typeof ROLES)[number]] : String(value ?? '');
-}
 
 function noticeLine(t: Messages, locale: Locale, notice: NoticeRow): { line: string; reason: string | null } {
   const l = t.notices.lines;
@@ -34,8 +29,6 @@ function noticeLine(t: Messages, locale: Locale, notice: NoticeRow): { line: str
       const approved = p.decision === 'approved';
       return { line: approved ? l.approved : l.rejected, reason: notice.text ? fill(approved ? t.notices.note : t.notices.reason, { text: notice.text }) : null };
     }
-    case 'role':
-      return { line: fill(l.role, { from: roleName(t, p.from), to: roleName(t, p.to) }), reason };
     case 'kyc': {
       const k = t.payouts.notices;
       return { line: p.decision === 'verified' ? k.verified : p.decision === 'rejected' ? k.rejected : p.decision === 'reset' ? k.reset : l.kyc, reason };
@@ -56,7 +49,8 @@ function noticeLine(t: Messages, locale: Locale, notice: NoticeRow): { line: str
       return { line, reason };
     }
     default:
-      return { line: l.other, reason };
+      // Every other kind reads exactly as the user's own notices list words it.
+      return { line: describeNotice(t, locale, { ...notice, params: notice.params as NoticeItem['params'], readAt: notice.readAt?.toISOString() ?? null, createdAt: notice.createdAt.toISOString() }, false, Date.now()).line, reason };
   }
 }
 

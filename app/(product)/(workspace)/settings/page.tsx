@@ -58,10 +58,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <AccountNav
           label={s.tabs.label}
           items={[
-            { label: s.tabs.account, href: '/settings?tab=account', current: tab === 'account', icon: 'user' },
+            { label: s.tabs.account, href: '/settings?tab=account', current: tab === 'account', icon: 'users' },
             { label: t.roles.tab, href: '/settings?tab=role', current: tab === 'role', icon: 'shield' },
             { label: s.tabs.connections, href: '/settings?tab=connections', current: tab === 'connections', icon: 'link' },
-            { label: s.tabs.balance, href: '/settings?tab=balance', current: tab === 'balance', icon: 'layers' },
+            { label: s.tabs.balance, href: '/settings?tab=balance', current: tab === 'balance', icon: 'coins' },
             { label: nav.ledger, href: '/settings?tab=billing', current: tab === 'billing', icon: 'list' },
             { label: nav.redeem, href: '/settings?tab=redeem', current: tab === 'redeem', icon: 'gift' },
             { label: t.invites.panel.tab, href: '/settings?tab=invite', current: tab === 'invite', icon: 'users' },

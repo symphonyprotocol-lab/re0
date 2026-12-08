@@ -2,7 +2,7 @@ import { currentUser } from '@/lib/http/session';
 import { homeCounts, homeWall } from '@/lib/services/home';
 import { sitePayoutMinimum } from '@/lib/services/payout-minimum';
 import { homeBounty, type PublicBountyCard } from '@/lib/services/bounties';
-import { formatCreditsUsd } from '@/lib/domain/payouts';
+import { formatCreditsUsdInText } from '@/lib/domain/payouts';
 import { sampleQuestions } from '@/lib/domain/home';
 import { homeMetadata } from '@/lib/home-metadata';
 import { siteJsonLd } from '@/lib/seo';
@@ -39,7 +39,7 @@ export default async function Page() {
 /** The site's payout minimum in dollars for the earning row: one row by its key. Without it the row leaves the amount out. */
 async function payoutMinimum(): Promise<string | null> {
   try {
-    return formatCreditsUsd((await sitePayoutMinimum()).credits);
+    return formatCreditsUsdInText((await sitePayoutMinimum()).credits);
   } catch (error) {
     console.error('home: payout minimum could not be read', error instanceof Error ? error.message : '');
     return null;

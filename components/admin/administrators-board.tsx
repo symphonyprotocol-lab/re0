@@ -172,6 +172,8 @@ export function AdministratorsBoard({ initial, self, owner }: { initial: Adminis
           <form
             id="add-admin-form"
             className="cn-stack"
+            /* The server's answer is the note under the fields (v48 adm-bad), not the browser's bubble. */
+            noValidate
             onSubmit={(event) => {
               event.preventDefault();
               void add(event.currentTarget);

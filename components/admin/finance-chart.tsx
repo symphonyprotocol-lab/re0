@@ -189,7 +189,7 @@ export function ConsolePeriodControls({ filter, id }: { filter: PeriodFilter; id
   };
   const stepper = filter.period === 'day' || filter.period === 'week' || filter.period === 'month' ? filter.period : null;
   return (
-    <section className="ui-chipbar" aria-label={p.label}>
+    <section className="ui-chipbar is-wrap" aria-label={p.label}>
       <div role="group" aria-label={p.tabsLabel}>
         {PERIODS.map((period) => (
           <Link key={period} className="ui-chip" href={tabHref(period)} scroll={false} aria-current={filter.period === period ? 'page' : undefined}>

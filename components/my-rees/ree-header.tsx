@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { SettingsPreviewButton } from '@/components/my-rees/preview-button';
-import { ShareRee } from '@/components/my-rees/share-ree';
+import { ShareButton } from '@/components/content/share-button';
 import { ReeStateBadge } from '@/components/my-rees/state-badge';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon, type IconName } from '@/components/ui/icons';
@@ -60,7 +60,8 @@ export async function ReeHeader({ ree, active, actions, bounty }: {
             {t.reeSetup.settings.preview}
           </Link>
         )}
-        <ShareRee ree={{ name: ree.name, slug: ree.slug }} state={state} settingsHref={`${base}/settings`} look="secondary" />
+        {/* The same window as the Ree page's 分享 (v48 draws its states on this header). */}
+        <ShareButton ree={{ name: ree.name, slug: ree.slug }} state={state === 'published' ? 'public' : state} settingsHref={`${base}/settings`} look="secondary" />
         {state === 'published' && (
           <Link href={`/r/${ree.slug}`} className={buttonClass('secondary', { small: true })}>
             <Icon name="globe" className="" />

@@ -16,7 +16,7 @@ import { Tag } from '@/components/ui/kit/showcase';
 import { Button, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { isEnterKey } from '@/lib/client/ime';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber } from '@/i18n/format';
+import { fill, formatNumber, plural } from '@/i18n/format';
 
 /** Typing has stopped for this long: look for Rees. Previews have their own limit, so searching always has room (lib/services/home.ts `allowPreview`). */
 const FIND_DELAY_MS = 800;
@@ -158,7 +158,7 @@ function Box({ samples, owner, paused, idle, params }: HomeAskProps & { params: 
   const finding = Array.from(text).length >= FIND_MIN && found?.for !== text;
   const matches = text && found?.state === 'found' ? found.matches : null;
   const seeAll = matches && homeSearchHref({ text: found!.for, visibility });
-  const status = !text ? h.idle : finding ? h.finding : found?.for !== text ? h.idle : found.state === 'paused' && priv ? h.pausedPrivate : found.state !== 'found' ? h[found.state] : found.matches.total > 0 ? fill(h.found, { n: n(found.matches.total) }) : h.none;
+  const status = !text ? h.idle : finding ? h.finding : found?.for !== text ? h.idle : found.state === 'paused' && priv ? h.pausedPrivate : found.state !== 'found' ? h[found.state] : found.matches.total > 0 ? fill(plural(found.matches.total, h.found), { n: n(found.matches.total) }) : h.none;
   const act = (as: AskVisibility, icon: 'globe' | 'lock') => (
     <Link
       href={composeHref(pathname, params, { compose: as })}

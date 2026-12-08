@@ -86,8 +86,9 @@ a.ui-stat:hover { transform: translateY(-1px); }
 .ui-fselect small { color: var(--color-re-muted); font-size: 11px; white-space: nowrap; }
 .ui-fselect select { min-width: 0; max-width: 170px; padding: 5px 8px; border: 0; background: none; color: var(--color-re-ink); font: inherit; font-size: 12px; font-weight: 800; text-overflow: ellipsis; cursor: pointer; outline: 0; }
 
-.ui-chipbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
-.ui-chipbar > div { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; padding: 2px; }
+/* A records list's chip rows wrap; the discover kit's `.ui-chipbar` alone scrolls in one row (v48 `.cats`). */
+.ui-chipbar.is-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.ui-chipbar.is-wrap > div { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; padding: 2px; }
 
 /* ---- Tables ---- */
 

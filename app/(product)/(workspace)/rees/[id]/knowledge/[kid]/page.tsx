@@ -5,7 +5,8 @@ import { KnowledgePreviewPage } from '@/components/knowledge/knowledge-preview-p
 import { ReeHeader } from '@/components/my-rees/ree-header';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
-import { buttonClass, StateCard } from '@/components/ui/kit/parts';
+import { NotFoundCard } from '@/components/site/not-found-card';
+import { buttonClass } from '@/components/ui/kit/parts';
 import { UI_ROOT } from '@/components/ui/kit/root';
 import { serverMessages } from '@/i18n/server';
 import { knowledgeQuery } from '@/lib/http/knowledge';
@@ -48,20 +49,16 @@ export default async function KnowledgeSourcePage({ params, searchParams }: Prop
 
   if (!header) {
     return (
-      <main className={`${UI_ROOT} ui-page`}>
+      <main className={`${UI_ROOT} ui-page is-glow`}>
         <div className="ui-page-in">
           <ReeHeader ree={ree} active="knowledge" bounty={bounty} />
-          <h1 className="ui-sr">{k.page.title}</h1>
-          <StateCard
-            icon="file"
-            title={k.page.missingTitle}
-            body={k.page.missingBody}
-            actions={
-              <Link href={listHref} className={buttonClass('primary')}>
-                {k.page.back}
-              </Link>
-            }
-          />
+          {/* v48 nf-source: the site's narrow not-found card. */}
+          <NotFoundCard icon="book" title={k.page.missingTitle} body={k.page.missingBody}>
+            <Link href={listHref} className={buttonClass('primary')}>
+              {k.page.back}
+              <Icon name="arrow" className="" />
+            </Link>
+          </NotFoundCard>
         </div>
       </main>
     );
@@ -86,7 +83,7 @@ export default async function KnowledgeSourcePage({ params, searchParams }: Prop
     );
 
   return (
-    <main className={`${UI_ROOT} ui-page`}>
+    <main className={`${UI_ROOT} ui-page is-glow`}>
       <div className="ui-page-in">
         <ReeHeader ree={ree} active="knowledge" bounty={bounty} />
         <div className="rkn-pv">

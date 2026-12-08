@@ -21,7 +21,7 @@ import { Badge, Button, buttonClass, Note, ReeMarkAvatar } from '@/components/ui
 import { Tag } from '@/components/ui/kit/showcase';
 import { StatTiles } from '@/components/ui/kit/stat-tiles';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber, formatRelative } from '@/i18n/format';
+import { fill, formatNumber, formatRelative, plural } from '@/i18n/format';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import { publicTags } from '@/lib/domain/explore';
 import { knowledgeReadiness, type KnowledgeState, type ReeState } from '@/lib/domain/my-rees';
@@ -116,7 +116,7 @@ function KnowledgeHeading({ knowledge, readySources }: { knowledge?: KnowledgeSt
     state === 'none'
       ? ['clock', t.discover.public.preparing]
       : state === 'ready' || !knowledge
-        ? ['check', fill(x.readyCount, { n: n(knowledge?.total ?? readySources) })]
+        ? ['check', fill(plural(knowledge?.total ?? readySources, x.readyCount), { n: n(knowledge?.total ?? readySources) })]
         : [state === 'failed' ? 'alert' : 'loader', fill(x.readiness[state], { ready: n(knowledge.ready), total: n(knowledge.total), n: n(state === 'failed' ? knowledge.failed : knowledge.total - knowledge.ready) })];
   return (
     <>
@@ -411,7 +411,7 @@ export function ReeView({ ree, tab: asked, viewerId, now, related, author, comme
                     ))}
                   </ul>
                   <p className="reepg-fine">
-                    {[fill(x.sourceCount, { n: n(total) }), ...(figures && figures.characters > 0 ? [fill(x.characters, { n: n(figures.characters) })] : []), fill(x.lastUpdated, { time: updated })].join(' · ')}
+                    {[fill(plural(total, x.sourceCount), { n: n(total) }), ...(figures && figures.characters > 0 ? [fill(x.characters, { n: n(figures.characters) })] : []), fill(x.lastUpdated, { time: updated })].join(' · ')}
                   </p>
                 </section>
               )}
@@ -458,7 +458,7 @@ export function ReeView({ ree, tab: asked, viewerId, now, related, author, comme
               </dl>
               <p className="reepg-trust">
                 <Icon name="shield" className="" />
-                {ready ? fill(x.trust, { n: n(ree.sources) }) : p.trustPreparing}
+                {ready ? fill(plural(ree.sources, x.trust), { n: n(ree.sources) }) : p.trustPreparing}
               </p>
               <span>
                 <KnowledgeBadge knowledge={figures?.knowledge} readySources={ree.sources} />

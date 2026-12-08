@@ -49,6 +49,12 @@ export function formatUsd(minor: number, locale: 'zh' | 'en'): string {
   return new Intl.NumberFormat(locale === 'zh' ? 'zh-CN' : 'en-US', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', minimumFractionDigits: 2 }).format(minor / 100);
 }
 
+/** The same in running text ("$10 a month"): whole dollars lose their ".00" (v48); a price card keeps `formatUsd`. */
+export function formatUsdInText(minor: number, locale: 'zh' | 'en'): string {
+  const usd = formatUsd(minor, locale);
+  return minor % 100 === 0 ? usd.replace(/\.00$/, '') : usd;
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;

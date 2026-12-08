@@ -84,6 +84,7 @@ a.pquote:hover .pquote-q { text-decoration: underline; text-underline-offset: 3p
 .post-list { display: grid; gap: 12px; }
 .post-list > * { min-width: 0; }
 .list-foot { display: grid; justify-items: center; gap: 10px; min-height: 1px; padding-top: 4px; text-align: center; }
+.list-foot > [aria-busy] { justify-self: stretch; text-align: start; }
 
 @media (pointer: coarse) {
   .pcard-foot > .ui-link, .post-tag { min-height: 44px; display: inline-flex; align-items: center; }

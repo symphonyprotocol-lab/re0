@@ -4,7 +4,7 @@ import type { ReactNode, RefObject } from 'react';
 import type { FeedTab, PostPage, PostView } from '@/lib/domain/post';
 import { PostCard } from '@/components/content/post-card';
 import { useMore } from '@/components/content/use-more';
-import { Button, Loading } from '@/components/ui/kit/parts';
+import { Button, Loading, SkeletonCard } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
 import './post.css';
 
@@ -13,13 +13,15 @@ import './post.css';
  * 加载更多 where the browser cannot tell that the end is near, and, once
  * the list has grown, that there is no more.
  */
-export function ListFoot({ sentinel, observing, more, loading, failed, onMore, labels }: {
+export function ListFoot({ sentinel, observing, more, loading, failed, onMore, skeleton = false, labels }: {
   sentinel: RefObject<HTMLDivElement | null>;
   observing: boolean;
   more: boolean;
   loading: boolean;
   failed: boolean;
   onMore: () => void;
+  /** Loading shows a post's skeleton above the words (v48 ree-more), not a spinner. */
+  skeleton?: boolean;
   /** `end` null: say nothing at the end. */
   labels: { more: string; loading: string; failed: string; end: string | null };
 }) {
@@ -36,7 +38,16 @@ export function ListFoot({ sentinel, observing, more, loading, failed, onMore, l
           </Button>
         </>
       ) : loading ? (
-        <Loading>{labels.loading}</Loading>
+        skeleton ? (
+          <>
+            <div aria-busy="true">
+              <SkeletonCard kind="post" />
+            </div>
+            <p role="status">{labels.loading}</p>
+          </>
+        ) : (
+          <Loading>{labels.loading}</Loading>
+        )
       ) : (
         !observing && (
           <Button look="white" small onClick={onMore}>

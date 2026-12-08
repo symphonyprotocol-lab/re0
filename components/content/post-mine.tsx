@@ -6,7 +6,7 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon, type IconName } from '@/components/ui/icons';
 import { Badge } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber, formatRelative } from '@/i18n/format';
+import { fill, formatNumber, formatRelative, plural } from '@/i18n/format';
 import { AuthorAvatar, authorName } from '@/components/content/post-parts';
 
 /*
@@ -64,7 +64,7 @@ export function MineExtras({ post }: { post: PostView }) {
             {/* eslint-disable-next-line @next/next/no-img-element -- private media, served per viewer */}
             <img src={post.images[0]!.thumbUrl} alt="" loading="lazy" />
           </span>
-          <span className="pcard-x-n">{fill(t.posts.images.count, { n: post.images.length })}</span>
+          <span className="pcard-x-n">{fill(plural(post.images.length, t.posts.images.count), { n: post.images.length })}</span>
         </div>
       )}
     </>
@@ -99,7 +99,7 @@ export function MineState({ post }: { post: PostView }) {
   if (post.status === 'pending') return <Line icon="shield">{c.pending}</Line>;
   if (post.answerState !== 'done') return <Line icon="loader">{post.answered > 0 ? fill(c.answeringSome, { n: formatNumber(post.answered, locale) }) : c.answering}</Line>;
   if (post.answered > 0) return null;
-  if (post.paidRequests.length > 0) return <Line icon="wallet">{fill(t.posts.page.paidWaiting, { n: post.paidRequests.length })}</Line>;
+  if (post.paidRequests.length > 0) return <Line icon="wallet">{fill(plural(post.paidRequests.length, t.posts.page.paidWaiting), { n: post.paidRequests.length })}</Line>;
   if (post.visibility === 'private') return <Line icon="clock">{t.posts.mine.privateNoAnswer}</Line>;
   return (
     <Line icon="clock">

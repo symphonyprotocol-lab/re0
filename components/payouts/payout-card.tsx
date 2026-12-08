@@ -32,8 +32,10 @@ export async function PayoutCard({ userId }: { userId: string }) {
   const verified = kyc === 'verified';
   /* Submissions are closed and this user would have to submit: no way to the form is offered. */
   const closed = submissionClosed(identity);
-  /* v47: the step says only where identity stands; the record, its dates and any feedback are behind 查看 on the identity page. */
-  const detail = closed ? t.payouts.identity.closed.title : t.payouts.kyc.status[kyc];
+  /* v48 acPayout: one sentence per state (已通过 when verified); the record, its dates and any feedback are behind 查看 on the identity page. */
+  const detail = closed
+    ? t.payouts.identity.closed.title
+    : { verified: t.payouts.kyc.status.verified, none: c.identityNone, pending: c.identityPending, rejected: c.identityRejected, reset: c.identityReset }[kyc];
   const blocked =
     stage === 'review' || stage === 'payment'
       ? c.blocked.payout_open
@@ -93,7 +95,7 @@ export async function PayoutCard({ userId }: { userId: string }) {
             <small className="bill-credits">{n(overview.withdrawable)} credits</small>
           </div>
           {verified ? (
-            <RequestPayoutButton withdrawable={overview.withdrawable} minimum={overview.minimum} email={overview.paypalEmail} enabled={stage === 'eligible'} />
+            <RequestPayoutButton withdrawable={overview.withdrawable} minimum={overview.minimum} enabled={stage === 'eligible'} />
           ) : closed ? (
             <Button look="white" disabled>{c.closedTag}</Button>
           ) : (

@@ -22,7 +22,7 @@ export default async function KnowledgePage({ params, searchParams }: { params: 
   if (!ree) notFound();
   const [folders, bounty] = await Promise.all([knowledgeFolders(ree.id, (await searchParams).view === 'trash'), reeBounty(ree.id)]);
   return (
-    <main className={`${UI_ROOT} ui-page`}>
+    <main className={`${UI_ROOT} ui-page is-glow`}>
       <div className="ui-page-in">
         <ReeHeader ree={ree} active="knowledge" bounty={bounty} />
         {/* Only while runs can still come: after a pass, or with no runs left, what it adds counts for nothing. */}

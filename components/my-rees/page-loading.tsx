@@ -14,7 +14,7 @@ export function PageLoading() {
   useRouteLoading();
   const { t } = useI18n();
   return (
-    <main className={`${UI_ROOT} ui-page`} aria-busy="true">
+    <main className={`${UI_ROOT} ui-page is-glow`} aria-busy="true">
       <div className="ui-page-in">
         <Loading>{t.common.actions.loading}</Loading>
         <SkeletonCard />

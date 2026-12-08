@@ -89,13 +89,16 @@ export async function disconnectGithub(userId: string): Promise<void> {
   await db().delete(schema.githubConnection).where(eq(schema.githubConnection.userId, userId));
 }
 
-export async function githubConnectionFor(userId: string): Promise<{ login: string; connectedAt: Date; scope: string } | null> {
+/** The user's GitHub connection; `stale` when its token can no longer be opened, so only reauthorizing brings private repositories back (v48 gh-stale). */
+export async function githubConnectionFor(userId: string): Promise<{ login: string; connectedAt: Date; scope: string; stale: boolean } | null> {
   const [row] = await db()
-    .select({ login: schema.githubConnection.githubLogin, connectedAt: schema.githubConnection.connectedAt, scope: schema.githubConnection.scope })
+    .select({ login: schema.githubConnection.githubLogin, connectedAt: schema.githubConnection.connectedAt, scope: schema.githubConnection.scope, encryptedToken: schema.githubConnection.encryptedToken })
     .from(schema.githubConnection)
     .where(eq(schema.githubConnection.userId, userId))
     .limit(1);
-  return row ?? null;
+  if (!row) return null;
+  const { encryptedToken, ...connection } = row;
+  return { ...connection, stale: (await openCredential(encryptedToken, 'github')) === null };
 }
 
 /**

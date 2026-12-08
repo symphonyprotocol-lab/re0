@@ -322,7 +322,7 @@ describe('the Ree page', () => {
     expect(start).toBeLessThan(html.indexOf('role="tablist"'));
     expect(section).toContain('>已回答的问题</h2>');
     expect(section).toContain('<h3>年度汇算什么时候办？</h3>');
-    expect(section).toContain('title="个人所得税法实施条例">[1]</sup>');
+    expect(section).toContain('title="个人所得税法实施条例">[1]</span>');
     expect(section).toContain(`href="/zh/p/${post.id}"`);
     expect(section).not.toMatch(/href="[^"]*\?/);
   });

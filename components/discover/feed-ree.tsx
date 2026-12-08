@@ -100,7 +100,7 @@ export function FeedRee({ ree, from, favorite, viewerId, pinned = false, now }: 
           <span>{ree.publicQa > 0 ? fill(plural(ree.publicQa, c.publicQa), { n: n(ree.publicQa) }) : c.noPublicQa}</span>
           <span className="inline-flex items-center gap-1">
             <Icon name="file" className="size-[11px]" />
-            {fill(c.sources, { n: n(ree.sources) })}
+            {fill(plural(ree.sources, c.sources), { n: n(ree.sources) })}
           </span>
         </div>
         <div className="feed-ree-actions">

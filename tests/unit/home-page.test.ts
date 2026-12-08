@@ -134,7 +134,7 @@ describe('首页', () => {
     state.bounty = { live: 0, featured: null };
     /* The fee card: the fee range, the days and the console's minimum; a visitor goes to the pricing page's answer. */
     expect(earn).toContain('设一个查询费（0–10,000 credits）');
-    expect(earn).toContain('30 天后可以提现到 PayPal（满 $50.00 可申请，先完成身份验证和税务声明）');
+    expect(earn).toContain('30 天后可以提现到 PayPal（满 $50 可申请，先完成身份验证和税务声明）');
     expect(earn.match(/<a\b/g)).toHaveLength(2);
     expect(earn).toMatch(/<a [^>]*href="\/zh\/pricing#faq-q5"[^>]*>看作者能赚多少/);
 
@@ -142,7 +142,7 @@ describe('首页', () => {
     state.payoutMin = 1_000_000;
     const signedIn = await front();
     expect(signedIn).toMatch(/<a [^>]*href="\/rees\/new"[^>]*>建一个 Ree 开始赚/);
-    expect(signedIn).toContain('满 $100.00 可申请');
+    expect(signedIn).toContain('满 $100 可申请');
 
     /* A minimum that could not be read is left out, not guessed. */
     state.payoutMin = null;

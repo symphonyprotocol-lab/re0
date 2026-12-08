@@ -190,8 +190,8 @@ describe('a post card', () => {
     }
   });
 
-  it('is in English too', () => {
-    expect(card(post(), true, 'en')).toContain('Answers: 1 · See all');
+  it('is in English too, one Ree in the singular (v48 saved-posts)', () => {
+    expect(card(post(), true, 'en')).toContain('1 Ree answered · See all answers');
   });
 });
 
@@ -216,7 +216,7 @@ it('a small action ignores presses while it is being saved, and not after', () =
 });
 
 describe('ConfirmAction while it is being saved', () => {
-  type Button = ReactElement<{ onClick: () => void; children: ReactNode }>;
+  type Button = ReactElement<{ onClick: () => void; onConfirm?: () => void; children: ReactNode }>;
 
   /** ConfirmAction, pressed as it is drawn; React draws it again for what that changed. `disabled` and the press are each drawing's. */
   function pressing(steps: { disabled: boolean; press?: (drawn: Button) => Button }[], onConfirm: () => void): string {
@@ -233,7 +233,8 @@ describe('ConfirmAction while it is being saved', () => {
     return html(createElement(Pressed));
   }
   const itself = (drawn: Button) => drawn;
-  const yes = (drawn: Button) => (drawn.props.children as Button[])[1]!;
+  /* Once asking, ConfirmAction draws ConfirmPrompt: its confirm is the prompt's onConfirm. */
+  const yes = (drawn: Button) => ({ props: { onClick: drawn.props.onConfirm! } }) as unknown as Button;
 
   it('does not ask', () => {
     expect(pressing([{ disabled: false, press: itself }], none)).toContain('Sure?');

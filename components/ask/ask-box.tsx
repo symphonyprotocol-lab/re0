@@ -54,6 +54,8 @@ export interface AskBoxProps {
   onPublished?: (id: string) => void;
   /** How to leave for the new post's page (the post window has to know: `composerExit`). */
   leave?: (navigate: () => void) => void;
+  /** The share page's box: its sides are 公开帖子 / Ask privately (v48 share page, `posts.ask`), not the composer's. */
+  shareLabels?: boolean;
 }
 
 /** The question that, unchanged this long, asks for suggested Rees. */
@@ -90,7 +92,7 @@ export function AskBox(props: AskBoxProps) {
   return <Box key={props.owner ?? 'visitor'} {...props} />;
 }
 
-function Box({ owner, ree = null, mention: initialMention = null, quote = null, reeIds = null, visibility: initialVisibility = 'public', question: initialQuestion = '', draftKey = null, loginHref = null, autoFocus = false, onPublished, leave }: AskBoxProps) {
+function Box({ owner, ree = null, mention: initialMention = null, quote = null, reeIds = null, visibility: initialVisibility = 'public', question: initialQuestion = '', draftKey = null, loginHref = null, autoFocus = false, onPublished, leave, shareLabels = false }: AskBoxProps) {
   const { t, locale } = useI18n();
   const c = t.posts.composer;
   const router = useRouter();
@@ -275,7 +277,7 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
   async function send() {
     /* Cmd/Ctrl+Enter reaches here with the button disabled. What is wrong with the words or the images is said; the rest the form already shows. */
     if (!canSend({ ...ready, form: { visibility, question: 'any' }, imagesReady: true })) return;
-    const wrong = askTextProblem(t, { question, detail });
+    const wrong = askTextProblem(t, locale, { question, detail });
     if (wrong) return setProblem({ text: wrong, tone: 'err' });
     if (!images.ready) return;
     setBusy(true);
@@ -298,6 +300,8 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
         return;
       }
       setBusy(false);
+      /* The images are what is wrong: they say so themselves, and the post waits until they are removed. */
+      if (reply.error === 'invalid_images') return images.expire(c.imageInvalid);
       const after = afterRefusal(t, locale, chosen, reply);
       setChosen(after.rees);
       setProblem(after.problem);
@@ -360,8 +364,8 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
         onChange={turn}
         disabled={busy}
         items={[
-          { key: 'public', label: c.public, icon: 'globe', disabled: closed, title: closed ? fill(t.posts.ask.noPosts, { name: ree.name }) : undefined },
-          { key: 'private', label: c.private, icon: 'lock' },
+          { key: 'public', label: shareLabels ? t.posts.ask.public : c.public, icon: 'globe', disabled: closed, title: closed ? fill(t.posts.ask.noPosts, { name: ree.name }) : undefined },
+          { key: 'private', label: shareLabels ? t.posts.ask.private : c.private, icon: 'lock' },
         ]}
       />
       {closed && <p className="ui-small">{fill(t.posts.ask.noPosts, { name: ree.name })}</p>}
@@ -400,7 +404,7 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
         <>
           <p className="ui-small">{t.posts.ask.visitorHint}</p>
           <div className="ask-foot">
-            <span className="ui-small">{fill(t.posts.ask.visitorCost, { fee: QUERY_BASE_FEE })}</span>
+            <span className="ui-small">{fill(t.posts.ask.visitorCost, { fee: formatNumber(isPrivate && ree ? ree.option.price : QUERY_BASE_FEE, locale) })}</span>
             <Link rel="nofollow" href={loginHref} className={buttonClass('primary', { className: 'ask-send' })}>
               <Icon name="door" className="" />
               {t.posts.ask.signIn}
@@ -510,7 +514,20 @@ function AskQuote({ quote, onRetry }: { quote: QuoteState; onRetry: () => void }
       </p>
     );
   }
-  if (quote.state === 'gone') return <Note tone="err" role="alert">{q.unavailable}</Note>;
+  if (quote.state === 'gone') {
+    /* v48 c-gone: the quote's place says it is gone, and the note under it why the post cannot go. */
+    return (
+      <>
+        <div className="ask-quote">
+          <small>{q.quoting}</small>
+          <span>{q.gone}</span>
+        </div>
+        <Note tone="err" role="alert">
+          {q.unavailable}
+        </Note>
+      </>
+    );
+  }
   if (quote.state === 'failed') {
     return (
       <Note tone="warn" role="status">
@@ -609,7 +626,6 @@ function AddImage({ images, disabled }: { images: PostImagesState; disabled: boo
       <button type="button" className="ui-chip" disabled={disabled || count >= POST_IMAGE_MAX} title={fill(c.addImageTitle, { max: POST_IMAGE_MAX, mb: POST_IMAGE_MAX_BYTES / 1024 / 1024 })} onClick={() => input.current?.click()}>
         <Icon name="camera" className="" />
         {c.addImage}
-        {count > 0 && ` ${count}/${POST_IMAGE_MAX}`}
       </button>
       <input
         ref={input}
@@ -640,6 +656,7 @@ function Images({ images, disabled }: { images: PostImagesState; disabled: boole
               {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, not an optimisable asset */}
               <img src={item.preview} alt={fill(t.posts.images.alt, { n: index + 1 })} />
               {item.state === 'uploading' && <i className="ui-spinner" aria-hidden="true" />}
+              {item.state !== 'done' && <em>{item.state === 'uploading' ? c.imageUploadingTag : c.imageFailedTag}</em>}
               <button type="button" aria-label={`${c.removeImage} ${index + 1}`} title={c.removeImage} disabled={disabled} onClick={() => images.remove(item.key)}>
                 <Icon name="close" className="" />
               </button>
@@ -647,14 +664,14 @@ function Images({ images, disabled }: { images: PostImagesState; disabled: boole
           ))}
         </ul>
       )}
-      {images.notice ? (
+      {/* v48 keeps the hint, and says what went wrong under it. */}
+      <p className="ui-small" role={images.uploading ? 'status' : undefined}>
+        {images.uploading ? c.imageUploading : c.imageHint}
+      </p>
+      {images.notice && (
         <Note tone="err" role="alert">
           {images.notice}
         </Note>
-      ) : (
-        <p className="ui-small" role={images.uploading ? 'status' : undefined}>
-          {images.uploading ? c.imageUploading : c.imageHint}
-        </p>
       )}
     </div>
   );

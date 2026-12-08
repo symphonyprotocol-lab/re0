@@ -20,7 +20,7 @@ import { ArtEmpty, ChipBar, SortPill, TileGrid, TileSkeleton } from '@/component
 import { buttonClass, StateCard } from '@/components/ui/kit/parts';
 import { Icon } from '@/components/ui/icons';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber } from '@/i18n/format';
+import { fill, formatNumber, plural } from '@/i18n/format';
 import { localePath } from '@/i18n/paths';
 import './explore.css';
 
@@ -97,7 +97,7 @@ export function ReesExplore(props: ReesExploreProps) {
   /* Another address is another list, and so is a search that could not run and now has. Saving a Ree only refreshes this one: what had loaded stays. */
   const list = [current, result.mode, limited].join(' ');
   const searched = result.mode === 'search' && !limited;
-  const status: BoxStatus = !searched ? { kind: 'idle' } : result.items.length > 0 ? { kind: 'found', n: n(result.items.length) } : { kind: 'none' };
+  const status: BoxStatus = !searched ? { kind: 'idle' } : result.items.length > 0 ? { kind: 'found', n: n(result.items.length), count: result.items.length } : { kind: 'none' };
   /* Signing in comes back to this list in this language. */
   const loginHref = `/login?returnTo=${encodeURIComponent(localePath(locale, current))}`;
 
@@ -148,7 +148,7 @@ export function ReesExplore(props: ReesExploreProps) {
     body = (
       <>
         <div className="xpl-shead">
-          <b>{fill(x.searchHeadCount, { q: shortQuestion(query.q, locale === 'en'), n: n(result.items.length) })}</b>
+          <b>{fill(plural(result.items.length, x.searchHeadCount), { q: shortQuestion(query.q, locale === 'en'), n: n(result.items.length) })}</b>
           <small>{x.searchNote}</small>
         </div>
         <div className="xpl-rt">
@@ -173,7 +173,7 @@ export function ReesExplore(props: ReesExploreProps) {
             </>
           ) : (
             <Link rel="nofollow" href={loginHref} className={buttonClass('primary', { small: true })}>
-              <Icon name="user" className="" />
+              <Icon name="door" className="" />
               {fill(x.togetherLogin, { n: top.length })}
             </Link>
           )}
@@ -242,7 +242,7 @@ export function ReesExplore(props: ReesExploreProps) {
     const category = query.category ? t.common.categories[query.category] : null;
     body = (
       <>
-        <p className="xpl-lnote">{category ? fill(x.categoryNote, { category, n: n(result.total) }) : fill(x.browseNote, { n: n(result.total) })}</p>
+        <p className="xpl-lnote">{category ? fill(plural(result.total, x.categoryNote), { category, n: n(result.total) }) : fill(plural(result.total, x.browseNote), { n: n(result.total) })}</p>
         {!query.category && page === 1 && saved.length > 0 && <SavedStrip rees={saved} />}
         {result.items.length > 0 ? (
           <div className="xpl-results" data-busy={pending || undefined} aria-busy={pending}>
@@ -354,7 +354,7 @@ function Results({ query, result, page, limited, favoriteIds, viewerId, current 
       {!searched && (
         <div ref={foot.sentinel} className="xpl-lend">
           {!foot.more ? (
-            <p>{fill(x.end, { n: n(result.total) })}</p>
+            <p>{fill(plural(result.total, x.end), { n: n(result.total) })}</p>
           ) : foot.failed ? (
             <>
               <p role="alert">{x.loadFailed}</p>

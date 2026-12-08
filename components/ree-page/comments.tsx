@@ -6,7 +6,7 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { Button, buttonClass, Field, fieldNote, Note, StateCard, Textarea } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
-import { fill, formatDateTime, formatNumber, formatRelative } from '@/i18n/format';
+import { fill, formatDateTime, formatNumber, formatRelative, plural } from '@/i18n/format';
 import { REE_COMMENT_MAX_LENGTH, REE_COMMENTS_ANCHOR, reeCommentContent, type ReeComment, type ReeCommentPage } from '@/lib/domain/ree-comment';
 import './ree-page.css';
 
@@ -15,6 +15,11 @@ export type CommentIssue = 'loadError' | 'publishError' | 'invalid' | 'expired' 
 /** What a refused comment says. */
 export function publishIssue(status: number): CommentIssue {
   return status === 401 ? 'expired' : status === 404 ? 'unavailable' : status === 422 ? 'invalid' : status === 429 ? 'rateLimited' : 'publishError';
+}
+
+/** What an unsent comment says before it goes (v48 cinvalid): nothing to send is the invalid note, the button stays pressable. */
+export function draftIssue(draft: string): CommentIssue | null {
+  return reeCommentContent(draft) ? null : 'invalid';
 }
 
 /** With a new comment on top, once: sending again after a lost answer gives the same one back. */
@@ -46,7 +51,12 @@ export function ReeComments({ reeId, initial, signedIn, loginHref, now: rendered
 
   async function publish(event: FormEvent) {
     event.preventDefault();
-    if (pending || !content) return;
+    if (pending) return;
+    /* v48 cinvalid: 发表评论 stays pressable, and an empty comment says what is wanted. */
+    if (!content) {
+      setIssue(draftIssue(draft));
+      return input.current?.focus({ preventScroll: true });
+    }
     setPending('post');
     setPosted(false);
     setIssue(null);
@@ -111,9 +121,9 @@ export function ReeComments({ reeId, initial, signedIn, loginHref, now: rendered
       <header>
         <div className="reepg-comments-h">
           <h2 id="reepg-comments" aria-live="polite">
-            {fill(c.count, { n: formatNumber(page.total, locale) })}
+            {fill(plural(page.total, c.count), { n: formatNumber(page.total, locale) })}
           </h2>
-          {page.items.length > 0 && <span className="reepg-fine">{c.newestFirst}</span>}
+          <span className="reepg-fine">{c.newestFirst}</span>
         </div>
         <p className="reepg-fine">{c.description}</p>
       </header>
@@ -127,11 +137,14 @@ export function ReeComments({ reeId, initial, signedIn, loginHref, now: rendered
               maxLength={REE_COMMENT_MAX_LENGTH}
               placeholder={c.placeholder}
               aria-describedby={fieldNote('reepg-comment')}
+              aria-invalid={issue === 'invalid' ? true : undefined}
               readOnly={pending === 'post'}
               value={draft}
               onChange={(event) => {
                 setDraft(event.target.value);
                 setPosted(false);
+                /* Typing answers the invalid note. */
+                if (issue === 'invalid') setIssue(null);
               }}
             />
           </Field>
@@ -148,7 +161,7 @@ export function ReeComments({ reeId, initial, signedIn, loginHref, now: rendered
           <p role="status" className="reepg-posted">{posted && c.published}</p>
           <div className="reepg-write-foot">
             <span className="reepg-fine">{c.visibility}</span>
-            <Button type="submit" look="primary" small icon="send" busy={pending === 'post'} disabled={Boolean(pending) || !content}>
+            <Button type="submit" look="primary" small icon="send" busy={pending === 'post'} disabled={Boolean(pending)}>
               {pending === 'post' ? c.publishing : c.publish}
             </Button>
           </div>

@@ -16,7 +16,6 @@ export const zh = {
     groups: { all: '全部', posts: '帖子和回答', bounty: '悬赏', money: '收入和提现', account: '账号' },
     emptyGroup: '这里还没有通知',
     emptyGroupBody: '可以换个分类看看。',
-    showAll: '看全部通知',
     explore: '去逛逛 Rees',
   },
   api: {
@@ -40,8 +39,7 @@ export const en: Shape<typeof zh> = {
     filter: 'Notification type',
     groups: { all: 'All', posts: 'Posts and answers', bounty: 'Bounties', money: 'Money', account: 'Account' },
     emptyGroup: 'Nothing here yet',
-    emptyGroupBody: 'Try another type.',
-    showAll: 'Show all notifications',
+    emptyGroupBody: 'Try another category.',
     explore: 'Browse Rees',
   },
   api: {

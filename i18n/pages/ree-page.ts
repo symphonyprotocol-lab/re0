@@ -12,11 +12,11 @@ export const zh = {
   tryAsking: '可以这样问',
   /* Tabs */
   answersTab: '回答',
-  answeredCount: '{n} 个回答的帖子',
+  answeredCount: { one: '{n} 个回答的帖子', other: '{n} 个回答的帖子' },
   /* 介绍 */
   topics: '可以问这些',
   knowledge: '知识概况',
-  sourceCount: '{n} 个来源',
+  sourceCount: { one: '{n} 个来源', other: '{n} 个来源' },
   characters: '约 {n} 字',
   lastUpdated: '最近更新：{time}',
   moreBy: '{name} 的其他 Ree',
@@ -27,7 +27,7 @@ export const zh = {
   base: '基本费',
   fee: '查询费（全部给作者）',
   noFee: '无查询费',
-  trust: '只根据 {n} 个知识来源回答，每个回答都附出处。知识正文由作者管理，不公开。',
+  trust: { one: '只根据 {n} 个知识来源回答，每个回答都附出处。知识正文由作者管理，不公开。', other: '只根据 {n} 个知识来源回答，每个回答都附出处。知识正文由作者管理，不公开。' },
   ready: '知识已就绪',
   /* Not all of it yet (design v47 我的 Ree's wording). */
   readiness: { processing: '{ready} / {total} 就绪 · {n} 个处理中', failed: '{ready} / {total} 就绪 · {n} 个失败' },
@@ -36,7 +36,7 @@ export const zh = {
   /* The owner's bar */
   own: '这是你的 Ree',
   published: '公开 · 已发布',
-  builtOn: '你在 {date} 建的',
+  builtOn: '你在 {date}建的',
   settings: '设置',
   knowledgeBase: '知识库 · {n}',
   statistics: '统计',
@@ -51,7 +51,7 @@ export const zh = {
   ownNote: '你问自己的 Ree 只收 {base} 基本费',
   /* The owner's preview (design v47 访客预览) */
   states: { published: '公开 · 已发布', unpublished: '公开 · 未发布', private: '仅自己', moderated: '已下架' },
-  readyCount: '知识已就绪 · {n} 个来源',
+  readyCount: { one: '知识已就绪 · {n} 个来源', other: '知识已就绪 · {n} 个来源' },
   total: '{n} credits',
   previewTrust: '只根据作者给的知识回答，每个回答都附出处。',
 };
@@ -65,10 +65,10 @@ export const en: Shape<typeof zh> = {
   figuresLabel: 'Its figures',
   tryAsking: 'Try asking',
   answersTab: 'Answers',
-  answeredCount: '{n} answered posts',
+  answeredCount: { one: '{n} answered post', other: '{n} answered posts' },
   topics: 'Good things to ask',
   knowledge: 'What it knows',
-  sourceCount: '{n} sources',
+  sourceCount: { one: '{n} source', other: '{n} sources' },
   characters: 'about {n} characters',
   lastUpdated: 'Last updated {time}',
   moreBy: 'More from {name}',
@@ -78,7 +78,10 @@ export const en: Shape<typeof zh> = {
   base: 'Base fee',
   fee: 'Creator fee (all to the creator)',
   noFee: 'No creator fee',
-  trust: 'Answers only from its {n} sources, with a citation on every answer. The creator manages the knowledge; the full text stays private.',
+  trust: {
+    one: 'Answers only from its {n} source, with a citation on every answer. The creator manages the knowledge; the full text stays private.',
+    other: 'Answers only from its {n} sources, with a citation on every answer. The creator manages the knowledge; the full text stays private.',
+  },
   ready: 'Knowledge ready',
   readiness: { processing: '{ready} / {total} ready · {n} processing', failed: '{ready} / {total} ready · {n} failed' },
   related: 'Related Rees',
@@ -98,7 +101,7 @@ export const en: Shape<typeof zh> = {
   ownPrice: 'Your Ree · {n} to ask it yourself',
   ownNote: 'Asking your own Ree costs the {base} base fee only',
   states: { published: 'Public · Published', unpublished: 'Public · Unpublished', private: 'Private', moderated: 'Taken down' },
-  readyCount: 'Knowledge ready · {n} sources',
+  readyCount: { one: 'Knowledge ready · {n} source', other: 'Knowledge ready · {n} sources' },
   total: '{n} credits',
   previewTrust: 'Answers only from its creator’s knowledge, with a source on every answer.',
 };

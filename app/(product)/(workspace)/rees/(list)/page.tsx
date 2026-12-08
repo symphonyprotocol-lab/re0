@@ -45,7 +45,7 @@ export default async function ReesPage({ searchParams }: { searchParams: Promise
     const [result, totals, connect, bounties] = await Promise.all([listFavoriteRees(user.id, query.page), reeTotals(user.id), mcpConnect(user.id), myBountyCount(user.id)]);
     if (result.page !== query.page) redirect(favoriteReesHref(result.page));
     return (
-      <main className={`${UI_ROOT} ui-page`}>
+      <main className={`${UI_ROOT} ui-page is-glow`}>
         <div className="ui-page-in">
           <ReesHead t={t} connect={connect} />
           <ReesTabs t={t} created={totals.rees} favorites={result.total} bounties={bounties} current="favorites" />
@@ -58,7 +58,7 @@ export default async function ReesPage({ searchParams }: { searchParams: Promise
   if (param(search, 'tab') === 'bounties') {
     const [mine, totals, favorites, connect] = await Promise.all([myBounties(user.id), reeTotals(user.id), listFavoriteRees(user.id, 1), mcpConnect(user.id)]);
     return (
-      <main className={`${UI_ROOT} ui-page`}>
+      <main className={`${UI_ROOT} ui-page is-glow`}>
         <div className="ui-page-in">
           <ReesHead t={t} connect={connect} />
           {/* v47: with no toolbar under them, the tabs sit on a rule (`.ptabs.left`). */}
@@ -82,7 +82,7 @@ export default async function ReesPage({ searchParams }: { searchParams: Promise
     myBountyCount(user.id),
   ]);
   return (
-    <main className={`${UI_ROOT} ui-page`}>
+    <main className={`${UI_ROOT} ui-page is-glow`}>
       <div className="ui-page-in">
         <ReesHead t={t} connect={connect} />
         <MyRees

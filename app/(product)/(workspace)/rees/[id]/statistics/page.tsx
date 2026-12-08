@@ -33,7 +33,7 @@ export default async function ReeStatisticsPage({
   const showIncome = user.role !== 'official';
   const data = await reeStatistics(ree.id, statisticsQuery(await searchParams), { withIncome: showIncome, monthlyAll: true });
   return (
-    <main className={`${UI_ROOT} ui-page`}>
+    <main className={`${UI_ROOT} ui-page is-glow`}>
       <div className="ui-page-in">
         <ReeHeader ree={ree} active="statistics" />
         <OwnerReeStatistics

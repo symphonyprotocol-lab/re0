@@ -66,7 +66,7 @@ describe('the follow-up thread', () => {
     /* The viewer's own stays a bubble; the folded middle is not drawn until opened. */
     expect(html.split('class="postpg-fu-q"').length - 1).toBe(1);
     expect(html.split(CARD).length - 1).toBe(4);
-    expect(html).toContain(fill(f.more, { n: '1' }));
+    expect(html).toContain(fill(f.more.one, { n: '1' }));
     expect(html).toContain(`${f.someone} · ${fill(f.round, { n: '3' })}`);
     /* The brief answer drops its source numbers. */
     expect(html).toMatch(/<b>社保顾问<\/b>有。/);
@@ -81,7 +81,7 @@ describe('the follow-up thread', () => {
     expect(html).toContain('一。');
     expect(html).toContain('二。');
     expect(html).not.toContain('三。');
-    expect(html).toContain(fill(f.moreAnswers, { n: '1' }));
+    expect(html).toContain(fill(f.moreAnswers.one, { n: '1' }));
   });
 
   it('says only that its asker turned the price down, not that the Ree had nothing', () => {

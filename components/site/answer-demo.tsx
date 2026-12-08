@@ -76,7 +76,7 @@ function DemoWindow({ interactive = false }: { interactive?: boolean }) {
   const sources: [IconName, keyof typeof d.sources][] = [
     ['file', 'handbook'],
     ['code', 'repo'],
-    ['audio', 'audio'],
+    ['mic', 'audio'],
     ['globe', 'site'],
   ];
   return (
@@ -108,7 +108,6 @@ function DemoWindow({ interactive = false }: { interactive?: boolean }) {
             <ReeMarkAvatar ree={DEMO_REE} />
             <b>{d.ree}</b>
             <Badge tone="ok">{d.ready}</Badge>
-            <Badge>{t.site.home.example}</Badge>
           </p>
           <div className="ui-bubble-q">{d[question].question}</div>
           <DemoAnswer text={question === 'q3' ? `${d.noAnswer}\n${d.noAnswerNote}` : d[question].answer} shown={shown} announced={interactive} turn={turn} />

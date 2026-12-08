@@ -1,7 +1,6 @@
 'use client';
 
 import { Badge } from '@/components/ui/kit/parts';
-import type { Messages } from '@/i18n';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber, plural } from '@/i18n/format';
 import type { CrawlProgress } from '@/lib/domain/knowledge';
@@ -36,7 +35,4 @@ export function StatusBadge({ status, progress }: { status: string; progress?: C
   );
 }
 
-export function failureLabel(t: Messages, code: string | null): string {
-  const failures = t.knowledge.failures;
-  return code && code in failures ? failures[code as keyof typeof failures] : failures.unknown;
-}
+export { failureLabel } from '@/components/knowledge/failure-label';

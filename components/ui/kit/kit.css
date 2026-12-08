@@ -287,6 +287,8 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
 .ui-note { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 14px; border-radius: 14px; font-size: 13px; font-weight: 700; line-height: 1.55; }
 .ui-note > svg { flex: none; width: 16px; height: 16px; }
 .ui-note > span:not(.ui-avatar) { min-width: 0; overflow-wrap: anywhere; }
+.ui-note > span:not(.ui-avatar):has(+ *) { flex: 1 1 auto; }
+.ui-note > .ui-btn { flex: none; }
 .ui-note b { font-weight: 900; }
 .ui-note a { font-weight: 900; text-decoration: underline; text-underline-offset: 2px; }
 /* A coral text link in a note (mock-up `.text-l`, e.g. the knowledge page's bounty banner) keeps its own look: underlined only on hover. */
@@ -372,6 +374,11 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
 .ui-dialog-icon.is-danger { background: var(--color-re-err-bg); color: var(--color-re-err-text); }
 .ui-dialog-body { min-height: 0; padding: 16px 20px; overflow-y: auto; }
 .ui-dialog-foot { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--color-re-line); background: var(--color-re-bg); }
+/* A white or secondary button in a dialog's footer is drawn flat, as the mock-up's dialog buttons (`.dlg-f .bt2`): no card, no shadow, a hairline edge to stand off the footer. */
+.ui-dialog-foot .ui-btn.is-white,
+.ui-dialog-foot .ui-btn.is-secondary { background: var(--color-re-bg); box-shadow: none; border: 1px solid var(--color-re-line); }
+.ui-dialog-foot .ui-btn.is-white:not(:disabled):hover,
+.ui-dialog-foot .ui-btn.is-secondary:not(:disabled):hover { background: #eef0f7; }
 @keyframes ui-pop {
   from { opacity: 0; transform: translateY(-8px) scale(0.98); }
   to { opacity: 1; transform: none; }
@@ -413,6 +420,8 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
 .ui-menu-item:is(:hover, :focus-visible) { background: var(--color-re-bg); }
 .ui-menu .ui-menu-item:focus-visible { outline-offset: -3px; }
 .ui-menu-item[aria-checked='true'] { color: var(--color-re-coral-600); }
+/* A step that removes something (移到回收站): the mock-up's `.qm button:last-child`. */
+.ui-menu-item.is-danger, .ui-menu-item.is-danger > svg { color: var(--color-re-err-text); }
 .ui-menu-item > svg { flex: none; width: 16px; height: 16px; color: var(--color-re-muted); }
 .ui-menu-item[aria-checked='true'] > svg { color: inherit; }
 .ui-menu-item > span:first-of-type { flex: 1; min-width: 0; }

@@ -1,6 +1,6 @@
 import type { Shape } from '@/i18n/format';
 
-/** What the new 我的 Ree pages (components/my-rees) add to `rees`, `reeSetup`, `knowledge` and `share`. */
+/** What the new 我的 Ree pages (components/my-rees) add to `rees`, `reeSetup` and `knowledge`. */
 export const zh = {
   tabs: { knowledge: '知识库', stats: '统计' },
   lede: '在这里手动建 Ree；也可以让 Claude、Codex 整理好资料，通过 MCP 来建。',
@@ -48,7 +48,7 @@ export const zh = {
     title: '还没有 Ree',
     body: '把文件、网页或者一个网站交给 Ree，它只根据这些资料回答，每句都带出处。',
     create: { title: '新建 Ree', body: '上传文件，或者加网页、网站、GitHub、文字。三步建好。', go: '开始' },
-    mcp: { title: '用 Claude / Codex 创建', body: '让它们在你的电脑上整理资料，通过 MCP 建好 Ree，你再来发布。', go: '看连接方法' },
+    mcp: { title: '用 Claude / Codex 创建', body: '让它们在你的电脑上整理资料，通过 MCP 建好 Ree。', go: '看连接方法' },
   },
   loadFailed: { title: '这一页没能打开', body: '出了点问题，请稍后再试。', retry: '重试' },
   mcp: {
@@ -61,10 +61,10 @@ export const zh = {
     connect: '接到你的工具',
     hint: { claude: '在终端里运行一次。先把环境变量 RE0_API_KEY 设成你的 key。', codex: '加到 Codex 的配置文件里，并在环境变量里设好 RE0_API_KEY。' },
     try: '试试这样说',
-    prompt: '读一下 ~/Documents/hdb 里的笔记，再看看 hdb.gov.sg 上讲转售流程的页面。用 re0 的 MCP 建一个「HDB 组屋转售指南」Ree：写好简介和 5 个示例问题，把这些资料加成知识。先别发布，建好告诉我。',
+    prompt: '读一下 ~/Documents/hdb 里的笔记，再看看 hdb.gov.sg 上讲转售流程的页面。用 re0 的 MCP 建一个「HDB 组屋转售指南」Ree：写好简介和 3 个示例问题，把这些资料加成知识，跑一次自测。先别发布，建好告诉我。',
     after: '建好以后',
     can: '它能做',
-    canList: ['建 Ree', '加知识：文件、网页、网站、GitHub、文字', '改名字、简介和示例问题', '看知识和统计'],
+    canList: ['建草稿 Ree', '加知识：文件、网页、网站、GitHub、文字', '改名字、简介和示例问题', '跑自测，看结果', '发布和设为公开', '改查询费', '删除 Ree'],
     afterNote: '它建的 Ree 会出现在「我的 Ree」里。key 能不能改东西，是建 key 时选的。',
     keys: '你的 key',
     noKeys: '还没有 key。',
@@ -116,11 +116,6 @@ export const zh = {
     danger: '危险区',
   },
   stats: { detail: '明细', previous: '上一段时间', next: '下一段时间' },
-  share: {
-    unpublishedTitle: '发布后才能分享',
-    unpublishedBody: '这个 Ree 还没有发布，分享页打不开。在设置里发布它，就能分享了。',
-    moderatedTitle: '已下架，不能分享',
-  },
 };
 
 export const en: Shape<typeof zh> = {
@@ -170,7 +165,7 @@ export const en: Shape<typeof zh> = {
     title: 'No Rees yet',
     body: 'Give a Ree your files, pages or a whole website. It answers only from them, with a source for every answer.',
     create: { title: 'New Ree', body: 'Upload files, or add pages, a website, a GitHub repo or text. Three steps.', go: 'Start' },
-    mcp: { title: 'Build with Claude / Codex', body: 'Let them sort your material on your computer and build the Ree over MCP. You publish it here.', go: 'How to connect' },
+    mcp: { title: 'Build with Claude / Codex', body: 'Let them sort your material on your computer and build the Ree over MCP.', go: 'How to connect' },
   },
   loadFailed: { title: 'This page could not load', body: 'Something went wrong. Please try again.', retry: 'Try again' },
   mcp: {
@@ -183,10 +178,10 @@ export const en: Shape<typeof zh> = {
     connect: 'Connect your tool',
     hint: { claude: 'Run this once in a terminal, with RE0_API_KEY set to your key.', codex: 'Add this to your Codex config and set RE0_API_KEY in your environment.' },
     try: 'Then ask something like',
-    prompt: 'Read my notes in ~/Documents/hdb and the resale pages on hdb.gov.sg. Use the re0 MCP to create a Ree called “HDB Resale Flat Guide”: write an intro and 5 sample questions, and add these as knowledge. Don’t publish yet; tell me when it’s ready.',
+    prompt: 'Read my notes in ~/Documents/hdb and the resale pages on hdb.gov.sg. Use the re0 MCP to create a Ree called “HDB Resale Flat Guide”: write an intro and 3 sample questions, add these as knowledge, and run a self-test. Don’t publish yet; tell me when it’s ready.',
     after: 'After that',
     can: 'It can',
-    canList: ['Create a Ree', 'Add knowledge: files, pages, websites, GitHub, text', 'Edit the name, intro and sample questions', 'Read its knowledge and stats'],
+    canList: ['Create a draft Ree', 'Add knowledge: files, pages, websites, GitHub, text', 'Edit the name, intro and sample questions', 'Run a self-test and read the results', 'Publish and make public', 'Change the creator fee', 'Delete a Ree'],
     afterNote: 'The Ree shows up in My Rees. Whether a key may change things is chosen when you create the key.',
     keys: 'Your keys',
     noKeys: 'No keys yet.',
@@ -238,9 +233,4 @@ export const en: Shape<typeof zh> = {
     danger: 'Danger zone',
   },
   stats: { detail: 'Details', previous: 'Previous period', next: 'Next period' },
-  share: {
-    unpublishedTitle: 'Publish it to share it',
-    unpublishedBody: 'This Ree is not published, so its share page cannot be opened. Publish it in its settings first.',
-    moderatedTitle: 'Taken down, so it can’t be shared',
-  },
 };

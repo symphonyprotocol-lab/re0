@@ -23,7 +23,7 @@ export function AccountPage({ title, lede, width, tight = false, back, aside, ch
   children: ReactNode;
 }) {
   return (
-    <Page width={width} className={tight ? 'acct-page is-tight' : 'acct-page'}>
+    <Page glow width={width} className={tight ? 'acct-page is-tight' : 'acct-page'}>
       {back && <BackLink {...back} />}
       <PageHead title={title} lede={lede} aside={aside} />
       {children}

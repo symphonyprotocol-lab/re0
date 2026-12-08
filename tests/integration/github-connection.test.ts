@@ -377,6 +377,8 @@ describe.skipIf(!TEST_DATABASE_URL)('GitHub connections', () => {
       const others = await saved(bystander.userId);
       const [before] = await saved(returning.userId);
       expect(await tokenOf(app, leaving.userId)).toBe(damage ? null : 'owner');
+      /* The connections tab offers to reauthorize one that cannot be opened (v48 gh-stale). */
+      expect(await app.connections.githubConnectionFor(leaving.userId)).toMatchObject({ stale: Boolean(damage) });
       expect(await saved(leaving.userId)).toHaveLength(1);
 
       signedIn.id = leaving.userId;

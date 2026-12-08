@@ -50,7 +50,7 @@ export function SelectionReview({ items }: { items: ActionItem[] }) {
           <li key={item.id}>{item.title}</li>
         ))}
       </ul>
-      {items.length > 5 && <p className="rkn-fine">{fill(t.knowledge.selection.andMore, { n: items.length - 5, total: items.length })}</p>}
+      {items.length > 5 && <p className="rkn-fine">{fill(plural(items.length - 5, t.knowledge.selection.andMore), { n: items.length - 5, total: items.length })}</p>}
     </>
   );
 }
@@ -143,7 +143,7 @@ export function KnowledgeDialogs({
     if (!result) return;
     const n = items.length;
     onDone(
-      action === 'trash' ? k.done.trashed : action === 'restore' ? fill(k.done.restored, { n }) : action === 'reprocess' ? fill(k.done.reprocess, { n }) : fill(k.done.scope, { n }),
+      action === 'trash' ? k.done.trashed : action === 'restore' ? fill(plural(n, k.done.restored), { n }) : action === 'reprocess' ? fill(plural(n, k.done.reprocess), { n }) : fill(plural(n, k.done.scope), { n }),
     );
   };
 
@@ -221,7 +221,7 @@ export function KnowledgeDialogs({
         onClose={onClose}
         small
         icon="book"
-        title={one ? one.title : fill(k.move.title, { n: items.length })}
+        title={one ? one.title : fill(plural(items.length, k.move.title), { n: items.length })}
         footer={
           <>
             {cancel}
@@ -241,7 +241,7 @@ export function KnowledgeDialogs({
             const result = await batch('move', items, extra);
             if (!result) return;
             const name = result.folder?.name ?? k.folders.unfiled;
-            onDone(result.changed ? fill(k.done.moved, { n: result.changed, folder: name }) : k.done.alreadyThere);
+            onDone(result.changed ? fill(plural(result.changed, k.done.moved), { n: result.changed, folder: name }) : k.done.alreadyThere);
           }}
         >
           {foldersFailed && (
@@ -304,7 +304,7 @@ export function KnowledgeDialogs({
       onClose={onClose}
       small
       danger={action === 'trash'}
-      icon={action === 'trash' ? 'trash' : action === 'restore' ? 'refresh' : action === 'pause' ? 'pause' : action === 'resume' ? 'play' : 'refresh'}
+      icon={action === 'trash' ? 'trash' : action === 'restore' ? 'undo' : action === 'pause' ? 'stop' : action === 'resume' ? 'play' : 'refresh'}
       title={titles[action]}
       footer={
         <>
