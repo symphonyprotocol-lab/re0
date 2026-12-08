@@ -12,6 +12,8 @@ export type ProcessingFailureCode =
   | 'source_forbidden'
   | 'source_too_large'
   | 'rate_limited'
+  | 'robots_disallowed'
+  | 'bot_challenge'
   | 'github_not_connected'
   | 'github_repo_not_found'
   | 'github_ref_not_found'

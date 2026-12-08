@@ -8,11 +8,17 @@
  * pages. Pages are fetched a few at a time, and the crawl stops at a time
  * budget so processing finishes inside the function's limit; what was
  * fetched by then is kept.
+ *
+ * Both ask robots.txt first (robots.ts): a page it disallows for
+ * `re0-knowledge` is never fetched, and one reached by a redirect is not
+ * kept. A bot check in place of a page fails in http.ts (`bot_challenge`),
+ * so it is never kept either.
  */
 import { PAGE_MAX_BYTES, SITE_MAX_PAGES } from '@/lib/constants';
 import { decodeEntities, htmlLinks, htmlTitle, htmlToMarkdown, isNoIndex } from './html';
 import { fetchDocument, type FetchedResource } from './http';
 import { ProcessingFailure } from './failure';
+import { assertRobotsAllow, robotsAllow, robotsCache, type Robots } from './robots';
 
 export interface WebPage {
   url: string;
@@ -44,7 +50,12 @@ function toPage(resource: FetchedResource): WebPage {
 
 /** One page, as Markdown. Throws `ProcessingFailure` when it cannot be read. */
 export async function fetchPage(target: string): Promise<WebPage> {
+  const robots = robotsCache();
+  const url = new URL(target);
+  assertRobotsAllow(await robots(url), url);
   const resource = await fetchDocument(target, { maxBytes: PAGE_MAX_BYTES });
+  const landed = new URL(resource.url);
+  if (landed.href !== url.href) assertRobotsAllow(await robots(landed), landed);
   if (!isReadable(resource)) throw new ProcessingFailure('unsupported_format', `${target} is ${resource.contentType}`);
   const page = toPage(resource);
   if (!page.markdown) throw new ProcessingFailure('empty_text', `${target} has no readable text`);
@@ -92,20 +103,15 @@ export function parseSitemap(body: string, base: URL): { sitemaps: URL[]; pages:
   return isIndex ? { sitemaps: readable, pages: [] } : { sitemaps: [], pages: found };
 }
 
-async function sitemapPages(entry: URL): Promise<URL[]> {
+async function sitemapPages(entry: URL, robots: Robots): Promise<URL[]> {
   const queue: URL[] = [];
-  try {
-    const robots = await fetchDocument(new URL('/robots.txt', entry.origin).toString(), { accept: 'text/plain', maxBytes: 256 * 1024 });
-    for (const match of robots.body.matchAll(/^\s*sitemap:\s*(\S+)/gim)) {
-      try {
-        const url = new URL(match[1]!, entry);
-        if (url.hostname === entry.hostname) queue.push(url);
-      } catch {
-        /* not a URL */
-      }
+  for (const line of robots.sitemaps) {
+    try {
+      const url = new URL(line, entry);
+      if (url.hostname === entry.hostname) queue.push(url);
+    } catch {
+      /* not a URL */
     }
-  } catch {
-    /* no robots.txt is the common case */
   }
   if (queue.length === 0) queue.push(new URL('/sitemap.xml', entry.origin));
   const pages: URL[] = [];
@@ -128,10 +134,12 @@ async function sitemapPages(entry: URL): Promise<URL[]> {
 
 /**
  * Every page of the site under `entry`, the entry first. The entry failing
- * is fatal; a page found from it failing is skipped. `onProgress` hears how
- * far it has got -- pages tried (`done`) of the pages found so far, at most
- * `maxPages` (`found`) -- once the sitemap is read and after every batch; it
- * is awaited, and its failure never stops the crawl.
+ * (robots.txt disallowing it included) is fatal; a page found from it
+ * failing is skipped, and one robots.txt disallows is never fetched.
+ * `onProgress` hears how far it has got -- pages tried (`done`) of the
+ * pages found so far, at most `maxPages` (`found`) -- once the sitemap is
+ * read and after every batch; it is awaited, and its failure never stops
+ * the crawl.
  */
 export async function crawlSite(
   entry: URL,
@@ -141,16 +149,22 @@ export async function crawlSite(
   const now = options.now ?? Date.now;
   const deadline = now() + (options.budgetMs ?? CRAWL_BUDGET_MS);
 
+  const robots = robotsCache();
+  assertRobotsAllow(await robots(entry), entry);
   const first = await fetchDocument(entry.toString(), { maxBytes: PAGE_MAX_BYTES });
   if (!isReadable(first)) throw new ProcessingFailure('unsupported_format', `${entry} is ${first.contentType}`);
+  const landed = new URL(first.url);
+  if (landed.href !== entry.href) assertRobotsAllow(await robots(landed), landed);
   /* A redirect at the root (`/` → `/docs/`) moves the scope with it, but never off the host. */
-  const root = new URL(first.url).hostname === entry.hostname ? new URL(first.url) : entry;
+  const root = landed.hostname === entry.hostname ? landed : entry;
+  /* In-scope pages share the root's host; its scheme is the one they are fetched with. */
+  const rules = await robots(root);
 
   const seen = new Set<string>([pageKey(entry), pageKey(root)]);
   const queue: URL[] = [];
   const enqueue = (url: URL): void => {
     const key = pageKey(url);
-    if (seen.has(key) || !inScope(url, root)) return;
+    if (seen.has(key) || !inScope(url, root) || !robotsAllow(rules, url)) return;
     seen.add(key);
     queue.push(url);
   };
@@ -164,7 +178,7 @@ export async function crawlSite(
     if (page.markdown) pages.push(page);
   };
   keep(first);
-  for (const url of await sitemapPages(root)) enqueue(url);
+  for (const url of await sitemapPages(root, rules)) enqueue(url);
 
   let tried = 1;
   const report = async (): Promise<void> => {
@@ -188,8 +202,10 @@ export async function crawlSite(
     const results = await Promise.allSettled(batch.map((url) => fetchDocument(url.toString(), { maxBytes: PAGE_MAX_BYTES })));
     for (const result of results) {
       if (result.status !== 'fulfilled' || !isReadable(result.value)) continue;
-      /* A redirect off the site is not a page of it. */
-      if (!inScope(new URL(result.value.url), root) && result.value.url !== root.href) continue;
+      /* A redirect off the site is not a page of it, nor one robots.txt disallows. */
+      const landedAt = new URL(result.value.url);
+      if (!inScope(landedAt, root) && result.value.url !== root.href) continue;
+      if (!robotsAllow(await robots(landedAt), landedAt)) continue;
       if (pages.length < maxPages) keep(result.value);
     }
     tried += batch.length;

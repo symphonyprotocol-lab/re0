@@ -12,15 +12,17 @@ import type { Shape } from '@/i18n/format';
  *      (`assertFetchable`, `publicOnlyDispatcher`, credentials dropped on a
  *      change of origin); the GitHub exception: connectors/github.ts (the
  *      owner's `github_connection` token for what it can see).
- *   2. no bot checks solved, refused or throttled pages skipped: http.ts
- *      (401/403 `source_forbidden`, 429 `rate_limited`) and
- *      connectors/web.ts `crawlSite` (a failed page is left out).
- *   3. a crawl stays under the starting path, at most {pages} pages,
+ *   2. robots.txt Disallow for `*` and `re0-knowledge` followed, and
+ *      nothing fetched while robots.txt can't be reached:
+ *      connectors/robots.ts, asked by web.ts `fetchPage` and `crawlSite`.
+ *   3. a bot check stops the fetch and is never kept, no paywalls got
+ *      around, refused or throttled pages skipped: http.ts `botChallenge`
+ *      (`bot_challenge`), 401/403 `source_forbidden`, 429 `rate_limited`;
+ *      web.ts `crawlSite` leaves a failed page out.
+ *   4. a crawl stays under the starting path, at most {pages} pages,
  *      noindex skipped: web.ts `inScope`, `SITE_MAX_PAGES`
  *      (lib/constants.ts), `isNoIndex` (connectors/html.ts).
- *   4. the User-Agent names re0-knowledge: http.ts `USER_AGENT`.
- * robots.txt Disallow and stopping on a bot challenge are not done yet;
- * add them here only with the code.
+ *   5. the User-Agent names re0-knowledge: http.ts `USER_AGENT`.
  *
  * `table.reasons`: a Chinese sentence for a seeded row's English `reason`,
  * by domain; a row without one shows its English reason, labelled.
@@ -55,7 +57,8 @@ export const zh = {
     title: 're0 怎么抓网页',
     items: [
       '只抓公开地址的网页，不登录，也不带 cookie。只有一个例外：你连接了 GitHub 的话，re0 用你自己的 GitHub 登录读取它能看到的仓库。',
-      '不破解机器人检查，也不绕过付费墙。被网站拒绝或限流的网页会被跳过。',
+      '遵守 robots.txt：对所有爬虫（*）或对 re0-knowledge 禁止的网页不抓。robots.txt 暂时打不开时，先不抓这个网站，稍后再试。',
+      '遇到机器人检查就停下，不去破解，那个网页不会被收录；也不绕过付费墙。被网站拒绝或限流的网页会被跳过。',
       '抓整个网站时，只抓起始地址所在路径下的网页，最多 {pages} 页，标了 noindex 的网页不收。',
       're0 在 User-Agent 里写明自己是 re0-knowledge。',
     ],
@@ -103,7 +106,8 @@ export const en: Shape<typeof zh> = {
     title: 'How re0 fetches pages',
     items: [
       'Only public addresses. re0 never logs in or sends cookies, except that a GitHub source you connect is read with your own GitHub sign-in, for the repositories it can see.',
-      're0 doesn’t solve bot checks or get around paywalls. A page that is refused or throttled is skipped.',
+      're0 follows robots.txt: a page it disallows for all crawlers (*) or for re0-knowledge is not fetched. While a site’s robots.txt can’t be reached, re0 fetches nothing from that site and tries again later.',
+      'A bot check stops re0: it doesn’t solve it, and that page is not added. re0 doesn’t get around paywalls either. A page that is refused or throttled is skipped.',
       'A site crawl stays under the starting path, fetches at most {pages} pages, and skips pages marked noindex.',
       're0 names itself re0-knowledge in the User-Agent.',
     ],

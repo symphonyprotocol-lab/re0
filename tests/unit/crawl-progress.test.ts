@@ -12,7 +12,10 @@ vi.mock('@/lib/infra/connectors/http', () => ({
   fetchDocument: async (target: string): Promise<FetchedResource> => {
     fetched.push(target);
     const url = new URL(target);
-    if (url.pathname === '/robots.txt') throw new Error('no robots');
+    if (url.pathname === '/robots.txt') {
+      const { ProcessingFailure } = await import('@/lib/infra/connectors/failure');
+      throw new ProcessingFailure('source_missing', 'no robots.txt');
+    }
     /* The entry links to thirteen pages; each of those is a leaf. */
     const links = url.pathname === '/' ? Array.from({ length: 13 }, (_, i) => `<a href="/p${i + 1}">Page ${i + 1}</a>`).join('') : '';
     return { url: target, status: 200, headers: new Headers(), contentType: 'text/html', body: `<html><head><title>${url.pathname}</title></head><body><p>Some text on ${url.pathname}.</p>${links}</body></html>` };

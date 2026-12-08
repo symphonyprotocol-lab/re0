@@ -10,6 +10,10 @@
  * refuses it if any answer is private (loopback, RFC 1918, CGNAT,
  * link-local / metadata, v4-mapped v6, ...), and dials only the address it
  * checked, so DNS rebinding cannot swap it between check and connect.
+ *
+ * A bot check answered in place of the resource (`botChallenge`) is a
+ * failure, `bot_challenge`: re0 does not solve it, and the page it served
+ * is never handed on as content.
  */
 import { meterTransfer } from '@/lib/infra/ai/provider-meter';
 import { isPublicHost } from '@/lib/domain/sources';
@@ -54,6 +58,27 @@ export function assertFetchable(url: URL): void {
   if (!isPublicHost(url.hostname) || (isIP(literal) && !isPublicAddress(literal))) {
     throw new ProcessingFailure('source_forbidden', 'a local or private address is not a source');
   }
+}
+
+/**
+ * Why a response is a bot check rather than the resource, or null: AWS
+ * WAF's `x-amzn-waf-action` (its challenge is a 202, its CAPTCHA a 405),
+ * Cloudflare's `cf-mitigated: challenge`, or, when a proxy dropped those
+ * headers, the challenge page itself (Cloudflare's `_cf_chl_opt` and
+ * 「Just a moment...」 interstitial, AWS WAF's `gokuProps`). Cloudflare's
+ * ordinary pages carry a `/cdn-cgi/challenge-platform/` script too, so that
+ * alone is not a sign.
+ */
+export function botChallenge(headers: Headers, body = ''): string | null {
+  const waf = headers.get('x-amzn-waf-action');
+  if (waf) return `x-amzn-waf-action: ${waf}`;
+  const mitigated = headers.get('cf-mitigated');
+  if (mitigated) return `cf-mitigated: ${mitigated}`;
+  if (!body) return null;
+  const head = body.slice(0, 64 * 1024);
+  if (/window\._cf_chl_opt\b/.test(head) || /<title>\s*Just a moment(\.\.\.|…)\s*<\/title>/i.test(head)) return 'a Cloudflare challenge page';
+  if (/\bwindow\.gokuProps\b/.test(head)) return 'an AWS WAF challenge page';
+  return null;
 }
 
 /** `retry-after` (seconds or an HTTP date), else GitHub's `x-ratelimit-reset` once the quota is spent. */
@@ -163,6 +188,11 @@ export async function fetchBytes(target: string, options: FetchOptions = {}): Pr
       if (isPrivateAddressFailure(error)) throw new ProcessingFailure('source_forbidden', `${url.host} resolves to a local or private address`);
       throw new ProcessingFailure('source_unreachable', `${url.host} did not answer`);
     }
+    const challenged = botChallenge(response.headers);
+    if (challenged) {
+      await response.body?.cancel().catch(() => undefined);
+      throw new ProcessingFailure('bot_challenge', `${url.host} answered with a bot check (${challenged})`, response.status);
+    }
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get('location');
       await response.body?.cancel();
@@ -200,12 +230,16 @@ export async function fetchBytes(target: string, options: FetchOptions = {}): Pr
       throw error;
     }
     meterTransfer('fetch', bytes.length);
+    const contentType = (response.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+    const body = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+    const page = contentType === '' || contentType.includes('html') ? botChallenge(new Headers(), body) : null;
+    if (page) throw new ProcessingFailure('bot_challenge', `${url.host} answered with a bot check (${page})`, response.status);
     return {
       url: url.toString(),
       status: response.status,
       headers: response.headers,
-      contentType: (response.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? '',
-      body: new TextDecoder('utf-8', { fatal: false }).decode(bytes),
+      contentType,
+      body,
       bytes,
     };
   }
