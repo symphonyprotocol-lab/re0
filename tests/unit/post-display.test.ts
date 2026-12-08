@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n/client';
 import { messages } from '@/i18n';
-import { PLAIN_SOURCE_MAX, plainOf, previewOf } from '@/lib/domain/public-qa';
+import { PLAIN_SOURCE_MAX, markdownAsText, plainOf, previewOf } from '@/lib/domain/public-qa';
 import type { PostView } from '@/lib/domain/post';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/p/x', useRouter: () => ({ refresh: () => {}, push: () => {} }), useSearchParams: () => new URLSearchParams() }));
@@ -37,16 +37,23 @@ describe('plainOf', () => {
     expect(plainOf('**bold** [link](https://example.com) | cell')).toBe('bold link cell');
   });
 
-  it('takes linear time on long, degenerate input', () => {
+  it('keeps emphasis inside bold, and bold and strikethrough within a line', () => {
+    expect(plainOf('**a *b* c** __x__ ~~gone~~ **two\nlines**')).toBe('a b c x gone **two lines**');
+    expect(plainOf('| a | b |\n| :--- | ---: |\n---|---\n```js\ncode\n```')).toBe('a b code');
+  });
+
+  it('takes linear time on long, degenerate input, without the cap', () => {
     const n = 200_000;
     const inputs = {
       spaces: `${' '.repeat(n)}x`, newlines: `${'\n'.repeat(n)}x`, mixed: `${' \n\t'.repeat(n / 3)}x`, brackets: '['.repeat(n), linkOpen: '[a]('.repeat(n / 4), linkNested: '[a](('.repeat(n / 5),
       images: '!['.repeat(n / 2), bold: '**a'.repeat(n / 3), stars: '*a'.repeat(n / 2), strike: '~~a'.repeat(n / 3), bars: ' |'.repeat(n / 2), table: '|---'.repeat(n / 4), fences: '```\na'.repeat(n / 5), lists: '1. '.repeat(n / 3),
+      fenceRun: '```'.repeat(n / 3), tableIndent: `${' \t'.repeat(n / 2)}x`, tableTail: `|---|${' '.repeat(n)}x`, boldOpen: '**a '.repeat(n / 4), underlineOpen: '__a '.repeat(n / 4), strikeOpen: '~~a '.repeat(n / 4),
     };
+    /* Linear, each runs in a few ms here; a quadratic pattern takes seconds at this length. */
     for (const [name, text] of Object.entries(inputs)) {
       const started = performance.now();
-      plainOf(text);
-      expect(performance.now() - started, name).toBeLessThan(250);
+      markdownAsText(text);
+      expect(performance.now() - started, name).toBeLessThan(50);
     }
   });
 });
