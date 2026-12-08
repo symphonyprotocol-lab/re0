@@ -1,6 +1,7 @@
 import { listFeed } from '@/lib/services/posts';
 import type { PostPage, PostView as Post } from '@/lib/domain/post';
 import { PostView } from '@/components/post-page/post-view';
+import { SuggestedRail } from '@/components/post-page/suggested-rees';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { ReeMarkAvatar } from '@/components/ui/kit/parts';
@@ -23,6 +24,8 @@ export async function PostPageView({ post, viewerId, t, locale, quoting: given }
     ? [...post.answers, ...post.followups.flatMap((round) => round.answers)].filter((entry, at, all) => all.findIndex((other) => other.reeId === entry.reeId) === at)
     : post.answers.filter((entry) => ['answered', 'queued', 'answering'].includes(entry.state));
   const mine = 'mine' in post.author && post.author.mine;
+  /* v48: on the author's own public post no Ree answered, under the AI's answer, the rail names the Rees that may know instead. */
+  const suggesting = mine && !isPrivate && post.status === 'published' && !post.deleted && rees.length === 0 && post.answered === 0 && post.aiAnswer?.state === 'answered';
   return (
     <div className="postpg">
       <div className="postpg-main">
@@ -35,22 +38,26 @@ export async function PostPageView({ post, viewerId, t, locale, quoting: given }
             <span>{fill(w.spent, { n: formatNumber(post.spent, locale) })}</span>
           </section>
         )}
-        <section className="postpg-rel">
-          <h2>{isPrivate ? w.railPrivateRees : w.railRees}</h2>
-          {rees.length === 0 ? (
-            <p className="postpg-rel-none">—</p>
-          ) : (
-            rees.map((entry) => (
-              <Link key={entry.id} href={`/r/${entry.reeSlug}`} className="postpg-mini">
-                <ReeMarkAvatar ree={{ id: entry.reeId, name: entry.reeName, avatar: entry.reeAvatar, color: entry.reeColor }} size={32} />
-                <span>
-                  <b>{entry.reeName}</b>
-                  <small>{fill(w.price, { n: formatNumber(entry.price, locale) })}</small>
-                </span>
-              </Link>
-            ))
-          )}
-        </section>
+        {suggesting ? (
+          <SuggestedRail postId={post.id} />
+        ) : (
+          <section className="postpg-rel">
+            <h2>{isPrivate ? w.railPrivateRees : w.railRees}</h2>
+            {rees.length === 0 ? (
+              <p className="postpg-rel-none">—</p>
+            ) : (
+              rees.map((entry) => (
+                <Link key={entry.id} href={`/r/${entry.reeSlug}`} className="postpg-mini">
+                  <ReeMarkAvatar ree={{ id: entry.reeId, name: entry.reeName, avatar: entry.reeAvatar, color: entry.reeColor }} size={32} />
+                  <span>
+                    <b>{entry.reeName}</b>
+                    <small>{fill(w.price, { n: formatNumber(entry.price, locale) })}</small>
+                  </span>
+                </Link>
+              ))
+            )}
+          </section>
+        )}
         {isPrivate && (
           <section className="postpg-rel">
             <ul className="postpg-rules">

@@ -85,6 +85,7 @@ import { generationForUser } from '@/lib/services/generation';
 import { audit } from '@/lib/services/admin';
 import { adminAiAnswers, aiAnswersFor, aiRoundKey, answerWithAi, type AdminAiAnswer, type AiAnswerer } from '@/lib/services/ai-answers';
 import { notify } from '@/lib/services/notices';
+import { dropFollows, followedBy, tellFollowers } from '@/lib/services/post-follows';
 import { grantTaskReward } from '@/lib/services/task-rewards';
 import { modelJudge, type Judge } from '@/lib/services/public-qa';
 import { questionRewriter } from '@/lib/services/question-rewrite';
@@ -958,7 +959,7 @@ export function answerView(row: AnswerRow, voted: Set<string>, whole: boolean, o
  */
 async function viewsOf(rows: PostRow[], viewerId: string | undefined, options: { whole: boolean; onlyRee?: string }): Promise<PostView[]> {
   const ids = rows.map((row) => row.id);
-  const [answers, saved, postVoted] = await Promise.all([answersFor(ids), savedBy(viewerId, ids), postVotedBy(viewerId, ids)]);
+  const [answers, saved, postVoted, followed] = await Promise.all([answersFor(ids), savedBy(viewerId, ids), postVotedBy(viewerId, ids), followedBy(viewerId, ids)]);
   const voted = await votedBy(viewerId, answers.map((row) => row.id));
   /* A private post is only ever read by its author (the queries above made sure). */
   const ownPrivate = new Set(rows.filter((row) => row.visibility === 'private' && viewerId && row.userId === viewerId).map((row) => row.id));
@@ -1010,6 +1011,7 @@ async function viewsOf(rows: PostRow[], viewerId: string | undefined, options: {
       helpful: shown.reduce((sum, entry) => sum + entry.helpful, 0) + row.helpfulCount,
       voted: postVoted.has(row.id),
       saved: saved.has(row.id),
+      following: followed.has(row.id),
       createdAt: (row.publishedAt ?? row.createdAt).toISOString(),
       answers: listed.map((entry) => answerView(entry, voted, options.whole, ownPrivate.has(row.id) ? { unvoted } : null, viewerId, unvoted)),
       quote: row.quoteKind ? (quotes.get(row.id) ?? { kind: row.quoteKind, available: false }) : null,
@@ -1335,12 +1337,16 @@ export async function listSavedPosts(userId: string, page = 1, size = POST_PAGE_
 /** The author moves a post to the trash (gone for everyone else at once) or back. */
 export async function setPostTrashed(userId: string, id: string, trashed: boolean, now = new Date()): Promise<boolean> {
   if (!isUuid(id)) return false;
-  const rows = await db()
-    .update(post)
-    .set({ deletedAt: trashed ? now : null })
-    .where(and(eq(post.id, id), authoredBy(userId), trashed ? isNull(post.deletedAt) : isNotNull(post.deletedAt)))
-    .returning({ id: post.id });
-  return rows.length > 0;
+  return db().transaction(async (tx) => {
+    const rows = await tx
+      .update(post)
+      .set({ deletedAt: trashed ? now : null })
+      .where(and(eq(post.id, id), authoredBy(userId), trashed ? isNull(post.deletedAt) : isNotNull(post.deletedAt)))
+      .returning({ id: post.id });
+    /* Nobody waits for answers to a post in the trash ("有答案时通知我"): restoring it does not bring them back. */
+    if (rows.length > 0 && trashed) await dropFollows(tx, id);
+    return rows.length > 0;
+  });
 }
 
 /** Trashed posts older than 30 days go for good, with their answers. Hourly cron. */
@@ -1686,9 +1692,10 @@ export async function requestReeAnswer(userId: string, postId: string, reeId: st
   const made = await db().transaction(async (tx) => {
     /* The post's own lock order (as `finishPost`): two requests at once take turns. */
     await tx.select({ id: post.id }).from(post).where(eq(post.id, postId)).for('update');
-    const round = await tx.select({ reeId: answer.reeId, state: answer.state }).from(answer).where(and(eq(answer.postId, postId), firstRound()));
+    const round = await tx.select({ reeId: answer.reeId, state: answer.state, offered: answer.offered, decidedAt: answer.decidedAt }).from(answer).where(and(eq(answer.postId, postId), firstRound()));
     if (round.some((entry) => entry.reeId === reeId)) return 'already' as const;
-    if (round.some((entry) => ['queued', 'answering', 'awaiting'].includes(entry.state))) return 'busy' as const;
+    /* An offer still waiting for the author (我的 Ree 能答) is not theirs to wait on: they may still ask a Ree. */
+    if (round.some((entry) => ['queued', 'answering', 'awaiting'].includes(entry.state) && !(entry.state === 'awaiting' && entry.offered && entry.decidedAt === null))) return 'busy' as const;
     /* The base fee is held in this transaction: no row is left answering without one (review S1). */
     const [row] = await tx
       .insert(answer)
@@ -1699,6 +1706,50 @@ export async function requestReeAnswer(userId: string, postId: string, reeId: st
   });
   if (made === 'already' || made === 'busy') return { ok: false, error: made };
   return { ok: true, id: made.id, state: made.state };
+}
+
+export type ReeOfferOutcome = { ok: true; id: string } | { ok: false; error: 'not_found' | 'own' | 'unavailable' | 'already' | 'answered' | 'full' };
+
+/**
+ * "我的 Ree 能答" (v48, Explore's unanswered cards): a Ree's owner offers one
+ * of their own Rees to answer a public post no Ree has answered yet. Nothing
+ * is taken from the post's author without asking: the offer waits for them
+ * (`awaiting`, `offered`) like a paid Ree's request, they are told of it
+ * (`post_ree_offer`), and they agree (`agreePaidAnswer`: the base fee, and a
+ * paid Ree's fee, held then) or decline. What the offerer learns does not
+ * depend on the author's side. The Ree must be the caller's, public, taking
+ * posts and with ready knowledge (`unavailable`). Refused on the caller's
+ * own post (`own`: they ask a Ree with 请 Ree 回答), once a Ree's answer can
+ * be read (`answered`), for a Ree already asked here (`already`), and when
+ * the round already has `POST_MAX_ANSWERS` Rees answering, waiting or
+ * answered (`full`). Only posts with an author (not RE0's examples or
+ * visitors' questions).
+ */
+export async function offerReeAnswer(ownerId: string, postId: string, reeId: string, now = new Date()): Promise<ReeOfferOutcome> {
+  if (!isUuid(postId) || !isUuid(reeId)) return { ok: false, error: 'not_found' };
+  const [target] = await db()
+    .select({ id: post.id, userId: post.userId, source: post.source, question: post.question, answerState: post.answerState, shown: sql<boolean>`${hasShownAnswer()}` })
+    .from(post)
+    .where(and(eq(post.id, postId), visiblePost()))
+    .limit(1);
+  if (!target || target.answerState !== 'done' || target.source !== 'post' || !target.userId) return { ok: false, error: 'not_found' };
+  const author = target.userId;
+  if (author === ownerId) return { ok: false, error: 'own' };
+  if (target.shown) return { ok: false, error: 'answered' };
+  const [candidate] = await db().select({ id: ree.id, name: ree.name }).from(ree).where(and(eq(ree.id, reeId), eq(ree.ownerId, ownerId), requestOpen())).limit(1);
+  if (!candidate || !(await readyRees([reeId])).has(reeId)) return { ok: false, error: 'unavailable' };
+  const made = await db().transaction(async (tx) => {
+    /* The post's own lock order (as `requestReeAnswer`): offers and requests at once take turns. */
+    await tx.select({ id: post.id }).from(post).where(eq(post.id, postId)).for('update');
+    const round = await tx.select({ reeId: answer.reeId, state: answer.state }).from(answer).where(and(eq(answer.postId, postId), firstRound()));
+    if (round.some((entry) => entry.reeId === reeId)) return 'already' as const;
+    if (round.filter((entry) => ['queued', 'answering', 'awaiting', 'answered'].includes(entry.state)).length >= POST_MAX_ANSWERS) return 'full' as const;
+    const [row] = await tx.insert(answer).values({ postId, reeId, mentioned: false, offered: true, similarity: null, state: 'awaiting', createdAt: now }).returning({ id: answer.id });
+    await notify(tx, { userId: author, kind: 'post_ree_offer', params: { question: target.question.slice(0, 80), ree: candidate.name.slice(0, 80) }, refId: postId });
+    return { id: row!.id };
+  });
+  if (made === 'already' || made === 'full') return { ok: false, error: made };
+  return { ok: true, id: made.id };
 }
 
 /** The author does not want this Ree's answer: it is gone for good. Nothing was charged for it. */
@@ -1776,6 +1827,12 @@ export async function closeAnswer(id: string, result: AnswerResult, now: Date): 
       await tx.update(answer).set({ state: result.state, model: result.model }).where(eq(answer.id, id));
     }
     await recount(tx, target.postId);
+    /*
+     * "有答案时通知我": its followers, once, when this answer is the first they
+     * can read. After `recount`, which holds the post row: every path takes
+     * the post row before the followers' lock (post-follows.ts `lockFollows`).
+     */
+    if (result.state === 'answered' && target.followupId === null) await tellFollowers(tx, target.postId, id);
   });
 }
 
@@ -2137,6 +2194,8 @@ export async function adminSetPost(administratorId: string, id: string, show: bo
     if (show) {
       await tx.update(post).set({ status: 'published', hiddenBy: null, reportCount: 0 }).where(eq(post.id, id));
       await tx.delete(schema.postReport).where(eq(schema.postReport.postId, id));
+      /* Shown again: those still waiting on it hear of an answer it has (有答案时通知我). */
+      await tellFollowers(tx, id);
     } else {
       await tx.update(post).set({ status: 'hidden', hiddenBy: 'admin' }).where(eq(post.id, id));
       await flagQuoting(tx, id);

@@ -39,7 +39,7 @@ const public_: AiAnswerView = { ...answered, cost: 0, mine: false };
 const base: PostView = {
   id: '00000000-0000-4000-8000-000000000001', visibility: 'public', title: null, pinned: false, archived: false, publishedCopyId: null, question: '龟背竹叶子发黄卷边？', detail: '', lang: 'zh', category: null,
   author: { kind: 'user', name: '林夏', avatar: null, mine: true }, status: 'published', answerState: 'done', answered: 0, candidates: 4, skipped: 4,
-  helpful: 0, voted: false, saved: false, createdAt: '2026-11-20T00:00:00.000Z', answers: [],
+  helpful: 0, voted: false, saved: false, following: false, createdAt: '2026-11-20T00:00:00.000Z', answers: [],
   summary: null, summaryStale: false, summaryRewriteFree: false, hiddenBy: null, quote: null, quotes: 0, images: [], channels: [], paidRequests: [], spent: null,
   aiAnswer: answered, followupCount: 0, followups: [], followupCandidates: [], followupBlocked: null, followupAiOnly: false, deleted: false,
 };
@@ -107,7 +107,9 @@ describe('the asker reads the AI answer, marked as no Ree’s', () => {
     expect(html).toContain(`>${zh.postPage.copy}</button>`);
     expect(html).not.toContain(`>${zh.postPage.unhelpful}</button>`);
     expect(html).toContain(zh.postPage.guideTitle);
-    for (const label of [zh.postPage.rephrase, a.mention, zh.postPage.build]) expect(html).toContain(`${label}</b>`);
+    for (const label of [zh.postPage.rephrase, zh.postPage.build]) expect(html).toContain(`${label}</b>`);
+    /* 这些 Ree 可能知道 loads after the page; "@ 一个 Ree" only if it finds none (v48). */
+    expect(html).not.toContain(`${a.mention}</b>`);
     /* No box to go back to: 换个说法 opens the post window, the question kept in the tab, not in the address. */
     expect(html).toContain('compose=public&amp;draft=handoff"');
     expect(html).not.toContain('ask=');
