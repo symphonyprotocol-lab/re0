@@ -20,7 +20,7 @@ import { PAGE_MAX_BYTES, SITE_MAX_PAGES } from '@/lib/constants';
 import { decodeEntities, htmlLinks, htmlTitle, htmlToMarkdown, isNoIndex } from './html';
 import { fetchDocument, type FetchedResource, type FetchOptions } from './http';
 import { ProcessingFailure } from './failure';
-import { robotsAllow, robotsCache, robotsCheck, type Robots } from './robots';
+import { MAX_URL_LENGTH, robotsAllow, robotsCache, robotsCheck, type Robots } from './robots';
 
 export interface WebPage {
   url: string;
@@ -100,8 +100,17 @@ export function parseSitemap(body: string, base: URL): { sitemaps: URL[]; pages:
   return isIndex ? { sitemaps: readable, pages: [] } : { sitemaps: [], pages: found };
 }
 
-/** The sitemap's pages under `entry`; each sitemap is fetched with `options` (robots.txt asked first). */
-async function sitemapPages(entry: URL, robots: Robots, options: FetchOptions): Promise<URL[]> {
+/** The site asked for a bot check or to slow down: the crawl stops there. */
+function stopsCrawl(error: unknown): boolean {
+  return error instanceof ProcessingFailure && (error.code === 'bot_challenge' || error.code === 'rate_limited');
+}
+
+/**
+ * The sitemap's pages under `entry`; each sitemap is fetched with `options`
+ * (robots.txt asked first). `stopped` when a sitemap answered with a bot
+ * check or a throttle.
+ */
+async function sitemapPages(entry: URL, robots: Robots, options: FetchOptions): Promise<{ pages: URL[]; stopped: boolean }> {
   const queue: URL[] = [];
   for (const line of robots.sitemaps) {
     try {
@@ -123,18 +132,20 @@ async function sitemapPages(entry: URL, robots: Robots, options: FetchOptions): 
       const parsed = parseSitemap(resource.body, new URL(resource.url));
       for (const child of parsed.sitemaps) if (child.hostname === entry.hostname) queue.push(child);
       for (const page of parsed.pages) if (inScope(page, entry)) pages.push(page);
-    } catch {
+    } catch (error) {
+      if (stopsCrawl(error)) return { pages, stopped: true };
       /* a missing, broken or disallowed sitemap leaves the link walk */
     }
   }
-  return pages;
+  return { pages, stopped: false };
 }
 
 /**
  * Every page of the site under `entry`, the entry first. The entry failing
  * (robots.txt disallowing it included) is fatal. A page found from it
  * failing is skipped, and one robots.txt disallows is never fetched; a bot
- * check or a throttle ends the crawl after that batch, `truncated`.
+ * check or a throttle, on a sitemap or a page, ends the crawl there,
+ * `truncated`, keeping what was fetched.
  * `onProgress` hears how far it has got -- pages tried (`done`) of the
  * pages found so far, at most `maxPages` (`found`) -- once the sitemap is
  * read and after every batch; it is awaited, and its failure never stops
@@ -163,7 +174,7 @@ export async function crawlSite(
   const queue: URL[] = [];
   const enqueue = (url: URL): void => {
     const key = pageKey(url);
-    if (seen.has(key) || !inScope(url, root)) return;
+    if (url.href.length > MAX_URL_LENGTH || seen.has(key) || !inScope(url, root)) return;
     if (url.origin === root.origin && !robotsAllow(rules, url)) return;
     seen.add(key);
     queue.push(url);
@@ -178,7 +189,13 @@ export async function crawlSite(
     if (page.markdown) pages.push(page);
   };
   keep(first);
-  for (const url of await sitemapPages(root, rules, fetchOptions)) enqueue(url);
+  const sitemaps = await sitemapPages(root, rules, fetchOptions);
+  if (sitemaps.stopped) {
+    /* Stopped at the sitemap: the entry is all there is. */
+    if (pages.length === 0) throw new ProcessingFailure('empty_text', `${entry} has no readable pages`);
+    return { pages, truncated: true };
+  }
+  for (const url of sitemaps.pages) enqueue(url);
 
   let tried = 1;
   const report = async (): Promise<void> => {
@@ -203,8 +220,8 @@ export async function crawlSite(
     let stop = false;
     for (const result of results) {
       if (result.status === 'rejected') {
-        /* The site asked for a bot check or to slow down: stop here, keeping what was fetched. */
-        if (result.reason instanceof ProcessingFailure && (result.reason.code === 'bot_challenge' || result.reason.code === 'rate_limited')) stop = true;
+        /* Keeping what was fetched. */
+        if (stopsCrawl(result.reason)) stop = true;
         continue;
       }
       if (!isReadable(result.value)) continue;

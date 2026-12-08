@@ -7,8 +7,9 @@
  * Which rules: the group naming `re0-knowledge` if there is one (even one
  * with no rules, which allows everything), else the `*` group. Inside it the
  * longest matching rule wins, and `Allow` wins a tie. `*` matches any run
- * of characters and a final `$` anchors the end, matched in linear time
- * (`matches`) on paths and rules both percent-encoded the same way.
+ * of characters and a final `$` anchors the end (`matches`, segment by
+ * segment), on paths and rules both percent-encoded the same way. A URL
+ * over `MAX_URL_LENGTH` is not fetched at all.
  *
  * When robots.txt can't be read (RFC 9309 2.3.1):
  * - none there, refused, or a bot check in its place (a 4xx, `source_missing`,
@@ -41,6 +42,10 @@ const ROBOTS_TIMEOUT_MS = 10_000;
  */
 const MAX_PATTERN_LENGTH = 2048;
 const MAX_WILDCARDS = 64;
+/** The rules kept per group, by their patterns' total length; the rest are dropped. */
+const MAX_GROUP_PATTERN_BYTES = 128 * 1024;
+/** Links and redirects longer than this are not fetched (web.ts, `robotsCheck`). */
+export const MAX_URL_LENGTH = 4096;
 
 export interface Rule {
   allow: boolean;
@@ -48,6 +53,8 @@ export interface Rule {
   pattern: string;
   /** A final `$`: the path must end where the pattern does. */
   anchored: boolean;
+  /** `pattern` split on `*`, for `matches`. */
+  segments: string[];
   /** The rule as written was this long: the longest match wins. */
   length: number;
 }
@@ -69,12 +76,17 @@ function token(value: string): string {
 }
 
 /**
- * One spelling for a path or a rule (RFC 9309 2.2.2): `%xx` with upper-case
- * hex, and every character outside printable ASCII percent-encoded as UTF-8.
+ * One spelling for a path or a rule (RFC 9309 2.2.2, RFC 3986 6.2.2): an
+ * escaped unreserved character (`%7E` for `~`) decoded, other `%xx` with
+ * upper-case hex, and every character outside printable ASCII
+ * percent-encoded as UTF-8.
  */
 export function normalize(path: string): string {
   return path
-    .replace(/%[0-9a-f]{2}/gi, (escape) => escape.toUpperCase())
+    .replace(/%[0-9a-f]{2}/gi, (escape) => {
+      const char = String.fromCharCode(parseInt(escape.slice(1), 16));
+      return /[A-Za-z0-9._~-]/.test(char) ? char : escape.toUpperCase();
+    })
     .replace(/[^\x21-\x7e]/gu, (char) => {
       try {
         return encodeURIComponent(char);
@@ -96,7 +108,7 @@ function compile(allow: boolean, written: string): Rule | null {
     pattern = cut.slice(0, MAX_PATTERN_LENGTH);
     anchored = false;
   }
-  return { allow, pattern, anchored, length: written.length };
+  return { allow, pattern, anchored, segments: pattern.split('*'), length: written.length };
 }
 
 /** Turns robots.txt into the rules that apply to `agent`. */
@@ -104,6 +116,8 @@ export function parseRobots(body: string, agent: string = ROBOTS_AGENT): Pick<Ro
   const name = token(agent);
   const own: Rule[] = [];
   const any: Rule[] = [];
+  /* Pattern bytes kept so far in each, against `MAX_GROUP_PATTERN_BYTES`. */
+  const kept = { own: 0, any: 0 };
   let ownSeen = false;
   const sitemaps: string[] = [];
   /* The agents of the group being read; a rule after agent lines closes the list. */
@@ -137,43 +151,40 @@ export function parseRobots(body: string, agent: string = ROBOTS_AGENT): Pick<Ro
     if (!forOwn && !forAny) continue;
     const rule = compile(key === 'allow', value);
     if (!rule) continue;
-    if (forOwn) own.push(rule);
-    if (forAny) any.push(rule);
+    if (forOwn && kept.own + rule.pattern.length <= MAX_GROUP_PATTERN_BYTES) {
+      own.push(rule);
+      kept.own += rule.pattern.length;
+    }
+    if (forAny && kept.any + rule.pattern.length <= MAX_GROUP_PATTERN_BYTES) {
+      any.push(rule);
+      kept.any += rule.pattern.length;
+    }
   }
   return { rules: ownSeen ? own : any, sitemaps };
 }
 
 /**
  * Whether `rule` matches the start of `path` (the whole of it when
- * anchored). It walks the pattern once, keeping the set of path positions
- * reached so far, as Google's robots.txt parser does: at most
- * pattern × path steps, with no backtracking.
+ * anchored), segment by segment: the first segment at the start, each
+ * middle one at its leftmost place after the one before (enough when `*`
+ * is the only wildcard), and an anchored last one at the end, no earlier
+ * than where the one before stopped.
  */
-export function matches(rule: Pick<Rule, 'pattern' | 'anchored'>, path: string): boolean {
-  const { pattern, anchored } = rule;
-  const end = path.length;
-  /* Reachable positions, ascending and distinct; the first `count` are live. */
-  const positions = new Int32Array(end + 1);
-  let count = 1;
-  positions[0] = 0;
-  for (let index = 0; index < pattern.length; index += 1) {
-    const char = pattern[index];
-    if (char === '*') {
-      /* Every position from the first reachable one to the end. */
-      const from = positions[0]!;
-      count = end - from + 1;
-      for (let slot = 0; slot < count; slot += 1) positions[slot] = from + slot;
-      continue;
-    }
-    let next = 0;
-    for (let slot = 0; slot < count; slot += 1) {
-      const at = positions[slot]!;
-      if (at < end && path[at] === char) positions[next++] = at + 1;
-    }
-    count = next;
-    if (count === 0) return false;
+export function matches(rule: Pick<Rule, 'segments' | 'anchored'>, path: string): boolean {
+  const { segments, anchored } = rule;
+  const first = segments[0]!;
+  if (!path.startsWith(first)) return false;
+  let at = first.length;
+  if (segments.length === 1) return !anchored || at === path.length;
+  for (let index = 1; index < segments.length - 1; index += 1) {
+    const segment = segments[index]!;
+    const found = path.indexOf(segment, at);
+    if (found < 0) return false;
+    at = found + segment.length;
   }
-  return anchored ? positions[count - 1] === end : true;
+  const last = segments[segments.length - 1]!;
+  if (anchored) return path.length - last.length >= at && path.endsWith(last);
+  return path.indexOf(last, at) >= 0;
 }
 
 /** Whether `url` may be fetched under `robots`. robots.txt itself always may. */
@@ -242,7 +253,10 @@ export function assertRobotsAllow(robots: Robots, url: URL): void {
   throw new ProcessingFailure('robots_disallowed', `${url.host}/robots.txt disallows ${url.pathname} for ${ROBOTS_AGENT}`);
 }
 
-/** A `beforeRequest` hook (http.ts) that asks each hop's robots.txt first. */
+/** A `beforeRequest` hook (http.ts) that asks each hop's robots.txt first, and refuses an overlong URL. */
 export function robotsCheck(robots: (url: URL) => Promise<Robots>): (url: URL) => Promise<void> {
-  return async (url) => assertRobotsAllow(await robots(url), url);
+  return async (url) => {
+    if (url.href.length > MAX_URL_LENGTH) throw new ProcessingFailure('source_forbidden', `${url.host}: a URL over ${MAX_URL_LENGTH} characters is not fetched`);
+    assertRobotsAllow(await robots(url), url);
+  };
 }

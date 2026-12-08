@@ -13,17 +13,17 @@ import type { Shape } from '@/i18n/format';
  *      change of origin); the GitHub exception: connectors/github.ts (the
  *      owner's `github_connection` token for what it can see).
  *   2. robots.txt: the `re0-knowledge` group, else `*` (robots.ts
- *      `parseRobots`); a disallowed page or redirect hop is never requested
- *      (web.ts passes `robotsCheck` as http.ts `beforeRequest`); while
- *      robots.txt can't be reached nothing on that site is fetched and the
- *      source fails as `robots_unreachable`, to be reprocessed by its owner
- *      (robots.ts `fetchRobots`).
+ *      `parseRobots`); a disallowed page, redirect hop or sitemap is never
+ *      requested (web.ts passes `robotsCheck` as http.ts `beforeRequest`);
+ *      while robots.txt can't be reached nothing on that site is fetched
+ *      and the source fails as `robots_unreachable`, to be reprocessed by
+ *      its owner (robots.ts `fetchRobots`).
  *   3. a bot check stops the fetch and is never kept, no paywalls got
  *      around, refused or throttled pages not added: http.ts `botChallenge`
  *      (`bot_challenge`), 401/403 `source_forbidden`, 429 `rate_limited`;
  *      in a crawl a refused page is left out, and a bot check or a
- *      throttle ends the crawl keeping what was fetched (web.ts
- *      `crawlSite`).
+ *      throttle, on a page or a sitemap, ends the crawl keeping what was
+ *      fetched (web.ts `crawlSite`, `sitemapPages`).
  *   4. a crawl stays under the starting path, at most {pages} pages,
  *      noindex skipped: web.ts `inScope`, `SITE_MAX_PAGES`
  *      (lib/constants.ts), `isNoIndex` (connectors/html.ts).
@@ -62,7 +62,7 @@ export const zh = {
     title: 're0 怎么抓网页',
     items: [
       '只抓公开地址的网页，不登录，也不带 cookie。只有一个例外：你连接了 GitHub 的话，re0 用你自己的 GitHub 登录读取它能看到的仓库。',
-      '遵守 robots.txt：按其中写给 re0-knowledge 的规则；没有写给 re0-knowledge 的规则时，按写给所有爬虫（*）的规则。被禁止的网页不抓，重定向到被禁止网页的也不跟。robots.txt 暂时打不开时，这个网站的网页一律不抓，你可以稍后重新处理这个来源。',
+      '遵守 robots.txt：按其中写给 re0-knowledge 的规则；没有写给 re0-knowledge 的部分时，按写给所有爬虫（*）的规则。被禁止的网页不抓，重定向到被禁止网页的也不跟。robots.txt 暂时打不开时，这个网站的网页一律不抓，你可以稍后重新处理这个来源。',
       '遇到机器人检查就停下，不去破解，那个网页不会被收录；也不绕过付费墙。被网站拒绝或限流的网页不会被收录。抓整个网站时，遇到机器人检查或限流就在那里停止，已经抓到的网页保留。',
       '抓整个网站时，只抓起始地址所在路径下的网页，最多 {pages} 页，标了 noindex 的网页不收。',
       're0 在 User-Agent 里写明自己是 re0-knowledge。',
@@ -111,7 +111,7 @@ export const en: Shape<typeof zh> = {
     title: 'How re0 fetches pages',
     items: [
       'Only public addresses. re0 never logs in or sends cookies, except that a GitHub source you connect is read with your own GitHub sign-in, for the repositories it can see.',
-      're0 follows robots.txt: the rules for re0-knowledge, or the rules for all crawlers (*) when there are none for re0-knowledge. A disallowed page is not fetched, and neither is a redirect to one. While a site’s robots.txt can’t be reached, re0 fetches nothing from that site, and you can reprocess the source later.',
+      're0 follows robots.txt: the rules for re0-knowledge, or the rules for all crawlers (*) when robots.txt has no group for re0-knowledge. A disallowed page is not fetched, and neither is a redirect to one. While a site’s robots.txt can’t be reached, re0 fetches nothing from that site, and you can reprocess the source later.',
       'A bot check stops re0: it doesn’t solve it, and that page is not added. re0 doesn’t get around paywalls either. A page that is refused or throttled is not added. In a site crawl, a bot check or a throttle ends the crawl there, and the pages fetched so far are kept.',
       'A site crawl stays under the starting path, fetches at most {pages} pages, and skips pages marked noindex.',
       're0 names itself re0-knowledge in the User-Agent.',

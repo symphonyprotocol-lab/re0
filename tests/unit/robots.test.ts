@@ -104,8 +104,11 @@ describe('robots.txt rules', () => {
     expect(allows('', '/anything')).toBe(true);
   });
 
-  it('compare paths and rules percent-encoded alike: upper-case hex, non-ASCII as UTF-8', () => {
+  it('compare paths and rules percent-encoded alike: unreserved decoded, upper-case hex, non-ASCII as UTF-8', () => {
     expect(normalize('/a%2fb/%e2%82%ac')).toBe('/a%2Fb/%E2%82%AC');
+    expect(normalize('/a%7Eb/%41%2d%5f%2E')).toBe('/a~b/A-_.');
+    expect(allows('User-agent: *\nDisallow: /a~b', '/a%7Eb/c')).toBe(false);
+    expect(allows('User-agent: *\nDisallow: /a%7eb', '/a~b/c')).toBe(false);
     expect(allows('User-agent: *\nDisallow: /a%2fb', '/a%2Fb/c')).toBe(false);
     expect(allows('User-agent: *\nDisallow: /a%2Fb', '/a%2fb/c')).toBe(false);
     expect(allows('User-agent: *\nDisallow: /café/', '/caf%C3%A9/menu')).toBe(false);
@@ -132,7 +135,21 @@ describe('the wildcard matcher', () => {
     expect(matches(rule('/x'), '/')).toBe(false);
   });
 
-  it('stays linear on a rule built to make a backtracking matcher slow', () => {
+  it('stays fast on many long rules and a very long path', () => {
+    const written = `/${`${'a'.repeat(31)}*`.repeat(63)}b`;
+    expect(written.length).toBeGreaterThan(2000);
+    const body = `User-agent: *\n${Array.from({ length: 240 }, () => `Disallow: ${written}`).join('\n')}`;
+    const robots = { ...parseRobots(body), unreachable: false };
+    /* The group keeps at most 128 KiB of patterns. */
+    expect(robots.rules.reduce((sum, rule) => sum + rule.pattern.length, 0)).toBeLessThanOrEqual(128 * 1024);
+    expect(robots.rules.length).toBeGreaterThan(0);
+    const url = new URL(`https://docs.example.com/${'a'.repeat(32 * 1024)}`);
+    const started = performance.now();
+    for (let round = 0; round < 10; round += 1) expect(robotsAllow(robots, url)).toBe(true);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  it('stays fast on a rule built to make a backtracking matcher slow', () => {
     const body = `User-agent: *\nDisallow: /${'*a'.repeat(60)}b\nDisallow: /${'a*'.repeat(30)}$`;
     const robots = { ...parseRobots(body), unreachable: false };
     const url = new URL(`https://docs.example.com/${'a'.repeat(2000)}`);
@@ -294,6 +311,33 @@ describe('a site crawl', () => {
     const { pages } = await crawlSite(new URL(entry));
     expect(pages.map((item) => item.url).sort()).toEqual(['https://docs.example.com/docs/', 'https://docs.example.com/docs/a']);
     expect(requested).not.toContain('http://docs.example.com/docs/h');
+  });
+
+  it('stops at a bot check or a throttle on a sitemap, keeping the entry', async () => {
+    for (const blocked of [{ status: 403, headers: { 'cf-mitigated': 'challenge' } }, { status: 429 }] as Answer[]) {
+      routes.clear();
+      requested.length = 0;
+      robots('User-agent: *\nDisallow:\nSitemap: https://docs.example.com/sitemap.xml');
+      route('https://docs.example.com/sitemap.xml', blocked);
+      page(entry, ['/docs/a']);
+      page('https://docs.example.com/docs/a');
+      const { pages, truncated } = await crawlSite(new URL(entry));
+      expect(truncated, JSON.stringify(blocked)).toBe(true);
+      expect(pages.map((item) => new URL(item.url).pathname)).toEqual(['/docs/']);
+      expect(asked('/docs/a')).toBe(false);
+    }
+  });
+
+  it('skips links over 4 KiB, and a single fetch refuses one before any request', async () => {
+    const long = `/docs/${'x'.repeat(5000)}`;
+    page(entry, [long, '/docs/a']);
+    page('https://docs.example.com/docs/a');
+    const { pages } = await crawlSite(new URL(entry));
+    expect(pages.map((item) => new URL(item.url).pathname).sort()).toEqual(['/docs/', '/docs/a']);
+    expect(asked(long)).toBe(false);
+    requested.length = 0;
+    await expect(fetchPage(`https://docs.example.com${long}`)).rejects.toMatchObject({ code: 'source_forbidden' });
+    expect(requested).toEqual([]);
   });
 
   it('fails when robots.txt disallows the entry', async () => {

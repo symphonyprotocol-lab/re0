@@ -82,10 +82,83 @@ export function assertFetchable(url: URL): void {
   }
 }
 
-/** The `<script>` elements of a page, tags and contents, where challenge tokens live. */
-function scripts(html: string): string {
-  return [...html.matchAll(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi)].map((match) => match[0]).join('\n');
+interface PageParts {
+  /** The code `<script>` elements, tags and contents, where challenge tokens live. */
+  code: string;
+  /** How much text a reader would see: no scripts, styles or tags, spaces folded. */
+  readable: number;
 }
+
+const SKIPPED = ['script', 'style', 'noscript'];
+
+/**
+ * A page's code scripts and how much readable text it has, in one pass
+ * that never rescans (a page is anything a site sends). Scripts that carry
+ * data rather than code (JSON, JSON-LD, Next.js's `__NEXT_DATA__` and its
+ * RSC `self.__next_f.push` payloads) are left out of `code`: they may quote
+ * anything the page is about.
+ */
+function pageParts(html: string): PageParts {
+  const lower = html.toLowerCase();
+  const code: string[] = [];
+  let readable = 0;
+  let space = true;
+  let inTag = false;
+  const text = (from: number, to: number): void => {
+    for (let index = from; index < to; index += 1) {
+      const char = html[index]!;
+      if (inTag) {
+        if (char === '>') inTag = false;
+        continue;
+      }
+      if (char === '<') {
+        inTag = true;
+        continue;
+      }
+      const blank = /\s/.test(char);
+      if (blank && space) continue;
+      readable += 1;
+      space = blank;
+    }
+  };
+  let at = 0;
+  for (;;) {
+    const open = lower.indexOf('<', at);
+    if (open < 0) break;
+    const name = SKIPPED.find((tag) => lower.startsWith(tag, open + 1) && /[\s>/]/.test(lower[open + 1 + tag.length] ?? ''));
+    if (!name) {
+      text(at, open + 1);
+      at = open + 1;
+      continue;
+    }
+    text(at, open);
+    inTag = false;
+    const gt = lower.indexOf('>', open);
+    if (gt < 0) {
+      at = html.length;
+      break;
+    }
+    const close = lower.indexOf(`</${name}`, gt + 1);
+    const contentEnd = close < 0 ? html.length : close;
+    if (name === 'script') {
+      const attributes = html.slice(open, gt);
+      const content = html.slice(gt + 1, contentEnd);
+      if (!/\btype\s*=\s*["']?application\/(ld\+)?json/i.test(attributes) && !content.includes('self.__next_f.push')) code.push(html.slice(open, contentEnd));
+    }
+    if (close < 0) {
+      at = html.length;
+      break;
+    }
+    const end = lower.indexOf('>', close);
+    at = end < 0 ? html.length : end + 1;
+  }
+  text(at, html.length);
+  if (space && readable > 0) readable -= 1;
+  return { code: code.join('\n'), readable };
+}
+
+/** A page with this much readable text is a page, whatever its scripts say. */
+const CHALLENGE_TEXT_MAX = 1024;
 
 /**
  * Why a response is a bot check rather than the resource, or null.
@@ -94,9 +167,11 @@ function scripts(html: string): string {
  * CAPTCHA a 405), Cloudflare's `cf-mitigated` and Vercel's
  * `x-vercel-mitigated`.
  *
- * When a proxy dropped those, the page itself, its tokens looked for only
- * inside `<script>` elements so a page that merely mentions one (in a
- * `<pre>`, say) is still a page:
+ * When a proxy dropped those, the page itself, if it has little readable
+ * text (under `CHALLENGE_TEXT_MAX`, as challenge pages do), its tokens
+ * looked for only inside code `<script>` elements (`pageParts`) so a page
+ * that merely mentions one (in a `<pre>` or its JSON data, say) is still a
+ * page:
  * - Cloudflare's `_cf_chl_opt`, or its 「Just a moment...」 title together
  *   with a `/cdn-cgi/challenge-platform/` script; neither alone, since
  *   ordinary Cloudflare pages carry that script and any page may have that
@@ -115,7 +190,8 @@ export function botChallenge(headers: Headers, body = '', status = 200): string 
   }
   if (!body) return null;
   const head = body.slice(0, PEEK_BYTES);
-  const code = scripts(head);
+  const { code, readable } = pageParts(head);
+  if (readable >= CHALLENGE_TEXT_MAX) return null;
   if (/\b_cf_chl_opt\b/.test(code)) return 'a Cloudflare challenge page';
   if (/<title>\s*Just a moment(\.\.\.|…)\s*<\/title>/i.test(head) && /\/cdn-cgi\/challenge-platform\//.test(code)) return 'a Cloudflare challenge page';
   if (/\bgokuProps\b/.test(code)) return 'an AWS WAF challenge page';

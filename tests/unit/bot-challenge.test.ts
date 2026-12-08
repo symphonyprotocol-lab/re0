@@ -77,6 +77,26 @@ describe('a bot check', () => {
     await expect(fetchDocument(URL_)).resolves.toMatchObject({ status: 200, body: titled });
   });
 
+  it('is not a page whose data scripts quote a token, nor one with plenty of text', async () => {
+    const post = 'How Cloudflare challenges work: window._cf_chl_opt, gokuProps and geo.captcha-delivery.com explained.';
+    /* A Next.js page rendered in the browser: little text, the post in its data. */
+    const nextData = `<html><head><title>Blog</title><script type="application/ld+json">{"headline":"${post}"}</script></head><body><div id="__next"></div><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"body":"${post}"}}}</script><script>self.__next_f.push([1,"${post}"])</script></body></html>`;
+    answer(200, HTML, nextData);
+    await expect(fetchDocument(URL_)).resolves.toMatchObject({ status: 200, body: nextData });
+    /* A long article with an inline example script is an article. */
+    const article = `<html><head><title>Just a moment...</title></head><body><article>${'<p>Plenty of readable words here. </p>'.repeat(40)}</article><script>window._cf_chl_opt = {};</script><script src="/cdn-cgi/challenge-platform/h/b/x.js"></script></body></html>`;
+    answer(200, HTML, article);
+    await expect(fetchDocument(URL_)).resolves.toMatchObject({ status: 200 });
+  });
+
+  it('reads a malformed page in one pass', () => {
+    const started = performance.now();
+    expect(botChallenge(new Headers(), '<script'.repeat(9000), 403)).toBeNull();
+    expect(botChallenge(new Headers(), '<'.repeat(60_000), 403)).toBeNull();
+    expect(botChallenge(new Headers(), '<script>'.repeat(8000), 403)).toBeNull();
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   it('is not an ordinary page with Cloudflare’s script, nor a text file that mentions one', async () => {
     answer(200, HTML, ORDINARY);
     await expect(fetchDocument(URL_)).resolves.toMatchObject({ status: 200, body: ORDINARY });
