@@ -1,6 +1,6 @@
 {
   "id": "0f8f258e-413f-45f1-b0c5-af39c7ebae5c",
-  "prevId": "99d8b033-0a98-490f-a3e5-da47d7cff3d0",
+  "prevId": "5601110e-654c-43f1-99b4-fcd98e326d2f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -11342,6 +11342,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "query_fee": {
           "name": "query_fee",

@@ -9,8 +9,8 @@ import type { Shape } from '@/i18n/format';
 export const zh = {
   loading: '页面加载中…',
   legalPages: '条款和政策',
-  legalTabs: { terms: '服务条款', privacy: '隐私政策', bounty: '悬赏条款' },
-  legalEyebrow: { terms: 're0 / 条款', privacy: 're0 / 隐私', bounty: 're0 / 悬赏条款' },
+  legalTabs: { terms: '服务条款', privacy: '隐私政策', source: '来源策略', bounty: '悬赏条款' },
+  legalEyebrow: { terms: 're0 / 条款', privacy: 're0 / 隐私', source: 're0 / 来源策略', bounty: 're0 / 悬赏条款' },
   login: {
     hello: '你好，新的知识伙伴',
     subtitle: '用 Google 或 GitHub 继续。第一次登录就是注册。',
@@ -115,8 +115,8 @@ export const zh = {
 export const en: Shape<typeof zh> = {
   loading: 'Loading the page…',
   legalPages: 'Terms and policies',
-  legalTabs: { terms: 'Terms', privacy: 'Privacy', bounty: 'Bounty terms' },
-  legalEyebrow: { terms: 're0 / TERMS', privacy: 're0 / PRIVACY', bounty: 're0 / BOUNTY TERMS' },
+  legalTabs: { terms: 'Terms', privacy: 'Privacy', source: 'Source policy', bounty: 'Bounty terms' },
+  legalEyebrow: { terms: 're0 / TERMS', privacy: 're0 / PRIVACY', source: 're0 / SOURCE POLICY', bounty: 're0 / BOUNTY TERMS' },
   login: {
     hello: 'Hello, knowledge companion',
     subtitle: 'Continue with Google or GitHub. Your first sign-in creates your account.',

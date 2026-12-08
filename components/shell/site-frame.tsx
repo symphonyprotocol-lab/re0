@@ -323,6 +323,7 @@ function SiteFooter({ visitor, legal }: { visitor: boolean; legal: boolean }) {
           <>
             <Link href="/legal/privacy">{t.ui.footer.privacy}</Link>
             <Link href="/legal/terms">{t.ui.footer.terms}</Link>
+            <Link href="/legal/source">{t.ui.footer.source}</Link>
             <Link href="/legal/bounties">{t.ui.footer.bounty}</Link>
           </>
         )}

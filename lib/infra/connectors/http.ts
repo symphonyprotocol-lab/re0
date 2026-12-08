@@ -21,8 +21,8 @@ const TIMEOUT_MS = 20_000;
 const MAX_REDIRECTS = 4;
 const DEFAULT_MAX_BYTES = 8 * 1024 * 1024;
 
-/** Browser-shaped and honest about who is asking, so an operator who wants us gone can say so. */
-const USER_AGENT = 'Mozilla/5.0 (compatible; re0-knowledge/1.0; +https://re0.com)';
+/** Browser-shaped and honest about who is asking, so an operator who wants us gone can say so: the link is 来源策略, which says how. */
+const USER_AGENT = 'Mozilla/5.0 (compatible; re0-knowledge/1.0; +https://re0.io/legal/source)';
 
 /** Headers that authenticate us and must not survive a change of origin. */
 const CREDENTIAL_HEADERS = new Set(['authorization', 'cookie', 'proxy-authorization']);
