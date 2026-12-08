@@ -165,8 +165,9 @@ describeWithDb('follow-ups in a post (追问)', () => {
     const context = later[0]!.turns!.map((turn) => turn.content).join('\n');
     expect(context).toContain('And for a gift card?');
     expect(context).toContain(`Follow-up from ${near.reeId}.`);
-    expect((await posts.getPost(postId))!.followups[1]).toMatchObject({ author: { name: null, avatar: null, poster: true, mine: false } });
-    expect((await posts.getPost(postId, reader))!.followups[1]!.author).toMatchObject({ name: null, avatar: null });
+    expect((await posts.getPost(postId))!.followups[1]!.author).toEqual({ name: null, avatar: null, poster: false, mine: false });
+    expect((await posts.getPost(postId, reader))!.followups[1]!.author).toEqual({ name: null, avatar: null, poster: false, mine: false });
+    expect((await posts.getPost(postId, author))!.followups[1]!.author).toMatchObject({ poster: true, mine: true });
     /* No notice to the author for their own follow-up. */
     expect(await db().select().from(schema.notice).where(and(eq(schema.notice.userId, author), eq(schema.notice.kind, 'post_followup')))).toHaveLength(1);
   });

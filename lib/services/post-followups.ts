@@ -607,7 +607,8 @@ export async function threadFor(row: PostRow, viewerId: string | undefined): Pro
   return {
     followups: rows.map(({ followup: entry, name, avatar }) => {
       const asker = entry.userId === viewerId;
-      const poster = posterId !== null && entry.userId === posterId;
+      /* Whether the asker wrote the post, for that asker only: anyone else could match it to the post's named author. */
+      const poster = asker && posterId !== null && entry.userId === posterId;
       const hiddenToViewer = entry.status === 'hidden' && !asker;
       return {
         id: entry.id,
