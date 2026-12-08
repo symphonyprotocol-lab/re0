@@ -4,7 +4,7 @@
  * given, as app/api/billing/checkout gives them.
  */
 import { describe, expect, it } from 'vitest';
-import { afterCheckout, checkoutBody, consentText, orderTotals, type EarnedOffer } from '@/components/checkout/order';
+import { afterCheckout, checkoutBody, consentText, consentTick, orderTotals, type EarnedOffer } from '@/components/checkout/order';
 import { messages } from '@/i18n';
 import { defaultPrice, priceView } from '@/lib/domain/pricing';
 
@@ -99,7 +99,7 @@ describe('the consent’s words', () => {
 
   it('names what Earned pays off the first charge of a Plan, what Paddle charges, and the renewal at the full price', () => {
     expect(consentText('plan', pay('2.50'), messages('zh').site.checkout, 'zh')).toBe('我已阅读并同意服务条款与隐私政策，了解现在从收入中扣除 25,000 credits（$2.50），只抵扣首月，其余 $7.50 通过 Paddle 支付（税费另计）；之后 Plan 按原价每月自动续费、可随时关闭续费，当期 credits 在周期结束时失效。');
-    expect(consentText('plan', pay('2.50'), messages('en').site.checkout, 'en')).toBe('I accept the Terms and Privacy Policy, and understand that 25,000 Earned credits ($2.50) are deducted now from the first month only, that Paddle charges the other $7.50 (before tax), and that the Plan then renews monthly at the full price until I turn renewal off, with each cycle’s credits expiring at its end.');
+    expect(consentText('plan', pay('2.50'), messages('en').site.checkout, 'en')).toBe('I accept the Terms and Privacy Policy, and understand that 25,000 Earned credits ($2.50) are deducted now and count toward the first month only, that Paddle charges the other $7.50 (before tax), and that the Plan then renews monthly at the full price until I turn renewal off, with each cycle’s credits expiring at its end.');
   });
 
   it('changes with the amount, so a tick given for other words does not carry over', () => {
@@ -109,5 +109,18 @@ describe('the consent’s words', () => {
     /* 9.50 leaves Paddle’s minimum: the words name the adjusted amount. */
     expect(words[3]).toContain('90,000 Earned credits ($9.00)');
     expect(words[3]).toContain('the other $1.00');
+  });
+
+  it('stays clear after the words change, even when they change back', () => {
+    const c = messages('en').site.checkout;
+    const renewal = consentText('plan', pay('', false), c, 'en');
+    const earned = consentText('plan', pay('99'), c, 'en');
+    /* Ticked for the renewal text, then Earned turned on and off again. */
+    let tick = { ticked: true, words: renewal };
+    expect(consentTick(tick, renewal)).toBe(tick);
+    tick = consentTick(tick, earned);
+    expect(tick).toEqual({ ticked: false, words: earned });
+    tick = consentTick(tick, renewal);
+    expect(tick).toEqual({ ticked: false, words: renewal });
   });
 });

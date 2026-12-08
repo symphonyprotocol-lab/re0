@@ -60,6 +60,17 @@ export function consentText(kind: 'plan' | 'pack', totals: Totals, c: Messages['
   return fill(totals.paidByEarned ? c.consentPlanEarned : c.consentPlanPart, values);
 }
 
+/** The consent box and the words on screen when it was last ticked or cleared. */
+export interface ConsentTick {
+  ticked: boolean;
+  words: string;
+}
+
+/** The box with the words now on screen: unchanged while they stay the same, cleared when they change, and still clear if they change back. */
+export function consentTick(tick: ConsentTick, words: string): ConsentTick {
+  return tick.words === words ? tick : { ticked: false, words };
+}
+
 /** The body of `POST /api/billing/checkout`. Earned credits are named only when they pay something, with the rate the page showed. */
 export function checkoutBody({ kind, quantity, quoteKey, requestId, earnedMinor, earned }: { kind: 'plan' | 'pack'; quantity: number; quoteKey: string; requestId: string; earnedMinor: number; earned: EarnedOffer | null }) {
   return {

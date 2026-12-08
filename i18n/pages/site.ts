@@ -557,7 +557,7 @@ export const en: Shape<typeof zh> = {
     perCycle: 'cycle',
     consentPlan: 'I accept the Terms and Privacy Policy, and understand the Plan renews monthly until I turn renewal off, and that each cycle’s credits expire at its end.',
     consentPlanEarned: 'I accept the Terms and Privacy Policy, and understand that {credits} Earned credits ({usd}) are deducted now for one month of Plan from payment, that it does not renew, and that its credits expire when the month ends.',
-    consentPlanPart: 'I accept the Terms and Privacy Policy, and understand that {credits} Earned credits ({usd}) are deducted now from the first month only, that Paddle charges the other {pay} (before tax), and that the Plan then renews monthly at the full price until I turn renewal off, with each cycle’s credits expiring at its end.',
+    consentPlanPart: 'I accept the Terms and Privacy Policy, and understand that {credits} Earned credits ({usd}) are deducted now and count toward the first month only, that Paddle charges the other {pay} (before tax), and that the Plan then renews monthly at the full price until I turn renewal off, with each cycle’s credits expiring at its end.',
     consentPack: 'I accept the Terms and Privacy Policy, and understand Pack credits never expire and cannot be withdrawn.',
     terms: 'Terms',
     privacy: 'Privacy Policy',
