@@ -36,6 +36,9 @@ export const zh = {
     filters: { status: '状态', period: '时间', sort: '排序' },
     allStatuses: '全部',
     columns: { applicant: '申请人', submission: '资料', status: '状态', submitted: '提交', reviewer: '审核人', decided: '处理', action: '操作' },
+    /* The list's 资料 column (v48): what kind of submission, never the identity in it. */
+    submissionPending: '待审核的提交',
+    submissionFiled: '已存档的提交',
     review: '审核',
     view: '查看',
     filesDeleted: '原图已删除',
@@ -410,6 +413,8 @@ export const en: Shape<typeof zh> = {
     filters: { status: 'Status', period: 'Time', sort: 'Sort' },
     allStatuses: 'All',
     columns: { applicant: 'Applicant', submission: 'Details', status: 'Status', submitted: 'Submitted', reviewer: 'Reviewer', decided: 'Decided', action: 'Action' },
+    submissionPending: 'Submission awaiting review',
+    submissionFiled: 'Submission on file',
     review: 'Review',
     view: 'View',
     filesDeleted: 'Originals deleted',

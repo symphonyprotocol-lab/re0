@@ -176,18 +176,14 @@ export const REES_CSV = {
 
 export const KYC_CSV = {
   name: 'kyc' as const,
-  headers: ['ID', 'User ID', 'Name', 'Email', 'Status', 'Legal name', 'Country', 'Document', 'Document last4', 'Expires', 'Tax form', 'Declared', 'Reviewer', 'Reason', 'Originals deleted', 'Submitted (UTC+8)', 'Decided (UTC+8)', 'Reset (UTC+8)'],
+  headers: ['ID', 'User ID', 'Name', 'Email', 'Status', 'Document', 'Tax form', 'Declared', 'Reviewer', 'Reason', 'Originals deleted', 'Submitted (UTC+8)', 'Decided (UTC+8)', 'Reset (UTC+8)'],
   row: (k: KycListItem) => [
     k.id,
     k.userId,
     k.name,
     k.email,
     k.status,
-    k.legalName ?? '',
-    k.country ?? '',
     k.documentKind ?? '',
-    k.documentLast4 ?? '',
-    k.documentExpires ?? '',
     k.taxForm ?? '',
     k.declared ? 'yes' : 'no',
     k.reviewer ?? '',

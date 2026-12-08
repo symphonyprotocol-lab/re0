@@ -79,10 +79,8 @@ export default async function KycPage({ searchParams }: Props) {
           head={[k.columns.applicant, k.columns.submission, k.columns.status, k.columns.submitted, k.columns.reviewer, k.columns.decided, '']}
           rows={data.items.map((row) => [
             <Person key="applicant" name={row.name} href={`/admin/users/${row.userId}?tab=kyc&from=${back}`} />,
-            /* One line as the mockup's 资料; the tax form and the document's last four in full on hover. */
-            <span key="submission" title={[row.legalName, row.country, row.taxForm, row.documentLast4 ? `•••• ${row.documentLast4}` : null].filter(Boolean).join(' · ') || undefined}>
-              {[row.legalName, row.country].filter(Boolean).join(' · ') || '—'}
-            </span>,
+            /* The mockup's 资料: the kind of submission and its tax form; the identity in it is only on the detail page. */
+            <span key="submission">{[row.status === 'pending' ? k.submissionPending : k.submissionFiled, row.taxForm].filter(Boolean).join(' · ')}</span>,
             <Fragment key="status">
               <KycStatusTag t={t} status={row.status} />
               {row.resetAt && <Subline>{k.superseded}</Subline>}
