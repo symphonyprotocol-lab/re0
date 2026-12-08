@@ -425,7 +425,7 @@ export async function setReesVisibility(ownerId: string, ids: readonly string[],
         .set({ isPublic: sql`(${isPublic} and "ree"."moderated_at" is null)`, ...publicationIf(isPublic), updatedAt: new Date() })
         .where(inArray(schema.ree.id, plan.changes));
       if (!isPublic) for (const id of plan.changes) await hide(tx, id);
-      else for (const id of plan.changes) await tellFollowersOfRee(tx, id);
+      else await tellFollowersOfRee(tx, plan.changes);
     }
     return plan;
   });

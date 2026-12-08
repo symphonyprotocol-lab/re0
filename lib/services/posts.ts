@@ -1821,14 +1821,18 @@ export async function closeAnswer(id: string, result: AnswerResult, now: Date): 
       if (paid && paid.charged > 0) await creditQueryFee(tx, { ownerId: target.ownerId, reeId: target.reeId, reeName: target.reeName, replyId: id, allocations: paid.chargedAllocations }, now);
       const text = result.text.slice(0, 20_000);
       await tx.update(answer).set({ state: 'answered', text, citations: result.citations, model: result.model, uncovered: result.uncovered === true || readsAsUncovered(text), answeredAt: now }).where(eq(answer.id, id));
-      /* "有答案时通知我": its followers, once, when this answer is the first they can read. */
-      if (target.followupId === null) await tellFollowers(tx, target.postId, id);
     } else {
       if (target.baseHoldId) await releaseHold(tx, target.baseHoldId, { ...holds, ledger: 'post_answer' }, now);
       if (target.feeHoldId) await releaseHold(tx, target.feeHoldId, { ...holds, ledger: 'chat_fee' }, now);
       await tx.update(answer).set({ state: result.state, model: result.model }).where(eq(answer.id, id));
     }
     await recount(tx, target.postId);
+    /*
+     * "有答案时通知我": its followers, once, when this answer is the first they
+     * can read. After `recount`, which holds the post row: every path takes
+     * the post row before the followers' lock (post-follows.ts `lockFollows`).
+     */
+    if (result.state === 'answered' && target.followupId === null) await tellFollowers(tx, target.postId, id);
   });
 }
 

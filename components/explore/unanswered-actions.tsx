@@ -28,12 +28,35 @@ async function send(url: string, method: string, body?: unknown): Promise<{ ok: 
   }
 }
 
+/**
+ * A busy kit `Button` (or a pick) is disabled, and the focus on it drops to
+ * the page. Arm it at the press with where the focus belongs (`find`, read
+ * once the press is over and the controls are drawn again); if the focus is
+ * still nowhere then, it goes back there.
+ */
+function useFocusAfter(busy: boolean) {
+  const target = useRef<(() => HTMLElement | null) | null>(null);
+  useEffect(() => {
+    if (busy || !target.current) return;
+    const find = target.current;
+    target.current = null;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    find()?.focus();
+  }, [busy]);
+  return (find: () => HTMLElement | null) => {
+    target.current = find;
+  };
+}
+
 /** 有答案时通知我: one label (the design's), pressed while following; pressed again, no longer. Signed out, it goes to sign in. Not on one's own post. */
 function FollowButton({ post, signedIn, onChange }: { post: PostView; signedIn: boolean; onChange: (following: boolean) => void }) {
   const { t } = useI18n();
   const x = t.explore;
   const toast = useToast();
   const { busy, run } = useOneAtATime();
+  const self = useRef<HTMLButtonElement>(null);
+  const refocus = useFocusAfter(busy);
   if (!signedIn) {
     return (
       <Link rel="nofollow" href={postLoginHref(post.id)} className={buttonClass('secondary', { small: true })}>
@@ -44,18 +67,37 @@ function FollowButton({ post, signedIn, onChange }: { post: PostView; signedIn: 
   }
   async function toggle() {
     const on = !post.following;
-    const { ok, reply } = await send(`/api/posts/${post.id}/follow`, 'POST', { on });
+    const { ok, status, reply } = await send(`/api/posts/${post.id}/follow`, 'POST', { on });
     if (ok) {
       onChange(reply.following === true);
       return toast(reply.following ? x.followed : x.unfollowed);
     }
-    toast(reply.error === 'answered' ? x.followAnswered : t.common.errors.generic);
+    toast(followError(status, reply, x) ?? t.common.errors.generic);
   }
   return (
-    <Button look="secondary" small icon="bell" className="xpl-follow" aria-pressed={post.following} busy={busy} onClick={() => void run(toggle)}>
+    <Button
+      ref={self}
+      look="secondary"
+      small
+      icon="bell"
+      className="xpl-follow"
+      aria-pressed={post.following}
+      busy={busy}
+      onClick={() => {
+        refocus(() => self.current);
+        void run(toggle);
+      }}
+    >
       {x.follow}
     </Button>
   );
+}
+
+/** Why a follow was refused: already answered, or (404) no longer a post to wait on, in the words the panel uses; null for anything else (the generic line). */
+export function followError(status: number, reply: Reply, x: { followAnswered: string; mineErrors: { not_found: string } }): string | null {
+  if (reply.error === 'answered') return x.followAnswered;
+  if (status === 404) return x.mineErrors.not_found;
+  return null;
 }
 
 const mineId = (postId: string) => `mine-${postId}`;
@@ -83,6 +125,7 @@ export function MinePanel({ post, trigger, onClose }: { post: PostView; trigger:
   const [tries, setTries] = useState(0);
   const { busy, run } = useOneAtATime();
   const panel = useRef<HTMLDivElement>(null);
+  const refocus = useFocusAfter(busy);
   const words: Record<string, string> = x.mineErrors;
 
   useEffect(() => {
@@ -135,7 +178,16 @@ export function MinePanel({ post, trigger, onClose }: { post: PostView; trigger:
     >
       <p className="xpl-mine-t">{x.mineTitle}</p>
       <p className="xpl-mine-note">{x.mineNote}</p>
-      <MineBody rees={rees} busy={busy} onRetry={() => setTries((count) => count + 1)} onOffer={(ree) => void run(() => offer(ree))} />
+      <MineBody
+        rees={rees}
+        busy={busy}
+        onRetry={() => setTries((count) => count + 1)}
+        onOffer={(ree) => {
+          /* Refused: back on that Ree, or (asked already now) the next one that may be picked, or the panel. */
+          refocus(() => panel.current?.querySelector<HTMLButtonElement>(`.xpl-mine-pick[data-ree="${ree.reeId}"]:not(:disabled)`) ?? panel.current?.querySelector<HTMLButtonElement>('.xpl-mine-pick:not(:disabled)') ?? panel.current ?? null);
+          void run(() => offer(ree));
+        }}
+      />
     </div>
   );
 }
@@ -169,7 +221,7 @@ export function MineBody({ rees, busy, onRetry, onOffer }: { rees: MineRees | nu
       ) : (
         <div className="xpl-mine-list">
           {rees.map((ree) => (
-            <button key={ree.reeId} type="button" className="xpl-mine-pick" disabled={ree.state !== 'ok' || busy} onClick={() => onOffer(ree)}>
+            <button key={ree.reeId} type="button" className="xpl-mine-pick" data-ree={ree.reeId} disabled={ree.state !== 'ok' || busy} onClick={() => onOffer(ree)}>
               <ReeMarkAvatar ree={{ id: ree.reeId, name: ree.reeName, avatar: ree.reeAvatar, color: ree.reeColor }} size={26} />
               <span>{ree.reeName}</span>
               <small>{ree.state === 'ok' ? (ree.paid ? x.minePaid : null) : x.mineState[ree.state]}</small>

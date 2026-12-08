@@ -43,8 +43,11 @@ const answered = (): SQL => sql`exists (select 1 from ${answer} join ${ree} on $
 /**
  * Following and telling take turns per post: a follow that read "no answer
  * yet" is in before the answer's followers are taken, or it reads the answer.
- * An advisory lock, not the post row's, so it orders nothing against the
- * row locks the answer's transaction already holds.
+ * An advisory lock, not the post row's: following takes no row lock at all.
+ * Lock order: a transaction that locks the post row (an answer closing,
+ * through posts.ts `recount`; an administrator restoring the post or an
+ * answer) does so before this lock, and takes no row lock after it; one that
+ * tells several posts takes their locks in id order (`tellFollowersOfRee`).
  */
 async function lockFollows(tx: Executor, postId: string): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`re0:post-follow:${postId}`}))`);
@@ -116,12 +119,16 @@ export async function tellFollowers(tx: Executor, postId: string, answerId?: str
   return told.length;
 }
 
-/** A Ree's answers may have become readable (it went public, or was restored): the followers of the posts it answered are told. */
-export async function tellFollowersOfRee(tx: Executor, reeId: string): Promise<number> {
+/** Rees' answers may have become readable (they went public, or were restored): the followers of the posts they answered are told. */
+export async function tellFollowersOfRee(tx: Executor, reeIds: string | readonly string[]): Promise<number> {
+  const ids = typeof reeIds === 'string' ? [reeIds] : [...reeIds];
+  if (ids.length === 0) return 0;
   const posts = await tx
     .selectDistinct({ id: follow.postId })
     .from(follow)
-    .innerJoin(answer, and(eq(answer.postId, follow.postId), eq(answer.reeId, reeId), isNull(answer.followupId), eq(answer.state, 'answered')));
+    .innerJoin(answer, and(eq(answer.postId, follow.postId), inArray(answer.reeId, ids), isNull(answer.followupId), eq(answer.state, 'answered')))
+    /* In id order, all of the Rees' posts at once: two of these at once take the posts' locks in the same order. */
+    .orderBy(asc(follow.postId));
   let told = 0;
   for (const row of posts) told += await tellFollowers(tx, row.id);
   return told;

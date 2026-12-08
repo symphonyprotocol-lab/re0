@@ -13,7 +13,7 @@ import { groupOf } from '@/lib/domain/notice-groups';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/zh/explore', useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {}, prefetch: () => {} }), useSearchParams: () => new URLSearchParams() }));
 
-const { UnansweredActions, MineBody, mineReply } = await import('@/components/explore/unanswered-actions');
+const { UnansweredActions, MineBody, mineReply, followError } = await import('@/components/explore/unanswered-actions');
 const { PostsFeed } = await import('@/components/explore/posts-feed');
 const { NoticesTab } = await import('@/components/settings/notices-tab');
 const { SuggestedRail, SuggestedRees, SuggestedRows } = await import('@/components/post-page/suggested-rees');
@@ -113,6 +113,17 @@ describe('我的 Ree 能答’s list', () => {
     expect(body({ error: 'answered' }, 'en')).toContain(messages('en').explore.mineErrors.answered);
     expect(body({ error: 'failed' })).toContain(messages('zh').common.actions.retry);
     expect(body([])).toContain(x.mineEmpty);
+  });
+
+  it('says why a follow was refused: answered, or (404) gone, in the panel’s words; anything else is the generic line', () => {
+    for (const locale of ['zh', 'en'] as const) {
+      const x = messages(locale).explore;
+      expect(followError(409, { error: 'answered' }, x)).toBe(x.followAnswered);
+      expect(followError(404, { error: 'not_found' }, x)).toBe(x.mineErrors.not_found);
+      expect(followError(404, {}, x)).toBe(x.mineErrors.not_found);
+      expect(followError(500, {}, x)).toBeNull();
+      expect(followError(0, {}, x)).toBeNull();
+    }
   });
 
   it('lists the reader’s Rees, those that cannot offer disabled with why', () => {

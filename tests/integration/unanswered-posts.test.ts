@@ -444,6 +444,67 @@ describeWithDb('有答案时通知我', () => {
     }
   });
 
+  it('takes the post row before the followers’ lock when an answer closes, as an administrator restoring the post does, so the two never cross', async () => {
+    const author = await user('un-author', 300);
+    const id = await unansweredPost(author);
+    const reader = await user('un-reader');
+    await follows.setPostFollowed(reader, id, true);
+    const ree = await makeRee();
+    const answer = await writing(id, ree.reeId);
+    let closing!: Promise<{ ok: true } | { ok: false; error: unknown }>;
+    let followersFree = false;
+    /* As adminSetPost(show): the post row, then the followers' lock (tellFollowers). */
+    await db().transaction(async (tx) => {
+      await tx.execute(sql`set local lock_timeout = '5s'`);
+      const holder = Number(((await tx.execute(sql`select pg_backend_pid()::int as pid`)).rows[0] as { pid: number }).pid);
+      await tx.select({ id: schema.post.id }).from(schema.post).where(eq(schema.post.id, id)).for('update');
+      closing = written(answer).then(
+        () => ({ ok: true as const }),
+        (error: unknown) => ({ ok: false as const, error }),
+      );
+      for (let tries = 0; ; tries += 1) {
+        const waiting = (await db().execute(sql`select pid from pg_stat_activity where ${holder}::int = any(pg_blocking_pids(pid))`)).rows;
+        if (waiting.length > 0) break;
+        if (tries > 400) throw new Error('the answer never waited for the post');
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      /* The answer waits on the post row without the followers' lock in hand. */
+      followersFree = await db().transaction(async (other) => Boolean(((await other.execute(sql`select pg_try_advisory_xact_lock(hashtext(${`re0:post-follow:${id}`})) as free`)).rows[0] as { free: boolean }).free));
+      expect(await follows.tellFollowers(tx, id)).toBe(0);
+    });
+    expect(followersFree).toBe(true);
+    const done = await closing;
+    if (!done.ok) throw done.error;
+    expect((await answerRow(answer)).state).toBe('answered');
+    expect((await noticesOf(reader, 'post_follow_answered')).filter((notice) => notice.refId === id)).toHaveLength(1);
+    expect(await followRows(id)).toHaveLength(0);
+  });
+
+  it('tells the followers of several Rees’ posts once, two such tellings at once included', async () => {
+    const author = await user('un-author', 300);
+    const [a, b] = [await makeRee(), await makeRee()];
+    const both = [a.reeId, b.reeId];
+    const hidden = { isPublic: false, isPublished: false };
+    await db().update(schema.ree).set(hidden).where(inArray(schema.ree.id, both));
+    const readers: string[] = [];
+    const ids: string[] = [];
+    for (let n = 0; n < 4; n += 1) {
+      const id = await unansweredPost(author);
+      const reader = await user('un-reader');
+      await follows.setPostFollowed(reader, id, true);
+      for (const reeId of both) await written(await writing(id, reeId));
+      ids.push(id);
+      readers.push(reader);
+    }
+    /* Private when they answered: nobody was told. Public now, told from both sides at once, the posts' locks in one order. */
+    for (const reader of readers) expect(await noticesOf(reader, 'post_follow_answered')).toHaveLength(0);
+    await db().update(schema.ree).set({ isPublic: true, isPublished: true }).where(inArray(schema.ree.id, both));
+    const told = await Promise.all([db().transaction((tx) => follows.tellFollowersOfRee(tx, both)), db().transaction((tx) => follows.tellFollowersOfRee(tx, [...both].reverse()))]);
+    expect(told[0] + told[1]).toBe(4);
+    for (const [n, reader] of readers.entries()) expect((await noticesOf(reader, 'post_follow_answered')).filter((notice) => notice.refId === ids[n])).toHaveLength(1);
+    for (const id of ids) expect(await followRows(id)).toHaveLength(0);
+  });
+
   it('never names a Ree nobody may read: an answer of a taken-down Ree tells nobody until the Ree is restored', async () => {
     const author = await user('un-author', 300);
     const id = await unansweredPost(author);
