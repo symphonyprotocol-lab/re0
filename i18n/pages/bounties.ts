@@ -32,6 +32,7 @@ export const zh = {
   view: '查看',
   empty: '这个学科现在没有悬赏。',
   emptyAll: '现在还没有悬赏。',
+  emptyReset: '看全部学科',
   how: {
     title: '怎么参加',
     steps: [
@@ -186,6 +187,8 @@ export const zh = {
       question: '第 {i} / {n} 题',
       grading: '{n} 道题都答完了，正在评分',
       body: '正在让你的 Ree 回答第 {i} 题，答完会按评分标准打分。题目和回答都不显示；全部跑完才出结果。这次开始后加的知识不参与这一次。',
+      queuedBody: '前面还有别的盲测，轮到这次就开始答题。题目和回答都不显示；全部跑完才出结果。这次开始后加的知识不参与这一次。',
+      gradingBody: '正在按评分标准给 {n} 道题打分，很快出结果。题目和回答都不显示。',
       charged: '已扣',
       chargedValue: '{fee} credits · {from}',
       started: '开始',
@@ -391,6 +394,7 @@ export const en: Shape<typeof zh> = {
   view: 'View',
   empty: 'No bounties in this subject right now.',
   emptyAll: 'No bounties yet.',
+  emptyReset: 'See all subjects',
   how: {
     title: 'How it works',
     steps: [
@@ -543,6 +547,8 @@ export const en: Shape<typeof zh> = {
       question: 'Question {i} of {n}',
       grading: 'All {n} answered; grading',
       body: 'Your Ree is answering question {i}; each answer is graded against a rubric. Questions and answers stay hidden, and the result comes when all {n} are done. Knowledge added after the start isn’t used in this run.',
+      queuedBody: 'Other runs are ahead of this one; it starts answering when its turn comes. Questions and answers stay hidden, and the result comes when all are done. Knowledge added after the start isn’t used in this run.',
+      gradingBody: 'All {n} answers are being graded against the rubric; the result comes shortly. Questions and answers stay hidden.',
       charged: 'Charged',
       chargedValue: '{fee} credits · {from}',
       started: 'Started',
