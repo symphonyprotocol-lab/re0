@@ -16,7 +16,7 @@ import { AnswerDemo, DemoButton } from '@/components/site/answer-demo';
 import { Faq } from '@/components/site/faq';
 import { HeroLines } from '@/components/site/hero-lines';
 import { PublicPage } from '@/components/site/public-page';
-import { SaveRee } from '@/components/site/save-ree';
+import { FavoriteButton } from '@/components/content/favorite-button';
 import { publicPage, SITE_NAME } from '@/lib/seo';
 import { publicCopyValues } from '@/lib/services/public-copy';
 import '@/components/site/pricing.css';
@@ -78,7 +78,7 @@ export default async function AboutPage() {
                   <p className="line-clamp-3">{ree.description}</p>
                   <ReePrice price={ree.price} unit={a.perAnswer} />
                   <div className="about-ree-foot">
-                    {ree.ownerId !== user?.id && <SaveRee ree={ree} favorite={favoriteIds?.includes(ree.id)} returnTo="/about#home-ree-examples" />}
+                    {ree.ownerId !== user?.id && <FavoriteButton ree={ree} favorite={favoriteIds?.includes(ree.id)} returnTo="/about#home-ree-examples" look="icon" />}
                     <Link href={`/r/${ree.slug}`} className={buttonClass('secondary', { small: true })}>
                       {a.details}
                       <span className="ui-sr">{ree.name}</span>
