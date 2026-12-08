@@ -9,16 +9,18 @@
  * budget so processing finishes inside the function's limit; what was
  * fetched by then is kept.
  *
- * Both ask robots.txt first (robots.ts): a page it disallows for
- * `re0-knowledge` is never fetched, and one reached by a redirect is not
- * kept. A bot check in place of a page fails in http.ts (`bot_challenge`),
- * so it is never kept either.
+ * Both ask robots.txt (robots.ts) before every request, through http.ts
+ * `beforeRequest`: each redirect hop and each sitemap is asked about under
+ * its own origin's robots.txt, and one it disallows for `re0-knowledge` is
+ * never requested. A bot check in place of a page fails in http.ts
+ * (`bot_challenge`), so it is never kept; in a crawl, a bot check or a
+ * throttle stops the crawl there, keeping the pages fetched so far.
  */
 import { PAGE_MAX_BYTES, SITE_MAX_PAGES } from '@/lib/constants';
 import { decodeEntities, htmlLinks, htmlTitle, htmlToMarkdown, isNoIndex } from './html';
-import { fetchDocument, type FetchedResource } from './http';
+import { fetchDocument, type FetchedResource, type FetchOptions } from './http';
 import { ProcessingFailure } from './failure';
-import { assertRobotsAllow, robotsAllow, robotsCache, type Robots } from './robots';
+import { robotsAllow, robotsCache, robotsCheck, type Robots } from './robots';
 
 export interface WebPage {
   url: string;
@@ -50,12 +52,7 @@ function toPage(resource: FetchedResource): WebPage {
 
 /** One page, as Markdown. Throws `ProcessingFailure` when it cannot be read. */
 export async function fetchPage(target: string): Promise<WebPage> {
-  const robots = robotsCache();
-  const url = new URL(target);
-  assertRobotsAllow(await robots(url), url);
-  const resource = await fetchDocument(target, { maxBytes: PAGE_MAX_BYTES });
-  const landed = new URL(resource.url);
-  if (landed.href !== url.href) assertRobotsAllow(await robots(landed), landed);
+  const resource = await fetchDocument(target, { maxBytes: PAGE_MAX_BYTES, beforeRequest: robotsCheck(robotsCache()) });
   if (!isReadable(resource)) throw new ProcessingFailure('unsupported_format', `${target} is ${resource.contentType}`);
   const page = toPage(resource);
   if (!page.markdown) throw new ProcessingFailure('empty_text', `${target} has no readable text`);
@@ -103,7 +100,8 @@ export function parseSitemap(body: string, base: URL): { sitemaps: URL[]; pages:
   return isIndex ? { sitemaps: readable, pages: [] } : { sitemaps: [], pages: found };
 }
 
-async function sitemapPages(entry: URL, robots: Robots): Promise<URL[]> {
+/** The sitemap's pages under `entry`; each sitemap is fetched with `options` (robots.txt asked first). */
+async function sitemapPages(entry: URL, robots: Robots, options: FetchOptions): Promise<URL[]> {
   const queue: URL[] = [];
   for (const line of robots.sitemaps) {
     try {
@@ -121,12 +119,12 @@ async function sitemapPages(entry: URL, robots: Robots): Promise<URL[]> {
     if (visited.has(sitemap.href)) continue;
     visited.add(sitemap.href);
     try {
-      const resource = await fetchDocument(sitemap.toString(), { accept: 'application/xml, text/xml;q=0.9, */*;q=0.5', maxBytes: PAGE_MAX_BYTES });
+      const resource = await fetchDocument(sitemap.toString(), { ...options, accept: 'application/xml, text/xml;q=0.9, */*;q=0.5' });
       const parsed = parseSitemap(resource.body, new URL(resource.url));
       for (const child of parsed.sitemaps) if (child.hostname === entry.hostname) queue.push(child);
       for (const page of parsed.pages) if (inScope(page, entry)) pages.push(page);
     } catch {
-      /* a missing or broken sitemap leaves the link walk */
+      /* a missing, broken or disallowed sitemap leaves the link walk */
     }
   }
   return pages;
@@ -134,8 +132,9 @@ async function sitemapPages(entry: URL, robots: Robots): Promise<URL[]> {
 
 /**
  * Every page of the site under `entry`, the entry first. The entry failing
- * (robots.txt disallowing it included) is fatal; a page found from it
- * failing is skipped, and one robots.txt disallows is never fetched.
+ * (robots.txt disallowing it included) is fatal. A page found from it
+ * failing is skipped, and one robots.txt disallows is never fetched; a bot
+ * check or a throttle ends the crawl after that batch, `truncated`.
  * `onProgress` hears how far it has got -- pages tried (`done`) of the
  * pages found so far, at most `maxPages` (`found`) -- once the sitemap is
  * read and after every batch; it is awaited, and its failure never stops
@@ -149,22 +148,23 @@ export async function crawlSite(
   const now = options.now ?? Date.now;
   const deadline = now() + (options.budgetMs ?? CRAWL_BUDGET_MS);
 
-  const robots = robotsCache();
-  assertRobotsAllow(await robots(entry), entry);
-  const first = await fetchDocument(entry.toString(), { maxBytes: PAGE_MAX_BYTES });
+  const robots = robotsCache({ deadline });
+  const fetchOptions: FetchOptions = { maxBytes: PAGE_MAX_BYTES, beforeRequest: robotsCheck(robots) };
+
+  const first = await fetchDocument(entry.toString(), fetchOptions);
   if (!isReadable(first)) throw new ProcessingFailure('unsupported_format', `${entry} is ${first.contentType}`);
   const landed = new URL(first.url);
-  if (landed.href !== entry.href) assertRobotsAllow(await robots(landed), landed);
   /* A redirect at the root (`/` → `/docs/`) moves the scope with it, but never off the host. */
   const root = landed.hostname === entry.hostname ? landed : entry;
-  /* In-scope pages share the root's host; its scheme is the one they are fetched with. */
+  /* Already fetched for the entry. Links on the root's origin are sorted out as they are found; another (http beside https) is asked when fetched. */
   const rules = await robots(root);
 
   const seen = new Set<string>([pageKey(entry), pageKey(root)]);
   const queue: URL[] = [];
   const enqueue = (url: URL): void => {
     const key = pageKey(url);
-    if (seen.has(key) || !inScope(url, root) || !robotsAllow(rules, url)) return;
+    if (seen.has(key) || !inScope(url, root)) return;
+    if (url.origin === root.origin && !robotsAllow(rules, url)) return;
     seen.add(key);
     queue.push(url);
   };
@@ -178,7 +178,7 @@ export async function crawlSite(
     if (page.markdown) pages.push(page);
   };
   keep(first);
-  for (const url of await sitemapPages(root, rules)) enqueue(url);
+  for (const url of await sitemapPages(root, rules, fetchOptions)) enqueue(url);
 
   let tried = 1;
   const report = async (): Promise<void> => {
@@ -199,17 +199,25 @@ export async function crawlSite(
       break;
     }
     const batch = queue.splice(0, Math.min(CONCURRENCY, maxPages - pages.length));
-    const results = await Promise.allSettled(batch.map((url) => fetchDocument(url.toString(), { maxBytes: PAGE_MAX_BYTES })));
+    const results = await Promise.allSettled(batch.map((url) => fetchDocument(url.toString(), fetchOptions)));
+    let stop = false;
     for (const result of results) {
-      if (result.status !== 'fulfilled' || !isReadable(result.value)) continue;
-      /* A redirect off the site is not a page of it, nor one robots.txt disallows. */
-      const landedAt = new URL(result.value.url);
-      if (!inScope(landedAt, root) && result.value.url !== root.href) continue;
-      if (!robotsAllow(await robots(landedAt), landedAt)) continue;
+      if (result.status === 'rejected') {
+        /* The site asked for a bot check or to slow down: stop here, keeping what was fetched. */
+        if (result.reason instanceof ProcessingFailure && (result.reason.code === 'bot_challenge' || result.reason.code === 'rate_limited')) stop = true;
+        continue;
+      }
+      if (!isReadable(result.value)) continue;
+      /* A redirect off the site is not a page of it. */
+      if (!inScope(new URL(result.value.url), root) && result.value.url !== root.href) continue;
       if (pages.length < maxPages) keep(result.value);
     }
     tried += batch.length;
     await report();
+    if (stop) {
+      truncated = true;
+      break;
+    }
   }
   if (queue.length > 0 && pages.length >= maxPages) truncated = true;
   if (pages.length === 0) throw new ProcessingFailure('empty_text', `${entry} has no readable pages`);

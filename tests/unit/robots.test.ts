@@ -1,46 +1,61 @@
 /**
  * robots.txt for re0's page fetches (lib/infra/connectors/robots.ts, RFC
- * 9309), and how `fetchPage` and `crawlSite` (web.ts) obey it: the
- * `re0-knowledge` group over `*`, longest match with Allow winning a tie,
- * `*` and `$`; a missing robots.txt allows everything, an unreachable one
- * nothing for now. A disallowed page is never fetched, and one reached by a
- * redirect is not kept.
+ * 9309), and how `fetchPage` and `crawlSite` (web.ts) obey it through
+ * http.ts `beforeRequest`. The fetches run for real against a stubbed
+ * `fetch`, so every request a hop, a sitemap or a page makes is seen.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FetchedResource } from '@/lib/infra/connectors/http';
-import { ProcessingFailure } from '@/lib/infra/connectors/failure';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { matches, normalize, OPEN, parseRobots, robotsAllow, fetchRobots } from '@/lib/infra/connectors/robots';
+import { fetchDocument } from '@/lib/infra/connectors/http';
+import { crawlSite, fetchPage } from '@/lib/infra/connectors/web';
 
-/* A small site: each test sets its robots.txt (a body, or a failure) and redirects. */
-const site: { robots: string | ProcessingFailure | Error; robotsType: string; redirects: Record<string, string> } = { robots: '', robotsType: 'text/plain', redirects: {} };
-const fetched: string[] = [];
+/* ------------------------------------------------------------- a fake web */
 
-vi.mock('@/lib/infra/connectors/http', () => ({
-  fetchDocument: async (target: string): Promise<FetchedResource> => {
-    fetched.push(target);
-    const url = new URL(target);
-    if (url.pathname === '/robots.txt') {
-      if (typeof site.robots !== 'string') throw site.robots;
-      return { url: target, status: 200, headers: new Headers(), contentType: site.robotsType, body: site.robots };
+interface Answer {
+  status?: number;
+  headers?: Record<string, string>;
+  body?: string;
+  /** Never answers; aborted by the request's signal. */
+  hang?: boolean;
+  /** The connection fails. */
+  fail?: boolean;
+}
+
+const routes = new Map<string, Answer>();
+const requested: string[] = [];
+const HTML = { 'content-type': 'text/html' };
+
+const route = (href: string, answer: Answer) => void routes.set(href, answer);
+const robots = (body: string, origin = 'https://docs.example.com') => route(`${origin}/robots.txt`, { headers: { 'content-type': 'text/plain' }, body });
+const redirect = (from: string, to: string) => route(from, { status: 301, headers: { location: to } });
+const page = (href: string, links: string[] = []) =>
+  route(href, { headers: HTML, body: `<html><head><title>${new URL(href).pathname}</title></head><body><p>Text on ${href}.</p>${links.map((link) => `<a href="${link}">${link}</a>`).join('')}</body></html>` });
+const sitemap = (href: string, locs: string[], index = false) =>
+  route(href, { headers: { 'content-type': 'application/xml' }, body: index ? `<sitemapindex>${locs.map((loc) => `<sitemap><loc>${loc}</loc></sitemap>`).join('')}</sitemapindex>` : `<urlset>${locs.map((loc) => `<url><loc>${loc}</loc></url>`).join('')}</urlset>` });
+const asked = (path: string) => requested.some((href) => new URL(href).pathname === path);
+
+beforeEach(() => {
+  routes.clear();
+  requested.length = 0;
+  vi.stubGlobal('fetch', async (input: URL | string, init?: RequestInit) => {
+    const href = String(input);
+    requested.push(href);
+    const answer = routes.get(href) ?? { status: 404, body: 'not here' };
+    if (answer.fail) throw new TypeError('fetch failed');
+    if (answer.hang) {
+      return new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason)));
     }
-    if (url.pathname.endsWith('.xml')) throw new ProcessingFailure('source_missing', 'no sitemap');
-    const landed = site.redirects[url.pathname] ? new URL(site.redirects[url.pathname]!, url).toString() : target;
-    const path = new URL(landed).pathname;
-    const links = path === '/docs/' ? ['/docs/a', '/docs/private/b', '/docs/c?print=1', '/docs/moved'].map((href) => `<a href="${href}">${href}</a>`).join('') : '';
-    return { url: landed, status: 200, headers: new Headers(), contentType: 'text/html', body: `<html><head><title>${path}</title></head><body><p>Text on ${path}.</p>${links}</body></html>` };
-  },
-}));
+    return new Response(answer.body ?? '', { status: answer.status ?? 200, headers: answer.headers ?? {} });
+  });
+});
 
-const { parseRobots, robotsAllow, fetchRobots, OPEN } = await import('@/lib/infra/connectors/robots');
-const { crawlSite, fetchPage } = await import('@/lib/infra/connectors/web');
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const allows = (body: string, path: string) => robotsAllow({ ...parseRobots(body), unreachable: false }, new URL(path, 'https://docs.example.com'));
 
-beforeEach(() => {
-  site.robots = '';
-  site.robotsType = 'text/plain';
-  site.redirects = {};
-  fetched.length = 0;
-});
+/* ----------------------------------------------------------------- rules */
 
 describe('robots.txt rules', () => {
   it('follow the * group when none names re0-knowledge', () => {
@@ -54,6 +69,12 @@ describe('robots.txt rules', () => {
     expect(allows(body, '/docs/a')).toBe(true);
     expect(allows(body, '/drafts/x')).toBe(false);
     expect(allows('User-agent: re0-knowledge\nDisallow: /', '/docs/a')).toBe(false);
+  });
+
+  it('let a trailing re0-knowledge line with no rules allow everything: its own group, empty', () => {
+    const body = 'User-agent: *\nDisallow: /private/\n\nUser-agent: re0-knowledge';
+    expect(parseRobots(body).rules).toEqual([]);
+    expect(allows(body, '/private/x')).toBe(true);
   });
 
   it('merge groups that share agent lines, and every group naming re0-knowledge', () => {
@@ -83,7 +104,11 @@ describe('robots.txt rules', () => {
     expect(allows('', '/anything')).toBe(true);
   });
 
-  it('compare paths percent-encoded', () => {
+  it('compare paths and rules percent-encoded alike: upper-case hex, non-ASCII as UTF-8', () => {
+    expect(normalize('/a%2fb/%e2%82%ac')).toBe('/a%2Fb/%E2%82%AC');
+    expect(allows('User-agent: *\nDisallow: /a%2fb', '/a%2Fb/c')).toBe(false);
+    expect(allows('User-agent: *\nDisallow: /a%2Fb', '/a%2fb/c')).toBe(false);
+    expect(allows('User-agent: *\nDisallow: /café/', '/caf%C3%A9/menu')).toBe(false);
     expect(allows('User-agent: *\nDisallow: /a b/', '/a%20b/c')).toBe(false);
   });
 
@@ -96,71 +121,200 @@ describe('robots.txt rules', () => {
   });
 });
 
+describe('the wildcard matcher', () => {
+  const rule = (written: string) => parseRobots(`User-agent: *\nDisallow: ${written}`).rules[0]!;
+
+  it('matches prefixes, wildcards and the end', () => {
+    expect(matches(rule('/a*c'), '/abbbc/x')).toBe(true);
+    expect(matches(rule('/a*c$'), '/abbbc/x')).toBe(false);
+    expect(matches(rule('/a*c$'), '/abbbc')).toBe(true);
+    expect(matches(rule('*'), '/')).toBe(true);
+    expect(matches(rule('/x'), '/')).toBe(false);
+  });
+
+  it('stays linear on a rule built to make a backtracking matcher slow', () => {
+    const body = `User-agent: *\nDisallow: /${'*a'.repeat(60)}b\nDisallow: /${'a*'.repeat(30)}$`;
+    const robots = { ...parseRobots(body), unreachable: false };
+    const url = new URL(`https://docs.example.com/${'a'.repeat(2000)}`);
+    const started = performance.now();
+    for (let round = 0; round < 20; round += 1) expect(robotsAllow(robots, url)).toBe(false);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  it('caps a rule: a long Disallow is cut, which only widens it; a long Allow is dropped', () => {
+    const stars = `/x${'*y'.repeat(100)}`;
+    const [disallow] = parseRobots(`User-agent: *\nDisallow: ${stars}$`).rules;
+    expect(disallow!.pattern.split('*')).toHaveLength(65);
+    expect(disallow!.anchored).toBe(false);
+    expect(parseRobots(`User-agent: *\nAllow: ${stars}`).rules).toEqual([]);
+    expect(parseRobots(`User-agent: *\nDisallow: /${'z'.repeat(5000)}`).rules[0]!.pattern).toHaveLength(2048);
+  });
+});
+
+/* -------------------------------------------------------- fetching robots */
+
 describe('fetching robots.txt', () => {
+  const origin = 'https://docs.example.com';
+
   it('allows everything when there is none, it is refused, or a bot check stands in its place', async () => {
-    for (const code of ['source_missing', 'source_forbidden', 'rate_limited', 'source_too_large', 'bot_challenge'] as const) {
-      site.robots = new ProcessingFailure(code, 'no');
-      expect(await fetchRobots('https://docs.example.com'), code).toEqual(OPEN);
+    expect(await fetchRobots(origin)).toEqual(OPEN);
+    route(`${origin}/robots.txt`, { status: 403, body: 'no' });
+    expect(await fetchRobots(origin)).toEqual(OPEN);
+    route(`${origin}/robots.txt`, { status: 403, headers: { 'cf-mitigated': 'challenge' } });
+    expect(await fetchRobots(origin)).toEqual(OPEN);
+  });
+
+  it('allows nothing for now on a server error, a throttle, or no answer', async () => {
+    for (const answer of [{ status: 503 }, { status: 429 }, { status: 403, headers: { 'retry-after': '60' } }, { fail: true }] as Answer[]) {
+      route(`${origin}/robots.txt`, answer);
+      expect((await fetchRobots(origin)).unreachable, JSON.stringify(answer)).toBe(true);
     }
   });
 
-  it('reads a plain-text one, and allows everything when the site answers with its HTML app', async () => {
-    site.robots = 'User-agent: *\nDisallow: /';
-    expect(await fetchRobots('https://docs.example.com')).toMatchObject({ unreachable: false, rules: [{ allow: false, pattern: '/' }] });
-    site.robots = '<html><body>User-agent: *<br>Disallow: /</body></html>';
-    site.robotsType = 'text/html';
-    expect(await fetchRobots('https://docs.example.com')).toEqual(OPEN);
+  it('gives up by its deadline, the crawl’s if that is sooner', async () => {
+    route(`${origin}/robots.txt`, { hang: true });
+    const started = Date.now();
+    expect((await fetchRobots(origin, { deadline: Date.now() + 100 })).unreachable).toBe(true);
+    expect(Date.now() - started).toBeLessThan(2000);
   });
 
-  it('allows nothing for now when the server errs or does not answer', async () => {
-    site.robots = new ProcessingFailure('source_unreachable', 'docs.example.com answered 503');
-    expect((await fetchRobots('https://docs.example.com')).unreachable).toBe(true);
-    site.robots = new Error('socket hang up');
-    expect((await fetchRobots('https://docs.example.com')).unreachable).toBe(true);
+  it('reads a robots.txt sent as HTML unless it really is a page', async () => {
+    route(`${origin}/robots.txt`, { headers: HTML, body: 'User-agent: *\nDisallow: /private/' });
+    expect((await fetchRobots(origin)).rules).toHaveLength(1);
+    route(`${origin}/robots.txt`, { headers: HTML, body: '<!DOCTYPE html><html><body>User-agent: *<br>Disallow: /</body></html>' });
+    expect(await fetchRobots(origin)).toEqual(OPEN);
+  });
+
+  it('reads an oversized one up to 500 KiB, cut at the last line break', async () => {
+    const head = 'User-agent: *\nDisallow: /private/\n';
+    const padding = '#'.repeat(500 * 1024 - head.length - 6) + '\n';
+    route(`${origin}/robots.txt`, { headers: { 'content-type': 'text/plain' }, body: `${head}${padding}Disallow: /abcdefgh\n` });
+    const fetched = await fetchRobots(origin);
+    expect(fetched.unreachable).toBe(false);
+    expect(fetched.rules.map((rule) => rule.pattern)).toEqual(['/private/']);
+  });
+
+  it('follows five redirects, and past them counts as unavailable', async () => {
+    const hops = (count: number) => {
+      routes.clear();
+      for (let hop = 0; hop < count; hop += 1) redirect(hop === 0 ? `${origin}/robots.txt` : `${origin}/r${hop}`, `${origin}/r${hop + 1}`);
+      route(`${origin}/r${count}`, { headers: { 'content-type': 'text/plain' }, body: 'User-agent: *\nDisallow: /' });
+    };
+    hops(5);
+    expect((await fetchRobots(origin)).rules).toHaveLength(1);
+    hops(6);
+    expect(await fetchRobots(origin)).toEqual(OPEN);
   });
 });
 
+describe('fetchBytes with truncate', () => {
+  it('keeps the first maxBytes and says so, where it otherwise fails', async () => {
+    route('https://docs.example.com/big.txt', { headers: { 'content-type': 'text/plain' }, body: '0123456789abcdef' });
+    await expect(fetchDocument('https://docs.example.com/big.txt', { maxBytes: 10, truncate: true })).resolves.toMatchObject({ body: '0123456789', truncated: true });
+    await expect(fetchDocument('https://docs.example.com/big.txt', { maxBytes: 100, truncate: true })).resolves.toMatchObject({ truncated: false });
+    await expect(fetchDocument('https://docs.example.com/big.txt', { maxBytes: 10 })).rejects.toMatchObject({ code: 'source_too_large' });
+  });
+});
+
+/* ------------------------------------------------------------ one page */
+
 describe('a single page fetch', () => {
-  it('is refused without fetching the page when robots.txt disallows it', async () => {
-    site.robots = 'User-agent: re0-knowledge\nDisallow: /docs/private/';
+  it('is refused without requesting the page when robots.txt disallows it', async () => {
+    robots('User-agent: re0-knowledge\nDisallow: /docs/private/');
+    page('https://docs.example.com/docs/a');
     await expect(fetchPage('https://docs.example.com/docs/private/b')).rejects.toMatchObject({ code: 'robots_disallowed' });
-    expect(fetched).toEqual(['https://docs.example.com/robots.txt']);
+    expect(requested).toEqual(['https://docs.example.com/robots.txt']);
     await expect(fetchPage('https://docs.example.com/docs/a')).resolves.toMatchObject({ title: '/docs/a' });
   });
 
-  it('is not kept when a redirect lands on a disallowed page', async () => {
-    site.robots = 'User-agent: *\nDisallow: /docs/private/';
-    site.redirects = { '/docs/moved': '/docs/private/here' };
+  it('never requests a disallowed redirect hop', async () => {
+    robots('User-agent: *\nDisallow: /docs/private/');
+    redirect('https://docs.example.com/docs/moved', '/docs/private/here');
+    page('https://docs.example.com/docs/private/here');
     await expect(fetchPage('https://docs.example.com/docs/moved')).rejects.toMatchObject({ code: 'robots_disallowed' });
+    expect(asked('/docs/private/here')).toBe(false);
   });
 
-  it('waits while robots.txt is unreachable', async () => {
-    site.robots = new ProcessingFailure('source_unreachable', '503');
-    await expect(fetchPage('https://docs.example.com/docs/a')).rejects.toMatchObject({ code: 'source_unreachable' });
-    expect(fetched).toEqual(['https://docs.example.com/robots.txt']);
+  it('asks each origin’s own robots.txt: http beside https on the same host', async () => {
+    robots('User-agent: *\nDisallow:', 'https://docs.example.com');
+    robots('User-agent: *\nDisallow: /docs/', 'http://docs.example.com');
+    redirect('https://docs.example.com/docs/a', 'http://docs.example.com/docs/a');
+    await expect(fetchPage('https://docs.example.com/docs/a')).rejects.toMatchObject({ code: 'robots_disallowed' });
+    expect(requested).not.toContain('http://docs.example.com/docs/a');
+  });
+
+  it('waits while robots.txt is unreachable, as robots_unreachable', async () => {
+    route('https://docs.example.com/robots.txt', { status: 503 });
+    await expect(fetchPage('https://docs.example.com/docs/a')).rejects.toMatchObject({ code: 'robots_unreachable' });
+    expect(requested).toEqual(['https://docs.example.com/robots.txt']);
   });
 
   it('goes ahead when there is no robots.txt', async () => {
-    site.robots = new ProcessingFailure('source_missing', '404');
+    page('https://docs.example.com/docs/a');
     await expect(fetchPage('https://docs.example.com/docs/a')).resolves.toMatchObject({ title: '/docs/a' });
   });
 });
 
+/* ------------------------------------------------------------- a crawl */
+
 describe('a site crawl', () => {
-  it('never fetches the pages robots.txt disallows, nor keeps one a redirect lands on', async () => {
-    site.robots = 'User-agent: *\nDisallow: /docs/private/\nDisallow: /*?print=\nSitemap: https://docs.example.com/sitemap.xml';
-    site.redirects = { '/docs/moved': '/docs/private/here' };
-    const { pages } = await crawlSite(new URL('https://docs.example.com/docs/'));
-    expect(pages.map((page) => new URL(page.url).pathname).sort()).toEqual(['/docs/', '/docs/a']);
-    expect(fetched.some((url) => url.includes('/docs/private/b') || url.includes('print='))).toBe(false);
-    /* robots.txt is read once, and its Sitemap line is the one walked. */
-    expect(fetched.filter((url) => url.endsWith('/robots.txt'))).toHaveLength(1);
-    expect(fetched).toContain('https://docs.example.com/sitemap.xml');
+  const entry = 'https://docs.example.com/docs/';
+
+  it('never requests the pages or hops robots.txt disallows, and reads robots.txt once', async () => {
+    robots('User-agent: *\nDisallow: /docs/private/\nDisallow: /*?print=');
+    page(entry, ['/docs/a', '/docs/private/b', '/docs/c?print=1', '/docs/moved']);
+    page('https://docs.example.com/docs/a');
+    redirect('https://docs.example.com/docs/moved', '/docs/private/here');
+    const { pages } = await crawlSite(new URL(entry));
+    expect(pages.map((item) => new URL(item.url).pathname).sort()).toEqual(['/docs/', '/docs/a']);
+    expect(asked('/docs/private/b') || asked('/docs/private/here') || requested.some((href) => href.includes('print='))).toBe(false);
+    expect(requested.filter((href) => href.endsWith('/robots.txt'))).toEqual(['https://docs.example.com/robots.txt']);
+  });
+
+  it('walks only the sitemaps and sitemap pages robots.txt allows', async () => {
+    robots('User-agent: *\nDisallow: /sitemaps/private/\nDisallow: /docs/private/\nSitemap: https://docs.example.com/sitemap_index.xml');
+    sitemap('https://docs.example.com/sitemap_index.xml', ['https://docs.example.com/sitemaps/public.xml', 'https://docs.example.com/sitemaps/private/more.xml'], true);
+    sitemap('https://docs.example.com/sitemaps/public.xml', ['https://docs.example.com/docs/a', 'https://docs.example.com/docs/private/b']);
+    sitemap('https://docs.example.com/sitemaps/private/more.xml', ['https://docs.example.com/docs/c']);
+    page(entry);
+    page('https://docs.example.com/docs/a');
+    page('https://docs.example.com/docs/c');
+    const { pages } = await crawlSite(new URL(entry));
+    expect(pages.map((item) => new URL(item.url).pathname).sort()).toEqual(['/docs/', '/docs/a']);
+    expect(asked('/sitemaps/public.xml')).toBe(true);
+    expect(asked('/sitemaps/private/more.xml') || asked('/docs/private/b') || asked('/docs/c')).toBe(false);
+  });
+
+  it('asks an http link on an https site under http’s own robots.txt', async () => {
+    robots('User-agent: *\nDisallow:');
+    robots('User-agent: *\nDisallow: /docs/h', 'http://docs.example.com');
+    page(entry, ['http://docs.example.com/docs/h', '/docs/a']);
+    page('https://docs.example.com/docs/a');
+    page('http://docs.example.com/docs/h');
+    const { pages } = await crawlSite(new URL(entry));
+    expect(pages.map((item) => item.url).sort()).toEqual(['https://docs.example.com/docs/', 'https://docs.example.com/docs/a']);
+    expect(requested).not.toContain('http://docs.example.com/docs/h');
   });
 
   it('fails when robots.txt disallows the entry', async () => {
-    site.robots = 'User-agent: re0-knowledge\nDisallow: /docs/';
-    await expect(crawlSite(new URL('https://docs.example.com/docs/'))).rejects.toMatchObject({ code: 'robots_disallowed' });
-    expect(fetched).toEqual(['https://docs.example.com/robots.txt']);
+    robots('User-agent: re0-knowledge\nDisallow: /docs/');
+    await expect(crawlSite(new URL(entry))).rejects.toMatchObject({ code: 'robots_disallowed' });
+    expect(requested).toEqual(['https://docs.example.com/robots.txt']);
+  });
+
+  it('stops at a bot check or a throttle, keeping the pages fetched so far', async () => {
+    for (const blocked of [{ status: 403, headers: { 'cf-mitigated': 'challenge' } }, { status: 429 }] as Answer[]) {
+      routes.clear();
+      requested.length = 0;
+      const links = Array.from({ length: 8 }, (_, index) => `/docs/p${index + 1}`);
+      page(entry, links);
+      for (const link of links) page(`https://docs.example.com${link}`);
+      route('https://docs.example.com/docs/p2', blocked);
+      const { pages, truncated } = await crawlSite(new URL(entry));
+      expect(truncated, JSON.stringify(blocked)).toBe(true);
+      /* The batch of six it was in still counts; the two after it are never asked for. */
+      expect(pages.map((item) => new URL(item.url).pathname).sort()).toEqual(['/docs/', '/docs/p1', '/docs/p3', '/docs/p4', '/docs/p5', '/docs/p6']);
+      expect(asked('/docs/p7') || asked('/docs/p8')).toBe(false);
+    }
   });
 });

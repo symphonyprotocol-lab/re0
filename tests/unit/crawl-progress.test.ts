@@ -8,7 +8,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FetchedResource } from '@/lib/infra/connectors/http';
 
 const fetched: string[] = [];
-vi.mock('@/lib/infra/connectors/http', () => ({
+vi.mock('@/lib/infra/connectors/http', async (original) => ({
+  ...(await original<typeof import('@/lib/infra/connectors/http')>()),
   fetchDocument: async (target: string): Promise<FetchedResource> => {
     fetched.push(target);
     const url = new URL(target);

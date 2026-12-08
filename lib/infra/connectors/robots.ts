@@ -1,30 +1,55 @@
 /**
  * robots.txt (RFC 9309) for re0's page fetches: `fetchPage` and `crawlSite`
- * (web.ts) ask before every page whether the site's robots.txt lets
- * `re0-knowledge` have it. The group naming `re0-knowledge` applies if there
- * is one, else the `*` group; inside it the longest matching rule wins, and
- * `Allow` wins a tie. `*` and a final `$` in a rule work as in the RFC.
+ * (web.ts) ask before every request, each redirect hop and sitemap
+ * included, whether the robots.txt of that URL's origin lets
+ * `re0-knowledge` have it.
  *
- * When robots.txt can't be had: a 4xx (none there, refused, throttled), a
- * body too large to read, or a bot check in its place means no rules, so
- * everything is allowed (RFC 9309 2.3.1.3). A server error or no answer
- * means nothing is allowed for now (2.3.1.4): the page fails as
- * `source_unreachable`, to be tried again later.
+ * Which rules: the group naming `re0-knowledge` if there is one (even one
+ * with no rules, which allows everything), else the `*` group. Inside it the
+ * longest matching rule wins, and `Allow` wins a tie. `*` matches any run
+ * of characters and a final `$` anchors the end, matched in linear time
+ * (`matches`) on paths and rules both percent-encoded the same way.
+ *
+ * When robots.txt can't be read (RFC 9309 2.3.1):
+ * - none there, refused, or a bot check in its place (a 4xx, `source_missing`,
+ *   `source_forbidden`, `bot_challenge`): no rules, everything allowed;
+ * - more than five redirects: unavailable, so everything allowed (2.3.1.2);
+ * - a server error, no answer in time, or a throttle (429 and the like,
+ *   `rate_limited`): nothing allowed for now; the page fails as
+ *   `robots_unreachable` and the owner can reprocess it later (2.3.1.4);
+ * - over 500 KiB: the first 500 KiB, cut at the last line break, is read
+ *   (2.5).
  *
  * The same file's `Sitemap:` lines feed the crawl's sitemap walk.
  */
-import { fetchDocument } from './http';
+import { fetchDocument, TooManyRedirects } from './http';
 import { ProcessingFailure } from './failure';
 
 /** The product token re0's User-Agent carries (http.ts `USER_AGENT`). */
 export const ROBOTS_AGENT = 're0-knowledge';
 
 /** RFC 9309 2.5: a crawler must read at least the first 500 KiB. */
-const ROBOTS_MAX_BYTES = 512 * 1024;
+const ROBOTS_MAX_BYTES = 500 * 1024;
+/** RFC 9309 2.3.1.2: at least five consecutive redirects are followed. */
+const ROBOTS_MAX_REDIRECTS = 5;
+const ROBOTS_TIMEOUT_MS = 10_000;
 
-interface Rule {
+/**
+ * Rules past these are not ordinary robots.txt. An `Allow` past them is
+ * dropped; a `Disallow` is cut at the limit (before the wildcard over it),
+ * which only widens what it disallows.
+ */
+const MAX_PATTERN_LENGTH = 2048;
+const MAX_WILDCARDS = 64;
+
+export interface Rule {
   allow: boolean;
+  /** Percent-encoded as `normalize` does, `**` folded to `*`, no final `$`. */
   pattern: string;
+  /** A final `$`: the path must end where the pattern does. */
+  anchored: boolean;
+  /** The rule as written was this long: the longest match wins. */
+  length: number;
 }
 
 export interface Robots {
@@ -41,6 +66,37 @@ export const OPEN: Robots = { rules: [], sitemaps: [], unreachable: false };
 /** A product token as RFC 9309 2.2.1 compares them: lower case, no version. */
 function token(value: string): string {
   return value.trim().toLowerCase().split('/')[0]!.trim();
+}
+
+/**
+ * One spelling for a path or a rule (RFC 9309 2.2.2): `%xx` with upper-case
+ * hex, and every character outside printable ASCII percent-encoded as UTF-8.
+ */
+export function normalize(path: string): string {
+  return path
+    .replace(/%[0-9a-f]{2}/gi, (escape) => escape.toUpperCase())
+    .replace(/[^\x21-\x7e]/gu, (char) => {
+      try {
+        return encodeURIComponent(char);
+      } catch {
+        return char;
+      }
+    });
+}
+
+/** A rule as written, compiled once; null when it is dropped (see `MAX_PATTERN_LENGTH`). */
+function compile(allow: boolean, written: string): Rule | null {
+  let pattern = normalize(written).replace(/\*{2,}/g, '*');
+  let anchored = pattern.endsWith('$');
+  if (anchored) pattern = pattern.slice(0, -1);
+  const wildcards = pattern.split('*').length - 1;
+  if (pattern.length > MAX_PATTERN_LENGTH || wildcards > MAX_WILDCARDS) {
+    if (allow) return null;
+    const cut = wildcards > MAX_WILDCARDS ? pattern.split('*').slice(0, MAX_WILDCARDS + 1).join('*') : pattern;
+    pattern = cut.slice(0, MAX_PATTERN_LENGTH);
+    anchored = false;
+  }
+  return { allow, pattern, anchored, length: written.length };
 }
 
 /** Turns robots.txt into the rules that apply to `agent`. */
@@ -76,30 +132,48 @@ export function parseRobots(body: string, agent: string = ROBOTS_AGENT): Pick<Ro
     inRules = true;
     /* An empty rule matches nothing: `Disallow:` alone allows everything. */
     if (!value) continue;
-    const rule = { allow: key === 'allow', pattern: value };
-    if (agents.includes(name)) own.push(rule);
-    if (agents.includes('*')) any.push(rule);
+    const forOwn = agents.includes(name);
+    const forAny = agents.includes('*');
+    if (!forOwn && !forAny) continue;
+    const rule = compile(key === 'allow', value);
+    if (!rule) continue;
+    if (forOwn) own.push(rule);
+    if (forAny) any.push(rule);
   }
   return { rules: ownSeen ? own : any, sitemaps };
 }
 
-/** Percent-encodes what a browser would, so `/a b` and `/a%20b` compare alike (RFC 9309 2.2.2). */
-function normalize(path: string): string {
-  try {
-    return encodeURI(decodeURI(path));
-  } catch {
-    return path;
+/**
+ * Whether `rule` matches the start of `path` (the whole of it when
+ * anchored). It walks the pattern once, keeping the set of path positions
+ * reached so far, as Google's robots.txt parser does: at most
+ * pattern × path steps, with no backtracking.
+ */
+export function matches(rule: Pick<Rule, 'pattern' | 'anchored'>, path: string): boolean {
+  const { pattern, anchored } = rule;
+  const end = path.length;
+  /* Reachable positions, ascending and distinct; the first `count` are live. */
+  const positions = new Int32Array(end + 1);
+  let count = 1;
+  positions[0] = 0;
+  for (let index = 0; index < pattern.length; index += 1) {
+    const char = pattern[index];
+    if (char === '*') {
+      /* Every position from the first reachable one to the end. */
+      const from = positions[0]!;
+      count = end - from + 1;
+      for (let slot = 0; slot < count; slot += 1) positions[slot] = from + slot;
+      continue;
+    }
+    let next = 0;
+    for (let slot = 0; slot < count; slot += 1) {
+      const at = positions[slot]!;
+      if (at < end && path[at] === char) positions[next++] = at + 1;
+    }
+    count = next;
+    if (count === 0) return false;
   }
-}
-
-/** A rule's pattern as a regular expression over path and query. */
-function matcher(pattern: string): RegExp {
-  const anchored = pattern.endsWith('$');
-  const body = normalize(anchored ? pattern.slice(0, -1) : pattern)
-    .split('*')
-    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
-    .join('.*');
-  return new RegExp(`^${body}${anchored ? '$' : ''}`);
+  return anchored ? positions[count - 1] === end : true;
 }
 
 /** Whether `url` may be fetched under `robots`. robots.txt itself always may. */
@@ -109,43 +183,66 @@ export function robotsAllow(robots: Robots, url: URL): boolean {
   const path = normalize(`${url.pathname}${url.search}`);
   let best: Rule | undefined;
   for (const rule of robots.rules) {
-    if (!matcher(rule.pattern).test(path)) continue;
-    const longer = !best || rule.pattern.length > best.pattern.length;
-    const tieAllow = best !== undefined && rule.pattern.length === best.pattern.length && rule.allow && !best.allow;
-    if (longer || tieAllow) best = rule;
+    if (best && rule.length < best.length) continue;
+    if (best && rule.length === best.length && (best.allow || !rule.allow)) continue;
+    if (matches(rule, path)) best = rule;
   }
   return best ? best.allow : true;
 }
 
+/** Whether a body sent as `text/html` is really a page rather than robots.txt mislabelled. */
+function isHtml(body: string): boolean {
+  return /^\s*(<!doctype\s+html|<html[\s>]|<head[\s>]|<body[\s>])/i.test(body) || /<\/(html|head|body)>/i.test(body.slice(0, 64 * 1024));
+}
+
 /** Fetches and reads `origin`'s robots.txt. Never throws. */
-export async function fetchRobots(origin: string): Promise<Robots> {
+export async function fetchRobots(origin: string, options: { deadline?: number } = {}): Promise<Robots> {
+  const deadline = Math.min(Date.now() + ROBOTS_TIMEOUT_MS, options.deadline ?? Infinity);
   try {
-    const resource = await fetchDocument(new URL('/robots.txt', origin).toString(), { accept: 'text/plain', maxBytes: ROBOTS_MAX_BYTES });
-    /* A site that answers every path with its HTML app has no robots.txt. */
-    if (resource.contentType.includes('html')) return OPEN;
-    return { ...parseRobots(resource.body), unreachable: false };
+    const resource = await fetchDocument(new URL('/robots.txt', origin).toString(), {
+      accept: 'text/plain',
+      maxBytes: ROBOTS_MAX_BYTES,
+      truncate: true,
+      timeoutMs: ROBOTS_TIMEOUT_MS,
+      deadline,
+      maxRedirects: ROBOTS_MAX_REDIRECTS,
+    });
+    /* A site that answers every path with its HTML app has no robots.txt; a text file sent as HTML is still read. */
+    if (resource.contentType.includes('html') && isHtml(resource.body)) return OPEN;
+    const body = resource.truncated ? resource.body.slice(0, Math.max(0, resource.body.lastIndexOf('\n'))) : resource.body;
+    return { ...parseRobots(body), unreachable: false };
   } catch (error) {
-    if (error instanceof ProcessingFailure && error.code !== 'source_unreachable') return OPEN;
+    /* Past the redirect limit robots.txt counts as unavailable, not unreachable (RFC 9309 2.3.1.2). */
+    if (error instanceof TooManyRedirects) return OPEN;
+    if (error instanceof ProcessingFailure && error.code !== 'source_unreachable' && error.code !== 'rate_limited') return OPEN;
     return { ...OPEN, unreachable: true };
   }
 }
 
-/** robots.txt per origin, each fetched once: one cache per crawl or page fetch. */
-export function robotsCache(): (url: URL) => Promise<Robots> {
+/**
+ * robots.txt per origin, each fetched once: one cache per crawl or page
+ * fetch. `deadline` is the crawl's: no robots.txt fetch runs past it.
+ */
+export function robotsCache(options: { deadline?: number } = {}): (url: URL) => Promise<Robots> {
   const cache = new Map<string, Promise<Robots>>();
   return (url) => {
     let robots = cache.get(url.origin);
     if (!robots) {
-      robots = fetchRobots(url.origin);
+      robots = fetchRobots(url.origin, options);
       cache.set(url.origin, robots);
     }
     return robots;
   };
 }
 
-/** Throws unless `url` may be fetched: `robots_disallowed`, or `source_unreachable` while robots.txt can't be had. */
+/** Throws unless `url` may be fetched: `robots_disallowed`, or `robots_unreachable` while robots.txt can't be had. */
 export function assertRobotsAllow(robots: Robots, url: URL): void {
   if (robotsAllow(robots, url)) return;
-  if (robots.unreachable) throw new ProcessingFailure('source_unreachable', `${url.host}/robots.txt could not be fetched, so ${url.pathname} is not fetched for now`);
+  if (robots.unreachable) throw new ProcessingFailure('robots_unreachable', `${url.host}/robots.txt could not be fetched, so ${url.pathname} is not fetched for now`);
   throw new ProcessingFailure('robots_disallowed', `${url.host}/robots.txt disallows ${url.pathname} for ${ROBOTS_AGENT}`);
+}
+
+/** A `beforeRequest` hook (http.ts) that asks each hop's robots.txt first. */
+export function robotsCheck(robots: (url: URL) => Promise<Robots>): (url: URL) => Promise<void> {
+  return async (url) => assertRobotsAllow(await robots(url), url);
 }
