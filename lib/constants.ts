@@ -242,7 +242,7 @@ export const REE_LIMITS = {
   systemPrompt: 4_000,
   tags: 3,
   tag: 20,
-  sampleQuestions: 3,
+  sampleQuestions: 5,
   sampleQuestion: 160,
 } as const;
 
