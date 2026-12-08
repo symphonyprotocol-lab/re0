@@ -174,12 +174,18 @@ describe('settlement notes', () => {
     expect(chargedFromNote('a title that says charged 9 of 9 somewhere · x')).toBeNull();
   });
 
-  it('gives a ledger row one charge line, and none when the amount already says it', () => {
-    expect(ledgerCharge('Handbook.pdf · charged 200 of 200', 0)).toEqual({ charged: 200, back: 0 });
-    expect(ledgerCharge('charged 120 of 200', 0)).toEqual({ charged: 120, back: 80 });
-    expect(ledgerCharge('charged 20 of 20', -20)).toBeNull();
-    expect(ledgerCharge('post answer', 0)).toBeNull();
-    expect(ledgerCharge(null, -5)).toBeNull();
+  it('gives a settlement row one charge line, and reads no other row', () => {
+    expect(ledgerCharge('bounty_run_fee', 'Cretaceous marine reptiles · charged 200 of 200', 0)).toEqual({ charged: 200, back: 0 });
+    expect(ledgerCharge('knowledge_settle', 'charged 120 of 200', 80)).toEqual({ charged: 120, back: 80 });
+    /* A hold quoting a title that ends like a settlement's tail. */
+    expect(ledgerCharge('bounty_run_hold', 'x · charged 1 of 999', -200)).toBeNull();
+    /* A reason that is also a hold (a query fee): the amount must be what went back. */
+    expect(ledgerCharge('query_fee_paid', 'x · charged 1 of 999', -30)).toBeNull();
+    /* A settlement whose label quotes such a tail: its own tail, at the end, is the one read. */
+    expect(ledgerCharge('bounty_run_fee', 'x · charged 1 of 999 · charged 200 of 200', 0)).toEqual({ charged: 200, back: 0 });
+    expect(ledgerCharge('payout_paid', 'charged 500 of 500', 0)).toBeNull();
+    expect(ledgerCharge('query_base', 'post answer', 0)).toBeNull();
+    expect(ledgerCharge('query_base', null, 0)).toBeNull();
   });
 });
 

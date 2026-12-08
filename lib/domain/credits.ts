@@ -164,12 +164,22 @@ export function settlementFromNote(note: string | null | undefined): { charged: 
 }
 
 /**
- * The one charge line a ledger row shows: what a settlement charged, and what
- * went back when it charged less than it held. None when the note has no
- * charge, or when the row's own amount already says it.
+ * The settlements whose charge a ledger row shows (lib/services/credits.ts
+ * `REASONS`, the `settle` column; payouts and earned-credit purchases move
+ * earnings, not a charge, so they show none).
  */
-export function ledgerCharge(note: string | null | undefined, delta: number): { charged: number; back: number } | null {
+const CHARGE_SETTLEMENTS: ReadonlySet<string> = new Set(['query_base', 'query_fee_paid', 'verify_settle', 'synthesis_settle', 'post_settle', 'ai_answer_settle', 'knowledge_settle', 'bounty_run_fee', 'self_test_fee', 'video_script', 'video_export']);
+
+/**
+ * The one charge line a ledger row shows: what a settlement charged, and what
+ * went back when it charged less than it held. Only a settlement's own row
+ * counts -- one of the reasons above whose amount is exactly what went back
+ * (`settleHold` writes `released`) -- so a hold whose note quotes a title
+ * that happens to end in 'charged X of Y' shows nothing.
+ */
+export function ledgerCharge(reason: string, note: string | null | undefined, delta: number): { charged: number; back: number } | null {
+  if (!CHARGE_SETTLEMENTS.has(reason)) return null;
   const settled = settlementFromNote(note);
-  if (!settled || -delta === settled.charged) return null;
-  return { charged: settled.charged, back: Math.max(0, settled.held - settled.charged) };
+  if (!settled || settled.charged > settled.held || delta !== settled.held - settled.charged) return null;
+  return { charged: settled.charged, back: delta };
 }

@@ -96,9 +96,9 @@ export function Entries({
     return entry.reeName ? `${b.reasons[entry.reason]} · ${entry.reeName}` : b.reasons[entry.reason];
   };
 
-  /* A settlement's charge, once (v47 rows carry no 实扣/预扣 pair); what went back only when it charged less than it held. */
+  /* A settlement's charge, once (v47 rows carry no 实扣/预扣 pair); what went back only when it charged less than it held. Only settlement rows: a hold's note can quote a title. */
   const charged = (entry: EntryRow) => {
-    const charge = ledgerCharge(entry.note, entry.delta);
+    const charge = ledgerCharge(entry.reason, entry.note, entry.delta);
     if (!charge) return null;
     const n = formatNumber(charge.charged, locale);
     return charge.back > 0 ? fill(b.chargedBack, { n, back: formatNumber(charge.back, locale) }) : fill(b.charged, { n });
