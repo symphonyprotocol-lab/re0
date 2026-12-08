@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { AskBox, PREFILL_EVENT, prefillAsk, type AskRee } from '@/components/ask/ask-box';
-import { askDraftKey, keepAskDraft, readAskDraft } from '@/components/ask/drafts';
+import { askDraftKey, keepPublicAskDraft, readPublicAskDraft } from '@/components/ask/drafts';
 import { useVisitorAsk, VisitorAsked, VisitorAskForm } from '@/components/posts/visitor-ask';
 import { REE_ASK_ANCHOR, POST_QUESTION_MAX } from '@/lib/domain/post';
 import { Icon } from '@/components/ui/icons';
@@ -101,19 +101,19 @@ function VisitorShareAsk({ slug, name, heading, lede, topicsLabel, topics, login
   const [text, setText] = useState('');
   const write = (value: string) => {
     setText(value);
-    keepAskDraft(key, null, { text: value, visibility: 'public' });
+    keepPublicAskDraft(key, null, value);
   };
 
-  /* What was typed before comes back; a question picked on the page goes in. */
+  /* What was typed before comes back (a public draft only: the Ree page's box keeps a private one under the same key); a question picked on the page goes in. */
   useEffect(() => {
-    const kept = readAskDraft(key, null);
+    const kept = readPublicAskDraft(key, null);
     if (kept) setText(kept.text);
     const prefill = (event: Event) => {
       const detail = (event as CustomEvent<{ draftKey?: string; text?: string }>).detail;
       if (detail?.draftKey !== key || typeof detail.text !== 'string') return;
       const value = detail.text.slice(0, POST_QUESTION_MAX);
       setText(value);
-      keepAskDraft(key, null, { text: value, visibility: 'public' });
+      keepPublicAskDraft(key, null, value);
     };
     window.addEventListener(PREFILL_EVENT, prefill);
     return () => window.removeEventListener(PREFILL_EVENT, prefill);
@@ -125,7 +125,7 @@ function VisitorShareAsk({ slug, name, heading, lede, topicsLabel, topics, login
       <section id={REE_ASK_ANCHOR} className="shp-card" aria-labelledby="shp-ask">
         <h2 id="shp-ask">{heading}</h2>
         <p className="pub-fine">{lede}</p>
-        <VisitorAskForm ask={ask} id={id} name={name} text={text} onTextChange={write} loginHref={loginHref} onSignIn={() => keepAskDraft(key, null, { text, visibility: 'public' })} />
+        <VisitorAskForm ask={ask} id={id} name={name} text={text} onTextChange={write} loginHref={loginHref} onSignIn={() => keepPublicAskDraft(key, null, text)} />
         <Topics slug={slug} label={topicsLabel} topics={topics} live={!stopped} />
       </section>
       <VisitorAsked ask={ask} name={name} />

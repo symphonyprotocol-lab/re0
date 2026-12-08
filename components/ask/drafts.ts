@@ -95,6 +95,26 @@ export function keepAskDraft(key: string, viewer: AskOwner, draft: AskDraft | nu
   }
 }
 
+/**
+ * A box that only ever asks in public (the share page's) shares its key with
+ * the Ree page's box, which can be 私密: it puts back only a public draft,
+ * and never writes over a private one kept under that key.
+ */
+export function readPublicAskDraft(key: string, viewer: AskOwner): AskDraft | null {
+  const kept = readAskDraft(key, viewer);
+  return kept?.visibility === 'public' ? kept : null;
+}
+
+export function keepPublicAskDraft(key: string, viewer: AskOwner, text: string): void {
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    if (raw !== null && parse(raw)?.visibility === 'private') return;
+  } catch {
+    return;
+  }
+  keepAskDraft(key, viewer, { text, visibility: 'public' });
+}
+
 /** The last handoff could not be kept. */
 let handoffFailed = false;
 
