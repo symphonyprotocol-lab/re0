@@ -189,7 +189,9 @@ export function NewBatchDialog({ open, draft, set, busy, error, planCredits, pac
   const r = t.redeemAdmin;
   const f = r.form;
   const n = (value: number) => formatNumber(value, locale);
-  const bad = error?.code ? FIELD_OF[error.code] : undefined;
+  const field = error?.code ? FIELD_OF[error.code] : undefined;
+  // invalid_target is about whichever target field is showing: months for a plan, quantity for a pack.
+  const bad = field === 'months' && draft.kind === 'pack' ? 'quantity' : field;
   const invalid = (field: keyof Draft | 'limits') => (bad === field ? true : undefined);
   const multi = draft.mode === 'multi';
   return (
