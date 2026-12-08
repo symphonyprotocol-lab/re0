@@ -123,11 +123,11 @@ describe('the current place', () => {
 describe('the footer', () => {
   const footer = (html: string) => html.slice(html.indexOf('<footer'), html.indexOf('</footer>') + 9);
 
-  it('is the mock-up’s small print, 隐私 · 条款 · 悬赏条款; a visitor’s also has the places their phone header leaves out', () => {
+  it('is the mock-up’s small print, 隐私 · 条款 · 来源策略 · 悬赏条款; a visitor’s also has the places their phone header leaves out', () => {
     pathname = '/zh/explore';
-    expect(links(footer(signedIn('zh')))).toEqual(['/zh/legal/privacy', '/zh/legal/terms', '/zh/legal/bounties']);
+    expect(links(footer(signedIn('zh')))).toEqual(['/zh/legal/privacy', '/zh/legal/terms', '/zh/legal/source', '/zh/legal/bounties']);
     const visitor = footer(render('zh', createElement(VisitorShell, { children: null })));
-    expect(links(visitor)).toEqual(['/zh/explore', '/zh/bounties', '/zh/pricing', '/zh/about', '/zh/legal/privacy', '/zh/legal/terms', '/zh/legal/bounties']);
+    expect(links(visitor)).toEqual(['/zh/explore', '/zh/bounties', '/zh/pricing', '/zh/about', '/zh/legal/privacy', '/zh/legal/terms', '/zh/legal/source', '/zh/legal/bounties']);
     expect(visitor.match(/class="[^"]*site-foot-phone/g)).toHaveLength(4);
   });
 

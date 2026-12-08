@@ -3,10 +3,10 @@ import { LinkTabs } from '@/components/ui/kit/choices';
 import type { Messages } from '@/i18n';
 import './legal-document.css';
 
-const PAGES = { terms: '/legal/terms', privacy: '/legal/privacy', bounty: '/legal/bounties' } as const;
+const PAGES = { terms: '/legal/terms', privacy: '/legal/privacy', source: '/legal/source', bounty: '/legal/bounties' } as const;
 type LegalPage = keyof typeof PAGES;
 
-/** 服务条款 / 隐私政策 / 悬赏条款, as addresses. */
+/** 服务条款 / 隐私政策 / 来源策略 / 悬赏条款, as addresses. */
 export function LegalTabs({ t, current }: { t: Messages; current: LegalPage }) {
   return (
     <div className="law-tabs">

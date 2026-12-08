@@ -28,7 +28,7 @@ describe('the bounty notices', () => {
     const items = [item('bounty_run_passed', { ...head, ree: '海洋笔记', score: 100, passed: 8, total: 8, public: 1, until: null }), item('bounty_run_passed', { ...head, ree: '海洋笔记', score: 100, passed: 8, total: 8, public: 0, until: '2026-12-15T02:00:00.000Z' })];
     const zh = render(items, 'zh');
     expect(zh).toContain('「海洋笔记」通过了悬赏「白垩纪海洋爬行动物」的盲测，我们会在 7 天内审核。');
-    expect(zh).toContain('「海洋笔记」通过了悬赏「白垩纪海洋爬行动物」的盲测。请在 12 月 15 日 前公开并发布它，之后我们会在 7 天内审核；到期没有公开并发布，会自动驳回并放回名额。');
+    expect(zh).toContain('「海洋笔记」通过了悬赏「白垩纪海洋爬行动物」的盲测。请在 12 月 15 日前公开并发布它，之后我们会在 7 天内审核；到期没有公开并发布，会自动驳回并放回名额。');
     const en = render(items, 'en');
     expect(en).toContain('“海洋笔记” passed the blind test for “Cretaceous marine reptiles”. We will review it within 7 days.');
     expect(en).toContain('Make it public and publish it by 15 Dec, and we will then review it within 7 days. Otherwise it is rejected automatically and its slot is released.');
@@ -130,5 +130,13 @@ describe('the bounty notices', () => {
     expect(render([item('payout', { status: 'failed', credits: 50_000 }, '账户受限。')], 'zh')).toContain('你的 $5.00 提现打款失败，冻结的 credits 已退回。');
     expect(render([banned('rejected')], 'en')).toContain('Your $5.00 payout was rejected: your account is barred from bounties and can’t withdraw until that is lifted.');
     expect(render([item('payout', { status: 'rejected', credits: 50_000 }, '资料不符。')], 'zh')).toContain('你的 $5.00 提现申请已驳回，冻结的 credits 已退回。');
+  });
+
+  it('says a payout failed by hand that drew on a reward taken back had that part taken back again', () => {
+    const failed = item('payout', { status: 'failed', credits: 50_000, rewardClawedBack: 1 }, '奖励已收回。');
+    const zh = render([failed], 'zh');
+    expect(zh).toContain('你的 $5.00 提现打款失败：它用到了已被收回的悬赏奖励。冻结的 credits 已退回余额，其中这笔奖励的部分已再次扣回。');
+    expect(zh).not.toContain('你的 $5.00 提现打款失败，冻结的 credits 已退回。');
+    expect(render([failed], 'en')).toContain('Your $5.00 payout could not be paid: it drew on a bounty reward that had been taken back. The held credits went back to your balance, and that reward’s part of them was taken back again.');
   });
 });

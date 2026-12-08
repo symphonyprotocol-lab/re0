@@ -177,18 +177,16 @@
 .acct-perks svg { flex: none; width: 14px; height: 14px; margin-top: 4px; color: var(--color-re-ok-text); }
 .acct-payouts { margin-top: 10px; scroll-margin-top: 16px; }
 .acct-record { margin-bottom: 12px; }
-/* v48 .ac-total: a white card with the medium shadow. */
-.acct-withdraw { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding: 16px 18px; border-radius: 24px; background: var(--color-re-card); box-shadow: var(--shadow-re-md); }
-.acct-withdraw > div { display: grid; }
-.acct-progress { display: grid; gap: 10px; padding: 14px 16px; border-radius: 18px; background: var(--color-re-bg); }
-.acct-progress > p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
-.acct-progress strong { font-weight: 900; }
-.acct-progress ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; }
-.acct-progress li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; font-size: 13.5px; }
-.acct-progress li > .acct-row-icon { grid-row: span 2; background: var(--color-re-card); }
-.acct-progress li > .acct-row-icon.is-done { background: var(--color-re-ok-bg); }
-.acct-progress li.is-now > .acct-row-icon { background: var(--color-re-coral-600); color: #fff; }
-.acct-progress small { color: var(--color-re-muted); font-size: 12px; }
+/* v47 `.ac-total`: a raised white card; the amount takes the row and the button drops under it when the two don't fit. */
+.acct-withdraw { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 16px 18px; border-radius: 24px; background: var(--color-re-card); box-shadow: var(--shadow-re-md); }
+.acct-withdraw > div { display: grid; flex: 1 1 260px; min-width: 0; }
+.acct-withdraw .ui-small { font-weight: 800; }
+.acct-withdraw .ui-num { font-size: 34px; line-height: 1.15; }
+/* v47 `.po-m`: the payout in progress, outlined, its steps the kit's `.bsteps` tiles. */
+.acct-progress { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--color-re-line); border-radius: 18px; }
+.acct-progress > p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 13.5px; }
+.acct-progress > p strong { font-weight: 900; }
+.acct-progress > p span { font-weight: 700; }
 
 /* ---- The ledger ------------------------------------------------------- */
 
@@ -273,6 +271,7 @@
   .acct-contact > .ui-btn { justify-self: start; }
   .acct-search { justify-content: flex-start; }
   .acct-notices > li { gap: 10px; padding: 12px 12px 12px 20px; }
+  .acct-withdraw .ui-num { font-size: 28px; }
 }
 @media (pointer: coarse) {
   .acct-nav a,
@@ -363,4 +362,3 @@
 .acct-checks > li > div { flex: 1 1 200px; min-width: 0; }
 .acct-checks b { display: block; font-size: 13.5px; font-weight: 900; }
 .acct-checks small { color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
-.acct-payout-amount { max-width: 180px; }

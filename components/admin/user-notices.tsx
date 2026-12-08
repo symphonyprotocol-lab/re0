@@ -44,7 +44,7 @@ function noticeLine(t: Messages, locale: Locale, notice: NoticeRow): { line: str
             : p.status === 'paid'
               ? fill(k.paid, { paid: formatCentsUsd(Number(p.paidCents) || 0) })
               : p.status === 'failed'
-                ? fill(p.bountyBanned ? k.failedBanned : k.failed, { usd })
+                ? fill(p.bountyBanned ? k.failedBanned : p.rewardClawedBack ? k.failedClawedBack : k.failed, { usd })
                 : l.payout;
       return { line, reason };
     }

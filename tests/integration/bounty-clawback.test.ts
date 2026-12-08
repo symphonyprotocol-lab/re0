@@ -8,7 +8,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
@@ -60,8 +60,8 @@ function transactionEvent(userId: string, options: { kind: 'plan' | 'pack'; tran
   };
 }
 
-function refundEvent(transactionId: string, total: string) {
-  return { event_id: id('evt'), event_type: 'adjustment.updated', occurred_at: new Date().toISOString(), data: { id: id('adj'), transaction_id: transactionId, action: 'refund', status: 'approved', totals: { total } } };
+function refundEvent(transactionId: string, total: string, action: 'refund' | 'chargeback_reverse' = 'refund') {
+  return { event_id: id('evt'), event_type: 'adjustment.updated', occurred_at: new Date().toISOString(), data: { id: id('adj'), transaction_id: transactionId, action, status: 'approved', totals: { total } } };
 }
 
 /** A Plan for the November period, bought through checkout like a user would. */
@@ -186,6 +186,29 @@ describeWithDb('a reward taken back stays taken back', () => {
     expect(await awardedOf(bountyId)).toBe(0);
   });
 
+  it('when a chargeback the merchant won gives back what the chargeback took from it after the clawback: taken back at once, the bounty recounted', async () => {
+    const { userId, entryId, grantId, bountyId } = await winnerOf(50_000);
+    /* A Pack charged back once its own credits were spent, so the chargeback took 20,000 from the reward: written as the chargeback leaves them. */
+    const at = new Date(during.getTime() - DAY / 2);
+    const transactionId = id('txn');
+    const [purchase] = await db()
+      .insert(schema.purchase)
+      .values({ userId, kind: 'pack', paddleTransactionId: transactionId, amountMinor: 1_000, credits: 20_000, status: 'chargeback', reversedCredits: 20_000, adjustmentIds: [id('adj')] })
+      .returning();
+    await db().insert(schema.creditGrant).values({ userId, source: 'pack', amount: 20_000, remaining: 0, purchaseId: purchase!.id, createdAt: at });
+    await db().update(schema.creditGrant).set({ remaining: 30_000 }).where(eq(schema.creditGrant.id, grantId));
+    await db().insert(schema.creditEntry).values({ userId, delta: -20_000, reason: 'chargeback', refId: purchase!.id, allocations: [{ grantId, source: 'earned', amount: 20_000 }], createdAt: at });
+
+    expect(await db().transaction((tx) => clawBackReward(tx, entryId, 'copied knowledge', during))).toBe(30_000);
+    expect(await awardedOf(bountyId)).toBe(20_000);
+    /* The merchant wins: the 20,000 go back into the reward, are taken back at once, and back to the budget too. */
+    expect(await billing.applyPaddleEvent(refundEvent(transactionId, '1000', 'chargeback_reverse') as never, PRICES, during)).toBe('chargeback_reversed');
+    expect((await grantOf(grantId)).remaining).toBe(0);
+    expect((await earnedOf(userId)).withdrawable).toBe(0);
+    expect(await clawedOf(entryId)).toBe(50_000);
+    expect(await awardedOf(bountyId)).toBe(0);
+  });
+
   it('when a refund gives the credits back as a new grant like the reward: marked, and taken back with it', async () => {
     const { userId, entryId, grantId } = await winnerOf(50_000);
     const checkout = await billing.startCheckout(userId, { kind: 'pack', quantity: 1, consent: true, earnedMinor: 300, deductCreditsPerCent: 100 }, paddle);
@@ -209,5 +232,68 @@ describeWithDb('a reward taken back stays taken back', () => {
     await billing.applyPaddleEvent(refundEvent(transactionId, '700') as never, PRICES, during);
     const returned = (await db().select().from(schema.creditGrant).where(eq(schema.creditGrant.userId, userId))).filter((grant) => grant.source === 'earned' && grant.id !== grantId);
     expect(returned.map((grant) => [grant.amount, grant.bountyFunded, grant.inviteFunded, grant.remaining, grant.clawedBackEntryId])).toEqual([[30_000, true, false, 30_000, null]]);
+  });
+});
+
+/**
+ * Holds the bounty's row while `change` runs: the change must stop at the
+ * bounty with the reward's grant not locked yet (the bounty before the
+ * grants, as a takedown takes them, so the two never cross), then finish
+ * once the bounty is free.
+ */
+async function bountyFirst<T>(bountyId: string, grantId: string, change: () => Promise<T>): Promise<T> {
+  let running!: Promise<{ ok: true; value: T } | { ok: false; error: unknown }>;
+  let grantFree = false;
+  await db().transaction(async (tx) => {
+    const holder = Number(((await tx.execute(sql`select pg_backend_pid()::int as pid`)).rows[0] as { pid: number }).pid);
+    await tx.select({ id: schema.bounty.id }).from(schema.bounty).where(eq(schema.bounty.id, bountyId)).for('update');
+    running = change().then(
+      (value) => ({ ok: true as const, value }),
+      (error: unknown) => ({ ok: false as const, error }),
+    );
+    for (let tries = 0; ; tries += 1) {
+      const waiting = (await db().execute(sql`select pid from pg_stat_activity where ${holder}::int = any(pg_blocking_pids(pid))`)).rows;
+      if (waiting.length > 0) break;
+      if (tries > 400) throw new Error('the change never waited for the bounty');
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    grantFree = await db()
+      .transaction(async (other) => {
+        await other.execute(sql`select id from credit_grant where id = ${grantId} for update nowait`);
+        return true;
+      })
+      .catch(() => false);
+  });
+  expect(grantFree).toBe(true);
+  const done = await running;
+  if (!done.ok) throw done.error;
+  return done.value;
+}
+
+describeWithDb('credits coming back into a reward taken back lock its bounty before any grant', () => {
+  it('a refund of a purchase its deduction paid', async () => {
+    const { userId, entryId, grantId, bountyId } = await winnerOf(50_000);
+    const checkout = await billing.startCheckout(userId, { kind: 'pack', quantity: 1, consent: true, earnedMinor: 300, deductCreditsPerCent: 100 }, paddle);
+    const transactionId = (checkout.ok && checkout.transactionId) || '';
+    await billing.applyPaddleEvent(transactionEvent(userId, { kind: 'pack', transactionId, total: '700' }) as never, PRICES, during);
+    expect(await db().transaction((tx) => clawBackReward(tx, entryId, 'copied knowledge', during))).toBe(20_000);
+    expect(await bountyFirst(bountyId, grantId, () => billing.applyPaddleEvent(refundEvent(transactionId, '700') as never, PRICES, during))).toBe('refunded');
+    expect((await grantOf(grantId)).remaining).toBe(0);
+    expect(await clawedOf(entryId)).toBe(50_000);
+    expect(await awardedOf(bountyId)).toBe(0);
+  });
+
+  it('a new checkout replacing one that held it', async () => {
+    const { userId, entryId, grantId, bountyId } = await winnerOf(50_000);
+    const first = await billing.startCheckout(userId, { kind: 'pack', quantity: 1, consent: true, earnedMinor: 500, deductCreditsPerCent: 100 }, paddle);
+    expect(first.ok).toBe(true);
+    expect(await db().transaction((tx) => clawBackReward(tx, entryId, 'copied knowledge', during))).toBe(0);
+    await bountyFirst(bountyId, grantId, () => billing.startCheckout(userId, { kind: 'pack', quantity: 1, consent: true, earnedMinor: 500, deductCreditsPerCent: 100 }, paddle));
+    /* The first checkout's hold went back into the reward and was taken back at once, its bounty recounted. */
+    const replaced = await db().select().from(schema.paddleCheckout).where(eq(schema.paddleCheckout.paddleTransactionId, (first.ok && first.transactionId) || ''));
+    expect(replaced[0]!.supersededAt).not.toBeNull();
+    expect((await grantOf(grantId)).remaining).toBe(0);
+    expect(await clawedOf(entryId)).toBe(50_000);
+    expect(await awardedOf(bountyId)).toBe(0);
   });
 });

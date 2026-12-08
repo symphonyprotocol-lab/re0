@@ -8,6 +8,7 @@ import { AvatarField } from '@/components/ree-form/avatar-field';
 import { changeCount } from '@/components/ree-form/changes';
 import { CoverField, useCoverSrc } from '@/components/ree-form/cover-field';
 import { CoverImage } from '@/components/ree-form/cover-image';
+import { PublishedDate } from '@/components/ree-form/published-date';
 import { AnswerFields, CategoryFields, ColorField, FeeField, NameFields, PostFields, VisibilityField, type ReeFormState } from '@/components/ree-form/fields';
 import { ShareStyleFields, VisitorAskFields } from '@/components/ree-form/share-fields';
 import { DefaultCover } from '@/components/rees/default-cover';
@@ -296,9 +297,12 @@ export function ReeSettings({ ree, sources, header, visitorAsksToday, bounty = n
               {(state === 'published' || state === 'unpublished') && (
                 <div className="rform-pubrow">
                   {state === 'published' ? (
-                    <Badge tone="ok" icon="globe">
-                      {w.published}
-                    </Badge>
+                    <>
+                      <Badge tone="ok" icon="globe">
+                        {w.published}
+                      </Badge>
+                      <PublishedDate at={ree.publishedAt} />
+                    </>
                   ) : (
                     <>
                       <ReeStateBadge state={state} t={t} />

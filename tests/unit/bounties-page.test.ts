@@ -190,7 +190,7 @@ describe('/legal/bounties', () => {
     expect(page).toContain('悬赏结束或取消时，还没过关的参赛会关闭');
     expect(page).toContain('你参加时同意的条款版本会被记下；条款修改会在生效前公告。');
     expect(page).not.toContain('修改只对之后参加的参赛生效');
-    expect(links(page)).toEqual(expect.arrayContaining(['/zh/legal/terms', '/zh/legal/privacy', '/zh/legal/bounties']));
+    expect(links(page)).toEqual(expect.arrayContaining(['/zh/legal/terms', '/zh/legal/privacy', '/zh/legal/source', '/zh/legal/bounties']));
     state.terms = { confirmed: true, keepPublicDays: 60 };
     const confirmed = html(await legal.default());
     expect(confirmed).not.toContain(t.placeholder);
