@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n/client';
 import { messages } from '@/i18n';
-import { plainOf, previewOf } from '@/lib/domain/public-qa';
+import { PLAIN_SOURCE_MAX, plainOf, previewOf } from '@/lib/domain/public-qa';
 import type { PostView } from '@/lib/domain/post';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/p/x', useRouter: () => ({ refresh: () => {}, push: () => {} }), useSearchParams: () => new URLSearchParams() }));
@@ -30,6 +30,24 @@ describe('plainOf', () => {
     const { answer } = previewOf(plainOf(`**${'很长的内容'.repeat(80)}**`), 50);
     expect(answer).not.toContain('*');
     expect(answer.endsWith('…')).toBe(true);
+  });
+
+  it('reads only the start of a very long answer', () => {
+    expect(plainOf(`${'a'.repeat(PLAIN_SOURCE_MAX)}TAIL`)).toBe('a'.repeat(PLAIN_SOURCE_MAX));
+    expect(plainOf('**bold** [link](https://example.com) | cell')).toBe('bold link cell');
+  });
+
+  it('takes linear time on long, degenerate input', () => {
+    const n = 200_000;
+    const inputs = {
+      spaces: `${' '.repeat(n)}x`, newlines: `${'\n'.repeat(n)}x`, mixed: `${' \n\t'.repeat(n / 3)}x`, brackets: '['.repeat(n), linkOpen: '[a]('.repeat(n / 4), linkNested: '[a](('.repeat(n / 5),
+      images: '!['.repeat(n / 2), bold: '**a'.repeat(n / 3), stars: '*a'.repeat(n / 2), strike: '~~a'.repeat(n / 3), bars: ' |'.repeat(n / 2), table: '|---'.repeat(n / 4), fences: '```\na'.repeat(n / 5), lists: '1. '.repeat(n / 3),
+    };
+    for (const [name, text] of Object.entries(inputs)) {
+      const started = performance.now();
+      plainOf(text);
+      expect(performance.now() - started, name).toBeLessThan(250);
+    }
   });
 });
 

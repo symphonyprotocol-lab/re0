@@ -234,23 +234,32 @@ export function redact(text: string, lang: 'zh' | 'en', options: { links?: boole
   return pair[0];
 }
 
+/** How much of an answer `plainOf` reads: every caller shows an excerpt, far shorter than this. */
+export const PLAIN_SOURCE_MAX = 8_000;
+
 /**
  * An answer's Markdown as plain text, for excerpts shown as text (a feed
  * card, a quote card): no headings, list markers, emphasis, code marks,
  * link targets, tables or block quotes, one line. Citation markers stay
  * ("[1]"); the caller strips them where it shows none.
+ *
+ * It reads the first `PLAIN_SOURCE_MAX` characters, and each pattern runs in
+ * time linear in what it reads: whitespace at a line's start or around a
+ * table's bars is a line's own spaces and tabs (never newlines), and a link's
+ * or an image's text and target are bounded and cannot nest.
  */
 export function plainOf(markdown: string): string {
   return markdown
+    .slice(0, PLAIN_SOURCE_MAX)
     .replace(/```[^\n]*\n([\s\S]*?)```/g, '$1')
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\[([^\]]+)\]\((?:[^()]|\([^)]*\))*\)/g, '$1')
-    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
-    .replace(/^\s{0,3}>\s?/gm, '')
-    .replace(/^\s*(?:[-*+]|\d{1,3}[.)])\s+/gm, '')
-    .replace(/^\s*\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-{0,}:?\s*$/gm, '')
-    .replace(/\s*\|\s*/g, ' ')
-    .replace(/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/gm, '')
+    .replace(/!\[([^[\]\n]{0,500})\]\([^()\n]{0,2000}\)/g, '$1')
+    .replace(/\[([^[\]\n]{1,500})\]\((?:[^()\n]|\([^()\n]*\)){0,2000}\)/g, '$1')
+    .replace(/^[ \t]{0,3}#{1,6}[ \t]+/gm, '')
+    .replace(/^[ \t]{0,3}>[ \t]?/gm, '')
+    .replace(/^[ \t]*(?:[-*+]|\d{1,3}[.)])[ \t]+/gm, '')
+    .replace(/^[ \t]*\|?(?:[ \t]*:?-{3,}:?[ \t]*\|)+[ \t]*:?-*:?[ \t]*$/gm, '')
+    .replace(/\|/g, ' ')
+    .replace(/^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*$/gm, '')
     .replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g, '$2')
     .replace(/(^|[^\w*])\*(?=\S)([^*\n]*?\S)\*(?!\*)/g, '$1$2')
     .replace(/(^|[^\w_])_(?=\S)([^_\n]*?\S)_(?![\w_])/g, '$1$2')
