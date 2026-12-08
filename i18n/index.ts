@@ -16,6 +16,7 @@ import * as common from './pages/common';
 import * as dashboard from './pages/dashboard';
 import * as knowledge from './pages/knowledge';
 import * as legal from './pages/legal';
+import * as legalSource from './pages/legal-source';
 import * as login from './pages/login';
 import * as reeSetup from './pages/ree-setup';
 import * as rees from './pages/rees';
@@ -81,6 +82,7 @@ const redesign = {
   explore,
   home,
   keepPublic,
+  legalSource,
   myBounties,
   publicPages,
   myRees,

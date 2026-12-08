@@ -130,3 +130,11 @@
   line-height: 1.7;
   list-style: decimal;
 }
+
+/* 来源策略 (/legal/source): one card too, the kit's source rows (source-list.tsx), and a list with dots. */
+.law-card section > p + .ui-srcs {
+  margin-top: 10px;
+}
+.law-list.is-dots {
+  list-style: disc;
+}

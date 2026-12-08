@@ -182,7 +182,7 @@ describe('/legal/bounties', () => {
     expect(page).toContain(t.note);
     expect(page.match(/<ol class="law-list">[\s\S]*?<\/ol>/)?.[0].match(/<li>/g)).toHaveLength(9);
     expect(page).toContain('领奖后至少保持公开 90 天。90 天内');
-    expect(links(page)).toEqual(expect.arrayContaining(['/zh/legal/terms', '/zh/legal/privacy', '/zh/legal/bounties']));
+    expect(links(page)).toEqual(expect.arrayContaining(['/zh/legal/terms', '/zh/legal/privacy', '/zh/legal/source', '/zh/legal/bounties']));
     state.terms = { confirmed: true, keepPublicDays: 60 };
     const confirmed = html(await legal.default());
     expect(confirmed).not.toContain(t.placeholder);

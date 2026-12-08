@@ -1,7 +1,7 @@
 /*
  * The publish dialog (publish-dialog.tsx): mock-up v47 `.dlg section`,
- * `.srcs`, `.sg`, `.srow`, `.pol`, `.rights`, `.qat`, `.qr`, `.kind`,
- * `.chk-l` and `.dlg-f .blk`. The dialog itself is the kit's.
+ * `.rights`, `.qat`, `.qr`, `.kind`, `.chk-l` and `.dlg-f .blk`. The
+ * dialog and the source rows are the kit's (dialog.tsx, source-list.tsx).
  */
 .pubck { display: grid; gap: 18px; }
 .pubck > * { min-width: 0; }
@@ -13,27 +13,6 @@
 .pubck-loading { display: flex; align-items: center; gap: 8px; color: var(--color-re-muted); font-size: 13px; font-weight: 700; }
 
 /* Sources */
-.pubck-srcs { overflow: hidden; border-radius: 18px; background: var(--color-re-bg); }
-.pubck-sg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 12px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
-.pubck-sg > svg { width: 14px; height: 14px; }
-.pubck-sg b { color: var(--color-re-ink); font-weight: 900; }
-.pubck-sg.is-deny, .pubck-sg.is-deny b { background: var(--color-re-err-bg); color: var(--color-re-err-text); }
-.pubck-sg.is-upl, .pubck-sg.is-upl b { background: var(--color-re-coral-50); color: var(--color-re-coral-700); }
-.pubck-srow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 8px 12px; border-top: 1px solid var(--color-re-line); background: var(--color-re-card); font-size: 13.5px; font-weight: 700; }
-.pubck-srow-t { display: flex; align-items: flex-start; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
-.pubck-srow-t svg { flex: none; width: 14px; height: 14px; margin-top: 3px; color: var(--color-re-muted); }
-.pubck-srow-u { grid-column: 1 / -1; color: var(--color-re-muted); font: 11px 'JetBrains Mono', ui-monospace, monospace; overflow-wrap: anywhere; }
-.pubck-srow-u.is-meta { padding-left: 20px; font-family: inherit; font-size: 12px; font-weight: 700; }
-.pubck-srow-a { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
-.pubck-srow.is-more { display: block; width: 100%; color: var(--color-re-muted); font-size: 12px; text-align: left; cursor: pointer; }
-.pubck-srow.is-more:hover { color: var(--color-re-ink); }
-.pubck-pol { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: var(--radius-re-pill); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
-.pubck-pol svg { width: 12px; height: 12px; }
-.pubck-pol.is-deny { background: var(--color-re-err-bg); color: var(--color-re-err-text); }
-.pubck-pol.is-attr { background: var(--color-re-warn-bg); color: var(--color-re-warn-text); }
-.pubck-pol.is-unk { background: var(--color-re-info-bg); color: var(--color-re-info-text); }
-.pubck-pol.is-ok { background: var(--color-re-ok-bg); color: var(--color-re-ok-text); }
-.pubck-pol.is-upl { background: var(--color-re-coral-50); color: var(--color-re-coral-700); }
 .pubck-rights { margin-top: 10px; padding: 12px 14px; border: 2px dashed #b9d3ff; border-radius: 16px; background: #f5f9ff; }
 .pubck-rights.is-miss { border-color: #f5d48a; background: var(--color-re-warn-bg); }
 .pubck-rights .ui-check { display: flex; }
@@ -80,6 +59,4 @@
   .pubck-blk { flex-basis: 100%; }
   .pubck-qr { grid-template-columns: 22px minmax(0, 1fr); }
   .pubck-res { grid-column: 2; }
-  .pubck-srow { grid-template-columns: minmax(0, 1fr); }
-  .pubck-srow-a { justify-content: flex-start; }
 }

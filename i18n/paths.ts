@@ -38,6 +38,7 @@ export const PUBLIC_PAGES: readonly { path: string; changeFrequency: NonNullable
   { path: '/bounties', changeFrequency: 'daily', priority: 0.6 },
   { path: '/legal/terms', changeFrequency: 'yearly', priority: 0.2 },
   { path: '/legal/privacy', changeFrequency: 'yearly', priority: 0.2 },
+  { path: '/legal/source', changeFrequency: 'monthly', priority: 0.2 },
   { path: '/legal/bounties', changeFrequency: 'yearly', priority: 0.2 },
 ];
 const PUBLIC_PATHS = new Set(PUBLIC_PAGES.map((page) => page.path));

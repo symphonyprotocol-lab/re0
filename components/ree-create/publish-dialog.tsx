@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { SOURCE_ICONS } from '@/components/knowledge/shared';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
-import { Icon, type IconName } from '@/components/ui/icons';
+import { Icon } from '@/components/ui/icons';
 import { Dialog } from '@/components/ui/kit/dialog';
 import { Badge, Button, Checkbox, Note } from '@/components/ui/kit/parts';
+import { PolicyPill, SourceGroup, SourceList, SourceMore, SourceRow } from '@/components/ui/kit/source-list';
 import { useI18n } from '@/i18n/client';
 import { fill, formatBytes, formatNumber } from '@/i18n/format';
 import { api } from '@/lib/client/upload';
@@ -461,19 +462,16 @@ function Sources({ check, c, n, uploadsTicked, onUploads, domainsTicked, onDomai
       </h3>
       {uploads > 0 && (
         <>
-          <div className="pubck-srcs is-upl">
+          <SourceList upload>
             {check.uploads.map((group) => (
               <div key={group.by.kind === 'key' ? group.by.id : 'you'}>
-                <div className="pubck-sg is-upl">
-                  <Icon name="upload" className="" />
-                  <b>{group.by.kind === 'key' ? fill(c.uploadedByKey, { name: group.by.name, count: n(group.items.length) }) : fill(c.uploadedByYou, { count: n(group.items.length) })}</b>
-                  <span>{c.uploadsNote}</span>
+                <SourceGroup tone="upl" icon="upload" title={group.by.kind === 'key' ? fill(c.uploadedByKey, { name: group.by.name, count: n(group.items.length) }) : fill(c.uploadedByYou, { count: n(group.items.length) })} note={c.uploadsNote}>
                   {group.by.kind === 'key' && group.by.revoked && <Badge tone="mute">{c.revoked}</Badge>}
-                </div>
-                <Rows items={group.items} c={c} n={n} render={(item) => <Row key={item.id} icon={SOURCE_ICONS[item.kind as keyof typeof SOURCE_ICONS]} title={item.title} pol={<span className="pubck-pol is-upl">{item.kind === 'text' ? c.text : c.file}</span>} meta={uploadMeta(item)} upload />} />
+                </SourceGroup>
+                <Rows items={group.items} c={c} n={n} render={(item) => <SourceRow key={item.id} icon={SOURCE_ICONS[item.kind as keyof typeof SOURCE_ICONS]} title={item.title} pol={<PolicyPill tone="upl">{item.kind === 'text' ? c.text : c.file}</PolicyPill>} sub={uploadMeta(item)} meta="file" />} />
               </div>
             ))}
-          </div>
+          </SourceList>
           <div className={uploadsTicked ? 'pubck-rights' : 'pubck-rights is-miss'}>
             <Checkbox checked={uploadsTicked} disabled={locked} onChange={(event) => onUploads(event.target.checked)} note={c.uploadRightsNote}>
               {fill(c.uploadRights, { count: n(uploads) })}
@@ -484,20 +482,16 @@ function Sources({ check, c, n, uploadsTicked, onUploads, domainsTicked, onDomai
       {web && (
         <>
           <p className="pubck-sub">{c.webHead}</p>
-          <div className="pubck-srcs">
+          <SourceList>
             {deny.map((group) => (
               <div key={`deny-${group.domain}`}>
-                <div className="pubck-sg is-deny">
-                  <Icon name="ban" className="" />
-                  <b>{fill(c.denyHead, { count: n(group.items.length) })}</b>
-                  <span>{fill(c.denyNote, { domain: group.domain })}</span>
-                </div>
+                <SourceGroup tone="deny" icon="ban" title={fill(c.denyHead, { count: n(group.items.length) })} note={fill(c.denyNote, { domain: group.domain })} />
                 {group.items.map((item) => (
-                  <Row
+                  <SourceRow
                     key={item.id}
                     title={item.title}
-                    pol={<span className="pubck-pol is-deny">{c.deny}</span>}
-                    meta={webMeta(item)}
+                    pol={<PolicyPill tone="deny">{c.deny}</PolicyPill>}
+                    sub={webMeta(item)}
                     action={
                       <Button look="danger" small icon="trash" busy={trashing === item.id} disabled={trashing !== null || locked} aria-label={fill(c.trashLabel, { title: item.title })} onClick={() => onTrash(item)}>
                         {c.trash}
@@ -511,34 +505,30 @@ function Sources({ check, c, n, uploadsTicked, onUploads, domainsTicked, onDomai
               const credit = group.creditNames.find((name) => description.includes(name.toLowerCase()));
               return (
                 <div key={`attr-${group.domain}`}>
-                  <div className="pubck-sg">
-                    <Icon name="file" className="" />
-                    <b>{fill(c.attributionHead, { count: n(group.items.length) })}</b>
-                    <span>{group.credited && credit ? fill(c.credited, { domain: group.domain, name: credit, quote: creditClause(check.ree.description, credit) }) : fill(c.uncredited, { domain: group.domain, names: group.creditNames.join(c.nameJoin) })}</span>
+                  <SourceGroup
+                    icon="file"
+                    title={fill(c.attributionHead, { count: n(group.items.length) })}
+                    note={group.credited && credit ? fill(c.credited, { domain: group.domain, name: credit, quote: creditClause(check.ree.description, credit) }) : fill(c.uncredited, { domain: group.domain, names: group.creditNames.join(c.nameJoin) })}
+                  >
                     {group.credited ? (
-                      <span className="pubck-pol is-ok">
-                        <Icon name="check" className="" />
+                      <PolicyPill tone="ok" icon="check">
                         {c.creditedPol}
-                      </span>
+                      </PolicyPill>
                     ) : (
-                      <span className="pubck-pol is-attr">{c.uncreditedPol}</span>
+                      <PolicyPill tone="attr">{c.uncreditedPol}</PolicyPill>
                     )}
-                  </div>
-                  <Rows items={group.items} c={c} n={n} render={(item) => <Row key={item.id} title={item.title} pol={<span className="pubck-pol is-attr">{c.attribution}</span>} meta={webMeta(item)} />} />
+                  </SourceGroup>
+                  <Rows items={group.items} c={c} n={n} render={(item) => <SourceRow key={item.id} title={item.title} pol={<PolicyPill tone="attr">{c.attribution}</PolicyPill>} sub={webMeta(item)} />} />
                 </div>
               );
             })}
             {unverified.map((group) => (
               <div key={`unk-${group.domain}`}>
-                <div className="pubck-sg">
-                  <Icon name="globe" className="" />
-                  <b>{fill(c.unverifiedHead, { count: n(group.items.length) })}</b>
-                  <span>{fill(c.unverifiedNote, { domain: group.domain })}</span>
-                </div>
-                <Rows items={group.items} c={c} n={n} render={(item) => <Row key={item.id} title={item.title} pol={<span className="pubck-pol is-unk">{c.unverified}</span>} meta={webMeta(item)} />} />
+                <SourceGroup icon="globe" title={fill(c.unverifiedHead, { count: n(group.items.length) })} note={fill(c.unverifiedNote, { domain: group.domain })} />
+                <Rows items={group.items} c={c} n={n} render={(item) => <SourceRow key={item.id} title={item.title} pol={<PolicyPill tone="unk">{c.unverified}</PolicyPill>} sub={webMeta(item)} />} />
               </div>
             ))}
-          </div>
+          </SourceList>
           {unverified.map((group: DomainGroup) => (
             <div key={`rights-${group.domain}`} className={domainsTicked.has(group.domain) ? 'pubck-rights' : 'pubck-rights is-miss'}>
               <Checkbox checked={domainsTicked.has(group.domain)} disabled={locked} onChange={(event) => onDomain(group.domain, event.target.checked)} note={c.domainRightsNote}>
@@ -560,27 +550,9 @@ function Rows({ items, c, n, render }: { items: readonly CheckSource[]; c: Strin
     <>
       {shown.map(render)}
       {items.length > shown.length && (
-        <button type="button" className="pubck-srow is-more" onClick={() => setAll(true)}>
-          {fill(c.more, { count: n(items.length - shown.length) })}
-        </button>
+        <SourceMore onClick={() => setAll(true)}>{fill(c.more, { count: n(items.length - shown.length) })}</SourceMore>
       )}
     </>
-  );
-}
-
-function Row({ icon, title, pol, meta, action, upload = false }: { icon?: IconName; title: string; pol: ReactNode; meta: string; action?: ReactNode; upload?: boolean }) {
-  return (
-    <div className="pubck-srow">
-      <span className="pubck-srow-t">
-        {icon && <Icon name={icon} className="" />}
-        {title}
-      </span>
-      <span className="pubck-srow-a">
-        {action}
-        {pol}
-      </span>
-      {meta && <span className={upload ? 'pubck-srow-u is-meta' : 'pubck-srow-u'}>{meta}</span>}
-    </div>
   );
 }
 
