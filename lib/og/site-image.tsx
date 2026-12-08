@@ -57,7 +57,7 @@ export function SiteCard({ lang, font }: { lang: Locale; font: boolean }) {
         <div style={{ display: 'flex', padding: '16px 20px', borderRadius: 20, background: PAPER.ink, color: '#ffffff', fontSize: 21, fontWeight: 700, lineHeight: 1.4 }}>{copy.question}</div>
         {copy.rees.map(([name, color], index) => (
           <div key={name} style={{ display: 'flex', alignItems: 'center', gap: 12, marginLeft: 28, padding: '12px 16px', borderRadius: 18, background: PAPER.soft, border: `1.5px solid ${PAPER.line}` }}>
-            <ReeTile color={color} size={34} />
+            <ReeTile id={name} name={name} color={color} size={34} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div style={{ display: 'flex', fontSize: 17, fontWeight: 700 }}>{name}</div>
               <div style={{ display: 'flex', gap: 6 }}>
