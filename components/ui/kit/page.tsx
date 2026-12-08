@@ -10,10 +10,14 @@ import { UI_ROOT } from '@/components/ui/kit/root';
 /** v47's column widths: `narrow` 820px (我的帖子, 活动), `list` 900px (通知), `wide` 1120px (收藏, 账户). */
 export type PageWidth = 'narrow' | 'list' | 'wide';
 
-/** The page's `<main>` and its column. `className` goes on the column. */
-export function Page({ width = 'wide', className, busy, children }: { width?: PageWidth; className?: string; busy?: boolean; children: ReactNode }) {
+/**
+ * The page's `<main>` and its column. `className` goes on the column.
+ * `glow`: v47's `.ex-bg`, the soft colour behind the top of a signed-in page
+ * (not the Ree page or a post, which have their own tops).
+ */
+export function Page({ width = 'wide', className, busy, glow = false, children }: { width?: PageWidth; className?: string; busy?: boolean; glow?: boolean; children: ReactNode }) {
   return (
-    <main className={`${UI_ROOT} ui-page`} aria-busy={busy || undefined}>
+    <main className={`${UI_ROOT} ui-page${glow ? ' is-glow' : ''}`} aria-busy={busy || undefined}>
       <div className={`ui-page-in is-${width}${className ? ` ${className}` : ''}`}>{children}</div>
     </main>
   );

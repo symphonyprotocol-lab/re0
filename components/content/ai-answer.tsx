@@ -62,7 +62,8 @@ export function AiAnswerCard({ ai, onChange }: { ai: AiAnswerView; onChange: (ne
       <div className="ans-actions">
         {ai.mine && (
           <Action icon="thumbUp" pressed={ai.vote === 'helpful'} disabled={busy} onClick={() => void run(vote)}>
-            {a.helpful}
+            {/* Only the asker can vote here, so the count is their own vote. */}
+            {fill(w.helpful, { n: formatNumber(ai.vote === 'helpful' ? 1 : 0, locale) })}
           </Action>
         )}
         <Action onClick={() => void navigator.clipboard.writeText(ai.text).then(() => toast(a.copied), () => toast(t.common.errors.generic))}>

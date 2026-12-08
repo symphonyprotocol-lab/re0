@@ -547,7 +547,7 @@ export function PostView({ initial, quoting, viewerId, now }: {
         ) : generating ? (
           <p className="postpg-meta">
             <Icon name="loader" className="" />
-            {fill(w.asking, { n: n(post.answers.length) })}
+            {fill(plural(post.answers.length, w.asking), { n: n(post.answers.length) })}
           </p>
         ) : (
           post.candidates > 0 &&
@@ -576,7 +576,7 @@ export function PostView({ initial, quoting, viewerId, now }: {
           {/* One button, open or closed, so it keeps the focus. */}
           <button type="button" className="ans-fold" aria-expanded={aiRoundsOpen} onClick={() => setAiRoundsOpen(!aiRoundsOpen)}>
             <Icon name="chevronDown" className="" />
-            {aiRoundsOpen ? a.aiRoundsFold : fill(a.aiRoundsFolded, { n: n(aiRounds.length) })}
+            {aiRoundsOpen ? a.aiRoundsFold : fill(plural(aiRounds.length, a.aiRoundsFolded), { n: n(aiRounds.length) })}
           </button>
           {aiRoundsOpen && aiRounds.map(roundOf)}
         </>
@@ -588,7 +588,7 @@ export function PostView({ initial, quoting, viewerId, now }: {
         'fold' in entry ? (
           <button key="fold" type="button" className="ans-fold" aria-expanded="false" onClick={() => setThreadOpen(true)}>
             <Icon name="chevronDown" className="" />
-            {fill(f.more, { n: n(entry.fold) })}
+            {fill(plural(entry.fold, f.more), { n: n(entry.fold) })}
           </button>
         ) : (
           roundOf(entry)
@@ -599,7 +599,7 @@ export function PostView({ initial, quoting, viewerId, now }: {
 
       {quoting && quoting.items.length > 0 && (
         <section className="postpg-sec" aria-labelledby="quoted-by">
-          <h2 id="quoted-by">{fill(t.posts.quote.quotedBy, { n: n(post.quotes) })}</h2>
+          <h2 id="quoted-by">{fill(plural(post.quotes, t.posts.quote.quotedBy), { n: n(post.quotes) })}</h2>
           {quoting.items.map((entry) => (
             <Link key={entry.id} href={`/p/${entry.id}`} className="postpg-quoted">
               <span>{entry.question}</span>

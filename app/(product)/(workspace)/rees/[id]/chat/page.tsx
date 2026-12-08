@@ -26,7 +26,7 @@ export default async function ReeTryPage({ params }: { params: Promise<{ id: str
   if (!ree) notFound();
   const [counts, items] = await Promise.all([readiness(ree.id), listReeTries(user.id, ree.id)]);
   return (
-    <main className={`${UI_ROOT} ui-page`}>
+    <main className={`${UI_ROOT} ui-page is-glow`}>
       <div className="ui-page-in">
         <ReeHeader ree={ree} active="chat" />
         <ReeTry ree={{ id: ree.id, name: ree.name, avatarBlob: ree.avatarBlob, color: ree.color, sampleQuestions: ree.sampleQuestions }} readiness={counts} initial={items ?? []} />

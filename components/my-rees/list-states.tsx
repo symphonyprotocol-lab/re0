@@ -28,7 +28,7 @@ function Frame({ figure, children }: { figure: ReactNode; children: ReactNode })
   const go = (changes: Partial<MyReesQuery>) => router.push(myReesHref({ ...query, ...changes }), { scroll: false });
   const stats = [my.figures.published, my.figures.week, my.figures.income, my.figures.sources].map((label) => ({ value: figure, label }));
   return (
-    <main className={`${UI_ROOT} ui-page`}>
+    <main className={`${UI_ROOT} ui-page is-glow`}>
       <div className="ui-page-in">
         <ReesHead t={t} connect={null} />
         <StatTiles label={my.figures.label} items={stats} />

@@ -54,6 +54,24 @@ body:has(.site-frame .ui-page) {
 .ui-page {
   min-height: 100%;
 }
+/* v47's `.ex-bg`: the soft colour behind the top of a signed-in page, under the header too. */
+.ui-page.is-glow {
+  position: relative;
+  isolation: isolate;
+}
+.ui-page.is-glow::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--site-top)) 0 auto;
+  z-index: -1;
+  height: 420px;
+  background:
+    radial-gradient(30% 70% at 10% 0%, var(--color-re-blob-1), transparent 70%),
+    radial-gradient(28% 70% at 90% 0%, var(--color-re-blob-3), transparent 70%),
+    radial-gradient(30% 60% at 55% 0%, var(--color-re-blob-2), transparent 70%);
+  opacity: 0.8;
+  pointer-events: none;
+}
 .ui-page-in {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

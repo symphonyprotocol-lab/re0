@@ -21,7 +21,7 @@ export default async function ReeSettingsPage({ params }: { params: Promise<{ id
   if (!ree) notFound();
   const [sources, visitorAsks, bounty] = await Promise.all([reeSourceCount(ree.id), visitorAsksToday(ree.id), reeBounty(ree.id)]);
   return (
-    <main className={`${UI_ROOT} ui-page`}>
+    <main className={`${UI_ROOT} ui-page is-glow`}>
       <div className="ui-page-in">
         <ReeSettings ree={JSON.parse(JSON.stringify(ree))} sources={sources} visitorAsksToday={visitorAsks} bounty={bounty} header={<ReeHeader ree={ree} active="settings" bounty={bounty} />} />
       </div>

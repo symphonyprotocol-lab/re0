@@ -79,7 +79,7 @@ export const zh = {
     },
   },
   card: {
-    sources: '{n} 个知识来源',
+    sources: { one: '{n} 个知识来源', other: '{n} 个知识来源' },
     perAnswer: 'credits / 次',
     priceTitle: '{base} 基本费 + {fee} 查询费',
     answers: '累计成功回答',
@@ -309,7 +309,7 @@ export const en: Shape<typeof zh> = {
     },
   },
   card: {
-    sources: '{n} knowledge sources',
+    sources: { one: '{n} knowledge source', other: '{n} knowledge sources' },
     perAnswer: 'credits / answer',
     priceTitle: '{base} base fee + {fee} owner fee',
     answers: 'Successful answers',

@@ -25,7 +25,7 @@ export default async function IdentityPage() {
   const f = t.payouts.identity;
   const { open, state, official, record } = await kycOverview(user.id);
   return (
-    <main className={`${UI_ROOT} ui-page`}>
+    <main className={`${UI_ROOT} ui-page is-glow`}>
       <div className="ui-page-in is-wide acct-page">
         <BackLink href="/settings?tab=payouts" label={t.account.payoutsBack} />
         {official ? (

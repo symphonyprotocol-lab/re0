@@ -68,7 +68,7 @@ export function ReeCover({ ree }: { ree: Pick<ReeCardData, 'id' | 'name' | 'colo
  * share link, only when the Ree has a share page: `"public"` in a list
  * where every Ree is public and published, else `shareStateOf(ree)`.
  */
-export function ReeCard({ ree, returnTo, favorite, viewerId, pinned = false, now, question, heading: Heading = 'h3', onOpen, onFavorite, state, actions }: {
+export function ReeCard({ ree, returnTo, favorite, viewerId, pinned = false, now, question, heading: Heading = 'h3', onOpen, onFavorite, onFavoriteSay, state, actions }: {
   ree: ReeCardData;
   /** The list it is in, where signing in to save it comes back to. */
   returnTo: string;
@@ -85,6 +85,8 @@ export function ReeCard({ ree, returnTo, favorite, viewerId, pinned = false, now
   onOpen?: () => void;
   /** See `FavoriteButton`'s `onChange`. */
   onFavorite?: (favorite: boolean) => void;
+  /** See `FavoriteButton`'s `onSay`. */
+  onFavoriteSay?: (said: { ok: boolean; text: string }) => void;
 } & (
   | { state: ShareState; actions?: undefined }
   /** In place of 提问 and the share link: never nothing, so a card always has something to do. */
@@ -119,7 +121,7 @@ export function ReeCard({ ree, returnTo, favorite, viewerId, pinned = false, now
       )}
       {(!viewerId || ree.ownerId !== viewerId) && (
         <span className="rcard-fav">
-          <FavoriteButton ree={ree} favorite={favorite} returnTo={returnTo} look="cover" onChange={onFavorite} />
+          <FavoriteButton ree={ree} favorite={favorite} returnTo={returnTo} look="cover" onChange={onFavorite} onSay={onFavoriteSay} />
         </span>
       )}
       <div className="rcard-body">
@@ -160,7 +162,7 @@ export function ReeCard({ ree, returnTo, favorite, viewerId, pinned = false, now
           {ree.sources !== undefined && (
             <li>
               <Icon name="file" className="" />
-              {fill(c.sources, { n: n(ree.sources) })}
+              {fill(plural(ree.sources, c.sources), { n: n(ree.sources) })}
             </li>
           )}
           {ree.publicQa !== undefined && <li>{ree.publicQa > 0 ? fill(plural(ree.publicQa, c.publicQa), { n: n(ree.publicQa) }) : c.noPublicQa}</li>}

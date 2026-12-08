@@ -48,7 +48,7 @@ export default async function KnowledgeSourcePage({ params, searchParams }: Prop
 
   if (!header) {
     return (
-      <main className={`${UI_ROOT} ui-page`}>
+      <main className={`${UI_ROOT} ui-page is-glow`}>
         <div className="ui-page-in">
           <ReeHeader ree={ree} active="knowledge" bounty={bounty} />
           <h1 className="ui-sr">{k.page.title}</h1>
@@ -86,7 +86,7 @@ export default async function KnowledgeSourcePage({ params, searchParams }: Prop
     );
 
   return (
-    <main className={`${UI_ROOT} ui-page`}>
+    <main className={`${UI_ROOT} ui-page is-glow`}>
       <div className="ui-page-in">
         <ReeHeader ree={ree} active="knowledge" bounty={bounty} />
         <div className="rkn-pv">

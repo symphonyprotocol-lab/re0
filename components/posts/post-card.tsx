@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import type { PostAuthor, PostQuote, PostView } from '@/lib/domain/post';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber, formatRelative } from '@/i18n/format';
+import { fill, formatNumber, formatRelative, plural } from '@/i18n/format';
 import type { Messages } from '@/i18n';
 import { Icon } from '@/components/ui/icons';
 import { ReeAvatar, UserAvatar } from '@/components/ui/ree-avatar';
@@ -142,7 +142,7 @@ export function PostState({ post }: { post: PostView }) {
     );
   }
   /* Only the author has paid requests: say they wait for them, not that nobody could answer. */
-  if (post.answered === 0 && post.paidRequests.length > 0) return <div className="post-state is-gathering">{fill(t.posts.page.paidWaiting, { n: post.paidRequests.length })}</div>;
+  if (post.answered === 0 && post.paidRequests.length > 0) return <div className="post-state is-gathering">{fill(plural(post.paidRequests.length, t.posts.page.paidWaiting), { n: post.paidRequests.length })}</div>;
   if (post.answered === 0) {
     return (
       <div className="post-state is-unmatched">
@@ -268,9 +268,9 @@ export function PostCard({ post: initial, now, signedIn, footer }: { post: PostV
           )}
           {/* Published follow-ups (追问), beside 查看全部回答; a follow-up never lifts the post in 最新. */}
           {post.followupCount > 0 && (
-            <Link href={`${href}#followup`} className="fu-count" title={fill(c.followups, { n: formatNumber(post.followupCount, locale) })}>
+            <Link href={`${href}#followup`} className="fu-count" title={fill(plural(post.followupCount, c.followups), { n: formatNumber(post.followupCount, locale) })}>
               <Icon name="reply" className="" />
-              {fill(c.followups, { n: formatNumber(post.followupCount, locale) })}
+              {fill(plural(post.followupCount, c.followups), { n: formatNumber(post.followupCount, locale) })}
             </Link>
           )}
           {post.answered > 0 && (

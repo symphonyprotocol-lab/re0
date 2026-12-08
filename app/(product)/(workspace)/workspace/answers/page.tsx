@@ -21,7 +21,7 @@ export default async function WorkspaceAnswersPage({ searchParams }: { searchPar
   const query = workspaceQuery(await searchParams, rees.map((ree) => ree.id), true);
   const { totals, summary, records } = await workspaceAnswers(user.id, query);
   return (
-    <Page>
+    <Page glow>
       <WorkspaceAnswersView
         t={t}
         locale={locale}

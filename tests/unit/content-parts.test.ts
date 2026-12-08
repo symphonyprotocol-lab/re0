@@ -190,8 +190,8 @@ describe('a post card', () => {
     }
   });
 
-  it('is in English too', () => {
-    expect(card(post(), true, 'en')).toContain('Answers: 1 · See all');
+  it('is in English too, one Ree in the singular (v48 saved-posts)', () => {
+    expect(card(post(), true, 'en')).toContain('1 Ree answered · See all answers');
   });
 });
 

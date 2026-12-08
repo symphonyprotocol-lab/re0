@@ -7,8 +7,6 @@ import type { Shape } from '@/i18n/format';
  */
 export const zh = {
   post: {
-    /** The ways in to a post with answers, as one link. */
-    viewAnswers: '{n} 个 Ree 回答了 · 查看全部',
     noAnswer: '还没有 Ree 能回答',
     noAnswerBody: '它会出现在"待回答"里，给创作者参考。',
     privateNoAnswer: '这次没有 Ree 能回答，没有收费。',
@@ -37,7 +35,6 @@ export const zh = {
 
 export const en: Shape<typeof zh> = {
   post: {
-    viewAnswers: 'Answers: {n} · See all',
     noAnswer: 'No Ree can answer this yet',
     noAnswerBody: 'It is listed under Unanswered, for creators to see.',
     privateNoAnswer: 'No Ree could answer, and you weren’t charged.',

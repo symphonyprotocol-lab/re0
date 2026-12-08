@@ -22,7 +22,7 @@ export function CreateFrame({ step, onStep, disabled = false, children }: { step
   const { t } = useI18n();
   const c = t.reeCreate;
   return (
-    <main className={`${UI_ROOT} ui-page rnew`}>
+    <main className={`${UI_ROOT} ui-page is-glow rnew`}>
       <div className="ui-page-in rnew-in">
         <Link href="/rees" className="ui-link rnew-back">
           <Icon name="arrowLeft" className="" />

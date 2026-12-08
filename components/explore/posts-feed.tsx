@@ -14,7 +14,7 @@ import { Icon } from '@/components/ui/icons';
 import { TileSkeleton } from '@/components/ui/kit/discover';
 import { Badge, buttonClass, Citation, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber } from '@/i18n/format';
+import { fill, formatNumber, plural } from '@/i18n/format';
 import '@/components/content/post.css';
 import './explore.css';
 
@@ -90,7 +90,7 @@ function ExplorePostCard({ post: initial, now, signedIn }: { post: PostView; now
         <div className="pcard-foot">
           {post.answered > 0 ? (
             <Link href={`${href}#answers`} className="xpl-more">
-              {fill(x.answered, { n: n(post.answered) })} · {x.seeAll}
+              {fill(plural(post.answered, x.answered), { n: n(post.answered) })} · {x.seeAll}
               <Icon name="arrow" className="" />
             </Link>
           ) : (
@@ -102,7 +102,7 @@ function ExplorePostCard({ post: initial, now, signedIn }: { post: PostView; now
           {post.followupCount > 0 && (
             <Link href={`${href}#followup`} className="content-act">
               <Icon name="reply" className="" />
-              {fill(c.followups, { n: n(post.followupCount) })}
+              {fill(plural(post.followupCount, c.followups), { n: n(post.followupCount) })}
             </Link>
           )}
           <div className="pcard-acts">

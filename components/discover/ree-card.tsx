@@ -3,7 +3,7 @@
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import type { ReeCard as Card } from '@/lib/services/explore';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber } from '@/i18n/format';
+import { fill, formatNumber, plural } from '@/i18n/format';
 import { Icon } from '@/components/ui/icons';
 import { RoleBadge } from '@/components/discover/role-badge';
 import { ReeFavoriteButton } from '@/components/rees/ree-favorite-button';
@@ -45,7 +45,7 @@ export function ReeCardView({ ree, from, favorite, viewerId, pinned = false }: {
         {ree.excerpt && <p className="match-excerpt">“{ree.excerpt}”</p>}
         <div className="dot-sources">
           <Icon name="file" />
-          {fill(c.sources, { n: n(ree.sources) })}
+          {fill(plural(ree.sources, c.sources), { n: n(ree.sources) })}
           <span className="discovery-author">
             {ree.ownerName}
             <RoleBadge role={ree.role} />

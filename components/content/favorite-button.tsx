@@ -25,13 +25,15 @@ const favoriteLoginHref = (returnTo: string) => `/login?returnTo=${encodeURIComp
  * `look`: an icon (`icon`), the same on a cover (`cover`), or with its words
  * (`button`).
  */
-export function FavoriteButton({ ree, favorite, returnTo, look = 'icon', onChange }: {
+export function FavoriteButton({ ree, favorite, returnTo, look = 'icon', onChange, onSay }: {
   ree: { id: string; name: string };
   favorite?: boolean;
   returnTo: string;
   look?: 'icon' | 'cover' | 'button';
   /** Saved or unsaved, once the server has it: for a list whose `favorite` the refresh does not reach. */
   onChange?: (favorite: boolean) => void;
+  /** For a list that says what happened above itself (收藏): it gets the words, and there is no toast. */
+  onSay?: (said: { ok: boolean; text: string }) => void;
 }) {
   const { t } = useI18n();
   const f = t.rees.favorite;
@@ -59,8 +61,10 @@ export function FavoriteButton({ ree, favorite, returnTo, look = 'icon', onChang
     const result = await favoriteRee(ree.id, next);
     /* Any but `done`: nothing has changed, and it goes back by itself. */
     if (result === 'signIn') return router.push(loginHref);
-    if (result !== 'done') return toast(f[result]);
-    toast(next ? f.added : f.removed);
+    const said = result === 'done' ? { ok: true, text: next ? f.added : f.removed } : { ok: false, text: f[result] };
+    if (onSay) onSay(said);
+    else toast(said.text);
+    if (!said.ok) return;
     start(() => onChange?.(next));
     router.refresh();
   }

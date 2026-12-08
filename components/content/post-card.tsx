@@ -12,7 +12,7 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { Badge, Citation, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber } from '@/i18n/format';
+import { fill, formatNumber, plural } from '@/i18n/format';
 import { answerRee } from '@/components/content/answer';
 import { avatarColor } from '@/lib/domain/ree-mark';
 import './post.css';
@@ -82,7 +82,7 @@ export function PostCard({ post: latest, now, signedIn, loginHref, footer, mine 
         <MineState post={post} />
         <div className="pcard-foot">
           <MineMore post={post} href={href} />
-          {post.followupCount > 0 && <span className="pcard-fine">{fill(c.followups, { n: n(post.followupCount) })}</span>}
+          {post.followupCount > 0 && <span className="pcard-fine">{fill(plural(post.followupCount, c.followups), { n: n(post.followupCount) })}</span>}
           {!isPrivate && live && !trash && (
             <div className="pcard-acts">
               <PostHelpful key={`vote-${post.id}`} post={post} signedIn={signedIn} loginHref={loginHref} onChange={(vote, before) => setMarks((current) => acceptVote(current, latest.id, before, vote))} />
@@ -135,7 +135,7 @@ export function PostCard({ post: latest, now, signedIn, loginHref, footer, mine 
       <div className="pcard-foot">
         {post.answered > 0 ? (
           <Link href={`${href}#answers`} className="ui-link">
-            {fill(t.content.post.viewAnswers, { n: n(post.answered) })}
+            {fill(plural(post.answered, t.explore.answered), { n: n(post.answered) })} · {t.explore.seeAll}
             <Icon name="arrow" className="" />
           </Link>
         ) : (
@@ -147,7 +147,7 @@ export function PostCard({ post: latest, now, signedIn, loginHref, footer, mine 
         {post.followupCount > 0 && (
           <Link href={`${href}#followup`} className={actionClass()}>
             <Icon name="reply" className="" />
-            {fill(c.followups, { n: n(post.followupCount) })}
+            {fill(plural(post.followupCount, c.followups), { n: n(post.followupCount) })}
           </Link>
         )}
         {isShared(post) && (

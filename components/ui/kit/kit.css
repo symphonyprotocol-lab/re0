@@ -412,6 +412,8 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
 .ui-menu-item:is(:hover, :focus-visible) { background: var(--color-re-bg); }
 .ui-menu .ui-menu-item:focus-visible { outline-offset: -3px; }
 .ui-menu-item[aria-checked='true'] { color: var(--color-re-coral-600); }
+/* A step that removes something (移到回收站): the mock-up's `.qm button:last-child`. */
+.ui-menu-item.is-danger, .ui-menu-item.is-danger > svg { color: var(--color-re-err-text); }
 .ui-menu-item > svg { flex: none; width: 16px; height: 16px; color: var(--color-re-muted); }
 .ui-menu-item[aria-checked='true'] > svg { color: inherit; }
 .ui-menu-item > span:first-of-type { flex: 1; min-width: 0; }
