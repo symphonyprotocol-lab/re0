@@ -3238,7 +3238,7 @@ export const sourcePolicy = pgTable(
     rule: text('rule').$type<SourceRule>().notNull(),
     /** How the intro may credit an `attribution` domain; any one of them counts. */
     creditNames: text('credit_names').array().notNull().default(sql`'{}'::text[]`),
-    /** One sentence the owner reads in the publish check. */
+    /** One sentence, in English, the owner reads in the publish check. Public: /legal/source shows it to everyone (i18n/pages/legal-source.ts has Chinese for the seeded rows). */
     reason: text('reason').notNull().default(''),
     updatedAt: timestampTz('updated_at').notNull().defaultNow(),
     updatedBy: uuid('updated_by').references(() => administrator.id),

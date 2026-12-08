@@ -149,10 +149,11 @@ exit 0
   it('stops when an account cannot be looked up, or a step fails', () => {
     const lookup = run(shell, 'setup.sh', [], { INFO_STATUS: '3' });
     expect(lookup).toMatchObject({ status: 78, output: expect.stringMatching(/APP account could not be looked up/) });
-    expect(calls().filter((call) => /user (add|passwd)|policy/.test(call))).toEqual([]);
+    /* By the command alone: the calls also carry paths, and a checkout's own folder may hold any word. */
+    expect(calls().filter((call) => /^admin (user (add|passwd)|policy) /.test(call))).toEqual([]);
     rmSync(join(root, 'calls'));
     expect(run(shell, 'setup.sh', [], { INFO_STATUS: '5', FAIL_ON: 'admin user passwd' }).status).toBe(1);
-    expect(calls().filter((call) => call.includes('policy'))).toEqual([]);
+    expect(calls().filter((call) => call.startsWith('admin policy '))).toEqual([]);
   });
 
   it('checks every credential before it changes anything, and lets no two accounts share one', () => {

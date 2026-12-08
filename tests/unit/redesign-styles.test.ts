@@ -75,6 +75,7 @@ const NEW = [
   'components/ui/kit/filter-bar.css',
   'components/ui/kit/editor.css',
   'components/ui/kit/review-queue.css',
+  'components/ui/kit/source-list.css',
   'components/workspace/workspace-lists.css',
 ];
 
