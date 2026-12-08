@@ -174,13 +174,6 @@
   min-height: 0;
   padding: 7px 13px;
 }
-.about-save[aria-pressed='true'] {
-  background: var(--color-re-coral-50);
-  color: var(--color-re-coral-600);
-}
-.about-save[aria-pressed='true'] svg {
-  fill: currentcolor;
-}
 .about-sources {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

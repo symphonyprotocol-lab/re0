@@ -7,7 +7,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { askDraftKey, forgetAskDrafts, HANDOFF, HANDOFF_DRAFT, handOffAsk, handoffLost, HOME_DRAFT, keepAskDraft, readAskDraft, typedOnHome, windowDraft, windowVisibility, type AskDraft, type AskOwner } from '@/components/ask/drafts';
+import { askDraftKey, forgetAskDrafts, HANDOFF, HANDOFF_DRAFT, handOffAsk, handoffLost, HOME_DRAFT, keepAskDraft, keepPublicAskDraft, readAskDraft, readPublicAskDraft, typedOnHome, windowDraft, windowVisibility, type AskDraft, type AskOwner } from '@/components/ask/drafts';
 import { homeSearchHref, homeSend, previewRequest } from '@/components/ask/flow';
 import { POST_QUESTION_MAX } from '@/lib/domain/post';
 import { isEnterKey } from '@/lib/client/ime';
@@ -385,5 +385,24 @@ describe('首页’s Enter and 发送', () => {
     expect(readAskDraft(HOME_DRAFT, null)).toEqual(draft('a thought', 'private'));
     expect(box().send()).toEqual(privateWindow);
     expect(readAskDraft(HOME_DRAFT, me)).toEqual(draft('a thought', 'private'));
+  });
+});
+
+describe('the share page’s box, which only asks in public', () => {
+  it('puts back a public draft and leaves a private one (the Ree page’s, same key) as it was', () => {
+    keepAskDraft(REE, null, draft('公开的'));
+    expect(readPublicAskDraft(REE, null)).toEqual(draft('公开的'));
+    keepAskDraft(REE, null, draft('私密的', 'private'));
+    expect(readPublicAskDraft(REE, null)).toBeNull();
+    keepPublicAskDraft(REE, null, '在分享页打的字');
+    keepPublicAskDraft(REE, null, '');
+    expect(readAskDraft(REE, null)).toEqual(draft('私密的', 'private'));
+  });
+
+  it('keeps its own text as public, and drops it once emptied', () => {
+    keepPublicAskDraft(REE, null, '在分享页打的字');
+    expect(readAskDraft(REE, null)).toEqual(draft('在分享页打的字'));
+    keepPublicAskDraft(REE, null, '');
+    expect(store.has(REE)).toBe(false);
   });
 });

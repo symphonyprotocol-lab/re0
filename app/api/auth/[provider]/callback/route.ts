@@ -1,17 +1,18 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { AuthFailure, isIdentityProvider } from '@/lib/domain/auth';
+import { AuthFailure, isIdentityProvider, loginRetryPath } from '@/lib/domain/auth';
 import { appBaseUrl, HANDSHAKE_COOKIE, LOCALE_COOKIE, LOCALE_COOKIE_OPTIONS } from '@/lib/http/cookies';
 import { localeFromRequest } from '@/i18n/locale';
 import { callbackUrl, clearHandshakeCookie, setSessionCookie } from '@/lib/http/session';
-import { completeOAuth, handshakeInvite } from '@/lib/services/auth';
+import { completeOAuth, handshakeInvite, handshakeReturnTo } from '@/lib/services/auth';
 
 export async function GET(request: NextRequest, context: { params: Promise<{ provider: string }> }) {
   const { provider } = await context.params;
   const params = request.nextUrl.searchParams;
-  /* An invite the visitor arrived with goes back to the login page on every failure, so a retry still counts it. */
-  const invite = await handshakeInvite(request.cookies.get(HANDSHAKE_COOKIE)?.value);
+  /* The invite the visitor arrived with, and the page they signed in from, go back to the login page on every failure, so a retry still carries them. */
+  const sealed = request.cookies.get(HANDSHAKE_COOKIE)?.value;
+  const [invite, returnTo] = await Promise.all([handshakeInvite(sealed), handshakeReturnTo(sealed)]);
   const back = (error: string) => {
-    const response = NextResponse.redirect(new URL(`/login?error=${error}${invite ? `&invite=${invite}` : ''}`, appBaseUrl()), 303);
+    const response = NextResponse.redirect(new URL(loginRetryPath(error, invite, returnTo), appBaseUrl()), 303);
     clearHandshakeCookie(response);
     return response;
   };

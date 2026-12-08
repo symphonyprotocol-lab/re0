@@ -49,6 +49,20 @@ export function safeReturnTo(input: unknown): string {
   return allowed ? input : DEFAULT_RETURN_TO;
 }
 
+/**
+ * Where a failed sign-in goes: the login page with its error, and the invite
+ * and the page to come back to that the attempt carried, so a retry keeps
+ * both. `returnTo` is kept only when it is a safe same-site path, and left
+ * out when it is the default.
+ */
+export function loginRetryPath(error: string, invite: string | null, returnTo: unknown): string {
+  const params = new URLSearchParams({ error });
+  if (invite) params.set('invite', invite);
+  const back = typeof returnTo === 'string' ? safeReturnTo(returnTo) : DEFAULT_RETURN_TO;
+  if (back === returnTo && back !== DEFAULT_RETURN_TO) params.set('returnTo', back);
+  return `/login?${params}`;
+}
+
 /** Sessions slide: every use at least an hour after the last moves the end out again. */
 export const SESSION_TOUCH_INTERVAL_MS = 60 * 60 * 1000;
 

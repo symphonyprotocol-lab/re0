@@ -1188,6 +1188,8 @@ export async function postMeta(id: string): Promise<{ question: string; detail: 
 
 /** A Ree as the post's link preview shows it: its name and its avatar (an image, else a color). */
 export interface CoverRee {
+  /** The Ree's id: its avatar colour when it has none of its own (`avatarColor`). */
+  reeId: string;
   name: string;
   avatar: string | null;
   color: string;
@@ -1218,12 +1220,12 @@ export async function postCover(id: string): Promise<PostCover | null> {
   if (row.visibility === 'private') return { state: 'private' };
   if (!row.visible) return { state: 'gone', lang: row.lang };
   const shown = await db()
-    .select({ id: answer.id, text: answer.text, helpful: answer.helpfulCount, name: ree.name, avatar: ree.avatarBlob, color: ree.color })
+    .select({ id: answer.id, text: answer.text, helpful: answer.helpfulCount, reeId: ree.id, name: ree.name, avatar: ree.avatarBlob, color: ree.color })
     .from(answer)
     .innerJoin(ree, eq(ree.id, answer.reeId))
     .where(and(eq(answer.postId, id), firstRound(), shownAnswer()))
     .orderBy(desc(answer.mentioned), desc(answer.helpfulCount), sql`${answer.similarity} desc nulls last`, asc(answer.createdAt));
-  const rees = shown.map((entry) => ({ name: entry.name, avatar: entry.avatar, color: entry.color }));
+  const rees = shown.map((entry) => ({ reeId: entry.reeId, name: entry.name, avatar: entry.avatar, color: entry.color }));
   return { state: 'shown', lang: row.lang, question: row.question, detail: row.detail, answers: shown.length, rees, first: shown[0] ?? null };
 }
 
@@ -1351,10 +1353,15 @@ export async function setPostTrashed(userId: string, id: string, trashed: boolea
 
 /** Trashed posts older than 30 days go for good, with their answers. Hourly cron. */
 export async function purgePostTrash(now = new Date(), limit = 500): Promise<number> {
-  const old = await db().select({ id: post.id }).from(post).where(lt(post.deletedAt, new Date(now.getTime() - 30 * 86_400_000))).limit(limit);
+  const cutoff = new Date(now.getTime() - 30 * 86_400_000);
+  const old = await db().select({ id: post.id }).from(post).where(lt(post.deletedAt, cutoff)).limit(limit);
   if (old.length === 0) return 0;
-  await db().delete(post).where(inArray(post.id, old.map((row) => row.id)));
-  return old.length;
+  /* Still in the trash and still that old when deleted: one restored in between stays. */
+  const gone = await db()
+    .delete(post)
+    .where(and(inArray(post.id, old.map((row) => row.id)), lt(post.deletedAt, cutoff)))
+    .returning({ id: post.id });
+  return gone.length;
 }
 
 export async function setPostSaved(userId: string, id: string, saved: boolean): Promise<boolean> {

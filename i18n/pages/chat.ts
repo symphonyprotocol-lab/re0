@@ -1,7 +1,7 @@
 import type { Shape } from '@/i18n/format';
 
 /**
- * An answer's pieces (components/posts/answer-parts.tsx) on the post page and
+ * An answer's pieces on the post page and
  * 试问 -- what is left of the conversation pages' strings -- and the top-up
  * link the knowledge dialogs share.
  */

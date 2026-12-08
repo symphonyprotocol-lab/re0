@@ -20,7 +20,7 @@ export async function reeOpenGraphImage(slug: string): Promise<ImageResponse> {
   const font = Boolean(fonts);
   return new ImageResponse(
     (
-      <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: 72, background: 'linear-gradient(135deg, #0b1a4a 0%, #091135 55%, #123a7a 100%)', color: 'white', fontFamily: font ? 'Noto Sans SC' : undefined }}>
+      <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: 72, background: 'linear-gradient(135deg, #0b1a4a 0%, #091135 55%, #123a7a 100%)', color: 'white', ...(font ? { fontFamily: 'Noto Sans SC' } : {}) }}>
         <OgWordmark size={36} color="white" />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           <div style={{ fontSize: 68, fontWeight: 700, lineHeight: 1.1 }}>{name}</div>

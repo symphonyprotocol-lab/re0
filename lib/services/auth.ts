@@ -110,6 +110,12 @@ export async function handshakeInvite(sealedHandshake: string | null | undefined
   return normalizeInviteCode(handshake?.invite);
 }
 
+/** The page the sign-in started from, read back on a failure (like the invite), so the retry returns there; a safe path or null. */
+export async function handshakeReturnTo(sealedHandshake: string | null | undefined): Promise<string | null> {
+  const handshake = await unseal<Handshake>('oauth-handshake', sealedHandshake, legacyHandshake).catch(() => null);
+  return typeof handshake?.returnTo === 'string' && safeReturnTo(handshake.returnTo) === handshake.returnTo ? handshake.returnTo : null;
+}
+
 export interface CompleteOAuthResult {
   sessionToken: string;
   expiresAt: Date;
