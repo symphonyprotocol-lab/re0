@@ -1837,6 +1837,8 @@ export const postAnswer = pgTable(
     /** The best passage's similarity when the search picked it; null for a mention or a copied Q&A. */
     similarity: real('similarity'),
     mentioned: boolean('mentioned').notNull().default(false),
+    /** A Ree its owner offered (我的 Ree 能答): it waits for the post's author to agree. */
+    offered: boolean('offered').notNull().default(false),
     state: text('state').$type<AnswerState>().notNull().default('queued'),
     text: text('text').notNull().default(''),
     citations: jsonb('citations').$type<CitationSnapshot[]>().notNull().default([]),
@@ -1972,6 +1974,21 @@ export const postSave = pgTable(
 );
 
 /**
+ * "有答案时通知我" on an unanswered public post (lib/services/post-follows.ts):
+ * the follower is told once, when its first Ree answer arrives, and the row
+ * goes then. Moving the post to the trash drops its rows too.
+ */
+export const postFollow = pgTable(
+  'post_follow',
+  {
+    userId: uuid('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+    postId: uuid('post_id').notNull().references(() => post.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.postId] }), index('post_follow_post_idx').on(t.postId)],
+);
+
+/**
  * AI 通用回答: the general answer an asker gets when no Ree answered a round
  * (lib/services/ai-answers.ts) -- the first round of a post (`followup_id`
  * null) or one follow-up -- one per round. Apart from `post_answer` on
@@ -2070,7 +2087,7 @@ export const verificationRequest = pgTable(
   ],
 );
 
-export const NOTICE_KINDS = ['takedown', 'restore', 'credits_adjust', 'kyc', 'payout', 'role', 'verification', 'post_answered', 'post_quoted', 'post_paid_requests', 'post_followup', 'followup_answered', 'chats_removal', 'post_ai_answer', 'visitor_ask_paused', 'bounty_run_passed', 'bounty_run_failed', 'bounty_run_error', 'bounty_awarded', 'bounty_rejected', 'bounty_appeal_decided', 'bounty_cooldown_over'] as const;
+export const NOTICE_KINDS = ['takedown', 'restore', 'credits_adjust', 'kyc', 'payout', 'role', 'verification', 'post_answered', 'post_quoted', 'post_paid_requests', 'post_followup', 'followup_answered', 'chats_removal', 'post_ai_answer', 'visitor_ask_paused', 'bounty_run_passed', 'bounty_run_failed', 'bounty_run_error', 'bounty_awarded', 'bounty_rejected', 'bounty_appeal_decided', 'bounty_cooldown_over', 'post_follow_answered', 'post_ree_offer'] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
 /**

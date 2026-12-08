@@ -3,6 +3,7 @@ import { FEED_TABS } from '@/lib/domain/post';
 import { postsHref, type PostsView } from '@/lib/domain/posts-view';
 import type { SessionUser } from '@/lib/services/auth';
 import { listChannels } from '@/lib/services/channels';
+import { hasPublicRees } from '@/lib/services/post-help';
 import { listFeed, unansweredCount } from '@/lib/services/posts';
 import { Channels } from '@/components/explore/channels';
 import { PostsFeed } from '@/components/explore/posts-feed';
@@ -22,10 +23,12 @@ import './explore.css';
 export async function PostsExplore({ view: { tab: asked, q }, user, total, t, locale }: { view: PostsView; user: SessionUser | null; total: number | null; t: Messages; locale: Locale }) {
   const channelsTab = asked === 'channels';
   const tab: FeedTab = channelsTab ? 'latest' : asked;
-  const [feed, waiting, channels] = await Promise.all([
+  const [feed, waiting, channels, hasRees] = await Promise.all([
     channelsTab ? { items: [], next: null } : listFeed(tab, { viewerId: user?.id, q }),
     unansweredCount(),
     channelsTab ? listChannels({ q }) : null,
+    /* "我的 Ree 能答" is offered only to a reader with a public Ree of their own. */
+    user && !channelsTab ? hasPublicRees(user.id) : false,
   ]);
   /* 为你推荐 with nothing answered yet shows 最新. */
   const shown = !channelsTab && !q && tab === 'for_you' && feed.items.length === 0 ? await listFeed('latest', { viewerId: user?.id }) : feed;
@@ -62,6 +65,7 @@ export async function PostsExplore({ view: { tab: asked, q }, user, total, t, lo
           initial={shown}
           now={now}
           signedIn={signedIn}
+          hasRees={hasRees}
           empty={
             <div className="xpl-plist">
               <StateCard

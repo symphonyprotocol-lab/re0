@@ -24,7 +24,7 @@ const candidate = (id: string, name: string, price: number) => ({ reeId: `000000
 const base: PostView = {
   id: '00000000-0000-4000-8000-000000000001', visibility: 'public', title: null, pinned: false, archived: false, publishedCopyId: null, question: '换工作后，个税的专项附加扣除需要重新填吗？', detail: '', lang: 'zh', category: 'business',
   author: { kind: 'user', name: 'Lin', avatar: null, mine: false }, status: 'published', answerState: 'done', answered: 2, candidates: 6, skipped: 0,
-  helpful: 4, voted: false, saved: false, createdAt: '2026-11-20T00:00:00.000Z',
+  helpful: 4, voted: false, saved: false, following: false, createdAt: '2026-11-20T00:00:00.000Z',
   answers: [answer('1', '个税顾问'), answer('2', '社保公积金')],
   summary: null, summaryStale: false, summaryRewriteFree: false, hiddenBy: null, quote: null, quotes: 0, images: [], channels: [], paidRequests: [], spent: null, aiAnswer: null, followupCount: 0, followups: [],
   followupCandidates: [candidate('1', '个税顾问', 20), candidate('2', '社保公积金', 50)], followupBlocked: null, followupAiOnly: false, deleted: false,

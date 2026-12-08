@@ -169,6 +169,30 @@ export interface PrivateReeOption extends FollowupCandidate {
   similarity: number | null;
 }
 
+/** "这些 Ree 可能知道": at most this many Rees are suggested under an unanswered post, to its author. */
+export const POST_SUGGESTED_REES = 3;
+
+/** A Ree suggested to the author of their unanswered public post: what asking it costs them (`price`), and whose it is. */
+export interface SuggestedRee extends FollowupCandidate {
+  ownerName: string;
+}
+
+/**
+ * "我的 Ree 能答": one of the reader's public Rees, and whether it may answer
+ * this post now: `ok`; `asked` (it was asked here already); `off_posts` (a
+ * paid Ree with answering posts turned off); `no_knowledge` (nothing ready
+ * to answer from).
+ */
+export interface OfferRee {
+  reeId: string;
+  reeSlug: string;
+  reeName: string;
+  reeAvatar: string | null;
+  reeColor: string;
+  paid: boolean;
+  state: 'ok' | 'asked' | 'off_posts' | 'no_knowledge';
+}
+
 /*
  * AI 通用回答 (design draft 1, approved 2026-11-20): when no Ree answers a
  * round -- a public post nothing matched, a private post whose chosen Rees
@@ -362,6 +386,8 @@ export interface PostView {
   /** The viewer marked the post itself helpful. */
   voted: boolean;
   saved: boolean;
+  /** The viewer follows it, to be told when its first Ree answer arrives ("有答案时通知我"). */
+  following: boolean;
   createdAt: string;
   answers: PostAnswerView[];
   summary: PostSummaryView | null;

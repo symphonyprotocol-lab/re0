@@ -259,6 +259,21 @@ export function SkeletonCard({ kind }: { kind?: 'post' | 'person' } = {}) {
   );
 }
 
+/** A row of a list while it loads: a round picture and two lines, as a Ree in a list. Purely visual, like `SkeletonCard`. */
+export function SkeletonRow() {
+  return (
+    <div className="ui-skeleton is-person is-row" aria-hidden="true">
+      <div>
+        <b />
+        <span>
+          <i />
+          <i />
+        </span>
+      </div>
+    </div>
+  );
+}
+
 /** Nothing here, or it could not be loaded (`error`). Always say what to do next in `actions`: a link, or 重试. */
 export function StateCard({ icon = 'search', title, body, error = false, actions }: { icon?: IconName; title: ReactNode; body?: ReactNode; error?: boolean; actions?: ReactNode }) {
   return (
