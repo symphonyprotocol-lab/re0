@@ -104,7 +104,7 @@ export const zh = {
     connect: '绑定',
     change: '更换',
     available: '可提现收入',
-    maturing: '成熟中 {amount}：收入在记入 {days} 天后才能提现，下一笔 {next} 于 {date} 可提现。',
+    maturing: '成熟中 {amount}：收入在记入 {days} 天后才能提现，下一笔 {next} 于{date}可提现。',
     locked: '不可提现 {amount}：提问者用赠送或兑换的额度支付的收入，只能用于站内消费。',
     request: '申请提现',
     pending: '身份审核中',
@@ -112,7 +112,7 @@ export const zh = {
     blocked: {
       payout_open: '已有进行中的提现，完成后可再次申请。',
       bounty_banned: '你的账号因违反悬赏规则被禁止参加悬赏，解除前不能申请提现。credits 仍在你的余额里。',
-      hold: '收款邮箱更换后有 7 天保护期，{date} 前暂不能提现。',
+      hold: '收款邮箱更换后有 7 天保护期，{date}前暂不能提现。',
       paypal: '请先绑定 PayPal 个人账户邮箱。',
       threshold: '收入达到 {min} credits（{usd}）后可申请。',
     },
@@ -130,7 +130,7 @@ export const zh = {
     status: { pending: '待审核', approved: '待人工打款', paid: '已打款', failed: '打款失败 · 已退回', rejected: '已驳回 · 已退回' },
     net: '实付 {paid} · 手续费 {fee}',
     transfer: '转账 ID：{id}',
-    requestedAt: '申请于 {time}',
+    requestedAt: '申请于{time}',
   },
   paypal: {
     title: '设置你的收款方式',
@@ -140,7 +140,7 @@ export const zh = {
     save: '保存收款邮箱',
     cancel: '取消',
     saved: '收款邮箱已绑定',
-    changed: '邮箱已更换，{date} 后可申请提现',
+    changed: '邮箱已更换，{date}后可申请提现',
     errors: {
       invalid_email: '请输入有效的邮箱地址（最多 254 个字符）。',
       kyc_required: '身份验证通过后才能设置收款邮箱。',

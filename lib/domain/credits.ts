@@ -155,6 +155,21 @@ export function settlementNote(label: string | null | undefined, charged: number
 }
 
 export function chargedFromNote(note: string | null | undefined): number | null {
-  const match = /(?:^| · )charged (\d+) of \d+$/.exec(note ?? '');
-  return match ? Number(match[1]) : null;
+  return settlementFromNote(note)?.charged ?? null;
+}
+
+export function settlementFromNote(note: string | null | undefined): { charged: number; held: number } | null {
+  const match = /(?:^| · )charged (\d+) of (\d+)$/.exec(note ?? '');
+  return match ? { charged: Number(match[1]), held: Number(match[2]) } : null;
+}
+
+/**
+ * The one charge line a ledger row shows: what a settlement charged, and what
+ * went back when it charged less than it held. None when the note has no
+ * charge, or when the row's own amount already says it.
+ */
+export function ledgerCharge(note: string | null | undefined, delta: number): { charged: number; back: number } | null {
+  const settled = settlementFromNote(note);
+  if (!settled || -delta === settled.charged) return null;
+  return { charged: settled.charged, back: Math.max(0, settled.held - settled.charged) };
 }

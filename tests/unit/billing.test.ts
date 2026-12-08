@@ -11,7 +11,7 @@ import {
   takeBack,
   type PlanSubscription,
 } from '@/lib/domain/billing';
-import { chargedFromNote, settlementNote, type SpendableGrant } from '@/lib/domain/credits';
+import { chargedFromNote, ledgerCharge, settlementNote, type SpendableGrant } from '@/lib/domain/credits';
 import { checkoutTransactionBody, customUserId, minorUnits, paddleConfig, parsePaddleEvent, signPaddleBody, verifyPaddleSignature } from '@/lib/infra/paddle';
 import { parseActivity } from '@/lib/http/billing';
 import { safeReturnTo } from '@/lib/domain/auth';
@@ -172,6 +172,14 @@ describe('settlement notes', () => {
     expect(chargedFromNote('charged 0 of 20')).toBe(0);
     expect(chargedFromNote('Handbook.pdf')).toBeNull();
     expect(chargedFromNote('a title that says charged 9 of 9 somewhere · x')).toBeNull();
+  });
+
+  it('gives a ledger row one charge line, and none when the amount already says it', () => {
+    expect(ledgerCharge('Handbook.pdf · charged 200 of 200', 0)).toEqual({ charged: 200, back: 0 });
+    expect(ledgerCharge('charged 120 of 200', 0)).toEqual({ charged: 120, back: 80 });
+    expect(ledgerCharge('charged 20 of 20', -20)).toBeNull();
+    expect(ledgerCharge('post answer', 0)).toBeNull();
+    expect(ledgerCharge(null, -5)).toBeNull();
   });
 });
 
