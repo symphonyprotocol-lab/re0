@@ -40,11 +40,11 @@ function noticeLine(t: Messages, locale: Locale, notice: NoticeRow): { line: str
         p.status === 'approved'
           ? fill(k.approved, { usd })
           : p.status === 'rejected'
-            ? fill(k.payoutRejected, { usd })
+            ? fill(p.bountyBanned ? k.payoutBanned : k.payoutRejected, { usd })
             : p.status === 'paid'
               ? fill(k.paid, { paid: formatCentsUsd(Number(p.paidCents) || 0) })
               : p.status === 'failed'
-                ? fill(k.failed, { usd })
+                ? fill(p.bountyBanned ? k.failedBanned : k.failed, { usd })
                 : l.payout;
       return { line, reason };
     }

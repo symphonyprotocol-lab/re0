@@ -59,6 +59,17 @@ export type AppealStatus = (typeof APPEAL_STATUSES)[number];
 export const BAN_REASONS = ['keep_public', 'violation', 'multi_account'] as const;
 export type BanReason = (typeof BAN_REASONS)[number];
 
+/**
+ * The bans that also stop every payout of the account while they last
+ * (§5.4, §11.1): a violation and one person's several accounts. A
+ * `keep_public` ban bars bounties only.
+ */
+export const PAYOUT_BLOCKING_BANS = ['violation', 'multi_account'] as const satisfies readonly BanReason[];
+
+export function banBlocksPayouts(reason: BanReason | null | undefined): boolean {
+  return reason !== null && reason !== undefined && (PAYOUT_BLOCKING_BANS as readonly string[]).includes(reason);
+}
+
 /** A question the Ree should answer, or one out of scope it should decline (O3). */
 export const QUESTION_KINDS = ['answer', 'decline'] as const;
 export type QuestionKind = (typeof QUESTION_KINDS)[number];

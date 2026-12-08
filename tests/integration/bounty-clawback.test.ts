@@ -130,10 +130,14 @@ async function winnerOf(amount = 50_000) {
   const { grantId } = await db().transaction(async (tx) => {
     const granted = await grantReward(tx, { userId, entryId: entry!.id, reeId: ree!.id, amount, bountyTitle: 'Bounty' }, paidAt);
     await tx.update(schema.bountyEntry).set({ status: 'awarded', awardGrantId: granted.grantId, awardedAt: paidAt }).where(eq(schema.bountyEntry.id, entry!.id));
+    await tx.update(schema.bounty).set({ awardedCredits: amount }).where(eq(schema.bounty.id, bounty!.id));
     return granted;
   });
-  return { userId, entryId: entry!.id, grantId };
+  return { userId, entryId: entry!.id, grantId, bountyId: bounty!.id };
 }
+
+/** What the bounty has paid out: its rewards less what was taken back from them. */
+const awardedOf = async (bountyId: string) => (await db().select().from(schema.bounty).where(eq(schema.bounty.id, bountyId)))[0]!.awardedCredits;
 
 const grantOf = async (grantId: string) => (await db().select().from(schema.creditGrant).where(eq(schema.creditGrant.id, grantId)))[0]!;
 const earnedOf = async (userId: string) => earnedService.earnedBalance(db(), userId, during);
@@ -149,7 +153,7 @@ afterAll(async () => {
 
 describeWithDb('a reward taken back stays taken back', () => {
   it('when the purchase part of it paid for is refunded after the clawback', async () => {
-    const { userId, entryId, grantId } = await winnerOf(50_000);
+    const { userId, entryId, grantId, bountyId } = await winnerOf(50_000);
     const checkout = await billing.startCheckout(userId, { kind: 'pack', quantity: 1, consent: true, earnedMinor: 300, deductCreditsPerCent: 100 }, paddle);
     expect(checkout.ok).toBe(true);
     const transactionId = (checkout.ok && checkout.transactionId) || '';
@@ -157,24 +161,29 @@ describeWithDb('a reward taken back stays taken back', () => {
     expect((await grantOf(grantId)).remaining).toBe(20_000);
 
     expect(await db().transaction((tx) => clawBackReward(tx, entryId, 'copied knowledge', during))).toBe(20_000);
-    /* The Pack refunded in full: the 30,000 it took from the reward come back into it, and are taken back at once. */
+    /* What was taken back goes back to the bounty's budget. */
+    expect(await awardedOf(bountyId)).toBe(30_000);
+    /* The Pack refunded in full: the 30,000 it took from the reward come back into it, and are taken back at once, and back to the budget too. */
     await billing.applyPaddleEvent(refundEvent(transactionId, '700') as never, PRICES, during);
     expect((await grantOf(grantId)).remaining).toBe(0);
     expect((await earnedOf(userId)).withdrawable).toBe(0);
     expect(await clawedOf(entryId)).toBe(50_000);
+    expect(await awardedOf(bountyId)).toBe(0);
   });
 
   it('when a checkout that held part of it is abandoned after the clawback', async () => {
-    const { userId, entryId, grantId } = await winnerOf(50_000);
+    const { userId, entryId, grantId, bountyId } = await winnerOf(50_000);
     const checkout = await billing.startCheckout(userId, { kind: 'pack', quantity: 1, consent: true, earnedMinor: 500, deductCreditsPerCent: 100 }, paddle);
     expect(checkout.ok).toBe(true);
     expect((await grantOf(grantId)).remaining).toBe(0);
     expect(await db().transaction((tx) => clawBackReward(tx, entryId, 'copied knowledge', during))).toBe(0);
+    expect(await awardedOf(bountyId)).toBe(50_000);
     /* A day later the sweep releases the checkout's hold: 50,000 back into the reward, taken back at once. */
     expect(await billing.releaseStaleEarnedCheckouts(new Date(during.getTime() + 2 * DAY), { config: CONFIG, cancel: paddle.cancel })).toBeGreaterThanOrEqual(1);
     expect((await grantOf(grantId)).remaining).toBe(0);
     expect((await earnedOf(userId)).withdrawable).toBe(0);
     expect(await clawedOf(entryId)).toBe(50_000);
+    expect(await awardedOf(bountyId)).toBe(0);
   });
 
   it('when a refund gives the credits back as a new grant like the reward: marked, and taken back with it', async () => {

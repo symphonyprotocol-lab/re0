@@ -46,15 +46,18 @@ export function paypalOnHold(changedAt: Date | null | undefined, now: Date): boo
 
 /**
  * Where a user stands (the dashboard guide and the billing card), in the
- * prototype's order: a payout in progress first, then identity, the PayPal
+ * prototype's order: a payout in progress first, then a bounty ban that
+ * stops payouts (docs/design/bounties.md §5.4), identity, the PayPal
  * address, its seven-day hold, and the threshold.
  */
-export type PayoutStage = 'official' | 'review' | 'payment' | 'identity_required' | 'identity_pending' | 'paypal' | 'hold' | 'threshold' | 'eligible';
+export type PayoutStage = 'official' | 'review' | 'payment' | 'bounty_banned' | 'identity_required' | 'identity_pending' | 'paypal' | 'hold' | 'threshold' | 'eligible';
 
 export function payoutStage(input: {
   official: boolean;
   kyc: KycState;
   open: PayoutStatus | null;
+  /** The account has a `violation` or `multi_account` bounty ban: no payout until it is lifted. */
+  bountyBanned: boolean;
   paypalEmail: string | null;
   paypalChangedAt: Date | null;
   withdrawable: number;
@@ -65,6 +68,7 @@ export function payoutStage(input: {
   if (input.official) return 'official';
   if (input.open === 'approved') return 'payment';
   if (input.open === 'pending') return 'review';
+  if (input.bountyBanned) return 'bounty_banned';
   if (input.kyc === 'pending') return 'identity_pending';
   if (input.kyc !== 'verified') return 'identity_required';
   if (!input.paypalEmail) return 'paypal';
@@ -77,6 +81,7 @@ export const STAGE_REFUSALS: Record<Exclude<PayoutStage, 'eligible'>, string> = 
   official: 'official',
   review: 'payout_open',
   payment: 'payout_open',
+  bounty_banned: 'bounty_banned',
   identity_required: 'kyc_required',
   identity_pending: 'kyc_pending',
   paypal: 'paypal_required',

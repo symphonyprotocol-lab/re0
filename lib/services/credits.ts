@@ -408,7 +408,16 @@ async function retakeClawedBack(tx: Tx, grantIds: readonly string[], now: Date):
   for (const grant of clawed) await takeRemaining(tx, grant.id, grant.entryId!, 'returned after the reward was taken back', now);
 }
 
-/** Locks one grant, empties it into a `bounty_reward_clawback` entry naming only it, marks it, and counts it on the entry. */
+/**
+ * Locks one grant, empties it into a `bounty_reward_clawback` entry naming
+ * only it, marks it and counts it on the entry (`clawed_back_credits`). The
+ * bounty is not touched here: credits coming back later reach this after
+ * their grants are locked, and the bounty is locked before grants
+ * (bounty-places.ts lists the lock orders). A caller that holds the bounty
+ * (the takeback) or can lock it first (a refund that knows the entry) sets
+ * the bounty's `awarded_credits` afterwards with `recountAwarded`; a later
+ * retake leaves it for the next recount.
+ */
 export async function takeRemaining(tx: Tx, grantId: string, entryId: string, note: string | null, now: Date): Promise<number> {
   const [grant] = await tx
     .select({ userId: schema.creditGrant.userId, source: schema.creditGrant.source, remaining: schema.creditGrant.remaining })
@@ -432,6 +441,54 @@ export async function takeRemaining(tx: Tx, grantId: string, entryId: string, no
     .set({ clawedBackCredits: sql`${schema.bountyEntry.clawedBackCredits} + ${grant.remaining}` })
     .where(eq(schema.bountyEntry.id, entryId));
   return grant.remaining;
+}
+
+/**
+ * What a bounty's awarded entries were paid, less what was taken back from
+ * them (docs/design/bounties.md §5.3, §5.4): the figure `awarded_credits`
+ * stands for. Null when an awarded entry's reward grant is missing, so the
+ * stored figure is kept.
+ */
+export async function netAwarded(executor: Executor, bountyId: string): Promise<number | null> {
+  const [row] = await executor
+    .select({
+      entries: sql<number>`count(*)::int`,
+      grants: sql<number>`count(${schema.creditGrant.id})::int`,
+      net: sql<number>`coalesce(sum(${schema.creditGrant.amount} - ${schema.bountyEntry.clawedBackCredits}), 0)::bigint`,
+    })
+    .from(schema.bountyEntry)
+    .leftJoin(schema.creditGrant, eq(schema.creditGrant.id, schema.bountyEntry.awardGrantId))
+    .where(and(eq(schema.bountyEntry.bountyId, bountyId), eq(schema.bountyEntry.status, 'awarded')));
+  if (!row || Number(row.entries) !== Number(row.grants)) return null;
+  return Math.max(Number(row.net), 0);
+}
+
+/**
+ * Sets the bounty's `awarded_credits` from its entries (`netAwarded`), so
+ * what was taken back returns to its budget. The caller holds the bounty's
+ * lock (`lockClawedBounties` or the takeback's own).
+ */
+export async function recountAwarded(tx: Tx, bountyId: string): Promise<void> {
+  const net = await netAwarded(tx, bountyId);
+  if (net !== null) await tx.update(schema.bounty).set({ awardedCredits: net }).where(eq(schema.bounty.id, bountyId));
+}
+
+/**
+ * The bounties of the rewards taken back among these grants, locked in id
+ * order before the caller locks the grants (the lock order: bounty, then
+ * grants). Returns their ids for `recountAwarded`.
+ */
+export async function lockClawedBounties(tx: Tx, grantIds: readonly string[]): Promise<string[]> {
+  const ids = [...new Set(grantIds)];
+  if (ids.length === 0) return [];
+  const rows = await tx
+    .selectDistinct({ bountyId: schema.bountyEntry.bountyId })
+    .from(schema.creditGrant)
+    .innerJoin(schema.bountyEntry, eq(schema.bountyEntry.id, schema.creditGrant.clawedBackEntryId))
+    .where(inArray(schema.creditGrant.id, ids));
+  const bountyIds = rows.map((row) => row.bountyId).sort();
+  if (bountyIds.length) await tx.select({ id: schema.bounty.id }).from(schema.bounty).where(inArray(schema.bounty.id, bountyIds)).orderBy(asc(schema.bounty.id)).for('update');
+  return bountyIds;
 }
 
 export interface HoldInput {
