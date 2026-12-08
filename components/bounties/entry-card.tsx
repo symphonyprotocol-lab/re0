@@ -237,7 +237,9 @@ export function EntryCard({ item, viewer, now, onAppeal }: EntryCardProps) {
     const status = progress?.status ?? latest.status;
     const done = Math.min(progress?.done ?? latest.done, latest.totalCount);
     const total = latest.totalCount;
-    const heading = status === 'queued' ? c.run.queued : status === 'grading' || done >= total ? fill(c.run.grading, { n: total }) : fill(c.run.question, { i: done + 1, n: total });
+    const grading = status === 'grading' || done >= total;
+    const heading = status === 'queued' ? c.run.queued : grading ? fill(c.run.grading, { n: total }) : fill(c.run.question, { i: done + 1, n: total });
+    const body = status === 'queued' ? c.run.queuedBody : grading ? fill(c.run.gradingBody, { n: total }) : fill(c.run.body, { i: done + 1, n: total });
     return (
       <Frame
         tone="live"
@@ -252,7 +254,7 @@ export function EntryCard({ item, viewer, now, onAppeal }: EntryCardProps) {
       >
         <h2>{heading}</h2>
         <GridProgress total={total} done={done} active={status === 'running'} />
-        <p>{fill(c.run.body, { i: Math.min(done + 1, total), n: total })}</p>
+        <p>{body}</p>
         <dl className="bt-kv">
           <dt>{c.run.charged}</dt>
           <dd>{fill(c.run.chargedValue, { fee: n(latest.feeCredits), from: paidFromWords(latest, b) })}</dd>
