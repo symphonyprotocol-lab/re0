@@ -1,4 +1,4 @@
--- 0112_post_follow: "有答案时通知我" on an unanswered public post. One row per follower and post;
+-- 0113_post_follow: "有答案时通知我" on an unanswered public post. One row per follower and post;
 -- the follower is told once, when the post's first Ree answer arrives (notice kind
 -- `post_follow_answered`), and the row goes then. Moving the post to the trash drops its rows.
 -- Only adds: a table, its index and one more notice kind. Every statement can run again.
