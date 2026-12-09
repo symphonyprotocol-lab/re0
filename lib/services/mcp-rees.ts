@@ -13,7 +13,7 @@
  * credits at what it actually costs, as on the web.
  */
 import { randomUUID } from 'node:crypto';
-import { MCP_REE_CREATE_PER_DAY } from '@/lib/constants';
+import { MCP_REE_CREATE_PER_DAY, REE_LIMITS } from '@/lib/constants';
 import { InsufficientCredits } from '@/lib/domain/credits';
 import { holdFor } from '@/lib/domain/knowledge';
 import { isUuid } from '@/lib/domain/list';
@@ -24,20 +24,21 @@ import { appBaseUrl } from '@/lib/http/cookies';
 import type { ApiKeyCaller } from '@/lib/services/api-keys';
 import { addKnowledge, KnowledgeInputError, listKnowledge, processKnowledge, recoverStale, type NewKnowledge } from '@/lib/services/knowledge';
 import { runBatch } from '@/lib/services/knowledge-library';
-import { checkMaxCost, insufficientCredits, invalidInput, McpToolError, ownReeOf, publicUrl, quietly, requireWrite, routeLimit, usableRee, type Defer } from '@/lib/services/mcp';
+import { checkMaxCost, insufficientCredits, invalidInput, keepPublicError, McpToolError, ownReeOf, publicUrl, quietly, requireWrite, routeLimit, usableRee, type Defer } from '@/lib/services/mcp';
 import { hitRateBucket } from '@/lib/services/rate-limit';
 import { closeUnavailableRequests } from '@/lib/services/posts';
 import { refreshProfile } from '@/lib/services/profile';
 import { addReeComment, deleteReeComment, listReeComments } from '@/lib/services/ree-comments';
 import { listFavoriteRees, setReeFavorite } from '@/lib/services/ree-favorites';
 import { validateReeFields } from '@/lib/domain/ree';
-import { createRee, deleteRee, ReeInputError, ReePublicationError, setReePublished, updateRee, type Ree } from '@/lib/services/rees';
+import { createRee, deleteRee, ReeInputError, updateRee, type Ree } from '@/lib/services/rees';
 import { shareStatistics } from '@/lib/services/share';
 import { reeStatistics, statisticsQuery } from '@/lib/services/statistics';
 
 const manageUrl = (id: string) => `${appBaseUrl()}/rees/${id}`;
 
-function reeOut(ree: Ree) {
+/** One of the caller's Rees as the Ree tools return it. */
+export function reeOut(ree: Ree) {
   return {
     id: ree.id,
     slug: ree.slug,
@@ -68,12 +69,13 @@ const FIELD_MESSAGES: Record<string, string> = {
   length: 'Each tag is at most 20 characters.',
   limit: 'At most 3 tags.',
   prompt: 'system_prompt is at most 4000 characters.',
-  samples: 'At most 3 sample questions, each at most 160 characters.',
+  samples: `At most ${REE_LIMITS.sampleQuestions} sample questions, each at most ${REE_LIMITS.sampleQuestion} characters.`,
   fee: 'query_fee is a whole number of credits from 0 to 10000.',
   invalid_cover: 'The cover cannot be changed through MCP.',
 };
 
 function reeInputError(error: unknown): never {
+  keepPublicError(error);
   if (error instanceof ReeInputError) throw invalidInput(error.field, FIELD_MESSAGES[error.field] ?? `Invalid ${error.field}.`, { field: error.field });
   throw error;
 }
@@ -153,7 +155,7 @@ export async function updateReeTool(caller: ApiKeyCaller, input: UpdateReeInput,
       publicQaEnabled: input.public_qa_enabled,
       answersPosts: input.answers_posts,
       shareStyle: isShareStyle(input.share_style) ? input.share_style : undefined,
-    });
+    }, 'refuse');
   } catch (error) {
     reeInputError(error);
   }
@@ -164,29 +166,18 @@ export async function updateReeTool(caller: ApiKeyCaller, input: UpdateReeInput,
   return reeOut(updated);
 }
 
-/** Shows a public Ree to everyone (published) or hides it again, keeping it public; a private or taken-down Ree cannot be published. */
-export async function publishReeTool(caller: ApiKeyCaller, input: { ree: string; published?: boolean }, defer: Defer) {
-  requireWrite(caller);
-  const current = await ownReeOf(caller.user.id, input.ree);
-  const published = input.published !== false;
-  try {
-    const ree = await setReePublished(caller.user.id, current.id, published);
-    if (!ree) throw new McpToolError('not_found', `No Ree "${input.ree}" of yours.`);
-    if (ree.isPublished) defer(quietly(`profile ${ree.id}`, () => refreshProfile(ree.id)));
-    return reeOut(ree);
-  } catch (error) {
-    if (error instanceof ReePublicationError) {
-      throw invalidInput(error.code, error.code === 'moderated' ? 'This Ree was taken down by re0 and cannot be published until it is restored.' : 'Only a public Ree can be published: set is_public with update_ree first.');
-    }
-    throw error;
-  }
-}
+/* publish_ree goes through the pre-publish check: lib/services/mcp-publish.ts. */
 
 /** Deletes one of the caller's Rees: gone from re0, its past answers keep its name; requests waiting on it are closed. */
 export async function deleteReeTool(caller: ApiKeyCaller, input: { ree: string }, defer: Defer) {
   requireWrite(caller);
   const current = await ownReeOf(caller.user.id, input.ree);
-  if (!(await deleteRee(caller.user.id, current.id))) throw new McpToolError('not_found', `No Ree "${input.ree}" of yours.`);
+  try {
+    if (!(await deleteRee(caller.user.id, current.id, 'refuse'))) throw new McpToolError('not_found', `No Ree "${input.ree}" of yours.`);
+  } catch (error) {
+    keepPublicError(error);
+    throw error;
+  }
   defer(quietly(`requests ${current.id}`, () => closeUnavailableRequests(current.id)));
   return { deleted: true, id: current.id, name: current.name };
 }
@@ -282,7 +273,7 @@ export async function addKnowledgeTool(caller: ApiKeyCaller, input: AddKnowledge
   checkMaxCost(input.max_cost, holdFor(input.kind, input.content), 'Adding this source');
   let id: string;
   try {
-    id = await addKnowledge(caller.user.id, ree, source, input.max_cost === undefined ? {} : { maxCredits: input.max_cost });
+    id = await addKnowledge(caller.user.id, ree, source, { viaKeyId: caller.keyId, ...(input.max_cost === undefined ? {} : { maxCredits: input.max_cost }) });
   } catch (error) {
     knowledgeRefusal(error);
   }

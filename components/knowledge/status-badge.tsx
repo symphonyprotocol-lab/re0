@@ -1,21 +1,38 @@
 'use client';
 
-import type { Messages } from '@/i18n';
+import { Badge } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
+import { fill, formatNumber, plural } from '@/i18n/format';
+import type { CrawlProgress } from '@/lib/domain/knowledge';
 
-/** The processing state: a dot, or a spinner while it works (prototype knowledge.js `badge`, `.ks-status`). */
-export function StatusBadge({ status }: { status: string }) {
-  const { t } = useI18n();
-  const busy = status === 'pending' || status === 'processing';
+/** How far a source's processing has got; a website being read says how many pages (「处理中 · 32 / 46 页」). */
+export function StatusBadge({ status, progress }: { status: string; progress?: CrawlProgress | null }) {
+  const { t, locale } = useI18n();
+  const named = t.common.status[status as keyof typeof t.common.status] ?? status;
+  const label =
+    status === 'processing' && progress
+      ? fill(plural(progress.found, t.knowledge.pv.crawlBadge), { status: named, done: formatNumber(progress.done, locale), found: formatNumber(progress.found, locale) })
+      : named;
+  if (status === 'ready') {
+    return (
+      <Badge tone="ok" icon="check">
+        {label}
+      </Badge>
+    );
+  }
+  if (status === 'failed') {
+    return (
+      <Badge tone="err" icon="close">
+        {label}
+      </Badge>
+    );
+  }
   return (
-    <span className={`ks-status ${status}`}>
-      {busy ? <i className="spinner" /> : <i className="dot" />}
-      {t.common.status[status as keyof typeof t.common.status] ?? status}
-    </span>
+    <Badge tone="info">
+      <i className="ui-spinner rkn-spin" aria-hidden="true" />
+      {label}
+    </Badge>
   );
 }
 
-export function failureLabel(t: Messages, code: string | null): string {
-  const failures = t.knowledge.failures;
-  return code && code in failures ? failures[code as keyof typeof failures] : failures.unknown;
-}
+export { failureLabel } from '@/components/knowledge/failure-label';

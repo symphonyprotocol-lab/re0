@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FormError, Input, Submit, Totp, TotpSetup } from '@/components/admin/admin-auth-forms';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
+import { buttonClass } from '@/components/ui/kit/parts';
 import { useI18n } from '@/i18n/client';
 import { fill } from '@/i18n/format';
 import { api } from '@/lib/client/upload';
@@ -84,8 +85,8 @@ export function AdminRecoveryForm() {
   if (phase === 'done') {
     return (
       <form>
-        <p role="status" className="admin-recovery-note">{r.done}</p>
-        <Link href="/admin/login" className="btn full large">
+        <p role="status" className="cn-note-line">{r.done}</p>
+        <Link href="/admin/login" className={buttonClass('primary', { className: 'cn-submit' })}>
           {r.signIn}
         </Link>
       </form>
@@ -99,7 +100,7 @@ export function AdminRecoveryForm() {
           setAttempt((value) => value + 1);
         }}
       >
-        {phase === 'opening' ? <p role="status" className="admin-recovery-note">{r.opening}</p> : <FormError message={error} />}
+        {phase === 'opening' ? <p role="status" className="cn-note-line">{r.opening}</p> : <FormError message={error} />}
         {retry && <Submit busy={false} label={r.retry} />}
       </form>
     );
@@ -127,7 +128,7 @@ export function AdminRecoveryForm() {
       }}
     >
       <FormError message={error} />
-      <p className="admin-recovery-note">{challenge.kind === 'enable' ? r.enableNote : r.resetNote}</p>
+      <p className="cn-note-line">{challenge.kind === 'enable' ? r.enableNote : r.resetNote}</p>
       <Input id="admin-name" value={challenge.name} readOnly label={r.name} />
       <Input id="admin-email" type="email" value={challenge.email} readOnly autoComplete="username" label={r.email} />
       <Input id="admin-password" name="password" type="password" required minLength={ADMIN_PASSWORD_MIN} maxLength={256} autoComplete="new-password" placeholder={t.admin.setup.passwordHint} label={r.password} />

@@ -146,7 +146,8 @@ describeWithDb('MCP call records: results', () => {
     const { client, keyId } = await connect(userId);
     const mine = await reeOf(userId);
     const other = await reeOf((await person()).userId, true);
-    await rees.setReePublished(other.ownerId, other.id, true);
+    /* Published as the publish check would leave it: someone else's public Ree. */
+    await db().update(schema.ree).set({ isPublished: true, publishedAt: new Date() }).where(eq(schema.ree.id, other.id));
 
     await call(client, 'get_ree', { ree: mine.slug });
     await call(client, 'get_ree', { ree: other.id });

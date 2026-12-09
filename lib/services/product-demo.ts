@@ -8,21 +8,11 @@
 import { randomUUID } from 'node:crypto';
 import { generateText, NoObjectGeneratedError, Output } from 'ai';
 import { z } from 'zod';
-import { VIDEO_LIMITS, type VideoTemplate } from '@/lib/constants';
-import {
-  DEMO_DEVICE_ACTIONS,
-  DEMO_LAYOUTS,
-  DEMO_LINE_LIMITS,
-  DEMO_TONES,
-  demoSpeechCost,
-  demoSpeechText,
-  narrationPath,
-  type VideoStory,
-} from '@/lib/domain/product-demo';
+import { VIDEO_LIMITS } from '@/lib/constants';
+import { DEMO_DEVICE_ACTIONS, DEMO_LAYOUTS, DEMO_TONES, type VideoScenes, type VideoStory, type VideoTemplate } from '@/lib/domain/legacy-video';
+import { chars, DEMO_LINE_LIMITS, demoSpeechCost, demoSpeechText, narrationPath } from '@/lib/domain/product-demo';
 import { providerTotal } from '@/lib/domain/provider-cost';
-import { chars, type VideoScenes } from '@/lib/domain/video';
-import type { ModelEndpoint } from '@/lib/infra/ai/models';
-import { assembleDemoNarration, speakDemoLines } from '@/lib/infra/ai/speech';
+import { assembleDemoNarration, speakDemoLines, type VoiceEndpoint } from '@/lib/infra/ai/speech';
 import { writeNarration } from '@/lib/infra/blob';
 import { generationForUser } from '@/lib/services/generation';
 
@@ -278,7 +268,7 @@ export async function writeNarratedVideo(
   input: Material,
   reeId: string,
   ownerId: string,
-  voice: ModelEndpoint,
+  voice: VoiceEndpoint,
   speechRate: number,
   previous: VideoScenes | null,
 ): Promise<{ scenes: VideoScenes; voiceCredits: number }> {

@@ -5,14 +5,13 @@ import { PaddleError, PaddleNotConfigured } from '@/lib/infra/paddle';
 import { AdminInputError } from '@/lib/services/admin';
 import { saveWelcomeCredits, welcomeCredits } from '@/lib/services/signup-reward';
 import { currentPricing, savePricing } from '@/lib/services/pricing';
-import { saveVideoExportPrice, saveVideoScriptPrice, videoExportPrice, videoScriptPrice } from '@/lib/services/video-pricing';
 import { infraCostRates, saveInfraCostRates } from '@/lib/services/infra-pricing';
 
 export async function GET(request: NextRequest) {
   const administrator = await apiAdministrator(request);
   if (administrator instanceof Response) return administrator;
-  const [prices, welcome, videoScript, videoExport, infraCosts] = await Promise.all([currentPricing(), welcomeCredits(), videoScriptPrice(), videoExportPrice(), infraCostRates()]);
-  return json({ ...prices, welcome, videoScript, videoExport, infraCosts });
+  const [prices, welcome, infraCosts] = await Promise.all([currentPricing(), welcomeCredits(), infraCostRates()]);
+  return json({ ...prices, welcome, infraCosts });
 }
 export async function PUT(request: NextRequest) {
   const administrator = await apiAdministrator(request);
@@ -20,8 +19,6 @@ export async function PUT(request: NextRequest) {
   const input = await body(request);
   try {
     if (input.kind === 'welcome') return json({ welcome: await saveWelcomeCredits(administrator.id, input) });
-    if (input.kind === 'video_script') return json({ videoScript: await saveVideoScriptPrice(administrator.id, input) });
-    if (input.kind === 'video_export') return json({ videoExport: await saveVideoExportPrice(administrator.id, input) });
     if (input.kind === 'infra_costs') return json({ infraCosts: await saveInfraCostRates(administrator.id, input) });
     if (input.kind !== 'plan' && input.kind !== 'pack') return fail('invalid_kind', 422);
     return json({ price: await savePricing(administrator.id, input.kind, input) });

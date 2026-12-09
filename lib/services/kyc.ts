@@ -16,6 +16,7 @@ import type { UserRole } from '@/lib/domain/roles';
 import { reportingDate } from '@/lib/domain/statistics';
 import { uploadTicket, type UploadTicket } from '@/lib/infra/blob';
 import { blobInfo, deleteBlobs, listByPrefix, signedReadUrl } from '@/lib/infra/blob-access';
+import { assertStorageWritable } from '@/lib/infra/storage-settings';
 import { db, schema, type Executor } from '@/lib/infra/db';
 import { AdminInputError, audit } from '@/lib/services/admin';
 import { holdKycSubmissionsOpen, kycSubmissionsOpen } from '@/lib/services/kyc-availability';
@@ -84,6 +85,7 @@ async function submitter(executor: Executor, userId: string): Promise<{ role: Us
  * `submitKyc` refuses that file, and the purge deletes it as unsubmitted.
  */
 export async function kycUploadTicket(userId: string, input: { contentType?: unknown; size?: unknown }): Promise<UploadTicket & { contentType: string }> {
+  assertStorageWritable();
   if (!(await kycSubmissionsOpen())) throw new KycRefused('kyc_closed');
   const contentType = typeof input.contentType === 'string' ? input.contentType : '';
   const extension = KYC_IMAGE_TYPES[contentType];
@@ -137,7 +139,8 @@ export async function submitKyc(userId: string, input: Record<string, unknown>, 
 
 /* ---------------------------------------------------------- the console */
 
-export interface KycListItem {
+/** One submission with its identity details: the user page's history and the KYC detail page. */
+export interface KycHistoryItem {
   id: string;
   userId: string;
   name: string;
@@ -157,6 +160,13 @@ export interface KycListItem {
   reason: string | null;
   resetAt: Date | null;
   filesDeleted: boolean;
+}
+
+/** The KYC list (and its export) as v48 draws it: who, status and dates, no legal name, country or document numbers. Those stay on the detail page. */
+export type KycListItem = Omit<KycHistoryItem, 'legalName' | 'country' | 'documentLast4' | 'documentExpires'>;
+
+function listOnly({ legalName: _legalName, country: _country, documentLast4: _last4, documentExpires: _expires, ...item }: KycHistoryItem): KycListItem {
+  return item;
 }
 
 const reviewer = sql<string | null>`(select a.email from ${schema.administrator} a where a.id = "kyc_record"."reviewed_by")`;
@@ -182,7 +192,7 @@ function kycWhere(view: Pick<KycView, 'q' | 'status' | 'period'>, now: Date): SQ
   return conditions.length ? and(...conditions) : undefined;
 }
 
-function listItem(row: KycRow, user: { name: string; email: string; role: UserRole }, by: string | null): KycListItem {
+function listItem(row: KycRow, user: { name: string; email: string; role: UserRole }, by: string | null): KycHistoryItem {
   return {
     id: row.id,
     userId: row.userId,
@@ -230,7 +240,7 @@ export async function listKyc(view: KycView, options: { all?: boolean } = {}, no
     counts.all! += tally.n;
   }
   return {
-    items: rows.map(({ record, name, email, role, reviewer: by }) => listItem(record, { name, email, role }, by)),
+    items: rows.map(({ record, name, email, role, reviewer: by }) => listOnly(listItem(record, { name, email, role }, by))),
     total,
     page,
     size: view.size,
@@ -244,7 +254,7 @@ export async function pendingKyc(): Promise<number> {
 }
 
 /** One user's records, newest first: the user page's KYC tab and the review page's history. */
-export async function kycHistory(userId: string): Promise<KycListItem[]> {
+export async function kycHistory(userId: string): Promise<KycHistoryItem[]> {
   const rows = await db()
     .select({ record: schema.kycRecord, name: schema.user.name, email: schema.user.email, role: schema.user.role, reviewer })
     .from(schema.kycRecord)
@@ -408,6 +418,7 @@ export async function requestReverification(administratorId: string, id: string,
  * update fail, the next run deletes again, which is harmless.
  */
 export async function purgeKycFiles(now = new Date(), budgetMs = 240_000): Promise<{ records: number; orphans: number }> {
+  assertStorageWritable();
   const started = Date.now();
   let records = 0;
   for (;;) {

@@ -46,7 +46,7 @@ export async function adminOverview(administrator: Administrator, now = new Date
   const database = db();
   const since = new Date(now.getTime() - 30 * DAY);
   const month = periodRange({ period: 'month', date: reportingDate(now) })!;
-  const [users, rees, sources, questions, earned, revenue, verifications, job, calls, trend, anonymousTrend, recent, kyc, payouts, aiAnswers] = await Promise.all([
+  const [users, rees, sources, questions, earned, revenue, verifications, job, calls, trend, anonymousTrend, recent, kyc, payouts, aiAnswers, forced] = await Promise.all([
     database.select({ total: count(), disabled: sql<number>`count(*) filter (where ${schema.user.disabledAt} is not null)::int` }).from(schema.user),
     database
       .select({
@@ -134,6 +134,11 @@ export async function adminOverview(administrator: Administrator, now = new Date
     openPayoutCount(),
     /* AI 通用回答 in 30 days: never a Ree's answer above, counted apart. */
     aiAnswerStats(since),
+    /* Publishes made although the self-test failed, in 30 days (docs/design/self-test.md D11; a partial index holds them). */
+    database
+      .select({ n: count() })
+      .from(schema.reePublishCheck)
+      .where(and(eq(schema.reePublishCheck.forced, true), gte(schema.reePublishCheck.createdAt, since))),
   ]);
   const byDay = new Map(trend.map((row) => [row.day, row.n]));
   const anonymousByDay = new Map(anonymousTrend.map((row) => [row.day, row.n]));
@@ -167,6 +172,8 @@ export async function adminOverview(administrator: Administrator, now = new Date
   return {
     users: users[0]!,
     rees: rees[0]!,
+    /* D11: published although the self-test failed, in 30 days. */
+    forcedPublishes30: forced[0]?.n ?? 0,
     sources: sources[0]!,
     questions30: (questions[0]?.posts ?? 0) + (questions[0]?.followups ?? 0),
     questions: questions[0] ?? { posts: 0, followups: 0, tests: 0 },

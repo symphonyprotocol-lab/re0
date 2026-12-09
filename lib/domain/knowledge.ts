@@ -23,7 +23,7 @@ import type { Locator } from '@/lib/domain/answer';
 export const KNOWLEDGE_KIND_LIST = ['document', 'audio', 'github', 'page', 'site', 'text'] as const;
 export type KnowledgeKind = (typeof KNOWLEDGE_KIND_LIST)[number];
 /** New-source UI choices. Historical pasted sources remain readable and reprocessable. */
-export const ADD_KNOWLEDGE_KINDS = ['document', 'audio', 'github', 'page', 'site'] as const;
+export const ADD_KNOWLEDGE_KINDS = ['document', 'audio', 'github', 'page', 'site', 'text'] as const;
 export type AddKnowledgeKind = (typeof ADD_KNOWLEDGE_KINDS)[number];
 export type KnowledgeStatus = 'pending' | 'processing' | 'ready' | 'failed';
 export type DocumentFormat = (typeof DOCUMENT_EXTENSIONS)[number];
@@ -40,6 +40,8 @@ export interface KnowledgeActivity {
     | 'added'
     | 'processing'
     | 'fetched'
+    | 'found'
+    | 'crawling'
     | 'transcribed'
     | 'parsed'
     | 'chunked'
@@ -63,6 +65,49 @@ export interface KnowledgeActivity {
 
 export function activity(code: KnowledgeActivity['code'], detail?: KnowledgeActivity['detail'], now = new Date()): KnowledgeActivity {
   return detail ? { at: now.toISOString(), code, detail } : { at: now.toISOString(), code };
+}
+
+/**
+ * A document's page count, as its last reading found it: the newest `parsed`
+ * entry that counted pages. The list's `pages` says the same, in SQL.
+ */
+export function documentPages(log: readonly KnowledgeActivity[]): number | null {
+  const last = [...log].reverse().find((entry) => entry.code === 'parsed' && entry.detail?.pages !== undefined);
+  const pages = Number(last?.detail?.pages);
+  return Number.isInteger(pages) && pages > 0 ? pages : null;
+}
+
+/** How far a website's crawl has got: pages fetched of the pages found so far. */
+export interface CrawlProgress {
+  done: number;
+  found: number;
+}
+
+/**
+ * A website's crawl as its record last said, from the one `crawling` entry
+ * the run keeps (「正在抓取：32 / 46 个页面」); null when there is none.
+ */
+export function crawlProgress(log: readonly KnowledgeActivity[]): CrawlProgress | null {
+  const last = [...log].reverse().find((entry) => entry.code === 'crawling');
+  const done = Number(last?.detail?.done);
+  const found = Number(last?.detail?.found);
+  return Number.isInteger(done) && Number.isInteger(found) && found > 0 ? { done: Math.min(done, found), found } : null;
+}
+
+/**
+ * Passes progress on at most once every `intervalMs`, so a 500-page site
+ * writes a handful of rows, not hundreds: the first report goes at once,
+ * later ones only when the interval has passed; the ones between are
+ * dropped (the next one carries newer numbers anyway).
+ */
+export function progressThrottle(write: (progress: CrawlProgress) => Promise<void> | void, intervalMs: number, now: () => number = Date.now) {
+  let last = Number.NEGATIVE_INFINITY;
+  return async (progress: CrawlProgress): Promise<void> => {
+    const at = now();
+    if (at - last < intervalMs) return;
+    last = at;
+    await write(progress);
+  };
 }
 
 /**

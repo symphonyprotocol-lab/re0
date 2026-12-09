@@ -4,8 +4,10 @@ import { useState } from 'react';
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDateTime, formatNumber } from '@/i18n/format';
-import { Spinner } from '@/components/ui/icons';
+import { Section } from '@/components/account/parts';
+import { Badge, Button } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
+import './settings-tabs.css';
 
 export interface McpCallView {
   id: string;
@@ -21,9 +23,12 @@ export interface McpCallView {
   createdAt: string;
 }
 
-const TONES = { started: '', ok: 'green', failed: 'red', rate_limited: 'orange', unfinished: 'orange' } as const;
+const TONES = { started: 'mute', ok: 'ok', failed: 'err', rate_limited: 'warn', unfinished: 'warn' } as const;
 
-/** What the account's keys did through MCP (`/settings?tab=api`), newest first, a page at a time. */
+/**
+ * `/settings?tab=api`, under the keys: what the account's keys did through
+ * MCP, newest first, a page at a time -- in the tab's own lines (`set-row`).
+ */
 export function McpCalls({ initial }: { initial: { items: McpCallView[]; next: string | null } }) {
   const { t, locale } = useI18n();
   const c = t.apiKeys.calls;
@@ -46,38 +51,42 @@ export function McpCalls({ initial }: { initial: { items: McpCallView[]; next: s
   const error = (code: string) => (code in c.errors ? c.errors[code as keyof typeof c.errors] : code);
 
   return (
-    <section className="card settings-card">
-      <h2>{c.title}</h2>
-      <p className="muted small domains-lede">{c.lede}</p>
-      <div className="mt24">
-        {items.length === 0 && <p className="small muted">{c.empty}</p>}
-        {items.map((call) => (
-          <div key={call.id} className="domain-row api-key-row mcp-call-row">
-            <div className="min-w-0">
-              <h3>
-                {title(call)}
-                {call.reeName && <span className="mcp-call-ree"> · {call.reeName}</span>}
-              </h3>
-              <small>
-                {formatDateTime(call.createdAt, locale)} · {call.keyName} <span className="api-key-tail">re0_sk_…{call.keyTail}</span>
-                {call.clientName && <> · {client(call.clientName)}</>}
-              </small>
-              {(call.errorCode || call.costCredits !== null) && (
-                <small className="api-key-usage">
-                  {[call.errorCode && call.result !== 'rate_limited' ? error(call.errorCode) : null, call.costCredits === null ? null : fill(c.cost, { credits: formatNumber(call.costCredits, locale) })].filter(Boolean).join(' · ')}
-                </small>
-              )}
-            </div>
-            <span className={`tag ${TONES[call.result]} flex-none`}>{c.results[call.result]}</span>
-          </div>
-        ))}
-      </div>
-      {next && (
-        <button type="button" className="btn secondary sm mt16" disabled={busy} onClick={more}>
-          {busy && <Spinner />}
-          {c.more}
-        </button>
+    <Section title={c.title}>
+      <p className="acct-fine">{c.lede}</p>
+      {items.length === 0 ? (
+        <p className="acct-fine">{c.empty}</p>
+      ) : (
+        <ul className="set-rows">
+          {items.map((call) => {
+            const outcome = [call.errorCode && call.result !== 'rate_limited' ? error(call.errorCode) : null, call.costCredits === null ? null : fill(c.cost, { credits: formatNumber(call.costCredits, locale) })].filter(Boolean).join(' · ');
+            return (
+              <li key={call.id} className="set-row set-key">
+                <div>
+                  <b>
+                    <span>
+                      {title(call)}
+                      {call.reeName && <> · {call.reeName}</>}
+                    </span>
+                  </b>
+                  <p>
+                    <code>re0_sk_…{call.keyTail}</code>
+                    {call.clientName && <Badge tone="mute">{client(call.clientName)}</Badge>}
+                  </p>
+                  <small>{[formatDateTime(call.createdAt, locale), call.keyName, outcome].filter(Boolean).join(' · ')}</small>
+                </div>
+                <Badge tone={TONES[call.result]}>{c.results[call.result]}</Badge>
+              </li>
+            );
+          })}
+        </ul>
       )}
-    </section>
+      {next && (
+        <div className="set-line">
+          <Button look="white" small busy={busy} onClick={more}>
+            {c.more}
+          </Button>
+        </div>
+      )}
+    </Section>
   );
 }

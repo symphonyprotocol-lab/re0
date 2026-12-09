@@ -1,5 +1,5 @@
 {
-  "id": "62d379d9-dfcc-4148-8300-e754416870a7",
+  "id": "dbc60de1-fe39-4d72-99a5-4ac55719f616",
   "prevId": "de4e7e76-cf5f-4a35-96ca-82a2c3596a7c",
   "version": "7",
   "dialect": "postgresql",
@@ -1108,6 +1108,1916 @@
       },
       "isRLSEnabled": false
     },
+    "public.bounty": {
+      "name": "bounty",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope": {
+          "name": "scope",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "brief": {
+          "name": "brief",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "knowledge_points": {
+          "name": "knowledge_points",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "lang": {
+          "name": "lang",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reward_credits": {
+          "name": "reward_credits",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "max_winners": {
+          "name": "max_winners",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "budget_credits": {
+          "name": "budget_credits",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "awarded_credits": {
+          "name": "awarded_credits",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "slots_taken": {
+          "name": "slots_taken",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "run_fee_credits": {
+          "name": "run_fee_credits",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "max_runs_per_user": {
+          "name": "max_runs_per_user",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_cooldown_minutes": {
+          "name": "run_cooldown_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "keep_public_days": {
+          "name": "keep_public_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pass_rule": {
+          "name": "pass_rule",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "answer_model": {
+          "name": "answer_model",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "grade_model": {
+          "name": "grade_model",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "locked_at": {
+          "name": "locked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "featured_at": {
+          "name": "featured_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deadline_at": {
+          "name": "deadline_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paused_at": {
+          "name": "paused_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancel_reason": {
+          "name": "cancel_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_by": {
+          "name": "published_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "bounty_slug_key": {
+          "name": "bounty_slug_key",
+          "columns": [
+            {
+              "expression": "slug",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bounty_status_idx": {
+          "name": "bounty_status_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "deadline_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bounty_subject_idx": {
+          "name": "bounty_subject_idx",
+          "columns": [
+            {
+              "expression": "subject",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bounty_featured_key": {
+          "name": "bounty_featured_key",
+          "columns": [
+            {
+              "expression": "(true)",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "featured_at is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "bounty_answer_model_model_config_id_fk": {
+          "name": "bounty_answer_model_model_config_id_fk",
+          "tableFrom": "bounty",
+          "tableTo": "model_config",
+          "columnsFrom": [
+            "answer_model"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_grade_model_model_config_id_fk": {
+          "name": "bounty_grade_model_model_config_id_fk",
+          "tableFrom": "bounty",
+          "tableTo": "model_config",
+          "columnsFrom": [
+            "grade_model"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_created_by_administrator_id_fk": {
+          "name": "bounty_created_by_administrator_id_fk",
+          "tableFrom": "bounty",
+          "tableTo": "administrator",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_published_by_administrator_id_fk": {
+          "name": "bounty_published_by_administrator_id_fk",
+          "tableFrom": "bounty",
+          "tableTo": "administrator",
+          "columnsFrom": [
+            "published_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "bounty_status_check": {
+          "name": "bounty_status_check",
+          "value": "status in ('draft', 'live', 'paused', 'full', 'ended', 'cancelled')"
+        },
+        "bounty_subject_check": {
+          "name": "bounty_subject_check",
+          "value": "subject in ('paleo', 'history', 'astro', 'botany', 'ling', 'law', 'other')"
+        },
+        "bounty_lang_check": {
+          "name": "bounty_lang_check",
+          "value": "lang in ('zh', 'en')"
+        },
+        "bounty_places_check": {
+          "name": "bounty_places_check",
+          "value": "max_winners >= 1 and slots_taken between 0 and max_winners"
+        },
+        "bounty_budget_check": {
+          "name": "bounty_budget_check",
+          "value": "reward_credits > 0 and budget_credits = reward_credits * max_winners and awarded_credits between 0 and budget_credits"
+        },
+        "bounty_rules_check": {
+          "name": "bounty_rules_check",
+          "value": "run_fee_credits >= 0 and max_runs_per_user >= 1 and run_cooldown_minutes >= 0 and keep_public_days >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.bounty_appeal": {
+      "name": "bounty_appeal",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bounty_id": {
+          "name": "bounty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entry_id": {
+          "name": "entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rejection_no": {
+          "name": "rejection_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "decided_by": {
+          "name": "decided_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision_note": {
+          "name": "decision_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "bounty_appeal_run_key": {
+          "name": "bounty_appeal_run_key",
+          "columns": [
+            {
+              "expression": "run_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "kind = 'run'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bounty_appeal_rejection_key": {
+          "name": "bounty_appeal_rejection_key",
+          "columns": [
+            {
+              "expression": "entry_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "rejection_no",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "kind = 'rejection'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bounty_appeal_open_idx": {
+          "name": "bounty_appeal_open_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bounty_appeal_user_idx": {
+          "name": "bounty_appeal_user_idx",
+          "columns": [
+            {
+              "expression": "bounty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "bounty_appeal_bounty_id_bounty_id_fk": {
+          "name": "bounty_appeal_bounty_id_bounty_id_fk",
+          "tableFrom": "bounty_appeal",
+          "tableTo": "bounty",
+          "columnsFrom": [
+            "bounty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_appeal_entry_id_bounty_entry_id_fk": {
+          "name": "bounty_appeal_entry_id_bounty_entry_id_fk",
+          "tableFrom": "bounty_appeal",
+          "tableTo": "bounty_entry",
+          "columnsFrom": [
+            "entry_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_appeal_run_id_bounty_run_id_fk": {
+          "name": "bounty_appeal_run_id_bounty_run_id_fk",
+          "tableFrom": "bounty_appeal",
+          "tableTo": "bounty_run",
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_appeal_user_id_user_id_fk": {
+          "name": "bounty_appeal_user_id_user_id_fk",
+          "tableFrom": "bounty_appeal",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_appeal_decided_by_administrator_id_fk": {
+          "name": "bounty_appeal_decided_by_administrator_id_fk",
+          "tableFrom": "bounty_appeal",
+          "tableTo": "administrator",
+          "columnsFrom": [
+            "decided_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "bounty_appeal_kind_check": {
+          "name": "bounty_appeal_kind_check",
+          "value": "kind in ('run', 'rejection')"
+        },
+        "bounty_appeal_status_check": {
+          "name": "bounty_appeal_status_check",
+          "value": "status in ('open', 'upheld', 'overturned', 'partial')"
+        },
+        "bounty_appeal_run_check": {
+          "name": "bounty_appeal_run_check",
+          "value": "(kind = 'run') = (run_id is not null) and (kind = 'rejection') = (rejection_no is not null)"
+        },
+        "bounty_appeal_note_check": {
+          "name": "bounty_appeal_note_check",
+          "value": "char_length(note) between 1 and 1000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.bounty_ban": {
+      "name": "bounty_ban",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entry_id": {
+          "name": "entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "bounty_ban_user_id_user_id_fk": {
+          "name": "bounty_ban_user_id_user_id_fk",
+          "tableFrom": "bounty_ban",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "bounty_ban_entry_id_bounty_entry_id_fk": {
+          "name": "bounty_ban_entry_id_bounty_entry_id_fk",
+          "tableFrom": "bounty_ban",
+          "tableTo": "bounty_entry",
+          "columnsFrom": [
+            "entry_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_ban_created_by_administrator_id_fk": {
+          "name": "bounty_ban_created_by_administrator_id_fk",
+          "tableFrom": "bounty_ban",
+          "tableTo": "administrator",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "bounty_ban_reason_check": {
+          "name": "bounty_ban_reason_check",
+          "value": "reason in ('keep_public', 'violation', 'multi_account')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.bounty_entry": {
+      "name": "bounty_entry",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bounty_id": {
+          "name": "bounty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ree_id": {
+          "name": "ree_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'entered'"
+        },
+        "passing_run_id": {
+          "name": "passing_run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "slot_held_until": {
+          "name": "slot_held_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "review_due_at": {
+          "name": "review_due_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "review_note": {
+          "name": "review_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rejections": {
+          "name": "rejections",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "reviewed_by": {
+          "name": "reviewed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reviewed_at": {
+          "name": "reviewed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_by": {
+          "name": "approved_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_at": {
+          "name": "approved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payout_hold_note": {
+          "name": "payout_hold_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "awarded_by": {
+          "name": "awarded_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "awarded_at": {
+          "name": "awarded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "award_grant_id": {
+          "name": "award_grant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "keep_public_until": {
+          "name": "keep_public_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "keep_public_broken_at": {
+          "name": "keep_public_broken_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "clawed_back_credits": {
+          "name": "clawed_back_credits",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "withdrawn_at": {
+          "name": "withdrawn_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "bounty_entry_ree_key": {
+          "name": "bounty_entry_ree_key",
+          "columns": [
+            {
+              "expression": "bounty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ree_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bounty_entry_user_key": {
+          "name": "bounty_entry_user_key",
+          "columns": [
+            {
+              "expression": "bounty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "status in ('entered', 'pending_review', 'approved', 'awarded')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bounty_entry_ree_open_key": {
+          "name": "bounty_entry_ree_open_key",
+          "columns": [
+            {
+              "expression": "ree_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "status in ('entered', 'pending_review', 'approved')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bounty_entry_review_idx": {
+          "name": "bounty_entry_review_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "review_due_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bounty_entry_user_idx": {
+          "name": "bounty_entry_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bounty_entry_ree_idx": {
+          "name": "bounty_entry_ree_idx",
+          "columns": [
+            {
+              "expression": "ree_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "bounty_entry_bounty_id_bounty_id_fk": {
+          "name": "bounty_entry_bounty_id_bounty_id_fk",
+          "tableFrom": "bounty_entry",
+          "tableTo": "bounty",
+          "columnsFrom": [
+            "bounty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_entry_ree_id_ree_id_fk": {
+          "name": "bounty_entry_ree_id_ree_id_fk",
+          "tableFrom": "bounty_entry",
+          "tableTo": "ree",
+          "columnsFrom": [
+            "ree_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_entry_user_id_user_id_fk": {
+          "name": "bounty_entry_user_id_user_id_fk",
+          "tableFrom": "bounty_entry",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_entry_passing_run_id_bounty_run_id_fk": {
+          "name": "bounty_entry_passing_run_id_bounty_run_id_fk",
+          "tableFrom": "bounty_entry",
+          "tableTo": "bounty_run",
+          "columnsFrom": [
+            "passing_run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_entry_reviewed_by_administrator_id_fk": {
+          "name": "bounty_entry_reviewed_by_administrator_id_fk",
+          "tableFrom": "bounty_entry",
+          "tableTo": "administrator",
+          "columnsFrom": [
+            "reviewed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_entry_approved_by_administrator_id_fk": {
+          "name": "bounty_entry_approved_by_administrator_id_fk",
+          "tableFrom": "bounty_entry",
+          "tableTo": "administrator",
+          "columnsFrom": [
+            "approved_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_entry_awarded_by_administrator_id_fk": {
+          "name": "bounty_entry_awarded_by_administrator_id_fk",
+          "tableFrom": "bounty_entry",
+          "tableTo": "administrator",
+          "columnsFrom": [
+            "awarded_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_entry_award_grant_id_credit_grant_id_fk": {
+          "name": "bounty_entry_award_grant_id_credit_grant_id_fk",
+          "tableFrom": "bounty_entry",
+          "tableTo": "credit_grant",
+          "columnsFrom": [
+            "award_grant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "bounty_entry_status_check": {
+          "name": "bounty_entry_status_check",
+          "value": "status in ('entered', 'pending_review', 'approved', 'awarded', 'rejected', 'withdrawn', 'disqualified')"
+        },
+        "bounty_entry_award_check": {
+          "name": "bounty_entry_award_check",
+          "value": "(status = 'awarded') = (award_grant_id is not null)"
+        },
+        "bounty_entry_clawback_check": {
+          "name": "bounty_entry_clawback_check",
+          "value": "clawed_back_credits >= 0 and rejections >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.bounty_question": {
+      "name": "bounty_question",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bounty_id": {
+          "name": "bounty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordinal": {
+          "name": "ordinal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'answer'"
+        },
+        "question": {
+          "name": "question",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "variants": {
+          "name": "variants",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "reference_answer": {
+          "name": "reference_answer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "rubric": {
+          "name": "rubric",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "bounty_question_ordinal_key": {
+          "name": "bounty_question_ordinal_key",
+          "columns": [
+            {
+              "expression": "bounty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ordinal",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "bounty_question_bounty_id_bounty_id_fk": {
+          "name": "bounty_question_bounty_id_bounty_id_fk",
+          "tableFrom": "bounty_question",
+          "tableTo": "bounty",
+          "columnsFrom": [
+            "bounty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "bounty_question_kind_check": {
+          "name": "bounty_question_kind_check",
+          "value": "kind in ('answer', 'decline')"
+        },
+        "bounty_question_ordinal_check": {
+          "name": "bounty_question_ordinal_check",
+          "value": "ordinal between 1 and 10"
+        },
+        "bounty_question_length_check": {
+          "name": "bounty_question_length_check",
+          "value": "char_length(question) between 1 and 300 and char_length(reference_answer) <= 4000 and cardinality(rubric) <= 6"
+        },
+        "bounty_question_variants_check": {
+          "name": "bounty_question_variants_check",
+          "value": "jsonb_typeof(variants) = 'array' and jsonb_array_length(variants) <= 3"
+        },
+        "bounty_question_rubric_check": {
+          "name": "bounty_question_rubric_check",
+          "value": "array_position(rubric, null) is null and strpos(array_to_string(rubric, ''), chr(10)) = 0 and array_to_string(rubric, chr(10)) !~ ('[^' || chr(10) || ']{201}')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.bounty_run": {
+      "name": "bounty_run",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bounty_id": {
+          "name": "bounty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entry_id": {
+          "name": "entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ree_id": {
+          "name": "ree_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "trial_by": {
+          "name": "trial_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'queued'"
+        },
+        "slot_state": {
+          "name": "slot_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'held'"
+        },
+        "fee_credits": {
+          "name": "fee_credits",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hold_id": {
+          "name": "hold_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "seed": {
+          "name": "seed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "snapshot": {
+          "name": "snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "system_prompt": {
+          "name": "system_prompt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "passed_count": {
+          "name": "passed_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "total_count": {
+          "name": "total_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "score": {
+          "name": "score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "via": {
+          "name": "via",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'web'"
+        },
+        "api_key_id": {
+          "name": "api_key_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_code": {
+          "name": "error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "claimed_at": {
+          "name": "claimed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cooldown_notice": {
+          "name": "cooldown_notice",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cooldown_over_at": {
+          "name": "cooldown_over_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "bounty_run_open_key": {
+          "name": "bounty_run_open_key",
+          "columns": [
+            {
+              "expression": "bounty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "status in ('queued', 'running', 'grading')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bounty_run_claim_idx": {
+          "name": "bounty_run_claim_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "claimed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "status in ('queued', 'running', 'grading')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bounty_run_entry_idx": {
+          "name": "bounty_run_entry_idx",
+          "columns": [
+            {
+              "expression": "entry_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bounty_run_user_idx": {
+          "name": "bounty_run_user_idx",
+          "columns": [
+            {
+              "expression": "bounty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bounty_run_cooldown_idx": {
+          "name": "bounty_run_cooldown_idx",
+          "columns": [
+            {
+              "expression": "finished_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "cooldown_notice = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "bounty_run_bounty_id_bounty_id_fk": {
+          "name": "bounty_run_bounty_id_bounty_id_fk",
+          "tableFrom": "bounty_run",
+          "tableTo": "bounty",
+          "columnsFrom": [
+            "bounty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "bounty_run_entry_id_bounty_entry_id_fk": {
+          "name": "bounty_run_entry_id_bounty_entry_id_fk",
+          "tableFrom": "bounty_run",
+          "tableTo": "bounty_entry",
+          "columnsFrom": [
+            "entry_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_run_ree_id_ree_id_fk": {
+          "name": "bounty_run_ree_id_ree_id_fk",
+          "tableFrom": "bounty_run",
+          "tableTo": "ree",
+          "columnsFrom": [
+            "ree_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_run_user_id_user_id_fk": {
+          "name": "bounty_run_user_id_user_id_fk",
+          "tableFrom": "bounty_run",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_run_trial_by_administrator_id_fk": {
+          "name": "bounty_run_trial_by_administrator_id_fk",
+          "tableFrom": "bounty_run",
+          "tableTo": "administrator",
+          "columnsFrom": [
+            "trial_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_run_hold_id_credit_hold_id_fk": {
+          "name": "bounty_run_hold_id_credit_hold_id_fk",
+          "tableFrom": "bounty_run",
+          "tableTo": "credit_hold",
+          "columnsFrom": [
+            "hold_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bounty_run_api_key_id_api_key_id_fk": {
+          "name": "bounty_run_api_key_id_api_key_id_fk",
+          "tableFrom": "bounty_run",
+          "tableTo": "api_key",
+          "columnsFrom": [
+            "api_key_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "bounty_run_status_check": {
+          "name": "bounty_run_status_check",
+          "value": "status in ('queued', 'running', 'grading', 'passed', 'failed', 'error', 'cancelled')"
+        },
+        "bounty_run_slot_check": {
+          "name": "bounty_run_slot_check",
+          "value": "slot_state in ('held', 'kept', 'released', 'none')"
+        },
+        "bounty_run_via_check": {
+          "name": "bounty_run_via_check",
+          "value": "via in ('web', 'mcp')"
+        },
+        "bounty_run_cooldown_check": {
+          "name": "bounty_run_cooldown_check",
+          "value": "cooldown_notice is null or (status = 'failed' and cooldown_notice in ('pending', 'sent', 'skipped'))"
+        },
+        "bounty_run_trial_check": {
+          "name": "bounty_run_trial_check",
+          "value": "case when trial_by is null then entry_id is not null and user_id is not null and slot_state <> 'none' else entry_id is null and user_id is null and fee_credits = 0 and hold_id is null and slot_state = 'none' and api_key_id is null end"
+        },
+        "bounty_run_counts_check": {
+          "name": "bounty_run_counts_check",
+          "value": "seed >= 0 and fee_credits >= 0 and total_count >= 0 and (passed_count is null or passed_count between 0 and total_count) and (score is null or score between 0 and 100)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.bounty_run_answer": {
+      "name": "bounty_run_answer",
+      "schema": "",
+      "columns": {
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "question_id": {
+          "name": "question_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "variant": {
+          "name": "variant",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'queued'"
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "citations": {
+          "name": "citations",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "grades": {
+          "name": "grades",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "passed": {
+          "name": "passed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "override": {
+          "name": "override",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "bounty_run_answer_position_key": {
+          "name": "bounty_run_answer_position_key",
+          "columns": [
+            {
+              "expression": "run_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "position",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "bounty_run_answer_run_id_bounty_run_id_fk": {
+          "name": "bounty_run_answer_run_id_bounty_run_id_fk",
+          "tableFrom": "bounty_run_answer",
+          "tableTo": "bounty_run",
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "bounty_run_answer_question_id_bounty_question_id_fk": {
+          "name": "bounty_run_answer_question_id_bounty_question_id_fk",
+          "tableFrom": "bounty_run_answer",
+          "tableTo": "bounty_question",
+          "columnsFrom": [
+            "question_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "bounty_run_answer_run_id_question_id_pk": {
+          "name": "bounty_run_answer_run_id_question_id_pk",
+          "columns": [
+            "run_id",
+            "question_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "bounty_run_answer_state_check": {
+          "name": "bounty_run_answer_state_check",
+          "value": "state in ('queued', 'answering', 'answered', 'no_answer', 'failed')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.bounty_settings": {
+      "name": "bounty_settings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "max_open_budget": {
+          "name": "max_open_budget",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1000000
+        },
+        "default_run_fee": {
+          "name": "default_run_fee",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 200
+        },
+        "default_max_runs": {
+          "name": "default_max_runs",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 3
+        },
+        "default_cooldown_minutes": {
+          "name": "default_cooldown_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 360
+        },
+        "default_keep_public_days": {
+          "name": "default_keep_public_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 90
+        },
+        "terms_confirmed_at": {
+          "name": "terms_confirmed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terms_confirmed_by": {
+          "name": "terms_confirmed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "bounty_settings_terms_confirmed_by_administrator_id_fk": {
+          "name": "bounty_settings_terms_confirmed_by_administrator_id_fk",
+          "tableFrom": "bounty_settings",
+          "tableTo": "administrator",
+          "columnsFrom": [
+            "terms_confirmed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "bounty_settings_one_row_check": {
+          "name": "bounty_settings_one_row_check",
+          "value": "id = 1"
+        },
+        "bounty_settings_budget_check": {
+          "name": "bounty_settings_budget_check",
+          "value": "max_open_budget >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.channel": {
       "name": "channel",
       "schema": "",
@@ -1899,6 +3809,22 @@
           "method": "btree",
           "with": {}
         },
+        "credit_entry_bounty_reward_key": {
+          "name": "credit_entry_bounty_reward_key",
+          "columns": [
+            {
+              "expression": "ref_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "reason = 'bounty_reward'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "credit_entry_ree_idx": {
           "name": "credit_entry_ree_idx",
           "columns": [
@@ -1949,7 +3875,7 @@
       "checkConstraints": {
         "credit_entry_reason_check": {
           "name": "credit_entry_reason_check",
-          "value": "reason in ('welcome', 'knowledge_hold', 'knowledge_settle', 'knowledge_refund', 'query_hold', 'query_base', 'query_refund', 'query_fee_paid', 'query_fee_earned', 'purchase', 'refund', 'chargeback', 'debt_offset', 'expire', 'payout_hold', 'payout_release', 'payout_paid', 'video_script', 'video_export', 'admin_adjust', 'video_refund', 'verify_hold', 'verify_settle', 'verify_refund', 'synthesis_hold', 'synthesis_settle', 'synthesis_refund', 'storage_charge', 'redeem', 'chargeback_reverse', 'earned_void', 'earned_restore', 'invite_reward', 'invite_reward_gift', 'task_first_ree', 'task_first_question', 'task_first_comment', 'task_first_post', 'task_first_helpful', 'check_in', 'post_hold', 'post_settle', 'post_refund', 'ai_answer_hold', 'ai_answer_settle', 'ai_answer_refund', 'earned_convert', 'earned_converted', 'deduction_hold', 'deduction_paid', 'deduction_release', 'deduction_return')"
+          "value": "reason in ('welcome', 'knowledge_hold', 'knowledge_settle', 'knowledge_refund', 'query_hold', 'query_base', 'query_refund', 'query_fee_paid', 'query_fee_earned', 'purchase', 'refund', 'chargeback', 'debt_offset', 'expire', 'payout_hold', 'payout_release', 'payout_paid', 'video_script', 'video_export', 'admin_adjust', 'video_refund', 'verify_hold', 'verify_settle', 'verify_refund', 'synthesis_hold', 'synthesis_settle', 'synthesis_refund', 'storage_charge', 'redeem', 'chargeback_reverse', 'earned_void', 'earned_restore', 'invite_reward', 'invite_reward_gift', 'task_first_ree', 'task_first_question', 'task_first_comment', 'task_first_post', 'task_first_helpful', 'check_in', 'post_hold', 'post_settle', 'post_refund', 'ai_answer_hold', 'ai_answer_settle', 'ai_answer_refund', 'earned_convert', 'earned_converted', 'deduction_hold', 'deduction_paid', 'deduction_release', 'deduction_return', 'bounty_run_hold', 'bounty_run_fee', 'bounty_run_refund', 'bounty_reward', 'bounty_reward_clawback')"
         }
       },
       "isRLSEnabled": false
@@ -2037,6 +3963,19 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "bounty_funded": {
+          "name": "bounty_funded",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "clawed_back_entry_id": {
+          "name": "clawed_back_entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "converted_paid": {
           "name": "converted_paid",
@@ -2223,6 +4162,14 @@
           "name": "credit_grant_invite_funded_check",
           "value": "not invite_funded or (source = 'earned' and withdrawable_at is not null) or (source = 'pack' and converted_paid)"
         },
+        "credit_grant_bounty_funded_check": {
+          "name": "credit_grant_bounty_funded_check",
+          "value": "not bounty_funded or (not invite_funded and ((source = 'earned' and withdrawable_at is not null) or (source = 'pack' and converted_paid)))"
+        },
+        "credit_grant_clawed_back_check": {
+          "name": "credit_grant_clawed_back_check",
+          "value": "clawed_back_entry_id is null or (bounty_funded and source = 'earned')"
+        },
         "credit_grant_origin_check": {
           "name": "credit_grant_origin_check",
           "value": "purchase_id is null or redemption_id is null"
@@ -2357,6 +4304,22 @@
           "method": "btree",
           "with": {}
         },
+        "credit_hold_bounty_run_key": {
+          "name": "credit_hold_bounty_run_key",
+          "columns": [
+            {
+              "expression": "ref_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "kind = 'bounty_run'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "credit_hold_open_idx": {
           "name": "credit_hold_open_idx",
           "columns": [
@@ -2401,7 +4364,7 @@
       "checkConstraints": {
         "credit_hold_kind_check": {
           "name": "credit_hold_kind_check",
-          "value": "kind in ('chat', 'knowledge', 'video', 'payout', 'post', 'deduction')"
+          "value": "kind in ('chat', 'knowledge', 'video', 'payout', 'post', 'deduction', 'bounty_run')"
         },
         "credit_hold_status_check": {
           "name": "credit_hold_status_check",
@@ -4201,251 +6164,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.mcp_call": {
-      "name": "mcp_call",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "key_id": {
-          "name": "key_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "client_name": {
-          "name": "client_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tool": {
-          "name": "tool",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "effect": {
-          "name": "effect",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ree_id": {
-          "name": "ree_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "result": {
-          "name": "result",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'started'"
-        },
-        "error_code": {
-          "name": "error_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cost_credits": {
-          "name": "cost_credits",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "finished_at": {
-          "name": "finished_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "mcp_call_user_idx": {
-          "name": "mcp_call_user_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "mcp_call_key_idx": {
-          "name": "mcp_call_key_idx",
-          "columns": [
-            {
-              "expression": "key_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "mcp_call_created_idx": {
-          "name": "mcp_call_created_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "mcp_call_user_id_user_id_fk": {
-          "name": "mcp_call_user_id_user_id_fk",
-          "tableFrom": "mcp_call",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "mcp_call_key_id_api_key_id_fk": {
-          "name": "mcp_call_key_id_api_key_id_fk",
-          "tableFrom": "mcp_call",
-          "tableTo": "api_key",
-          "columnsFrom": [
-            "key_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "mcp_call_tool_check": {
-          "name": "mcp_call_tool_check",
-          "value": "tool ~ '^[a-z_]{1,40}$'"
-        },
-        "mcp_call_effect_check": {
-          "name": "mcp_call_effect_check",
-          "value": "effect in ('read', 'ask', 'write', 'unknown', 'connection')"
-        },
-        "mcp_call_result_check": {
-          "name": "mcp_call_result_check",
-          "value": "result in ('started', 'ok', 'failed', 'rate_limited')"
-        },
-        "mcp_call_error_check": {
-          "name": "mcp_call_error_check",
-          "value": "error_code ~ '^[a-z_]{1,40}$'"
-        },
-        "mcp_call_client_check": {
-          "name": "mcp_call_client_check",
-          "value": "client_name ~ '^[a-z-]{1,40}$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.mcp_unauthorized": {
-      "name": "mcp_unauthorized",
-      "schema": "",
-      "columns": {
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "hits": {
-          "name": "hits",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "mcp_unauthorized_day_reason_pk": {
-          "name": "mcp_unauthorized_day_reason_pk",
-          "columns": [
-            "day",
-            "reason"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "mcp_unauthorized_reason_check": {
-          "name": "mcp_unauthorized_reason_check",
-          "value": "reason in ('missing_key', 'unknown_key')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.model_call": {
       "name": "model_call",
       "schema": "",
@@ -5279,7 +6997,7 @@
       "checkConstraints": {
         "notice_kind_check": {
           "name": "notice_kind_check",
-          "value": "kind in ('takedown', 'restore', 'credits_adjust', 'kyc', 'payout', 'role', 'verification', 'post_answered', 'post_quoted', 'post_paid_requests', 'post_followup', 'followup_answered', 'chats_removal', 'post_ai_answer', 'visitor_ask_paused')"
+          "value": "kind in ('takedown', 'restore', 'credits_adjust', 'kyc', 'payout', 'role', 'verification', 'post_answered', 'post_quoted', 'post_paid_requests', 'post_followup', 'followup_answered', 'chats_removal', 'post_ai_answer', 'visitor_ask_paused', 'bounty_run_passed', 'bounty_run_failed', 'bounty_run_error', 'bounty_awarded', 'bounty_rejected', 'bounty_appeal_decided', 'bounty_cooldown_over')"
         }
       },
       "isRLSEnabled": false

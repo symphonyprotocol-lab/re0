@@ -11,7 +11,7 @@ export const zh = {
   source: '单价依据（价目表或合同，选填）', advanced: '更多计费规则',
   firecrawlDefault: '默认解析成本', firecrawlDefaultNote: '填写套餐实际支付金额 ÷ 所含 Firecrawl credits。此单价适用于未设置单独成本的 Key 及环境变量回退；单个 Key 可在编辑时覆盖。',
   firecrawlKeyNote: '此成本仅适用于当前 Key。关闭后继承服务默认单价，适合不同套餐的账号分别核算。',
-  defaultEnabled: '配置默认解析成本', saveDefault: '保存默认成本', saved: '服务成本已保存',
+  defaultEnabled: '使用默认成本', saveDefault: '保存', keyFirst: '单个 Key 的成本优先。', saved: '服务成本已保存',
   summary: '${price} / {unit}', invalid: '请填写有效成本：金额须为非负数；百万 token 价格最多 6 位小数，其余价格最多 12 位小数。',
 };
 export const en: Shape<typeof zh> = {
@@ -26,6 +26,6 @@ export const en: Shape<typeof zh> = {
   source: 'Rate reference (price list or contract, optional)', advanced: 'Additional billing rules',
   firecrawlDefault: 'Default parsing cost', firecrawlDefaultNote: 'Enter the actual plan payment divided by its included Firecrawl credits. Applies to keys without an override and to environment fallback. Individual keys can override it in their editor.',
   firecrawlKeyNote: 'Applies only to this key. Disable to inherit the default rate, allowing accounts with different plans to use different costs.',
-  defaultEnabled: 'Configure a default parsing cost', saveDefault: 'Save default cost', saved: 'Service cost saved',
+  defaultEnabled: 'Use a default cost', saveDefault: 'Save', keyFirst: 'A key’s own cost takes priority.', saved: 'Service cost saved',
   summary: '${price} / {unit}', invalid: 'Enter a nonnegative cost: up to 6 decimal places for prices per million tokens, or 12 for other unit prices.',
 };

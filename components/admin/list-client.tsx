@@ -3,12 +3,14 @@
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useNavigationRouter as useRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
 import { fill } from '@/i18n/format';
 import { CI, type ConsoleIconName } from '@/components/admin/console-icon';
 import { Modal } from '@/components/admin/console-modal';
+import { Button, Field, Textarea, fieldNote } from '@/components/ui/kit/parts';
+import { FilterBar, FilterSelect, PillSelect, SearchField, TextAction, textActionClass } from '@/components/ui/kit/records';
 
 /** The URL with `changes` applied: a default value drops its key, and any filter change goes back to page 1. */
 function useNavigate(defaults: Record<string, string>) {
@@ -37,12 +39,10 @@ export interface FilterSelect {
 }
 
 /**
- * A list's filter bar (prototype admin-records.js `#admin-record-filter`):
- * the search box applies on submit, every select as soon as it changes; the
+ * A list's filters (the mockup's cl-f): the search box applies on submit
+ * (Enter), every select as soon as it changes, then 重置 and 导出结果. The
  * state lives in the URL, so reload and back / forward restore it. A select
- * named `size` sits last as the per-page choice (`.record-size`). The users
- * list (`variant="users"`) puts search, reset and size on one row and the
- * criteria on a second (`.record-user-filter`).
+ * named `size` is not drawn here: 每页 sits under the list (`LinkPager`).
  */
 export function ListFilters({
   q,
@@ -50,14 +50,10 @@ export function ListFilters({
   selects,
   defaults,
   resetHref,
-  filtered,
   queryName = 'q',
-  variant = 'records',
   formId = 'admin-record-filter',
-  className = 'record-filter',
-  sizeClassName = 'record-size',
-  resetClassName = 'text-link',
   searchLabel,
+  exportHref,
   children,
 }: {
   q: string;
@@ -65,108 +61,74 @@ export function ListFilters({
   selects: FilterSelect[];
   defaults: Record<string, string>;
   resetHref: string;
-  filtered: boolean;
+  /** Kept for callers; 重置 is always shown, as in the mockup. */
+  filtered?: boolean;
   queryName?: string;
   variant?: 'records' | 'users';
   formId?: string;
   className?: string;
-  /** The per-page label's class (`.record-size`, `.admin-ree-size`). */
   sizeClassName?: string;
   resetClassName?: string;
   /** The search box's accessible name, when it differs from the list's default. */
   searchLabel?: string;
+  /** The CSV of every match. */
+  exportHref?: string;
   children?: ReactNode;
 }) {
   const { t } = useI18n();
   const l = t.console.list;
   const navigate = useNavigate(defaults);
-  const select = (item: FilterSelect, cls?: string) => (
-    <label key={item.name} className={cls}>
-      <span>{item.label}</span>
-      <select name={item.name} value={item.value} aria-label={item.aria ?? item.label} onChange={(event) => navigate({ [item.name]: event.target.value })}>
-        {item.options.map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-  const size = selects.find((item) => item.name === 'size');
-  const criteria = selects.filter((item) => item.name !== 'size');
-  const search = (
-    <div className="search-small">
-      <CI name="search" />
-      <input key={q} name={queryName} defaultValue={q} maxLength={400} aria-label={searchLabel ?? l.searchLabel} placeholder={placeholder} />
-    </div>
-  );
-  const submit = <button className="btn secondary sm">{l.search}</button>;
-  const reset = filtered && (
-    <Link className={resetClassName} href={resetHref}>
-      {l.reset}
-    </Link>
-  );
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     navigate({ [queryName]: String(new FormData(event.currentTarget).get(queryName) ?? '').trim() });
   };
-  if (variant === 'users')
-    return (
-      <form id={formId} className="record-filter record-user-filter" onSubmit={onSubmit}>
-        <div className="record-user-search">
-          {search}
-          {submit}
-          {reset}
-          {size && select(size)}
-        </div>
-        <div className="record-user-criteria">{criteria.map((item) => select(item))}</div>
-        {children}
-      </form>
-    );
   return (
-    <form id={formId} className={className} onSubmit={onSubmit}>
-      {search}
-      {criteria.map((item) => select(item))}
-      {submit}
-      {reset}
+    <FilterBar as="form" id={formId} role="search" onSubmit={onSubmit}>
+      <SearchField key={q} name={queryName} defaultValue={q} maxLength={400} aria-label={searchLabel ?? placeholder ?? l.searchLabel} placeholder={placeholder} enterKeyHint="search" />
+      {selects
+        .filter((item) => item.name !== 'size')
+        .map((item) => (
+          <FilterSelect key={item.name} label={item.label} name={item.name} value={item.value} aria-label={item.aria ?? item.label} onChange={(event) => navigate({ [item.name]: event.target.value })}>
+            {item.options.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </FilterSelect>
+        ))}
       {children}
-      {size && select(size, sizeClassName)}
-    </form>
+      {/* Always there, as in the mockup; with nothing to clear it is the same list. */}
+      <Link className={textActionClass()} href={resetHref}>
+        {l.reset}
+      </Link>
+      {exportHref && <ExportButton href={exportHref} />}
+    </FilterBar>
   );
 }
 
-/** "跳至 [n] 跳转" (`#admin-record-jump`): an out-of-range number is pulled back by the list itself. */
-export function PageJump({ page, pages, name = 'page', formId = 'admin-record-jump' }: { page: number; pages: number; name?: string; formId?: string }) {
+/** 每页 under a list: changing it goes back to the first page. */
+export function PerPage({ value, sizes, name = 'size' }: { value: number; sizes: number[]; name?: string }) {
   const { t } = useI18n();
-  const l = t.console.list;
-  const navigate = useNavigate({});
-  const inputId = `${formId}-${name}`;
+  const navigate = useNavigate({ [name]: String(sizes[0] ?? 20) });
   return (
-    <form
-      id={formId}
-      onSubmit={(event) => {
-        event.preventDefault();
-        const value = Number(new FormData(event.currentTarget).get('page'));
-        if (Number.isInteger(value) && value >= 1) navigate({ [name]: String(Math.min(value, pages)) });
-      }}
-    >
-      <label htmlFor={inputId}>{l.goTo}</label>
-      <input id={inputId} key={page} name="page" type="number" min={1} max={pages} defaultValue={page} aria-label={l.pageNumber} required disabled={pages === 1} />
-      <button className="btn secondary sm" disabled={pages === 1}>
-        {l.go}
-      </button>
-    </form>
+    <PillSelect label={t.console.list.perPage} name={name} value={String(value)} aria-label={t.console.list.perPage} onChange={(event) => navigate({ [name]: event.target.value })}>
+      {sizes.map((size) => (
+        <option key={size} value={size}>
+          {size}
+        </option>
+      ))}
+    </PillSelect>
   );
 }
 
-/** "导出筛选结果": downloads the CSV of every row that matches the filters. */
+/** 导出结果: downloads the CSV of every row that matches the filters. */
 export function ExportButton({ href }: { href: string }) {
   const { t } = useI18n();
   return (
-    <button type="button" className="text-link" title={t.console.list.exportHint} onClick={() => window.location.assign(href)}>
-      <CI name="external" />
+    <TextAction title={t.console.list.exportHint} onClick={() => window.location.assign(href)}>
+      <CI name="upload" />
       {t.console.list.export}
-    </button>
+    </TextAction>
   );
 }
 
@@ -188,8 +150,12 @@ export function ReasonAction({
   payload = {},
   errors = {},
   danger = false,
-  className = 'btn secondary sm',
+  look = 'secondary',
   icon,
+  dialogIcon,
+  triggerDanger = danger,
+  fine,
+  footStart = false,
   onDone,
   children,
 }: {
@@ -200,12 +166,22 @@ export function ReasonAction({
   subtitle?: string;
   body?: ReactNode;
   confirmLabel: string;
-  reason?: { min: number; max: number; required: boolean; label?: string };
+  /** `note` sits beside the label in place of the length hint; `rows` is the box's height. */
+  reason?: { min: number; max: number; required: boolean; label?: ReactNode; note?: ReactNode; rows?: number };
   payload?: Record<string, unknown>;
   errors?: Record<string, string>;
   danger?: boolean;
-  className?: string;
+  /** How the button that opens it looks: a small button, or a text action in a row. */
+  look?: 'secondary' | 'danger' | 'primary' | 'text';
   icon?: ConsoleIconName;
+  /** The dialog's own glyph, when it differs from the button's (设为官方: a check). */
+  dialogIcon?: ConsoleIconName;
+  /** A red text action; by default as `danger`. The mockup keeps some undoable steps quiet in the row. */
+  triggerDanger?: boolean;
+  /** Small print under the reason. */
+  fine?: ReactNode;
+  /** The dialog's buttons on the left, where the mockup draws them there. */
+  footStart?: boolean;
   onDone?: (data: unknown) => void;
   /** Extra form fields, read with FormData and sent along. */
   children?: ReactNode;
@@ -216,32 +192,40 @@ export function ReasonAction({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const formId = `reason-${endpoint.replace(/\W+/g, '-')}`;
+  const formId = `reason-${useId().replace(/\W+/g, '')}`;
   return (
     <>
-      <button type="button" className={className} onClick={() => (setError(''), setOpen(true))}>
-        {icon && <CI name={icon} />}
-        {label}
-      </button>
+      {look === 'text' ? (
+        <TextAction danger={triggerDanger} onClick={() => (setError(''), setOpen(true))}>
+          {icon && <CI name={icon} />}
+          {label}
+        </TextAction>
+      ) : (
+        <Button look={look} small onClick={() => (setError(''), setOpen(true))}>
+          {icon && <CI name={icon} />}
+          {label}
+        </Button>
+      )}
       <Modal
         open={open}
         onClose={() => setOpen(false)}
         title={title}
         subtitle={subtitle}
+        icon={dialogIcon ?? icon ?? (danger ? 'alert' : undefined)}
+        danger={danger}
+        footStart={footStart}
         footer={
           <>
-            <button type="button" className="btn secondary" onClick={() => setOpen(false)}>
-              {t.common.actions.cancel}
-            </button>
-            <button type="submit" form={formId} className={`btn ${danger ? 'danger' : ''}`} disabled={busy}>
-              {busy && <span className="spinner" aria-hidden="true" />}
+            <Button onClick={() => setOpen(false)}>{t.common.actions.cancel}</Button>
+            <Button type="submit" form={formId} look={danger ? 'danger' : 'primary'} className={danger && !footStart ? 'is-solid' : undefined} busy={busy}>
               {confirmLabel}
-            </button>
+            </Button>
           </>
         }
       >
         <form
           id={formId}
+          className="cn-dialog-form"
           onSubmit={async (event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
@@ -267,18 +251,12 @@ export function ReasonAction({
             router.refresh();
           }}
         >
-          {error && (
-            <div className="form-error" role="alert">
-              {error}
-            </div>
-          )}
+          {body && <p>{body}</p>}
           {children}
-          <div className="field">
-            <label htmlFor={`${formId}-reason`}>{reason.label ?? c.reason.required}</label>
-            <textarea id={`${formId}-reason`} name="reason" rows={3} minLength={reason.required ? reason.min : undefined} maxLength={reason.max} required={reason.required} />
-            <small>{fill(c.reason.hint, { min: reason.min, max: reason.max })}</small>
-          </div>
-          {body && <p className="form-hint">{body}</p>}
+          <Field id={`${formId}-reason`} label={reason.label ?? c.reason.required} note={reason.note} hint={reason.note ? undefined : fill(c.reason.hint, { min: reason.min, max: reason.max })} error={error || undefined}>
+            <Textarea id={`${formId}-reason`} name="reason" rows={reason.rows ?? 3} minLength={reason.required ? reason.min : undefined} maxLength={reason.max} required={reason.required} aria-invalid={error ? true : undefined} aria-describedby={error || !reason.note ? fieldNote(`${formId}-reason`) : undefined} />
+          </Field>
+          {fine && <p className="ui-fine">{fine}</p>}
         </form>
       </Modal>
     </>

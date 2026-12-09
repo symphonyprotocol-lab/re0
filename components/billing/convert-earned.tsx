@@ -5,9 +5,9 @@ import { useState } from 'react';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
 import { convertedCredits } from '@/lib/domain/earned';
-import { Modal } from '@/components/ui/modal';
+import { Dialog } from '@/components/ui/kit/dialog';
+import { Button, Field, Input, Note } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
-import { Spinner } from '@/components/ui/icons';
 
 /**
  * The Earned card's "转换为可用点数" (docs/design/earned-credits.md): how many
@@ -81,13 +81,13 @@ export function ConvertEarned({
   };
 
   if (earned <= 0) return null;
+  if (!enabled) return <p className="bill-fine bill-wide">{c.disabled}</p>;
   return (
     <>
-      <button
-        type="button"
-        className="btn small earned-convert"
-        disabled={!enabled}
-        title={enabled ? undefined : c.disabled}
+      <Button
+        small
+        className="bill-convert"
+        icon="refresh"
         onClick={() => {
           setRaw(suggested);
           setError(null);
@@ -95,57 +95,45 @@ export function ConvertEarned({
         }}
       >
         {t.billing.total.earned.convert}
-      </button>
-      <Modal
+      </Button>
+      <Dialog
         open={open}
         onClose={() => setOpen(false)}
         title={c.title}
+        icon="refresh"
+        small
         footer={
           <>
-            <button type="button" className="btn secondary" onClick={() => setOpen(false)}>
+            <Button look="white" onClick={() => setOpen(false)}>
               {c.cancel}
-            </button>
-            <button type="button" className="btn" disabled={busy || !valid} onClick={submit}>
-              {busy && <Spinner />}
+            </Button>
+            <Button look="primary" busy={busy} disabled={!valid} onClick={submit}>
               {busy ? c.working : c.confirm}
-            </button>
+            </Button>
           </>
         }
       >
-        <div className="earned-convert-form">
-          <label className="field">
-            <span className="field-label">{c.amount}</span>
-            <span className="earned-convert-input">
-              <input
-                id="earned-convert-amount"
-                inputMode="numeric"
-                value={raw}
-                onChange={(event) => setRaw(event.target.value.replace(/[^\d]/g, ''))}
-                aria-invalid={!valid}
-              />
-              <button type="button" className="text-link" onClick={() => setRaw(String(earned))}>
-                {c.all}
-              </button>
-            </span>
-          </label>
-          <dl className="earned-convert-calc">
+        <div className="acct-stack">
+          <Field id="earned-convert-amount" label={c.amount}>
+            <div className="acct-inline">
+              <Input id="earned-convert-amount" inputMode="numeric" value={raw} onChange={(event) => setRaw(event.target.value.replace(/[^\d]/g, ''))} aria-invalid={!valid} />
+              <Button onClick={() => setRaw(String(earned))}>{c.all}</Button>
+            </div>
+          </Field>
+          <dl className="acct-sums">
             <dt>{c.rate}</dt>
             <dd>{fill(c.rateValue, { n: String(rateBp / 10_000) })}</dd>
             <dt>{c.receive}</dt>
-            <dd className="strong">+{n(convertedCredits(counted, rateBp))}</dd>
+            <dd className="is-strong">+{n(convertedCredits(counted, rateBp))}</dd>
             <dt>{c.earnedLeft}</dt>
             <dd>{n(earned - counted)}</dd>
             <dt>{c.withdrawableLeft}</dt>
             <dd>{n(withdrawable - Math.min(withdrawable, fromWithdrawable))}</dd>
           </dl>
-          <p className="small muted">{fill(c.note, { min: n(minimum) })}</p>
-          {error && (
-            <p role="alert" className="small earned-convert-error">
-              {error}
-            </p>
-          )}
+          <p className="ui-small">{fill(c.note, { min: n(minimum) })}</p>
+          {error && <Note tone="err" role="alert">{error}</Note>}
         </div>
-      </Modal>
+      </Dialog>
     </>
   );
 }

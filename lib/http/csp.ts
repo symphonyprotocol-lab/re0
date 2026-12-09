@@ -4,23 +4,25 @@
  *
  * Scripts: only Next's own (it stamps the nonce from the request's CSP header
  * on its bootstrap and chunk tags) and what those scripts load in turn
- * ('strict-dynamic': next/script's Paddle.js tag, Paddle's own loader, the
- * lazy-loaded Remotion chunks). 'self' and cdn.paddle.com are a fallback for
- * browsers without 'strict-dynamic', which ignore it in favour of the nonce.
- * No 'unsafe-inline' for scripts. 'wasm-unsafe-eval' is the in-browser video
- * export (@remotion/web-renderer pulls in @mediabunny/aac-encoder, a WASM
- * build); 'unsafe-eval' is development only (React's dev tooling).
+ * ('strict-dynamic': next/script's Paddle.js tag, Paddle's own loader).
+ * 'self' and cdn.paddle.com are a fallback for browsers without
+ * 'strict-dynamic', which ignore it in favour of the nonce.
+ * No 'unsafe-inline' for scripts. 'wasm-unsafe-eval' was added for the
+ * retired in-browser video export, as blob: workers were; both stay until
+ * they are checked against Paddle's scripts. 'unsafe-eval' is development
+ * only (React's dev tooling).
  *
  * Styles keep 'unsafe-inline': React renders `style="..."` attributes on the
- * server, which a nonce cannot cover. Workers and media allow blob: (the
- * export's timer and encoder workers, local previews of picked files). Images:
- * this origin (`/media`, `/_next/image`), data:/blob: previews, the OAuth
+ * server, which a nonce cannot cover. Media allows blob: (local previews of
+ * picked files). Images: this origin (`/media`, `/_next/image`), data:/blob: previews, the OAuth
  * providers' avatar hosts and Vercel Blob (the console's signed KYC links).
- * Connections: this origin (every AI stream is under /api), Vercel Blob's
- * client upload (vercel.com/api/blob, then the store), Paddle checkout and
- * Remotion's license usage report (@remotion/web-renderer POSTs each
- * finished export to www.remotion.pro/api/track/register-usage-point).
- * Frames: Paddle's checkout overlay only. Forms: this origin, plus the OAuth
+ * Connections: this origin (every AI stream is under /api), blob: (the Ree
+ * settings' draft preview reads the draft's blob: address), Vercel Blob's
+ * client upload (vercel.com/api/blob, then the store) and Paddle checkout.
+ * Frames: this origin (a knowledge source's original PDF, in its preview; the
+ * file route lets only a PDF be framed, and only here) and Paddle's checkout
+ * overlay. It cannot be per page: a page reached by a client-side move keeps
+ * the policy of the page the visitor first loaded. Forms: this origin, plus the OAuth
  * providers a sign-in POST redirects to.
  */
 export interface PolicyOptions {
@@ -36,7 +38,6 @@ const PADDLE_SANDBOX_CDN = 'https://sandbox-cdn.paddle.com';
 /** The checkout overlay's frame and its API calls (buy / sandbox-buy, checkout-service, ...). */
 export const PADDLE_HOSTS = 'https://*.paddle.com';
 const BLOB_HOSTS = 'https://*.blob.vercel-storage.com';
-const REMOTION_LICENSING = 'https://www.remotion.pro';
 
 export function contentSecurityPolicy({ nonce, dev = false, paddleSandbox = false }: PolicyOptions): string {
   return [
@@ -47,8 +48,8 @@ export function contentSecurityPolicy({ nonce, dev = false, paddleSandbox = fals
     "font-src 'self'",
     "media-src 'self' data: blob:",
     "worker-src 'self' blob:",
-    `connect-src 'self' https://vercel.com ${BLOB_HOSTS} ${PADDLE_HOSTS} ${REMOTION_LICENSING}${dev ? ' ws:' : ''}`,
-    `frame-src ${PADDLE_HOSTS}`,
+    `connect-src 'self' blob: https://vercel.com ${BLOB_HOSTS} ${PADDLE_HOSTS}${dev ? ' ws:' : ''}`,
+    `frame-src 'self' ${PADDLE_HOSTS}`,
     "form-action 'self' https://github.com https://accounts.google.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",

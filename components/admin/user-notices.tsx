@@ -1,19 +1,16 @@
 /**
- * 账户提示 on the console's user summary (prototype suite.js `userDetail`):
- * the in-app notices this user was sent, newest first, worded as the user
- * reads them (a server-side twin of the settings notices tab's lines,
- * without its links).
+ * 最近通知 on the console's user page: the in-app notices this user was
+ * sent, newest first, worded as the user reads them (a server-side twin of
+ * the settings notices tab's lines, without its links).
  */
 import { formatCentsUsd, formatCreditsUsd } from '@/lib/domain/payouts';
 import type { NoticeRow } from '@/lib/services/notices';
 import type { Locale, Messages } from '@/i18n';
-import { fill, formatDateTime, formatNumber } from '@/i18n/format';
-
-const ROLES = ['normal', 'verified', 'official'] as const;
-
-function roleName(t: Messages, value: unknown): string {
-  return (ROLES as readonly unknown[]).includes(value) ? t.roles.roles[value as (typeof ROLES)[number]] : String(value ?? '');
-}
+import { fill, formatNumber } from '@/i18n/format';
+import { shortTime } from '@/components/admin/payout-kit';
+import { describeNotice, type NoticeItem } from '@/components/settings/notice-lines';
+import { Badge } from '@/components/ui/kit/parts';
+import { DataTable, Panel, RowTitle } from '@/components/ui/kit/records';
 
 function noticeLine(t: Messages, locale: Locale, notice: NoticeRow): { line: string; reason: string | null } {
   const l = t.notices.lines;
@@ -32,8 +29,6 @@ function noticeLine(t: Messages, locale: Locale, notice: NoticeRow): { line: str
       const approved = p.decision === 'approved';
       return { line: approved ? l.approved : l.rejected, reason: notice.text ? fill(approved ? t.notices.note : t.notices.reason, { text: notice.text }) : null };
     }
-    case 'role':
-      return { line: fill(l.role, { from: roleName(t, p.from), to: roleName(t, p.to) }), reason };
     case 'kyc': {
       const k = t.payouts.notices;
       return { line: p.decision === 'verified' ? k.verified : p.decision === 'rejected' ? k.rejected : p.decision === 'reset' ? k.reset : l.kyc, reason };
@@ -45,35 +40,35 @@ function noticeLine(t: Messages, locale: Locale, notice: NoticeRow): { line: str
         p.status === 'approved'
           ? fill(k.approved, { usd })
           : p.status === 'rejected'
-            ? fill(k.payoutRejected, { usd })
+            ? fill(p.bountyBanned ? k.payoutBanned : k.payoutRejected, { usd })
             : p.status === 'paid'
               ? fill(k.paid, { paid: formatCentsUsd(Number(p.paidCents) || 0) })
               : p.status === 'failed'
-                ? fill(k.failed, { usd })
+                ? fill(p.bountyBanned ? k.failedBanned : p.rewardClawedBack ? k.failedClawedBack : k.failed, { usd })
                 : l.payout;
       return { line, reason };
     }
     default:
-      return { line: l.other, reason };
+      // Every other kind reads exactly as the user's own notices list words it.
+      return { line: describeNotice(t, locale, { ...notice, params: notice.params as NoticeItem['params'], readAt: notice.readAt?.toISOString() ?? null, createdAt: notice.createdAt.toISOString() }, false, Date.now()).line, reason };
   }
 }
 
-/** 账户提示 (prototype `userDetail`): one form hint per notice, with its reason, time and whether it is unread. */
+/** 最近通知 (the mockup's user state): each notice as the user reads it, with its reason, day and whether it was read. */
 export function UserNotices({ t, locale, items, total }: { t: Messages; locale: Locale; items: NoticeRow[]; total: number }) {
   const s = t.consoleUsers.detail.summary;
   if (!items.length) return null;
   return (
-    <section className="card settings-card mt24">
-      <h2>{s.notices}</h2>
-      {items.map((notice) => {
-        const { line, reason } = noticeLine(t, locale, notice);
-        return (
-          <p key={notice.id} className="form-hint mt16">
-            {[line, reason, formatDateTime(notice.createdAt, locale), notice.readAt ? null : s.unread].filter(Boolean).join(' · ')}
-          </p>
-        );
-      })}
-      {total > items.length && <p className="form-hint mt16">{fill(s.noticesMore, { total: formatNumber(total, locale), n: formatNumber(items.length, locale) })}</p>}
-    </section>
+    <Panel title={s.notices}>
+      <DataTable
+        label={s.notices}
+        columns={[{ label: s.noticeColumns.notice, width: 2 }, { label: s.noticeColumns.time, width: 0.7 }, { label: s.noticeColumns.status, width: 0.7 }]}
+        rows={items.map((notice) => {
+          const { line, reason } = noticeLine(t, locale, notice);
+          return [<RowTitle key="line" sub={reason ?? undefined}>{line}</RowTitle>, shortTime(notice.createdAt).slice(0, -6), <Badge key="read" tone={notice.readAt ? undefined : 'info'}>{notice.readAt ? s.read : s.unread}</Badge>];
+        })}
+        more={total > items.length ? fill(s.noticesMore, { total: formatNumber(total, locale), n: formatNumber(items.length, locale) }) : undefined}
+      />
+    </Panel>
   );
 }

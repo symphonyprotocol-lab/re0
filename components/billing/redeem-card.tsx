@@ -1,10 +1,12 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDate, formatNumber } from '@/i18n/format';
-import { Spinner } from '@/components/ui/icons';
+import { Section } from '@/components/account/parts';
+import { Button, buttonClass, Input, Note } from '@/components/ui/kit/parts';
+import { WorkspaceLink } from '@/components/shell/workspace-link';
 
 interface Redeemed {
   kind: 'plan' | 'pack';
@@ -23,14 +25,29 @@ function shape(value: string): string {
  * then what it gave or why not. Each submission carries its own request id,
  * so a double click or a retry after a dropped response redeems once.
  */
+/**
+ * Until when 兑换 waits after a refusal: the server counts tries per person and
+ * per address (v48 rd-rate), so any code waits out `retryAfter`, a new one too.
+ */
+export function redeemLockedUntil(body: { error?: string; retryAfter?: number }, now: number): number | null {
+  return body.error === 'too_many_attempts' ? now + Math.max(1, body.retryAfter ?? 60) * 1000 : null;
+}
+
 export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
   const { t, locale } = useI18n();
   const r = t.billing.redeem;
   const router = useRouter();
   const [code, setCode] = useState(shape(initialCode));
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [message, setMessage] = useState<{ ok: boolean; text: string; code?: string } | null>(null);
   const request = useRef<{ code: string; id: string } | null>(null);
+  const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+  /* The lock lifts by itself when its time is up. */
+  useEffect(() => {
+    if (lockedUntil === null) return;
+    const timer = window.setTimeout(() => setLockedUntil(null), Math.max(0, lockedUntil - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [lockedUntil]);
   const n = (value: number) => formatNumber(value, locale);
   const date = (value: string) => formatDate(value, locale);
 
@@ -49,7 +66,7 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
 
   const submit = async () => {
     const value = code.trim();
-    if (!value || busy) return;
+    if (!value || busy || lockedUntil !== null) return;
     /* The same code submitted again keeps its request id until it gets a definite answer. */
     if (request.current?.code !== value) request.current = { code: value, id: crypto.randomUUID() };
     setBusy(true);
@@ -64,7 +81,8 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
       /* Only a definite answer retires the id: after a 5xx or a timeout the redemption may have committed, and a retry must replay it. */
       if (response.status < 500) request.current = null;
       if (!response.ok) {
-        setMessage({ ok: false, text: failure(body) });
+        setMessage({ ok: false, text: failure(body), code: body.error });
+        setLockedUntil(redeemLockedUntil(body, Date.now()));
         return;
       }
       setMessage({ ok: true, text: success(body) });
@@ -84,22 +102,18 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
   };
 
   return (
-    <section className="card redeem-card mt24" id="redeem" aria-labelledby="redeem-title">
-      <div>
-        <h3 id="redeem-title">{r.title}</h3>
-        <p>{r.hint}</p>
-      </div>
+    <Section id="redeem" headingId="redeem-title" title={r.title}>
       <form
+        className="acct-inline bill-redeem"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
         }}
       >
-        <label className="sr-only" htmlFor="redeem-code">
-          {r.label}
-        </label>
-        <input
+        <Input
           id="redeem-code"
+          className="is-mono"
+          aria-label={r.label}
           value={code}
           onChange={(event) => setCode(shape(event.target.value))}
           placeholder={r.placeholder}
@@ -108,16 +122,27 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
           spellCheck={false}
           maxLength={60}
         />
-        <button type="submit" className="btn" disabled={busy || !code.trim()}>
-          {busy && <Spinner />}
+        {/* v48 rd-rate: 兑换 waits out the lock, whatever code is in the box. */}
+        <Button type="submit" look="primary" small busy={busy} disabled={!code.trim() || lockedUntil !== null}>
           {busy ? r.submitting : r.submit}
-        </button>
+        </Button>
       </form>
       {message && (
-        <p className={`redeem-message ${message.ok ? 'ok' : 'error'}`} role={message.ok ? 'status' : 'alert'}>
+        <Note
+          tone={message.ok ? 'ok' : 'err'}
+          role={message.ok ? 'status' : 'alert'}
+          action={
+            message.code === 'plan_subscription_renewing' ? (
+              <WorkspaceLink href="/settings?tab=balance" className={buttonClass('secondary', { small: true })}>
+                {t.billing.plan.manage}
+              </WorkspaceLink>
+            ) : undefined
+          }
+        >
           {message.text}
-        </p>
+        </Note>
       )}
-    </section>
+      <p className="acct-fine">{r.hint}</p>
+    </Section>
   );
 }

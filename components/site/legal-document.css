@@ -1,0 +1,144 @@
+/* The legal pages (legal-document.tsx), inside a `.ui` root: the mock-up's `.lg-doc`. */
+
+.law-tabs {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-re-line);
+}
+.law-tabs .ui-tabs {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  row-gap: 4px;
+}
+.law {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.law-contents {
+  position: sticky;
+  top: calc(var(--site-top, 64px) + 16px);
+}
+.law-contents > p {
+  margin-bottom: 8px;
+  color: var(--color-re-muted);
+  font-size: 12.5px;
+  font-weight: 900;
+}
+.law-contents ol {
+  display: grid;
+  gap: 4px;
+  padding-left: 18px;
+  font-size: 13px;
+  list-style: decimal;
+}
+.law-contents a {
+  color: var(--color-re-coral-600);
+  font-weight: 700;
+}
+.law-contents a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.law-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  padding: 22px 24px;
+  border-radius: 26px;
+  background: var(--color-re-card);
+  box-shadow: var(--shadow-re-md);
+}
+.law-card h1 {
+  font-size: 30px;
+  font-weight: 900;
+}
+.law-lede {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.law-card h2 {
+  margin-bottom: 6px;
+  font-size: 17px;
+  font-weight: 900;
+}
+.law-card section {
+  scroll-margin-top: calc(var(--site-top, 64px) + 16px);
+}
+.law-card section:focus {
+  outline: 0;
+}
+.law-card section p {
+  color: #33364f;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.law-card section p + p {
+  margin-top: 10px;
+}
+
+@media (max-width: 880px) {
+  .law {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .law-contents {
+    position: static;
+  }
+}
+@media (max-width: 680px) {
+  .law-card {
+    padding: 16px;
+    border-radius: 22px;
+  }
+  .law-card h1 {
+    font-size: 24px;
+  }
+}
+@media (pointer: coarse) {
+  /* One row each, as in the mock-up, and still 24px high to press: the rows themselves keep them apart. */
+  .law-contents ol {
+    gap: 0;
+  }
+  .law-contents a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+  }
+}
+
+/* 悬赏条款 (/legal/bounties): one card, no contents (v47 `.lg-doc.one`, `.bt-terms`). */
+.law.is-one {
+  grid-template-columns: minmax(0, 1fr);
+}
+.law-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.law-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  color: #33364f;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.7;
+  list-style: decimal;
+}
+
+/* 来源策略 (/legal/source): one card too, the kit's source rows (source-list.tsx), and a list with dots. */
+.law-card section > p + .ui-srcs {
+  margin-top: 10px;
+}
+.law-list.is-dots {
+  list-style: disc;
+}
+/* A table row's reason and, for 需要署名, the names to credit: one line each. */
+.law-reason {
+  display: block;
+}

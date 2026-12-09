@@ -18,6 +18,7 @@
  */
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { MCP_RATE_LIMIT, MCP_SEARCH_MAX, MCP_SOURCE_TITLES, QUERY_BASE_FEE, QUESTION_MAX_CHARS, REE_CATEGORIES } from '@/lib/constants';
+import type { EntryRefusal, RunRefusal } from '@/lib/domain/bounty';
 import { EXPLORE_SORTS, type ExploreSort } from '@/lib/domain/explore';
 import { rateLimited, type RateLimitName } from '@/lib/http/rate-limit';
 import type { CitationSnapshot } from '@/lib/domain/answer';
@@ -28,6 +29,7 @@ import { db, schema } from '@/lib/infra/db';
 import { errorSummary } from '@/lib/infra/error-summary';
 import { maxCostFor, readyRees, type Emit } from '@/lib/services/grounded-answer';
 import type { ApiKeyCaller } from '@/lib/services/api-keys';
+import { KeepPublicError } from '@/lib/services/bounty-keep-public';
 import { balanceOf } from '@/lib/services/credits';
 import { allowSearch, answersByOthers, explore, ExploreCursorError, hitRateBucket, readySources } from '@/lib/services/explore';
 import { groundedAnswer, ownPrivatePost, type AnswerOne } from '@/lib/services/posts';
@@ -49,6 +51,12 @@ export type McpErrorCode =
   | 'price_changed'
   | 'conflict'
   | 'record_unavailable'
+  /* A bounty winner inside its keep-public period: going private, unpublishing or deleting it is the owner's call on the web (docs/design/bounties.md O11). */
+  | 'bounty_keep_public'
+  /* A bounty tool's refusal, by the web route's own code (mcp-bounties.ts). */
+  | EntryRefusal
+  | RunRefusal
+  | 'terms_required'
   | 'internal_error';
 
 export class McpToolError extends Error {
@@ -123,6 +131,22 @@ export function checkMaxCost(maxCost: number | undefined, possible: number, what
   throw new McpToolError('max_cost_exceeded', `${what} can cost up to ${possible} credits, above your max_cost of ${maxCost}. Nothing was charged.`, { possible_cost: possible, max_cost: maxCost });
 }
 
+/**
+ * A bounty winner inside its keep-public period (docs/design/bounties.md
+ * O11): MCP never goes ahead, since barring the account from bounties is not
+ * an agent's call; the owner decides on the web. Rethrows a keep-public
+ * refusal as `bounty_keep_public`; anything else is left to the caller.
+ */
+export function keepPublicError(error: unknown): void {
+  if (!(error instanceof KeepPublicError)) return;
+  const until = error.hold.until.toISOString().slice(0, 10);
+  throw new McpToolError(
+    'bounty_keep_public',
+    `This Ree won a bounty and must stay public and published until ${until}. Making it private, unpublishing or deleting it before then bars the account from bounties, so it can only be done by its owner on the re0 website.`,
+    { until: error.hold.until.toISOString(), days_left: error.hold.daysLeft },
+  );
+}
+
 /** A web refusal code that is the caller's input, kept as `reason` so nothing of the web's precision is lost. */
 export function invalidInput(reason: string, message: string, details: Record<string, unknown> = {}): McpToolError {
   return new McpToolError('invalid_input', message, { reason, ...details });
@@ -180,7 +204,7 @@ export async function searchReesTool(caller: ApiKeyCaller, input: SearchInput, i
   const limit = Math.min(Math.max(input.limit ?? MCP_SEARCH_MAX, 1), MCP_SEARCH_MAX);
   let found;
   try {
-    found = await explore({ q: query, category, sort }, { cursor: query ? null : (input.cursor ?? null), size: query ? MCP_SEARCH_MAX : limit }, { includeIntros: false });
+    found = await explore({ q: query, category, sort }, { cursor: query ? null : (input.cursor ?? null), size: query ? MCP_SEARCH_MAX : limit });
   } catch (error) {
     if (error instanceof ExploreCursorError) throw invalidInput('invalid_cursor', 'cursor is not one search_rees handed out for this category and sort.');
     throw error;

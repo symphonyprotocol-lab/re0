@@ -575,8 +575,9 @@ export async function threadFor(row: PostRow, viewerId: string | undefined): Pro
   const readable = rows.filter((entry) => entry.followup.status === 'published' || entry.followup.userId === viewerId).map((entry) => entry.followup.id);
   const answers = await answersFor([], readable);
   const voted = await votedBy(viewerId, answers.map((entry) => entry.id));
-  /* Only the author ever reads a private thread: their "没帮助" marks and what each answer cost. */
-  const own = row.visibility === 'private' && viewerId === row.userId ? { unvoted: await unvotedBy(viewerId, answers.map((entry) => entry.id)) } : null;
+  /* The viewer's own "没帮助" marks; only the author ever reads a private thread, with its counts and what each answer cost. */
+  const unvoted = await unvotedBy(viewerId, answers.map((entry) => entry.id));
+  const own = row.visibility === 'private' && viewerId === row.userId ? { unvoted } : null;
   const mentionIds = [...new Set(rows.flatMap((entry) => entry.followup.mentionReeIds))];
   const named = mentionIds.length ? await db().select({ id: ree.id, name: ree.name }).from(ree).where(inArray(ree.id, mentionIds)) : [];
   const mine = rows.filter((entry) => entry.followup.userId === viewerId);
@@ -607,12 +608,13 @@ export async function threadFor(row: PostRow, viewerId: string | undefined): Pro
   return {
     followups: rows.map(({ followup: entry, name, avatar }) => {
       const asker = entry.userId === viewerId;
-      const poster = posterId !== null && entry.userId === posterId;
+      /* Whether the asker wrote the post, for that asker only: anyone else could match it to the post's named author. */
+      const poster = asker && posterId !== null && entry.userId === posterId;
       const hiddenToViewer = entry.status === 'hidden' && !asker;
       return {
         id: entry.id,
-        /* The post's author stays anonymous on an anonymous post: "发帖人", no name. */
-        author: { name: poster && row.anonymous ? null : name, avatar: poster && row.anonymous ? null : avatar, poster, mine: asker },
+        /* Who asked a round is shown only to that asker (v48: everyone else sees 「?」 · 一位用户, in short rounds and long threads alike). */
+        author: { name: asker ? name : null, avatar: asker ? avatar : null, poster, mine: asker },
         question: hiddenToViewer ? '' : entry.question,
         mentions: hiddenToViewer ? [] : entry.mentionReeIds.map((reeId) => ({ reeId, reeName: named.find((other) => other.id === reeId)?.name ?? '' })).filter((other) => other.reeName),
         status: entry.status,
@@ -621,7 +623,7 @@ export async function threadFor(row: PostRow, viewerId: string | undefined): Pro
         candidates: entry.candidates,
         skipped: entry.skipped,
         createdAt: (entry.publishedAt ?? entry.createdAt).toISOString(),
-        answers: hiddenToViewer ? [] : answers.filter((other) => other.followupId === entry.id && (other.shown || entry.answerState !== 'done')).map((other) => answerView(other, voted, true, own)),
+        answers: hiddenToViewer ? [] : answers.filter((other) => other.followupId === entry.id && (other.shown || entry.answerState !== 'done')).map((other) => answerView(other, voted, true, own, viewerId, unvoted)),
         awaiting: hiddenToViewer ? 0 : (waitingRows.find((other) => other.followupId === entry.id)?.n ?? 0),
         /* A private thread has no requests: its author paid for every Ree when asking. */
         paidRequests: asker && entry.status === 'published' && row.visibility === 'public' ? (requests.find(([key]) => key === entry.id)?.[1] ?? []) : [],

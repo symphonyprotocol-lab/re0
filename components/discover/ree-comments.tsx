@@ -5,7 +5,7 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
 import { UserAvatar } from '@/components/ui/ree-avatar';
 import { useI18n } from '@/i18n/client';
-import { fill, formatDateTime, formatNumber } from '@/i18n/format';
+import { fill, formatDateTime, formatNumber, plural } from '@/i18n/format';
 import {
   REE_COMMENT_MAX_LENGTH,
   REE_COMMENTS_ANCHOR,
@@ -139,7 +139,7 @@ export function ReeComments({ reeId, initial, signedIn, loginHref, renderedAt, e
           </h2>
           <span className="min-w-6 rounded-full bg-soft px-2 py-0.5 text-center text-[11px] font-semibold text-blue tabular-nums" aria-live="polite">
             <span aria-hidden="true">{count}</span>
-            <span className="sr-only">{fill(c.count, { n: count })}</span>
+            <span className="sr-only">{fill(plural(page.total, c.count), { n: count })}</span>
           </span>
         </div>
         <p className="mt-1 text-[12px] text-muted">{c.description}</p>

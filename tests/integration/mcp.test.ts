@@ -15,6 +15,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
+import { publishForTest } from '../fixtures/publish';
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
 
@@ -61,7 +62,7 @@ async function reeOf(ownerId: string, options: { content?: string | null; isPubl
     reached: 4,
   });
   const { ree } = await rees.createReeFromDraft(ownerId);
-  if (ree.isPublic) await rees.setReePublished(ownerId, ree.id, true);
+  if (ree.isPublic) await publishForTest(ownerId, ree.id);
   const content = options.content === undefined ? passage(`w${Date.now().toString(36)}`) : options.content;
   if (content) {
     const id = await knowledge.addKnowledge(ownerId, ree, { kind: 'text', title: `${ree.name} notes`, content });
@@ -112,6 +113,14 @@ describeWithDb('MCP server: API keys', () => {
     expect(JSON.stringify(await apiKeys.listApiKeys(userId))).not.toContain(secret);
     await expect(apiKeys.createApiKey(userId, { name: '' })).rejects.toMatchObject({ code: 'invalid_name' });
     await expect(apiKeys.createApiKey(userId, { name: 'x', expiresInDays: 0 })).rejects.toMatchObject({ code: 'invalid_expiry' });
+    /* v48: a key lasts a year at most, and one made without a choice gets the year. */
+    await expect(apiKeys.createApiKey(userId, { name: 'x', expiresInDays: 366 })).rejects.toMatchObject({ code: 'invalid_expiry' });
+    await expect(apiKeys.createApiKey(userId, { name: 'x', expiresInDays: 'never' })).rejects.toMatchObject({ code: 'invalid_expiry' });
+    const yearly = await apiKeys.createApiKey(userId, { name: 'Yearly' });
+    const lasts = new Date(yearly.key.expiresAt!).getTime() - Date.now();
+    expect(lasts).toBeGreaterThan(364 * 86_400_000);
+    expect(lasts).toBeLessThanOrEqual(365 * 86_400_000);
+    await apiKeys.revokeApiKey(userId, yearly.key.id);
   });
 
   it('answers 401 for a missing, unknown, revoked or expired key and a disabled account', async () => {

@@ -119,7 +119,7 @@ export function postOut(view: PostView) {
     followup_count: view.followupCount,
     followups: view.followups.map((followup) => ({
       id: followup.id,
-      author: { name: followup.author.name, is_post_author: followup.author.poster, is_you: followup.author.mine },
+      author: { name: followup.author.name, is_you: followup.author.mine },
       question: followup.question,
       mentions: followup.mentions.map((mention) => ({ ree_id: mention.reeId, ree_name: mention.reeName })),
       status: followup.status,

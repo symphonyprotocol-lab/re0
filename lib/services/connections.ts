@@ -89,16 +89,23 @@ export async function disconnectGithub(userId: string): Promise<void> {
   await db().delete(schema.githubConnection).where(eq(schema.githubConnection.userId, userId));
 }
 
-export async function githubConnectionFor(userId: string): Promise<{ login: string; connectedAt: Date; scope: string } | null> {
+/** The user's GitHub connection; `stale` when its token can no longer be opened, so only reauthorizing brings private repositories back (v48 gh-stale). */
+export async function githubConnectionFor(userId: string): Promise<{ login: string; connectedAt: Date; scope: string; stale: boolean } | null> {
   const [row] = await db()
-    .select({ login: schema.githubConnection.githubLogin, connectedAt: schema.githubConnection.connectedAt, scope: schema.githubConnection.scope })
+    .select({ login: schema.githubConnection.githubLogin, connectedAt: schema.githubConnection.connectedAt, scope: schema.githubConnection.scope, encryptedToken: schema.githubConnection.encryptedToken })
     .from(schema.githubConnection)
     .where(eq(schema.githubConnection.userId, userId))
     .limit(1);
-  return row ?? null;
+  if (!row) return null;
+  const { encryptedToken, ...connection } = row;
+  return { ...connection, stale: (await openCredential(encryptedToken, 'github')) === null };
 }
 
-/** The user's token, or null when not connected (or sealed under a key since rotated, which drops it). */
+/**
+ * The user's token, or null when not connected or when it cannot be opened.
+ * Only reads: a connection whose token cannot be opened stays as it is, and
+ * only the user's own disconnect or reconnect changes it.
+ */
 export async function githubTokenFor(userId: string): Promise<string | null> {
   const [row] = await db()
     .select({ encryptedToken: schema.githubConnection.encryptedToken })
@@ -106,9 +113,7 @@ export async function githubTokenFor(userId: string): Promise<string | null> {
     .where(eq(schema.githubConnection.userId, userId))
     .limit(1);
   if (!row) return null;
-  const token = await openCredential(row.encryptedToken, 'github');
-  if (!token) await disconnectGithub(userId);
-  return token;
+  return openCredential(row.encryptedToken, 'github');
 }
 
 /* ----------------------------------------------------------------- domains */

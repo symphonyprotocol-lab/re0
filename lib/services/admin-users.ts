@@ -14,6 +14,7 @@ import { db, schema } from '@/lib/infra/db';
 import { AdminInputError, audit } from '@/lib/services/admin';
 import { addGrant, grantsOf, moveGrants } from '@/lib/services/credits';
 import { debtsOf, planStateOf } from '@/lib/services/billing';
+import { settleDisabledAccount } from '@/lib/services/bounty-bans';
 import { notify } from '@/lib/services/notices';
 import { roleHistory, roleMetrics } from '@/lib/services/roles';
 import type { KycState } from '@/lib/domain/kyc';
@@ -226,17 +227,20 @@ export async function userRees(id: string) {
 /** Disabling signs the user out everywhere; restoring lets them sign in again. */
 export async function setUserDisabled(administratorId: string, id: string, disabled: boolean, now = new Date()): Promise<void> {
   await db().transaction(async (tx) => {
-    const [account] = await tx.select().from(schema.user).where(eq(schema.user.id, id)).for('update');
+    /* No key update: rows that reference the account (a notice, a grant) may still be written meanwhile, so the bounty locks below never wait on this one in a cycle. */
+    const [account] = await tx.select().from(schema.user).where(eq(schema.user.id, id)).for('no key update');
     if (!account) throw new AdminInputError('not_found');
     if (Boolean(account.disabledAt) === disabled) throw new AdminInputError('stale');
     await tx.update(schema.user).set({ disabledAt: disabled ? now : null }).where(eq(schema.user.id, id));
     if (disabled) await tx.delete(schema.session).where(eq(schema.session.userId, id));
+    /* §11.3: its passes waiting for review or payout are rejected (bounty, Ree, entry locks). */
+    const rejected = disabled ? await settleDisabledAccount(tx, id, now) : 0;
     await audit(tx, {
       administratorId,
       action: disabled ? 'user.disable' : 'user.restore',
       target: id,
       before: { status: disabled ? 'active' : 'disabled' },
-      after: { status: disabled ? 'disabled' : 'active' },
+      after: { status: disabled ? 'disabled' : 'active', ...(rejected > 0 ? { bountyEntriesRejected: rejected } : {}) },
     });
   });
 }
@@ -256,7 +260,8 @@ export async function adjustCredits(administratorId: string, id: string, raw: Re
   const refId = typeof raw.requestId === 'string' && isUuid(raw.requestId) ? raw.requestId.toLowerCase() : null;
   if (!refId) throw new AdminInputError('request_id');
   return db().transaction(async (tx) => {
-    const [account] = await tx.select({ id: schema.user.id }).from(schema.user).where(eq(schema.user.id, id)).for('update');
+    /* `no key update` orders two adjustments without blocking the ledger lines other changes write for the account while they hold its grants. */
+    const [account] = await tx.select({ id: schema.user.id }).from(schema.user).where(eq(schema.user.id, id)).for('no key update');
     if (!account) throw new AdminInputError('not_found');
     const [done] = await tx
       .select({ after: schema.adminAudit.after })

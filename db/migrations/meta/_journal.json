@@ -733,8 +733,71 @@
     {
       "idx": 105,
       "version": "7",
-      "when": 1796051641236,
-      "tag": "0106_mcp_call",
+      "when": 1796642374536,
+      "tag": "0106_bounties",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1796653799312,
+      "tag": "0107_self_test",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1796669847858,
+      "tag": "0108_self_test_unreadable",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1796676803686,
+      "tag": "0109_bounty_overlap_threshold",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1796683992000,
+      "tag": "0110_bounty_brief_updated",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1796689763793,
+      "tag": "0111_bounty_closed_entries",
+      "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1796696315000,
+      "tag": "0112_bounty_clawback_budget",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1796698611660,
+      "tag": "0113_ree_published_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1796701668705,
+      "tag": "0114_post_follow",
+      "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1796828006288,
+      "tag": "0115_mcp_call",
       "breakpoints": true
     }
   ]

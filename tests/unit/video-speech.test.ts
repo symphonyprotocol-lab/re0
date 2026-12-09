@@ -1,7 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { assembleDemoNarration, speakDemoLines } from '@/lib/infra/ai/speech';
-import { environmentEndpoint } from '@/lib/infra/ai/models';
 import { OPENAI_SPEECH_BASE } from '@/lib/constants';
 
 const capture = vi.hoisted(() => ({ responses: [] as unknown[], transcript: null as string | null }));
@@ -35,7 +34,7 @@ afterEach(() => {
 });
 
 describe('video narration', () => {
-  const endpoint = { ...environmentEndpoint('speech'), apiKey: 'test-key' };
+  const endpoint = { configId: null, name: 'Voice', transport: 'gateway' as const, baseUrl: null, model: 'openai/tts-1', apiKey: 'test-key', timeoutMs: 10_000, source: 'environment' as const };
 
   it('collects PCM per spoken line and verifies the transcript', async () => {
     const lines = ['Need to share?', 'Try APAGE.'];

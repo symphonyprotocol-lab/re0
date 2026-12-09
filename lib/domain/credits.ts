@@ -45,6 +45,8 @@ function usable(grant: SpendableGrant, now: Date): boolean {
  * when a caller names it: a payout, a conversion, a deduction, a refund's
  * take-back); within a source, soonest to expire, then oldest. Earned
  * credits are never in the default: using the product does not spend them.
+ * Grants equal on all of that (two bought in the same instant) go by id, so
+ * the order never depends on how the database happened to return them.
  */
 export function spendOrder(grants: readonly SpendableGrant[], now: Date, sources: readonly GrantSource[] = SPENDABLE_SOURCES): SpendableGrant[] {
   return grants
@@ -61,7 +63,9 @@ export function spendOrder(grants: readonly SpendableGrant[], now: Date, sources
       const aEnd = a.expiresAt?.getTime() ?? Number.POSITIVE_INFINITY;
       const bEnd = b.expiresAt?.getTime() ?? Number.POSITIVE_INFINITY;
       if (aEnd !== bEnd) return aEnd - bEnd;
-      return a.createdAt.getTime() - b.createdAt.getTime();
+      const byAge = a.createdAt.getTime() - b.createdAt.getTime();
+      if (byAge !== 0) return byAge;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
     });
 }
 
@@ -151,6 +155,31 @@ export function settlementNote(label: string | null | undefined, charged: number
 }
 
 export function chargedFromNote(note: string | null | undefined): number | null {
-  const match = /(?:^| · )charged (\d+) of \d+$/.exec(note ?? '');
-  return match ? Number(match[1]) : null;
+  return settlementFromNote(note)?.charged ?? null;
+}
+
+export function settlementFromNote(note: string | null | undefined): { charged: number; held: number } | null {
+  const match = /(?:^| · )charged (\d+) of (\d+)$/.exec(note ?? '');
+  return match ? { charged: Number(match[1]), held: Number(match[2]) } : null;
+}
+
+/**
+ * The settlements whose charge a ledger row shows (lib/services/credits.ts
+ * `REASONS`, the `settle` column; payouts and earned-credit purchases move
+ * earnings, not a charge, so they show none).
+ */
+const CHARGE_SETTLEMENTS: ReadonlySet<string> = new Set(['query_base', 'query_fee_paid', 'verify_settle', 'synthesis_settle', 'post_settle', 'ai_answer_settle', 'knowledge_settle', 'bounty_run_fee', 'self_test_fee', 'video_script', 'video_export']);
+
+/**
+ * The one charge line a ledger row shows: what a settlement charged, and what
+ * went back when it charged less than it held. Only a settlement's own row
+ * counts -- one of the reasons above whose amount is exactly what went back
+ * (`settleHold` writes `released`) -- so a hold whose note quotes a title
+ * that happens to end in 'charged X of Y' shows nothing.
+ */
+export function ledgerCharge(reason: string, note: string | null | undefined, delta: number): { charged: number; back: number } | null {
+  if (!CHARGE_SETTLEMENTS.has(reason)) return null;
+  const settled = settlementFromNote(note);
+  if (!settled || settled.charged > settled.held || delta !== settled.held - settled.charged) return null;
+  return { charged: settled.charged, back: delta };
 }

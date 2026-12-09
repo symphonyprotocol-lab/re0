@@ -10,9 +10,9 @@
  *   - a name with 「失败」 fails only outside production builds.
  * The prototype's knowledge.js assertions, restated against the database.
  */
+import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { WELCOME_CREDITS } from '@/lib/constants';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { asc, eq, inArray } from 'drizzle-orm';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
 import { expectChargedAtLeastCost } from './billing-audit';
@@ -153,6 +153,33 @@ describeWithDb('batch actions', () => {
 
     const detail = await knowledge.knowledgeDetail(ree.id, all[0]!);
     expect(detail!.activity.map((entry) => entry.code).slice(-3)).toEqual(['moved', 'paused', 'enabled']);
+  });
+
+  it('keeps the tab totals under a search, pages the matches by their own count, and lists a document’s page count', async () => {
+    const { userId, ree } = await userWithRee();
+    const ids: string[] = [];
+    for (const title of ['Harbour log', 'Harbour tides', 'Orchard notes']) ids.push(await readyText(userId, ree, title, `${title} for the library.`));
+    await library.runBatch(userId, ree.id, { action: 'pause', ids: [ids[2]!] });
+
+    const searched = await knowledge.listKnowledge(ree.id, { ...listQuery, q: 'Harbour' });
+    expect(searched.counts).toMatchObject({ all: 3, ready: 3, paused: 1, trash: 0 });
+    expect(searched.total).toBe(2);
+    expect(searched.items.map((item) => item.title).sort()).toEqual(['Harbour log', 'Harbour tides']);
+    const none = await knowledge.listKnowledge(ree.id, { ...listQuery, q: 'jellyfish' });
+    expect(none).toMatchObject({ total: 0, items: [], counts: { all: 3 } });
+    expect((await knowledge.listKnowledge(ree.id, { ...listQuery, kind: 'audio' })).total).toBe(0);
+
+    /* A document's last parse logs its pages; the list shows them, and nothing for other kinds. */
+    await db()
+      .update(schema.knowledge)
+      .set({ kind: 'document', activity: [{ at: new Date(0).toISOString(), code: 'parsed', detail: { chars: 10, pages: 3 } }, { at: new Date().toISOString(), code: 'parsed', detail: { chars: 20, pages: 18 } }] })
+      .where(eq(schema.knowledge.id, ids[0]!));
+    const listed = await knowledge.listKnowledge(ree.id, { ...listQuery, sort: 'title' });
+    expect(listed.items.map((item) => [item.title, item.pages])).toEqual([
+      ['Harbour log', 18],
+      ['Harbour tides', null],
+      ['Orchard notes', null],
+    ]);
   });
 
   it('renames up to 200 characters, keeping the original name', async () => {

@@ -40,7 +40,7 @@ vi.mock('@/lib/services/payouts', () => ({
 vi.mock('@/components/ui/toast', () => ({ useToast: () => () => {} }));
 
 const { IdentityForm } = await import('@/components/payouts/identity-form');
-const { PayoutCard } = await import('@/components/payouts/payout-card');
+const { PayoutCard, maskEmail, payoutTone } = await import('@/components/payouts/payout-card');
 const { NoticesTab } = await import('@/components/settings/notices-tab');
 const { KycAvailabilityCard } = await import('@/components/admin/kyc-availability-card');
 
@@ -119,11 +119,35 @@ describe('the payout card', () => {
   it('is unchanged when open, and for those verified or under review', async () => {
     for (const state of ['none', 'rejected', 'reset'] as const) {
       const html = await card(true, state);
-      expect(html).toContain(t.card.verify);
+      /* v47: the way to the form is the identity step's own button. */
+      expect(html).toContain('href="/settings/identity"');
+      expect(html).toMatch(new RegExp(`>${state === 'none' ? t.card.submit : t.card.resubmit}<`));
       expect(html).not.toContain(t.identity.closed.title);
     }
     for (const state of ['pending', 'verified'] as const) expect(await card(false, state)).toBe(await card(true, state));
     expect(await card(false, 'verified')).toContain(t.card.request);
+  });
+
+  it('shows where identity stands and a masked PayPal address, not the record (v47)', async () => {
+    const html = await card(true, 'verified');
+    expect(html).toContain(`>${t.card.identityStep}<`);
+    expect(html).toContain(`>${t.kyc.status.verified}<`);
+    expect(html).toContain('pay•••@example.test');
+    expect(html).not.toContain('payee@example.test');
+    for (const value of [record.legalName, record.documentLast4]) expect(html).not.toContain(value);
+  });
+
+  it('colours the history as v47 does: paid ok, rejected err, failed and open ones warn', () => {
+    expect(payoutTone('paid')).toBe('ok');
+    expect(payoutTone('rejected')).toBe('err');
+    for (const status of ['failed', 'pending', 'approved'] as const) expect(payoutTone(status)).toBe('warn');
+  });
+
+  it('masks an address down to its first letters and its domain', () => {
+    expect(maskEmail('lin.wei@example.com')).toBe('lin•••@example.com');
+    expect(maskEmail('ab@example.com')).toBe('a•••@example.com');
+    expect(maskEmail('a@example.com')).toBe('a•••@example.com');
+    expect(maskEmail('nobody')).toBe('•••');
   });
 });
 
@@ -133,7 +157,7 @@ describe('identity notices', () => {
       const n = messages(locale).payouts.notices;
       for (const decision of ['rejected', 'reset'] as const) {
         const item = { id: decision, kind: 'kyc', text: '', params: { decision }, refId: null, readAt: null, createdAt: '2026-11-24T08:00:00.000Z' };
-        const html = (identityClosed: boolean) => render(locale, createElement(NoticesTab, { items: [item], total: 1, page: 1, size: 20, unread: 0, identityClosed }));
+        const html = (identityClosed: boolean) => render(locale, createElement(NoticesTab, { items: [item], total: 1, page: 1, size: 20, unread: 0, identityClosed, now: Date.parse('2026-11-25T00:00:00.000Z') }));
         expect(html(true)).toContain(decision === 'reset' ? n.resetClosed : n.rejectedClosed);
         expect(html(true)).not.toContain(n[decision]);
         expect(html(false)).toContain(n[decision]);

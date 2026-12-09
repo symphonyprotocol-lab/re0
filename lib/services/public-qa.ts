@@ -50,6 +50,7 @@ import { answeredPostCounts, flagQuotingAnswer, ownerActOnAnswer, reportAnswer, 
 import { syncPublicQa } from '@/lib/services/public-qa-sync';
 import { imagesNote } from '@/lib/domain/post-images';
 import { visionOptions, withImages, type ImagePart } from '@/lib/services/post-images';
+import { tellFollowers } from '@/lib/services/post-follows';
 
 const { ree, reePublicQa: qa, post, postAnswer: answer, postAnswerVote: vote, postAnswerReport: report, user } = schema;
 
@@ -433,6 +434,8 @@ export async function adminSetPublicQa(administratorId: string, reeId: string, i
       /* The post's first round only, as posts.ts `recount`: a follow-up's answers are not the post's. */
       .set({ answerCount: sql`(select count(*)::int from ${answer} a where a.post_id = ${before.postId} and a.followup_id is null and a.state = 'answered' and a.hidden_by is null)` })
       .where(and(eq(post.id, before.postId), eq(post.answerState, 'done')));
+    /* Restored: maybe the post's first answer anyone can read, for those waiting on it (有答案时通知我). */
+    if (show) await tellFollowers(tx, before.postId);
     await audit(tx, { administratorId, action: show ? 'ree.qa.restore' : 'ree.qa.hide', target: reeId, before: { qa: id, status: before.hiddenBy ? 'hidden' : 'published', hiddenBy: before.hiddenBy, question: before.question.slice(0, 200) } });
     return true;
   });

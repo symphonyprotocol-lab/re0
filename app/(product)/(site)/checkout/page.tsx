@@ -1,4 +1,3 @@
-import { ContentPage } from '@/components/site/content-page';
 import { redirect } from 'next/navigation';
 import { currentPricing, ownsPaddleTransaction, pendingCheckoutPricing } from '@/lib/services/pricing';
 import { paymentLinkAccess } from '@/lib/domain/payment-link';
@@ -13,8 +12,13 @@ import { hasActivePlan } from '@/lib/services/billing';
 import { earnedBalance, earnedSettings } from '@/lib/services/earned';
 import { serverMessages } from '@/i18n/server';
 import { Icon } from '@/components/ui/icons';
+import { Badge, buttonClass, Note } from '@/components/ui/kit/parts';
 import { UserAvatar } from '@/components/ui/ree-avatar';
-import { CheckoutPanel } from '@/components/site/checkout-panel';
+import { CheckoutPanel } from '@/components/checkout/checkout-panel';
+import { HeroLines } from '@/components/site/hero-lines';
+import { PublicPage } from '@/components/site/public-page';
+import '@/components/site/pricing.css';
+import '@/components/checkout/checkout.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await serverMessages();
@@ -28,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function CheckoutPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const query = await searchParams;
-  const [user, { t }, prices] = await Promise.all([currentUser(), serverMessages(), currentPricing()]);
+  const [user, { t, locale }, prices] = await Promise.all([currentUser(), serverMessages(), currentPricing()]);
   const linked = typeof query._ptxn === 'string' ? query._ptxn : null;
   const pending = linked && /^txn_[a-z0-9]{10,64}$/.test(linked) ? linked : null;
   const previous = user && pending ? await pendingCheckoutPricing(user.id, pending) : null;
@@ -63,49 +67,42 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     : null;
   const config = paddleConfig();
   return (
-    <ContentPage title={c.title} heading={false}>
-      <div>
-      <p className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted">
-        <span className="text-ink">{c.step1}</span>
+    <PublicPage wide>
+      <p className="buy-steps">
+        <b>{c.step1}</b>
         <span aria-hidden="true">—</span>
         <span>{c.step2}</span>
       </p>
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <section className="min-w-0">
-          <p className="eyebrow">{c.eyebrow}</p>
-          <h1 className="mt-2 text-[22px] leading-tight font-extrabold">
-            {c.headline1}
-            <br />
-            {c.headline2}
+      <div className="buy">
+        <div className="buy-about">
+          <h1>
+            <HeroLines lines={[c.headline1, c.headline2]} locale={locale} />
           </h1>
-          <div className="card mt-8 p-6">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-[15px] font-bold">{c.account}</h2>
-              <span className={`tag ${user ? 'border-[#cfe9df] bg-[#effaf5] text-green' : ''}`}>{user ? c.signedIn : c.signedOut}</span>
+          <section className="pub-section">
+            <div className="buy-account-head">
+              <h2>{c.account}</h2>
+              <Badge tone={user ? 'ok' : undefined}>{user ? c.signedIn : c.signedOut}</Badge>
             </div>
             {user ? (
-              <div className="mt-5 flex min-w-0 items-center gap-3">
-                <UserAvatar avatar={user.avatarBlob} name={user.name} />
-                <div className="min-w-0">
-                  <strong className="block truncate text-[14px]">{user.name}</strong>
-                  <p className="truncate text-[12px] text-muted">{user.email}</p>
-                </div>
+              <div className="buy-account">
+                <UserAvatar avatar={user.avatarBlob} name={user.name} className="" />
+                <p>
+                  <b>{user.name}</b>
+                  <small>{user.email}</small>
+                </p>
               </div>
             ) : (
               <>
-                <p className="mt-3 text-[13px] text-muted">{c.signInBody}</p>
-                <Link rel="nofollow" href={`/login?returnTo=${encodeURIComponent(pending ? `/checkout?_ptxn=${pending}` : self)}`} className="btn mt-5">
+                <p className="pub-fine">{c.signInBody}</p>
+                <Link rel="nofollow" href={`/login?returnTo=${encodeURIComponent(pending ? `/checkout?_ptxn=${pending}` : self)}`} className={buttonClass('primary', { small: true, className: 'justify-self-start' })}>
                   {c.signIn}
-                  <Icon name="arrow" />
+                  <Icon name="arrow" className="" />
                 </Link>
               </>
             )}
-          </div>
-          <p className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#dfe6f5] bg-wash px-4 py-3 text-[12px] leading-relaxed text-muted">
-            <Icon name="shield" className="mt-0.5 size-4 flex-none text-blue" />
-            {c.paddleNote}
-          </p>
-        </section>
+          </section>
+          <Note icon="shield">{c.paddleNote}</Note>
+        </div>
         <CheckoutPanel
           price={previous?.price ?? prices[kind]}
           kind={kind}
@@ -118,7 +115,6 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
           earned={earned}
         />
       </div>
-      </div>
-    </ContentPage>
+    </PublicPage>
   );
 }

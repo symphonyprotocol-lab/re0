@@ -24,7 +24,8 @@ describe('validateReeFields', () => {
     expect(validateReeFields(draft, 1)).toBeNull();
     expect(validateReeFields(draft, 2)).toEqual({ step: 2, error: 'category' });
     expect(validateReeFields(complete(), 3)).toBeNull();
-    expect(validateReeFields({ ...complete(), sampleQuestions: '1\n2\n3\n4' }, 3)?.error).toBe('samples');
+    expect(validateReeFields({ ...complete(), sampleQuestions: '1\n2\n3\n4\n5' }, 3)).toBeNull();
+    expect(validateReeFields({ ...complete(), sampleQuestions: '1\n2\n3\n4\n5\n6' }, 3)?.error).toBe('samples');
     expect(validateReeFields({ ...complete(), sampleQuestions: 'x'.repeat(161) }, 3)?.error).toBe('samples');
     expect(validateReeFields({ ...complete(), queryFee: 10001 }, 2)).toBeNull();
     expect(validateReeFields({ ...complete(), queryFee: 10001 }, 3)).toEqual({ step: 3, error: 'fee' });

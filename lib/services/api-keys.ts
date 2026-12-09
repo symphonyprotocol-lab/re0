@@ -57,16 +57,17 @@ export function keyIsLive(key: Pick<ApiKeyRow, 'revokedAt' | 'expiresAt'>, now =
   return !key.revokedAt && (!key.expiresAt || key.expiresAt.getTime() > now.getTime());
 }
 
-/** `{name, expiresInDays?, canWrite?}` → the new key, whose `secret` is never readable again. Only `canWrite: true` makes a key that may write. */
+/**
+ * `{name, expiresInDays?, canWrite?}` → the new key, whose `secret` is never readable again. Only `canWrite: true` makes a key that may write.
+ * Every new key expires (v48: at most a year); without a choice it gets the full year. Older keys made without an expiry keep working.
+ */
 export async function createApiKey(userId: string, raw: { name?: unknown; expiresInDays?: unknown; canWrite?: unknown }, now = new Date()): Promise<{ key: ApiKeyItem; secret: string }> {
   const name = typeof raw.name === 'string' ? raw.name.trim() : '';
   if (!name || Array.from(name).length > API_KEY_NAME_MAX) throw new ApiKeyError('invalid_name');
-  let expiresAt: Date | null = null;
-  if (raw.expiresInDays !== undefined && raw.expiresInDays !== null && raw.expiresInDays !== '') {
-    const days = Number(raw.expiresInDays);
-    if (!Number.isInteger(days) || days < 1 || days > API_KEY_MAX_DAYS) throw new ApiKeyError('invalid_expiry');
-    expiresAt = new Date(now.getTime() + days * 86_400_000);
-  }
+  const chosen = raw.expiresInDays !== undefined && raw.expiresInDays !== null && raw.expiresInDays !== '';
+  const days = chosen ? Number(raw.expiresInDays) : API_KEY_MAX_DAYS;
+  if (!Number.isInteger(days) || days < 1 || days > API_KEY_MAX_DAYS) throw new ApiKeyError('invalid_expiry');
+  const expiresAt = new Date(now.getTime() + days * 86_400_000);
   const secret = `${API_KEY_PREFIX}${randomHex(32)}`;
   const keyDigest = await sha256(secret);
   const row = await db().transaction(async (tx) => {
@@ -100,7 +101,9 @@ export async function listApiKeys(userId: string): Promise<ApiKeyItem[]> {
  * and every follow-up -- and what their answers were charged: each Ree
  * answer's price once it answered (posts.ts `closeAnswer` settles exactly
  * that; a hold given back cost nothing) and each AI answer's fee once
- * written. Each adds what the key asked through MCP conversations before
+ * written. Spent also counts the bounty blind tests started through it
+ * (`run_bounty_test`), once graded: a run refunded or still going cost
+ * nothing yet. Each adds what the key asked through MCP conversations before
  * (`legacy_*`, frozen by migration 0067).
  */
 export async function usageOf(keyIds: readonly string[]): Promise<Map<string, { questions: number; spent: number }>> {
@@ -121,7 +124,8 @@ export async function usageOf(keyIds: readonly string[]): Promise<Map<string, { 
       (k.legacy_spent + coalesce(sum((select coalesce(sum(a.price), 0) from ${schema.postAnswer} a
         where a.post_id = q.post_id and a.followup_id is not distinct from q.followup_id and a.state = 'answered' and a.base_hold_id is not null)
         + (select coalesce(sum(ai.price), 0) from ${schema.postAiAnswer} ai
-        where ai.post_id = q.post_id and ai.followup_id is not distinct from q.followup_id and ai.state = 'answered')), 0))::int as spent
+        where ai.post_id = q.post_id and ai.followup_id is not distinct from q.followup_id and ai.state = 'answered')), 0)
+      + (select coalesce(sum(r.fee_credits), 0) from ${schema.bountyRun} r where r.api_key_id = k.id and r.status in ('passed', 'failed')))::int as spent
     from ${schema.apiKey} k left join asked q on q.key_id = k.id
     where k.id in (${keys})
     group by k.id`);

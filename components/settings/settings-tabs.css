@@ -1,0 +1,53 @@
+/*
+ * 账户's connections, invite and API key tabs (v47 acctPage): a tab's lines
+ * (.dz-row), quiet text buttons (.ic-t), and the domain check's two ways.
+ */
+.set-rows { display: grid; }
+.set-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 0; border-top: 1px solid var(--color-re-line); }
+.set-rows > .set-row:first-child,
+.acct-card-head + .set-row { border-top: 0; padding-top: 0; }
+.set-row > div { flex: 1 1 220px; min-width: 0; }
+.set-row b { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 900; overflow-wrap: anywhere; }
+.set-row b > svg { flex: none; width: 16px; height: 16px; }
+.set-row small { display: block; color: var(--color-re-muted); font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+.set-start { justify-self: start; }
+
+.set-text-btn { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border-radius: 999px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.set-text-btn:hover { background: var(--color-re-bg); color: var(--color-re-ink); }
+.set-text-btn.is-err { color: var(--color-re-err-text); }
+.set-text-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.set-text-btn > svg { flex: none; width: 15px; height: 15px; }
+
+.set-verify { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.set-verify h3 { font-size: 14.5px; font-weight: 900; }
+.set-verify dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0; font-size: 13px; }
+.set-verify dl > div { display: contents; }
+.set-verify dt { color: var(--color-re-muted); font-weight: 800; }
+.set-verify dd { margin: 0; font-family: var(--font-mono), ui-monospace, monospace; overflow-wrap: anywhere; }
+.set-verify > .set-text-btn { justify-self: start; }
+
+/* The invite tab's figures (StatTiles; v47 sets .rp-stats to three across on a phone too), and who signed up (.who, .okc). */
+.set-who { display: flex; align-items: center; gap: 6px; }
+.set-who > span:last-child { min-width: 0; }
+.set-av { display: block; flex: none; width: 24px; height: 24px; overflow: hidden; border-radius: 50%; font-size: 9px; }
+.set-reward { color: var(--color-re-ok-text); font-size: 14px; }
+.set-reward.is-none { color: var(--color-re-muted); }
+@media (max-width: 680px) {
+  .ui-stat-tiles.set-stats.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* The API key tab: a row of things (.row-wrap), a dark code block (.code), each key (.keyrow). */
+.set-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.set-code { position: relative; margin: 0; padding: 12px 52px 12px 14px; border-radius: 16px; background: var(--color-re-ink); color: #e9eaf5; font: 12.5px/1.7 var(--font-mono), ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.set-code code { font: inherit; }
+.set-code > .ui-icon-btn.is-copy { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border-radius: 12px; background: rgba(255, 255, 255, 0.1); box-shadow: none; color: #c9cbe0; }
+.set-code > .ui-icon-btn.is-copy:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
+.set-code > .ui-icon-btn.is-copy > svg { width: 15px; height: 15px; }
+.set-key { gap: 8px 12px; }
+.set-key > div { flex-basis: 260px; }
+.set-key p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 3px 0; }
+.set-key code { padding: 1px 6px; border-radius: 6px; background: var(--color-re-bg); font: 600 12px var(--font-mono), ui-monospace, monospace; }
+.set-key small { font-size: 12px; }
+.set-secret .ui-copy-field > span:empty { display: none; }
+/* v48: on a phone the key's text takes the row; its badge and 吊销 go together under it. */
+@media (max-width: 560px) { .set-key > div { flex-basis: 100%; } }

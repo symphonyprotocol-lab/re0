@@ -1,0 +1,389 @@
+/*
+ * The site's frame (site-frame.tsx): a header that scrolls away, the page,
+ * a footer. Values are the `--*-re-*` tokens (app/globals.css).
+ */
+
+:root {
+  /* The header's height, for a page that draws something behind it (首页's wall). */
+  --site-top: 62px;
+}
+.site-frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* ---- The page --------------------------------------------------------- */
+
+/*
+ * An old page keeps the column it was drawn for -- 680 + 28 + 300, or one
+ * 1008px column -- on white. The sidebar that used to stand beside it is
+ * gone, so it is centred.
+ */
+.xshell {
+  flex: 1 0 auto;
+  box-sizing: border-box;
+  width: min(1008px, calc(100% - 32px));
+  /* At least the rest of the window: the footer starts below it, so it is not on screen to be pushed away when a page streams in. */
+  min-height: calc(100vh - var(--site-top));
+  margin-inline: auto;
+}
+body:has(.site-frame) {
+  background: #ffffff;
+}
+/* A new page owns the width and the background. */
+.xshell:has(> .app-main > .ui-page) {
+  display: flex;
+  width: 100%;
+}
+.xshell:has(> .app-main > .ui-page) > .app-main {
+  flex: 1;
+  width: 100%;
+  background: none;
+}
+body:has(.site-frame .ui-page) {
+  background: var(--color-re-bg);
+}
+/*
+ * The ordinary new page's column: `<main className={`${UI_ROOT} ui-page`}><div className="ui-page-in">`.
+ * v47's `.ex-in` / `.rp-in`: 1120px with the padding inside, so 1088px of content.
+ * Pages whose mock-up has another column set their own (kit.css `is-narrow` /
+ * `is-list`, ree-create `.rnew-in`, public-page `.pub-column`).
+ */
+.ui-page {
+  min-height: 100%;
+}
+/* v47's `.ex-bg`: the soft colour behind the top of a signed-in page, under the header too. */
+.ui-page.is-glow {
+  position: relative;
+  isolation: isolate;
+}
+.ui-page.is-glow::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--site-top)) 0 auto;
+  z-index: -1;
+  height: 420px;
+  background:
+    radial-gradient(30% 70% at 10% 0%, var(--color-re-blob-1), transparent 70%),
+    radial-gradient(28% 70% at 90% 0%, var(--color-re-blob-3), transparent 70%),
+    radial-gradient(30% 60% at 55% 0%, var(--color-re-blob-2), transparent 70%);
+  opacity: 0.8;
+  pointer-events: none;
+}
+.ui-page-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  box-sizing: border-box;
+  width: min(1120px, 100%);
+  margin-inline: auto;
+  padding: 18px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px));
+}
+/* The one thing that may stick (设计规范 · 吸顶): a page's own bar, at the very top. At most about 100px tall on a phone. */
+.ui-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  transition: padding 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+}
+.ui-sticky.is-stuck {
+  background: rgb(247 248 252 / 0.94);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 24px rgb(32 34 58 / 0.08);
+}
+
+/* ---- Header ----------------------------------------------------------- */
+
+.site-top {
+  position: relative;
+  z-index: 40;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  height: var(--site-top);
+  padding: 0 max(24px, env(safe-area-inset-right, 0px)) 0 max(24px, env(safe-area-inset-left, 0px));
+}
+/* `sticky` (首页 only): stays at the top, with a light shadow once scrolled; on phones too. */
+.site-top.is-sticky {
+  position: sticky;
+  top: 0;
+  background: rgb(247 248 252 / 0.88);
+  backdrop-filter: blur(10px);
+  transition: box-shadow 0.25s ease;
+}
+.site-top.is-sticky.is-stuck {
+  box-shadow: 0 10px 24px rgb(32 34 58 / 0.08);
+}
+/* What the keyboard moves to is never left under it. */
+html:has(.site-top.is-sticky) {
+  scroll-padding-top: calc(var(--site-top) + 8px);
+}
+.site-brand {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  line-height: 1.2;
+}
+.site-brand-bubble {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  border-radius: 12px 12px 12px 4px;
+  background: var(--color-re-coral-500);
+  color: #fff;
+  font-size: 14px;
+  transition: transform 0.2s;
+}
+.site-brand:hover .site-brand-bubble {
+  transform: rotate(-8deg) scale(1.08);
+}
+.site-places {
+  display: flex;
+  gap: 10px;
+}
+.site-place {
+  padding: 6px 9px;
+  border-radius: 12px;
+  color: var(--color-re-muted);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.site-place:hover {
+  color: var(--color-re-ink);
+}
+.site-place[aria-current] {
+  color: var(--color-re-coral-600);
+}
+.site-language {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--radius-re-pill);
+  background: var(--color-re-card);
+  box-shadow: var(--shadow-re-sm);
+  font-size: 13.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.site-language svg {
+  width: 16px;
+  height: 16px;
+  color: var(--color-re-muted);
+}
+.site-language svg.site-language-caret {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.2s;
+}
+.site-language[aria-expanded='true'] svg.site-language-caret {
+  transform: rotate(180deg);
+}
+.site-language[aria-busy='true'] {
+  opacity: 0.6;
+}
+.site-language-short {
+  display: none;
+}
+.site-me {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.site-me > span {
+  background: linear-gradient(135deg, var(--color-re-c1), var(--color-re-c2));
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+}
+.site-dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--color-re-coral-600);
+}
+.site-top .site-phone-only,
+.site-menu-login {
+  display: none;
+}
+/* 登录 and 免费注册, at the mock-up's size (v47): 14px, 7px 16px. */
+.site-top > .ui-btn.is-sm {
+  padding: 7px 16px;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.6;
+}
+
+/* The balance, first in the avatar's menu. */
+.ui-menu-item.site-balance {
+  margin-bottom: 4px;
+  background: var(--color-re-bg);
+}
+.ui-menu-item.site-balance:hover {
+  background: #eef0f7;
+}
+.site-balance > span {
+  display: grid;
+  gap: 1px;
+}
+.site-balance strong {
+  overflow: hidden;
+  font-weight: 900;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.site-balance-total {
+  font-size: 12px;
+}
+.site-balance-total b {
+  font-size: 18px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.site-balance small {
+  color: var(--color-re-muted);
+  font-size: 12px;
+}
+.site-balance .site-balance-debt {
+  color: var(--color-re-err-text);
+  font-weight: 800;
+}
+.site-balance-meter {
+  height: 6px;
+  margin-block: 4px 2px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--color-re-line);
+}
+.site-balance-meter > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--color-re-ok);
+}
+.site-balance.is-low .site-balance-meter > i {
+  background: var(--color-re-warn);
+}
+
+/* ---- Footer ----------------------------------------------------------- */
+
+.site-foot {
+  flex: none;
+  padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.site-foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-inline: auto;
+  padding: 6px 16px;
+  color: var(--color-re-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+/* The places, for a visitor's phone only (SiteFooter). */
+.site-foot a.site-foot-phone,
+.site-foot.is-phone-only {
+  display: none;
+}
+.site-foot a {
+  padding-block: 0;
+}
+.site-foot a:hover {
+  color: var(--color-re-ink);
+}
+
+/* ---- Phones ----------------------------------------------------------- */
+
+@media (max-width: 760px) {
+  /* An old page ran edge to edge on a phone, with its own padding. */
+  .xshell {
+    width: 100%;
+  }
+  .site-top {
+    gap: 6px;
+    padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+  }
+  .site-places {
+    display: none;
+  }
+  .site-top .ui-menu-item.site-phone-only {
+    display: flex;
+  }
+  .site-language {
+    padding: 0 10px;
+  }
+  .site-language-name {
+    display: none;
+  }
+  .site-language-short {
+    display: inline;
+  }
+  .site-foot a.site-foot-phone {
+    display: inline-flex;
+  }
+  .site-foot.is-phone-only {
+    display: block;
+  }
+}
+/*
+ * A visitor's phone has 登录 and 免费注册 and no menu, as the mock-up does.
+ * Only a header too narrow for both keeps one, with 登录 and the places
+ * (Rees, 悬赏, 价格, 关于) in a menu.
+ */
+@media (max-width: 359px) {
+  .site-top .ui-menu.site-phone-only {
+    display: inline-flex;
+  }
+  .site-top .site-login {
+    display: none;
+  }
+  .site-top .ui-menu-item.site-menu-login {
+    display: flex;
+  }
+}
+@media (pointer: coarse) {
+  .site-brand,
+  .site-place,
+  .site-foot a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .site-foot a {
+    min-width: 44px;
+    justify-content: center;
+  }
+  .site-foot nav {
+    gap: 0 8px;
+  }
+  .site-language,
+  .site-me {
+    height: 44px;
+  }
+  .site-me {
+    width: 44px;
+  }
+}

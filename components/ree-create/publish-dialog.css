@@ -1,0 +1,62 @@
+/*
+ * The publish dialog (publish-dialog.tsx): mock-up v47 `.dlg section`,
+ * `.rights`, `.qat`, `.qr`, `.kind`, `.chk-l` and `.dlg-f .blk`. The
+ * dialog and the source rows are the kit's (dialog.tsx, source-list.tsx).
+ */
+.pubck { display: grid; gap: 18px; }
+.pubck > * { min-width: 0; }
+.pubck h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-bottom: 8px; font-size: 15px; font-weight: 900; }
+.pubck h3 small { margin-left: auto; color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
+.pubck-sub { margin: 12px 0 8px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 900; }
+.pubck-note { margin-top: 8px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
+.pubck .ui-note + .ui-note, .pubck .ui-note + .pubck-qat { margin-top: 8px; }
+.pubck-loading { display: flex; align-items: center; gap: 8px; color: var(--color-re-muted); font-size: 13px; font-weight: 700; }
+
+/* Sources */
+.pubck-rights { margin-top: 10px; padding: 12px 14px; border: 2px dashed #b9d3ff; border-radius: 16px; background: #f5f9ff; }
+.pubck-rights.is-miss { border-color: #f5d48a; background: var(--color-re-warn-bg); }
+.pubck-rights .ui-check { display: flex; }
+
+/* Self-test */
+.pubck-qat { overflow: hidden; border-radius: 18px; background: var(--color-re-bg); }
+.pubck-qat-s { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 14px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
+.pubck-sc { font-size: 22px; font-weight: 900; white-space: nowrap; }
+.pubck-sc.is-ok { color: var(--color-re-ok-text); }
+.pubck-sc.is-no { color: var(--color-re-err-text); }
+.pubck-sx { flex: 1 1 220px; min-width: 0; }
+.pubck-qr { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--color-re-line); background: var(--color-re-card); font-size: 13.5px; }
+.pubck-qi { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--color-re-muted); }
+.pubck-qi svg { width: 12px; height: 12px; stroke-width: 3; }
+.pubck-qi .ui-spinner { width: 14px; height: 14px; border-width: 2px; }
+.pubck-qi.is-ok { background: var(--color-re-ok-bg); color: var(--color-re-ok-text); }
+.pubck-qi.is-no { background: var(--color-re-err-bg); color: var(--color-re-err-text); }
+.pubck-q { font-weight: 800; overflow-wrap: anywhere; }
+.pubck-an { margin-top: 2px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+.pubck-why { margin-top: 2px; color: var(--color-re-err-text); font-size: 12.5px; font-weight: 700; overflow-wrap: anywhere; }
+.pubck-crit { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 11.5px; font-weight: 800; }
+.pubck-crit span { display: inline-flex; align-items: center; gap: 3px; }
+.pubck-crit svg { width: 12px; height: 12px; stroke-width: 3; }
+.pubck-okc { color: var(--color-re-ok-text); }
+.pubck-noc { color: var(--color-re-err-text); }
+.pubck-res { font-size: 12px; font-weight: 900; white-space: nowrap; }
+.pubck-kind { display: inline-block; margin-right: 6px; padding: 0 8px; border-radius: var(--radius-re-pill); background: var(--color-re-bg); color: #4a4f6c; font-size: 11px; font-weight: 800; white-space: nowrap; }
+.pubck-kind.is-neg { background: #f1edfb; color: #5b3fb0; }
+
+/* Readiness */
+.pubck-chk { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 10px 14px; border-radius: 16px; background: var(--color-re-bg); font-size: 13px; font-weight: 700; }
+.pubck-chk > span { display: inline-flex; align-items: center; gap: 5px; }
+.pubck-chk svg { flex: none; width: 14px; height: 14px; color: var(--color-re-ok); }
+.pubck-chk .is-warn svg { color: var(--color-re-warn); }
+
+/* Footer */
+.pubck-blk { display: inline-flex; align-items: center; gap: 6px; color: var(--color-re-warn-text); font-size: 12.5px; font-weight: 800; }
+.pubck-blk svg { flex: none; width: 14px; height: 14px; }
+.pubck-sp { flex: 1; }
+/* The spacer takes the slack; a button that wraps to a second line starts at the left, as in the mock-up. */
+.ui-dialog-foot:has(> .pubck-sp) { justify-content: flex-start; }
+
+@media (max-width: 680px) {
+  .pubck-blk { flex-basis: 100%; }
+  .pubck-qr { grid-template-columns: 22px minmax(0, 1fr); }
+  .pubck-res { grid-column: 2; }
+}

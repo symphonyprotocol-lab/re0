@@ -6,7 +6,7 @@ import { setAnswerUnhelpful } from '@/lib/services/private-posts';
 
 type Context = { params: Promise<{ answerId: string }> };
 
-/** `{on}`: "没帮助" on an answer of the viewer's own private post → `{unhelpful, unvoted, helpful, voted}`; 404 for any other answer. */
+/** `{on}`: "没帮助" on an answer the viewer may mark 有帮助 → `{unhelpful, unvoted, helpful, voted}`; 404 for any other answer. */
 export async function POST(request: NextRequest, { params }: Context) {
   const user = await apiUser(request);
   if (user instanceof Response) return user;

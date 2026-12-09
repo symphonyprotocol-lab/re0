@@ -28,6 +28,7 @@ import { createHash } from 'node:crypto';
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, lt, not, or, sql, type SQL } from 'drizzle-orm';
 import {
   AUDIO_MAX_BYTES,
+  CRAWL_PROGRESS_MS,
   DOCUMENT_MAX_BYTES,
   KNOWLEDGE_BATCH_MAX,
   KNOWLEDGE_CLAIM_WINDOW_MS,
@@ -53,9 +54,11 @@ import {
   CHUNK_TARGET_TOKENS,
   estimateTokens,
   holdFor,
+  progressThrottle,
   stripNul,
   validDocument,
   validText,
+  type CrawlProgress,
   type DraftChunk,
   type KnowledgeActivity,
   type KnowledgeChild,
@@ -139,6 +142,32 @@ export function inputErrorStatus(code: KnowledgeInputCode): number {
 
 export function appendActivity(entries: KnowledgeActivity[]) {
   return sql`${schema.knowledge.activity} || ${JSON.stringify(entries)}::jsonb`;
+}
+
+/** The record without its `crawling` line: one is kept while a site is read, none once it is stored. */
+const withoutCrawling = sql`coalesce((select jsonb_agg(e order by i) from jsonb_array_elements(${schema.knowledge.activity}) with ordinality as a(e, i) where e ->> 'code' <> 'crawling'), '[]'::jsonb)`;
+
+/**
+ * A website's crawl, as far as it has got: 「找到 46 个页面」 and 「正在抓取：32 / 46
+ * 个页面」. Each replaces the line it wrote before (the run's own `found`, any
+ * `crawling`), so the record keeps one of each however big the site. Written
+ * only while `runId` is still the source's processing run; a failed write is
+ * a missed one.
+ */
+export async function recordCrawlProgress(knowledgeId: string, runId: string, progress: CrawlProgress, now = new Date()): Promise<void> {
+  const lines = [activity('found', { runId, pages: progress.found }, now), activity('crawling', { runId, done: progress.done, found: progress.found }, now)];
+  await db()
+    .update(schema.knowledge)
+    .set({
+      activity: sql`coalesce((select jsonb_agg(e order by i) from jsonb_array_elements(${schema.knowledge.activity}) with ordinality as a(e, i) where not (e ->> 'code' = 'crawling' or (e ->> 'code' = 'found' and e -> 'detail' ->> 'runId' = ${runId}))), '[]'::jsonb) || ${JSON.stringify(lines)}::jsonb`,
+    })
+    .where(
+      and(
+        eq(schema.knowledge.id, knowledgeId),
+        eq(schema.knowledge.status, 'processing'),
+        sql`exists (select 1 from ${schema.knowledgeCostRun} c where c.knowledge_id = ${knowledgeId}::uuid and c.run_id = ${runId} and c.status = 'processing')`,
+      ),
+    );
 }
 
 /* ------------------------------------------------------------------ checks */
@@ -266,7 +295,7 @@ function costCap(log: readonly KnowledgeActivity[]): { max: number; spent: Provi
 }
 
 /** Writes the row and reserves its cost. Throws `InsufficientCredits` from the ledger. `maxCredits`: the most its processing may cost (`CostCapReached`). */
-export async function createKnowledgeInTx(tx: Tx, ownerId: string, ree: { id: string }, input: CheckedKnowledge, now = new Date(), options: { maxCredits?: number } = {}): Promise<string> {
+export async function createKnowledgeInTx(tx: Tx, ownerId: string, ree: { id: string }, input: CheckedKnowledge, now = new Date(), options: { maxCredits?: number; viaKeyId?: string } = {}): Promise<string> {
   const folderId = await folderBelongs(tx, ree.id, input.folderId);
   let values: Omit<typeof schema.knowledge.$inferInsert, 'reeId'>;
   let hold: number;
@@ -306,14 +335,15 @@ export async function createKnowledgeInTx(tx: Tx, ownerId: string, ree: { id: st
   }
   const [row] = await tx
     .insert(schema.knowledge)
-    .values({ ...values, reeId: ree.id, folderId, status: 'pending', activity: [activity('added', { credits: hold, ...(options.maxCredits === undefined ? {} : { maxCredits: options.maxCredits }) }, now)], createdAt: now, updatedAt: now })
+    .values({ ...values, reeId: ree.id, folderId, addedViaKey: options.viaKeyId ?? null, status: 'pending', activity: [activity('added', { credits: hold, ...(options.maxCredits === undefined ? {} : { maxCredits: options.maxCredits }) }, now)], createdAt: now, updatedAt: now })
     .returning({ id: schema.knowledge.id });
   const holdId = await placeHold(tx, { userId: ownerId, kind: 'knowledge', amount: hold, refId: row!.id, reeId: ree.id, note: values.title }, now);
   await snapshotCostRun(tx, holdId, row!.id, now);
   return row!.id;
 }
 
-export async function addKnowledge(ownerId: string, ree: { id: string }, input: NewKnowledge, options: { maxCredits?: number } = {}): Promise<string> {
+/** `viaKeyId`: the API key an MCP client added it with (docs/design/self-test.md D13). */
+export async function addKnowledge(ownerId: string, ree: { id: string }, input: NewKnowledge, options: { maxCredits?: number; viaKeyId?: string } = {}): Promise<string> {
   const checked = await checkKnowledge(ownerId, input);
   return db().transaction((tx) => createKnowledgeInTx(tx, ownerId, ree, checked, new Date(), options));
 }
@@ -442,6 +472,8 @@ export async function reprocessInTx(tx: Tx, ownerId: string, reeId: string, ids:
     .select()
     .from(schema.knowledge)
     .where(and(inArray(schema.knowledge.id, [...ids]), eq(schema.knowledge.reeId, reeId), isNull(schema.knowledge.deletedAt)))
+    /* In id order, as a publish locks a Ree's knowledge (no deadlock between the two). */
+    .orderBy(schema.knowledge.id)
     .for('update');
   if (rows.length !== new Set(ids).size) throw new KnowledgeInputError('not_found');
   if (rows.some((row) => row.status === 'pending' || row.status === 'processing')) throw new KnowledgeInputError('busy');
@@ -519,7 +551,7 @@ async function ownerOf(reeId: string): Promise<string> {
 }
 
 /** Reads the source. `pin`: a resumed repository is read at the commit and scope its first attempt read. */
-async function extract(row: KnowledgeRow, pin?: RepositoryPin): Promise<Extracted> {
+async function extract(row: KnowledgeRow, pin?: RepositoryPin, onCrawl?: (progress: CrawlProgress) => Promise<void>): Promise<Extracted> {
   if (simulatedFailureFor(row.fileName, row.title, row.originalTitle)) {
     throw new ProcessingFailure('simulated', 'the name asks for the failure path (test environments only)');
   }
@@ -529,7 +561,7 @@ async function extract(row: KnowledgeRow, pin?: RepositoryPin): Promise<Extracte
     case 'document': {
       if (!row.source || !row.fileName) throw new ProcessingFailure('source_missing', 'no stored file');
       const bytes = await readBlob(row.source);
-      if (!bytes) throw new ProcessingFailure('source_missing', `${row.source} is not in storage`);
+      if (!bytes) throw new ProcessingFailure('source_missing', 'the file is not in storage');
       meterTransfer('blob_read', bytes.length);
       if (bytes.length > DOCUMENT_MAX_BYTES) throw new ProcessingFailure('unsupported_format', 'file too large');
       return { sections: await documentSections(bytes, row.fileName), log: [] };
@@ -538,7 +570,7 @@ async function extract(row: KnowledgeRow, pin?: RepositoryPin): Promise<Extracte
       const format = row.fileName ? audioFormat(row.fileName) : null;
       if (!row.source || !format) throw new ProcessingFailure('source_missing', 'no stored audio');
       const bytes = await readBlob(row.source);
-      if (!bytes) throw new ProcessingFailure('source_missing', `${row.source} is not in storage`);
+      if (!bytes) throw new ProcessingFailure('source_missing', 'the file is not in storage');
       meterTransfer('blob_read', bytes.length);
       if (bytes.length > AUDIO_MAX_BYTES) throw new ProcessingFailure('unsupported_format', 'file too large');
       const transcript = await transcribeAudio(bytes, format);
@@ -580,7 +612,7 @@ async function extract(row: KnowledgeRow, pin?: RepositoryPin): Promise<Extracte
     case 'site': {
       const entry = parseWebUrl(row.source);
       if (!entry) throw new ProcessingFailure('source_missing', 'not a URL');
-      const { pages, truncated } = await crawlSite(entry);
+      const { pages, truncated } = await crawlSite(entry, onCrawl ? { onProgress: onCrawl } : {});
       return {
         sections: pages.map((page) => ({ text: page.markdown, locator: { url: page.url }, child: { label: page.title.slice(0, 300), url: page.url } })),
         log: [activity('fetched', truncated ? { pages: pages.length, truncated: 1 } : { pages: pages.length })],
@@ -919,7 +951,8 @@ async function processKnowledgeRun(knowledgeId: string, runId: string): Promise<
     if (stored && 'full' in stored) {
       extracted = stored.full;
     } else {
-      extracted = stripNul(await extract(row, stored?.pin));
+      const onCrawl = progressThrottle((progress) => recordCrawlProgress(row.id, runId, progress).catch(() => undefined), CRAWL_PROGRESS_MS);
+      extracted = stripNul(await extract(row, stored?.pin, onCrawl));
       await saveExtract(row.id, runId, extracted);
     }
     // What reading the source moved (pages fetched, the upload read back and sent on) is a receipt like any supplier's.
@@ -983,7 +1016,7 @@ async function processKnowledgeRun(knowledgeId: string, runId: string): Promise<
             children: children as KnowledgeChild[],
             ...(fetchedTitle && !renamed ? { title: fetchedTitle, originalTitle: fetchedTitle } : {}),
             updatedAt: done,
-            activity: appendActivity(log),
+            activity: sql`${withoutCrawling} || ${JSON.stringify(log)}::jsonb`,
           })
           .where(eq(schema.knowledge.id, row.id));
         return 'stored';
@@ -1150,6 +1183,10 @@ export interface KnowledgeListItem {
   children: number;
   /** Seconds, for audio. */
   duration: number | null;
+  /** A document's page count, as its last parse logged it (`parsed` in `activity`); null when it has none. */
+  pages: number | null;
+  /** A website being read: pages fetched of those found, from its `crawling` line; null otherwise. */
+  progress: CrawlProgress | null;
   deletedAt: Date | null;
   updatedAt: Date;
 }
@@ -1208,15 +1245,37 @@ export interface KnowledgeListResult extends ListResult<KnowledgeListItem> {
   folderCounts: { all: number; unfiled: number };
 }
 
+/** The folders with their counts: everything in the library (or the trash), no other filter. */
+export async function knowledgeFolders(reeId: string, trash = false): Promise<Pick<KnowledgeListResult, 'folders' | 'folderCounts'>> {
+  const database = db();
+  const view = trash ? isNotNull(schema.knowledge.deletedAt) : isNull(schema.knowledge.deletedAt);
+  const perFolder = await database
+    .select({ folderId: schema.knowledge.folderId, n: sql<number>`count(*)::int` })
+    .from(schema.knowledge)
+    .where(and(eq(schema.knowledge.reeId, reeId), view))
+    .groupBy(schema.knowledge.folderId);
+  const folderRows = await database
+    .select({ id: schema.knowledgeFolder.id, name: schema.knowledgeFolder.name })
+    .from(schema.knowledgeFolder)
+    .where(eq(schema.knowledgeFolder.reeId, reeId))
+    .orderBy(asc(schema.knowledgeFolder.createdAt));
+  const countOf = new Map(perFolder.map((row) => [row.folderId, row.n]));
+  return {
+    folders: folderRows.map((row) => ({ ...row, count: countOf.get(row.id) ?? 0 })),
+    folderCounts: { all: perFolder.reduce((sum, row) => sum + row.n, 0), unfiled: countOf.get(null) ?? 0 },
+  };
+}
+
 /**
  * The library page: one page of rows plus the tab counts (in the current
- * folder, search and type) and the folder counts (of the library or the
- * trash, whichever is shown).
+ * folder; a search or a type filter leaves them as they are, so the tabs keep
+ * their totals) and the folder counts (of the library or the trash, whichever
+ * is shown).
  */
 export async function listKnowledge(reeId: string, query: KnowledgeQuery): Promise<KnowledgeListResult> {
   const database = db();
   const folder = await validFolder(reeId, query.folder);
-  const base = scopeConditions(reeId, { ...query, folder, trash: false });
+  const base = scopeConditions(reeId, { folder, q: '', kind: 'all', trash: false });
   const [counts] = await database
     .select({
       all: sql<number>`count(*)::int`,
@@ -1230,13 +1289,15 @@ export async function listKnowledge(reeId: string, query: KnowledgeQuery): Promi
   const [trashCount] = await database
     .select({ n: sql<number>`count(*)::int` })
     .from(schema.knowledge)
-    .where(and(...scopeConditions(reeId, { ...query, folder, trash: true })));
+    .where(and(...scopeConditions(reeId, { folder, q: '', kind: 'all', trash: true })));
   const tabCounts = { ...(counts ?? { all: 0, ready: 0, processing: 0, failed: 0, paused: 0 }), trash: trashCount?.n ?? 0 };
 
   const conditions = scopeConditions(reeId, { ...query, folder });
   const status = query.trash ? null : statusCondition(query.status);
   if (status) conditions.push(status);
-  const total = query.trash ? tabCounts.trash : tabCounts[query.status];
+  const narrowed = Boolean(query.q) || Boolean(query.kind && query.kind !== 'all');
+  const [matching] = narrowed ? await database.select({ n: sql<number>`count(*)::int` }).from(schema.knowledge).where(and(...conditions)) : [];
+  const total = matching ? matching.n : query.trash ? tabCounts.trash : tabCounts[query.status];
   const size = (LIST_PAGE_SIZES as readonly number[]).includes(query.size) ? query.size : LIST_PAGE_SIZES[0];
   const page = clampPage(query.page, total, size);
   const items = await database
@@ -1255,6 +1316,8 @@ export async function listKnowledge(reeId: string, query: KnowledgeQuery): Promi
       chunks: sql<number>`(select count(*)::int from ${schema.chunk} c where c.knowledge_id = "knowledge"."id")`,
       children: sql<number>`jsonb_array_length(${schema.knowledge.children})::int`,
       duration: sql<number | null>`case when ${schema.knowledge.kind} = 'audio' then (${schema.knowledge.children} -> -1 ->> 'end')::float end`,
+      pages: sql<number | null>`case when ${schema.knowledge.kind} = 'document' then (select (e -> 'detail' ->> 'pages')::int from jsonb_array_elements(${schema.knowledge.activity}) with ordinality as a(e, i) where e ->> 'code' = 'parsed' and e -> 'detail' ? 'pages' order by i desc limit 1) end`,
+      progress: sql<CrawlProgress | null>`case when ${schema.knowledge.kind} = 'site' and ${schema.knowledge.status} = 'processing' then (select jsonb_build_object('done', least((e -> 'detail' ->> 'done')::int, (e -> 'detail' ->> 'found')::int), 'found', (e -> 'detail' ->> 'found')::int) from jsonb_array_elements(${schema.knowledge.activity}) with ordinality as a(e, i) where e ->> 'code' = 'crawling' order by i desc limit 1) end`,
       deletedAt: schema.knowledge.deletedAt,
       updatedAt: schema.knowledge.updatedAt,
     })
@@ -1264,29 +1327,7 @@ export async function listKnowledge(reeId: string, query: KnowledgeQuery): Promi
     .limit(size)
     .offset((page - 1) * size);
 
-  /* Folder counts: everything in the library (or the trash), no other filter. */
-  const view = query.trash ? isNotNull(schema.knowledge.deletedAt) : isNull(schema.knowledge.deletedAt);
-  const perFolder = await database
-    .select({ folderId: schema.knowledge.folderId, n: sql<number>`count(*)::int` })
-    .from(schema.knowledge)
-    .where(and(eq(schema.knowledge.reeId, reeId), view))
-    .groupBy(schema.knowledge.folderId);
-  const folderRows = await database
-    .select({ id: schema.knowledgeFolder.id, name: schema.knowledgeFolder.name })
-    .from(schema.knowledgeFolder)
-    .where(eq(schema.knowledgeFolder.reeId, reeId))
-    .orderBy(asc(schema.knowledgeFolder.createdAt));
-  const countOf = new Map(perFolder.map((row) => [row.folderId, row.n]));
-  return {
-    items,
-    total,
-    page,
-    size,
-    counts: tabCounts,
-    folder,
-    folders: folderRows.map((row) => ({ ...row, count: countOf.get(row.id) ?? 0 })),
-    folderCounts: { all: perFolder.reduce((sum, row) => sum + row.n, 0), unfiled: countOf.get(null) ?? 0 },
-  };
+  return { items, total, page, size, counts: tabCounts, folder, ...(await knowledgeFolders(reeId, query.trash)) };
 }
 
 async function matchingConditions(reeId: string, query: Omit<KnowledgeQuery, 'size' | 'page'>): Promise<SQL[]> {

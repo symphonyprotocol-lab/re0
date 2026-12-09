@@ -19,10 +19,85 @@
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 }
 
+/*
+ * The new design's tokens: direction A 「气泡」 of the mockup's 设计规范
+ * (docs/design/agent-first-ui/re0-redesign.html). Their only home: a page
+ * takes a value from here, as `var(--color-re-ink)` or as a utility
+ * (`text-re-ink`, `rounded-re-card`, `shadow-re-md`). The `re` in every name
+ * keeps them apart from the old palette above, so old and new pages can be
+ * open side by side; that palette goes when its last page does. `static`:
+ * the stylesheets use the variables too, so all of them are always written.
+ * How to use them: docs/design/redesign-build.md.
+ */
+@theme static {
+  /* Coral: 500 is decoration (logo, icons, numbers of 24px and up); text, links and buttons take 600. */
+  --color-re-coral-50: #fff0ec;
+  --color-re-coral-ring: #ffc2b4;
+  --color-re-coral-500: #ff5a3c;
+  --color-re-coral-600: #d63c1f;
+  --color-re-coral-700: #b8321a;
+  --color-re-ink: #20223a;
+  --color-re-muted: #676b84;
+  --color-re-faint: #a5a9bd;
+  --color-re-line: #e6e8f2;
+  --color-re-bg: #f7f8fc;
+  --color-re-card: #ffffff;
+  /* Avatars, dots, charts and the background's blobs; never a button or a state. */
+  --color-re-c1: #12b886;
+  --color-re-c2: #3b8cff;
+  --color-re-c3: #ff5c93;
+  --color-re-c4: #f5a623;
+  --color-re-c5: #8b6cff;
+  --color-re-c6: #10b4c8;
+  --color-re-blob-1: #c9f7e4;
+  --color-re-blob-2: #d6ebff;
+  --color-re-blob-3: #ffe0ec;
+  --color-re-blob-4: #fff0bf;
+  /* States: icon, background, text on that background. */
+  --color-re-ok: #12b886;
+  --color-re-ok-bg: #dcf8ec;
+  --color-re-ok-text: #0b7f5c;
+  --color-re-warn: #f5a623;
+  --color-re-warn-bg: #fff4d6;
+  --color-re-warn-text: #8a5a00;
+  --color-re-err: #e5484d;
+  --color-re-err-bg: #ffecec;
+  --color-re-err-text: #b4232a;
+  --color-re-info: #3b8cff;
+  --color-re-info-bg: #e6f0ff;
+  --color-re-info-text: #1f5fcc;
+  --radius-re-tag: 6px;
+  --radius-re-icon: 14px;
+  --radius-re-action: 18px;
+  --radius-re-stat: 22px;
+  --radius-re-card: 24px;
+  --radius-re-box: 28px;
+  --radius-re-pill: 999px;
+  --shadow-re-sm: 0 2px 8px rgb(32 34 58 / 0.08);
+  --shadow-re-md: 0 8px 24px rgb(32 34 58 / 0.07);
+  --shadow-re-lg: 0 18px 50px rgb(32 34 58 / 0.12);
+  --shadow-re-coral: 0 6px 16px rgb(214 60 31 / 0.28);
+  /* 私密: its chip and its lock icons. */
+  --color-re-private-bg: #f1edfb;
+  --color-re-private-text: #5b3fb0;
+  /* A paid Ree's dashed frame. */
+  --color-re-warn-line: #f5d48a;
+  /* A question's detail, a shade under the ink. */
+  --color-re-ink-soft: #3d4058;
+  /* A person's avatar without a picture. */
+  --color-re-person-bg: #e8ebf4;
+  --color-re-person-text: #4a4f6c;
+  --shadow-re-option: 0 14px 40px rgb(32 34 58 / 0.12);
+}
+
 :root {
   /* The workspace bar's height (prototype navigation.css `--workspace-bar-height`); components/shell/shell.css owns the frame. */
   --topbar: 74px;
   font-synthesis: none;
+}
+/* Not in @theme: `--font-nunito` is only set on a `.ui` root (components/ui/kit/root.ts). */
+.ui {
+  --font-re: var(--font-nunito), 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
 }
 
 html,

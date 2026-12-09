@@ -28,15 +28,18 @@ export const HREFLANG: Record<Locale, string> = { zh: 'zh', en: 'en' };
 
 /**
  * The site's public pages, with what the sitemap says about each (app/sitemap.ts).
- * Public Rees (`/r/<slug>`), public posts (`/p/<id>`, v5) and channels (`/c/<name>`) are the other localized pages.
+ * Public Rees (`/r/<slug>`), public posts (`/p/<id>`, v5), channels (`/c/<name>`) and bounties (`/bounties/<slug>`) are the other localized pages.
  */
 export const PUBLIC_PAGES: readonly { path: string; changeFrequency: NonNullable<MetadataRoute.Sitemap[number]['changeFrequency']>; priority: number }[] = [
   { path: '/', changeFrequency: 'weekly', priority: 1 },
   { path: '/explore', changeFrequency: 'daily', priority: 0.9 },
   { path: '/about', changeFrequency: 'monthly', priority: 0.7 },
   { path: '/pricing', changeFrequency: 'monthly', priority: 0.7 },
+  { path: '/bounties', changeFrequency: 'daily', priority: 0.6 },
   { path: '/legal/terms', changeFrequency: 'yearly', priority: 0.2 },
   { path: '/legal/privacy', changeFrequency: 'yearly', priority: 0.2 },
+  { path: '/legal/source', changeFrequency: 'monthly', priority: 0.2 },
+  { path: '/legal/bounties', changeFrequency: 'yearly', priority: 0.2 },
 ];
 const PUBLIC_PATHS = new Set(PUBLIC_PAGES.map((page) => page.path));
 /** A public Ree's page; not its `opengraph-image` route below it. */
@@ -45,10 +48,12 @@ const PUBLIC_REE = /^\/r\/[^/]+$/;
 const PUBLIC_POST = /^\/p\/[^/]+$/;
 /** A channel's page (`#name`). */
 const PUBLIC_CHANNEL = /^\/c\/[^/]+$/;
+/** A bounty's page (docs/design/bounties.md §7.1). */
+const PUBLIC_BOUNTY = /^\/bounties\/[^/]+$/;
 
 /** Whether a plain path (no language prefix, no query) has per-language URLs. */
 export function isLocalizedPath(path: string): boolean {
-  return PUBLIC_PATHS.has(path) || PUBLIC_REE.test(path) || PUBLIC_POST.test(path) || PUBLIC_CHANNEL.test(path);
+  return PUBLIC_PATHS.has(path) || PUBLIC_REE.test(path) || PUBLIC_POST.test(path) || PUBLIC_CHANNEL.test(path) || PUBLIC_BOUNTY.test(path);
 }
 
 /** `/en/pricing` → `{ locale: 'en', path: '/pricing' }`; `/en` → path `/`; anything else → null. */

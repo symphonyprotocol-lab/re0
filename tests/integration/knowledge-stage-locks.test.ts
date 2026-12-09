@@ -6,9 +6,9 @@
  * while the next slice is still embedding fails the run in place, never as an
  * unhandled rejection that would take the whole function instance down.
  */
+import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { KNOWLEDGE_STAGE_SLICE } from '@/lib/constants';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { and, count, eq, sql } from 'drizzle-orm';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
 import { expectChargedAtLeastCost, knowledgeBill } from './billing-audit';

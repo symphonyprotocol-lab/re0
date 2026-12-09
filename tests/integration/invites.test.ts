@@ -28,6 +28,7 @@ import { payoutStanding, requestPayout, setPaypalEmail, withdrawable } from '@/l
 import * as kyc from '@/lib/services/kyc';
 import { PAYOUT_MIN_CREDITS } from '@/lib/constants';
 import { reportingDate } from '@/lib/domain/statistics';
+import { publishForTest } from '../fixtures/publish';
 
 vi.mock('@/lib/infra/blob-access', () => ({
   blobInfo: async () => ({ size: 200_000, contentType: 'image/png' }),
@@ -606,9 +607,9 @@ describeWithDb('invitations and starter tasks', () => {
       .returning();
 
     /* First Ree: publishing two at once pays one reward; unpublishing and publishing again pays nothing more. */
-    await Promise.all([setReePublished(owner.userId, ree!.id, true), setReePublished(owner.userId, second!.id, true)]);
+    await Promise.all([publishForTest(owner.userId, ree!.id), publishForTest(owner.userId, second!.id)]);
     await setReePublished(owner.userId, ree!.id, false);
-    await setReePublished(owner.userId, ree!.id, true);
+    await publishForTest(owner.userId, ree!.id);
     expect(await entriesOf(owner.userId, 'task_first_ree')).toHaveLength(1);
 
     /* First post: two private questions at once, one reward; a Ree owner's 试问 is not a post. */

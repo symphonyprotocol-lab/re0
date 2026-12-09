@@ -3,11 +3,12 @@ import { notFound } from 'next/navigation';
 import { currentUser } from '@/lib/http/session';
 import { db } from '@/lib/infra/db';
 import { ownedRee, reeSourceCount } from '@/lib/services/rees';
-import { introsFor } from '@/lib/services/video';
 import { visitorAsksToday } from '@/lib/services/visitor-asks';
+import { reeBounty } from '@/lib/services/my-bounties';
 import { serverMessages } from '@/i18n/server';
-import { ReeTopbar } from '@/components/rees/ree-topbar';
-import { ReeSettings } from '@/components/rees/ree-settings';
+import { ReeHeader } from '@/components/my-rees/ree-header';
+import { ReeSettings } from '@/components/ree-form/ree-settings';
+import { UI_ROOT } from '@/components/ui/kit/root';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await serverMessages();
@@ -18,8 +19,12 @@ export default async function ReeSettingsPage({ params }: { params: Promise<{ id
   const user = (await currentUser())!;
   const ree = await ownedRee(db(), user.id, (await params).id);
   if (!ree) notFound();
-  const [sources, videos, visitorAsks] = await Promise.all([reeSourceCount(ree.id), introsFor([ree.id]), visitorAsksToday(ree.id)]);
+  const [sources, visitorAsks, bounty] = await Promise.all([reeSourceCount(ree.id), visitorAsksToday(ree.id), reeBounty(ree.id)]);
   return (
-    <ReeSettings ree={JSON.parse(JSON.stringify(ree))} sources={sources} video={videos.get(ree.id) ?? null} visitorAsksToday={visitorAsks} topbar={<ReeTopbar ree={ree} active="settings" />} />
+    <main className={`${UI_ROOT} ui-page is-glow`}>
+      <div className="ui-page-in">
+        <ReeSettings ree={JSON.parse(JSON.stringify(ree))} sources={sources} visitorAsksToday={visitorAsks} bounty={bounty} header={<ReeHeader ree={ree} active="settings" bounty={bounty} />} />
+      </div>
+    </main>
   );
 }

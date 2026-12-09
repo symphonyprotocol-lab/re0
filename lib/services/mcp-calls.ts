@@ -8,7 +8,7 @@
  * keeps. Saving one never throws; `startCall` answers null instead, and the
  * caller decides what may still run.
  */
-import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, sql, type SQL } from 'drizzle-orm';
 import { MCP_CALL_DAYS, MCP_CALL_PAGE, MCP_RATE_LIMIT } from '@/lib/constants';
 import { isUuid } from '@/lib/domain/list';
 import { CONNECTION, MCP_CALL_UNFINISHED_MS, type McpCallEffect, type McpCallResult, type McpKeyRefusal, type McpUnauthorizedReason } from '@/lib/domain/mcp-call';
@@ -23,8 +23,15 @@ export interface CallStart {
   tool: string;
   effect: McpCallEffect;
   clientName: string | null;
-  /** The Ree the call names (id or slug): recorded, as its id, only when it is the caller's own. */
-  reeRef?: unknown;
+  /** The Ree the call is about: recorded, as its id, only when it is the caller's own. */
+  reeRef?: ReeRef;
+}
+
+/** How a call's arguments name a Ree: itself (id or slug), or one of the caller's bounty entries or runs. */
+export interface ReeRef {
+  ree?: unknown;
+  bountyEntry?: unknown;
+  bountyRun?: unknown;
 }
 
 export interface CallEnd {
@@ -36,12 +43,19 @@ export interface CallEnd {
 }
 
 /** The id of the caller's own Ree that `ref` names, looked up as the record is saved. */
-function ownReeId(userId: string, ref: unknown) {
-  if (typeof ref !== 'string') return null;
-  const key = ref.trim();
-  const slug = /^[a-z0-9-]{1,80}$/i.test(key) ? key.toLowerCase() : null;
-  const match = isUuid(key) ? eq(schema.ree.id, key) : slug ? eq(schema.ree.slug, slug) : null;
-  return match ? sql<string>`(select ${schema.ree.id} from ${schema.ree} where ${and(match, eq(schema.ree.ownerId, userId))} limit 1)` : null;
+function ownReeId(userId: string, ref: ReeRef | undefined) {
+  const mine = (match: SQL) => sql<string>`(select ${schema.ree.id} from ${schema.ree} where ${and(match, eq(schema.ree.ownerId, userId))} limit 1)`;
+  const id = (value: unknown) => (typeof value === 'string' && isUuid(value.trim()) ? value.trim() : null);
+  if (typeof ref?.ree === 'string') {
+    const key = ref.ree.trim();
+    const slug = /^[a-z0-9-]{1,80}$/i.test(key) ? key.toLowerCase() : null;
+    return isUuid(key) ? mine(eq(schema.ree.id, key)) : slug ? mine(eq(schema.ree.slug, slug)) : null;
+  }
+  const entry = id(ref?.bountyEntry);
+  if (entry) return mine(sql`${schema.ree.id} = (select ${schema.bountyEntry.reeId} from ${schema.bountyEntry} where ${schema.bountyEntry.id} = ${entry} and ${schema.bountyEntry.userId} = ${userId})`);
+  const run = id(ref?.bountyRun);
+  if (run) return mine(sql`${schema.ree.id} = (select ${schema.bountyRun.reeId} from ${schema.bountyRun} where ${schema.bountyRun.id} = ${run} and ${schema.bountyRun.userId} = ${userId})`);
+  return null;
 }
 
 async function saved<T>(what: string, write: () => Promise<T>): Promise<T | null> {

@@ -16,6 +16,7 @@ export function KnowledgePreviewPage({
   initialChild,
   previousHref,
   nextHref,
+  inBounty = false,
 }: {
   reeId: string;
   knowledgeId: string;
@@ -23,6 +24,8 @@ export function KnowledgePreviewPage({
   initialChild: number;
   previousHref: string | null;
   nextHref: string | null;
+  /** The Ree is in a bounty (the trash dialog says so). */
+  inBounty?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -45,9 +48,9 @@ export function KnowledgePreviewPage({
     <KnowledgePreview
       reeId={reeId}
       knowledgeId={knowledgeId}
-      layout="page"
       initialTime={initialTime}
       initialChild={initialChild}
+      inBounty={inBounty}
       onChanged={() => router.refresh()}
       onChildChange={(index) => {
         const params = new URLSearchParams(search.toString());

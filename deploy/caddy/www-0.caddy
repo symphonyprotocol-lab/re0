@@ -1,0 +1,3 @@
+# RE0_WWW_REDIRECT=0 (the default): no site for www.RE0_PRODUCTION_HOST, and
+# no certificate is asked for it. production.Caddyfile imports this file or
+# www-1.caddy by that setting's value.

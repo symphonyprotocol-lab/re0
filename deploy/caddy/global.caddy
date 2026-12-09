@@ -1,0 +1,44 @@
+# Global options both Caddyfiles share.
+
+# No admin API: a new configuration needs a restart.
+admin off
+persist_config off
+
+# On a stop, open requests get this long to finish: more than
+# response_header_timeout (common.caddy), less than the container's
+# stop_grace_period (compose.yaml).
+grace_period 16m
+
+# Every log line goes through this filter, error lines too, because they
+# describe the request as well. No headers (cookies, credentials, the address
+# a visitor came from), no query strings, and no share link or file names,
+# wherever in the path they are. An encoded character can spell any of these,
+# so nothing after the first one is kept.
+log default {
+	output stdout
+	format filter {
+		wrap json
+		fields {
+			request>headers delete
+			resp_headers delete
+			request>uri multi_regexp {
+				regexp "[?#].*$" ""
+				regexp "%.*$" "%REDACTED"
+				regexp `(?i)([/\\])(s|share|media)[/\\].*$` "$1$2/REDACTED"
+			}
+		}
+	}
+}
+
+servers {
+	# Nothing limits a whole request or response: answers stream for minutes.
+	timeouts {
+		read_header 10s
+		idle 2m
+	}
+	max_header_size 64KB
+	# The host in the request must be the one the certificate was chosen for.
+	strict_sni_host on
+	# No trusted_proxies: nothing is in front of Caddy. Something that is
+	# (a CDN) must be listed here first, or every visitor gets its address.
+}

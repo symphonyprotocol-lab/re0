@@ -1,24 +1,26 @@
 import { currentPricing } from '@/lib/services/pricing';
 import { welcomeCredits } from '@/lib/services/signup-reward';
 import { fill, formatNumber } from '@/i18n/format';
-import { ProductPrice, PromotionNotice, pricingFaqValues } from '@/components/site/product-price';
+import { pricingFaqValues } from '@/components/site/product-price';
 import type { Metadata } from 'next';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { HOME_EXAMPLE_REES } from '@/lib/constants';
+import { PRIVATE_POST_MAX_REES } from '@/lib/domain/post';
 import { currentUser } from '@/lib/http/session';
 import { activeRees } from '@/lib/services/explore';
 import { favoriteReeIds } from '@/lib/services/ree-favorites';
-import { PlayIntroButton } from '@/components/video/video-cover';
 import { serverMessages } from '@/i18n/server';
 import { Icon, type IconName } from '@/components/ui/icons';
-import { ReeAvatar } from '@/components/ui/ree-avatar';
-import { DemoTrigger, HomeDemo } from '@/components/site/home-demo';
-import { RoleBadge } from '@/components/discover/role-badge';
-import { ReeFavoriteButton } from '@/components/rees/ree-favorite-button';
+import { Badge, buttonClass, ReeMarkAvatar } from '@/components/ui/kit/parts';
+import { AnswerDemo, DemoButton } from '@/components/site/answer-demo';
+import { Faq } from '@/components/site/faq';
+import { HeroLines } from '@/components/site/hero-lines';
+import { PublicPage } from '@/components/site/public-page';
+import { FavoriteButton } from '@/components/content/favorite-button';
 import { publicPage, SITE_NAME } from '@/lib/seo';
 import { publicCopyValues } from '@/lib/services/public-copy';
-import { ContentPage } from '@/components/site/content-page';
-import '@/components/site/site.css';
+import '@/components/site/pricing.css';
+import '@/components/site/about.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t, locale } = await serverMessages();
@@ -27,308 +29,163 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const FAQ = ['q1', 'q2', 'q8', 'q3', 'q4'] as const;
 
+const SOURCES = ['file', 'text', 'mic', 'code', 'globe', 'pen'] as const satisfies readonly IconName[];
+const FEATURES = ['book', 'shield', 'users'] as const satisfies readonly IconName[];
+
 /**
- * `/about` (了解 RE0; until v5 this was `/`, prototype `#/`, suite.js
- * `home`): the answer example, the six kinds of source, how it works,
- * example Rees with their 15-second introductions, the price in brief, and
- * the FAQ. `/` is now the feed (app/(product)/page.tsx). In the shell's
- * wide column since v6, as cards (content-page.css); the answer demo keeps
- * its own look (site.css).
+ * `/about` (了解 re0): what a Ree is, with a sample answer; official Rees;
+ * the six kinds of source; what it does; building one with an agent over
+ * MCP; the three steps; the price in a line and the questions.
  */
 export default async function AboutPage() {
   const [user, { t, locale }, examples, prices, welcome] = await Promise.all([currentUser(), serverMessages(), activeRees(HOME_EXAMPLE_REES, { officialOnly: true }), currentPricing(), welcomeCredits()]);
   const publicValues = await publicCopyValues(t, locale);
-  const favoriteIds = user ? await favoriteReeIds(user.id, examples.map(ree => ree.id)) : undefined;
+  const favoriteIds = user ? await favoriteReeIds(user.id, examples.map((ree) => ree.id)) : undefined;
   const h = t.site.home;
+  const a = t.publicPages.about;
   const createHref = user ? '/rees/new' : `/login?returnTo=${encodeURIComponent('/rees/new')}`;
-  const sources: [IconName, keyof typeof h.sources][] = [
-    ['file', 'document'],
-    ['text', 'markdown'],
-    ['audio', 'audio'],
-    ['github', 'github'],
-    ['globe', 'web'],
-    ['text', 'notes'],
-  ];
+  const createRel = user ? undefined : 'nofollow';
   const values = { ...pricingFaqValues(prices, locale, t.site.prices), ...publicValues };
   return (
-    <ContentPage title={t.site.visitor.aboutTitle} heading={false}>
-      <section className="xp-hero">
-        <div>
-          <p className="eyebrow">{h.pill}</p>
-          <h1 className="mt-2">
-            {h.headline1}
-            {h.headline2}
-            <em>{h.headlineEm}</em>
-          </h1>
-          <p>
-            {h.lede1}
-            <br />
-            {h.lede2}
-          </p>
-          <div className="xp-hero-actions">
-            <Link rel={user ? undefined : 'nofollow'} href={createHref} className="btn btn-sm">
-              {h.ctaCreate}
-              <Icon name="arrow" className="size-4" />
-            </Link>
-            <DemoTrigger label={h.ctaDemo} />
-          </div>
-          <div className="xp-hero-checks">
-            {welcome.credits > 0 && (
-              <span>
-                <Icon name="check" />
-                {fill(h.trialCredits, { welcomeCredits: formatNumber(welcome.credits, locale) })}
-              </span>
-            )}
-            <span>
-              <Icon name="check" />
-              {h.trialScope}
-            </span>
-          </div>
-        </div>
-        <HomeDemo />
-      </section>
-
-      <section className="xp-card">
-        <div className="xp-head">
-          <h2>{h.sourcesLead}</h2>
-        </div>
-        <div className="xp-sources">
-          {sources.map(([icon, key]) => (
-            <span key={key} className="tag">
-              <Icon name={icon} />
-              {h.sources[key]}
-            </span>
-          ))}
-        </div>
-      </section>
-
-      <section>
-        <div className="xp-head">
-          <p className="eyebrow">A SMALL IDEA. A COMPLETE EXPERIENCE.</p>
-          <h2>
-            {h.featureTitle1}
-            {h.featureTitle2}
-          </h2>
-          <p>
-            {h.featureLede1}
-            {h.featureLede2}
-          </p>
-        </div>
-        <div className="xp-grid3">
-          <article className="xp-feature">
-            <div className="xp-feature-art">
-              {(
-                [
-                  ['file', 'product-notes.md'],
-                  ['audio', 'team-conversation.m4a'],
-                  ['github', 'your-repository'],
-                ] as const
-              ).map(([icon, name]) => (
-                <span key={name} className="tag">
-                  <Icon name={icon} />
-                  {name}
-                </span>
-              ))}
-            </div>
-            <b>01 / TEACH</b>
-            <h3>{h.teach.title}</h3>
-            <p>{h.teach.body}</p>
-          </article>
-          <article className="xp-feature">
-            <div className="xp-feature-quote">
-              “{h.ask.quote1}
-              {h.ask.quote2}”
-              <small>
-                <Icon name="file" /> {h.ask.cite}
-              </small>
-            </div>
-            <b>02 / ASK</b>
-            <h3>{h.ask.title}</h3>
-            <p>{h.ask.body}</p>
-          </article>
-          <article className="xp-feature">
-            <div className="xp-feature-art">
-              <ReeAvatar size="sm" />
-              <ReeAvatar color="lilac" size="sm" />
-              <ReeAvatar color="sage" size="sm" />
-              <span>{h.connect.caption}</span>
-            </div>
-            <b>03 / CONNECT</b>
-            <h3>{h.connect.title}</h3>
-            <p>{h.connect.body}</p>
-          </article>
-        </div>
-      </section>
-
-      <section>
-        <div className="xp-head">
-          <p className="eyebrow">LESS SETUP. MORE ANSWERS.</p>
-          <h2>
-            {h.workflowTitle}
-            {h.workflowEm}
-          </h2>
-          <Link rel={user ? undefined : 'nofollow'} href={createHref} className="text-link">
-            {h.start}
-            <Icon name="arrow" className="size-3.5" />
+    <PublicPage>
+      <header className="pub-hero">
+        <span className="pub-pill">{a.pill}</span>
+        <h1>
+          <HeroLines lines={a.headline} locale={locale} />
+        </h1>
+        <p>{a.lede}</p>
+        <div className="pub-actions">
+          <Link rel={createRel} href={createHref} className={buttonClass('primary')}>
+            <Icon name="plus" className="" />
+            {a.create}
           </Link>
+          <DemoButton label={h.ctaDemo} />
         </div>
-        <div className="xp-grid3">
-          {(
-            [
-              ['01', 'step1'],
-              ['02', 'step2'],
-              ['03', 'step3'],
-            ] as const
-          ).map(([number, key]) => (
-            <article key={key} className="xp-step">
-              <b>{number}</b>
-              <h3>{h[key].title}</h3>
-              <p>{h[key].body}</p>
-            </article>
-          ))}
-        </div>
-      </section>
+        <p className="pub-fine">{welcome.credits > 0 ? fill(a.fine, { welcomeCredits: formatNumber(welcome.credits, locale) }) : a.fineNoGift}</p>
+      </header>
 
-      <section className="scroll-mt-24" id="home-ree-examples">
-        <div className="xp-head">
-          <p className="eyebrow">A COMPANION FOR EVERY CURIOSITY</p>
-          <h2>
-            {h.examplesTitle}
-            {h.examplesEm}
-          </h2>
-          <Link href="/explore" className="text-link">
-            {h.more}
-            <Icon name="arrow" className="size-3.5" />
-          </Link>
-          <p>{examples.length ? t.discover.home.note : h.examplesNote}</p>
-        </div>
-        <div className="xp-grid3">
-          {/* Official Rees only, pinned then most active; the illustrative three only while there are none. */}
+      <AnswerDemo />
+
+      <section id="home-ree-examples" className="pub-section about-rees">
+        <p className="pub-fine">{examples.length ? a.official : a.samplesNote}</p>
+        {/* Official Rees only, pinned then most active; three marked as examples only while there are none. */}
+        <div className="about-ree-cards">
           {examples.length
             ? examples.map((ree) => (
-                <article key={ree.id} className="xp-ree">
-                  <div className="xp-ree-top">
-                    <ReeAvatar avatar={ree.avatarBlob} color={ree.color} size="sm" />
-                    {/* A Ree with an introduction plays it here (15s). */}
-                    <div className="flex items-center gap-1">
-                      {ree.video && <PlayIntroButton video={ree.video} name={ree.name} href={`/r/${ree.slug}`} linkLabel={t.video.dialog.details} label="15s" className="btn-ghost btn-sm" />}
-                      {ree.ownerId !== user?.id && <ReeFavoriteButton ree={ree} favorite={favoriteIds?.includes(ree.id)} returnTo="/about#home-ree-examples" />}
-                    </div>
-                  </div>
-                  <h3>
-                    {ree.name}
-                    <RoleBadge role={ree.role} />
-                  </h3>
+                <article key={ree.id}>
+                  <ReeMarkAvatar ree={{ id: ree.id, name: ree.name, avatar: ree.avatarBlob, color: ree.color }} />
+                  <h3>{ree.name}</h3>
                   <p className="line-clamp-3">{ree.description}</p>
-                  <div className="xp-ree-foot">
-                    <span className="mono">
-                      {ree.price} <small>{h.perAnswer}</small>
-                    </span>
-                    <Link href={`/r/${ree.slug}`} className="text-link">
-                      {h.details}
-                      <Icon name="arrow" className="size-3.5" />
+                  <ReePrice price={ree.price} unit={a.perAnswer} />
+                  <div className="about-ree-foot">
+                    {ree.ownerId !== user?.id && <FavoriteButton ree={ree} favorite={favoriteIds?.includes(ree.id)} returnTo="/about#home-ree-examples" look="icon" />}
+                    <Link href={`/r/${ree.slug}`} className={buttonClass('secondary', { small: true })}>
+                      {a.details}
+                      <span className="ui-sr">{ree.name}</span>
                     </Link>
                   </div>
                 </article>
               ))
-            : (
-                [
-                  ['design', 'default'],
-                  ['code', 'lilac'],
-                  ['read', 'sand'],
-                ] as const
-              ).map(([key, color]) => (
-                <article key={key} className="xp-ree">
-                  <div className="xp-ree-top">
-                    <ReeAvatar color={color} size="sm" />
-                    <span className="tag">{h.example}</span>
-                  </div>
+            : (['design', 'code', 'read'] as const).map((key) => (
+                <article key={key}>
+                  <ReeMarkAvatar ree={{ id: key, name: h.examples[key].name }} />
                   <h3>{h.examples[key].name}</h3>
                   <p>{h.examples[key].body}</p>
-                  <div className="xp-ree-foot">
-                    <span className="mono">
-                      {h.examples[key].fee} <small>{h.perAnswer}</small>
-                    </span>
+                  <ReePrice price={h.examples[key].fee} unit={a.perAnswer} />
+                  <div className="about-ree-foot">
+                    <Badge>{h.example}</Badge>
                   </div>
                 </article>
               ))}
         </div>
       </section>
 
-      <section className="xp-card xp-plan">
-        <div>
-          <p className="eyebrow">SIMPLE CREDITS. CLEAR VALUE.</p>
-          <h2 className="text-[15px] font-[750]">
-            {h.priceTitle1}
-            {h.priceTitle2}
-          </h2>
-          <p>
-            {h.priceBody1}
-            <br />
-            {h.priceBody2}
-          </p>
-          <Link href="/pricing" className="btn-secondary btn-sm">
-            {h.priceCta}
-            <Icon name="arrow" className="size-4" />
-          </Link>
-        </div>
-        <div className="xp-tier">
-          <div className="flex items-center justify-between">
-            <span className="eyebrow">PLAN</span>
-            <span className="tag blue">{h.monthly}</span>
-          </div>
-          <p className="xp-price">
-            <ProductPrice price={prices.plan} kind="plan" locale={locale} labels={t.site.prices} />
-            <small>/ {h.perMonth}</small>
-          </p>
-          <PromotionNotice price={prices.plan} kind="plan" locale={locale} labels={t.site.prices} />
-          <p className="xp-credits">{formatNumber(prices.plan.credits, locale)} credits</p>
-          <ul>
-            {[h.planPerk1, h.planPerk2, h.planPerk3].map((perk) => (
-              <li key={perk}>
-                <Icon name="check" />
-                {perk}
-              </li>
-            ))}
-          </ul>
-        </div>
+      <section className="pub-section">
+        <h2>{a.sourcesTitle}</h2>
+        <ul className="about-sources">
+          {SOURCES.map((icon, index) => (
+            <li key={a.sources[index]}>
+              <Icon name={icon} className="" />
+              <b>{a.sources[index]}</b>
+            </li>
+          ))}
+        </ul>
       </section>
 
-      <section className="xp-card">
-        <div className="xp-head">
-          <p className="eyebrow">{t.site.faq.eyebrow}</p>
-          <h2>
-            {h.faqTitle1}
-            {h.faqTitle2}
-          </h2>
-        </div>
-        <div className="xp-faq">
-          {FAQ.map((key) => (
-            <details key={key}>
-              <summary>
-                {t.site.faq[key].q}
-                <Icon name="plus" />
-              </summary>
-              <p>{fill(t.site.faq[key].a, values)}</p>
-            </details>
+      <section className="pub-section">
+        <p className="pub-eyebrow">{a.featEyebrow}</p>
+        <div className="pub-tiles about-feat">
+          {FEATURES.map((icon, index) => (
+            <div key={icon}>
+              <Icon name={icon} className="" />
+              <h3>{a.feat[index]!.title}</h3>
+              <p>{fill(a.feat[index]!.body, { maxRees: String(PRIVATE_POST_MAX_REES) })}</p>
+            </div>
           ))}
         </div>
       </section>
 
-      <section className="xp-cta">
-        <div>
-          <p className="eyebrow text-[#c4cce0]">YOUR KNOWLEDGE. A NEW POSSIBILITY.</p>
-          <h2>
-            {h.finalTitle}
-            <em>{h.finalEm}</em>
-          </h2>
-          {welcome.credits > 0 && <p>{fill(h.finalNote, { welcomeCredits: formatNumber(welcome.credits, locale) })}</p>}
-        </div>
-        <Link rel={user ? undefined : 'nofollow'} href={createHref} className="btn btn-sm">
-          {h.ctaCreate}
-          <Icon name="arrow" className="size-4" />
+      <section className="pub-section about-agent">
+        <h2>{a.agentTitle}</h2>
+        <p className="pub-fine">{a.agentBody}</p>
+        <Steps items={a.agentSteps} four />
+        <Link href={user ? '/settings?tab=api' : `/login?returnTo=${encodeURIComponent('/settings?tab=api')}`} rel={createRel} className="ui-link">
+          <Icon name="plug" className="" />
+          {a.agentLink}
+          <Icon name="arrow" className="" />
         </Link>
       </section>
-    </ContentPage>
+
+      <section className="pub-section">
+        <h2>{a.stepsTitle}</h2>
+        <Steps items={a.steps} />
+      </section>
+
+      <section className="pub-section">
+        <h2>{a.priceTitle}</h2>
+        <p className="pub-fine">
+          {a.priceBody}{' '}
+          <Link href="/pricing" className="ui-link">
+            {a.priceLink}
+            <Icon name="arrow" className="" />
+          </Link>
+        </p>
+      </section>
+
+      <section className="pub-section">
+        <h2>{a.faqTitle}</h2>
+        <Faq items={FAQ.map((key) => ({ q: t.site.faq[key].q, a: fill(t.site.faq[key].a, values) }))} />
+      </section>
+
+      <section className="pub-hero is-last">
+        <h2>{a.ctaTitle}</h2>
+        <Link rel={createRel} href={createHref} className={buttonClass('primary')}>
+          {a.cta}
+        </Link>
+      </section>
+    </PublicPage>
+  );
+}
+
+function Steps({ items, four = false }: { items: readonly string[]; four?: boolean }) {
+  return (
+    <ol className={four ? 'about-steps is-four' : 'about-steps'}>
+      {items.map((item, index) => (
+        <li key={item}>
+          <span className="pub-step" aria-hidden="true">
+            {index + 1}
+          </span>
+          <b>{item}</b>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function ReePrice({ price, unit }: { price: number | string; unit: string }) {
+  return (
+    <p>
+      <b>{price}</b> {unit}
+    </p>
   );
 }

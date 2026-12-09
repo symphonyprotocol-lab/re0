@@ -5,7 +5,7 @@ import { QUERY_BASE_FEE } from '@/lib/constants';
 import { PUBLIC_QA_ASK_ANCHOR } from '@/lib/domain/public-qa';
 import type { ReeCard } from '@/lib/services/explore';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber, formatRelative } from '@/i18n/format';
+import { fill, formatNumber, formatRelative, plural } from '@/i18n/format';
 import { Icon } from '@/components/ui/icons';
 import { ReeAvatar } from '@/components/ui/ree-avatar';
 import { useToast } from '@/components/ui/toast';
@@ -96,11 +96,11 @@ export function FeedRee({ ree, from, favorite, viewerId, pinned = false, now }: 
           </div>
         </div>
         <div className="feed-ree-pulse">
-          {ree.asked7 > 0 && <span className="feed-ree-live">{fill(c.weekQuestions, { n: n(ree.asked7) })}</span>}
-          <span>{ree.publicQa > 0 ? fill(c.publicQa, { n: n(ree.publicQa) }) : c.noPublicQa}</span>
+          {ree.asked7 > 0 && <span className="feed-ree-live">{fill(plural(ree.asked7, c.weekQuestions), { n: n(ree.asked7) })}</span>}
+          <span>{ree.publicQa > 0 ? fill(plural(ree.publicQa, c.publicQa), { n: n(ree.publicQa) }) : c.noPublicQa}</span>
           <span className="inline-flex items-center gap-1">
             <Icon name="file" className="size-[11px]" />
-            {fill(c.sources, { n: n(ree.sources) })}
+            {fill(plural(ree.sources, c.sources), { n: n(ree.sources) })}
           </span>
         </div>
         <div className="feed-ree-actions">

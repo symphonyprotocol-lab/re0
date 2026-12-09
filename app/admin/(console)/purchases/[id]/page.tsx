@@ -6,10 +6,13 @@ import { param } from '@/lib/domain/list';
 import { purchaseDetail } from '@/lib/services/admin-purchases';
 import { formatCentsUsd } from '@/lib/domain/payouts';
 import { serverMessages } from '@/i18n/server';
-import { fill, formatDateTime, formatNumber } from '@/i18n/format';
-import { Clip, DetailSection, Fields, PageHead, Person, RecordsTable, Tag } from '@/components/admin/list-kit';
-import { CI } from '@/components/admin/console-icon';
+import { fill, formatNumber } from '@/i18n/format';
+import { Clip, DetailSection, Fields, PageHead, RecordsTable, Tag } from '@/components/admin/list-kit';
 import { ConsolePage, ConsoleTopbar } from '@/components/admin/console-topbar';
+import { shortTime } from '@/components/admin/payout-kit';
+import { Note } from '@/components/ui/kit/parts';
+import { CodeBlock, Fine } from '@/components/ui/kit/records';
+import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -36,10 +39,10 @@ function outcomeTone(outcome: string): 'green' | 'orange' | 'red' | 'grey' {
 }
 
 /**
- * `/admin/purchases/[id]` (prototype admin-records.js `detail()`), read-only:
- * the payment, its grant, the ledger rows and debts it caused, and every
- * Paddle notification about it ("Webhook 冲回结果"). The stored notifications
- * are part of the page, so every load with any is a recorded view.
+ * `/admin/purchases/[id]` (the mockup's 交易详情), read-only: the payment,
+ * its grant, the debts it caused, the ledger rows and every Paddle
+ * notification about it ("Webhook 冲回结果"). The stored notifications are
+ * part of the page, so every load with any is a recorded view.
  */
 export default async function PurchaseDetailPage({ params, searchParams }: Props) {
   const administrator = await requireAdministrator();
@@ -56,10 +59,11 @@ export default async function PurchaseDetailPage({ params, searchParams }: Props
   const from = backTo(param(query, 'from'));
   const self = `/admin/purchases/${id}${from !== '/admin/purchases' ? `?from=${encodeURIComponent(from)}` : ''}`;
   const n = (value: number) => formatNumber(value, locale);
-  const time = (value: Date | null | undefined) => (value ? formatDateTime(value, locale) : '—');
+  const signed = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${n(Math.abs(value))}`;
+  const day = (value: Date | null | undefined) => (value ? shortTime(value).replace(/ \d\d:\d\d$/, '') : '—');
   const paid = purchase.currency === 'USD' ? formatCentsUsd(purchase.amountMinor) : `${(purchase.amountMinor / 100).toFixed(2)} ${purchase.currency}`;
   const amount = purchase.earnedMinor > 0 ? `${paid} · ${fill(p.earned, { usd: formatCentsUsd(purchase.earnedMinor), credits: n(purchase.earnedCredits) })}` : paid;
-  const mono = (value: string) => <span className="mono">{value}</span>;
+  const mono = (value: string) => <span className="cn-mono">{value}</span>;
 
   return (
     <ConsolePage>
@@ -70,105 +74,102 @@ export default async function PurchaseDetailPage({ params, searchParams }: Props
           { label: data.name },
         ]}
       />
-      <div className="admin-record-detail">
-        <PageHead title={d.title} lede={data.name} />
-        <div className="info-strip mb16">
-          <CI name="info" />
-          <span>{d.refundNote}</span>
-        </div>
-        <DetailSection title={d.record}>
-          <Fields
-            items={[
-              [d.transaction, purchase.paddleTransactionId ? mono(purchase.paddleTransactionId) : '—'],
-              [d.status, <Tag key="status" tone={purchase.status === 'paid' ? 'green' : purchase.status === 'refunded' ? 'grey' : 'red'}>{p.status[purchase.status]}</Tag>],
-              [d.created, time(purchase.createdAt)],
-              [d.user, <Person key="user" name={data.name} email={data.email} href={`/admin/users/${purchase.userId}?tab=purchases&from=${encodeURIComponent(self)}`} />],
-              [d.type, p.kinds[purchase.kind]],
-              [d.quantity, n(purchase.quantity)],
-              [d.amount, amount],
-              [d.credits, n(purchase.credits)],
-              [d.reversed, n(purchase.reversedCredits)],
-              ...(purchase.paddleSubscriptionId ? [[d.subscription, mono(purchase.paddleSubscriptionId)] as [ReactNode, ReactNode]] : []),
-              ...(purchase.kind === 'plan' ? [[d.period, purchase.periodStart && purchase.periodEnd ? `${time(purchase.periodStart)} — ${time(purchase.periodEnd)}` : '—'] as [ReactNode, ReactNode]] : []),
-            ]}
-          />
-        </DetailSection>
+      <PageHead title={d.title} lede={data.name} />
+      <Note tone="info">{d.refundNote}</Note>
+      <DetailSection title={d.record}>
+        <Fields
+          items={[
+            [d.transaction, purchase.paddleTransactionId ? mono(purchase.paddleTransactionId) : '—'],
+            [d.status, <Tag key="status" tone={purchase.status === 'paid' ? 'green' : purchase.status === 'refunded' ? 'grey' : 'red'}>{p.status[purchase.status]}</Tag>],
+            [d.created, shortTime(purchase.createdAt)],
+            [
+              d.user,
+              <Link key="user" className="cn-money-link" href={`/admin/users/${purchase.userId}?tab=purchases&from=${encodeURIComponent(self)}`}>
+                {data.name} · {data.email}
+              </Link>,
+            ],
+            [d.type, `${p.kinds[purchase.kind]} × ${n(purchase.quantity)}`],
+            [d.amount, amount],
+            [d.credits, n(purchase.credits)],
+            [d.reversed, n(purchase.reversedCredits)],
+            ...(purchase.paddleSubscriptionId ? [[d.subscription, mono(purchase.paddleSubscriptionId)] as [ReactNode, ReactNode]] : []),
+            ...(purchase.kind === 'plan' ? [[d.period, purchase.periodStart && purchase.periodEnd ? `${day(purchase.periodStart)} – ${day(purchase.periodEnd)}` : '—'] as [ReactNode, ReactNode]] : []),
+          ]}
+        />
+      </DetailSection>
 
+      <div className="cn-2">
         <DetailSection title={d.grant}>
           {grant ? (
             <Fields
               items={[
                 [d.grantAmount, n(grant.amount)],
                 [d.remaining, n(grant.remaining)],
-                [d.expires, grant.expiresAt ? time(grant.expiresAt) : d.never],
-                [t.consoleUsers.detail.credits.columns.time, time(grant.createdAt)],
+                [d.expires, grant.expiresAt ? day(grant.expiresAt) : d.never],
               ]}
             />
           ) : (
-            <p className="muted small">{d.noGrant}</p>
+            <Fine>{d.noGrant}</Fine>
           )}
         </DetailSection>
-
-        <DetailSection title={d.ledger}>
-          <RecordsTable
-            label={t.console.list.tableRegion}
-            empty={d.noLedger}
-            head={[d.ledgerColumns.item, d.ledgerColumns.delta, d.ledgerColumns.note, d.ledgerColumns.time]}
-            rows={entries.map((entry) => [
-              t.billing.reasons[entry.reason] ?? entry.reason,
-              <span key="delta" className="mono">
-                {entry.delta > 0 ? '+' : ''}
-                {n(entry.delta)}
-              </span>,
-              <Clip key="note" value={entry.note || null} />,
-              time(entry.createdAt),
-            ])}
-          />
-        </DetailSection>
-
         <DetailSection title={d.debts}>
-          <RecordsTable
-            label={t.console.list.tableRegion}
-            empty={d.noDebts}
-            head={[d.debtColumns.amount, d.debtColumns.remaining, d.debtColumns.created, d.debtColumns.cleared]}
-            rows={debts.map((debt) => [
-              <span key="amount" className="mono">
-                {n(debt.amount)}
-              </span>,
-              <span key="remaining" className="mono">
-                {n(debt.remaining)}
-              </span>,
-              time(debt.createdAt),
-              debt.clearedAt ? time(debt.clearedAt) : d.notCleared,
-            ])}
-          />
-        </DetailSection>
-
-        <DetailSection title={d.webhook}>
-          <p className="form-hint mb16">{d.webhookHint}</p>
-          {events.length === 0 ? (
-            <p className="muted small">{d.noEvents}</p>
+          {debts.length === 0 ? (
+            <Fine>{d.noDebts}</Fine>
           ) : (
-            events.map((event) => (
-              <Fragment key={event.id}>
-                <Fields
-                  items={[
-                    [<span key="type" className="mono">{event.eventType}</span>, <Tag key="outcome" tone={outcomeTone(event.outcome)}>{event.outcome}</Tag>],
-                    [d.eventColumns.occurred, time(event.occurredAt)],
-                    [d.eventColumns.received, time(event.receivedAt)],
-                  ]}
-                />
-                <details className="mb16">
-                  <summary className="text-link">
-                    {d.payload} · <span className="mono">{event.id}</span>
-                  </summary>
-                  <pre>{JSON.stringify(event.payload, null, 2)}</pre>
-                </details>
-              </Fragment>
+            debts.map((debt, index) => (
+              <Fields
+                key={index}
+                items={[
+                  ...(debts.length > 1 ? [[d.debtColumns.created, shortTime(debt.createdAt)] as [ReactNode, ReactNode]] : []),
+                  [d.debtColumns.amount, n(debt.amount)],
+                  [d.debtColumns.remaining, n(debt.remaining)],
+                  [d.debtColumns.cleared, debt.clearedAt ? shortTime(debt.clearedAt) : d.notCleared],
+                ]}
+              />
             ))
           )}
         </DetailSection>
       </div>
+
+      <DetailSection title={d.ledger}>
+        <RecordsTable
+          label={d.ledger}
+          empty={d.noLedger}
+          widths={[1.3, 0.7, 1, 0.9]}
+          head={[d.ledgerColumns.item, d.ledgerColumns.delta, d.ledgerColumns.note, d.ledgerColumns.time]}
+          rows={entries.map((entry) => [
+            /* The credit itself names what was bought, as the mockup's 充值到账 · Pack. */
+            `${t.billing.reasons[entry.reason] ?? entry.reason}${entry.delta > 0 && entry.reason === 'purchase' ? ` · ${p.kinds[purchase.kind]}` : ''}`,
+            signed(entry.delta),
+            <Clip key="note" value={entry.note || null} />,
+            shortTime(entry.createdAt),
+          ])}
+        />
+      </DetailSection>
+
+      <DetailSection title={d.webhook}>
+        <Fine>{d.webhookHint}</Fine>
+        {events.length === 0 ? (
+          <Fine>{d.noEvents}</Fine>
+        ) : (
+          events.map((event) => (
+            <Fragment key={event.id}>
+              <p className="cn-money-event">
+                <b>{event.eventType}</b> <Tag tone={outcomeTone(event.outcome)}>{event.outcome}</Tag> <small title={`${d.eventColumns.occurred} ${shortTime(event.occurredAt)}`}>{shortTime(event.receivedAt)}</small>
+              </p>
+              <CodeBlock
+                summary={
+                  <>
+                    {d.payload} · <span className="cn-mono">{event.id}</span>
+                  </>
+                }
+              >
+                {JSON.stringify(event.payload, null, 2)}
+              </CodeBlock>
+            </Fragment>
+          ))
+        )}
+      </DetailSection>
     </ConsolePage>
   );
 }

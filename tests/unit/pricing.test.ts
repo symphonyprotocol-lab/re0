@@ -58,7 +58,9 @@ describe('scheduled pricing', () => {
       expect(html).toContain('15.00');
       const faq = fill(t.site.faq.q3.a, pricingFaqValues({ plan: price, pack: defaultPrice('pack') }, locale, t.site.prices));
       expect(faq).toContain('7.99');
-      expect(faq).toContain('15.00');
+      /* Running text drops a whole dollar's ".00" (v48); the price card keeps it. */
+      expect(faq).toContain('$15 ');
+      expect(faq).not.toContain('15.00');
       expect(faq).toContain('65,000');
       expect(faq).toContain('100,000');
       expect(faq).not.toContain('{');

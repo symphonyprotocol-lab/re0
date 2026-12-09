@@ -1,20 +1,31 @@
 import type { Metadata } from 'next';
+import { notFound, redirect } from 'next/navigation';
+import { NewRee } from '@/components/ree-create/new-ree';
+import { NewReeSteps } from '@/components/ree-create/new-ree-steps';
 import { newReeDraft } from '@/lib/domain/ree';
 import { currentUser } from '@/lib/http/session';
-import { getDraft } from '@/lib/services/rees';
+import { db } from '@/lib/infra/db';
+import { getDraft, ownedRee } from '@/lib/services/rees';
 import { serverMessages } from '@/i18n/server';
-import { SetupWizard } from '@/components/rees/setup-wizard';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await serverMessages();
-  return { title: t.reeSetup.wizard.title };
+  return { title: t.reeCreate.title };
 }
 
-/** `/rees/new?step=1..4`: resumes the saved draft at the requested step, never past the furthest one reached. */
-export default async function NewReePage({ searchParams }: { searchParams: Promise<{ step?: string }> }) {
+type Props = { searchParams: Promise<{ ree?: string | string[] }> };
+
+/**
+ * `/rees/new` is the saved draft before its Ree is made (an old `?step=` is
+ * ignored); `/rees/new?ree=…&step=1..3` is the rest, once it exists. Its
+ * owner is checked on every load. Loading either one makes nothing.
+ */
+export default async function NewReePage({ searchParams }: Props) {
   const user = (await currentUser())!;
-  const draft = (await getDraft(user.id)) ?? newReeDraft();
-  const requested = Number((await searchParams).step);
-  const step = Math.min(Number.isInteger(requested) && requested >= 1 ? requested : draft.step, draft.reached, 4);
-  return <SetupWizard initialDraft={{ ...draft, step }} />;
+  const params = await searchParams;
+  if (params.ree === undefined) return <NewRee key={user.id} owner={user.id} initialDraft={(await getDraft(user.id)) ?? newReeDraft()} />;
+  const ree = typeof params.ree === 'string' ? await ownedRee(db(), user.id, params.ree) : null;
+  if (!ree) notFound();
+  if (ree.isPublished || ree.moderatedAt) redirect(`/rees/${ree.id}/settings`);
+  return <NewReeSteps key={`${user.id}:${ree.id}`} ree={JSON.parse(JSON.stringify(ree))} />;
 }

@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { db, schema } from '@/lib/infra/db';
 import { newReeDraft } from '@/lib/domain/ree';
 import { createSession } from '@/lib/services/auth';
-import { createReeFromDraft, deleteRee, saveDraft, setReePublished } from '@/lib/services/rees';
+import { createReeFromDraft, deleteRee, saveDraft } from '@/lib/services/rees';
 import sitemap from '@/app/sitemap';
 import { GET as sitemapIndex } from '@/app/sitemap-index.xml/route';
 import { sitemapIds } from '@/lib/sitemaps';
@@ -12,6 +12,7 @@ import { authorOthers, authorOthersPages, publicAuthorOthers, publicReeBySlug } 
 import { PUBLIC_LIST_PAGE_SIZE, REE_CATEGORIES } from '@/lib/constants';
 import { explore } from '@/lib/services/explore';
 import { crawlable } from '../fixtures/robots-match';
+import { publishForTest } from '../fixtures/publish';
 
 const suite = TEST_DATABASE_URL ? describe : describe.skip;
 
@@ -22,7 +23,7 @@ async function person() {
 async function ree(ownerId: string, { published = true } = {}) {
   await saveDraft(ownerId, { ...newReeDraft(), name: uniqueName('Ree'), category: 'technology', isPublic: true, isPublished: true, step: 3, reached: 3 });
   const created = (await createReeFromDraft(ownerId)).ree;
-  if (published) await setReePublished(ownerId, created.id, true);
+  if (published) await publishForTest(ownerId, created.id);
   return created;
 }
 
@@ -77,7 +78,7 @@ suite('sitemap', () => {
     await ree(await person());
     const pages = (await sitemap({ id: 'pages' })).map((entry) => entry.url);
     for (const category of REE_CATEGORIES) {
-      const { total } = await explore({ q: '', category, sort: 'active' }, { cursor: null, size: 1 }, { includeIntros: false });
+      const { total } = await explore({ q: '', category, sort: 'active' }, { cursor: null, size: 1 });
       for (const locale of ['zh', 'en']) expect(pages.includes(`https://re0.test/${locale}/explore?category=${category}`)).toBe(total > 0);
     }
     expect(pages).toContain('https://re0.test/en/explore?category=technology');

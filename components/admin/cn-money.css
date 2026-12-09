@@ -1,0 +1,70 @@
+/*
+ * The console's money pages (KYC, purchases, payouts and their records) in
+ * the mockup's 管理后台 look: only what the kit's record parts and
+ * console.css do not already draw.
+ */
+
+/* ---- Small shared bits ---- */
+.cn-money-err { color: var(--color-re-err-text); font-size: 12px; font-weight: 800; }
+.cn-money-min { width: 110px; }
+.cn-money-total { font-size: 12.5px; }
+.cn-money-total b { font-weight: 900; font-variant-numeric: tabular-nums; }
+.cn-money-bar { outline-offset: 2px; }
+.cn-money-bar:focus-visible { outline: 3px solid #7aa7ff; border-radius: 8px; }
+.cn-money-wrap { white-space: pre-line; }
+.cn-money-link { color: var(--color-re-coral-600); font-weight: 700; }
+.cn-money-link:hover { text-decoration: underline; }
+.cn-money-inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cn-money-flagged { color: var(--color-re-warn-text); }
+
+/* ---- KYC photos and Paddle events ---- */
+.cn-money-doc { display: grid; gap: 6px; margin: 0; min-width: 0; }
+.cn-money-doc img { display: block; width: 100%; height: 110px; border-radius: 12px; object-fit: cover; background: var(--color-re-bg); }
+.cn-money-doc .cn-doc { gap: 4px; align-content: center; }
+.cn-money-doc .cn-doc svg { width: 20px; height: 20px; }
+.cn-money-doc figcaption { color: var(--color-re-muted); font-size: 11.5px; font-weight: 800; }
+.cn-money-event { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; }
+.cn-money-event small { color: var(--color-re-muted); font-size: 11.5px; }
+
+/* ---- The reporting period's date and its calendar ---- */
+.cn-money-period { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cn-money-date { position: relative; display: flex; align-items: center; gap: 6px; color: var(--color-re-muted); font-size: 11.5px; font-weight: 800; }
+.cn-money-trigger { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: var(--radius-re-pill); background: var(--color-re-card); box-shadow: var(--shadow-re-sm); color: var(--color-re-ink); font-size: 12px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.cn-money-trigger svg { flex: none; width: 14px; height: 14px; color: var(--color-re-muted); }
+.cn-money-trigger[aria-expanded='true'] { outline: 2px solid var(--color-re-coral-600); }
+.cn-money-cal { position: absolute; top: calc(100% + 8px); left: 0; z-index: 30; display: grid; gap: 10px; width: 300px; max-width: calc(100vw - 32px); padding: 12px; border-radius: 16px; background: var(--color-re-card); box-shadow: var(--shadow-re-lg); color: var(--color-re-ink); font-size: 12px; }
+.cn-money-cal[hidden] { display: none; }
+.cn-money-cal button { border-radius: 8px; color: var(--color-re-ink); font-size: 12px; font-weight: 700; cursor: pointer; }
+.cn-money-cal button:enabled:hover { background: var(--color-re-bg); }
+.cn-money-cal button[aria-pressed='true'] { background: var(--color-re-coral-600); color: #fff; }
+.cn-money-cal button[data-in-range] { background: var(--color-re-coral-50); }
+.cn-money-cal button:disabled { opacity: 0.4; cursor: not-allowed; }
+.cn-money-cal button:focus-visible { outline: 3px solid #7aa7ff; outline-offset: 1px; }
+.cn-money-cal .is-out { color: var(--color-re-muted); }
+.cn-money-cal select { padding: 3px 6px; border: 1px solid var(--color-re-line); border-radius: 8px; background: var(--color-re-card); color: var(--color-re-ink); font-size: 12px; font-weight: 800; }
+.cn-money-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.cn-money-presets button { padding: 5px 4px; background: var(--color-re-bg); white-space: nowrap; }
+.cn-money-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.cn-money-fields button { display: grid; gap: 2px; padding: 6px 8px; background: var(--color-re-bg); text-align: left; }
+.cn-money-fields small { color: var(--color-re-muted); font-size: 10.5px; }
+.cn-money-fields button[aria-pressed='true'] small { color: inherit; }
+.cn-money-calhead,
+.cn-money-calhead > div { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.cn-money-calnav { display: grid; place-items: center; width: 26px; height: 26px; }
+.cn-money-calnav svg { width: 13px; height: 13px; }
+.cn-money-calnav.is-prev svg { transform: rotate(180deg); }
+.cn-money-wd,
+.cn-money-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+.cn-money-wd { color: var(--color-re-muted); font-size: 10.5px; font-weight: 800; }
+.cn-money-wd.is-weeks { grid-template-columns: 0.7fr repeat(7, minmax(0, 1fr)); }
+.cn-money-days button { position: relative; height: 30px; }
+.cn-money-days [aria-current='date']::after { content: ''; position: absolute; bottom: 3px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--color-re-coral-600); }
+.cn-money-weeks { display: grid; gap: 3px; }
+.cn-money-weeks button { display: grid; grid-template-columns: 0.7fr repeat(7, minmax(0, 1fr)); align-items: center; gap: 2px; height: 30px; }
+.cn-money-weeks small { color: var(--color-re-muted); font-size: 10px; }
+.cn-money-months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.cn-money-months button { height: 40px; background: var(--color-re-bg); }
+
+@media (max-width: 560px) {
+  .cn-money-cal { position: fixed; top: auto; right: 12px; bottom: 12px; left: 12px; width: auto; max-width: none; }
+}

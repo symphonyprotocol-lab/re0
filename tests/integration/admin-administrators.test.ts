@@ -9,9 +9,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { and, eq, sql } from 'drizzle-orm';
+import { TEST_DATABASE_URL, uniqueName } from './setup';
 import { ADMIN_INVITE_TTL_MS } from '@/lib/constants';
 import { ADMIN_SESSION_COOKIE } from '@/lib/http/cookies';
-import { TEST_DATABASE_URL, uniqueName } from './setup';
 import { consoleAdministrator } from '../fixtures/console-administrator';
 
 const request = vi.hoisted(() => ({ token: '' }));

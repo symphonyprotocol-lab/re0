@@ -1,0 +1,10 @@
+/* The not-found card (not-found-card.tsx), inside a `.ui` root. */
+.missing-card {
+  box-sizing: border-box;
+  width: min(560px, 100%);
+  margin: 40px auto;
+}
+.missing-card h1 {
+  font-size: 18px;
+  font-weight: 900;
+}

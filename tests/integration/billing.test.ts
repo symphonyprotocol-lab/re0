@@ -37,6 +37,13 @@ const DAY = 24 * 60 * 60 * 1000;
 const start = new Date('2026-11-01T00:00:00Z');
 const end = new Date('2026-12-01T00:00:00Z');
 const during = new Date('2026-11-10T00:00:00Z');
+/*
+ * When the checkouts `ours()` leaves behind were made: before every other
+ * date here. Tests fix their own "now", so a row made at the real time would
+ * count as still open once the real date reached theirs, and `startCheckout`
+ * would cancel it in Paddle.
+ */
+const CHECKOUT_MADE = new Date('2026-09-30T00:00:00Z');
 
 async function newUser(): Promise<string> {
   const subject = uniqueName('buyer');
@@ -133,14 +140,14 @@ async function ours(event: { event_type: string; data: unknown }) {
   if (event.event_type.startsWith('transaction.') && data.origin === 'web') {
     await db()
       .insert(schema.paddleCheckout)
-      .values({ paddleTransactionId: data.id, userId, kind, quantity: data.items?.[0]?.quantity ?? 1, unitCredits: credits })
+      .values({ paddleTransactionId: data.id, userId, kind, quantity: data.items?.[0]?.quantity ?? 1, unitCredits: credits, createdAt: CHECKOUT_MADE })
       .onConflictDoNothing();
   }
   if (event.event_type.startsWith('subscription.') && !data.transaction_id) {
     const [held] = await db().select({ id: schema.subscription.id }).from(schema.subscription).where(eq(schema.subscription.paddleSubscriptionId, data.id)).limit(1);
     if (held) return;
     data.transaction_id = id('txn');
-    await db().insert(schema.paddleCheckout).values({ paddleTransactionId: data.transaction_id, userId, kind: 'plan', quantity: 1, unitCredits: 50_000 });
+    await db().insert(schema.paddleCheckout).values({ paddleTransactionId: data.transaction_id, userId, kind: 'plan', quantity: 1, unitCredits: 50_000, createdAt: CHECKOUT_MADE });
   }
 }
 
@@ -568,7 +575,7 @@ describeWithDb('billing reporting periods', () => {
     expect((await billing.listEntries(userId, { ...base, period: 'month', date: '2026-11-01' })).total).toBe(3);
     expect((await billing.listEntries(userId, { ...base, period: 'custom', date: '2026-11-02', start: '2026-11-01', end: '2026-11-02' })).total).toBe(3);
     expect((await billing.listEntries(userId, { ...base, q: '100%' })).total).toBe(4);
-    expect((await billing.listEntries(userId, { ...base, q: 'missing' })).summary).toEqual({ spend: 0, income: 0, purchases: 0 });
+    expect((await billing.listEntries(userId, { ...base, q: 'missing' })).summary).toEqual({ spend: 0, income: 0, purchases: 0, bounty: 0 });
     const page = await billing.listEntries(userId, { ...base, period: 'day', date: '2026-11-01', size: 1, page: 2 });
     expect(page).toMatchObject({ total: 2, page: 2, summary: { spend: 10 } });
     expect(page.items).toHaveLength(1);
@@ -590,12 +597,12 @@ describeWithDb('billing reporting periods', () => {
     const base = { activity: 'all' as const, page: 1, size: 20, period: 'day' as const, date: '2026-11-03', q: 'Reporting Ree' };
     expect((await billing.listEntries(userId, { ...base, date: '2026-11-02', q: '' })).summary.spend).toBe(0);
     const result = await billing.listEntries(userId, base);
-    expect(result.summary).toEqual({ spend: 27, income: 50, purchases: 1000 });
+    expect(result.summary).toEqual({ spend: 27, income: 50, purchases: 1000, bounty: 0 });
     expect(result.items.every((entry) => entry.reeName === 'Reporting Ree')).toBe(true);
     expect((await billing.listEntries(userId, { ...base, activity: 'income' })).summary).toEqual(result.summary);
     await db().update(schema.user).set({ role: 'official' }).where(eq(schema.user.id, userId));
     const official = await billing.listEntries(userId, { ...base, activity: 'income' });
     expect(official.activity).toBe('all');
-    expect(official.summary).toEqual({ spend: 27, income: 0, purchases: 1000 });
+    expect(official.summary).toEqual({ spend: 27, income: 0, purchases: 1000, bounty: 0 });
   });
 });

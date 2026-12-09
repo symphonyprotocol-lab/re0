@@ -10,13 +10,15 @@
  *   first citation; `savedAnswers`);
  * - query income is a `query_fee_earned` entry attributed to the Ree, never
  *   answers times the fee;
- * - sources are the current snapshot, not a figure of the period.
+ * - sources are the current snapshot, not a figure of the period;
+ * - the top questions and cited sources come from the saved answers, so
+ *   never a 试问 or a private question (`topQuestions`, `topSources`).
  */
 import { and, desc, eq, gte, ilike, inArray, isNull, lt, or, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import { LIST_PAGE_SIZES } from '@/lib/constants';
 import type { CitationSnapshot } from '@/lib/domain/answer';
 import { clampPage, likePattern, param, type ListResult } from '@/lib/domain/list';
-import { fillBuckets, periodFilter, periodRange, trendBuckets, type PeriodFilter, type Range } from '@/lib/domain/statistics';
+import { fillBuckets, monthBuckets, periodFilter, periodRange, trendBuckets, type PeriodFilter, type Range } from '@/lib/domain/statistics';
 import { db, schema } from '@/lib/infra/db';
 import { shareStatistics, type ShareStatistics } from '@/lib/services/share';
 
@@ -231,6 +233,78 @@ async function incomeRecords(reeIds: readonly string[], range: Range | null, q: 
   return { items: rows, total, page: current, size };
 }
 
+/* ------------------------------------------------------------ top lists */
+
+export interface TopQuestion {
+  /** The most recent wording of the question. */
+  question: string;
+  count: number;
+}
+
+export interface TopSource {
+  knowledgeId: string;
+  /** The source's title now, or the one its last citation recorded once it is gone. */
+  title: string;
+  count: number;
+}
+
+/**
+ * When two questions are the same one (`topQuestions`): runs of white space,
+ * full-width spaces included, are one space; white space at either end and
+ * question marks, full stops and exclamation marks at the end, full-width or
+ * not, are dropped; case is ignored. 「鱼龙是胎生的吗？」 and 「鱼龙是胎生的吗」
+ * are one question, as are "Did ichthyosaurs give live birth?" and
+ * " did  ichthyosaurs give live birth ". Constant patterns, so the same
+ * expression can be selected and grouped by.
+ */
+const questionKey = sql<string>`lower(regexp_replace(regexp_replace(${question}, ${sql.raw(`'[\\s\\u3000]+'`)}, ' ', 'g'), ${sql.raw(`'^ +|[ ?？.。!！]+$'`)}, '', 'g'))`;
+
+const answeredAt = sql<Date>`coalesce(${schema.postAnswer.answeredAt}, ${schema.postAnswer.createdAt})`;
+
+/**
+ * 问得最多的问题 (mock-up v47 `rs-tops`): the questions behind the period's
+ * saved answers -- the answers 明细 lists, so never the owner's 试问 or a
+ * private post's question -- grouped as `questionKey` says, most asked
+ * first, then the most recently asked. Each shows its latest wording.
+ */
+export async function topQuestions(reeId: string, range: Range | null, limit = 4): Promise<TopQuestion[]> {
+  const count = sql<number>`count(*)::int`;
+  const rows = await db()
+    .select({ question: sql<string>`(array_agg(${question} order by ${answeredAt} desc, ${schema.postAnswer.id} desc))[1]`, count })
+    .from(schema.postAnswer)
+    .innerJoin(schema.post, eq(schema.post.id, schema.postAnswer.postId))
+    .where(and(savedAnswers([reeId], range), sql`${questionKey} <> ''`))
+    .groupBy(questionKey)
+    .orderBy(desc(count), sql`max(${answeredAt}) desc`, questionKey)
+    .limit(limit);
+  return rows.map((row) => ({ question: row.question.trim(), count: row.count }));
+}
+
+/**
+ * 被引用最多的来源: of the same saved answers, how many cited each source --
+ * an answer citing one source in several places counts once -- most cited
+ * first, then the most recently cited.
+ */
+export async function topSources(reeId: string, range: Range | null, limit = 3): Promise<TopSource[]> {
+  /* Spelled out: from a raw join, drizzle would leave a bare column unqualified in the select list. */
+  const count = sql<number>`count(distinct ${sql.raw('"post_answer"."id"')})::int`;
+  const knowledgeId = sql<string>`c ->> 'knowledgeId'`;
+  const rows = await db()
+    .select({ knowledgeId, count, cited: sql<string>`(array_agg(c ->> 'title' order by ${answeredAt} desc))[1]` })
+    .from(sql`${schema.postAnswer} inner join ${schema.post} on ${schema.post.id} = ${schema.postAnswer.postId} cross join lateral jsonb_array_elements(${schema.postAnswer.citations}) c`)
+    .where(and(savedAnswers([reeId], range), sql`${knowledgeId} is not null`))
+    .groupBy(knowledgeId)
+    .orderBy(desc(count), sql`max(${answeredAt}) desc`, knowledgeId)
+    .limit(limit);
+  if (!rows.length) return [];
+  const ids = rows.map((row) => row.knowledgeId).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+  const current = ids.length
+    ? await db().select({ id: schema.knowledge.id, title: schema.knowledge.title }).from(schema.knowledge).where(and(inArray(schema.knowledge.id, ids), eq(schema.knowledge.reeId, reeId)))
+    : [];
+  const titles = new Map(current.map((row) => [row.id, row.title]));
+  return rows.map((row) => ({ knowledgeId: row.knowledgeId, title: titles.get(row.knowledgeId) || row.cited || '', count: row.count }));
+}
+
 /* ------------------------------------------------------- one Ree's page */
 
 export interface ReeStatistics {
@@ -240,13 +314,15 @@ export interface ReeStatistics {
   saved: number;
   sources: SourceSummary;
   income: number;
-  trend: { grouping: 'hour' | 'day' | 'days'; bars: { start: number; end: number; value: number }[] } | null;
+  trend: { grouping: 'hour' | 'day' | 'days' | 'month'; bars: { start: number; end: number; value: number }[] } | null;
   answerList: ListResult<AnswerRecord> | null;
   incomeList: ListResult<IncomeRecord> | null;
   /** The share page `/s/[slug]` in the period: visits, visitors and the conversations it started. */
   share: ShareStatistics;
   /** 回答核验 in the period, for the owner only (ree-council-proposal.md 3.3). */
   checks: CheckFigures;
+  /** 问得最多的问题 and 被引用最多的来源 in the period (`topQuestions`, `topSources`). */
+  tops: { questions: TopQuestion[]; sources: TopSource[] };
 }
 
 export interface CheckFigures {
@@ -285,12 +361,12 @@ export async function checkFigures(reeId: string, range: Range | null): Promise<
  * false for an official owner on the user side: its income shows only in
  * the console (2.7).
  */
-export async function reeStatistics(reeId: string, query: StatisticsQuery, options: { withIncome: boolean }): Promise<ReeStatistics> {
+export async function reeStatistics(reeId: string, query: StatisticsQuery, options: { withIncome: boolean; monthlyAll?: boolean }): Promise<ReeStatistics> {
   const range = periodRange(query);
   const view = options.withIncome ? query.view : 'answers';
   const ids = [reeId];
   const database = db();
-  const [answers, saved, sources, incomeRow, share, checks] = await Promise.all([
+  const [answers, saved, sources, incomeRow, share, checks, questions, cited] = await Promise.all([
     answerCounts(ids, range),
     savedCounts(ids, range),
     sourceSummary(ids),
@@ -299,10 +375,16 @@ export async function reeStatistics(reeId: string, query: StatisticsQuery, optio
       : Promise.resolve([{ sum: 0 }]),
     shareStatistics(reeId, range),
     checkFigures(reeId, range),
+    topQuestions(reeId, range),
+    topSources(reeId, range),
   ]);
   let trend: ReeStatistics['trend'] = null;
-  if (range) {
-    const { buckets, grouping } = trendBuckets(query);
+  /* All time has no trend, except on the owner's page: there, the last twelve months. */
+  const months = !range && options.monthlyAll ? monthBuckets() : null;
+  const trendRange = range ?? (months ? { start: months[0]!.start, end: months[months.length - 1]!.end } : null);
+  if (trendRange) {
+    const { buckets, grouping } = months ? { buckets: months, grouping: 'month' as const } : trendBuckets(query);
+    const range = trendRange;
     const points =
       view === 'income'
         ? await database.select({ at: schema.creditEntry.createdAt, value: schema.creditEntry.delta }).from(schema.creditEntry).where(incomeEntries(ids, range))
@@ -332,6 +414,7 @@ export async function reeStatistics(reeId: string, query: StatisticsQuery, optio
     incomeList: view === 'income' ? await incomeRecords(ids, range, query.q, query.size, query.page) : null,
     share,
     checks,
+    tops: { questions, sources: cited },
   };
 }
 
