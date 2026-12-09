@@ -323,10 +323,11 @@ const CONTEXT_ANSWER_CHARS = 4_000;
 export async function followupAnswerInput(followupId: string, reeId: string): Promise<{ subject: string; lang: 'zh' | 'en'; vector: QuestionVector | null; turns: { role: 'user' | 'assistant'; content: string }[] } | null> {
   const [row] = await db().select({ followup, post }).from(followup).innerJoin(post, eq(post.id, followup.postId)).where(eq(followup.id, followupId)).limit(1);
   if (!row) return null;
+  /* Earlier than this follow-up's time as the database has it: a Date read back keeps milliseconds only, and would leave out one asked earlier in that millisecond. */
   const earlier = await db()
     .select({ id: followup.id, question: followup.question })
     .from(followup)
-    .where(and(eq(followup.postId, row.post.id), shownFollowup(), lt(followup.createdAt, row.followup.createdAt)))
+    .where(and(eq(followup.postId, row.post.id), shownFollowup(), lt(followup.createdAt, sql`(select f0.created_at from ${followup} f0 where f0.id = ${followupId})`)))
     .orderBy(asc(followup.createdAt));
   const own = await db()
     .select({ followupId: answer.followupId, text: answer.text })

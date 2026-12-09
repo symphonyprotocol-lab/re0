@@ -275,7 +275,8 @@ export async function listPublicQa(reeId: string, options: { before?: string | n
     if (!isUuid(options.before)) return null;
     const [cursor] = await db().select({ at: answer.answeredAt, id: answer.id }).from(answer).where(and(eq(answer.id, options.before), eq(answer.reeId, reeId))).limit(1);
     if (!cursor?.at) return { items: [], total, next: null };
-    boundary = sql`(${answer.answeredAt}, ${answer.id}) < (${cursor.at.toISOString()}::timestamptz, ${cursor.id}::uuid)`;
+    /* The cursor answer's time as the database has it (microseconds), not as read back, and only while it is still this Ree's. */
+    boundary = sql`(${answer.answeredAt}, ${answer.id}) < (select a0.answered_at, a0.id from ${answer} a0 where a0.id = ${cursor.id} and a0.ree_id = ${reeId})`;
   }
   const pinned = options.before ? [] : await answers().where(and(base, isNotNull(answer.pinnedAt))).limit(1);
   const rows = await answers().where(and(base, isNull(answer.pinnedAt), boundary)).orderBy(desc(answer.answeredAt), desc(answer.id)).limit(size + 1);
