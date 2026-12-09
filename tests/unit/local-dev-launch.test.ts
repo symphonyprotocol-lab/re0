@@ -73,16 +73,16 @@ describe('npm scripts', () => {
 describe('options', () => {
   it('accepts what keeps the address, and passes on only what is safe', async () => {
     const { parseArgs } = await load('launch.mjs');
-    const none = { help: false, newKey: false, allowUnfinished: false, passed: [] };
+    const none = { help: false, newKey: false, passed: [] };
     expect(parseArgs([], 3000)).toEqual(none);
-    expect(parseArgs(['--new-local-key', '--allow-unfinished-sources'], 3000)).toEqual({ ...none, newKey: true, allowUnfinished: true });
+    expect(parseArgs(['--new-local-key'], 3000)).toEqual({ ...none, newKey: true });
     expect(parseArgs(['-p', '3000', '--hostname=localhost', '--disable-source-maps'], 3000)).toEqual({ ...none, passed: ['--disable-source-maps'] });
     expect(parseArgs(['--help'], 3000)).toMatchObject({ help: true });
   });
 
   it.each([
     [['-H', '0.0.0.0']], [['-H', '127.0.0.1']], [['--hostname=::']], [['-H']], [['-H0.0.0.0']], [['-p', '3001']], [['--port=0']],
-    [['--turbo']], [['--turbopack']], [['--experimental-https']], [['--experimental-upload-trace', 'https://trace.invalid']], [['--inspect=0.0.0.0']], [['--new-local-key=1']], [['--online']], [['--online=1']], [['--offline']], [['..']],
+    [['--turbo']], [['--turbopack']], [['--experimental-https']], [['--experimental-upload-trace', 'https://trace.invalid']], [['--inspect=0.0.0.0']], [['--new-local-key=1']], [['--allow-unfinished-sources']], [['--online']], [['--online=1']], [['--offline']], [['..']],
   ])('refuses %j', async (argv) => {
     const { parseArgs } = await load('launch.mjs');
     expect(await stopped(() => parseArgs(argv, 3000))).toMatchObject({ exitCode: 2, message: expect.stringContaining('Not started') });
@@ -430,7 +430,7 @@ describe('a start, with stand-ins for everything outside it', () => {
     ['the count of sources comes from another database', { counts: { unfinished: 'other' as const } }, 'another database answered'],
     ['the count of encrypted values comes from another database', { counts: { sealed: 'other' as const } }, 'another database answered'],
   ])('stops when %s, with the options too', async (_name, config, message) => {
-    for (const argv of [[], ['--new-local-key', '--allow-unfinished-sources']]) {
+    for (const argv of [[], ['--new-local-key']]) {
       rmSync(home, { recursive: true });
       mkdirSync(home);
       expect(await start(config, argv)).toMatchObject({ code: 1, message: expect.stringContaining(message) });
@@ -456,7 +456,7 @@ describe('a start, with stand-ins for everything outside it', () => {
     expect(login!.env.RE0_DEV_ONLINE).toBeUndefined();
     expect(JSON.stringify(login!.env)).not.toContain('made-up-');
     const calls = readFileSync(join(home, 'calls.log'), 'utf8').trim().split('\n').filter((call) => !call.startsWith('docker '));
-    expect(calls).toEqual(['env.local', 'port', 'port', 'query state', 'query unfinished', 'query sealed', 'query state', 'start']);
+    expect(calls).toEqual(['env.local', 'port', 'port', 'query state', 'query sealed', 'query state', 'start']);
     const printed = vi.mocked(console.log).mock.calls.flat().join('\n');
     for (const value of Object.values(ONLINE_KEYS).filter((value) => value !== 'sandbox')) expect(printed).not.toContain(value);
     expect(printed).toMatch(/on +Google sign-in[\s\S]*off +GitHub sign-in[\s\S]*on +Models[\s\S]*on +Payments \(Paddle sandbox\)/);
@@ -511,25 +511,25 @@ describe('a start, with stand-ins for everything outside it', () => {
     expect(warned()).toContain('another text or time: 0002');
   });
 
-  it.each([['there are some', 2], ['the check fails', 'fail']] as const)('stops for unfinished sources when %s, unless that is asked for after a warning', async (_name, unfinished) => {
-    const result = await start({ counts: { unfinished } });
-    expect(result).toMatchObject({ code: 1, message: expect.stringContaining('npm run dev -- --allow-unfinished-sources') });
-    expect(result.message).toContain('deletes their saved progress');
-    expect(result.message).toContain('Make a backup');
-    expect([started(), keyMade()]).toEqual([false, false]);
+  it.each([['there are some', 2], ['the check fails', 'fail']] as const)('stops for unfinished sources when %s and models are off, and asks for the key, not an option', async (_name, unfinished) => {
+    for (const [argv, online, envLocal] of [[[], false, {}], [['--new-local-key'], false, {}], [[], true, { ...ONLINE_KEYS, AI_GATEWAY_API_KEY: '' }]] as const) {
+      const result = await start({ counts: { unfinished }, envLocal }, [...argv], online);
+      expect(result).toMatchObject({ code: 1, message: expect.stringContaining('Put AI_GATEWAY_API_KEY in .env.local') });
+      expect(result.message).toContain('deletes their saved progress');
+      expect(result.message).not.toContain('--allow');
+      expect([started(), keyMade()]).toEqual([false, false]);
+    }
+  });
 
-    expect((await start({ counts: { unfinished } }, ['--new-local-key'])).code).toBe(1);
-    expect([started(), keyMade()]).toEqual([false, false]);
-
-    expect((await start({ counts: { unfinished } }, ['--allow-unfinished-sources'])).code).toBe(0);
-    expect(warned()).toMatch(/WARNING: .*backup/s);
+  it.each([['there are some', 2], ['the check would fail', 'fail']] as const)('starts with models on although %s unfinished sources, without asking', async (_name, unfinished) => {
+    expect(await start({ counts: { unfinished }, envLocal: ONLINE_KEYS }, [], true)).toEqual({ code: 0, message: '' });
+    expect(readFileSync(join(home, 'calls.log'), 'utf8')).not.toContain('query unfinished');
     expect(started()).toBe(true);
   });
 
   it.each([['there is some', 1], ['the check fails', 'fail']] as const)('makes no key when %s encrypted data', async (_name, sealed) => {
     const result = await start({ counts: { sealed } });
     expect(result).toMatchObject({ code: 1, message: expect.stringContaining('--new-local-key') });
-    expect((await start({ counts: { sealed } }, ['--allow-unfinished-sources'])).code).toBe(1);
     expect([started(), keyMade()]).toEqual([false, false]);
   });
 

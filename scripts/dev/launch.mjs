@@ -15,7 +15,6 @@ import { checkServer } from './server.mjs';
 import { storageEnv } from './storage.mjs';
 import { TOOLS } from './tools.mjs';
 
-const UNFINISHED = '--allow-unfinished-sources';
 const STOPPED = 'Not started';
 
 const USAGE = `npm run dev [-- options]
@@ -28,9 +27,6 @@ missing key turns its feature off. See the README for what it reaches.
 
   ${NEW_KEY}           make a new key although there is none to open
                             earlier encrypted data with (see the README)
-  ${UNFINISHED}
-                            start although sources are still being processed;
-                            make a backup first (see the README)
   -p, --port 3000           accepted, but the port cannot be changed
   -H, --hostname localhost  accepted, but the host cannot be changed
   --disable-source-maps     passed on to Next
@@ -38,16 +34,12 @@ missing key turns its feature off. See the README for what it reaches.
 
 /** Anything that is not known to be safe is refused. */
 export function parseArgs(argv, port) {
-  const options = { help: false, newKey: false, allowUnfinished: false, passed: [] };
+  const options = { help: false, newKey: false, passed: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '-h' || arg === '--help') return { ...options, help: true };
     if (arg === NEW_KEY) {
       options.newKey = true;
-      continue;
-    }
-    if (arg === UNFINISHED) {
-      options.allowUnfinished = true;
       continue;
     }
     if (arg === '--disable-source-maps') {
@@ -80,7 +72,7 @@ function checkMigrations({ missing, skipped, again, edited, moved, unknown }) {
 
 /** `online`: only `npm run dev` itself (start.mjs) passes true. */
 export async function launch(target, argv, tools = TOOLS, { online: wantsOnline = false } = {}) {
-  const { help, newKey, allowUnfinished, passed } = parseArgs(argv, target.port);
+  const { help, newKey, passed } = parseArgs(argv, target.port);
   if (help) {
     console.log(USAGE);
     return 0;
@@ -118,19 +110,22 @@ export async function launch(target, argv, tools = TOOLS, { online: wantsOnline 
     return answer[what];
   };
 
-  let unfinished = null;
-  try {
-    unfinished = await count('unfinished');
-  } catch (error) {
-    if (error.always) throw error;
-  }
-  if (unfinished !== 0) {
-    const found = unfinished === null ? 'The check for unfinished sources did not finish' : 'The database has sources that are not finished';
-    const risk = 'Opening their knowledge list can start them again. Without AI they can fail, which deletes their saved progress and settles their credits.';
-    if (!allowUnfinished) {
-      throw new StopError(`${STOPPED}. ${found}. ${risk}\nNothing was changed. Make a backup of the database first. Then, to start anyway:\n\n  npm run dev -- ${UNFINISHED}`);
+  /*
+   * With models on, a source that opening a page starts again is processed as
+   * on the server. Only without them can it fail and lose its saved progress,
+   * so only then does the start stop for one.
+   */
+  if (!online?.env.AI_GATEWAY_API_KEY) {
+    let unfinished = null;
+    try {
+      unfinished = await count('unfinished');
+    } catch (error) {
+      if (error.always) throw error;
     }
-    console.warn(`WARNING: ${found}. ${risk} If you have not made a backup of the database, press Ctrl+C now, before you open the site.`);
+    if (unfinished !== 0) {
+      const found = unfinished === null ? 'The check for unfinished sources did not finish' : 'The database has sources that are not finished';
+      throw new StopError(`${STOPPED}. ${found}, and models are off. Opening their knowledge list can start them again; without models they fail, which deletes their saved progress and settles their credits.\nNothing was changed. Put AI_GATEWAY_API_KEY in .env.local and run \`npm run dev\` again.`);
+    }
   }
 
   const storage = storageEnv(target, STOPPED);
