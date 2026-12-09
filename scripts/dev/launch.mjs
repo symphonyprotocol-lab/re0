@@ -111,21 +111,24 @@ export async function launch(target, argv, tools = TOOLS, { online: wantsOnline 
   };
 
   /*
-   * With models on, a source that opening a page starts again is processed as
-   * on the server. Only without them can it fail and lose its saved progress,
-   * so only then does the start stop for one.
+   * Opening a knowledge list can start a waiting source again. Without models
+   * it fails, which deletes its saved progress and settles its credits, so the
+   * start stops for one. With models on it is processed; only a scanned PDF
+   * also needs Firecrawl, which can be set in .env.local or in the console,
+   * so that is a note, not a stop.
    */
-  if (!online?.env.AI_GATEWAY_API_KEY) {
-    let unfinished = null;
-    try {
-      unfinished = await count('unfinished');
-    } catch (error) {
-      if (error.always) throw error;
-    }
-    if (unfinished !== 0) {
-      const found = unfinished === null ? 'The check for unfinished sources did not finish' : 'The database has sources that are not finished';
+  let unfinished = null;
+  try {
+    unfinished = await count('unfinished');
+  } catch (error) {
+    if (error.always) throw error;
+  }
+  if (unfinished !== 0) {
+    const found = unfinished === null ? 'The check for unfinished sources did not finish' : `The database has ${unfinished} unfinished source(s)`;
+    if (!online?.env.AI_GATEWAY_API_KEY) {
       throw new StopError(`${STOPPED}. ${found}, and models are off. Opening their knowledge list can start them again; without models they fail, which deletes their saved progress and settles their credits.\nNothing was changed. Put AI_GATEWAY_API_KEY in .env.local and run \`npm run dev\` again.`);
     }
+    if (!online.env.FIRECRAWL_API_KEY) console.warn(`Note: ${found}. Opening their knowledge list starts them again. A scanned PDF among them also needs Firecrawl: without FIRECRAWL_API_KEY in .env.local or a Firecrawl key in the console it fails and loses its saved progress.`);
   }
 
   const storage = storageEnv(target, STOPPED);

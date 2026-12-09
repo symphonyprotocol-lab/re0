@@ -456,7 +456,7 @@ describe('a start, with stand-ins for everything outside it', () => {
     expect(login!.env.RE0_DEV_ONLINE).toBeUndefined();
     expect(JSON.stringify(login!.env)).not.toContain('made-up-');
     const calls = readFileSync(join(home, 'calls.log'), 'utf8').trim().split('\n').filter((call) => !call.startsWith('docker '));
-    expect(calls).toEqual(['env.local', 'port', 'port', 'query state', 'query sealed', 'query state', 'start']);
+    expect(calls).toEqual(['env.local', 'port', 'port', 'query state', 'query unfinished', 'query sealed', 'query state', 'start']);
     const printed = vi.mocked(console.log).mock.calls.flat().join('\n');
     for (const value of Object.values(ONLINE_KEYS).filter((value) => value !== 'sandbox')) expect(printed).not.toContain(value);
     expect(printed).toMatch(/on +Google sign-in[\s\S]*off +GitHub sign-in[\s\S]*on +Models[\s\S]*on +Payments \(Paddle sandbox\)/);
@@ -512,7 +512,7 @@ describe('a start, with stand-ins for everything outside it', () => {
   });
 
   it.each([['there are some', 2], ['the check fails', 'fail']] as const)('stops for unfinished sources when %s and models are off, and asks for the key, not an option', async (_name, unfinished) => {
-    for (const [argv, online, envLocal] of [[[], false, {}], [['--new-local-key'], false, {}], [[], true, { ...ONLINE_KEYS, AI_GATEWAY_API_KEY: '' }]] as const) {
+    for (const [argv, online, envLocal] of [[[], false, ONLINE_KEYS], [['--new-local-key'], false, {}], [[], true, { ...ONLINE_KEYS, AI_GATEWAY_API_KEY: '' }], [[], true, { ...ONLINE_KEYS, AI_GATEWAY_API_KEY: '  ' }]] as const) {
       const result = await start({ counts: { unfinished }, envLocal }, [...argv], online);
       expect(result).toMatchObject({ code: 1, message: expect.stringContaining('Put AI_GATEWAY_API_KEY in .env.local') });
       expect(result.message).toContain('deletes their saved progress');
@@ -521,10 +521,15 @@ describe('a start, with stand-ins for everything outside it', () => {
     }
   });
 
-  it.each([['there are some', 2], ['the check would fail', 'fail']] as const)('starts with models on although %s unfinished sources, without asking', async (_name, unfinished) => {
+  it.each([['there are some', 2], ['the check fails', 'fail']] as const)('starts with models on although %s unfinished sources, and notes Firecrawl only when it is missing', async (_name, unfinished) => {
     expect(await start({ counts: { unfinished }, envLocal: ONLINE_KEYS }, [], true)).toEqual({ code: 0, message: '' });
-    expect(readFileSync(join(home, 'calls.log'), 'utf8')).not.toContain('query unfinished');
     expect(started()).toBe(true);
+    expect(warned()).toMatch(/scanned PDF.*FIRECRAWL_API_KEY/s);
+    rmSync(home, { recursive: true });
+    mkdirSync(home);
+    vi.mocked(console.warn).mockClear();
+    expect(await start({ counts: { unfinished }, envLocal: { ...ONLINE_KEYS, FIRECRAWL_API_KEY: 'made-up-firecrawl' } }, [], true)).toEqual({ code: 0, message: '' });
+    expect(warned()).not.toContain('scanned PDF');
   });
 
   it.each([['there is some', 1], ['the check fails', 'fail']] as const)('makes no key when %s encrypted data', async (_name, sealed) => {
