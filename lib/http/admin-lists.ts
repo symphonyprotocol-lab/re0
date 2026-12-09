@@ -119,6 +119,13 @@ const STATUS: Record<string, number> = {
   ree_gone: 409,
   category_required: 422,
   confirm_required: 422,
+  /* The console's 新建用户 and 新建 Ree (lib/services/admin-create.ts). */
+  account_exists: 409,
+  account_disabled: 409,
+  github_changed: 409,
+  github_not_found: 404,
+  github_not_user: 422,
+  github_unavailable: 502,
 };
 
 /** An `AdminInputError` as the response the console expects; anything else is rethrown. */

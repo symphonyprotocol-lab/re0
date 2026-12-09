@@ -15,6 +15,8 @@ import { fill, formatDay, formatNumber, formatUsd } from '@/i18n/format';
 import { OpenLink, PageHead, RoleBadge, personColor, personInitials } from '@/components/admin/list-kit';
 import { ConsolePage, ConsoleTabs } from '@/components/admin/console-topbar';
 import { AdjustCreditsButton, ApiKeyRevokeButton, UserStatusButton } from '@/components/admin/user-detail-actions';
+import { CreateReeButton } from '@/components/admin/admin-create';
+import { adminCreateAccounts } from '@/lib/environment';
 import { listApiKeys } from '@/lib/services/api-keys';
 import { redemptionsOf } from '@/lib/services/redeem';
 import { RoleHistoryEmpty, RoleHistoryPanel, RoleMetricsPanel, RolePanel, RoleSummaryPanel, roleHistoryItems } from '@/components/admin/user-detail-roles';
@@ -388,39 +390,44 @@ export default async function UserDetailPage({ params, searchParams }: Props) {
     const answers = await consoleReeAnswers(rees.map((ree) => ree.id));
     const r = d.rees;
     const tone = { public: 'ok', unpublished: undefined, private: undefined, moderated: 'err', deleted: undefined } as const;
+    /* 新建 Ree for this user, while ADMIN_CREATE_ACCOUNTS is on; a disabled account gets none. */
+    const create = adminCreateAccounts() && !user.disabledAt ? <CreateReeButton userId={user.id} userName={user.name} /> : null;
     body = (
-      <DataTable
-        label={t.console.list.tableRegion}
-        empty={<StateCard icon="book" title={r.empty} />}
-        columns={[
-          { label: r.columns.name, width: 1.5 },
-          { label: r.columns.visibility, width: 0.7 },
-          { label: r.columns.sources, width: 0.5 },
-          { label: r.columns.fee, width: 0.6 },
-          { label: r.columns.answers, width: 0.9 },
-          { label: '', width: 1.1, actions: true },
-        ]}
-        rows={rees.map((ree) => {
-          const live = reeVisibility(ree);
-          const visibility = ree.deletedAt ? 'deleted' : live;
-          const counts = answers.get(ree.id) ?? { others: 0, own: 0 };
-          return [
-            <RowTitle key="name">{ree.name}</RowTitle>,
-            <Badge key="visibility" tone={tone[visibility]}>
-              {r.visibility[visibility]}
-            </Badge>,
-            n(ree.sources),
-            n(ree.queryFee),
-            counts.own > 0 ? fill(r.own, { n: n(counts.others), own: n(counts.own) }) : n(counts.others),
-            <ReeRowActions
-              key="action"
-              t={t}
-              ree={{ id: ree.id, name: ree.name, slug: ree.slug, visibility: live, deleted: Boolean(ree.deletedAt) }}
-              detailHref={`/admin/rees/${ree.id}?from=${back}`}
-            />,
-          ];
-        })}
-      />
+      <>
+        {create && <div className="cn-acts">{create}</div>}
+        <DataTable
+          label={t.console.list.tableRegion}
+          empty={<StateCard icon="book" title={r.empty} />}
+          columns={[
+            { label: r.columns.name, width: 1.5 },
+            { label: r.columns.visibility, width: 0.7 },
+            { label: r.columns.sources, width: 0.5 },
+            { label: r.columns.fee, width: 0.6 },
+            { label: r.columns.answers, width: 0.9 },
+            { label: '', width: 1.1, actions: true },
+          ]}
+          rows={rees.map((ree) => {
+            const live = reeVisibility(ree);
+            const visibility = ree.deletedAt ? 'deleted' : live;
+            const counts = answers.get(ree.id) ?? { others: 0, own: 0 };
+            return [
+              <RowTitle key="name">{ree.name}</RowTitle>,
+              <Badge key="visibility" tone={tone[visibility]}>
+                {r.visibility[visibility]}
+              </Badge>,
+              n(ree.sources),
+              n(ree.queryFee),
+              counts.own > 0 ? fill(r.own, { n: n(counts.others), own: n(counts.own) }) : n(counts.others),
+              <ReeRowActions
+                key="action"
+                t={t}
+                ree={{ id: ree.id, name: ree.name, slug: ree.slug, visibility: live, deleted: Boolean(ree.deletedAt) }}
+                detailHref={`/admin/rees/${ree.id}?from=${back}`}
+              />,
+            ];
+          })}
+        />
+      </>
     );
   }
 
@@ -515,7 +522,7 @@ function Summary({
     [s.taxForm, kyc?.taxForm ?? '—'],
     [<span key="gift" title={s.welcome}>{s.gift}</span>, n(user.balances.welcome)],
     [s.code, invites.code ?? s.noCode],
-    [s.provider, user.providerHandle ? `${d.providers[user.provider]} · ${user.providerHandle}` : d.providers[user.provider]],
+    [s.provider, user.consoleOnly ? t.consoleCreate.consoleOnly : user.providerHandle ? `${d.providers[user.provider]} · ${user.providerHandle}` : d.providers[user.provider]],
     [s.joined, `${shortDay(user.createdAt, locale)} · ${user.lastLoginAt ? `${shortDay(user.lastLoginAt, locale)} ${shortTime(user.lastLoginAt).slice(-5)}` : s.never}`],
   ];
   if (user.disabledAt) lines.push([s.disabledSince, `${shortDay(user.disabledAt, locale)} ${shortTime(user.disabledAt).slice(-5)}`]);

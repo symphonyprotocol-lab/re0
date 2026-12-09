@@ -4,6 +4,7 @@
  * manual credit adjustments. Every write is audited; a credit adjustment
  * also leaves the user a notice.
  */
+import { isConsoleOnlySubject } from '@/lib/domain/admin-create';
 import { and, asc, count, desc, eq, gte, ilike, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { parseAdjustment, type AdjustmentBucket } from '@/lib/domain/adjustments';
 import { deductFromBucket } from '@/lib/domain/adjustments';
@@ -139,6 +140,8 @@ export async function adminUser(id: string, now = new Date()) {
     email: account.email,
     provider: account.provider,
     providerHandle: account.providerHandle,
+    /** Made by the console's 新建用户 as an account nobody can sign in to (lib/domain/admin-create.ts). */
+    consoleOnly: isConsoleOnlySubject(account.providerSubject),
     role: account.role,
     roleChangedAt: account.roleChangedAt,
     disabledAt: account.disabledAt,

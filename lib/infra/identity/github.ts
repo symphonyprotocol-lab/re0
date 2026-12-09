@@ -176,3 +176,55 @@ export async function exchange(input: { code: string; redirectUri: string }): Pr
     avatarUrl: profile.avatar_url,
   };
 }
+
+/** A GitHub account as its public profile shows it: what the console's 新建用户 binds an account to. */
+export interface GithubPublicUser {
+  /** The numeric id sign-in matches on (`exchange`'s `subject`). */
+  id: string;
+  login: string;
+  name: string | null;
+  avatarUrl: string | null;
+  /** `User` can sign in; an `Organization` cannot. */
+  type: string;
+}
+
+/**
+ * The public profile of a GitHub login, or null when there is none. With
+ * `GITHUB_READ_TOKEN` it uses that token's higher limit; without one it asks
+ * anonymously. Nothing but the login is sent.
+ */
+export async function publicGithubUser(login: string, token: string | null): Promise<GithubPublicUser | null> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/users/${encodeURIComponent(login)}`, {
+      headers: {
+        accept: 'application/vnd.github+json',
+        'x-github-api-version': '2022-11-28',
+        'user-agent': 're0',
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      cache: 'no-store',
+      redirect: 'error',
+    });
+  } catch {
+    throw new AuthFailure('provider_unavailable', 'github /users unreachable');
+  }
+  if (response.status === 404) {
+    await response.body?.cancel();
+    return null;
+  }
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new AuthFailure('provider_unavailable', `github /users returned ${response.status}`);
+  }
+  const profile = (await response.json()) as { id?: unknown; login?: unknown; name?: unknown; avatar_url?: unknown; type?: unknown };
+  if (typeof profile.id !== 'number' || typeof profile.login !== 'string') throw new AuthFailure('provider_unavailable', 'github /users returned no id');
+  return {
+    id: String(profile.id),
+    login: profile.login,
+    name: typeof profile.name === 'string' && profile.name.trim() ? profile.name.trim() : null,
+    avatarUrl: typeof profile.avatar_url === 'string' ? profile.avatar_url : null,
+    type: typeof profile.type === 'string' ? profile.type : 'User',
+  };
+}

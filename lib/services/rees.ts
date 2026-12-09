@@ -321,7 +321,7 @@ export async function createReeFromDraft(ownerId: string): Promise<{ ree: Ree }>
 export async function createRee(
   ownerId: string,
   fields: ReeFields & { isPublic: boolean; color: unknown; avatarBlob?: string | null },
-  options: { clearDraft?: boolean } = {},
+  options: { clearDraft?: boolean; onCreated?: (tx: Tx, ree: Ree) => Promise<void> } = {},
 ): Promise<{ ree: Ree }> {
   const invalid = validateReeFields(fields, 3);
   if (invalid) throw new ReeInputError(invalid.error, invalid.step);
@@ -329,6 +329,8 @@ export async function createRee(
     const avatar = isAvatarPath(fields.avatarBlob, ownerId) ? fields.avatarBlob : null;
     const ree = await insertRee(tx, ownerId, reeValues(fields), avatar);
     if (options.clearDraft) await tx.update(schema.user).set({ reeDraft: null }).where(eq(schema.user.id, ownerId));
+    /* The console's 新建 Ree writes its audit record here, so the Ree and its record land together. */
+    await options.onCreated?.(tx, ree);
     return { ree };
   });
 }

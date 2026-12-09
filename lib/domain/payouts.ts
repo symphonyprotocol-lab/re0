@@ -21,7 +21,7 @@ export const OPEN_PAYOUT_STATUSES = ['pending', 'approved'] as const satisfies r
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Ported from the old `EMAIL_SHAPE`: something, an @, a dotted domain, no blanks. */
-const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** The PayPal address as stored (trimmed, lower case), or null when it cannot be one. */
 export function normalizePaypalEmail(raw: unknown): string | null {

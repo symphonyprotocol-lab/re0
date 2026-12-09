@@ -22,7 +22,7 @@ import {
 import { seal, unseal } from '@/lib/infra/crypto/sealed';
 import { authSecret } from '@/lib/infra/crypto/secrets';
 import { codeChallengeS256, hmacSha256, randomToken, timingSafeEqual } from '@/lib/infra/crypto/tokens';
-import { db, schema } from '@/lib/infra/db';
+import { db, schema, type Tx } from '@/lib/infra/db';
 import * as github from '@/lib/infra/identity/github';
 import * as google from '@/lib/infra/identity/google';
 import { grantWelcome } from '@/lib/services/credits';
@@ -178,29 +178,48 @@ export async function createSession(
       await tx.insert(schema.session).values({ id: tokenHash, userId: existing.id, expiresAt });
       return { userId: existing.id, created: false, lang: existing.lang, invitation: 'none' as Attribution };
     }
-    const name = (profile.displayName?.trim() || profile.email.split('@')[0] || 'Ree user').slice(0, DISPLAY_NAME_MAX);
-    const [user] = await tx
-      .insert(schema.user)
-      .values({
-        email: profile.email,
-        name,
-        avatarBlob: profile.avatarUrl,
-        lang,
-        provider: profile.provider,
-        providerSubject: profile.subject,
-        providerHandle: profile.handle,
-        lastLoginAt: now,
-        createdAt: now,
-      })
-      .returning({ id: schema.user.id });
-    await grantWelcome(tx, user!.id, now);
-    await ensureInviteCode(tx, user!.id);
-    const invitation = await attributeInvitation(tx, user!.id, options.invite, now);
-    await tx.insert(schema.session).values({ id: tokenHash, userId: user!.id, expiresAt });
-    return { userId: user!.id, created: true, lang, invitation };
+    const userId = await registerAccount(tx, profile, lang, now, { signedIn: true });
+    const invitation = await attributeInvitation(tx, userId, options.invite, now);
+    await tx.insert(schema.session).values({ id: tokenHash, userId, expiresAt });
+    return { userId, created: true, lang, invitation };
   });
 
   return { sessionToken, expiresAt, returnTo, userId, created, lang: accountLang, invitation };
+}
+
+/**
+ * A new account, as sign-up makes it: the user row, the welcome credits and
+ * its invite code, all in the caller's transaction. The first sign-in calls
+ * it, and so does the console's 新建用户 (lib/services/admin-create.ts), so
+ * both grant the same reward through the same ledger entries. `signedIn`
+ * marks the account as having signed in just now; an account the console
+ * made has not.
+ */
+export async function registerAccount(
+  tx: Tx,
+  profile: Omit<IdentityProfile, 'handle'> & { handle: string | null },
+  lang: 'zh' | 'en',
+  now: Date,
+  { signedIn, name: chosen }: { signedIn: boolean; name?: string },
+): Promise<string> {
+  const name = (chosen?.trim() || profile.displayName?.trim() || profile.email.split('@')[0] || 'Ree user').slice(0, DISPLAY_NAME_MAX);
+  const [user] = await tx
+    .insert(schema.user)
+    .values({
+      email: profile.email,
+      name,
+      avatarBlob: profile.avatarUrl,
+      lang,
+      provider: profile.provider,
+      providerSubject: profile.subject,
+      providerHandle: profile.handle,
+      lastLoginAt: signedIn ? now : null,
+      createdAt: now,
+    })
+    .returning({ id: schema.user.id });
+  await grantWelcome(tx, user!.id, now);
+  await ensureInviteCode(tx, user!.id);
+  return user!.id;
 }
 
 export type SessionUser = typeof schema.user.$inferSelect;

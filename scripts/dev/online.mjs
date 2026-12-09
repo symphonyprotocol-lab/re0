@@ -28,6 +28,8 @@ export const ONLINE_VARIABLES = Object.freeze([
   'PADDLE_PLAN_PRICE_ID',
   'PADDLE_PACK_PRICE_ID',
   'PADDLE_CHECKOUT_BASE_URL',
+  /* Not a key: the console's 新建用户 and 新建 Ree, off unless `1` (lib/environment.ts). */
+  'ADMIN_CREATE_ACCOUNTS',
   'APP_BASE_URL',
 ]);
 
