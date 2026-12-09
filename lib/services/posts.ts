@@ -1103,6 +1103,15 @@ async function quoteCountsFor(ids: string[]): Promise<Map<string, number>> {
 const worthListing = sql`(${hasShownAnswer()} or ${post.source} in ('post', 'seed'))`;
 /** 待回答: real posts whose answering is over with no answer anyone can read. */
 const unanswered = (): SQL => and(inArray(post.source, ['post', 'seed']), eq(post.answerState, 'done'), sql`not ${hasShownAnswer()}`)!;
+/**
+ * Newest first, in the order post_feed_idx keeps (DESC NULLS LAST). Drizzle's
+ * `desc()` is NULLS FIRST, which the index cannot give, so Postgres sorted
+ * every matching post for each page. A published post always has its time
+ * (post_published_check), so the rows and their order are the same.
+ */
+export const FEED_ORDER: SQL[] = [sql`${post.publishedAt} desc nulls last`, sql`${post.id} desc nulls last`];
+/** A Ree's answers newest first, in post_answer_ree_idx's order; an answer is never answered without its time. */
+export const REE_ANSWER_ORDER: SQL[] = [sql`${answer.answeredAt} desc nulls last`, sql`${answer.id} desc nulls last`];
 /** 为你推荐 ranks the answered posts of this window; older ones stay in 最新 and search. */
 const FOR_YOU_WINDOW_MS = 30 * 86_400_000;
 /** Question and detail as the trigram index (post_search_idx) has them. */
@@ -1148,7 +1157,7 @@ export async function listFeed(tab: FeedTab, options: { cursor?: string | null; 
     : channelId
       ? sql`exists (select 1 from ${schema.postChannel} pc where pc.post_id = ${post.id} and pc.channel_id = ${channelId}::uuid)`
       : tab === 'unanswered' ? unanswered() : worthListing;
-  const rows = await selectPosts(and(visiblePost(), scope, boundary, search), [desc(post.publishedAt), desc(post.id)], size + 1);
+  const rows = await selectPosts(and(visiblePost(), scope, boundary, search), FEED_ORDER, size + 1);
   return { items: await viewsOf(rows.slice(0, size), options.viewerId, { whole: false }), next: rows.length > size ? rows[size - 1]!.id : null };
 }
 
@@ -2253,7 +2262,7 @@ export async function reeAnsweredPosts(reeId: string, options: { before?: string
       .innerJoin(ree, eq(ree.id, answer.reeId))
       .innerJoin(post, eq(post.id, answer.postId))
       .where(and(base, where))
-      .orderBy(desc(answer.answeredAt), desc(answer.id))
+      .orderBy(...REE_ANSWER_ORDER)
       .limit(limit);
   const pinned = options.before ? [] : await pick(isNotNull(answer.pinnedAt), 1);
   const rows = await pick(and(isNull(answer.pinnedAt), boundary), size + 1);

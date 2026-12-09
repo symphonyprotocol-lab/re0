@@ -46,7 +46,7 @@ import { publicRee } from '@/lib/services/explore';
 import { audit } from '@/lib/services/admin';
 import { consolePost, lockConsolePost } from '@/lib/services/console-posts';
 import { generationForUser } from '@/lib/services/generation';
-import { answeredPostCounts, flagQuotingAnswer, ownerActOnAnswer, reportAnswer, setAnswerHelpful, shownAnswer, visiblePost, type OwnerAction } from '@/lib/services/posts';
+import { answeredPostCounts, flagQuotingAnswer, ownerActOnAnswer, REE_ANSWER_ORDER, reportAnswer, setAnswerHelpful, shownAnswer, visiblePost, type OwnerAction } from '@/lib/services/posts';
 import { syncPublicQa } from '@/lib/services/public-qa-sync';
 import { imagesNote } from '@/lib/domain/post-images';
 import { visionOptions, withImages, type ImagePart } from '@/lib/services/post-images';
@@ -279,7 +279,7 @@ export async function listPublicQa(reeId: string, options: { before?: string | n
     boundary = sql`(${answer.answeredAt}, ${answer.id}) < (select a0.answered_at, a0.id from ${answer} a0 where a0.id = ${cursor.id} and a0.ree_id = ${reeId})`;
   }
   const pinned = options.before ? [] : await answers().where(and(base, isNotNull(answer.pinnedAt))).limit(1);
-  const rows = await answers().where(and(base, isNull(answer.pinnedAt), boundary)).orderBy(desc(answer.answeredAt), desc(answer.id)).limit(size + 1);
+  const rows = await answers().where(and(base, isNull(answer.pinnedAt), boundary)).orderBy(...REE_ANSWER_ORDER).limit(size + 1);
   const page = [...pinned, ...rows.slice(0, size)] as Row[];
   const voted = await votedBy(options.viewerId, page.map((row) => row.id));
   return { items: page.map((row) => toPublic(row, voted)), total, next: rows.length > size ? rows[size - 1]!.id : null };
