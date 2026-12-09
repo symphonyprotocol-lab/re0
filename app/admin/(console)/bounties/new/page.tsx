@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { requireAdministrator } from '@/lib/http/admin';
 import { newBountyFields, readBountySettings } from '@/lib/services/admin-bounties';
+import { reviewCounts } from '@/lib/services/bounty-review';
 import { serverMessages } from '@/i18n/server';
 import { ConsolePage } from '@/components/admin/console-topbar';
 import { BountyTabs } from '@/components/admin/bounty-kit';
@@ -15,10 +16,10 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function NewBountyPage() {
   const administrator = await requireAdministrator();
   const { t, locale } = await serverMessages();
-  const [fields, settings] = await Promise.all([newBountyFields(administrator, locale), readBountySettings(administrator)]);
+  const [fields, settings, counts] = await Promise.all([newBountyFields(administrator, locale), readBountySettings(administrator), reviewCounts()]);
   return (
     <ConsolePage>
-      <BountyTabs t={t} />
+      <BountyTabs t={t} counts={counts} />
       <BountyEditor
         initial={{ id: null, status: 'draft', revision: 0, fields, questions: [], locked: false, slotsTaken: 0, publishedAt: null, cancelReason: null }}
         termsBlocked={settings.termsRequired && !settings.termsConfirmedAt}

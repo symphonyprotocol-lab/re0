@@ -16,13 +16,13 @@
  * The entrant gets the outcome and the administrator's note only, never a
  * question or an answer; no audit entry carries one either.
  */
-import { and, asc, count, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, lte, ne, sql } from 'drizzle-orm';
 import { BOUNTY_LIMITS, COUNTED_RUN_STATUSES, placesLeft, type AppealKind, type AppealStatus, type BountyStatus, type BountyText, type EntryStatus, type PassRule } from '@/lib/domain/bounty';
 import { isUuid } from '@/lib/domain/list';
 import { db, schema, type Tx } from '@/lib/infra/db';
 import { AdminInputError, assertConsole, audit, type Administrator } from '@/lib/services/admin';
 import { openBountyRun, type RunAnswerView } from '@/lib/services/admin-bounty-runs';
-import { actingAdministrator, addPlace, isBanned, lockEntry, noticeHead, reeIsPublic, reviewClock, takePlace } from '@/lib/services/bounty-places';
+import { actingAdministrator, addPlace, isBanned, lockEntry, noticeHead, reeIsPublic, reviewClock, runCreatedAt, takePlace } from '@/lib/services/bounty-places';
 import { overlapReport, type OverlapFlag } from '@/lib/services/bounty-overlap';
 import { notify } from '@/lib/services/notices';
 
@@ -205,7 +205,7 @@ export async function openAppeal(admin: Administrator, appealId: string, now = n
     ? await db()
         .select({ n: count() })
         .from(bountyRun)
-        .where(and(eq(bountyRun.bountyId, run.bountyId), eq(bountyRun.userId, item.user.id), inArray(bountyRun.status, [...COUNTED_RUN_STATUSES]), sql`${bountyRun.trialBy} is null`, sql`${bountyRun.createdAt} <= ${run.createdAt}`))
+        .where(and(eq(bountyRun.bountyId, run.bountyId), eq(bountyRun.userId, item.user.id), inArray(bountyRun.status, [...COUNTED_RUN_STATUSES]), sql`${bountyRun.trialBy} is null`, lte(bountyRun.createdAt, runCreatedAt(run.id))))
     : [];
   let failed: RunAnswerView[] = [];
   let rejection: AppealDetail['rejection'] = null;

@@ -7,6 +7,7 @@ import { and, eq, inArray, isNotNull, isNull, lte, ne, sql } from 'drizzle-orm';
 import { referenceCoverage } from '@/lib/domain/bounty-overlap';
 import type { RunSnapshot } from '@/lib/domain/bounty';
 import { db, schema } from '@/lib/infra/db';
+import { runCreatedAt } from '@/lib/services/bounty-places';
 
 const { bountyQuestion, bountyRun, bountySettings, knowledge, ree } = schema;
 
@@ -93,7 +94,7 @@ export async function overlapReport(runId: string): Promise<OverlapReport> {
   const [previous] = await db()
     .select({ snapshot: bountyRun.snapshot, passedCount: bountyRun.passedCount, totalCount: bountyRun.totalCount })
     .from(bountyRun)
-    .where(and(eq(bountyRun.bountyId, run.bountyId), eq(bountyRun.userId, run.userId), eq(bountyRun.status, 'failed'), isNull(bountyRun.trialBy), ne(bountyRun.id, run.id), lte(bountyRun.createdAt, run.createdAt)))
+    .where(and(eq(bountyRun.bountyId, run.bountyId), eq(bountyRun.userId, run.userId), eq(bountyRun.status, 'failed'), isNull(bountyRun.trialBy), ne(bountyRun.id, run.id), lte(bountyRun.createdAt, runCreatedAt(run.id))))
     .orderBy(sql`${bountyRun.createdAt} desc`)
     .limit(1);
   let sinceFailure: OverlapReport['sinceFailure'] = null;

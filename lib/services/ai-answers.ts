@@ -155,7 +155,7 @@ async function threadOf(postId: string, followupId: string, userId: string, post
     ? await db()
         .select({ id: followup.id, question: followup.question })
         .from(followup)
-        .where(and(eq(followup.postId, postId), eq(followup.status, 'published'), isNull(followup.deletedAt), lt(followup.createdAt, asked.createdAt)))
+        .where(and(eq(followup.postId, postId), eq(followup.status, 'published'), isNull(followup.deletedAt), lt(followup.createdAt, sql`(select f0.created_at from post_followup f0 where f0.id = ${followupId})`)))
         .orderBy(asc(followup.createdAt))
     : [];
   const answers = await db()

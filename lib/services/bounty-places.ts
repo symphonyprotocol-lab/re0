@@ -79,6 +79,15 @@ export const noRunGoing = sql`not exists (select 1 from ${schema.bountyRun} r wh
 )}))`;
 
 /**
+ * A run's own creation time, read in the database. Its microseconds are kept:
+ * a Date read back into JavaScript keeps only milliseconds, so comparing a
+ * column with one would put the run itself on the wrong side.
+ */
+export function runCreatedAt(runId: string) {
+  return sql`(select r0.created_at from ${schema.bountyRun} r0 where r0.id = ${runId})`;
+}
+
+/**
  * A bounty that ended or was cancelled (§2.2): its `entered` entries with no
  * run going are closed, in the transaction that changed its status, so their
  * Rees may enter another bounty. One with a run going stays `entered` until
