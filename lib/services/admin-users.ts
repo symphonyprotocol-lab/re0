@@ -41,6 +41,8 @@ export interface AdminUserRow {
   kyc: KycState;
   createdAt: Date;
   lastLoginAt: Date | null;
+  /** How the account signs in: its provider, or `console` for one the console made that nobody can sign in to. */
+  signIn: 'github' | 'google' | 'console';
 }
 
 function usersWhere(view: UsersView, now: Date): SQL | undefined {
@@ -80,6 +82,8 @@ export async function listUsers(view: UsersView, options: { all?: boolean } = {}
       kyc: userKycState,
       createdAt: schema.user.createdAt,
       lastLoginAt: schema.user.lastLoginAt,
+      provider: schema.user.provider,
+      providerSubject: schema.user.providerSubject,
     })
     .from(schema.user)
     .where(where)
@@ -88,8 +92,9 @@ export async function listUsers(view: UsersView, options: { all?: boolean } = {}
   if (!options.all) query = query.limit(view.size).offset((page - 1) * view.size);
   const rows = await query;
   return {
-    items: rows.map(({ disabledAt, plan, pack, earned, welcome, ...row }) => ({
+    items: rows.map(({ disabledAt, plan, pack, earned, welcome, provider, providerSubject, ...row }) => ({
       ...row,
+      signIn: isConsoleOnlySubject(providerSubject) ? 'console' : provider,
       status: disabledAt ? 'disabled' : 'active',
       plan: Number(plan),
       pack: Number(pack),

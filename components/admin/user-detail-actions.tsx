@@ -13,14 +13,15 @@ import { ChoiceCards, Fine, TextAction } from '@/components/ui/kit/records';
 import { useToast } from '@/components/ui/toast';
 import '@/components/admin/cn-users.css';
 
-function useErrorText() {
+/** An endpoint's error code as the console's text: the dialog's own first, then the console's, then the generic one. Shared by the console's dialogs. */
+export function useErrorText() {
   const { t } = useI18n();
   return (code: string | undefined, own: Record<string, string> = {}) =>
     (code && (own[code] ?? (t.console.errors as Record<string, string>)[code])) || t.console.errors.generic;
 }
 
 /** An error from the endpoint, at the top of a dialog. */
-function DialogError({ children }: { children: string }) {
+export function DialogError({ children }: { children: string }) {
   return children ? (
     <span className="cn-users-err" role="alert">
       {children}

@@ -22,8 +22,8 @@ export function isConsoleOnlySubject(subject: string): boolean {
   return subject.startsWith(CONSOLE_SUBJECT_PREFIX);
 }
 
-/** GitHub's own rule for a login: letters, digits and single inner hyphens, at most 39. */
-const GITHUB_LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
+/** Letters, digits and hyphens, at most 39: loose enough for old logins with a trailing or doubled hyphen, which GitHub no longer hands out. */
+const GITHUB_LOGIN = /^[A-Za-z0-9-]{1,39}$/;
 
 export function githubLogin(value: unknown): string | null {
   if (typeof value !== 'string') return null;

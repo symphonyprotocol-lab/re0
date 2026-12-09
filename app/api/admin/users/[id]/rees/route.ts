@@ -1,7 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { adminParams } from '@/lib/http/admin-params';
-import { apiAdministrator } from '@/lib/http/admin';
-import { adminCreateClosed } from '@/lib/http/admin-create';
+import { apiCreatingAdministrator } from '@/lib/http/admin-create';
 import { adminFailure } from '@/lib/http/admin-lists';
 import { body, fail, json } from '@/lib/http/respond';
 import { createReeForUser } from '@/lib/services/admin-create';
@@ -14,9 +13,7 @@ import { ReeInputError } from '@/lib/services/rees';
  * `ADMIN_CREATE_ACCOUNTS` is on.
  */
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  const closed = adminCreateClosed();
-  if (closed) return closed;
-  const administrator = await apiAdministrator(request);
+  const administrator = await apiCreatingAdministrator(request);
   if (administrator instanceof Response) return administrator;
   const params = await adminParams(context.params);
   if (params instanceof Response) return params;

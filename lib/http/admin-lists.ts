@@ -126,6 +126,7 @@ const STATUS: Record<string, number> = {
   github_not_found: 404,
   github_not_user: 422,
   github_unavailable: 502,
+  github_token_rejected: 502,
 };
 
 /** An `AdminInputError` as the response the console expects; anything else is rethrown. */
@@ -138,8 +139,9 @@ const time = (value: Date | null | undefined) => reportingTime(value);
 
 export const USERS_CSV = {
   name: 'users' as const,
-  headers: ['ID', 'Name', 'Email', 'Role', 'Status', 'Membership', 'Plan', 'Pack', 'Earned', 'Welcome', 'KYC', 'Created (UTC+8)', 'Last sign-in (UTC+8)'],
-  row: (u: AdminUserRow) => [u.id, u.name, u.email, u.role, u.status, u.membership, u.plan, u.pack, u.earned, u.welcome, u.kyc, time(u.createdAt), time(u.lastLoginAt)],
+  headers: ['ID', 'Name', 'Email', 'Role', 'Status', 'Membership', 'Plan', 'Pack', 'Earned', 'Welcome', 'KYC', 'Created (UTC+8)', 'Last sign-in (UTC+8)', 'Sign-in'],
+  /* Sign-in: github, google, or console-only for an account the console made that nobody can sign in to. */
+  row: (u: AdminUserRow) => [u.id, u.name, u.email, u.role, u.status, u.membership, u.plan, u.pack, u.earned, u.welcome, u.kyc, time(u.createdAt), time(u.lastLoginAt), u.signIn === 'console' ? 'console-only' : u.signIn],
 };
 
 export const PURCHASES_CSV = {

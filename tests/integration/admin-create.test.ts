@@ -9,7 +9,7 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { isValidElement, type ReactNode } from 'react';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
 import { consoleAdministrator } from '../fixtures/console-administrator';
@@ -29,14 +29,16 @@ const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
 
 const { db, schema } = await import('@/lib/infra/db');
 const { openAdminSession } = await import('@/lib/services/admin');
-const { createSession } = await import('@/lib/services/auth');
+const { createSession, isAccountClash, registerAccount } = await import('@/lib/services/auth');
 const { balanceOf } = await import('@/lib/services/credits');
 const { welcomeCredits } = await import('@/lib/services/signup-reward');
 const { githubDirectory } = await import('@/lib/services/admin-create');
+const { GithubTokenRejected } = await import('@/lib/infra/identity/github');
 const { CreateReeButton, CreateUserButton } = await import('@/components/admin/admin-create');
 const usersRoute = await import('@/app/api/admin/users/route');
 const githubRoute = await import('@/app/api/admin/users/github/route');
 const userReesRoute = await import('@/app/api/admin/users/[id]/rees/route');
+const emailRoute = await import('@/app/api/admin/users/email/route');
 const usersPage = await import('@/app/admin/(console)/users/page');
 const userPage = await import('@/app/admin/(console)/users/[id]/page');
 
@@ -81,6 +83,38 @@ function contains(node: ReactNode, component: unknown): boolean {
   return Object.values(node.props as Record<string, unknown>).some((value) => (Array.isArray(value) || isValidElement(value) ? contains(value as ReactNode, component) : false));
 }
 
+
+/** Until a statement waits for a lock (another transaction's uncommitted account row). */
+async function blocked() {
+  await vi.waitFor(
+    async () => {
+      const { rows } = await db().execute<{ n: number }>(sql`select count(distinct pid)::int as n from pg_locks where not granted`);
+      expect(Number(rows[0]!.n)).toBeGreaterThan(0);
+    },
+    { timeout: 8_000, interval: 25 },
+  );
+}
+
+/**
+ * Makes an account for `subject` in a transaction of its own and holds it
+ * uncommitted: anyone who looks it up now misses it, and whoever then inserts
+ * the same account waits on it. `commit` lets it land.
+ */
+async function holdAccount(subject: string) {
+  let commit!: () => void;
+  const gate = new Promise<void>((resolve) => (commit = resolve));
+  let inserted!: () => void;
+  const ready = new Promise<void>((resolve) => (inserted = resolve));
+  const done = db().transaction(async (tx) => {
+    const account = await registerAccount(tx, { provider: 'github', subject, handle: 'held', email: 'held@example.test', displayName: 'Held', avatarUrl: null }, 'zh', new Date(), { signedIn: false });
+    inserted();
+    await gate;
+    return account;
+  });
+  await ready;
+  return { commit, done };
+}
+
 const newRee = (changes: Record<string, unknown> = {}) => ({ name: uniqueName('Console Ree').slice(0, 40), description: 'Made in the console.', category: 'technology', systemPrompt: '', queryFee: 25, isPublic: false, ...changes });
 
 beforeAll(() => {
@@ -119,6 +153,15 @@ describeWithDb('ADMIN_CREATE_ACCOUNTS off', () => {
       userReesRoute.POST(request(`/api/admin/users/${owner.id}/rees`, 'POST', newRee()), params(owner.id)),
     ]);
     expect(responses.map((response) => response.status)).toEqual([404, 404, 404, 404]);
+    /* Without a console session it is 401 either way: the switch's state says nothing to a stranger. */
+    session.admin = null;
+    const anonymous = await Promise.all([
+      usersRoute.POST(request('/api/admin/users', 'POST', { kind: 'console', name: 'Nobody', email, lang: 'zh' })),
+      githubRoute.GET(request(`/api/admin/users/github?login=${github.login}`)),
+      emailRoute.GET(request(`/api/admin/users/email?email=${email}`)),
+      userReesRoute.POST(request(`/api/admin/users/${owner.id}/rees`, 'POST', newRee()), params(owner.id)),
+    ]);
+    expect(anonymous.map((response) => response.status)).toEqual([401, 401, 401, 401]);
     expect(await usersWithEmail(email)).toBe(0);
     expect(await bySubject(github.id)).toBe(0);
     expect(await reesOf(owner.id)).toHaveLength(0);
@@ -159,6 +202,13 @@ describeWithDb('ADMIN_CREATE_ACCOUNTS on', () => {
     await signInConsole();
     const crossSite = await Promise.all(calls('https://evil.example'));
     expect([crossSite[0]!.status, crossSite[2]!.status]).toEqual([403, 403]);
+    /* A write with no Origin header (and no Referer) is refused too. */
+    const bare = (path: string, payload: unknown) => new NextRequest(`${BASE}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+    const noOrigin = await Promise.all([
+      usersRoute.POST(bare('/api/admin/users', { kind: 'console', name: 'Nobody', email, lang: 'zh' })),
+      userReesRoute.POST(bare(`/api/admin/users/${owner.id}/rees`, newRee()), params(owner.id)),
+    ]);
+    expect(noOrigin.map((response) => response.status)).toEqual([403, 403]);
     expect(await usersWithEmail(email)).toBe(0);
     expect(await reesOf(owner.id)).toHaveLength(0);
   });
@@ -293,6 +343,8 @@ describeWithDb('ADMIN_CREATE_ACCOUNTS on', () => {
       [newRee({ category: 'astrology' }), 'category'],
       [newRee({ queryFee: 10_001 }), 'fee'],
       [newRee({ queryFee: 1.5 }), 'fee'],
+      [newRee({ queryFee: true }), 'fee'],
+      [newRee({ queryFee: '25' }), 'fee'],
       [newRee({ description: 'x'.repeat(241) }), 'description'],
     ];
     for (const [payload, error] of cases) {
@@ -312,5 +364,90 @@ describeWithDb('ADMIN_CREATE_ACCOUNTS on', () => {
     expect(await balanceOf(db(), owner.id)).toBe(balance);
     const audits = await db().select().from(schema.adminAudit).where(eq(schema.adminAudit.action, 'ree.create'));
     expect(audits.filter((row) => (row.after as { ownerId?: string }).ownerId === owner.id)).toHaveLength(0);
+  });
+
+  it('answers account_exists when the account lands between the check and the insert (a unique violation), granting nothing twice', async () => {
+    vi.stubEnv('ADMIN_CREATE_ACCOUNTS', '1');
+    await signInConsole();
+    const github = githubUser();
+    const held = await holdAccount(github.id);
+    const creating = usersRoute.POST(request('/api/admin/users', 'POST', { kind: 'github', login: github.login, githubId: github.id, name: '', email: 'race@example.test', lang: 'en' }));
+    await blocked();
+    held.commit();
+    const { id } = await held.done;
+    const response = await creating;
+    expect([response.status, await response.json()]).toEqual([409, { error: 'account_exists' }]);
+    expect(await bySubject(github.id)).toBe(1);
+    expect((await ledgerOf(id)).filter((entry) => entry.reason === 'welcome')).toHaveLength(1);
+    expect(await auditsOf('user.create', id)).toHaveLength(0);
+  });
+
+  it('lets a first GitHub sign-in that loses the race to the console land in the console’s account, rewarded once', async () => {
+    const github = githubUser();
+    const held = await holdAccount(github.id);
+    const signingIn = createSession({ provider: 'github', subject: github.id, handle: github.login, email: 'verified@example.test', displayName: github.name, avatarUrl: null }, 'en', '/');
+    await blocked();
+    held.commit();
+    const { id } = await held.done;
+    const signedIn = await signingIn;
+    expect(signedIn).toMatchObject({ userId: id, created: false });
+    expect(await bySubject(github.id)).toBe(1);
+    expect((await ledgerOf(id)).filter((entry) => entry.reason === 'welcome')).toHaveLength(1);
+    expect(await db().select().from(schema.session).where(eq(schema.session.userId, id))).toHaveLength(1);
+  });
+
+  it('counts only the account key as an existing account: other unique violations and errors go through', () => {
+    const clash = { code: '23505', constraint: 'user_provider_subject_key' };
+    expect(isAccountClash(clash)).toBe(true);
+    expect(isAccountClash(Object.assign(new Error('wrapped'), { cause: clash }))).toBe(true);
+    expect(isAccountClash({ code: '23505', constraint: 'invite_code_pkey' })).toBe(false);
+    expect(isAccountClash(Object.assign(new Error('wrapped'), { cause: { code: '23503', constraint: 'user_provider_subject_key' } }))).toBe(false);
+    expect(isAccountClash(new Error('boom'))).toBe(false);
+  });
+
+  it('warns about an email already in use without refusing it, and tells a rejected server token from GitHub being down', async () => {
+    vi.stubEnv('ADMIN_CREATE_ACCOUNTS', '1');
+    await signInConsole();
+    const owner = await signedUpUser();
+    const [{ email }] = (await db().select({ email: schema.user.email }).from(schema.user).where(eq(schema.user.id, owner.id))) as [{ email: string }];
+    const check = async (value: string) => (await emailRoute.GET(request(`/api/admin/users/email?${new URLSearchParams({ email: value })}`))).json();
+    expect(await check(email.toUpperCase())).toEqual({ count: 1, firstId: owner.id });
+    expect(await check(`${uniqueName('free')}@example.test`)).toEqual({ count: 0, firstId: null });
+    const created = await usersRoute.POST(request('/api/admin/users', 'POST', { kind: 'console', name: 'Same email', email, lang: 'zh' }));
+    expect(created.status).toBe(201);
+    expect((await check(email)).count).toBe(2);
+
+    const lookup = vi.mocked(githubDirectory.lookup);
+    lookup.mockRejectedValueOnce(new GithubTokenRejected());
+    const rejected = await githubRoute.GET(request('/api/admin/users/github?login=someone'));
+    expect([rejected.status, await rejected.json()]).toEqual([502, { error: 'github_token_rejected' }]);
+    const { AuthFailure } = await import('@/lib/domain/auth');
+    lookup.mockRejectedValueOnce(new AuthFailure('provider_unavailable', 'down'));
+    const down = await githubRoute.GET(request('/api/admin/users/github?login=someone'));
+    expect([down.status, await down.json()]).toEqual([502, { error: 'github_unavailable' }]);
+  });
+
+  it('accepts old GitHub logins with trailing or doubled hyphens', async () => {
+    vi.stubEnv('ADMIN_CREATE_ACCOUNTS', '1');
+    await signInConsole();
+    for (const login of ['old-name-', 'two--hyphens']) {
+      const profile = { id: String(Math.floor(Math.random() * 9e12) + 1e12), login, name: null, avatarUrl: null, type: 'User' };
+      GITHUB.set(login, profile);
+      const found = await githubRoute.GET(request(`/api/admin/users/github?login=${login}`));
+      expect([found.status, (await found.json()).login]).toEqual([200, login]);
+    }
+  });
+
+  it('marks console-only accounts in the users list and its CSV', async () => {
+    vi.stubEnv('ADMIN_CREATE_ACCOUNTS', '1');
+    await signInConsole();
+    const name = uniqueName('Listed').slice(0, 40);
+    await usersRoute.POST(request('/api/admin/users', 'POST', { kind: 'console', name, email: 'listed@example.test', lang: 'zh' }));
+    const list = (await (await usersRoute.GET(request(`/api/admin/users?q=${encodeURIComponent(name)}`))).json()) as { items: { name: string; signIn: string }[] };
+    expect(list.items.map((row) => [row.name, row.signIn])).toEqual([[name, 'console']]);
+    const csv = await (await usersRoute.GET(request(`/api/admin/users?format=csv&q=${encodeURIComponent(name)}`))).text();
+    const [head, row] = csv.replace(/^\uFEFF/, '').split('\r\n');
+    expect(head).toMatch(/"Sign-in"$/);
+    expect(row).toMatch(/"console-only"$/);
   });
 });

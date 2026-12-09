@@ -188,6 +188,14 @@ export interface GithubPublicUser {
   type: string;
 }
 
+/** GitHub refused the server's GITHUB_READ_TOKEN (wrong or expired): a setting to fix, not GitHub being down. */
+export class GithubTokenRejected extends Error {
+  constructor() {
+    super('github refused GITHUB_READ_TOKEN');
+    this.name = 'GithubTokenRejected';
+  }
+}
+
 /**
  * The public profile of a GitHub login, or null when there is none. With
  * `GITHUB_READ_TOKEN` it uses that token's higher limit; without one it asks
@@ -214,11 +222,21 @@ export async function publicGithubUser(login: string, token: string | null): Pro
     await response.body?.cancel();
     return null;
   }
+  if (response.status === 401 && token) {
+    await response.body?.cancel();
+    throw new GithubTokenRejected();
+  }
   if (!response.ok) {
     await response.body?.cancel();
     throw new AuthFailure('provider_unavailable', `github /users returned ${response.status}`);
   }
-  const profile = (await response.json()) as { id?: unknown; login?: unknown; name?: unknown; avatar_url?: unknown; type?: unknown };
+  let profile: { id?: unknown; login?: unknown; name?: unknown; avatar_url?: unknown; type?: unknown };
+  try {
+    profile = (await response.json()) as typeof profile;
+  } catch {
+    throw new AuthFailure('provider_unavailable', 'github /users returned no JSON');
+  }
+  if (typeof profile !== 'object' || profile === null) throw new AuthFailure('provider_unavailable', 'github /users returned no profile');
   if (typeof profile.id !== 'number' || typeof profile.login !== 'string') throw new AuthFailure('provider_unavailable', 'github /users returned no id');
   return {
     id: String(profile.id),

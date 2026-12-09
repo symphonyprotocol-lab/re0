@@ -76,7 +76,14 @@ export default async function UsersPage({ searchParams }: Props) {
           widths={[1.8, 0.7, 0.7, 1, 0.8, 0.8, 0.8, 1]}
           head={[u.columns.user, u.columns.role, u.columns.status, u.columns.membership, u.columns.credits, u.columns.kyc, u.columns.joined, '']}
           rows={data.items.map((row) => [
-            <Person key="user" name={row.name} email={row.email} />,
+            row.signIn === 'console' ? (
+              <span key="user" className="cn-acts">
+                <Person name={row.name} email={row.email} />
+                <Tag>{t.consoleCreate.consoleOnlyTag}</Tag>
+              </span>
+            ) : (
+              <Person key="user" name={row.name} email={row.email} />
+            ),
             <RoleBadge key="role" t={t} role={row.role} showNormal />,
             <Tag key="status" tone={row.status === 'active' ? 'green' : 'red'}>
               {u.status[row.status]}

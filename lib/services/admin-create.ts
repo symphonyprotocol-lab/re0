@@ -8,16 +8,15 @@
  * transaction as what it made.
  */
 import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { CONSOLE_SUBJECT_PREFIX, githubLogin, parseNewAccount } from '@/lib/domain/admin-create';
 import { AuthFailure } from '@/lib/domain/auth';
 import { db, schema } from '@/lib/infra/db';
 import { serverReadToken } from '@/lib/infra/connectors/github';
-import { publicGithubUser, type GithubPublicUser } from '@/lib/infra/identity/github';
+import { GithubTokenRejected, publicGithubUser, type GithubPublicUser } from '@/lib/infra/identity/github';
 import { AdminInputError, audit } from '@/lib/services/admin';
-import { registerAccount } from '@/lib/services/auth';
+import { isAccountClash, registerAccount } from '@/lib/services/auth';
 import { createRee, type Ree } from '@/lib/services/rees';
-import { welcomeCredits } from '@/lib/services/signup-reward';
 
 /** Where GitHub profiles come from; tests put a fake in its place, as nothing may leave the machine there. */
 export const githubDirectory = {
@@ -29,6 +28,7 @@ async function lookup(login: string): Promise<GithubPublicUser> {
   try {
     found = await githubDirectory.lookup(login);
   } catch (error) {
+    if (error instanceof GithubTokenRejected) throw new AdminInputError('github_token_rejected');
     if (error instanceof AuthFailure) throw new AdminInputError('github_unavailable');
     throw error;
   }
@@ -57,8 +57,6 @@ export async function findGithubAccount(rawLogin: unknown): Promise<GithubPublic
   return { ...profile, existingUserId: (await accountFor(profile.id))?.id ?? null };
 }
 
-const uniqueViolation = (error: unknown): boolean => typeof error === 'object' && error !== null && ((error as { code?: unknown }).code === '23505' || uniqueViolation((error as { cause?: unknown }).cause));
-
 /**
  * 新建用户: a GitHub account bound to the confirmed login's id, or a
  * console account nobody can sign in to. The welcome credits come with it,
@@ -79,8 +77,7 @@ export async function createAccount(administratorId: string, raw: Record<string,
   }
   try {
     return await db().transaction(async (tx) => {
-      const { credits } = await welcomeCredits(tx);
-      const id = await registerAccount(tx, profile, input.lang, now, { signedIn: false, name: input.name });
+      const { id, welcomeCredits: credits } = await registerAccount(tx, profile, input.lang, now, { signedIn: false, name: input.name });
       await audit(tx, {
         administratorId,
         action: 'user.create',
@@ -96,9 +93,26 @@ export async function createAccount(administratorId: string, raw: Record<string,
     });
   } catch (error) {
     /* Someone signed in with that GitHub account, or another administrator made it, in the meantime. */
-    if (uniqueViolation(error)) throw new AdminInputError('account_exists');
+    if (input.kind === 'github' && isAccountClash(error)) throw new AdminInputError('account_exists');
     throw error;
   }
+}
+
+/**
+ * The accounts already using an email (case aside), for the 新建用户 form's
+ * warning: a second account with it is allowed, but the console's tools that
+ * find an account by email then find more than one.
+ */
+export async function accountsWithEmail(raw: unknown): Promise<{ count: number; firstId: string | null }> {
+  const email = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (!email || email.length > 254) return { count: 0, firstId: null };
+  const rows = await db()
+    .select({ id: schema.user.id })
+    .from(schema.user)
+    .where(sql`lower(${schema.user.email}) = ${email}`)
+    .orderBy(asc(schema.user.createdAt))
+    .limit(20);
+  return { count: rows.length, firstId: rows[0]?.id ?? null };
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
@@ -120,7 +134,8 @@ export async function createReeForUser(administratorId: string, userId: string, 
     tags: texts(raw.tags),
     systemPrompt: text(raw.systemPrompt),
     sampleQuestions: texts(raw.sampleQuestions),
-    queryFee: raw.queryFee ?? 0,
+    /* A number or nothing (0): the wizard's check reads `Number(...)`, which would take `true` as 1. */
+    queryFee: raw.queryFee === undefined || raw.queryFee === null ? 0 : typeof raw.queryFee === 'number' ? raw.queryFee : Number.NaN,
     isPublic: raw.isPublic === true,
     color: raw.color,
   };

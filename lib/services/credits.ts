@@ -73,9 +73,10 @@ function reasonsFor(kind: string, ledger?: SubLedger) {
   return REASONS[(ledger ?? kind) as Ledger];
 }
 
-export async function grantWelcome(tx: Tx, userId: string, now = new Date()): Promise<void> {
+/** The welcome credits a new account gets, read once in its transaction; returns the amount granted (0 writes nothing). */
+export async function grantWelcome(tx: Tx, userId: string, now = new Date()): Promise<number> {
   const { credits } = await welcomeCredits(tx);
-  if (credits === 0) return;
+  if (credits === 0) return 0;
   const [grant] = await tx
     .insert(schema.creditGrant)
     .values({ userId, source: 'welcome', amount: credits, remaining: credits, createdAt: now })
@@ -88,6 +89,7 @@ export async function grantWelcome(tx: Tx, userId: string, now = new Date()): Pr
     allocations: [{ grantId: grant!.id, source: 'welcome', amount: credits }],
     createdAt: now,
   });
+  return credits;
 }
 
 /**
