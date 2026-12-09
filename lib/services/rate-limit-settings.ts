@@ -15,6 +15,7 @@ import { FOLLOWUP_DAILY_LIMIT, FOLLOWUP_POST_DAILY_LIMIT, POST_DAILY_LIMIT } fro
 import { isUuid } from '@/lib/domain/list';
 import { VISITOR_ASK_PLATFORM_DAILY } from '@/lib/domain/visitor-ask';
 import { db, schema } from '@/lib/infra/db';
+import { errorSummary } from '@/lib/infra/error-summary';
 import { AdminInputError, audit } from '@/lib/services/admin';
 
 export type RateLimitName = keyof typeof USER_RATE_LIMITS;
@@ -152,7 +153,7 @@ async function load(): Promise<Snapshot> {
     for (const row of ceilingRows) if (isCeilingKey(row.key)) ceilings.set(row.key, row.value);
     return { rules, ceilings, exempt, expiresAt: Date.now() + RATE_LIMIT_SETTINGS_TTL_MS };
   } catch (error) {
-    console.error('rate limit settings unreadable; using the code defaults', error);
+    console.error(`rate limit settings unreadable; using the code defaults (${errorSummary(error)})`);
     return { rules: new Map(), ceilings: new Map(), exempt: new Map(), expiresAt: Date.now() + RATE_LIMIT_SETTINGS_RETRY_MS };
   }
 }

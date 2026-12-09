@@ -12,6 +12,7 @@ import { after } from 'next/server';
 import type { ModelKind } from '@/lib/constants';
 import { afterFailure, HEALTH_CACHE_MS, HEALTHY, isCooling, successClears, type Failure, type Health, type SwitchingClass } from '@/lib/domain/model-failover';
 import { db, schema } from '@/lib/infra/db';
+import { errorSummary } from '@/lib/infra/error-summary';
 
 /** This instance's own changes not yet in the table (or that failed to reach it), with when they were made. */
 const local = new Map<string, { health: Health; at: Date }>();
@@ -76,7 +77,7 @@ interface Subject { configId: string | null; kind: ModelKind; name: string; mode
 /** Background writes: failing over must not wait for the table. Tests await them through `settleHealthWrites`. */
 const pending = new Set<Promise<void>>();
 function background(work: () => Promise<void>): void {
-  const task = work().catch((error: unknown) => console.warn(`model health write failed: ${error instanceof Error ? error.message : 'unknown'}`));
+  const task = work().catch((error: unknown) => console.warn(`model health write failed: ${errorSummary(error)}`));
   pending.add(task);
   void task.finally(() => pending.delete(task));
   /* Inside a request, the platform keeps the function alive until the write lands; outside one (cron, scripts) there is nothing to extend. */

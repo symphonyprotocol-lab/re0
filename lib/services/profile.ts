@@ -18,6 +18,7 @@ import { PROFILE_CENTROIDS, PROFILE_KMEANS_ITERATIONS, PROFILE_KMEANS_SAMPLE, PR
 import { embedTexts } from '@/lib/infra/ai/models';
 import { generationForUser } from '@/lib/services/generation';
 import { db, schema } from '@/lib/infra/db';
+import { errorSummary } from '@/lib/infra/error-summary';
 import { answerable } from '@/lib/services/retrieval';
 import { chunkVector, spaceOf } from '@/lib/services/embedding-space';
 import { publicRee } from '@/lib/services/explore';
@@ -204,7 +205,7 @@ export async function suggestQuestions(reeId: string): Promise<string[]> {
     if (error instanceof ProviderCostUnavailable && error.code === 'pricing_unavailable') {
       console.error(`suggest questions ree=${reeId} skipped: the example-question generation model has no unit price; set it in /admin/models`);
     } else {
-      console.warn(`suggest questions ree=${reeId} failed: ${error instanceof Error ? error.message : 'unknown'}`);
+      console.warn(`suggest questions ree=${reeId} failed: ${errorSummary(error)}`);
     }
     return [];
   }
@@ -216,6 +217,6 @@ export async function afterKnowledgeReady(reeId: string): Promise<void> {
     await suggestQuestions(reeId);
     await refreshProfile(reeId);
   } catch (error) {
-    console.warn(`profile ree=${reeId} failed: ${error instanceof Error ? error.message : 'unknown'}`);
+    console.warn(`profile ree=${reeId} failed: ${errorSummary(error)}`);
   }
 }

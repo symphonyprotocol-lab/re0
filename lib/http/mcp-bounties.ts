@@ -1,27 +1,22 @@
 /**
  * The MCP server's bounty tools (docs/design/bounties.md §8.2), registered
- * by lib/http/mcp.ts with its own `tool` runner: the same rate limit, error
+ * in lib/http/mcp.ts's toolbox: the same rate limits, call records, error
  * framing and third-party data note as every other tool. What each does is
  * lib/services/mcp-bounties.ts.
  */
-import type { ApiKeyCaller } from '@/lib/services/api-keys';
-import type { CallToolResult, ServerContext } from '@modelcontextprotocol/server';
-import type { createMcpHandler } from 'mcp-handler';
 import { z } from 'zod';
+import type { Toolbox } from '@/lib/http/mcp';
 import { BOUNTY_SUBJECTS } from '@/lib/domain/bounty';
 import { BOUNTY_SORTS } from '@/lib/services/bounties';
 import { topUpUrl } from '@/lib/services/mcp';
 import { BOUNTY_LIST_STATUSES, enterBountyTool, getBountyRunTool, getBountyTool, listBountiesTool, MCP_BOUNTY_LIST_MAX, RUN_ETA_MINUTES, runBountyTestTool, termsUrl } from '@/lib/services/mcp-bounties';
-
-type Server = Parameters<Parameters<typeof createMcpHandler>[0]>[0];
-type Runner = (ctx: ServerContext, work: (caller: ApiKeyCaller) => Promise<unknown>) => Promise<CallToolResult>;
 
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
 const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
 const NEEDS_WRITE = 'Needs an API key with "Allow changes".';
 const BOUNTY_REF = z.string().min(1).max(120).describe('The bounty’s slug or id, as list_bounties or a re0 URL (/bounties/<slug>) gives it.');
 
-export function registerBountyTools(server: Server, tool: Runner) {
+export function registerBountyTools(server: Toolbox) {
   server.registerTool(
     'list_bounties',
     {
@@ -37,7 +32,7 @@ export function registerBountyTools(server: Server, tool: Runner) {
       }),
       annotations: READ,
     },
-    async (input, ctx) => tool(ctx, (caller) => listBountiesTool(caller, input)),
+    async (input, { caller }) => listBountiesTool(caller, input),
   );
 
   server.registerTool(
@@ -49,7 +44,7 @@ export function registerBountyTools(server: Server, tool: Runner) {
       inputSchema: z.object({ bounty: BOUNTY_REF }),
       annotations: READ,
     },
-    async (input, ctx) => tool(ctx, (caller) => getBountyTool(caller, input)),
+    async (input, { caller }) => getBountyTool(caller, input),
   );
 
   server.registerTool(
@@ -68,7 +63,7 @@ export function registerBountyTools(server: Server, tool: Runner) {
       }),
       annotations: WRITE,
     },
-    async (input, ctx) => tool(ctx, (caller) => enterBountyTool(caller, input)),
+    async (input, { caller }) => enterBountyTool(caller, input),
   );
 
   server.registerTool(
@@ -88,7 +83,8 @@ export function registerBountyTools(server: Server, tool: Runner) {
       }),
       annotations: WRITE,
     },
-    async (input, ctx) => tool(ctx, (caller) => runBountyTestTool(caller, input)),
+    async (input, { caller }) => runBountyTestTool(caller, input),
+    (input) => ({ bountyEntry: input.entry }),
   );
 
   server.registerTool(
@@ -100,6 +96,7 @@ export function registerBountyTools(server: Server, tool: Runner) {
       inputSchema: z.object({ run: z.string().min(1).max(64).describe('The run id run_bounty_test returned.') }),
       annotations: READ,
     },
-    async (input, ctx) => tool(ctx, (caller) => getBountyRunTool(caller, input)),
+    async (input, { caller }) => getBountyRunTool(caller, input),
+    (input) => ({ bountyRun: input.run }),
   );
 }

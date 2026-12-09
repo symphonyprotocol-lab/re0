@@ -606,7 +606,9 @@ describeWithDb('保持公开期', () => {
     const b = await liveBounty();
     const winner = await entryIn(b, 'awarded');
     const { secret } = await apiKeys.createApiKey(winner.userId, { name: 'k', canWrite: true });
-    const caller = (await apiKeys.resolveApiKey(secret))!;
+    const presented = await apiKeys.identifyApiKey(secret);
+    if (!('caller' in presented)) throw new Error('key not accepted');
+    const { caller } = presented;
     const defer = () => undefined;
     for (const call of [
       () => publishReeTool(caller, { ree: winner.reeId, published: false }, defer),

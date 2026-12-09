@@ -5,6 +5,7 @@ import { timingSafeEqual } from '@/lib/infra/crypto/tokens';
 import { releaseLegacyChatHolds } from '@/lib/services/credits';
 import { processStalePosts, purgePostTrash } from '@/lib/services/posts';
 import { syncPublicQa } from '@/lib/services/public-qa-sync';
+import { errorSummary } from '@/lib/infra/error-summary';
 import { sweepFollows } from '@/lib/services/post-follows';
 
 export const maxDuration = 300;
@@ -29,7 +30,7 @@ export async function GET(request: NextRequest) {
   const presented = request.headers.get('authorization') ?? '';
   if (!secret || !timingSafeEqual(presented, `Bearer ${secret}`)) return fail('unauthorized', 401);
   const quiet = (label: string) => (error: unknown) => {
-    console.error(`${label} failed: ${error instanceof Error ? error.message : 'unknown'}`);
+    console.error(`${label} failed: ${errorSummary(error)}`);
     return 0;
   };
   const copied = await syncPublicQa().catch(quiet('public answer copy'));

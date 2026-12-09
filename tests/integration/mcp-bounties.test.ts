@@ -355,6 +355,27 @@ describeWithDb('MCP bounty tools: entering and running', () => {
       expect(output).not.toContain('They swam with their tails');
       for (const answer of answers) if (answer.text) expect(output).not.toContain(answer.text);
     }
+
+    /* Every call is recorded with its effect; the Ree comes from the slug, the entry or the run, and never from the bounty. */
+    const recorded = await db().select().from(schema.mcpCall).where(eq(schema.mcpCall.userId, userId)).orderBy(schema.mcpCall.createdAt, schema.mcpCall.id);
+    expect(recorded.map((row) => [row.tool, row.effect, row.result, row.errorCode, row.reeId, row.keyId])).toEqual([
+      ['enter_bounty', 'write', 'ok', null, ree.id, keyId],
+      ['run_bounty_test', 'write', 'failed', 'max_cost_exceeded', ree.id, keyId],
+      ['run_bounty_test', 'write', 'ok', null, ree.id, keyId],
+      ['get_bounty_run', 'read', 'ok', null, ree.id, keyId],
+      ['run_bounty_test', 'write', 'failed', 'busy', ree.id, keyId],
+      ['get_bounty_run', 'read', 'ok', null, ree.id, keyId],
+      ['get_bounty', 'read', 'ok', null, null, keyId],
+      ['run_bounty_test', 'write', 'failed', 'not_entered', ree.id, keyId],
+    ]);
+    /* Someone else's entry or run names no Ree on their record. */
+    const stranger = await connect(await person());
+    await call(stranger.client, 'get_bounty_run', { run: runId });
+    await call(stranger.client, 'run_bounty_test', { entry: entryId, max_cost: 200 });
+    const theirs = await db().select().from(schema.mcpCall).where(eq(schema.mcpCall.keyId, stranger.keyId));
+    expect(theirs.map((row) => [row.tool, row.reeId])).toEqual(expect.arrayContaining([['get_bounty_run', null], ['run_bounty_test', null]]));
+    expect(theirs).toHaveLength(2);
+    await stranger.client.close();
     await client.close();
   });
 

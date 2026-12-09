@@ -179,6 +179,9 @@ describeWithDb('MCP: check_ree', () => {
       },
     });
     expect(third.next_step).toContain('despite_failed_test');
+    /* Each check is recorded as a read of the caller's own Ree, by slug or id. */
+    const recorded = await db().select().from(schema.mcpCall).where(eq(schema.mcpCall.userId, userId));
+    expect(recorded.map((row) => [row.tool, row.effect, row.result, row.reeId])).toEqual(Array.from({ length: 3 }, () => ['check_ree', 'read', 'ok', ree.id]));
     await client.close();
   });
 });

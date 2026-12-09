@@ -64,7 +64,7 @@
       "lede": "本政策说明 RE0 收集哪些信息、用于什么目的、交给哪些服务商处理、保留多久，以及你可以如何查看与删除自己的数据。",
       "s1": {
         "title": "我们收集的信息",
-        "body": "账号信息：Google 或 GitHub 提供的邮箱、显示名称、头像与账号标识，以及你在设置中修改的资料与语言。\n\n你的知识与提问：你上传的文件、提交的链接与仓库、粘贴的文本、处理后的正文与检索片段，以及你的提问（公开帖子、私密帖子、追问与试问）、Ree 的回答和 AI 通用回答。私密帖子只有你自己能看到，不公开；它的问题会发送给模型服务商，用于匹配 Ree 与生成回答。\n\n付款记录：Paddle 回传的交易号、订阅号、金额、币种、计费周期与退款状态。我们不接收也不保存银行卡号。\n\n使用记录：credit 流水、处理记录与必要的服务日志。"
+        "body": "账号信息：Google 或 GitHub 提供的邮箱、显示名称、头像与账号标识，以及你在设置中修改的资料与语言。\n\n你的知识与提问：你上传的文件、提交的链接与仓库、粘贴的文本、处理后的正文与检索片段，以及你的提问（公开帖子、私密帖子、追问与试问）、Ree 的回答和 AI 通用回答。私密帖子只有你自己能看到，不公开；它的问题会发送给模型服务商，用于匹配 Ree 与生成回答。\n\n付款记录：Paddle 回传的交易号、订阅号、金额、币种、计费周期与退款状态。我们不接收也不保存银行卡号。\n\n使用记录：credit 流水、处理记录与必要的服务日志。\n\nMCP 调用记录：你的 API Key 通过 MCP 调用工具时，我们会记录账号、所用的 Key、工具名称和操作类型、涉及的你自己的 Ree、结果和错误代码、调用返回时已结算的 credits（如有）、开始和结束时间，以及请求中提供的客户端名称（只归为几种已知客户端或“其他”）。已吊销或过期的 Key，或已停用账号的 Key 被拒绝连接时，我们也会记录。为避免记录过多，这类连接和超出频率限制的调用，每分钟记录的条数有上限。对于未提供 Key 或无法识别 Key 的请求，我们只按天统计次数。这些记录和统计不包含提问、知识内容、调用参数、返回内容、完整的 Key 或 IP 地址，用于让你查看 Key 的使用情况，以及排查故障、防止滥用和保障安全。你可以在“设置 → API”中查看自己的调用记录。"
       },
       "public": {
         "title": "公开内容与访客",
@@ -88,7 +88,7 @@
       },
       "s6": {
         "title": "保留期限",
-        "body": "账号存续期间保留你的账号、知识与帖子（包括私密帖子）。移到回收站的知识与帖子（公开或私密）30 天后连同其回答清除；清空试问时，已完成的试问立即删除。旧的私密对话已随改版删除。被下架或未通过审核的帖子保存在你的账号下，你可以随时把它们移到回收站。付款、退款与 credit 流水按会计与税务法规要求的期限保存。删除账号的请求由人工处理，请按第 9 节所述的方式向我们提出。处理后，你发布的公开帖子及其回答会被移除；法律要求保存的记录（如付款、退款与 credit 流水）会按法律要求的期限保留。"
+        "body": "账号存续期间保留你的账号、知识与帖子（包括私密帖子）。移到回收站的知识与帖子（公开或私密）30 天后连同其回答清除；清空试问时，已完成的试问立即删除。旧的私密对话已随改版删除。被下架或未通过审核的帖子保存在你的账号下，你可以随时把它们移到回收站。付款、退款与 credit 流水按会计与税务法规要求的期限保存。删除账号的请求由人工处理，请按第 9 节所述的方式向我们提出。处理后，你发布的公开帖子及其回答会被移除；法律要求保存的记录（如付款、退款与 credit 流水）会按法律要求的期限保留。\n\nMCP 调用记录和上述按天统计的次数保留 90 天，到期后由每天运行的清理任务删除。"
       },
       "s7": {
         "title": "Cookie",
@@ -169,7 +169,7 @@
       "lede": "This policy explains what RE0 collects, why, which providers process it, how long it is kept, and how you can see and delete your data.",
       "s1": {
         "title": "What we collect",
-        "body": "Account details: the email, display name, avatar, and account id Google or GitHub provide, plus the profile and language you set.\n\nYour knowledge and questions: files you upload, links and repositories you submit, text you paste, the extracted text and passages, and your questions (public posts, private posts, follow-ups and test questions), the Rees' answers and AI general answers. Only you can see a private post and it is never made public; its question is sent to model providers to match Rees and write answers.\n\nPayment records: the transaction and subscription ids, amounts, currency, billing periods, and refund states Paddle reports back. We never receive or store card numbers.\n\nUsage records: your credit ledger, processing records, and the service logs we need."
+        "body": "Account details: the email, display name, avatar, and account id Google or GitHub provide, plus the profile and language you set.\n\nYour knowledge and questions: files you upload, links and repositories you submit, text you paste, the extracted text and passages, and your questions (public posts, private posts, follow-ups and test questions), the Rees' answers and AI general answers. Only you can see a private post and it is never made public; its question is sent to model providers to match Rees and write answers.\n\nPayment records: the transaction and subscription ids, amounts, currency, billing periods, and refund states Paddle reports back. We never receive or store card numbers.\n\nUsage records: your credit ledger, processing records, and the service logs we need.\n\nMCP call records: when your API keys call tools through MCP, we record the account, the key used, the tool and type of action, your own Ree involved, the result and error code, any credits settled when the call returned, when it started and ended, and the client name if the request gives one (kept only as one of a few known clients or \"other\"). We also record connections refused because a key is revoked or expired or its account is disabled. To keep the number of records down, only a limited number of these connections, and of calls over the rate limit, are recorded each minute. For requests with no key, or a key we do not recognise, we only keep a daily count. These records and counts do not include questions, knowledge, call arguments, returned content, full keys or IP addresses. We use them to show you how your keys are used, fix problems, prevent abuse and keep the service secure. You can see your own call records in Settings → API."
       },
       "public": {
         "title": "Public content and visitors",
@@ -193,7 +193,7 @@
       },
       "s6": {
         "title": "Retention",
-        "body": "Your account, knowledge, and posts (private posts included) are kept while your account exists. Knowledge and posts (public or private) moved to the trash are purged after 30 days, with their answers; when you clear your test questions, the finished ones are deleted at once. Old private conversations were deleted with the redesign. Posts taken down or not approved are kept under your account, and you can move them to the trash at any time. Payment, refund, and credit records are kept for the periods accounting and tax rules require. Requests to delete an account are handled by hand; make one as section 9 describes. Once it is handled, your public posts and their answers are removed; records the law requires us to keep (such as payment, refund and credit records) are kept for the periods it requires."
+        "body": "Your account, knowledge, and posts (private posts included) are kept while your account exists. Knowledge and posts (public or private) moved to the trash are purged after 30 days, with their answers; when you clear your test questions, the finished ones are deleted at once. Old private conversations were deleted with the redesign. Posts taken down or not approved are kept under your account, and you can move them to the trash at any time. Payment, refund, and credit records are kept for the periods accounting and tax rules require. Requests to delete an account are handled by hand; make one as section 9 describes. Once it is handled, your public posts and their answers are removed; records the law requires us to keep (such as payment, refund and credit records) are kept for the periods it requires.\n\nMCP call records and the daily counts described above are kept for 90 days, then deleted by a cleanup that runs every day."
       },
       "s7": {
         "title": "Cookies",

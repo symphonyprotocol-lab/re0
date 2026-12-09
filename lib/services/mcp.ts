@@ -26,6 +26,7 @@ import { POST_DETAIL_MAX, POST_QUESTION_MAX } from '@/lib/domain/post';
 import { isUuid } from '@/lib/domain/list';
 import { appBaseUrl } from '@/lib/http/cookies';
 import { db, schema } from '@/lib/infra/db';
+import { errorSummary } from '@/lib/infra/error-summary';
 import { maxCostFor, readyRees, type Emit } from '@/lib/services/grounded-answer';
 import type { ApiKeyCaller } from '@/lib/services/api-keys';
 import { KeepPublicError } from '@/lib/services/bounty-keep-public';
@@ -49,6 +50,7 @@ export type McpErrorCode =
   | 'limit_reached'
   | 'price_changed'
   | 'conflict'
+  | 'record_unavailable'
   /* A bounty winner inside its keep-public period: going private, unpublishing or deleting it is the owner's call on the web (docs/design/bounties.md O11). */
   | 'bounty_keep_public'
   /* A bounty tool's refusal, by the web route's own code (mcp-bounties.ts). */
@@ -111,7 +113,7 @@ export type Defer = (task: () => Promise<unknown>) => void;
 export function quietly(label: string, task: () => Promise<unknown>): () => Promise<void> {
   return () => task().then(
     () => undefined,
-    (error: unknown) => console.error(`mcp ${label} failed: ${error instanceof Error ? error.message : 'unknown'}`),
+    (error: unknown) => console.error(`mcp ${label} failed: ${errorSummary(error)}`),
   );
 }
 
@@ -381,6 +383,30 @@ export interface AskInput {
 export interface AskProgress {
   /** Called as the answer is generated; best effort. */
   onEvent?: Emit;
+  /** Called once the question is saved, before it is answered: where its charge settles. */
+  onAsked?: (at: AskedAt) => void;
+}
+
+/** A question `ask_ree` saved: its post, its follow-up when it continues a conversation, and the Ree asked. */
+export interface AskedAt {
+  postId: string;
+  followupId: string | null;
+  reeId: string;
+}
+
+function askedAnswer(at: AskedAt) {
+  return db()
+    .select({ id: schema.postAnswer.id, state: schema.postAnswer.state, text: schema.postAnswer.text, citations: schema.postAnswer.citations, price: schema.postAnswer.price, baseHoldId: schema.postAnswer.baseHoldId })
+    .from(schema.postAnswer)
+    .where(and(eq(schema.postAnswer.postId, at.postId), at.followupId ? eq(schema.postAnswer.followupId, at.followupId) : isNull(schema.postAnswer.followupId), eq(schema.postAnswer.reeId, at.reeId)))
+    .limit(1);
+}
+
+/** What a saved question was charged, as `ask_ree` reports it: its price once answered, nothing for no answer; null while it has neither. */
+export async function settledAskCost(at: AskedAt): Promise<number | null> {
+  const [reply] = await askedAnswer(at);
+  if (reply?.state === 'answered') return reply.baseHoldId ? (reply.price ?? 0) : 0;
+  return reply?.state === 'no_answer' ? 0 : null;
 }
 
 function citationOut(citation: CitationSnapshot) {
@@ -475,16 +501,13 @@ export async function askReeTool(caller: ApiKeyCaller, input: AskInput, progress
   }
   const postId = existing ? existing.id : asked.id;
   const followupId = existing ? asked.id : null;
+  progress.onAsked?.({ postId, followupId, reeId: ree.id });
   const emit = progress.onEvent;
   const answerOne: AnswerOne = (one) => groundedAnswer({ ...one, emit: emit ? (event) => emit(event) : undefined });
   if (followupId) await processPrivateFollowup(followupId, { answerOne });
   else await processPrivatePost(postId, { answerOne });
 
-  const [reply] = await db()
-    .select({ id: schema.postAnswer.id, state: schema.postAnswer.state, text: schema.postAnswer.text, citations: schema.postAnswer.citations, price: schema.postAnswer.price, baseHoldId: schema.postAnswer.baseHoldId })
-    .from(schema.postAnswer)
-    .where(and(eq(schema.postAnswer.postId, postId), followupId ? eq(schema.postAnswer.followupId, followupId) : isNull(schema.postAnswer.followupId), eq(schema.postAnswer.reeId, ree.id)))
-    .limit(1);
+  const [reply] = await askedAnswer({ postId, followupId, reeId: ree.id });
   const base = { ree: { id: ree.id, slug: ree.slug, name: ree.name }, conversation_id: postId };
   if (!reply || (reply.state !== 'answered' && reply.state !== 'no_answer')) {
     throw new McpToolError('answer_failed', `${ree.name} could not answer just now. Nothing was charged; try again.`, { ...base, cost: 0 });

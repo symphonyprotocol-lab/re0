@@ -53,6 +53,7 @@ import {
 import { isUuid } from '@/lib/domain/list';
 import { hasEvidence, keywordCoverage, searchTerms } from '@/lib/domain/retrieval';
 import { db, schema } from '@/lib/infra/db';
+import { errorSummary } from '@/lib/infra/error-summary';
 import { embedQuestion, type QuestionVector } from '@/lib/services/retrieval';
 import { BASE_SPACE, chunkVector, profileInSpace, spaceOf } from '@/lib/services/embedding-space';
 import { endpointFor } from '@/lib/infra/ai/models';
@@ -347,7 +348,7 @@ export async function nearestPassages(vector: QuestionVector, rees: readonly str
         })
         .catch((error: unknown) => {
           /* Say, but answer: the search below is the one before the indexes. */
-          console.error(`explore: index search failed, searching without it (${error instanceof Error ? error.message : String(error)})`);
+          console.error(`explore: index search failed, searching without it (${errorSummary(error)})`);
           return [];
         })
     : [];
@@ -357,7 +358,7 @@ export async function nearestPassages(vector: QuestionVector, rees: readonly str
       .execute<Passage>(bitPassageSearch(vector, rees, limit))
       .then(({ rows }) => toPassages(rows))
       .catch((error: unknown) => {
-        console.error(`explore: chunk_bit ranking failed, scanning exactly (${error instanceof Error ? error.message : String(error)})`);
+        console.error(`explore: chunk_bit ranking failed, scanning exactly (${errorSummary(error)})`);
         return null;
       });
     if (ranked) return ranked;
@@ -517,7 +518,7 @@ export async function searchRees(input: {
   const ownNearest1 = (id: string, bits: boolean) =>
     bits
       ? nearestOwnPassage(input.vector, id).catch((error: unknown) => {
-          console.error(`explore: chunk_bit ranking failed, scanning exactly (${error instanceof Error ? error.message : String(error)})`);
+          console.error(`explore: chunk_bit ranking failed, scanning exactly (${errorSummary(error)})`);
           return exactPassages(input.vector, [id], 1);
         })
       : nearestPassages(input.vector, [id], 1);

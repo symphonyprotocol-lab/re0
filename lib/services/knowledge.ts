@@ -78,6 +78,7 @@ import { simulatedFailureFor } from '@/lib/infra/connectors/failure';
 import { checkRepositoryScope, fetchRepositoryFiles, resolveRepository } from '@/lib/infra/connectors/github';
 import { crawlSite, fetchPage } from '@/lib/infra/connectors/web';
 import { db, schema, type Tx } from '@/lib/infra/db';
+import { errorSummary } from '@/lib/infra/error-summary';
 import { githubTokenFor, hasVerifiedDomainFor } from '@/lib/services/connections';
 import { heldFor, InsufficientCredits, placeHold, reserveKnowledgeUsage, settleHold } from '@/lib/services/credits';
 import { afterKnowledgeReady } from '@/lib/services/profile';
@@ -620,35 +621,13 @@ async function extract(row: KnowledgeRow, pin?: RepositoryPin, onCrawl?: (progre
   }
 }
 
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
-
-/**
- * A failure in one short line. A failed query is named by the opening words
- * of its statement and by the database's own error (SQLSTATE, message,
- * detail) -- never the whole statement and its parameters: a staging
- * insert's are thousands of vectors, and the log line is cut long before
- * the cause it ends with.
- */
-export function failureDetail(error: unknown): string {
-  if (!(error instanceof Error)) return 'unknown';
-  const parts = [clip(error.message.split('\n', 1)[0]!, 200)];
-  const seen = new Set<unknown>([error]);
-  for (let cause = error.cause; cause instanceof Error && !seen.has(cause) && seen.size < 5; cause = cause.cause) {
-    seen.add(cause);
-    const { code, detail } = cause as Error & { code?: unknown; detail?: unknown };
-    const said = clip(cause.message.split('\n', 1)[0]!, 300);
-    parts.push(`cause=${typeof code === 'string' ? `${code} ` : ''}${said}${typeof detail === 'string' && detail ? ` (${clip(detail, 300)})` : ''}`);
-  }
-  return parts.join(' ');
-}
-
 /** One `embedTexts` call with the run's model entry: it splits into provider-sized batches and runs a few at a time. */
 async function embedAll(texts: string[], endpoint: ModelEndpoint): Promise<number[][]> {
   try {
     return (await embedTexts(texts, endpoint)).vectors;
   } catch (error) {
     if (error instanceof ProviderCostUnavailable || error instanceof InsufficientCredits) throw error;
-    throw new ProcessingFailure('embedding_unavailable', error instanceof Error ? failureDetail(error) : 'embedding failed');
+    throw new ProcessingFailure('embedding_unavailable', errorSummary(error));
   }
 }
 
@@ -1060,7 +1039,7 @@ async function processKnowledgeRun(knowledgeId: string, runId: string): Promise<
     // Transfer before the failure was incurred all the same; a refusal to reserve it still leaves its receipt.
     await flushTransfer().catch(() => undefined);
     const code = error instanceof CostCapReached ? 'max_cost' : error instanceof InsufficientCredits ? 'insufficient_credits' : error instanceof ProviderCostUnavailable ? error.code : error instanceof ProcessingFailure ? error.code : 'unknown';
-    console.warn(`knowledge ${row.id} failed code=${code} detail=${failureDetail(error)}`);
+    console.warn(`knowledge ${row.id} failed code=${code} ${errorSummary(error)}`);
     await failAndRefund(row.id, row.reeId, row.title, code, new Date(), runId);
     return null;
   } finally {
@@ -1710,7 +1689,7 @@ export async function processQueued(ids: readonly string[], options: { startedAt
   const queue = [...ids];
   const worker = async (): Promise<void> => {
     for (let id = queue.shift(); id && claimOpen(startedAt); id = queue.shift()) {
-      await processKnowledge(id).catch((error: unknown) => { console.warn(`knowledge ${id} run ended: ${failureDetail(error)}`); });
+      await processKnowledge(id).catch((error: unknown) => { console.warn(`knowledge ${id} run ended: ${errorSummary(error)}`); });
     }
   };
   await Promise.all(Array.from({ length: Math.min(options.parallel ?? KNOWLEDGE_QUEUE_PARALLEL, queue.length) }, worker));
