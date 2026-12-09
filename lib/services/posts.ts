@@ -1139,8 +1139,8 @@ export async function listFeed(tab: FeedTab, options: { cursor?: string | null; 
     /* Only a public post can be a cursor: a private one's id must not tell that it exists, or when it was posted. One taken down since keeps paging. */
     const [cursor] = await db().select({ at: post.publishedAt, id: post.id }).from(post).where(and(eq(post.id, options.cursor), eq(post.visibility, 'public'))).limit(1);
     if (!cursor?.at) return { items: [], next: null };
-    /* The cursor post's time as the database has it: a Date read back keeps milliseconds only, and would skip the posts later in that millisecond. */
-    boundary = sql`(${post.publishedAt}, ${post.id}) < ((select p0.published_at from ${post} p0 where p0.id = ${cursor.id}), ${cursor.id}::uuid)`;
+    /* The cursor post's time as the database has it: a Date read back keeps milliseconds only, and would skip the posts earlier in that millisecond. Read with the same check, so a post made private since is no boundary. */
+    boundary = sql`(${post.publishedAt}, ${post.id}) < (select p0.published_at, p0.id from ${post} p0 where p0.id = ${cursor.id} and p0.visibility = 'public')`;
   }
   /* The posts quoting one post: every visible one, answered or not. */
   const scope = options.quotesOf
@@ -2243,8 +2243,8 @@ export async function reeAnsweredPosts(reeId: string, options: { before?: string
     if (!isUuid(options.before)) return null;
     const [cursor] = await db().select({ at: answer.answeredAt, id: answer.id }).from(answer).where(and(eq(answer.id, options.before), eq(answer.reeId, reeId))).limit(1);
     if (!cursor?.at) return { items: [], total: counted?.n ?? 0, next: null };
-    /* The cursor answer's time as the database has it (microseconds), not as read back. */
-    boundary = sql`(${answer.answeredAt}, ${answer.id}) < ((select a0.answered_at from ${answer} a0 where a0.id = ${cursor.id}), ${cursor.id}::uuid)`;
+    /* The cursor answer's time as the database has it (microseconds), not as read back, and only while it is still this Ree's. */
+    boundary = sql`(${answer.answeredAt}, ${answer.id}) < (select a0.answered_at, a0.id from ${answer} a0 where a0.id = ${cursor.id} and a0.ree_id = ${reeId})`;
   }
   const pick = (where: SQL | undefined, limit: number) =>
     db()
