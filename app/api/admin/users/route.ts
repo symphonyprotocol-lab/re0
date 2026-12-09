@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { apiAdministrator } from '@/lib/http/admin';
-import { apiCreatingAdministrator } from '@/lib/http/admin-create';
+import { adminCreateClosed } from '@/lib/http/admin-create';
 import { adminFailure, listOrCsv, USERS_CSV } from '@/lib/http/admin-lists';
 import { usersView } from '@/lib/domain/admin-lists';
 import { body, json } from '@/lib/http/respond';
@@ -22,8 +22,10 @@ export async function GET(request: NextRequest) {
  * `ADMIN_CREATE_ACCOUNTS` is on.
  */
 export async function POST(request: NextRequest) {
-  const administrator = await apiCreatingAdministrator(request);
+  const administrator = await apiAdministrator(request);
   if (administrator instanceof Response) return administrator;
+  const closed = adminCreateClosed();
+  if (closed) return closed;
   try {
     return json(await createAccount(administrator.id, await body(request)), 201);
   } catch (error) {
