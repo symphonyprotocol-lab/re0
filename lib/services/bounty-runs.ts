@@ -47,7 +47,7 @@ import type { ReferenceGradeInput } from '@/lib/domain/answer-grade';
 import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 import { audit } from '@/lib/services/admin';
 import { settleBan } from '@/lib/services/bounty-bans';
-import { closeOpenEntries, isBountyStaff, noRunGoing, noticeHead } from '@/lib/services/bounty-places';
+import { closeOpenEntries, isBountyStaff, noRunGoing, noticeHead, runCreatedAt } from '@/lib/services/bounty-places';
 import { chargeRunFee, holdRunFee, refundRunFee } from '@/lib/services/bounty-ledger';
 import { gradeReference } from '@/lib/services/answer-grader';
 import { bountyModel, type BountyModel } from '@/lib/services/bounty-grader';
@@ -672,7 +672,7 @@ export async function settleCooldownNotice(runId: string, bountyId: string, now 
       .where(and(eq(bountyEntry.bountyId, row.id), eq(bountyEntry.userId, userId), inArray(bountyEntry.status, [...PLACE_ENTRY_STATUSES])))
       .limit(1);
     const [used] = await tx.select({ n: count() }).from(bountyRun).where(and(mine, inArray(bountyRun.status, [...COUNTED_RUN_STATUSES])));
-    const [later] = await tx.select({ id: bountyRun.id }).from(bountyRun).where(and(mine, gt(bountyRun.createdAt, run.createdAt))).limit(1);
+    const [later] = await tx.select({ id: bountyRun.id }).from(bountyRun).where(and(mine, gt(bountyRun.createdAt, runCreatedAt(run.id)))).limit(1);
     const decision = cooldownNoticeDecision(
       {
         bounty: row,

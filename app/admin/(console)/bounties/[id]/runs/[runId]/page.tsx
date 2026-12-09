@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { requireAdministrator } from '@/lib/http/admin';
 import { openBountyRun } from '@/lib/services/admin-bounty-runs';
+import { reviewCounts } from '@/lib/services/bounty-review';
 import { serverMessages } from '@/i18n/server';
 import { fill, plural } from '@/i18n/format';
 import { ConsolePage } from '@/components/admin/console-topbar';
@@ -14,7 +15,7 @@ type Props = { params: Promise<{ id: string; runId: string }> };
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await serverMessages();
-  return { title: t.consoleBounties.run.trialTitle };
+  return { title: t.consoleBounties.run.pageTitle };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,12 +34,12 @@ export default async function BountyRunPage({ params }: Props) {
   const r = t.consoleBounties.run;
   const statuses = t.consoleBounties.trials.statuses;
   const kinds = t.consoleBounties.editor.kinds;
-  const run = await openBountyRun(administrator, id, runId);
+  const [run, counts] = await Promise.all([openBountyRun(administrator, id, runId), reviewCounts()]);
   if (!run) notFound();
   const open = run.status === 'queued' || run.status === 'running' || run.status === 'grading';
   return (
     <ConsolePage>
-      <BountyTabs t={t} />
+      <BountyTabs t={t} counts={counts} />
       <BackLink href={`/admin/bounties/${id}`}>{r.back}</BackLink>
       <PageHead
         title={

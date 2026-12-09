@@ -382,8 +382,11 @@ describeWithDb('申诉', () => {
     const b = await liveBounty();
     const entry = await entryIn(b, 'entered');
     const run = await runOf(b, entry, false, [1, 3]);
+    /* Microseconds, as the database's own clock gives every run: the run is still its own first. */
+    await db().execute(sql`update bounty_run set created_at = date_trunc('milliseconds', created_at) + interval '417 microseconds' where id = ${run.id}`);
     const { appealId } = await appeals.fileAppeal(entry.userId, { runId: run.id, note: 'Two were right' });
     const detail = await appeals.openAppeal(admin, appealId);
+    expect(detail?.runNo).toBe(1);
     expect(detail?.failed.map((answer) => answer.questionId)).toEqual([b.questions[1], b.questions[3]]);
     expect(detail?.needsPlace).toBe(false);
     await refused(appeals.decideAppeal(admin.id, appealId, { decision: 'overturn', note: 'Checked again', questions: [b.questions[0]] }), 'invalid_questions');
@@ -395,6 +398,7 @@ describeWithDb('申诉', () => {
 
     const second = await runOf(b, entry, false, [2]);
     const filed = await appeals.fileAppeal(entry.userId, { runId: second.id, note: 'Question 3 was right' });
+    expect((await appeals.openAppeal(admin, filed.appealId))?.runNo).toBe(2);
     expect(await appeals.decideAppeal(admin.id, filed.appealId, { decision: 'overturn', note: 'It was right', questions: [b.questions[2]] })).toEqual({ outcome: 'passed' });
     expect(await runRow(second.id)).toMatchObject({ status: 'passed', slotState: 'kept', passedCount: 5, cooldownNotice: null });
     expect(await entryRow(entry.id)).toMatchObject({ status: 'pending_review', passingRunId: second.id });

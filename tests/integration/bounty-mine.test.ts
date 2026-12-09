@@ -145,6 +145,17 @@ describeWithDb('the cooldown-ended notice', () => {
     expect(await cooldownNotices(who.userId)).toHaveLength(1);
   });
 
+  it('goes out for a run whose creation time has microseconds, as every real one has', async () => {
+    const row = await liveBounty();
+    const who = await entrant(row.id);
+    const run = await runOf(row.id, who);
+    /* The database keeps microseconds; a Date read back keeps milliseconds, so the run must not count as its own later run. */
+    await db().execute(sql`update bounty_run set created_at = created_at + interval '417 microseconds' where id = ${run.id}`);
+    const read = await runRow(run.id);
+    expect(await settle(read)).toBe('sent');
+    expect(await cooldownNotices(who.userId)).toHaveLength(1);
+  });
+
   it('is not sent before the cooldown is over, and the run stays as it was', async () => {
     const row = await liveBounty();
     const who = await entrant(row.id);
