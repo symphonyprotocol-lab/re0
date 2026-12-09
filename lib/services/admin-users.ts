@@ -4,6 +4,7 @@
  * manual credit adjustments. Every write is audited; a credit adjustment
  * also leaves the user a notice.
  */
+import { isConsoleOnlySubject } from '@/lib/domain/admin-create';
 import { and, asc, count, desc, eq, gte, ilike, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { parseAdjustment, type AdjustmentBucket } from '@/lib/domain/adjustments';
 import { deductFromBucket } from '@/lib/domain/adjustments';
@@ -40,6 +41,8 @@ export interface AdminUserRow {
   kyc: KycState;
   createdAt: Date;
   lastLoginAt: Date | null;
+  /** How the account signs in: its provider, or `console` for one the console made that nobody can sign in to. */
+  signIn: 'github' | 'google' | 'console';
 }
 
 function usersWhere(view: UsersView, now: Date): SQL | undefined {
@@ -79,6 +82,8 @@ export async function listUsers(view: UsersView, options: { all?: boolean } = {}
       kyc: userKycState,
       createdAt: schema.user.createdAt,
       lastLoginAt: schema.user.lastLoginAt,
+      provider: schema.user.provider,
+      providerSubject: schema.user.providerSubject,
     })
     .from(schema.user)
     .where(where)
@@ -87,8 +92,9 @@ export async function listUsers(view: UsersView, options: { all?: boolean } = {}
   if (!options.all) query = query.limit(view.size).offset((page - 1) * view.size);
   const rows = await query;
   return {
-    items: rows.map(({ disabledAt, plan, pack, earned, welcome, ...row }) => ({
+    items: rows.map(({ disabledAt, plan, pack, earned, welcome, provider, providerSubject, ...row }) => ({
       ...row,
+      signIn: isConsoleOnlySubject(providerSubject) ? 'console' : provider,
       status: disabledAt ? 'disabled' : 'active',
       plan: Number(plan),
       pack: Number(pack),
@@ -139,6 +145,8 @@ export async function adminUser(id: string, now = new Date()) {
     email: account.email,
     provider: account.provider,
     providerHandle: account.providerHandle,
+    /** Made by the console's 新建用户 as an account nobody can sign in to (lib/domain/admin-create.ts). */
+    consoleOnly: isConsoleOnlySubject(account.providerSubject),
     role: account.role,
     roleChangedAt: account.roleChangedAt,
     disabledAt: account.disabledAt,

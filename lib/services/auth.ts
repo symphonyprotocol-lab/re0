@@ -22,7 +22,7 @@ import {
 import { seal, unseal } from '@/lib/infra/crypto/sealed';
 import { authSecret } from '@/lib/infra/crypto/secrets';
 import { codeChallengeS256, hmacSha256, randomToken, timingSafeEqual } from '@/lib/infra/crypto/tokens';
-import { db, schema } from '@/lib/infra/db';
+import { db, schema, type Tx } from '@/lib/infra/db';
 import * as github from '@/lib/infra/identity/github';
 import * as google from '@/lib/infra/identity/google';
 import { grantWelcome } from '@/lib/services/credits';
@@ -162,7 +162,7 @@ export async function createSession(
   const expiresAt = sessionExpiryFrom(now);
   const tokenHash = await sessionTokenHash(sessionToken);
 
-  const { userId, created, lang: accountLang, invitation } = await db().transaction(async (tx) => {
+  const open = () => db().transaction(async (tx) => {
     const [existing] = await tx
       .select({ id: schema.user.id, disabledAt: schema.user.disabledAt, lang: schema.user.lang })
       .from(schema.user)
@@ -178,29 +178,70 @@ export async function createSession(
       await tx.insert(schema.session).values({ id: tokenHash, userId: existing.id, expiresAt });
       return { userId: existing.id, created: false, lang: existing.lang, invitation: 'none' as Attribution };
     }
-    const name = (profile.displayName?.trim() || profile.email.split('@')[0] || 'Ree user').slice(0, DISPLAY_NAME_MAX);
-    const [user] = await tx
-      .insert(schema.user)
-      .values({
-        email: profile.email,
-        name,
-        avatarBlob: profile.avatarUrl,
-        lang,
-        provider: profile.provider,
-        providerSubject: profile.subject,
-        providerHandle: profile.handle,
-        lastLoginAt: now,
-        createdAt: now,
-      })
-      .returning({ id: schema.user.id });
-    await grantWelcome(tx, user!.id, now);
-    await ensureInviteCode(tx, user!.id);
-    const invitation = await attributeInvitation(tx, user!.id, options.invite, now);
-    await tx.insert(schema.session).values({ id: tokenHash, userId: user!.id, expiresAt });
-    return { userId: user!.id, created: true, lang, invitation };
+    const { id: userId } = await registerAccount(tx, profile, lang, now, { signedIn: true });
+    const invitation = await attributeInvitation(tx, userId, options.invite, now);
+    await tx.insert(schema.session).values({ id: tokenHash, userId, expiresAt });
+    return { userId, created: true, lang, invitation };
   });
+  /*
+   * The account appeared between the look-up and the insert (the console's
+   * 新建用户 for this GitHub account, or a second tab signing in): this
+   * attempt rolled back whole, and the next one finds the account.
+   */
+  let opened: Awaited<ReturnType<typeof open>>;
+  try {
+    opened = await open();
+  } catch (error) {
+    if (!isAccountClash(error)) throw error;
+    opened = await open();
+  }
+  const { userId, created, lang: accountLang, invitation } = opened;
 
   return { sessionToken, expiresAt, returnTo, userId, created, lang: accountLang, invitation };
+}
+
+/**
+ * A new account, as sign-up makes it: the user row, the welcome credits and
+ * its invite code, all in the caller's transaction. The first sign-in calls
+ * it, and so does the console's 新建用户 (lib/services/admin-create.ts), so
+ * both grant the same reward through the same ledger entries. `signedIn`
+ * marks the account as having signed in just now; an account the console
+ * made has not. Returns the account and the welcome credits it was granted.
+ */
+export async function registerAccount(
+  tx: Tx,
+  profile: Omit<IdentityProfile, 'handle'> & { handle: string | null },
+  lang: 'zh' | 'en',
+  now: Date,
+  { signedIn, name: chosen }: { signedIn: boolean; name?: string },
+): Promise<{ id: string; welcomeCredits: number }> {
+  const name = (chosen?.trim() || profile.displayName?.trim() || profile.email.split('@')[0] || 'Ree user').slice(0, DISPLAY_NAME_MAX);
+  const [user] = await tx
+    .insert(schema.user)
+    .values({
+      email: profile.email,
+      name,
+      avatarBlob: profile.avatarUrl,
+      lang,
+      provider: profile.provider,
+      providerSubject: profile.subject,
+      providerHandle: profile.handle,
+      lastLoginAt: signedIn ? now : null,
+      createdAt: now,
+    })
+    .returning({ id: schema.user.id });
+  const welcomeCredits = await grantWelcome(tx, user!.id, now);
+  await ensureInviteCode(tx, user!.id);
+  return { id: user!.id, welcomeCredits };
+}
+
+/** Postgres's unique violation on the account key `(provider, provider_subject)`, however the driver wraps it. */
+export function isAccountClash(error: unknown): boolean {
+  for (let current = error as { code?: unknown; constraint?: unknown; cause?: unknown } | null | undefined, depth = 0; current && depth < 5; current = current.cause as typeof current, depth += 1) {
+    if (typeof current !== 'object') return false;
+    if (current.code === '23505') return current.constraint === 'user_provider_subject_key';
+  }
+  return false;
 }
 
 export type SessionUser = typeof schema.user.$inferSelect;

@@ -53,6 +53,7 @@ import * as explore from './pages/explore';
 import * as myRees from './pages/my-rees';
 import * as myBounties from './pages/my-bounties';
 import * as reeCreate from './pages/ree-create';
+import * as consoleCreate from './pages/console-create';
 import type { Locale } from './locale';
 
 /* Step 5's pages sit in their own spread, so other steps' additions to the first object merge cleanly. */
@@ -78,6 +79,7 @@ const redesign = {
   bounties,
   consoleBounties,
   consoleBountyReview,
+  consoleCreate,
   content,
   explore,
   home,
