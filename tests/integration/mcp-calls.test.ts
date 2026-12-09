@@ -31,7 +31,20 @@ const hooks = vi.hoisted(() => ({
   noStart: false,
   noFinish: false,
   badKeyRead: null as null | Error,
+  afterAnswer: null as null | Error,
 }));
+/* The question is answered and charged as usual, then the call fails. */
+vi.mock('@/lib/services/private-posts', async (original) => {
+  const real = await original<typeof import('@/lib/services/private-posts')>();
+  return {
+    ...real,
+    processPrivatePost: async (...args: Parameters<typeof real.processPrivatePost>) => {
+      const done = await real.processPrivatePost(...args);
+      if (hooks.afterAnswer) throw hooks.afterAnswer;
+      return done;
+    },
+  };
+});
 vi.mock('@/lib/services/ree-favorites', async (original) => {
   const real = await original<typeof import('@/lib/services/ree-favorites')>();
   return { ...real, listFavoriteRees: (...args: Parameters<typeof real.listFavoriteRees>) => (hooks.favorites ? hooks.favorites() : real.listFavoriteRees(...args)) };
@@ -192,6 +205,25 @@ describeWithDb('MCP call records: results', () => {
       ['ask_ree', 'ask', 'failed', 'max_cost_exceeded', null, ree.id],
       ['update_ree', 'write', 'failed', 'write_not_allowed', null, ree.id],
     ]);
+    await client.close();
+  });
+
+  it('records what ask_ree was charged when it fails after the answer settled', async () => {
+    const { userId } = await person();
+    const ree = await reeOf(userId);
+    const source = await knowledge.addKnowledge(userId, ree, { kind: 'text', title: 'Refunds', content: 'Refunds are issued to the original payment method within 14 days of the request.' });
+    await knowledge.processKnowledge(source, { profile: false });
+    const { client } = await connect(userId, false);
+    const before = await balanceOf(db(), userId);
+    hooks.afterAnswer = new Error(SECRET);
+    try {
+      expect(await call(client, 'ask_ree', { ree: ree.id, question: QUESTION })).toMatchObject({ isError: true, structuredContent: { error: 'internal_error' } });
+    } finally {
+      hooks.afterAnswer = null;
+    }
+    const charged = before - (await balanceOf(db(), userId));
+    expect(charged).toBeGreaterThan(0);
+    expect((await records(userId)).map((row) => [row.tool, row.result, row.errorCode, row.costCredits, row.reeId])).toEqual([['ask_ree', 'failed', 'internal_error', charged, ree.id]]);
     await client.close();
   });
 

@@ -14,10 +14,13 @@ export function errorSummary(error: unknown, ref: string = randomUUID()): string
   const seen = new Set<unknown>();
   for (let at = error; at instanceof Error && !seen.has(at) && seen.size < 5; ) {
     seen.add(at);
-    const { name, code, statusCode, cause, lastError } = at as Error & { code?: unknown; statusCode?: unknown; lastError?: unknown };
+    const { name, code, cause, lastError } = at as Error & { code?: unknown; lastError?: unknown };
+    /* `statusCode` from the AI SDK, `httpStatus` from a connector's ProcessingFailure. */
+    const { statusCode, httpStatus } = at as { statusCode?: unknown; httpStatus?: unknown };
+    const status = typeof statusCode === 'number' ? statusCode : httpStatus;
     parts.push(`${parts.length ? 'cause' : 'type'}=${NAME.test(name) ? name : 'Error'}`);
     if (typeof code === 'string' && CODE.test(code)) parts.push(`code=${code}`);
-    if (typeof statusCode === 'number' && Number.isInteger(statusCode)) parts.push(`status=${statusCode}`);
+    if (typeof status === 'number' && Number.isInteger(status)) parts.push(`status=${status}`);
     at = cause ?? lastError;
   }
   return `${parts.join(' ') || 'type=unknown'} ref=${ref}`;

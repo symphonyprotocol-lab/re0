@@ -383,6 +383,30 @@ export interface AskInput {
 export interface AskProgress {
   /** Called as the answer is generated; best effort. */
   onEvent?: Emit;
+  /** Called once the question is saved, before it is answered: where its charge settles. */
+  onAsked?: (at: AskedAt) => void;
+}
+
+/** A question `ask_ree` saved: its post, its follow-up when it continues a conversation, and the Ree asked. */
+export interface AskedAt {
+  postId: string;
+  followupId: string | null;
+  reeId: string;
+}
+
+function askedAnswer(at: AskedAt) {
+  return db()
+    .select({ id: schema.postAnswer.id, state: schema.postAnswer.state, text: schema.postAnswer.text, citations: schema.postAnswer.citations, price: schema.postAnswer.price, baseHoldId: schema.postAnswer.baseHoldId })
+    .from(schema.postAnswer)
+    .where(and(eq(schema.postAnswer.postId, at.postId), at.followupId ? eq(schema.postAnswer.followupId, at.followupId) : isNull(schema.postAnswer.followupId), eq(schema.postAnswer.reeId, at.reeId)))
+    .limit(1);
+}
+
+/** What a saved question was charged, as `ask_ree` reports it: its price once answered, nothing for no answer; null while it has neither. */
+export async function settledAskCost(at: AskedAt): Promise<number | null> {
+  const [reply] = await askedAnswer(at);
+  if (reply?.state === 'answered') return reply.baseHoldId ? (reply.price ?? 0) : 0;
+  return reply?.state === 'no_answer' ? 0 : null;
 }
 
 function citationOut(citation: CitationSnapshot) {
@@ -477,16 +501,13 @@ export async function askReeTool(caller: ApiKeyCaller, input: AskInput, progress
   }
   const postId = existing ? existing.id : asked.id;
   const followupId = existing ? asked.id : null;
+  progress.onAsked?.({ postId, followupId, reeId: ree.id });
   const emit = progress.onEvent;
   const answerOne: AnswerOne = (one) => groundedAnswer({ ...one, emit: emit ? (event) => emit(event) : undefined });
   if (followupId) await processPrivateFollowup(followupId, { answerOne });
   else await processPrivatePost(postId, { answerOne });
 
-  const [reply] = await db()
-    .select({ id: schema.postAnswer.id, state: schema.postAnswer.state, text: schema.postAnswer.text, citations: schema.postAnswer.citations, price: schema.postAnswer.price, baseHoldId: schema.postAnswer.baseHoldId })
-    .from(schema.postAnswer)
-    .where(and(eq(schema.postAnswer.postId, postId), followupId ? eq(schema.postAnswer.followupId, followupId) : isNull(schema.postAnswer.followupId), eq(schema.postAnswer.reeId, ree.id)))
-    .limit(1);
+  const [reply] = await askedAnswer({ postId, followupId, reeId: ree.id });
   const base = { ree: { id: ree.id, slug: ree.slug, name: ree.name }, conversation_id: postId };
   if (!reply || (reply.state !== 'answered' && reply.state !== 'no_answer')) {
     throw new McpToolError('answer_failed', `${ree.name} could not answer just now. Nothing was charged; try again.`, { ...base, cost: 0 });

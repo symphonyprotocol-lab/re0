@@ -26,7 +26,7 @@ import { registerBountyTools } from '@/lib/http/mcp-bounties';
 import { errorSummary } from '@/lib/infra/error-summary';
 import type { AnswerEvent } from '@/lib/services/grounded-answer';
 import type { ApiKeyCaller } from '@/lib/services/api-keys';
-import { allowToolCall, askReeTool, getReeTool, listMyReesTool, MCP_QUESTION_MAX, McpToolError, searchReesTool, topUpUrl, type Defer } from '@/lib/services/mcp';
+import { allowToolCall, askReeTool, getReeTool, listMyReesTool, MCP_QUESTION_MAX, McpToolError, searchReesTool, settledAskCost, topUpUrl, type AskedAt, type Defer } from '@/lib/services/mcp';
 import { finishCall, recordRateLimited, startCall, type CallEnd, type CallStart, type ReeRef } from '@/lib/services/mcp-calls';
 import {
   addFollowupTool,
@@ -106,6 +106,8 @@ export interface ToolCall {
   caller: ApiKeyCaller;
   ctx: ServerContext;
   recorded: boolean;
+  /** Set by `ask_ree` once its question is saved, so a call that fails after the charge still records it. */
+  asked?: AskedAt;
 }
 
 interface ToolConfig<S extends z.ZodObject> {
@@ -169,6 +171,15 @@ async function refusedByLimits(caller: ApiKeyCaller, start: CallStart): Promise<
   }
 }
 
+/** What a failed `ask_ree` was charged once its question was saved: read back, as it may have settled before the failure. Null for any other call, or when it cannot be read. */
+async function chargedFor(call: ToolCall): Promise<number | null> {
+  if (!call.asked) return null;
+  return settledAskCost(call.asked).catch((error: unknown) => {
+    console.warn(`mcp ask_ree cost not read: ${errorSummary(error)}`);
+    return null;
+  });
+}
+
 /** Runs a tool; what it answers the client, and how its record ends. */
 async function runTool(name: string, tool: Tool, input: unknown, call: ToolCall, id: string | null): Promise<{ result: CallToolResult; end: CallEnd }> {
   try {
@@ -184,10 +195,10 @@ async function runTool(name: string, tool: Tool, input: unknown, call: ToolCall,
     };
   } catch (error) {
     if (error instanceof McpToolError) {
-      return { result: failure(error), end: { result: error.code === 'rate_limited' ? 'rate_limited' : 'failed', errorCode: error.code } };
+      return { result: failure(error), end: { result: error.code === 'rate_limited' ? 'rate_limited' : 'failed', errorCode: error.code, costCredits: await chargedFor(call) } };
     }
     console.warn(`mcp tool ${name} failed: ${errorSummary(error, id ?? undefined)}`);
-    return { result: failure(INTERNAL_ERROR), end: { result: 'failed', errorCode: INTERNAL_ERROR.code } };
+    return { result: failure(INTERNAL_ERROR), end: { result: 'failed', errorCode: INTERNAL_ERROR.code, costCredits: await chargedFor(call) } };
   }
 }
 
@@ -367,7 +378,13 @@ function registerLookupTools(server: Toolbox) {
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async (input, { caller, ctx }) => askReeTool(caller, input, progressFor(ctx)),
+    async (input, call) =>
+      askReeTool(call.caller, input, {
+        ...progressFor(call.ctx),
+        onAsked: (at) => {
+          call.asked = at;
+        },
+      }),
   );
 }
 

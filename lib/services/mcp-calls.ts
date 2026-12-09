@@ -8,7 +8,7 @@
  * keeps. Saving one never throws; `startCall` answers null instead, and the
  * caller decides what may still run.
  */
-import { and, desc, eq, inArray, lt, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lt, sql, type SQL } from 'drizzle-orm';
 import { MCP_CALL_DAYS, MCP_CALL_PAGE, MCP_RATE_LIMIT } from '@/lib/constants';
 import { isUuid } from '@/lib/domain/list';
 import { CONNECTION, MCP_CALL_UNFINISHED_MS, type McpCallEffect, type McpCallResult, type McpKeyRefusal, type McpUnauthorizedReason } from '@/lib/domain/mcp-call';
@@ -110,30 +110,45 @@ export async function recordRefusedKey(refused: { userId: string; keyId: string;
   });
 }
 
-/* Counted in memory and written by one update at a time, so a flood of 401s never holds more than one connection of this instance. */
+/*
+ * Counted in memory and written by one update at a time, so a flood of 401s
+ * never holds more than one connection of this instance. Each 401 waits only
+ * for the write that holds its own hit: the one starting now, or, while one
+ * is under way, the next, which every 401 arriving meanwhile shares.
+ */
 const waiting: Record<McpUnauthorizedReason, number> = { missing_key: 0, unknown_key: 0 };
-let writing: Promise<void> | null = null;
+let flight: Promise<void> | null = null;
+let queued: Promise<void> | null = null;
 
-async function writeCounts(): Promise<void> {
-  for (;;) {
-    const reason = (Object.keys(waiting) as McpUnauthorizedReason[]).find((key) => waiting[key] > 0);
-    if (!reason) break;
-    const hits = waiting[reason];
-    waiting[reason] = 0;
-    await saved('unauthorized', () =>
-      db()
-        .insert(schema.mcpUnauthorized)
-        .values({ day: new Date().toISOString().slice(0, 10), reason, hits })
-        .onConflictDoUpdate({ target: [schema.mcpUnauthorized.day, schema.mcpUnauthorized.reason], set: { hits: sql`${schema.mcpUnauthorized.hits} + ${hits}` } }),
-    );
-  }
-  writing = null;
+function writeCounts(): Promise<void> {
+  const batch = (async () => {
+    for (const reason of Object.keys(waiting) as McpUnauthorizedReason[]) {
+      const hits = waiting[reason];
+      if (!hits) continue;
+      waiting[reason] = 0;
+      await saved('unauthorized', () =>
+        db()
+          .insert(schema.mcpUnauthorized)
+          .values({ day: new Date().toISOString().slice(0, 10), reason, hits })
+          .onConflictDoUpdate({ target: [schema.mcpUnauthorized.day, schema.mcpUnauthorized.reason], set: { hits: sql`${schema.mcpUnauthorized.hits} + ${hits}` } }),
+      );
+    }
+  })();
+  flight = batch.finally(() => {
+    flight = null;
+  });
+  return flight;
 }
 
-/** A 401 for no key, or one re0 does not know: only the day's count goes up. */
+/** A 401 for no key, or one re0 does not know: only the day's count goes up. Resolves once a write holding this hit has ended. */
 export function countUnauthorized(reason: McpUnauthorizedReason): Promise<void> {
   waiting[reason] += 1;
-  return (writing ??= writeCounts());
+  if (queued) return queued;
+  if (!flight) return writeCounts();
+  return (queued = flight.then(() => {
+    queued = null;
+    return writeCounts();
+  }));
 }
 
 /* ------------------------------------------------------- the owner's list */
@@ -173,7 +188,7 @@ export async function listCalls(userId: string, before?: string | null, now = ne
     })
     .from(call)
     .innerJoin(schema.apiKey, eq(schema.apiKey.id, call.keyId))
-    .leftJoin(schema.ree, and(eq(schema.ree.id, call.reeId), eq(schema.ree.ownerId, userId)))
+    .leftJoin(schema.ree, and(eq(schema.ree.id, call.reeId), eq(schema.ree.ownerId, userId), isNull(schema.ree.deletedAt)))
     .where(
       and(
         eq(call.userId, userId),

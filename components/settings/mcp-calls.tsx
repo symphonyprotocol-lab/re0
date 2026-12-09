@@ -48,7 +48,8 @@ export function McpCalls({ initial }: { initial: { items: McpCallView[]; next: s
 
   const title = (call: McpCallView) => (call.effect === 'connection' ? c.connection : call.effect === 'unknown' ? c.unknownTool : call.tool);
   const client = (name: string) => (name in c.clients ? c.clients[name as keyof typeof c.clients] : c.clients.other);
-  const error = (code: string) => (code in c.errors ? c.errors[code as keyof typeof c.errors] : code);
+  /* Never the raw code: one re0 has no words for yet reads as another reason. */
+  const error = (code: string) => (code in c.errors ? c.errors[code as keyof typeof c.errors] : c.errors.other);
 
   return (
     <Section title={c.title}>
