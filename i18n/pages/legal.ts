@@ -7,7 +7,7 @@ import type { Shape } from '@/i18n/format';
  * tax information we collect. Paragraphs are separated by blank lines.
  */
 export const zh = {
-  updated: '最近更新：2026 年 11 月 24 日',
+  updated: '最近更新：2026 年 12 月 10 日',
   /* 第 7 节的邀请奖励规则，按后台当前设置填入；任一数量为 0 时使用 none。 */
   inviteRule: {
     withdrawable:
@@ -115,7 +115,7 @@ export const zh = {
 };
 
 export const en: Shape<typeof zh> = {
-  updated: 'Last updated: November 24, 2026',
+  updated: 'Last updated: December 10, 2026',
   inviteRule: {
     withdrawable:
       'For the first {withdrawableInvites} invited sign-ups site-wide, in order of registration, the reward is paid as earned credits with no 30-day wait: it is withdrawable once credited, still subject to every payout condition in the next paragraph. Each account receives invitation rewards as earned credits for at most {withdrawableInvitesPerInviter} invited sign-ups; those beyond it do not use a site-wide place. Both numbers are the platform\'s current settings and may change. Invitation rewards beyond the site-wide quota or your own limit are paid as gift credits and cannot be withdrawn. Changing either number does not change the kind of a reward already paid.',
