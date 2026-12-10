@@ -7,7 +7,6 @@ import type { Shape } from '@/i18n/format';
  * tax information we collect. Paragraphs are separated by blank lines.
  */
 export const zh = {
-  updated: '最近更新：2026 年 12 月 10 日',
   /* 第 7 节的邀请奖励规则，按后台当前设置填入；任一数量为 0 时使用 none。 */
   inviteRule: {
     withdrawable:
@@ -18,6 +17,7 @@ export const zh = {
   footnote: '若中文版本与其他语言版本存在歧义，以中文版本为准。条款在正式开放提现前会再次审阅。',
   terms: {
     title: '服务条款',
+    updated: '最近更新：2026 年 11 月 24 日',
     lede: '本条款适用于 RE0 网站与工作台。注册或使用 RE0，即表示你同意本条款与隐私政策。',
     s1: {
       title: '服务与账号',
@@ -70,6 +70,7 @@ export const zh = {
   },
   privacy: {
     title: '隐私政策',
+    updated: '最近更新：2026 年 12 月 10 日',
     lede: '本政策说明 RE0 收集哪些信息、用于什么目的、交给哪些服务商处理、保留多久，以及你可以如何查看与删除自己的数据。',
     s1: {
       title: '我们收集的信息',
@@ -115,7 +116,6 @@ export const zh = {
 };
 
 export const en: Shape<typeof zh> = {
-  updated: 'Last updated: December 10, 2026',
   inviteRule: {
     withdrawable:
       'For the first {withdrawableInvites} invited sign-ups site-wide, in order of registration, the reward is paid as earned credits with no 30-day wait: it is withdrawable once credited, still subject to every payout condition in the next paragraph. Each account receives invitation rewards as earned credits for at most {withdrawableInvitesPerInviter} invited sign-ups; those beyond it do not use a site-wide place. Both numbers are the platform\'s current settings and may change. Invitation rewards beyond the site-wide quota or your own limit are paid as gift credits and cannot be withdrawn. Changing either number does not change the kind of a reward already paid.',
@@ -125,6 +125,7 @@ export const en: Shape<typeof zh> = {
   footnote: 'Where the Chinese and another language version differ, the Chinese version prevails. These terms will be reviewed again before payouts open.',
   terms: {
     title: 'Terms of Service',
+    updated: 'Last updated: November 24, 2026',
     lede: 'These terms apply to the RE0 website and workspace. By signing up for or using RE0 you accept these terms and the Privacy Policy.',
     s1: {
       title: 'Service and account',
@@ -177,6 +178,7 @@ export const en: Shape<typeof zh> = {
   },
   privacy: {
     title: 'Privacy Policy',
+    updated: 'Last updated: December 10, 2026',
     lede: 'This policy explains what RE0 collects, why, which providers process it, how long it is kept, and how you can see and delete your data.',
     s1: {
       title: 'What we collect',

@@ -36,7 +36,7 @@ const terms = await import('@/app/(product)/(site)/legal/terms/page');
 const privacy = await import('@/app/(product)/(site)/legal/privacy/page');
 
 type Section = { title: string; body: string };
-type Doc = { title: string; lede: string } & Record<string, Section | string>;
+type Doc = { title: string; lede: string; updated: string } & Record<string, Section | string>;
 
 /** Each page's sections: the anchor people link to, and the words under it. The order is the page's. */
 const DOCS = {
@@ -100,7 +100,7 @@ function shouldSay(doc: keyof typeof DOCS, locale: Locale): ReturnType<typeof sa
     sections: words.map(({ id, title, body }, index) => [id, `${index + 1}. ${title}`, ...body.split('\n\n')]),
     contents: all.contents,
     links: contents,
-    rest: [eyebrow, legal.lede, all.updated, all.contents, ...contents.map(([, text]) => text!), all.footnote].sort(),
+    rest: [eyebrow, legal.lede, legal.updated, all.contents, ...contents.map(([, text]) => text!), all.footnote].sort(),
   };
 }
 

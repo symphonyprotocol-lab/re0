@@ -41,7 +41,7 @@ export function LegalDocument({ t, kind, sections }: { t: Messages; kind: 'terms
           <p className="pub-eyebrow">{t.publicPages.legalEyebrow[kind]}</p>
           <h1>{title}</h1>
           <p className="law-lede">{lede}</p>
-          <p className="pub-fine">{t.legal.updated}</p>
+          <p className="pub-fine">{t.legal[kind].updated}</p>
           {sections.map((section, index) => (
             <section key={section.id} id={section.id} tabIndex={-1}>
               <h2>{`${index + 1}. ${section.title}`}</h2>
