@@ -1,6 +1,6 @@
 {
   "zh": {
-    "updated": "最近更新：2026 年 11 月 24 日",
+    "updated": "最近更新：2026 年 12 月 10 日",
     "inviteRule": {
       "withdrawable": "全站按注册先后计算的前 {withdrawableInvites} 位受邀注册，其邀请奖励以收入 credits 发放，无需等待 30 天，计入即可提现，但同样须满足下一段的全部提现条件。每个账号以收入 credits 获得的邀请奖励，最多对应 {withdrawableInvitesPerInviter} 位受邀注册，超出部分不占用上述全站名额。这两个数量为平台当前的设定，可能调整。超出全站名额或个人上限的邀请奖励以赠送 credits 发放，不能提现。调整这两个数量不改变已经发放的奖励属于哪一类。",
       "none": "按平台当前的设定，邀请奖励全部以赠送 credits 发放，不能提现。平台可以调整设定，让一定数量的受邀注册的奖励以收入 credits 发放并可提现；调整不改变已经发放的奖励属于哪一类。"
@@ -105,7 +105,7 @@
     }
   },
   "en": {
-    "updated": "Last updated: November 24, 2026",
+    "updated": "Last updated: December 10, 2026",
     "inviteRule": {
       "withdrawable": "For the first {withdrawableInvites} invited sign-ups site-wide, in order of registration, the reward is paid as earned credits with no 30-day wait: it is withdrawable once credited, still subject to every payout condition in the next paragraph. Each account receives invitation rewards as earned credits for at most {withdrawableInvitesPerInviter} invited sign-ups; those beyond it do not use a site-wide place. Both numbers are the platform's current settings and may change. Invitation rewards beyond the site-wide quota or your own limit are paid as gift credits and cannot be withdrawn. Changing either number does not change the kind of a reward already paid.",
       "none": "Under the platform's current settings, all invitation rewards are paid as gift credits and cannot be withdrawn. The platform may change its settings so that rewards for a number of invited sign-ups are paid as withdrawable earned credits; a change does not change the kind of a reward already paid."
