@@ -28,9 +28,11 @@ describe('where a new post opens', () => {
     expect(middleware(new NextRequest('https://re0.test/p/p1', { headers })).headers.get('location')).toBe('https://re0.test/zh/p/p1');
   });
 
-  it('is never the plain path in the composer (public post, private question)', () => {
-    const source = readFileSync(new URL('../../components/posts/composer.tsx', import.meta.url), 'utf8');
-    expect(source).not.toMatch(/router\.(push|replace)\(`\/p\//);
-    expect(source.match(/router\.push\(href\)/g)).toHaveLength(2);
+  it('is never the plain path, in the ask box or the old forms', () => {
+    for (const [file, sends] of [['components/ask/ask-box.tsx', 1], ['components/posts/composer.tsx', 2]] as const) {
+      const source = readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+      expect(source).not.toMatch(/router\.(push|replace)\(`\/p\//);
+      expect(source.match(/router\.push\(href\)/g)).toHaveLength(sends);
+    }
   });
 });

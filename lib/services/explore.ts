@@ -53,11 +53,10 @@ import {
 import { isUuid } from '@/lib/domain/list';
 import { hasEvidence, keywordCoverage, searchTerms } from '@/lib/domain/retrieval';
 import { db, schema } from '@/lib/infra/db';
+import { errorSummary } from '@/lib/infra/error-summary';
 import { embedQuestion, type QuestionVector } from '@/lib/services/retrieval';
 import { BASE_SPACE, chunkVector, profileInSpace, spaceOf } from '@/lib/services/embedding-space';
 import { endpointFor } from '@/lib/infra/ai/models';
-import type { IntroProps } from '@/lib/domain/video';
-import { introsFor } from '@/lib/services/video';
 import { votesByOthers } from '@/lib/services/ree-feedback';
 import { answersByOthersOf } from '@/lib/services/ree-counts';
 import { hitRateBucket } from '@/lib/services/rate-limit';
@@ -109,14 +108,14 @@ export interface ReeCard {
   createdAt: Date;
   /** Pinned by an administrator; it leads Discover's default order and the home page. */
   pinned: boolean;
-  /** Introduction when requested by the caller and available. */
-  video: IntroProps | null;
   /** Other people's questions in the last 7 days (the hourly `ree.rank`). */
   asked7: number;
   /** The latest answer to someone else within those 7 days, ISO; null for none. */
   lastAnsweredAt: string | null;
   /** Answers shown on the Ree page's public Q&A (public-qa.ts). */
   publicQa: number;
+  /** The first example question its owner wrote for its page, if any (Explore's card shows it). */
+  question: string | null;
 }
 
 const cardColumns = {
@@ -140,6 +139,7 @@ const cardColumns = {
   createdAt: schema.ree.createdAt,
   pinned: sql<boolean>`${schema.ree.pinOrder} is not null`,
   rank: schema.ree.rank,
+  question: sql<string | null>`nullif(${schema.ree.sampleQuestions} ->> 0, '')`,
   /* The Ree page's public Q&A count, as public-qa.ts `shown()` reads it: answers this Ree gave on visible posts, the copied public Q&A among them while the owner's switch is on (posts.ts `shownAnswer`, `visiblePost`). */
   publicQa: sql<number>`(select count(*)::int from ${schema.postAnswer} a join ${schema.post} p on p.id = a.post_id
     where a.ree_id = ${schema.ree.id} and a.followup_id is null and a.state = 'answered' and a.hidden_by is null and (a.legacy_qa_id is null or ${schema.ree.publicQaEnabled})
@@ -155,26 +155,18 @@ type CardRow = Awaited<ReturnType<typeof cardQuery>>[number];
 
 function toCard(row: CardRow, excerpt: string | null = null): ReeCard {
   const { up, down, rank, ...rest } = row;
-  return { ...rest, price: QUERY_BASE_FEE + row.queryFee, positiveRate: positiveRate(up, down), excerpt, video: null, asked7: rank.asked7 ?? 0, lastAnsweredAt: rank.lastAnsweredAt ?? null };
-}
-
-/** Step 7: each card's introduction, if it has one. */
-async function withIntros(cards: ReeCard[]): Promise<ReeCard[]> {
-  const intros = await introsFor(cards.map((card) => card.id));
-  return cards.map((card) => ({ ...card, video: intros.get(card.id) ?? null }));
+  return { ...rest, price: QUERY_BASE_FEE + row.queryFee, positiveRate: positiveRate(up, down), excerpt, asked7: rank.asked7 ?? 0, lastAnsweredAt: rank.lastAnsweredAt ?? null };
 }
 
 /** Cards for these public Rees, in the order given. */
 export async function reeCards(
   ids: readonly string[],
   excerpts: ReadonlyMap<string, string> = new Map(),
-  { includeIntros = true } = {},
 ): Promise<ReeCard[]> {
   if (ids.length === 0) return [];
   const rows = await cardQuery().where(and(inArray(schema.ree.id, [...ids]), publicRee()));
   const byId = new Map(rows.map((row) => [row.id, row]));
-  const cards = ids.map((id) => byId.get(id)).filter((row): row is CardRow => Boolean(row)).map((row) => toCard(row, excerpts.get(row.id) ?? null));
-  return includeIntros ? withIntros(cards) : cards;
+  return ids.map((id) => byId.get(id)).filter((row): row is CardRow => Boolean(row)).map((row) => toCard(row, excerpts.get(row.id) ?? null));
 }
 
 /** explore's "本周问得最多": the public Rees with the most questions from other people this week (the hourly `ree.rank`). */
@@ -356,7 +348,7 @@ export async function nearestPassages(vector: QuestionVector, rees: readonly str
         })
         .catch((error: unknown) => {
           /* Say, but answer: the search below is the one before the indexes. */
-          console.error(`explore: index search failed, searching without it (${error instanceof Error ? error.message : String(error)})`);
+          console.error(`explore: index search failed, searching without it (${errorSummary(error)})`);
           return [];
         })
     : [];
@@ -366,7 +358,7 @@ export async function nearestPassages(vector: QuestionVector, rees: readonly str
       .execute<Passage>(bitPassageSearch(vector, rees, limit))
       .then(({ rows }) => toPassages(rows))
       .catch((error: unknown) => {
-        console.error(`explore: chunk_bit ranking failed, scanning exactly (${error instanceof Error ? error.message : String(error)})`);
+        console.error(`explore: chunk_bit ranking failed, scanning exactly (${errorSummary(error)})`);
         return null;
       });
     if (ranked) return ranked;
@@ -526,7 +518,7 @@ export async function searchRees(input: {
   const ownNearest1 = (id: string, bits: boolean) =>
     bits
       ? nearestOwnPassage(input.vector, id).catch((error: unknown) => {
-          console.error(`explore: chunk_bit ranking failed, scanning exactly (${error instanceof Error ? error.message : String(error)})`);
+          console.error(`explore: chunk_bit ranking failed, scanning exactly (${errorSummary(error)})`);
           return exactPassages(input.vector, [id], 1);
         })
       : nearestPassages(input.vector, [id], 1);
@@ -772,7 +764,8 @@ function afterKey(sort: ExploreSort, key: ExploreKey): SQL {
 
 /**
  * `/explore` and `GET /api/explore`. A question: the two-level search's top
- * 10, re-sorted when "回答最多" or "查询费最低" is chosen (prototype), all in
+ * 10 (only the Rees it names, by name or tag, when the question cannot be
+ * embedded), re-sorted when "回答最多" or "查询费最低" is chosen (prototype), all in
  * the first batch, never pinned. No question: public Rees, under "推荐优先"
  * the pinned ones first, then the most active in 30 days, the role only
  * breaking ties (8.2, "explore 排序"), a batch at a time after
@@ -782,8 +775,7 @@ function afterKey(sort: ExploreSort, key: ExploreKey): SQL {
 export async function explore(
   query: ExploreQuery,
   batch: ExploreBatch,
-  { includeIntros = true, timing = untimed, offset = 0 }: {
-    includeIntros?: boolean;
+  { timing = untimed, offset = 0 }: {
     timing?: StepTimer;
     /** Browsing without a cursor: Rees to skip first (`/explore?page=N`, a numbered page of the same order). */
     offset?: number;
@@ -795,13 +787,14 @@ export async function explore(
     const named = timing.measure('names', () => namedRees(query.q, { category: query.category, exclude: [] }));
     /* Awaited inside searchRees; if the embedding fails first, its own failure must not go unhandled. */
     named.catch(() => {});
-    const vector = await timing.measure('embed', () => searchVector(query.q, timing));
-    const hits = await searchRees({ question: query.q, vector, category: query.category, named, timing });
-    let cards = await timing.measure('cards', () => reeCards(
-      hits.map((hit) => hit.reeId),
-      new Map(hits.map((hit) => [hit.reeId, hit.excerpt])),
-      { includeIntros },
-    ));
+    const vector = await timing.measure('embed', () => searchVector(query.q, timing)).catch((error: unknown) => {
+      console.error(`explore: embedding the question failed, matching names only (${error instanceof Error ? error.message : String(error)})`);
+      return null;
+    });
+    /* Without a vector (the embedding model down or too slow), the Rees the question names, strongest first; none is the empty result. */
+    const hits = vector ? await searchRees({ question: query.q, vector, category: query.category, named, timing }) : [];
+    const ids = vector ? hits.map((hit) => hit.reeId) : [...(await named).keys()].slice(0, EXPLORE_RESULTS);
+    let cards = await timing.measure('cards', () => reeCards(ids, new Map(hits.map((hit) => [hit.reeId, hit.excerpt]))));
     if (query.sort === 'answers') cards = [...cards].sort((a, b) => b.answers - a.answers);
     if (query.sort === 'free') cards = [...cards].sort((a, b) => a.queryFee - b.queryFee);
     return { mode: 'search', items: cards, total: cards.length, nextCursor: null };
@@ -828,7 +821,7 @@ export async function explore(
   const cards = page.map(({ key: _key, ...row }) => toCard(row));
   return {
     mode: 'browse',
-    items: includeIntros ? await withIntros(cards) : cards,
+    items: cards,
     total,
     nextCursor: more && last ? encodeExploreCursor(query.sort, last.key) : null,
   };
@@ -844,7 +837,7 @@ export async function activeRees(limit: number, { officialOnly = false }: { offi
     .where(and(publicRee(), officialOnly ? eq(schema.user.role, 'official') : undefined))
     .orderBy(...keyColumns('active').map((column) => desc(column)))
     .limit(limit);
-  return withIntros(rows.map((row) => toCard(row)));
+  return rows.map((row) => toCard(row));
 }
 
 /* ----------------------------------------------------------- rate limits */

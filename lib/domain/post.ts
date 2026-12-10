@@ -169,6 +169,30 @@ export interface PrivateReeOption extends FollowupCandidate {
   similarity: number | null;
 }
 
+/** "这些 Ree 可能知道": at most this many Rees are suggested under an unanswered post, to its author. */
+export const POST_SUGGESTED_REES = 3;
+
+/** A Ree suggested to the author of their unanswered public post: what asking it costs them (`price`), and whose it is. */
+export interface SuggestedRee extends FollowupCandidate {
+  ownerName: string;
+}
+
+/**
+ * "我的 Ree 能答": one of the reader's public Rees, and whether it may answer
+ * this post now: `ok`; `asked` (it was asked here already); `off_posts` (a
+ * paid Ree with answering posts turned off); `no_knowledge` (nothing ready
+ * to answer from).
+ */
+export interface OfferRee {
+  reeId: string;
+  reeSlug: string;
+  reeName: string;
+  reeAvatar: string | null;
+  reeColor: string;
+  paid: boolean;
+  state: 'ok' | 'asked' | 'off_posts' | 'no_knowledge';
+}
+
 /*
  * AI 通用回答 (design draft 1, approved 2026-11-20): when no Ree answers a
  * round -- a public post nothing matched, a private post whose chosen Rees
@@ -264,6 +288,9 @@ export interface PostAnswerView {
   reeName: string;
   reeAvatar: string | null;
   reeColor: string;
+  /** Who owns the Ree, and what one answer from it costs whoever reads the page (the base fee, plus its fee unless it is theirs). */
+  ownerName: string;
+  price: number;
   official: boolean;
   similarity: number | null;
   state: AnswerState;
@@ -275,7 +302,7 @@ export interface PostAnswerView {
   pinned: boolean;
   /** A paid Ree's answer the post's author agreed to pay for. */
   paid: boolean;
-  /** "没帮助" on a private post's answer (its author only): how many, and whether the viewer marked it. Always 0 / false on public posts. */
+  /** "没帮助": how many marks (a private post's author only; 0 elsewhere), and whether the viewer marked it (on any post). */
   unhelpful: number;
   unvoted: boolean;
   /** What this answer cost the author of a private post (base fee plus query fee, 0 when nothing was charged); null for anyone else and on public posts. */
@@ -325,7 +352,7 @@ export type PostQuote =
       question: string;
       author: PostAuthor;
       createdAt: string;
-      answer: { id: string; reeName: string; reeSlug: string; reeAvatar: string | null; reeColor: string; text: string } | null;
+      answer: { id: string; reeId: string; reeName: string; reeSlug: string; reeAvatar: string | null; reeColor: string; text: string } | null;
     };
 
 /** How much of a quoted post or answer a card shows. */
@@ -359,6 +386,8 @@ export interface PostView {
   /** The viewer marked the post itself helpful. */
   voted: boolean;
   saved: boolean;
+  /** The viewer follows it, to be told when its first Ree answer arrives ("有答案时通知我"). */
+  following: boolean;
   createdAt: string;
   answers: PostAnswerView[];
   summary: PostSummaryView | null;
@@ -400,6 +429,11 @@ export interface PostView {
   deleted: boolean;
 }
 
+/** Others can see it. Only then is there anything for 有帮助, 收藏 and the link to do. */
+export function isShared(post: Pick<PostView, 'visibility' | 'status' | 'deleted'>): boolean {
+  return post.visibility === 'public' && post.status === 'published' && !post.deleted;
+}
+
 export interface PostPage {
   items: PostView[];
   next: string | null;
@@ -437,4 +471,10 @@ export function postInputError(question: string, detail: string): 'empty' | 'too
   if (!question.trim()) return 'empty';
   if (question.trim().length > POST_QUESTION_MAX || detail.trim().length > POST_DETAIL_MAX) return 'too_long';
   return null;
+}
+
+/** The answer a quote names, from the post's view: of the first round or of a follow-up anyone can read; null when it is not answered there. */
+export function quotedAnswerIn(view: PostView, answerId: string): PostAnswerView | null {
+  const rounds = [view.answers, ...view.followups.filter((round) => round.status === 'published').map((round) => round.answers)];
+  return rounds.flat().find((entry) => entry.id === answerId && entry.state === 'answered') ?? null;
 }

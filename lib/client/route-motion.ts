@@ -1,11 +1,11 @@
-/** Animate route commits and streamed content, without replaying on nested form edits. */
+/** Animate route commits and streamed content, without replaying on nested form edits. A new-design page (`.ui-page`) has its own motion and is shown at once. */
 export function observeRouteMotion(root: HTMLElement, reducedMotion: boolean): () => void {
   if (reducedMotion) return () => {};
   const seen = new WeakSet<Element>();
   const animations: Animation[] = [];
   const reveal = () => {
     for (const node of Array.from(root.children)) {
-      if (!(node instanceof HTMLElement) || node.matches('header, .topbar-spacer, .route-loading, dialog, script, style, link, [hidden]') || seen.has(node)) continue;
+      if (!(node instanceof HTMLElement) || node.matches('header, .topbar-spacer, .route-loading, dialog, script, style, link, .ui-page, [hidden]') || seen.has(node)) continue;
       seen.add(node);
       if (typeof node.animate !== 'function') continue;
       animations.push(node.animate(

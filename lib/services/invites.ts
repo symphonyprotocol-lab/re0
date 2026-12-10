@@ -92,9 +92,9 @@ export async function ensureInviteCode(executor: Executor, userId: string): Prom
 }
 
 /** The active account a code belongs to, if any. */
-async function inviterOf(executor: Executor, code: string): Promise<{ id: string; name: string } | null> {
+async function inviterOf(executor: Executor, code: string): Promise<{ id: string; name: string; avatarBlob: string | null } | null> {
   const [row] = await executor
-    .select({ id: schema.user.id, name: schema.user.name })
+    .select({ id: schema.user.id, name: schema.user.name, avatarBlob: schema.user.avatarBlob })
     .from(schema.inviteCode)
     .innerJoin(schema.user, eq(schema.user.id, schema.inviteCode.userId))
     .where(and(eq(schema.inviteCode.code, code), isNull(schema.user.disabledAt)))
@@ -177,12 +177,12 @@ export async function currentInviteState(executor: Executor = db()): Promise<Inv
 }
 
 /** The login page's note for `?invite=`: who invited the visitor, while invitations are on. */
-export async function inviteLanding(rawCode: unknown): Promise<{ state: InviteState | 'unknown'; inviterName: string | null; code: string | null }> {
+export async function inviteLanding(rawCode: unknown): Promise<{ state: InviteState | 'unknown'; inviterName: string | null; inviterAvatar: string | null; code: string | null }> {
   const code = normalizeInviteCode(rawCode);
   const inviter = code ? await inviterOf(db(), code) : null;
-  if (!code || !inviter) return { state: 'unknown', inviterName: null, code: null };
+  if (!code || !inviter) return { state: 'unknown', inviterName: null, inviterAvatar: null, code: null };
   const { state } = await currentInviteState();
-  return { state, inviterName: inviter.name, code };
+  return { state, inviterName: inviter.name, inviterAvatar: inviter.avatarBlob, code };
 }
 
 export interface InvitePanel {

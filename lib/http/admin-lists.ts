@@ -80,9 +80,53 @@ const STATUS: Record<string, number> = {
   kyc_pending: 409,
   transfer_used: 409,
   debt_open: 409,
+  bounty_banned: 409,
+  reward_clawed_back: 409,
   /* Redeem codes. */
   custom_code_taken: 409,
   sealed: 409,
+  /* Bounties: the bounty's state forbids it now (docs/design/bounties.md §9, Q24). */
+  unauthorized: 401,
+  wrong_status: 409,
+  bounty_closed: 409,
+  questions_locked: 409,
+  questions_incomplete: 409,
+  over_budget: 409,
+  places_below_taken: 409,
+  reward_lowered: 409,
+  fee_lowered: 409,
+  deadline_earlier: 409,
+  runs_tightened: 409,
+  pass_rule_changed: 409,
+  keep_public_changed: 409,
+  language_changed: 409,
+  deadline_past: 409,
+  variants_unavailable: 502,
+  /* A trial run (bounty-runs.ts `startTrialRun`). */
+  ree_not_found: 404,
+  ree_not_ready: 409,
+  ree_private: 409,
+  no_questions: 409,
+  trial_running: 409,
+  /* Review, appeals, payouts and takedowns (docs/design/bounties.md §4, §5, §9). */
+  ree_not_public: 409,
+  banned: 409,
+  staff: 409,
+  places_full: 409,
+  entry_left: 409,
+  person_has_other_entry: 409,
+  ree_in_other_bounty: 409,
+  ree_gone: 409,
+  category_required: 422,
+  confirm_required: 422,
+  /* The console's 新建用户 and 新建 Ree (lib/services/admin-create.ts). */
+  account_exists: 409,
+  account_disabled: 409,
+  github_changed: 409,
+  github_not_found: 404,
+  github_not_user: 422,
+  github_unavailable: 502,
+  github_token_rejected: 502,
 };
 
 /** An `AdminInputError` as the response the console expects; anything else is rethrown. */
@@ -95,8 +139,9 @@ const time = (value: Date | null | undefined) => reportingTime(value);
 
 export const USERS_CSV = {
   name: 'users' as const,
-  headers: ['ID', 'Name', 'Email', 'Role', 'Status', 'Membership', 'Plan', 'Pack', 'Earned', 'Welcome', 'KYC', 'Created (UTC+8)', 'Last sign-in (UTC+8)'],
-  row: (u: AdminUserRow) => [u.id, u.name, u.email, u.role, u.status, u.membership, u.plan, u.pack, u.earned, u.welcome, u.kyc, time(u.createdAt), time(u.lastLoginAt)],
+  headers: ['ID', 'Name', 'Email', 'Role', 'Status', 'Membership', 'Plan', 'Pack', 'Earned', 'Welcome', 'KYC', 'Created (UTC+8)', 'Last sign-in (UTC+8)', 'Sign-in'],
+  /* Sign-in: github, google, or console-only for an account the console made that nobody can sign in to. */
+  row: (u: AdminUserRow) => [u.id, u.name, u.email, u.role, u.status, u.membership, u.plan, u.pack, u.earned, u.welcome, u.kyc, time(u.createdAt), time(u.lastLoginAt), u.signIn === 'console' ? 'console-only' : u.signIn],
 };
 
 export const PURCHASES_CSV = {
@@ -142,18 +187,14 @@ export const REES_CSV = {
 
 export const KYC_CSV = {
   name: 'kyc' as const,
-  headers: ['ID', 'User ID', 'Name', 'Email', 'Status', 'Legal name', 'Country', 'Document', 'Document last4', 'Expires', 'Tax form', 'Declared', 'Reviewer', 'Reason', 'Originals deleted', 'Submitted (UTC+8)', 'Decided (UTC+8)', 'Reset (UTC+8)'],
+  headers: ['ID', 'User ID', 'Name', 'Email', 'Status', 'Document', 'Tax form', 'Declared', 'Reviewer', 'Reason', 'Originals deleted', 'Submitted (UTC+8)', 'Decided (UTC+8)', 'Reset (UTC+8)'],
   row: (k: KycListItem) => [
     k.id,
     k.userId,
     k.name,
     k.email,
     k.status,
-    k.legalName ?? '',
-    k.country ?? '',
     k.documentKind ?? '',
-    k.documentLast4 ?? '',
-    k.documentExpires ?? '',
     k.taxForm ?? '',
     k.declared ? 'yes' : 'no',
     k.reviewer ?? '',

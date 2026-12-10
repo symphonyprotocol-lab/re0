@@ -34,7 +34,7 @@ export const SITE_COPY: Record<Locale, { head: string; accent: string; body: str
 export function SiteCard({ lang, font }: { lang: Locale; font: boolean }) {
   const copy = SITE_COPY[lang];
   return (
-    <div style={{ width: '100%', height: '100%', display: 'flex', padding: 64, position: 'relative', background: PAPER.background, color: PAPER.ink, fontFamily: font ? OG_FONT_FAMILY : undefined }}>
+    <div style={{ width: '100%', height: '100%', display: 'flex', padding: 64, position: 'relative', background: PAPER.background, color: PAPER.ink, ...(font ? { fontFamily: OG_FONT_FAMILY } : {}) }}>
       <Rings />
       <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: 640 }}>
         <OgWordmark size={38} color={PAPER.ink} />
@@ -57,7 +57,7 @@ export function SiteCard({ lang, font }: { lang: Locale; font: boolean }) {
         <div style={{ display: 'flex', padding: '16px 20px', borderRadius: 20, background: PAPER.ink, color: '#ffffff', fontSize: 21, fontWeight: 700, lineHeight: 1.4 }}>{copy.question}</div>
         {copy.rees.map(([name, color], index) => (
           <div key={name} style={{ display: 'flex', alignItems: 'center', gap: 12, marginLeft: 28, padding: '12px 16px', borderRadius: 18, background: PAPER.soft, border: `1.5px solid ${PAPER.line}` }}>
-            <ReeTile color={color} size={34} />
+            <ReeTile id={name} name={name} color={color} size={34} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div style={{ display: 'flex', fontSize: 17, fontWeight: 700 }}>{name}</div>
               <div style={{ display: 'flex', gap: 6 }}>

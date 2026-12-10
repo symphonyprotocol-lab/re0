@@ -292,7 +292,7 @@ export async function runReembed(budgetMs = REEMBED_STEP_BUDGET_MS, now = () => 
     await fail(running, 'candidate entry removed', now());
     return running;
   }
-  const endpoint = await consoleEndpoint(target);
+  const endpoint = await consoleEndpoint({ ...target, kind: 'embedding' });
   let finished = false;
   const space = running.space;
   while (Date.now() < deadline) {

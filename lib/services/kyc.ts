@@ -139,7 +139,8 @@ export async function submitKyc(userId: string, input: Record<string, unknown>, 
 
 /* ---------------------------------------------------------- the console */
 
-export interface KycListItem {
+/** One submission with its identity details: the user page's history and the KYC detail page. */
+export interface KycHistoryItem {
   id: string;
   userId: string;
   name: string;
@@ -159,6 +160,13 @@ export interface KycListItem {
   reason: string | null;
   resetAt: Date | null;
   filesDeleted: boolean;
+}
+
+/** The KYC list (and its export) as v48 draws it: who, status and dates, no legal name, country or document numbers. Those stay on the detail page. */
+export type KycListItem = Omit<KycHistoryItem, 'legalName' | 'country' | 'documentLast4' | 'documentExpires'>;
+
+function listOnly({ legalName: _legalName, country: _country, documentLast4: _last4, documentExpires: _expires, ...item }: KycHistoryItem): KycListItem {
+  return item;
 }
 
 const reviewer = sql<string | null>`(select a.email from ${schema.administrator} a where a.id = "kyc_record"."reviewed_by")`;
@@ -184,7 +192,7 @@ function kycWhere(view: Pick<KycView, 'q' | 'status' | 'period'>, now: Date): SQ
   return conditions.length ? and(...conditions) : undefined;
 }
 
-function listItem(row: KycRow, user: { name: string; email: string; role: UserRole }, by: string | null): KycListItem {
+function listItem(row: KycRow, user: { name: string; email: string; role: UserRole }, by: string | null): KycHistoryItem {
   return {
     id: row.id,
     userId: row.userId,
@@ -232,7 +240,7 @@ export async function listKyc(view: KycView, options: { all?: boolean } = {}, no
     counts.all! += tally.n;
   }
   return {
-    items: rows.map(({ record, name, email, role, reviewer: by }) => listItem(record, { name, email, role }, by)),
+    items: rows.map(({ record, name, email, role, reviewer: by }) => listOnly(listItem(record, { name, email, role }, by))),
     total,
     page,
     size: view.size,
@@ -246,7 +254,7 @@ export async function pendingKyc(): Promise<number> {
 }
 
 /** One user's records, newest first: the user page's KYC tab and the review page's history. */
-export async function kycHistory(userId: string): Promise<KycListItem[]> {
+export async function kycHistory(userId: string): Promise<KycHistoryItem[]> {
   const rows = await db()
     .select({ record: schema.kycRecord, name: schema.user.name, email: schema.user.email, role: schema.user.role, reviewer })
     .from(schema.kycRecord)

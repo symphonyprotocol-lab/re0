@@ -13,7 +13,8 @@ import { PageView } from '@/components/shell/page-view';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
-const jetbrains = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains', display: 'swap' });
+/* Not preloaded: it is for small figures and code, which many pages do not have. A page that uses it loads it. */
+const jetbrains = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains', display: 'swap', preload: false });
 
 /**
  * The site-wide defaults: absolute URLs resolve against `APP_BASE_URL`, the

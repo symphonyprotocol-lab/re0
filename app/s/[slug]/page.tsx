@@ -7,23 +7,22 @@ import { reeUrl } from '@/lib/seo';
 import { currentUser } from '@/lib/http/session';
 import { publicReeBySlug as lookup, type PublicRee } from '@/lib/services/public-rees';
 import { reeCitedSources, reeSourceMix } from '@/lib/services/share-landing';
-import { introsFor } from '@/lib/services/video';
 import { reePostPicks } from '@/lib/services/posts';
 import { publicTags } from '@/lib/domain/explore';
 import { askOption, REE_ASK_ANCHOR, SHARE_POST_PICKS, type PostView } from '@/lib/domain/post';
-import { ReeAsk } from '@/components/posts/ree-ask';
 import { serverMessages } from '@/i18n/server';
-import { fill, formatNumber } from '@/i18n/format';
+import { fill, formatNumber, plural } from '@/i18n/format';
 import { Icon } from '@/components/ui/icons';
-import { ReeAvatar, UserAvatar } from '@/components/ui/ree-avatar';
-import { RoleBadge } from '@/components/discover/role-badge';
-import { AuthorProfile } from '@/components/discover/author-profile';
-import { PublicIntro } from '@/components/video/public-intro';
-import { KIND_ICONS } from '@/components/knowledge/kind-icons';
+import { Badge, buttonClass, ReeMarkAvatar } from '@/components/ui/kit/parts';
+import { CreatorContacts } from '@/components/ui/kit/contacts';
+import { AuthorAvatar } from '@/components/content/post-parts';
+import { RoleTag } from '@/components/content/bits';
+import { DefaultCover } from '@/components/rees/default-cover';
 import { ShareFrame } from '@/components/share/share-frame';
 import { ShareVisit } from '@/components/share/share-visit';
-import { AskAbout, AskJump, TryQuestions } from '@/components/share/share-ask';
+import { AskAbout, AskJump, ShareAsk } from '@/components/share/share-ask';
 import type { ProductSheet } from '@/lib/domain/share-style';
+import '@/components/site/public-page.css';
 
 /** Metadata and the page share one lookup per request. */
 const publicReeBySlug = cache(lookup);
@@ -31,15 +30,8 @@ const publicReeBySlug = cache(lookup);
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 type Messages = Awaited<ReturnType<typeof serverMessages>>['t'];
 
-/** The six Ree colors tint the page (components/share/share.css); anything else is the default blue. */
-const TONES = new Set(['lilac', 'sand', 'sage', 'rose', 'slate']);
-
 /** How many sample questions 可以这样问它 offers. */
 const TRY_QUESTIONS = 4;
-
-function one(value: string | string[] | undefined): string {
-  return (Array.isArray(value) ? value[0] : value) ?? '';
-}
 
 /** Not indexed: the public page `/r/[slug]` is the canonical one, in the Ree's content language or else this one (lib/seo.ts `reePage`). The link preview is ./opengraph-image.tsx. */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -67,339 +59,253 @@ function askerName(post: PostView, t: Messages): string {
   return author.kind === 'visitor' ? t.posts.card.visitor : author.kind === 'example' ? t.posts.card.example : t.posts.card.someone;
 }
 
-/** Up to three cited sources of one answer, as chips. */
-function Cites({ post, label }: { post: PostView; label: string }) {
-  const cited = [...new Map((post.answers[0]?.citations ?? []).map((entry) => [entry.knowledgeId, entry])).values()].slice(0, 3);
-  if (!cited.length) return null;
-  return (
-    <div className="share-cites-wrap">
-      <p className="share-note">{label}</p>
-      <ul className="share-cites" aria-label={label}>
-        {cited.map((entry) => (
-          <li key={entry.knowledgeId} className="share-cite" title={entry.title}>
-            <Icon name={KIND_ICONS[entry.kind] ?? 'file'} className="size-3.5 flex-none" />
-            <span>{entry.title}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+/** The sources one answer cited, each once. */
+function citedTitles(post: PostView): string[] {
+  return [...new Set((post.answers[0]?.citations ?? []).map((entry) => entry.title))].slice(0, 3);
 }
 
 /**
  * `/s/[slug]`: the share page -- the link a Ree's owner (or anyone) sends
- * out, laid out as the Ree's own landing page (design A, 2026-11-25: flat
- * grounds, the real exchange leading). The first screen: who it is, who
- * made it, 向 {name} 提问 and its figures, its price first, beside one real
- * exchange from a public post (else its introduction video). Then the box
- * itself with 可以这样问它 beside it, whose questions go into it; more of
- * what people asked; the video when the exchange took the hero; where its
- * answers come from; and a dark foot with the last ask and the creator.
- * Only public things: a public Ree's public posts, shown answers and the
- * counts every public page shows -- never a source nobody was shown, a
- * private post or 试问. A section with nothing to show is left out.
+ * out, laid out as the Ree's own landing page (the mock-up's `.pg-share`).
+ * The first screen: who shared it, the Ree, who made it, 向 {name} 提问 and
+ * its figures, beside one real exchange from a public post (else its
+ * cover). Then the box with 可以这样问它 under it; more of what people
+ * asked; where its answers come from; and a dark foot with the last ask
+ * and the creator. Only public things: a public Ree's public posts, shown
+ * answers and the counts every public page shows -- never a source nobody
+ * was shown, a private post or 试问. A section with nothing to show is left
+ * out.
  *
  * The owner may pick the product style instead (lib/domain/share-style.ts):
- * the product's photo -- the Ree's cover -- leads beside its name, what it
- * is and who makes it; then its features and specifications, as the owner
- * typed them; then the same box, picks, video and sources. Without a cover
- * the hero keeps the real exchange, else the video.
+ * the product's photo -- the Ree's cover, or its default one -- leads beside
+ * its name, what it is and who makes it; then its features and
+ * specifications, as the owner typed them; then the same box and the dark
+ * foot -- the page stays on the product, without picks or sources.
  *
  * Each open is a visit and each post published from the box a conversion
- * (lib/services/share.ts); a visitor's box offers 登录后提问 and comes back
- * to `#ask` with the draft kept (ree-ask.tsx).
+ * (lib/services/share.ts).
  */
-export default async function SharePage({ params, searchParams }: Props) {
-  const [{ slug }, query, user, { t, locale }] = await Promise.all([params, searchParams, currentUser(), serverMessages()]);
+export default async function SharePage({ params }: Props) {
+  const [{ slug }, user, { t, locale }] = await Promise.all([params, currentUser(), serverMessages()]);
   const ree = await publicReeBySlug(slug);
   if (!ree) notFound();
   const s = t.share.page;
   const n = (value: number) => formatNumber(value, locale);
-  const [intros, picks, mix, cited] = await Promise.all([
-    introsFor([ree.id]),
-    reePostPicks(ree.id, SHARE_POST_PICKS, user?.id),
-    reeSourceMix(ree.id),
-    reeCitedSources(ree.id),
-  ]);
-  const video = intros.get(ree.id) ?? null;
+  const product = ree.shareStyle === 'product' ? ree.productSheet : null;
+  const [picks, mix, cited] = product
+    ? [null, [], []]
+    : await Promise.all([reePostPicks(ree.id, SHARE_POST_PICKS, user?.id), reeSourceMix(ree.id), reeCitedSources(ree.id)]);
   const own = user?.id === ree.ownerId;
   const ready = ree.sources > 0;
   const category = t.common.categories[ree.category as keyof typeof t.common.categories] ?? ree.category;
   const tags = publicTags(ree.tags, category);
-  const answered = picks.items.filter((item) => item.answers[0]?.text);
-  const [proof, ...highlights] = answered;
-  const questions = ree.sampleQuestions.map((question) => question.trim()).filter(Boolean).slice(0, TRY_QUESTIONS);
-  const hasCreator = Boolean(ree.ownerTitle.trim() || ree.ownerDescription.trim() || ree.ownerWebsite.trim() || ree.ownerSocialContacts.some((contact) => contact.value.trim()));
-  const ask = fill(s.ask, { name: ree.name });
-  const tone = TONES.has(ree.color) ? `tone-${ree.color}` : '';
-  const product = ree.shareStyle === 'product' ? ree.productSheet : null;
-  const photo = product && ree.coverBlob ? `/media/${ree.coverBlob}` : null;
-  /* The hero's right side: the product photo, else one real exchange, else the introduction video. */
-  const side = photo ? 'photo' : proof ? 'proof' : video ? 'video' : null;
-  /* The exchange the hero did not take leads the picks. */
-  const listed = side === 'proof' ? highlights : answered;
+  const answered = picks?.items.filter((item) => item.answers[0]?.text) ?? [];
+  /* The hero's right side: the product's photo, else one real exchange, else the cover. */
+  const proof = product ? null : (answered[0] ?? null);
+  const listed = proof ? answered.slice(1) : answered;
   const title = product?.product || ree.name;
+  const ask = fill(s.ask, { name: ree.name });
+  const mark = { id: ree.id, name: ree.name, avatar: ree.avatarBlob, color: ree.color };
+  const visitorAsk = !user && ree.visitorAsks;
+  const sep = locale === 'zh' ? '' : ' ';
+  const lede = !ready ? s.preparing : visitorAsk ? fill(s.closing.visitor, { owner: ree.ownerName }) : [ree.takesPosts ? s.closing.body : s.closing.privateOnly, s.closing.cost].join(sep);
+  const questions = ree.sampleQuestions.map((question) => question.trim()).filter(Boolean).slice(0, TRY_QUESTIONS);
+  const bio = ree.ownerTitle.trim() || ree.ownerDescription.trim();
 
-  const foot =
-    ready || hasCreator ? (
-      <div className={`share-foot-row${ready && hasCreator ? ' has-two' : ''}`}>
-        {ready && (
-          <div className="min-w-0">
-            <p className="share-foot-title [overflow-wrap:anywhere]">{ask}</p>
-            <AskJump slug={ree.slug} className="share-btn share-btn-light mt-8">
-              <Icon name="chat" />
-              {t.posts.ask.jump}
-            </AskJump>
-          </div>
-        )}
-        {hasCreator && (
-          <div className="share-creator min-w-0">
-            <AuthorProfile author={{ name: ree.ownerName, avatar: ree.ownerAvatar, role: ree.role, title: ree.ownerTitle, description: ree.ownerDescription, website: ree.ownerWebsite, socialContacts: ree.ownerSocialContacts }} />
-          </div>
-        )}
-      </div>
-    ) : null;
+  const cover = (
+    <div className="shp-photo" {...(product ? { role: 'img', 'aria-label': fill(s.product.photo, { name: title }) } : {})}>
+      {ree.coverBlob ? (
+        // eslint-disable-next-line @next/next/no-img-element -- the cover is served by /media with its own checks, like every Ree cover
+        <img src={`/media/${ree.coverBlob}`} alt="" />
+      ) : (
+        <DefaultCover id={ree.id} name={ree.name} color={ree.color} />
+      )}
+    </div>
+  );
 
   return (
     <ShareFrame
       powered={s.powered}
-      wide
-      footer={foot}
+      signedIn={Boolean(user)}
       action={
         ready ? (
-          <AskJump slug={ree.slug} className="share-btn share-btn-sm">
-            <Icon name="chat" />
+          <AskJump className={buttonClass('primary', { small: true })}>
+            <Icon name="chat" className="" />
             {t.posts.ask.jump}
           </AskJump>
         ) : null
       }
     >
       <ShareVisit slug={ree.slug} />
-      <div className={`share-landing ${tone}`}>
-        <article className={`share-hero${side ? ' has-side' : ''}`} aria-labelledby="share-name">
-          <div className="share-wrap share-hero-grid">
-            <div className="share-hero-main">
-              <p className="share-notice">
-                <UserAvatar name={ree.ownerName} avatar={ree.ownerAvatar} className="size-6 rounded-[7px] text-[9px]" />
-                <span className="min-w-0 [overflow-wrap:anywhere]">{fill(s.sharedBy, { name: ree.ownerName })}</span>
-              </p>
-              {product ? (
-                product.line && <p className="share-kicker">{product.line}</p>
-              ) : (
-                <ReeAvatar avatar={ree.avatarBlob} color={ree.color} size="lg" className="share-avatar" />
-              )}
-              <h1 id="share-name" className={`share-name${product ? ' is-product' : ''}`}>{title}</h1>
-              <p className="share-byline">
-                {title !== ree.name && (
-                  <span className="share-byline-ree">
-                    <ReeAvatar avatar={ree.avatarBlob} color={ree.color} size="sm" className="size-6! rounded-[7px]! [&_svg]:size-3.5!" />
-                    <span>{ree.name}</span>
-                    <span aria-hidden="true">·</span>
-                  </span>
-                )}
-                {fill(s.by, { name: ree.ownerName })}
-                <RoleBadge role={ree.role} />
-              </p>
-              {ree.description && <p className="share-lede">{ree.description}</p>}
-              {product?.maker && (
-                <p className="share-maker">
-                  {fill(s.product.madeBy, { maker: product.maker })}
-                </p>
-              )}
-              <ul className="share-tags" aria-label={category}>
-                <li>{category}</li>
-                {tags.slice(0, 5).map((tag) => (
-                  <li key={tag}>{tag}</li>
-                ))}
-              </ul>
-              <div className="share-actions">
-                {ready ? (
-                  <AskJump slug={ree.slug} className="share-btn">
-                    <Icon name="chat" />
-                    {ask}
-                  </AskJump>
-                ) : (
-                  <p className="share-preparing">{s.preparing}</p>
-                )}
-                {product?.link ? (
-                  <a href={product.link} className="share-link" target="_blank" rel="noopener noreferrer nofollow">
-                    {s.product.site}
-                    <Icon name="external" />
-                  </a>
-                ) : (
-                  <Link href={`/r/${ree.slug}`} className="share-link">
-                    {s.profile}
-                    <Icon name="arrow" />
-                  </Link>
-                )}
-              </div>
-              <dl className="share-facts" aria-label={fill(s.facts.label, { name: ree.name })}>
-                <div className="is-price">
-                  <dt>{s.facts.price}</dt>
-                  <dd>{n(own ? ree.price - ree.queryFee : ree.price)}</dd>
-                </div>
-                {ready && (
-                  <div>
-                    <dt>{s.facts.sources}</dt>
-                    <dd>{n(ree.sources)}</dd>
-                  </div>
-                )}
-                {ree.answers > 0 && (
-                  <div>
-                    <dt>{s.facts.answers}</dt>
-                    <dd>{n(ree.answers)}</dd>
-                  </div>
-                )}
-                {ree.positiveRate !== null && (
-                  <div>
-                    <dt>{s.facts.helpful}</dt>
-                    <dd>{ree.positiveRate}%</dd>
-                  </div>
-                )}
-              </dl>
-            </div>
-
-            {side === 'photo' && photo && (
-              <figure className="share-photo">
-                {/* eslint-disable-next-line @next/next/no-img-element -- the cover is served by /media with its own checks, like every Ree cover */}
-                <img src={photo} alt={fill(s.product.photo, { name: title })} />
-              </figure>
+      <section className="shp-hero" aria-labelledby="shp-name">
+        <div className="shp-l">
+          <p className="shp-by">
+            <AuthorAvatar author={{ kind: 'user', name: ree.ownerName, avatar: ree.ownerAvatar, mine: false }} />
+            <span>{fill(s.sharedBy, { name: ree.ownerName })}</span>
+          </p>
+          {product ? product.line && <p className="shp-eyebrow">{product.line}</p> : <ReeMarkAvatar ree={mark} />}
+          <h1 id="shp-name">{title}</h1>
+          <p className="shp-by">
+            {product && (
+              <>
+                <ReeMarkAvatar ree={mark} /> <b>{ree.name}</b>
+              </>
             )}
-            {side === 'proof' && proof && (
-              <figure className="share-proof">
-                <figcaption className="share-proof-label">{s.proof.label}</figcaption>
-                <p className="share-who">
-                  <UserAvatar name={askerName(proof, t)} avatar={proof.author.kind === 'user' ? proof.author.avatar : null} className="size-7 text-[10px]" />
-                  {fill(s.proof.asked, { name: askerName(proof, t) })}
-                </p>
-                <p className="share-proof-question">{proof.question}</p>
-                <p className="share-who">
-                  <ReeAvatar avatar={ree.avatarBlob} color={ree.color} size="sm" className="size-7! rounded-[8px]! [&_svg]:size-4!" />
-                  {fill(s.proof.answered, { name: ree.name })}
-                </p>
-                <p className="share-excerpt share-proof-answer">{excerpt(proof.answers[0]!.text)}</p>
-                <Cites post={proof} label={s.proof.cited} />
-                <div className="share-proof-foot">
-                  {proof.helpful > 0 ? (
-                    <span className="inline-flex items-center gap-1.5">
-                      <Icon name="thumbUp" className="size-3.5" />
-                      {fill(s.helpful, { n: n(proof.helpful) })}
-                    </span>
-                  ) : <span />}
-                  <Link href={`/p/${proof.id}`} className="share-link">
-                    {s.proof.read}
-                    <Icon name="arrow" />
-                  </Link>
-                </div>
-              </figure>
+            {fill(s.by, { name: ree.ownerName })} <RoleTag role={ree.role} />
+          </p>
+          {ree.description && <p>{ree.description}</p>}
+          {product?.maker && <p className="pub-fine">{fill(s.product.madeBy, { maker: product.maker })}</p>}
+          <ul className="shp-tags" aria-label={category}>
+            <li>{category}</li>
+            {tags.slice(0, 5).map((tag) => (
+              <li key={tag}>{tag}</li>
+            ))}
+          </ul>
+          <div className="shp-acts">
+            {ready ? (
+              <AskJump className={buttonClass('primary')}>
+                <Icon name="chat" className="" />
+                {ask}
+              </AskJump>
+            ) : (
+              <Badge tone="warn" icon="clock">
+                {s.preparing}
+              </Badge>
             )}
-            {side === 'video' && video && (
-              <div className="share-hero-video">
-                <PublicIntro ree={ree} video={video} autoPlay={one(query.video) === '1'} />
-              </div>
+            {product?.link ? (
+              <a href={product.link} className={buttonClass('secondary')} target="_blank" rel="noopener noreferrer nofollow">
+                <Icon name="globe" className="" />
+                {s.product.site}
+              </a>
+            ) : (
+              <Link href={`/r/${ree.slug}`} className={buttonClass('secondary')}>
+                {s.profile}
+              </Link>
             )}
           </div>
-        </article>
+          <dl className="shp-fig" aria-label={fill(s.facts.label, { name: ree.name })}>
+            <div>
+              <dt>{s.facts.price}</dt>
+              <dd>{n(own ? ree.price - ree.queryFee : ree.price)}</dd>
+            </div>
+            {ready && (
+              <div>
+                <dt>{plural(ree.sources, s.facts.sources)}</dt>
+                <dd>{n(ree.sources)}</dd>
+              </div>
+            )}
+            {ree.answers > 0 && (
+              <div>
+                <dt>{plural(ree.answers, s.facts.answers)}</dt>
+                <dd>{n(ree.answers)}</dd>
+              </div>
+            )}
+            {ree.positiveRate !== null && (
+              <div>
+                <dt>{s.facts.helpful}</dt>
+                <dd>{ree.positiveRate}%</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+        {proof ? <Proof post={proof} ree={ree} t={t} n={n} locale={locale} /> : cover}
+      </section>
 
-        {product && <ProductSections product={product} ree={ree} ready={ready} t={t} />}
+      {product && <ProductSections product={product} ree={ree} ready={ready} t={t} />}
 
+      <ShareAsk
+        slug={ree.slug}
+        ree={{ id: ree.id, name: ree.name, option: askOption(ree, own), takesPosts: ree.takesPosts }}
+        owner={user?.id ?? null}
+        heading={ask}
+        lede={lede}
+        topicsLabel={s.topics}
+        topics={questions}
+        ready={ready}
+        visitorAsk={visitorAsk}
+        loginHref={`/login?returnTo=${encodeURIComponent(`/s/${ree.slug}#${REE_ASK_ANCHOR}`)}`}
+        conversion={Boolean(user) && !own}
+      />
+
+      {picks && listed.length > 0 && (
+        <section className="shp-card" aria-labelledby="shp-picks">
+          <h2 id="shp-picks">{s.picks}</h2>
+          <p className="pub-fine">{fill(plural(picks.total, s.picksCount), { n: n(picks.total) })}</p>
+          {listed.map((post) => (
+            <Link key={post.id} href={`/p/${post.id}`} className="shp-q">
+              <b>{post.question}</b>
+              <p>{excerpt(post.answers[0]!.text)}</p>
+              {post.helpful > 0 && <small>{fill(s.helpful, { n: n(post.helpful) })}</small>}
+            </Link>
+          ))}
+          <Link href={`/r/${ree.slug}`} className="ui-link">
+            {fill(plural(picks.total, s.allAnswers), { n: n(picks.total) })}
+            <Icon name="arrow" className="" />
+          </Link>
+        </section>
+      )}
+
+      {!product && ready && <Knowledge ree={ree} mix={mix} cited={cited} t={t} n={n} />}
+
+      <section className="shp-foot" aria-labelledby="shp-last">
+        <h2 id="shp-last">{ask}</h2>
         {ready ? (
-          <section className="share-band share-ask-band" aria-labelledby="share-ask">
-            <div className="share-wrap">
-              <h2 id="share-ask" className="share-h2 [overflow-wrap:anywhere]">{ask}</h2>
-              <p className="share-sub">
-                {!user && ree.visitorAsks ? fill(s.closing.visitor, { owner: ree.ownerName }) : [ree.takesPosts ? s.closing.body : s.closing.privateOnly, s.closing.cost].join(locale === 'zh' ? '' : ' ')}
-              </p>
-              <div className={`share-ask-grid${questions.length ? ' has-topics' : ''}`}>
-                {questions.length > 0 && (
-                  <div className="min-w-0">
-                    <h3 id="share-topics" className="share-h3">{s.topics}</h3>
-                    <p className="share-note">{s.topicsHint}</p>
-                    <TryQuestions slug={ree.slug} questions={questions} live />
-                  </div>
-                )}
-                <div className="share-ask-box min-w-0">
-                  <ReeAsk
-                    ree={{ id: ree.id, slug: ree.slug, name: ree.name }}
-                    option={askOption(ree, own)}
-                    takesPosts={ree.takesPosts}
-                    signedIn={Boolean(user)}
-                    loginHref={`/login?returnTo=${encodeURIComponent(`/s/${ree.slug}#${REE_ASK_ANCHOR}`)}`}
-                    share={user && !own ? ree.slug : null}
-                    visitorAsk={ree.visitorAsks}
-                  />
-                </div>
-              </div>
-            </div>
-          </section>
+          <AskJump className={buttonClass('primary')}>
+            <Icon name="chat" className="" />
+            {t.posts.ask.jump}
+          </AskJump>
         ) : (
-          questions.length > 0 && (
-            <section className="share-band share-ask-band" aria-labelledby="share-topics">
-              <div className="share-wrap">
-                <h2 id="share-topics" className="share-h2">{s.topics}</h2>
-                <p className="share-sub">{s.preparing}</p>
-                <div className="share-ask-grid">
-                  <TryQuestions slug={ree.slug} questions={questions} live={false} />
-                </div>
-              </div>
-            </section>
-          )
+          <p>{s.preparing}</p>
         )}
-
-        {listed.length > 0 && (
-          <section className="share-band" aria-labelledby="share-picks">
-            <div className="share-wrap">
-              <h2 id="share-picks" className="share-h2">{s.picks}</h2>
-              <p className="share-sub">{fill(s.picksCount, { n: n(picks.total) })}</p>
-              <ul className="share-list share-picks">
-                {listed.map((post) => (
-                  <li key={post.id} className="share-qa">
-                    <div className="min-w-0">
-                      <p className="share-note">{fill(s.proof.asked, { name: askerName(post, t) })}</p>
-                      <Link href={`/p/${post.id}`} className="share-qa-question">
-                        {post.question}
-                      </Link>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="share-excerpt">{excerpt(post.answers[0]!.text)}</p>
-                      <Cites post={post} label={s.proof.cited} />
-                      {post.helpful > 0 && (
-                        <p className="share-note mt-3 inline-flex items-center gap-1.5">
-                          <Icon name="thumbUp" className="size-3.5" />
-                          {fill(s.helpful, { n: n(post.helpful) })}
-                        </p>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <Link href={`/r/${ree.slug}`} className="share-link mt-6">
-                {fill(s.allAnswers, { n: n(picks.total) })}
-                <Icon name="arrow" />
-              </Link>
-            </div>
-          </section>
-        )}
-
-        {video && side !== 'video' && (
-          <section className="share-band" aria-labelledby="share-video">
-            <div className="share-wrap">
-              <h2 id="share-video" className="share-h2">{t.discover.public.video}</h2>
-              <div className="share-video mt-10">
-                <PublicIntro ree={ree} video={video} autoPlay={one(query.video) === '1'} />
-              </div>
-            </div>
-          </section>
-        )}
-
-        {ready && <Knowledge ree={ree} mix={mix} cited={cited} t={t} n={n} />}
-      </div>
+        <p>
+          <b>{ree.ownerName}</b>
+          {bio && ` · ${bio}`}
+        </p>
+        <Contacts ree={ree} t={t} />
+      </section>
     </ShareFrame>
   );
 }
 
+/** 一个真实的问答: the top pick beside the hero, its citation markers dropped. */
+function Proof({ post, ree, t, n, locale }: { post: PostView; ree: PublicRee; t: Messages; n: (value: number) => string; locale: string }) {
+  const s = t.share.page;
+  const titles = citedTitles(post);
+  return (
+    <article className="shp-card">
+      <p className="shp-eyebrow">{s.proof.label}</p>
+      <div className="shp-q">
+        <small>{fill(s.proof.asked, { name: askerName(post, t) })}</small>
+        <b>{post.question}</b>
+      </div>
+      <div className="shp-q">
+        <small>{fill(s.proof.answered, { name: ree.name })}</small>
+        <p>{excerpt(post.answers[0]!.text)}</p>
+      </div>
+      {titles.length > 0 && <p className="pub-fine">{`${s.proof.cited}${locale === 'zh' ? '：' : ': '}${titles.join(locale === 'zh' ? '、' : ', ')}`}</p>}
+      {post.helpful > 0 && <p className="pub-fine">{fill(s.helpful, { n: n(post.helpful) })}</p>}
+      <Link href={`/p/${post.id}`} className="ui-link">
+        {s.proof.read}
+        <Icon name="arrow" className="" />
+      </Link>
+    </article>
+  );
+}
+
+/** 社交媒体与联系方式 in the dark foot, when the creator gave any. */
+function Contacts({ ree, t }: { ree: PublicRee; t: Messages }) {
+  const shown = Boolean(ree.ownerWebsite.trim()) || ree.ownerSocialContacts.some((contact) => contact.platform.trim() && contact.value.trim());
+  if (!shown) return null;
+  return (
+    <>
+      <h3>{t.discover.public.creator.contacts}</h3>
+      <CreatorContacts profile={{ website: ree.ownerWebsite, socialContacts: ree.ownerSocialContacts }} />
+    </>
+  );
+}
+
 /**
- * The product style's own bands: 主要功能, each with 问问这个 when it can
+ * The product style's own cards: 主要功能, each with 问问这个 when it can
  * be asked, and 规格参数 -- the owner's words as typed. Neither shows when
  * it is empty.
  */
@@ -408,105 +314,82 @@ function ProductSections({ product, ree, ready, t }: { product: ProductSheet; re
   return (
     <>
       {product.features.length > 0 && (
-        <section className="share-band" aria-labelledby="share-features">
-          <div className="share-wrap">
-            <h2 id="share-features" className="share-h2">{p.features}</h2>
-            {ready && <p className="share-sub">{p.featuresLede}</p>}
-            <ol className={`share-features n-${product.features.length}`}>
-              {product.features.map((feature, index) => (
-                <li key={`${index}-${feature.title}`} className="share-feature">
-                  <span className="share-feature-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-                  <h3 className="share-h3 mt-6 [overflow-wrap:anywhere]">{feature.title}</h3>
-                  {feature.body && <p className="share-feature-body">{feature.body}</p>}
-                  {ready && (
-                    <AskAbout slug={ree.slug} question={fill(p.askAboutQuestion, { feature: feature.title })}>
-                      {p.askAbout}
-                    </AskAbout>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </div>
+        <section className="shp-card" aria-labelledby="shp-features">
+          <h2 id="shp-features">{p.features}</h2>
+          {ready && <p className="pub-fine">{p.featuresLede}</p>}
+          <ol className="shp-feat">
+            {product.features.map((feature, index) => (
+              <li key={`${index}-${feature.title}`}>
+                <i aria-hidden="true">{String(index + 1).padStart(2, '0')}</i>
+                <h3>{feature.title}</h3>
+                {feature.body && <p>{feature.body}</p>}
+                {ready && (
+                  <AskAbout slug={ree.slug} question={fill(p.askAboutQuestion, { feature: feature.title })}>
+                    {p.askAbout}
+                  </AskAbout>
+                )}
+              </li>
+            ))}
+          </ol>
         </section>
       )}
       {product.specs.length > 0 && (
-        <section className="share-band" aria-labelledby="share-specs">
-          <div className="share-wrap share-specs-grid">
-            <div className="min-w-0">
-              <h2 id="share-specs" className="share-h2">{p.specs}</h2>
-              <p className="share-sub">{fill(p.specsLede, { owner: ree.ownerName, name: ree.name })}</p>
-            </div>
-            <dl className="share-specs">
-              {product.specs.map((spec, index) => (
-                <div key={`${index}-${spec.label}`}>
-                  <dt>{spec.label}</dt>
-                  <dd>{spec.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
+        <section className="shp-card" aria-labelledby="shp-specs">
+          <h2 id="shp-specs">{p.specs}</h2>
+          <p className="pub-fine">{fill(p.specsLede, { owner: ree.ownerName, name: ree.name })}</p>
+          <dl className="shp-spec">
+            {product.specs.map((spec, index) => (
+              <div key={`${index}-${spec.label}`} style={{ display: 'contents' }}>
+                <dt>{spec.label}</dt>
+                <dd>{spec.value}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
       )}
     </>
   );
 }
 
-/** 它的回答从哪里来: its sources by kind, and the ones its public answers cited. */
+/** 它的回答从哪里来: its sources by kind as one bar, and the ones its public answers cited. */
 function Knowledge({ ree, mix, cited, t, n }: { ree: PublicRee; mix: Awaited<ReturnType<typeof reeSourceMix>>; cited: Awaited<ReturnType<typeof reeCitedSources>>; t: Messages; n: (value: number) => string }) {
   const k = t.share.page.knows;
   const total = mix.reduce((sum, entry) => sum + entry.count, 0);
   if (!total && !cited.length) return null;
   return (
-    <section className="share-band" aria-labelledby="share-knows">
-      <div className="share-wrap">
-        <h2 id="share-knows" className="share-h2">{k.heading}</h2>
-        <p className="share-sub">{fill(k.lede, { name: ree.name, n: n(ree.sources) })}</p>
-        <div className="share-knows-grid">
-          {total > 0 && (
-            <div className="min-w-0">
-              <p className="share-big">
-                {n(ree.sources)}
-                <span>{t.share.page.facts.sources}</span>
-              </p>
-              <h3 className="share-h3 mt-10">{k.mix}</h3>
-              <div className="share-mix-bar mt-4" aria-hidden="true">
-                {mix.map((entry) => (
-                  <span key={entry.kind} style={{ flexGrow: entry.count, flexBasis: 0 }} />
-                ))}
-              </div>
-              <ul className="share-mix">
-                {mix.map((entry) => (
-                  <li key={entry.kind}>
-                    <Icon name={KIND_ICONS[entry.kind]} className="size-4 text-[color:var(--tone)]" />
-                    {t.common.kinds[entry.kind]}
-                    <strong>{n(entry.count)}</strong>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {cited.length > 0 && (
-            <div className="min-w-0">
-              <h3 className="share-h3">{k.cited}</h3>
-              <ul className="share-cited">
-                {cited.map((entry) => (
-                  <li key={entry.knowledgeId}>
-                    <span className="share-cited-tile">
-                      <Icon name={KIND_ICONS[entry.kind]} className="size-5" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <strong title={entry.title}>{entry.title}</strong>
-                      <span className="share-note">
-                        {t.common.kinds[entry.kind]} · {entry.answers === 1 ? k.citedOne : fill(k.citedCount, { n: n(entry.answers) })}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      </div>
+    <section className="shp-card" aria-labelledby="shp-knows">
+      <h2 id="shp-knows">{k.heading}</h2>
+      <p className="pub-fine">{fill(plural(ree.sources, k.lede), { name: ree.name, n: n(ree.sources) })}</p>
+      {total > 0 && (
+        <>
+          <div className="shp-kbar" role="img" aria-label={k.mix}>
+            {mix.map((entry, index) => (
+              <i key={entry.kind} className={`shp-tone-${(index + 1) % 6}`} style={{ flex: entry.count }} />
+            ))}
+          </div>
+          <ul className="shp-klegend">
+            {mix.map((entry, index) => (
+              <li key={entry.kind}>
+                <i className={`shp-tone-${(index + 1) % 6}`} />
+                {t.common.kinds[entry.kind]} {n(entry.count)}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {cited.length > 0 && (
+        <>
+          <h3>{k.cited}</h3>
+          <ul className="shp-cited">
+            {cited.map((entry) => (
+              <li key={entry.knowledgeId}>
+                <b title={entry.title}>{entry.title}</b>
+                <small>{entry.answers === 1 ? k.citedOne : fill(k.citedCount, { n: n(entry.answers) })}</small>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }

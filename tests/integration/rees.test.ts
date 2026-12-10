@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
 import { WELCOME_CREDITS } from '@/lib/constants';
 import { and, eq, inArray } from 'drizzle-orm';
+import { publishForTest } from '../fixtures/publish';
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
 
@@ -78,7 +79,7 @@ describeWithDb('/rees list contract and settings', () => {
     for (let i = 1; i <= 14; i += 1) {
       await rees.saveDraft(userId, { ...ready(`Ree ${i}`), isPublic: i % 2 === 0, description: i === 7 ? 'about gardening' : '' });
       const { ree } = await rees.createReeFromDraft(userId);
-      if (ree.isPublic) await rees.setReePublished(userId, ree.id, true);
+      if (ree.isPublic) await publishForTest(userId, ree.id);
     }
     const all = await rees.listRees(userId, { q: '', visibility: 'all', sort: 'name_asc', size: 12, page: 1 });
     expect(all.total).toBe(14);

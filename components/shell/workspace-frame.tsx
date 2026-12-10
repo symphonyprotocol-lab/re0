@@ -1,29 +1,25 @@
-import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import type { SessionUser } from '@/lib/services/auth';
 import { shellBilling } from '@/lib/services/billing';
 import { unreadNotices } from '@/lib/services/notices';
 import { reeCount } from '@/lib/services/rees';
 import { activitiesIndicator } from '@/lib/services/task-rewards';
-import { AppShell } from '@/components/shell/app-shell';
+import { SiteFrame } from '@/components/shell/site-frame';
 
-/** The persistent signed-in frame, owned by the product layout for workspace and discovery routes. */
+/** The site's frame for a signed-in user, with what its header shows; it stays mounted from page to page. */
 export async function WorkspaceFrame({ user, children }: { user: SessionUser; children: ReactNode }) {
-  /* No conversation history: since v5 the sidebar only navigates (我的帖子 lists them). */
-  const [billing, count, jar, unread, activities] = await Promise.all([
+  const [billing, count, unread, activities] = await Promise.all([
     shellBilling(user.id),
     reeCount(user.id),
-    cookies(),
     unreadNotices(user.id),
     /* One indexed query, in parallel with the others: whether 活动 shows, and its dot. */
     activitiesIndicator(user.id),
   ]);
   return (
-    <AppShell
-      user={{ name: user.name, avatar: user.avatarBlob, balance: billing.balance, welcome: billing.welcome, debt: billing.debt, plan: billing.plan, reeCount: count, unreadNotices: unread, activities }}
-      initialCollapsed={jar.get('re0_sidebar')?.value === 'collapsed'}
+    <SiteFrame
+      user={{ id: user.id, name: user.name, avatar: user.avatarBlob, balance: billing.balance, welcome: billing.welcome, debt: billing.debt, plan: billing.plan, reeCount: count, unreadNotices: unread, activities }}
     >
       {children}
-    </AppShell>
+    </SiteFrame>
   );
 }

@@ -11,6 +11,7 @@ import { and, eq } from 'drizzle-orm';
 import { freezeDateAtWindowStart, pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
+import { publishForTest } from '../fixtures/publish';
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
 
@@ -71,7 +72,7 @@ async function person() {
 async function reeOf(ownerId: string, options: { isPublic?: boolean; queryFee?: number; answersPosts?: boolean } = {}) {
   await rees.saveDraft(ownerId, { ...newReeDraft(), name: uniqueName('Ree').slice(0, 40), description: 'A companion for testing.', category: 'business', isPublic: options.isPublic ?? true, queryFee: options.queryFee ?? 0, step: 4, reached: 4 });
   const { ree } = await rees.createReeFromDraft(ownerId);
-  if (ree.isPublic) await rees.setReePublished(ownerId, ree.id, true);
+  if (ree.isPublic) await publishForTest(ownerId, ree.id);
   const id = await knowledge.addKnowledge(ownerId, ree, { kind: 'text', title: `${ree.name} notes`, content: passage(`w${Date.now().toString(36)}`) });
   await knowledge.processKnowledge(id, { profile: false });
   if (options.answersPosts !== undefined) await db().update(schema.ree).set({ answersPosts: options.answersPosts }).where(eq(schema.ree.id, ree.id));
@@ -121,6 +122,7 @@ const WRITE_TOOLS = [
   'create_ree',
   'update_ree',
   'publish_ree',
+  'run_self_test',
   'delete_ree',
   'add_knowledge',
   'delete_knowledge',
@@ -134,10 +136,10 @@ describeWithDb('MCP tools: permissions', () => {
     const { client } = await connect(await person(), false);
     const { tools } = await client.listTools();
     const names = tools.map((tool) => tool.name);
-    for (const name of [...WRITE_TOOLS, 'search_rees', 'get_ree', 'list_my_rees', 'ask_ree', 'list_posts', 'get_post', 'list_knowledge', 'list_ree_comments', 'list_favorite_rees', 'get_share_link', 'ree_statistics']) expect(names).toContain(name);
+    for (const name of [...WRITE_TOOLS, 'search_rees', 'get_ree', 'list_my_rees', 'ask_ree', 'list_posts', 'get_post', 'list_knowledge', 'list_ree_comments', 'list_favorite_rees', 'get_share_link', 'ree_statistics', 'check_ree']) expect(names).toContain(name);
     const destructive = tools.filter((tool) => tool.annotations?.destructiveHint).map((tool) => tool.name).sort();
     expect(destructive).toEqual(['delete_followup', 'delete_knowledge', 'delete_ree', 'delete_ree_comment', 'trash_post']);
-    for (const name of ['ask_ree', 'create_post', 'add_followup', 'add_knowledge', 'respond_paid_request']) expect(tools.find((tool) => tool.name === name)!.description).toContain('SPENDS CREDITS');
+    for (const name of ['ask_ree', 'create_post', 'add_followup', 'add_knowledge', 'respond_paid_request', 'run_self_test']) expect(tools.find((tool) => tool.name === name)!.description).toContain('SPENDS CREDITS');
     for (const tool of tools.filter((entry) => entry.annotations?.readOnlyHint)) expect(WRITE_TOOLS).not.toContain(tool.name);
     await client.close();
   });
@@ -165,6 +167,7 @@ describeWithDb('MCP tools: permissions', () => {
       create_ree: { name: 'Nope', category: 'business' },
       update_ree: { ree: ree.id, name: 'Renamed' },
       publish_ree: { ree: ree.id },
+      run_self_test: { ree: ree.id },
       delete_ree: { ree: ree.id },
       add_knowledge: { ree: ree.id, kind: 'text', title: 't', content: 'c' },
       delete_knowledge: { ree: ree.id, knowledge: ree.id },
@@ -198,12 +201,22 @@ describeWithDb('MCP tools: Rees', () => {
     const updated = await ok(client, 'update_ree', { ree: created.slug, system_prompt: 'Answer briefly.' });
     expect(updated).toMatchObject({ name: 'Refund desk', intro: 'Refund rules.', tags: ['Refunds'], query_fee: 5, system_prompt: 'Answer briefly.' });
     expect(errorOf(await call(client, 'update_ree', { ree: created.id, query_fee: 10_001 }))).toMatchObject({ error: 'invalid_input', reason: 'fee' });
+    /* Five sample questions fit (v48); a sixth is refused, as on the web. */
+    const five = ['One?', 'Two?', 'Three?', 'Four?', 'Five?'];
+    expect(await ok(client, 'update_ree', { ree: created.id, sample_questions: five })).toMatchObject({ sample_questions: five });
+    expect(errorOf(await call(client, 'update_ree', { ree: created.id, sample_questions: [...five, 'Six?'] }))).toMatchObject({ error: 'invalid_input', reason: 'samples' });
+    await ok(client, 'update_ree', { ree: created.id, sample_questions: ['When are refunds paid?'] });
 
     expect(errorOf(await call(client, 'publish_ree', { ree: created.id }))).toMatchObject({ error: 'invalid_input', reason: 'not_public' });
     await ok(client, 'update_ree', { ree: created.id, is_public: true });
-    const published = await ok(client, 'publish_ree', { ree: created.id });
-    expect(published).toMatchObject({ is_public: true, is_published: true });
-    expect(published.url).toContain(`/r/${created.slug}`);
+    /* Publishing runs the pre-publish check (mcp-publish.test.ts): with no source yet, that is what it says first. */
+    const refused = errorOf(await call(client, 'publish_ree', { ree: created.id })) as { error: string; reason?: string; next_step?: string } | null;
+    expect(refused).toMatchObject({ error: 'invalid_input', reason: 'no_ready_sources' });
+    expect(refused?.next_step).toContain('add_knowledge');
+    expect(await rees.ownedRee(db(), owner, created.id)).toMatchObject({ isPublished: false });
+    await publishForTest(owner, created.id);
+    /* One already published is reported as it is. */
+    expect(await ok(client, 'publish_ree', { ree: created.id })).toMatchObject({ is_public: true, is_published: true });
 
     const own = await ok(client, 'get_ree', { ree: created.id });
     expect(own.settings).toMatchObject({ is_published: true, query_fee: 5, system_prompt: 'Answer briefly.' });
@@ -230,12 +243,15 @@ describeWithDb('MCP tools: Rees', () => {
   it('adds knowledge (holding credits, processed after the call), lists it and trashes it', async () => {
     const owner = await person();
     const ree = await reeOf(owner, { isPublic: false });
-    const { client } = await connect(owner);
+    const { client, keyId } = await connect(owner);
     const before = await balanceOf(db(), owner);
 
     expect(errorOf(await call(client, 'add_knowledge', { ree: ree.id, kind: 'page', url: 'not a url' }))).toMatchObject({ error: 'invalid_input', reason: 'invalid_url' });
     const added = await ok(client, 'add_knowledge', { ree: ree.slug, kind: 'text', title: 'Store credit', content: 'Store credit is forced only for sale items bought with a gift card.' });
     expect(added).toMatchObject({ status: 'pending' });
+    /* The publish check names the key that added it (self-test D13). */
+    const [row] = await db().select({ via: schema.knowledge.addedViaKey }).from(schema.knowledge).where(eq(schema.knowledge.id, added.id));
+    expect(row!.via).toBe(keyId);
     expect(await balanceOf(db(), owner)).toBeLessThan(before);
     expect(later).toHaveLength(1);
     await drain();
@@ -259,6 +275,9 @@ describeWithDb('MCP tools: Rees', () => {
     for (const [name, args] of [
       ['update_ree', { ree: ree.id, name: 'Mine now' }],
       ['publish_ree', { ree: ree.slug, published: false }],
+      ['publish_ree', { ree: ree.id }],
+      ['check_ree', { ree: ree.id }],
+      ['run_self_test', { ree: ree.id }],
       ['delete_ree', { ree: ree.id }],
       ['add_knowledge', { ree: ree.id, kind: 'text', title: 't', content: 'c' }],
       ['delete_knowledge', { ree: ree.id, knowledge: source!.id }],

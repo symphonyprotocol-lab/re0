@@ -1,21 +1,24 @@
 'use client';
 
-import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { DEFAULT_MODELS, MODEL_ID_MAX_LENGTH, MODEL_KINDS, MODEL_NAME_MAX_LENGTH, MODEL_TIMEOUT_MS, type ModelKind } from '@/lib/constants';
+import { MODEL_ID_MAX_LENGTH, MODEL_KINDS, MODEL_NAME_MAX_LENGTH, MODEL_TIMEOUT_MS, type ModelKind } from '@/lib/constants';
 import type { GenerationAudience, ModelTransport } from '@/lib/domain/models';
-import type { ModelConfigView, ModelUse } from '@/lib/services/models';
+import type { ModelConfigView, ModelUse, RetiredModelView } from '@/lib/services/models';
 import type { ServicePricingInput } from '@/lib/domain/service-pricing';
 import { ServiceCostFields } from '@/components/admin/service-cost-fields';
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
 import { fill, formatDateTime, formatNumber } from '@/i18n/format';
 import { CI } from '@/components/admin/console-icon';
-import { ConfirmModal, Modal } from '@/components/admin/console-modal';
-import { PageHead, Tag } from '@/components/admin/list-kit';
+import { Modal } from '@/components/admin/console-modal';
+import { PageHead, RecordsTable } from '@/components/admin/list-kit';
+import { Badge, Button, Checkbox, Field, Input, Note, fieldNote } from '@/components/ui/kit/parts';
+import { Fine, Panel, RowTitle, TextAction } from '@/components/ui/kit/records';
 import { useToast } from '@/components/ui/toast';
 import { ChainBanners, ChainEvents, ChainPanel, type ChainBoard } from '@/components/admin/model-chain';
+import { shortTime } from '@/components/admin/traffic';
+import './cn-platform.css';
 
 type Board = ChainBoard;
 
@@ -36,49 +39,45 @@ export interface ReembedJobView {
 const JOB_POLL_MS = 2_000;
 const AUDIENCES: GenerationAudience[] = ['free', 'plan'];
 
-/** Prototype `jobHTML()`: from → to, status, progress, and what the state means for retrieval. */
+/** The re-embed job (the mockup's 全量重向量化任务): its target, status, progress and what the state means for retrieval. */
 function JobCard({ job }: { job: ReembedJobView }) {
   const { t, locale } = useI18n();
   const j = t.admin.models.job;
   const percent = job.total > 0 ? Math.min(100, Math.floor((job.done / job.total) * 100)) : job.status === 'done' ? 100 : 0;
+  const facts = [
+    fill(j.progress, { done: formatNumber(Math.min(job.done, job.total), locale), total: formatNumber(job.total, locale) }),
+    fill(j.started, { time: shortTime(job.startedAt) }),
+    ...(job.finishedAt ? [fill(j.finished, { time: shortTime(job.finishedAt) })] : []),
+  ];
   return (
-    <section className="reembed-job card" aria-live="polite">
-      <div className="between">
-        <div className="flex">
-          <span className={job.status === 'running' ? 'spinner' : 'blue'}>{job.status !== 'running' && <CI name={job.status === 'failed' ? 'info' : 'check'} />}</span>
-          <div>
-            <h3>{j.title}</h3>
-            <p>
+    <Panel title={j.title}>
+      <div aria-live="polite">
+        <div className="cn-platform-ln">
+          <span>
+            <b>{job.toName ?? j.unknown}</b> <Badge tone={job.status === 'running' ? 'info' : job.status === 'failed' ? 'err' : 'ok'}>{j.status[job.status]}</Badge>
+            <small>
               {job.fromModelConfigId ? (job.fromName ?? j.unknown) : j.environment} → {job.toName ?? j.unknown}
-            </p>
-          </div>
+            </small>
+            <small>{facts.join(' · ')}</small>
+            {job.status === 'running' && (
+              <div className="cn-bar" role="progressbar" aria-label={j.title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+                <i style={{ width: `${percent}%` }} />
+              </div>
+            )}
+            <small>
+              {job.status === 'running' ? j.running : job.status === 'failed' ? j.failed : j.done}
+              {job.status === 'failed' && job.error && <> {fill(j.error, { error: job.error })}</>}
+            </small>
+          </span>
         </div>
-        <Tag tone={job.status === 'running' ? 'orange' : job.status === 'failed' ? 'red' : 'green'}>{j.status[job.status]}</Tag>
       </div>
-      <div className="progress" role="progressbar" aria-label={j.title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
-        <span style={{ width: `${percent}%` }} />
-      </div>
-      <div className="between">
-        <span>{fill(j.progress, { done: formatNumber(Math.min(job.done, job.total), locale), total: formatNumber(job.total, locale) })}</span>
-        <span>{percent}%</span>
-      </div>
-      <p>
-        {job.status === 'running' ? j.running : job.status === 'failed' ? j.failed : j.done}
-        {job.status === 'failed' && job.error && (
-          <>
-            <br />
-            {fill(j.error, { error: job.error })}
-          </>
-        )}
-        <br />
-        {fill(j.started, { time: formatDateTime(job.startedAt, locale) })}
-        {job.finishedAt && <> · {fill(j.finished, { time: formatDateTime(job.finishedAt, locale) })}</>}
-      </p>
-    </section>
+    </Panel>
   );
 }
 
-interface Draft {
+export type Deletable = ModelConfigView | RetiredModelView;
+
+export interface Draft {
   id: string | null;
   name: string;
   kind: ModelKind;
@@ -97,11 +96,13 @@ interface Draft {
 }
 
 /**
- * `/admin/models` (2.5): a card per kind, any number of entries, and a list
- * of a primary and backups per kind (per audience for generation; ChainPanel). Active entries cannot change model or endpoint; generation and
- * transcription switch on activation, embedding starts the full re-embed
- * job, whose progress is polled every two seconds while it runs; no other
- * embedding switch until it ends. Probes send a real request.
+ * `/admin/models` (the mockup's 模型配置): a card per list of a primary and
+ * backups (ChainPanel; generation has one per audience), the saved entries
+ * in a table, the re-embed job and recent switches. Active entries cannot
+ * change model or endpoint; generation and transcription switch on
+ * activation, embedding starts the full re-embed job, whose progress is
+ * polled every two seconds while it runs; no other embedding switch until it
+ * ends. Probes send a real request.
  */
 export function ModelsBoard({ initial, initialJob }: { initial: Board; initialJob: ReembedJobView | null }) {
   const { t, locale } = useI18n();
@@ -113,7 +114,7 @@ export function ModelsBoard({ initial, initialJob }: { initial: Board; initialJo
   const [saving, setSaving] = useState(false);
   const [probes, setProbes] = useState<Record<string, { busy: boolean; ok?: boolean; text?: string }>>({});
   const [activate, setActivate] = useState<{ config: ModelConfigView; audience: GenerationAudience } | null>(null);
-  const [removing, setRemoving] = useState<ModelConfigView | null>(null);
+  const [removing, setRemoving] = useState<Deletable | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [job, setJob] = useState<ReembedJobView | null>(initialJob);
   const board = initial;
@@ -164,8 +165,8 @@ export function ModelsBoard({ initial, initialJob }: { initial: Board; initialJo
             costPricing: config.costPricing,
             supportsImages: config.supportsImages,
           }
-        : { id: null, name: kind === 'speech' ? 'OpenAI TTS-1' : '', kind, transport: 'gateway',
-            baseUrl: '', model: kind === 'speech' ? DEFAULT_MODELS.speech : '',
+        : { id: null, name: '', kind, transport: 'gateway',
+            baseUrl: '', model: '',
             apiKey: '', timeout: 60, enabled: false, tail: null, inputUsdPerMillion: '', outputUsdPerMillion: '', costPricing: null, supportsImages: false },
     );
   };
@@ -234,7 +235,7 @@ export function ModelsBoard({ initial, initialJob }: { initial: Board; initialJo
       return;
     }
     const result = await api<{ activated: boolean; reembed: boolean; error?: string }>(`/api/admin/models/${config.id}/activate`, { method: 'POST', json: { audience } });
-    if (!result.ok) return toast(result.data.error === 'voice_key_required' ? m.speechSetup : t.common.errors.generic);
+    if (!result.ok) return toast(t.common.errors.generic);
     router.refresh();
   };
 
@@ -245,15 +246,10 @@ export function ModelsBoard({ initial, initialJob }: { initial: Board; initialJo
     if (config.enabledPlan) uses.add('generation:plan');
     return [...uses];
   };
+  const deletableUses = (config: Deletable): readonly ModelUse[] => ('kind' in config ? usesOf(config) : config.enabled ? (['speech'] as const) : []);
   const blocked = (name: string, uses: readonly ModelUse[]) => fill(m.deleteBlocked, { name, uses: uses.map((use) => m.uses[use]).join(locale === 'zh' ? '、' : ', ') });
 
-  const askDelete = (config: ModelConfigView) => {
-    const uses = usesOf(config);
-    if (uses.length > 0) return toast(blocked(config.name, uses));
-    setRemoving(config);
-  };
-
-  const doDelete = async (config: ModelConfigView) => {
+  const doDelete = async (config: Deletable) => {
     setDeleting(true);
     const result = await api<{ error?: string; uses?: ModelUse[] }>(`/api/admin/models/${config.id}`, { method: 'DELETE' });
     setDeleting(false);
@@ -265,8 +261,6 @@ export function ModelsBoard({ initial, initialJob }: { initial: Board; initialJo
     router.refresh();
   };
 
-  const locked = Boolean(draft?.id && draft.enabled);
-
   const probeLine = (config: ModelConfigView) => {
     const result = probes[config.id];
     if (result?.text) return { ok: Boolean(result.ok), text: result.text };
@@ -276,277 +270,126 @@ export function ModelsBoard({ initial, initialJob }: { initial: Board; initialJo
     return null;
   };
 
+  const masked = (entry: { hasKey: boolean; apiKeyTail: string | null }) => (entry.hasKey ? ` · …${entry.apiKeyTail ?? ''}` : '');
+  const configs = MODEL_KINDS.flatMap((kind) => board.configs.filter((config) => config.kind === kind));
+  const usedBy = (uses: readonly ModelUse[]) =>
+    uses.length ? (
+      <span className="cn-platform-lines">
+        {uses.map((use) => (
+          <span key={use}>{m.uses[use]}</span>
+        ))}
+      </span>
+    ) : (
+      <Badge>{m.inactive}</Badge>
+    );
+  const removingUses = removing ? deletableUses(removing) : [];
+
   return (
     <>
       <PageHead
         title={m.title}
         lede={m.lede}
         actions={
-          <div className="flex"><Link href="/admin/model-calls" className="btn secondary">{t.modelCalls.title}</Link><button type="button" className="btn" onClick={() => open('generation')}>
+          <Button look="primary" small onClick={() => open('generation')}>
             <CI name="plus" />
             {m.add}
-          </button></div>
+          </Button>
         }
       />
-      <div className="info-strip mb16">
-        <CI name="info" />
-        <span>{m.info}</span>
-      </div>
+      <Fine>{m.info}</Fine>
       <ChainBanners board={board} />
       <VisionWarning board={board} />
-      {job && <JobCard job={job} />}
-      <div className="model-kind-grid">
-        {MODEL_KINDS.map((kind) => {
-          const configs = board.configs.filter((config) => config.kind === kind);
-          const active = configs.find((config) => config.enabled);
-          return (
-            <section key={kind} className="card model-kind">
-              <div className="model-kind-head">
-                <span className="model-kind-icon">
-                  <CI name={kind === 'generation' ? 'sparkle' : kind === 'embedding' ? 'layers' : 'audio'} />
-                </span>
-                <div>
-                  <h2>{m.kinds[kind]}</h2>
-                  <p>{m.kindNotes[kind]}</p>
-                </div>
-              </div>
-              {(kind === 'generation' ? AUDIENCES : (['free'] as const)).map((audience) => (
-                <div key={audience} className="model-chain-block">
-                  <h3>{kind === 'generation' ? fill(m.chain.plan, { audience: m.audiences[audience] }) : m.chain.title}</h3>
-                  <ChainPanel kind={kind} audience={audience} board={board} onProbe={probe} probing={Object.fromEntries(Object.entries(probes).map(([id, state]) => [id, state.busy]))} />
-                </div>
-              ))}
-              {kind === 'speech' && !active && (
-                <div className="info-strip mb16">
-                  <CI name="info" />
-                  <span>{m.speechSetup}</span>
-                </div>
-              )}
-              {configs.map((config) => {
-                const result = probes[config.id];
-                const line = probeLine(config);
-                const enabled = config.enabled || config.enabledPlan;
-                return (
-                  <article key={config.id} className={`model-config ${enabled ? 'enabled' : ''}`}>
-                    <div className="between">
-                      <strong>{config.name}</strong>
-                      <Tag tone={enabled ? 'green' : 'grey'}>{kind === 'generation' && enabled ? AUDIENCES.filter((audience) => audience === 'plan' ? config.enabledPlan : config.enabled).map((audience) => m.audiences[audience]).join(' · ') : enabled ? m.enabled : Object.values(board.chains).some((list) => list.some((entry) => entry.configId === config.id)) ? m.chain.backupTag : m.inactive}</Tag>
-                    </div>
-                    <code>{config.model}</code>
-                    <p>
-                      {m.transports[config.transport]} · {Math.round(config.timeoutMs / 1000)}s
-                    </p>
-                    {config.baseUrl && <p className="model-endpoint">{config.baseUrl}</p>}
-                    {kind === 'generation' && <p className="model-generation-pricing">
-                      {config.transport === 'gateway' ? m.pricing.gateway : m.pricing.manual}
-                      <br />{fill(m.pricing.summary, { input: config.generationPricing?.inputUsdPerMillion ?? '—', output: config.generationPricing?.outputUsdPerMillion ?? '—' })}
-                    </p>}
-                    {kind === 'generation' && <p className="model-vision">
-                      <Tag tone={config.readsImages ? 'green' : config.readsImages === false ? 'red' : 'grey'}>{config.readsImages ? m.vision.yes : config.readsImages === false ? m.vision.no : m.vision.unknown}</Tag>
-                    </p>}
-                    {(kind === 'embedding' || kind === 'transcription') && <p className="service-cost-summary">
-                      {t.servicePricing.title} · {config.costPricing ? fill(t.servicePricing.summary, { price: config.costPricing.price, unit: t.servicePricing.units[config.costPricing.unit] }) : config.transport === 'gateway' ? t.servicePricing.automatic : t.servicePricing.unknown}
-                    </p>}
-                    <div className="between model-key">
-                      <span>
-                        <CI name="lock" /> {config.hasKey ? `•••• ${config.apiKeyTail ?? ''}` : m.noKey}
-                      </span>
-                      <span className="flex">
-                        <button type="button" className="icon-btn" aria-label={m.edit} title={m.edit} onClick={() => open(kind, config)}>
-                          <CI name="settings" />
-                        </button>
-                        <button type="button" className="icon-btn" aria-label={`${m.delete} ${config.name}`} title={m.delete} onClick={() => askDelete(config)}>
-                          <CI name="trash" />
-                        </button>
-                      </span>
-                    </div>
-                    {line && <div className={`probe-result ${line.ok ? '' : 'error'}`}>{line.text}</div>}
-                    <div className="flex model-config-actions">
-                      <button type="button" className="btn secondary sm" onClick={() => probe(config)} disabled={result?.busy}>
-                        {result?.busy ? m.probing : m.probe}
-                      </button>
-                      {kind === 'generation' ? AUDIENCES.map((audience) => (
-                        (audience === 'plan' ? config.enabledPlan : config.enabled) ? (
-                          <span key={audience} className="small muted"><CI name="check" /> {fill(m.inUseFor, { audience: m.audiences[audience] })}</span>
-                        ) : (
-                          <button key={audience} type="button" className="btn sm" onClick={() => setActivate({ config, audience })}>
-                            {fill(m.activateFor, { audience: m.audiences[audience] })}
-                          </button>
-                        )
-                      )) : config.enabled ? (
-                        <span className="small muted">
-                          <CI name="check" />
-                          {m.inUse}
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn sm"
+      <div className="cn-halves">
+        {AUDIENCES.map((audience) => (
+          <ChainPanel key={audience} kind="generation" audience={audience} board={board} />
+        ))}
+        <ChainPanel kind="embedding" audience="free" board={board} />
+        <ChainPanel kind="transcription" audience="free" board={board} />
+      </div>
+      <Panel title={m.saved}>
+        <RecordsTable
+          label={m.saved}
+          empty={m.savedEmpty}
+          widths={[1.6, 0.8, 0.8, 1.2, 0.8, 1.8]}
+          head={[m.columns.config, m.columns.kind, m.columns.images, m.columns.uses, m.columns.test, '']}
+          rows={[
+            ...configs.map((config) => {
+              const result = probes[config.id];
+              const line = probeLine(config);
+              const kind = config.kind;
+              return [
+                <RowTitle key="name" sub={<span className="cn-mono">{`${config.model} · ${m.transports[config.transport]}${masked(config)}`}</span>}>
+                  {config.name}
+                </RowTitle>,
+                m.kinds[kind],
+                kind === 'generation' ? (
+                  <Badge key="vision" tone={config.readsImages ? 'ok' : config.readsImages === false ? 'err' : undefined}>
+                    {config.readsImages ? m.vision.yes : config.readsImages === false ? m.vision.no : m.vision.unknown}
+                  </Badge>
+                ) : (
+                  '—'
+                ),
+                usedBy(usesOf(config)),
+                <span key="test" role="status" className={line ? (line.ok ? 'cn-platform-ok' : 'cn-platform-err') : undefined}>
+                  {result?.busy ? m.probing : (line?.text ?? '—')}
+                </span>,
+                <>
+                  <TextAction disabled={result?.busy} onClick={() => probe(config)}>
+                    {m.probe}
+                  </TextAction>
+                  {kind === 'generation'
+                    ? AUDIENCES.filter((audience) => !(audience === 'plan' ? config.enabledPlan : config.enabled)).map((audience) => (
+                        <TextAction key={audience} onClick={() => setActivate({ config, audience })}>
+                          {fill(m.activateFor, { audience: m.audiences[audience] })}
+                        </TextAction>
+                      ))
+                    : !config.enabled && (
+                        <TextAction
                           onClick={() => setActivate({ config, audience: 'free' })}
                           disabled={kind === 'embedding' && running}
                           title={kind === 'embedding' && running ? m.job.blocked : undefined}
                         >
                           {kind === 'embedding' ? m.reembed : m.activate}
-                        </button>
+                        </TextAction>
                       )}
-                    </div>
-                  </article>
-                );
-              })}
-              <button type="button" className="btn ghost full" onClick={() => open(kind)}>
-                <CI name="plus" />
-                {m.addFor}
-              </button>
-            </section>
-          );
-        })}
-      </div>
-      <ChainEvents events={board.events} />
+                  <TextAction onClick={() => open(kind, config)}>{m.edit}</TextAction>
+                  <TextAction aria-label={`${m.delete} ${config.name}`} onClick={() => setRemoving(config)}>
+                    {m.delete}
+                  </TextAction>
+                </>,
+              ];
+            }),
+            /* Kept voiceover entries (`speech`): readable, and deletable when not marked in use. */
+            ...board.retired.map((config) => [
+              <RowTitle key="name" sub={<span className="cn-mono">{`${config.model} · ${m.transports[config.transport]}${masked(config)}`}</span>}>
+                {config.name}
+              </RowTitle>,
+              m.retired.title,
+              '—',
+              config.enabled ? m.retired.lastUsed : <Badge key="use">{m.inactive}</Badge>,
+              '—',
+              !config.enabled && (
+                <TextAction key="delete" aria-label={`${m.delete} ${config.name}`} onClick={() => setRemoving(config)}>
+                  {m.delete}
+                </TextAction>
+              ),
+            ]),
+          ]}
+        />
+        {board.retired.length > 0 && <Fine>{m.retired.note}</Fine>}
+      </Panel>
+      {job ? (
+        <div className="cn-2">
+          <JobCard job={job} />
+          <ChainEvents events={board.events} />
+        </div>
+      ) : (
+        <ChainEvents events={board.events} />
+      )}
 
-      <Modal
-        open={Boolean(draft)}
-        onClose={() => setDraft(null)}
-        title={draft?.id ? m.form.editTitle : m.form.createTitle}
-        subtitle={m.form.keyNote}
-        footer={
-          <>
-            <button type="button" className="btn secondary" onClick={() => setDraft(null)}>
-              {t.common.actions.cancel}
-            </button>
-            <button type="submit" form="model-form" className="btn" disabled={saving}>
-              {m.form.save}
-            </button>
-          </>
-        }
-      >
-        {draft && (
-          <form
-            id="model-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save();
-            }}
-          >
-            {error && (
-              <div className="form-error" role="alert">
-                {error}
-              </div>
-            )}
-            <div className="field">
-              <label htmlFor="model-label">{m.form.name}</label>
-              <input id="model-label" required maxLength={MODEL_NAME_MAX_LENGTH} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
-            </div>
-            <div className="field">
-              <label htmlFor="model-kind">{m.form.kind}</label>
-              <select id="model-kind" value={draft.kind} disabled={Boolean(draft.id)} onChange={(event) => {
-                const kind = event.target.value as ModelKind;
-                if (kind === 'speech' || draft.kind === 'speech') open(kind);
-                else setDraft({ ...draft, kind, costPricing: null });
-              }}>
-                {MODEL_KINDS.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {m.kinds[kind]}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="model-transport">{m.form.transport}</label>
-              <select id="model-transport" value={draft.transport} disabled={locked || draft.kind === 'speech'} onChange={(event) => setDraft({ ...draft, transport: event.target.value as ModelTransport, inputUsdPerMillion: '', outputUsdPerMillion: '' })}>
-                <option value="gateway">{m.transports.gateway}</option>
-                <option value="openai_compatible">{m.transports.openai_compatible}</option>
-              </select>
-            </div>
-            {draft.transport === 'openai_compatible' && (
-              <div className="field">
-                <label htmlFor="model-base">{m.form.baseUrl}</label>
-                <input id="model-base" type="url" required placeholder="https://api.example.com/v1" value={draft.baseUrl} disabled={locked || draft.kind === 'speech'} onChange={(event) => setDraft({ ...draft, baseUrl: event.target.value })} />
-              </div>
-            )}
-            <div className="field">
-              <label htmlFor="model-name">{m.form.model}</label>
-              <input id="model-name" required maxLength={MODEL_ID_MAX_LENGTH} placeholder="provider/model" value={draft.model} disabled={locked} onChange={(event) => setDraft({ ...draft, model: event.target.value })} />
-              <small>{draft.transport === 'gateway' ? m.form.modelHintGateway : m.form.modelHintCompatible}</small>
-            </div>
-            {draft.kind === 'generation' && (draft.transport === 'gateway' ? (
-              <div className="info-strip"><CI name="info" /><span>{m.pricing.gatewayNote}</span></div>
-            ) : (
-              <>
-                <div className="field">
-                  <label htmlFor="model-input-price">{m.pricing.input}</label>
-                  <input id="model-input-price" type="number" min="0" max="99999999.999999" step="0.000001" value={draft.inputUsdPerMillion} onChange={(event) => setDraft({ ...draft, inputUsdPerMillion: event.target.value })} />
-                </div>
-                <div className="field">
-                  <label htmlFor="model-output-price">{m.pricing.output}</label>
-                  <input id="model-output-price" type="number" min="0" max="99999999.999999" step="0.000001" value={draft.outputUsdPerMillion} onChange={(event) => setDraft({ ...draft, outputUsdPerMillion: event.target.value })} />
-                  <small>{m.pricing.manualNote}</small>
-                </div>
-                <div className="field">
-                  <label className="model-vision-check">
-                    <input type="checkbox" checked={draft.supportsImages} disabled={locked && draft.supportsImages} onChange={(event) => setDraft({ ...draft, supportsImages: event.target.checked })} />
-                    {m.vision.label}
-                  </label>
-                  <small>{m.vision.compatibleHint}</small>
-                </div>
-              </>
-            ))}
-            {draft.kind === 'generation' && draft.transport === 'gateway' && <p className="small muted">{m.vision.gatewayNote}</p>}
-            {(draft.kind === 'embedding' || draft.kind === 'transcription') && <>
-              <ServiceCostFields service={draft.kind} value={draft.costPricing} onChange={(costPricing) => setDraft({ ...draft, costPricing })} note={t.servicePricing.modelNote} />
-              <p className="small muted">{draft.transport === 'gateway' ? t.servicePricing.gatewayNote : t.servicePricing.unknownNote}</p>
-            </>}
-            <div className="field">
-              <label htmlFor="model-key">{m.form.apiKey}</label>
-              <input
-                id="model-key"
-                type="password"
-                autoComplete="off"
-                value={draft.apiKey}
-                placeholder={draft.tail ? fill(m.form.apiKeyKeep, { tail: draft.tail }) : m.form.apiKeyCarry}
-                onChange={(event) => setDraft({ ...draft, apiKey: event.target.value })}
-              />
-              <small>{m.form.apiKeyHint}</small>
-            </div>
-            <div className="field">
-              <label htmlFor="model-timeout">{m.form.timeout}</label>
-              <input
-                id="model-timeout"
-                type="number"
-                required
-                step={1}
-                min={MODEL_TIMEOUT_MS.min / 1000}
-                max={MODEL_TIMEOUT_MS.max / 1000}
-                value={draft.timeout}
-                onChange={(event) => setDraft({ ...draft, timeout: Number(event.target.value) })}
-              />
-            </div>
-            <div className="info-strip">
-              <CI name="info" />
-              <span>{locked ? m.form.lockedNote : m.form.rules}</span>
-            </div>
-          </form>
-        )}
-      </Modal>
-
-      <ConfirmModal
-        open={Boolean(activate)}
-        title={activate?.config.kind === 'embedding' ? m.reembedTitle : activate?.config.kind === 'generation' ? fill(m.activateAudienceTitle, { name: activate.config.name, audience: m.audiences[activate.audience] }) : fill(m.activateTitle, { name: activate?.config.name ?? '' })}
-        body={activate?.config.kind === 'embedding' ? fill(m.job.confirmBody, { name: activate.config.name }) : activate?.config.kind === 'generation' ? fill(m.activateAudienceBody, { audience: m.audiences[activate.audience] }) : m.activateBody}
-        confirmLabel={activate?.config.kind === 'embedding' ? m.reembed : m.activate}
-        onClose={() => setActivate(null)}
-        onConfirm={() => activate && doActivate(activate.config, activate.audience)}
-      />
-
-      <ConfirmModal
-        open={Boolean(removing)}
-        title={fill(m.deleteTitle, { name: removing?.name ?? '' })}
-        body={removing ? <>{m.deleteBody}<br /><code>{removing.model}</code></> : ''}
-        confirmLabel={m.delete}
-        danger
-        busy={deleting}
-        onClose={() => setRemoving(null)}
-        onConfirm={() => removing && doDelete(removing)}
-      />
+      <ModelFormDialog draft={draft} setDraft={setDraft} error={error} saving={saving} onSave={() => void save()} onClose={() => setDraft(null)} />
+      <ActivateDialog target={activate} onClose={() => setActivate(null)} onConfirm={(config, audience) => doActivate(config, audience)} />
+      <DeleteDialog target={removing} blocked={removing && removingUses.length > 0 ? blocked(removing.name, removingUses) : null} deleting={deleting} onClose={() => setRemoving(null)} onConfirm={(config) => doDelete(config)} />
     </>
   );
 }
@@ -564,9 +407,214 @@ function VisionWarning({ board }: { board: Board }) {
   const blind = board.configs.filter((config) => config.kind === 'generation' && used.has(config.id) && config.readsImages === false);
   if (blind.length === 0) return null;
   return (
-    <div className="info-strip mb16 danger" role="status">
-      <CI name="info" />
-      <span>{fill(v.inUseWarning, { names: blind.map((config) => `「${config.name}」`).join(locale === 'zh' ? '、' : ', ') })}</span>
-    </div>
+    <Note tone="warn" role="status" avatar={<CI name="alert" />}>
+      {fill(v.inUseWarning, { names: blind.map((config) => config.name).join(locale === 'zh' ? '、' : ', ') })}
+    </Note>
+  );
+}
+
+/** Adding or editing an entry (the mockup's 添加/编辑模型配置): an active one keeps its model and endpoint. */
+export function ModelFormDialog({ draft, setDraft, error, saving, onSave, onClose }: { draft: Draft | null; setDraft: (draft: Draft) => void; error: string; saving: boolean; onSave: () => void; onClose: () => void }) {
+  const { t } = useI18n();
+  const m = t.admin.models;
+  const locked = Boolean(draft?.id && draft.enabled);
+  return (
+    <Modal
+      open={Boolean(draft)}
+      onClose={onClose}
+      icon="cpu"
+      title={draft?.id ? m.form.editTitle : m.form.createTitle}
+      footer={
+        <>
+          <Button onClick={onClose}>{t.common.actions.cancel}</Button>
+          <Button look="primary" type="submit" form="model-form" busy={saving}>
+            {m.form.save}
+          </Button>
+        </>
+      }
+    >
+      {draft && (
+        <form
+          id="model-form"
+          className="cn-platform-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSave();
+          }}
+        >
+          <Fine>{m.form.keyNote}</Fine>
+          {!draft.id && <Fine>{m.form.newNote}</Fine>}
+          {locked && (
+            <Note tone="info" role="status" icon="lock">
+              {m.form.lockedNote}
+            </Note>
+          )}
+          {error && (
+            <Note tone="err" role="alert" avatar={<CI name="alert" />}>
+              {error}
+            </Note>
+          )}
+          <Field id="model-label" label={m.form.name} note={`≤ ${MODEL_NAME_MAX_LENGTH}`}>
+            <Input id="model-label" autoComplete="off" required maxLength={MODEL_NAME_MAX_LENGTH} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+          </Field>
+          <Field id="model-kind" label={m.form.kind}>
+            <select
+              id="model-kind"
+              className="ui-input"
+              value={draft.kind}
+              disabled={Boolean(draft.id)}
+              onChange={(event) => {
+                setDraft({ ...draft, kind: event.target.value as ModelKind, costPricing: null });
+              }}
+            >
+              {MODEL_KINDS.map((kind) => (
+                <option key={kind} value={kind}>
+                  {m.kinds[kind]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field id="model-transport" label={m.form.transport}>
+            <select id="model-transport" className="ui-input" value={draft.transport} disabled={locked} onChange={(event) => setDraft({ ...draft, transport: event.target.value as ModelTransport, inputUsdPerMillion: '', outputUsdPerMillion: '' })}>
+              <option value="gateway">{m.transports.gateway}</option>
+              <option value="openai_compatible">{m.transports.openai_compatible}</option>
+            </select>
+          </Field>
+          {draft.transport === 'openai_compatible' && (
+            <Field id="model-base" label={m.form.baseUrl}>
+              <Input id="model-base" type="url" required placeholder="https://api.example.com/v1" value={draft.baseUrl} disabled={locked} onChange={(event) => setDraft({ ...draft, baseUrl: event.target.value })} />
+            </Field>
+          )}
+          <Field id="model-name" label={m.form.model} hint={draft.transport === 'gateway' ? m.form.modelHintGateway : m.form.modelHintCompatible}>
+            <Input
+              id="model-name"
+              className="cn-platform-mono"
+              required
+              maxLength={MODEL_ID_MAX_LENGTH}
+              placeholder="provider/model"
+              value={draft.model}
+              disabled={locked}
+              aria-describedby={fieldNote('model-name')}
+              aria-invalid={error === m.errors.model || undefined}
+              onChange={(event) => setDraft({ ...draft, model: event.target.value })}
+            />
+          </Field>
+          {draft.kind === 'generation' && draft.transport === 'openai_compatible' && (
+            <>
+              <Field id="model-input-price" label={m.pricing.input}>
+                <Input id="model-input-price" type="number" min="0" max="99999999.999999" step="0.000001" value={draft.inputUsdPerMillion} onChange={(event) => setDraft({ ...draft, inputUsdPerMillion: event.target.value })} />
+              </Field>
+              <Field id="model-output-price" label={m.pricing.output} hint={m.pricing.manualNote}>
+                <Input id="model-output-price" type="number" min="0" max="99999999.999999" step="0.000001" aria-describedby={fieldNote('model-output-price')} value={draft.outputUsdPerMillion} onChange={(event) => setDraft({ ...draft, outputUsdPerMillion: event.target.value })} />
+              </Field>
+              <Checkbox checked={draft.supportsImages} disabled={locked && draft.supportsImages} note={m.vision.compatibleHint} onChange={(event) => setDraft({ ...draft, supportsImages: event.target.checked })}>
+                {m.vision.label}
+              </Checkbox>
+            </>
+          )}
+          {(draft.kind === 'embedding' || draft.kind === 'transcription') && (
+            <>
+              <ServiceCostFields service={draft.kind} value={draft.costPricing} onChange={(costPricing) => setDraft({ ...draft, costPricing })} note={t.servicePricing.modelNote} />
+              <Fine>{draft.transport === 'gateway' ? t.servicePricing.gatewayNote : t.servicePricing.unknownNote}</Fine>
+            </>
+          )}
+          <Field id="model-key" label={m.form.apiKey} hint={draft.tail ? fill(m.form.apiKeyKeep, { tail: `…${draft.tail}` }) : m.form.apiKeyHint}>
+            <Input
+              id="model-key"
+              type="password"
+              autoComplete="new-password"
+              value={draft.apiKey}
+              placeholder={draft.tail ? undefined : m.form.apiKeyCarry}
+              aria-describedby={fieldNote('model-key')}
+              onChange={(event) => setDraft({ ...draft, apiKey: event.target.value })}
+            />
+          </Field>
+          <Field id="model-timeout" label={m.form.timeout}>
+            <Input
+              id="model-timeout"
+              type="number"
+              inputMode="numeric"
+              required
+              step={1}
+              min={MODEL_TIMEOUT_MS.min / 1000}
+              max={MODEL_TIMEOUT_MS.max / 1000}
+              value={draft.timeout}
+              onChange={(event) => setDraft({ ...draft, timeout: Number(event.target.value) })}
+            />
+          </Field>
+          {draft.kind === 'generation' && draft.transport === 'gateway' && (
+            <>
+              <Fine>{m.vision.gatewayNote}</Fine>
+              <Fine>{m.pricing.gatewayNote}</Fine>
+              {draft.id && (draft.inputUsdPerMillion || draft.outputUsdPerMillion) && (
+                <Fine>
+                  {m.pricing.gateway} · {fill(m.pricing.summary, { input: draft.inputUsdPerMillion || '—', output: draft.outputUsdPerMillion || '—' })}
+                </Fine>
+              )}
+            </>
+          )}
+        </form>
+      )}
+    </Modal>
+  );
+}
+
+/** Making an entry the primary (or, for embedding, starting the rebuild that does). */
+export function ActivateDialog({ target, onClose, onConfirm }: { target: { config: ModelConfigView; audience: GenerationAudience } | null; onClose: () => void; onConfirm: (config: ModelConfigView, audience: GenerationAudience) => void }) {
+  const { t } = useI18n();
+  const m = t.admin.models;
+  return (
+    <Modal
+      open={Boolean(target)}
+      onClose={onClose}
+      icon="cpu"
+      title={target?.config.kind === 'embedding' ? m.reembedTitle : target?.config.kind === 'generation' ? fill(m.activateAudienceTitle, { name: target.config.name, audience: m.audiences[target.audience] }) : fill(m.activateTitle, { name: target?.config.name ?? '' })}
+      footer={
+        <>
+          <Button data-autofocus="" onClick={onClose}>
+            {t.common.actions.cancel}
+          </Button>
+          <Button look="primary" onClick={() => target && onConfirm(target.config, target.audience)}>
+            {target?.config.kind === 'embedding' ? m.reembed : m.activate}
+          </Button>
+        </>
+      }
+    >
+      <p>{target?.config.kind === 'embedding' ? fill(m.job.confirmBody, { name: target.config.name }) : target?.config.kind === 'generation' ? fill(m.activateAudienceBody, { audience: m.audiences[target.audience] }) : m.activateBody}</p>
+    </Modal>
+  );
+}
+
+/** Deleting an entry; while a list still uses it, `blocked` says which and the button rests. */
+export function DeleteDialog({ target, blocked, deleting, onClose, onConfirm }: { target: Deletable | null; blocked: string | null; deleting: boolean; onClose: () => void; onConfirm: (config: Deletable) => void }) {
+  const { t } = useI18n();
+  const m = t.admin.models;
+  return (
+    <Modal
+      open={Boolean(target)}
+      onClose={onClose}
+      icon="trash"
+      danger
+      title={fill(m.deleteTitle, { name: target?.name ?? '' })}
+      footer={
+        <>
+          <Button data-autofocus="" onClick={onClose}>
+            {t.common.actions.cancel}
+          </Button>
+          <Button look="danger" className="is-solid" busy={deleting} disabled={Boolean(blocked)} onClick={() => target && onConfirm(target)}>
+            {m.delete}
+          </Button>
+        </>
+      }
+    >
+      {target &&
+        (blocked ? (
+          <Note tone="warn" role="status" avatar={<CI name="alert" />}>
+            {blocked}
+          </Note>
+        ) : (
+          <p>{m.deleteBody}</p>
+        ))}
+    </Modal>
   );
 }

@@ -32,7 +32,7 @@ const { purgeOrphanUploads } = await import('@/lib/services/upload-reaper');
 const { purgeRemovedWorkspaceBlobs } = await import('@/lib/services/removed-workspace-blobs');
 const { purgeTrash } = await import('@/lib/services/knowledge-library');
 const { kycUploadTicket, purgeKycFiles } = await import('@/lib/services/kyc');
-const { abandonExports, cancelExport, generateScript } = await import('@/lib/services/video');
+const { abandonExports, cancelExport } = await import('@/lib/services/video');
 
 const ID = '6f1c3a52-6c55-4a8e-9d0e-2f6ad0c1a111';
 const S3 = { STORAGE_DRIVER: 's3', S3_ENDPOINT: 'https://files.example.test', S3_REGION: 'us-east-1', S3_BUCKET: 'test-bucket', S3_ACCESS_KEY_ID: 'made-up-id', S3_SECRET_ACCESS_KEY: 'made-up-secret', S3_FORCE_PATH_STYLE: 'true' };
@@ -64,7 +64,6 @@ const jobs: [string, () => Promise<unknown>][] = [
   ['kycUploadTicket', () => kycUploadTicket(ID, { contentType: 'image/png', size: 1 })],
   ['cancelExport', () => cancelExport(ID, ID, ID)],
   ['abandonExports', () => abandonExports()],
-  ['generateScript', () => generateScript(ID, ID)],
 ];
 
 describe('jobs', () => {

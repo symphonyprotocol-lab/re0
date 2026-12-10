@@ -6,9 +6,9 @@
  * while the next slice is still embedding fails the run in place, never as an
  * unhandled rejection that would take the whole function instance down.
  */
+import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { KNOWLEDGE_STAGE_SLICE } from '@/lib/constants';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pointModelsAt, TEST_DATABASE_URL, uniqueName } from './setup';
 import { and, count, eq, sql } from 'drizzle-orm';
 import { startFakeOpenAi, type FakeOpenAi } from '../fixtures/fake-openai';
 import { expectChargedAtLeastCost, knowledgeBill } from './billing-audit';
@@ -185,12 +185,12 @@ describeWithDb('staging locks', () => {
       expect(staged?.n).toBe(0);
       expect((await knowledgeBill(id)).open).toBe(0);
 
-      /* The log line carries the cause, not the statement's thousands of parameters. */
+      /* The log line names the kinds of error and the SQLSTATE, with nothing of the statement or its values. */
       const line = warn.mock.calls.map((call) => String(call[0])).find((text) => text.startsWith(`knowledge ${id} failed`));
       expect(line).toBeDefined();
       expect(line).toMatch(/code=unknown/);
-      expect(line).toMatch(/cause=22\w{3} /);
-      expect(line).not.toMatch(/params/);
+      expect(line).toMatch(/ cause=\w+ code=22\w{3} ref=/);
+      expect(line).not.toMatch(/params|NaN|insert/i);
       expect(line!.length).toBeLessThan(1_000);
     } finally {
       warn.mockRestore();

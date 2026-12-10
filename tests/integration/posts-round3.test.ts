@@ -113,7 +113,7 @@ async function figures(ownerId: string, reeId: string) {
   return {
     external: (await roleMetrics(db(), ownerId)).externalQuestions,
     saved: (await savedCounts([reeId], null)).get(reeId) ?? 0,
-    explore: (await reeCards([reeId], new Map(), { includeIntros: false }))[0]!.answers,
+    explore: (await reeCards([reeId]))[0]!.answers,
     asked7: (rank!.rank as { asked7?: number }).asked7 ?? 0,
     questions30: (await adminOverview(administrator)).questions30,
   };

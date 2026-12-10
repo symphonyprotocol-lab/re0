@@ -1,4 +1,5 @@
 import { Icon } from '@/components/ui/icons';
+import { graphemes } from '@/lib/domain/graphemes';
 import { avatarImageUrl } from '@/lib/domain/ree';
 
 /** The six default colors (prototype styles.css `.dot-avatar.*`). */
@@ -44,12 +45,11 @@ export function ReeAvatar({
   );
 }
 
-/** First and last word's initials, else the first two letters (prototype profile.js `avatarInitials`). */
+/** First and last word's initials, else the first two letters (prototype profile.js `avatarInitials`); whole characters, never half an emoji. */
 export function avatarInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const [first = 'R', ...rest] = parts;
-  const letters = rest.length ? `${first[0]}${rest[rest.length - 1]![0]}` : Array.from(first).slice(0, 2).join('');
-  return letters.toUpperCase();
+  const [first = ['R'], ...rest] = name.trim().split(/\s+/).filter(Boolean).map(graphemes);
+  const letters = rest.length ? [first[0], rest[rest.length - 1]![0]] : first.slice(0, 2);
+  return letters.join('').toUpperCase();
 }
 
 export function UserAvatar({ avatar, name, className = 'size-8' }: { avatar?: string | null; name: string; className?: string }) {

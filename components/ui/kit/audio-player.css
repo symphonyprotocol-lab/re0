@@ -1,0 +1,23 @@
+/* AudioPlayer (audio-player.tsx): the mock-up's `.player` -- a round button, a bar, the time. */
+.ui-audio { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border-radius: 16px; background: var(--color-re-bg); color: var(--color-re-muted); font-size: 12.5px; font-weight: 800; }
+.ui-audio > audio { display: none; }
+.ui-audio-btn { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--color-re-bg); color: var(--color-re-muted); transition: color 0.15s, transform 0.15s; }
+.ui-audio-btn:hover { color: var(--color-re-ink); transform: translateY(-1px); }
+.ui-audio-btn svg { width: 18px; height: 18px; }
+.ui-audio-time { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* The bar: a 6px track filled to where it plays; the thumb shows only on hover and focus. */
+.ui-audio-bar { flex: 1; min-width: 40px; height: 18px; margin: 0; background: none; cursor: pointer; appearance: none; -webkit-appearance: none; }
+.ui-audio-bar:disabled { cursor: default; }
+.ui-audio-bar::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--color-re-coral-500) var(--ui-audio-at, 0%), var(--color-re-line) var(--ui-audio-at, 0%)); }
+.ui-audio-bar::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--color-re-coral-500) var(--ui-audio-at, 0%), var(--color-re-line) var(--ui-audio-at, 0%)); }
+.ui-audio-bar::-webkit-slider-thumb { width: 12px; height: 12px; margin-top: -3px; border: 0; border-radius: 50%; background: var(--color-re-coral-500); opacity: 0; transition: opacity 0.15s; -webkit-appearance: none; appearance: none; }
+.ui-audio-bar::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--color-re-coral-500); opacity: 0; transition: opacity 0.15s; }
+.ui-audio-bar:is(:hover, :focus-visible):not(:disabled)::-webkit-slider-thumb { opacity: 1; }
+.ui-audio-bar:is(:hover, :focus-visible):not(:disabled)::-moz-range-thumb { opacity: 1; }
+.ui-audio-bar:focus-visible { outline: 2px solid var(--color-re-coral-500); outline-offset: 2px; border-radius: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-audio-btn { transition: none; }
+  .ui-audio-btn:hover { transform: none; }
+}

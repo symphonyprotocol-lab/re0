@@ -5,7 +5,7 @@
  * at all. Grants are locked `FOR UPDATE` so two holds cannot spend the same
  * credit.
  */
-import { and, asc, eq, gt, inArray, isNotNull, lt, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { CreditEntryReason } from '@/db/schema';
 import { EARNED_MATURITY_DAYS, PAYING_GRANT_SOURCES, SPENDABLE_SOURCES, type GrantSource } from '@/lib/constants';
 import { offsetDebts } from '@/lib/domain/billing';
@@ -27,7 +27,7 @@ import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 export { InsufficientCredits } from '@/lib/domain/credits';
 
 /* `chat` holds (the conversations' questions): nothing places one since migration 0070; `releaseLegacyChatHolds` gives back any the release left open. */
-type HoldKind = 'knowledge' | 'video' | 'payout' | 'post' | 'deduction';
+type HoldKind = 'knowledge' | 'video' | 'payout' | 'post' | 'deduction' | 'bounty_run' | 'self_test';
 
 /**
  * The reasons each hold kind writes when it is taken, settled and released.
@@ -36,7 +36,7 @@ type HoldKind = 'knowledge' | 'video' | 'payout' | 'post' | 'deduction';
  * first wrote it), so the ledger shows the two as `query_base` and
  * `query_fee_paid` (2.3).
  */
-const REASONS: Record<'knowledge' | 'chat' | 'chat_fee' | 'chat_verify' | 'chat_synthesis' | 'payout' | 'deduction' | 'post' | 'post_summary' | 'post_answer' | 'ai_answer' | VideoLedger, { hold: CreditEntryReason; settle: CreditEntryReason; release: CreditEntryReason }> = {
+const REASONS: Record<'knowledge' | 'chat' | 'chat_fee' | 'chat_verify' | 'chat_synthesis' | 'payout' | 'deduction' | 'post' | 'post_summary' | 'post_answer' | 'ai_answer' | 'bounty_run' | 'self_test' | VideoLedger, { hold: CreditEntryReason; settle: CreditEntryReason; release: CreditEntryReason }> = {
   /* The conversations' own holds: only ever released now, by `releaseLegacyChatHolds`. */
   chat: { hold: 'query_hold', settle: 'query_base', release: 'query_refund' },
   chat_verify: { hold: 'verify_hold', settle: 'verify_settle', release: 'verify_refund' },
@@ -55,6 +55,10 @@ const REASONS: Record<'knowledge' | 'chat' | 'chat_fee' | 'chat_verify' | 'chat_
   payout: { hold: 'payout_hold', settle: 'payout_paid', release: 'payout_release' },
   /* Earned credits paying for a Plan or Pack: held with the checkout, paid when the purchase is credited, released if it never is. */
   deduction: { hold: 'deduction_hold', settle: 'deduction_paid', release: 'deduction_release' },
+  /* A bounty's blind test (docs/design/bounties.md §5.1): held when it starts, settled in full when it is graded, released only when re0 failed it. */
+  bounty_run: { hold: 'bounty_run_hold', settle: 'bounty_run_fee', release: 'bounty_run_refund' },
+  /* The pre-publish self-test (docs/design/self-test.md §7): held when it starts, settled in full when it is graded, released only when re0 could not finish it. */
+  self_test: { hold: 'self_test_hold', settle: 'self_test_fee', release: 'self_test_refund' },
   /* Step 7: a `video` hold is a script or an export; both are given back as `video_refund`. */
   video_script: { hold: 'video_script', settle: 'video_script', release: 'video_refund' },
   video_export: { hold: 'video_export', settle: 'video_export', release: 'video_refund' },
@@ -69,9 +73,10 @@ function reasonsFor(kind: string, ledger?: SubLedger) {
   return REASONS[(ledger ?? kind) as Ledger];
 }
 
-export async function grantWelcome(tx: Tx, userId: string, now = new Date()): Promise<void> {
+/** The welcome credits a new account gets, read once in its transaction; returns the amount granted (0 writes nothing). */
+export async function grantWelcome(tx: Tx, userId: string, now = new Date()): Promise<number> {
   const { credits } = await welcomeCredits(tx);
-  if (credits === 0) return;
+  if (credits === 0) return 0;
   const [grant] = await tx
     .insert(schema.creditGrant)
     .values({ userId, source: 'welcome', amount: credits, remaining: credits, createdAt: now })
@@ -84,6 +89,7 @@ export async function grantWelcome(tx: Tx, userId: string, now = new Date()): Pr
     allocations: [{ grantId: grant!.id, source: 'welcome', amount: credits }],
     createdAt: now,
   });
+  return credits;
 }
 
 /**
@@ -118,6 +124,8 @@ export async function addGrant(
     fundingPurchaseId?: string | null;
     /** Withdrawable earned grants: originates from an invitation reward (the payout funding review shows it as such). */
     inviteFunded?: boolean;
+    /** Withdrawable earned grants: a bounty reward re0 paid, or earnings paid for with one (`paidShare`); never also invite-funded. */
+    bountyFunded?: boolean;
     /** Pack grants converted from withdrawable earned credits: they count as paid (`paidShare`), keeping `fundingPurchaseId` and `inviteFunded`. */
     convertedPaid?: boolean;
     /** Any Pack grant converted from earned credits. */
@@ -144,6 +152,7 @@ export async function addGrant(
       withdrawableAt: input.source === 'earned' ? (input.withdrawableAt ?? null) : null,
       fundingPurchaseId: input.source === 'earned' || convertedPaid ? (input.fundingPurchaseId ?? null) : null,
       inviteFunded: ((input.source === 'earned' && Boolean(input.withdrawableAt)) || convertedPaid) && input.inviteFunded === true,
+      bountyFunded: ((input.source === 'earned' && Boolean(input.withdrawableAt)) || convertedPaid) && input.inviteFunded !== true && input.bountyFunded === true,
       convertedPaid,
       converted,
       voidUntil: convertedPaid ? (input.voidUntil ?? null) : null,
@@ -165,7 +174,7 @@ export async function addGrant(
     .select({ id: schema.creditDebt.id, remaining: schema.creditDebt.remaining, purchaseId: schema.creditDebt.purchaseId })
     .from(schema.creditDebt)
     .where(and(eq(schema.creditDebt.userId, input.userId), gt(schema.creditDebt.remaining, 0), input.source === 'earned' ? isNotNull(schema.creditDebt.purchaseId) : undefined))
-    .orderBy(asc(schema.creditDebt.createdAt))
+    .orderBy(asc(schema.creditDebt.createdAt), asc(schema.creditDebt.id))
     .for('update');
   const offsets = offsetDebts(debts, input.amount);
   const offset = offsets.reduce((sum, entry) => sum + entry.amount, 0);
@@ -246,11 +255,7 @@ export async function restoreVoidedEarned(tx: Tx, purchaseId: string, now = new 
   }
   let budget = target - restored;
   if (budget <= 0 || owed.size === 0) return 0;
-  const grants = await tx
-    .select({ id: schema.creditGrant.id, userId: schema.creditGrant.userId, source: schema.creditGrant.source })
-    .from(schema.creditGrant)
-    .where(inArray(schema.creditGrant.id, [...owed.keys()]))
-    .for('update');
+  const grants = await lockGrants(tx, [...owed.keys()]);
   const byOwner = new Map<string, Allocation[]>();
   for (const [grantId, outstanding] of owed) {
     if (budget === 0) break;
@@ -262,7 +267,7 @@ export async function restoreVoidedEarned(tx: Tx, purchaseId: string, now = new 
   }
   let total = 0;
   for (const [userId, allocations] of byOwner) {
-    await moveGrants(tx, allocations, 1);
+    await moveGrants(tx, allocations, 1, now);
     const amount = allocations.reduce((sum, entry) => sum + entry.amount, 0);
     total += amount;
     await tx.insert(schema.creditEntry).values({
@@ -319,26 +324,72 @@ export async function expirePlanGrants(
   return due.length;
 }
 
+const grantFields = () => ({
+  id: schema.creditGrant.id,
+  source: schema.creditGrant.source,
+  remaining: schema.creditGrant.remaining,
+  expiresAt: schema.creditGrant.expiresAt,
+  createdAt: schema.creditGrant.createdAt,
+  withdrawableAt: schema.creditGrant.withdrawableAt,
+});
+
+/**
+ * The order every lock on grants takes them in: oldest first, id breaking a
+ * tie, as one statement. A transaction that locks all the grants it touches
+ * on a user's earned credits in one such pass (`grantsOf`, `lockUserGrants`,
+ * `lockGrants`) never deadlocks with another that does the same.
+ */
+const grantLockOrder = () => [asc(schema.creditGrant.createdAt), asc(schema.creditGrant.id)] as const;
+
 export async function grantsOf(executor: Executor, userId: string, lock: boolean): Promise<SpendableGrant[]> {
   const query = executor
-    .select({
-      id: schema.creditGrant.id,
-      source: schema.creditGrant.source,
-      remaining: schema.creditGrant.remaining,
-      expiresAt: schema.creditGrant.expiresAt,
-      createdAt: schema.creditGrant.createdAt,
-      withdrawableAt: schema.creditGrant.withdrawableAt,
-    })
+    .select(grantFields())
     .from(schema.creditGrant)
-    .where(and(eq(schema.creditGrant.userId, userId), sql`${schema.creditGrant.remaining} > 0`));
+    .where(and(eq(schema.creditGrant.userId, userId), sql`${schema.creditGrant.remaining} > 0`))
+    /* A stable order: spendOrder settles ties by id, and callers that walk the rows see the same sequence every time. */
+    .orderBy(...grantLockOrder());
   return lock ? query.for('update') : query;
+}
+
+/**
+ * `grantsOf` locked, together with `extra` of the user's grants that may be
+ * empty now (those a hold about to be released or given back draws on), in
+ * one pass in the lock order. Returns the grants with credits left, as
+ * `grantsOf` does.
+ */
+export async function lockUserGrants(tx: Tx, userId: string, extra: readonly string[]): Promise<SpendableGrant[]> {
+  const ids = [...new Set(extra)];
+  if (ids.length === 0) return grantsOf(tx, userId, true);
+  const rows = await tx
+    .select(grantFields())
+    .from(schema.creditGrant)
+    .where(and(eq(schema.creditGrant.userId, userId), or(gt(schema.creditGrant.remaining, 0), inArray(schema.creditGrant.id, ids))))
+    .orderBy(...grantLockOrder())
+    .for('update');
+  return rows.filter((grant) => grant.remaining > 0);
+}
+
+/** These grants, of any owners, locked in one pass in the lock order. */
+export async function lockGrants(tx: Tx, grantIds: readonly string[]) {
+  const ids = [...new Set(grantIds)];
+  if (ids.length === 0) return [];
+  return tx.select().from(schema.creditGrant).where(inArray(schema.creditGrant.id, ids)).orderBy(...grantLockOrder()).for('update');
 }
 
 export async function balanceOf(executor: Executor, userId: string, now = new Date()): Promise<number> {
   return availableOf(await grantsOf(executor, userId, false), now);
 }
 
-export async function moveGrants(tx: Tx, allocations: readonly Allocation[], direction: -1 | 1): Promise<void> {
+/**
+ * Takes credits out of grants (-1) or puts them back (+1). Credits put back
+ * into a bounty reward that was taken back (`clawed_back_entry_id`) -- a
+ * released payout or deduction hold, a refunded purchase's deduction -- are
+ * taken back again in the same transaction (`retakeClawedBack`), so no path
+ * makes a clawed-back reward spendable or withdrawable again.
+ */
+export async function moveGrants(tx: Tx, allocations: readonly Allocation[], direction: -1 | 1, now = new Date()): Promise<void> {
+  /* Several grants: locked first in the lock order, not in the order they were spent in. */
+  if (new Set(allocations.map((entry) => entry.grantId)).size > 1) await lockGrants(tx, allocations.map((entry) => entry.grantId));
   for (const entry of allocations) {
     if (entry.amount === 0) continue;
     await tx
@@ -346,6 +397,100 @@ export async function moveGrants(tx: Tx, allocations: readonly Allocation[], dir
       .set({ remaining: sql`${schema.creditGrant.remaining} + ${direction * entry.amount}` })
       .where(eq(schema.creditGrant.id, entry.grantId));
   }
+  if (direction === 1) await retakeClawedBack(tx, allocations.filter((entry) => entry.amount > 0).map((entry) => entry.grantId), now);
+}
+
+/** What came back into clawed-back rewards among `grantIds`: taken back as `bounty_reward_clawback` against the same entry. */
+async function retakeClawedBack(tx: Tx, grantIds: readonly string[], now: Date): Promise<void> {
+  if (grantIds.length === 0) return;
+  const clawed = await tx
+    .select({ id: schema.creditGrant.id, entryId: schema.creditGrant.clawedBackEntryId })
+    .from(schema.creditGrant)
+    .where(and(inArray(schema.creditGrant.id, [...new Set(grantIds)]), isNotNull(schema.creditGrant.clawedBackEntryId), gt(schema.creditGrant.remaining, 0)));
+  for (const grant of clawed) await takeRemaining(tx, grant.id, grant.entryId!, 'returned after the reward was taken back', now);
+}
+
+/**
+ * Locks one grant, empties it into a `bounty_reward_clawback` entry naming
+ * only it, marks it and counts it on the entry (`clawed_back_credits`). The
+ * bounty is not touched here: credits coming back later reach this after
+ * their grants are locked, and the bounty is locked before grants
+ * (bounty-places.ts lists the lock orders). A caller that holds the bounty
+ * (the takeback) or can lock it first (a refund that knows the entry) sets
+ * the bounty's `awarded_credits` afterwards with `recountAwarded`; a later
+ * retake leaves it for the next recount.
+ */
+export async function takeRemaining(tx: Tx, grantId: string, entryId: string, note: string | null, now: Date): Promise<number> {
+  const [grant] = await tx
+    .select({ userId: schema.creditGrant.userId, source: schema.creditGrant.source, remaining: schema.creditGrant.remaining })
+    .from(schema.creditGrant)
+    .where(eq(schema.creditGrant.id, grantId))
+    .for('update');
+  if (!grant) return 0;
+  await tx.update(schema.creditGrant).set({ remaining: 0, clawedBackEntryId: entryId }).where(eq(schema.creditGrant.id, grantId));
+  if (grant.remaining <= 0) return 0;
+  await tx.insert(schema.creditEntry).values({
+    userId: grant.userId,
+    delta: -grant.remaining,
+    reason: 'bounty_reward_clawback',
+    refId: entryId,
+    note,
+    allocations: [{ grantId, source: grant.source, amount: grant.remaining }],
+    createdAt: now,
+  });
+  await tx
+    .update(schema.bountyEntry)
+    .set({ clawedBackCredits: sql`${schema.bountyEntry.clawedBackCredits} + ${grant.remaining}` })
+    .where(eq(schema.bountyEntry.id, entryId));
+  return grant.remaining;
+}
+
+/**
+ * What a bounty's awarded entries were paid, less what was taken back from
+ * them (docs/design/bounties.md §5.3, §5.4): the figure `awarded_credits`
+ * stands for. Null when an awarded entry's reward grant is missing, so the
+ * stored figure is kept.
+ */
+export async function netAwarded(executor: Executor, bountyId: string): Promise<number | null> {
+  const [row] = await executor
+    .select({
+      entries: sql<number>`count(*)::int`,
+      grants: sql<number>`count(${schema.creditGrant.id})::int`,
+      net: sql<number>`coalesce(sum(${schema.creditGrant.amount} - ${schema.bountyEntry.clawedBackCredits}), 0)::bigint`,
+    })
+    .from(schema.bountyEntry)
+    .leftJoin(schema.creditGrant, eq(schema.creditGrant.id, schema.bountyEntry.awardGrantId))
+    .where(and(eq(schema.bountyEntry.bountyId, bountyId), eq(schema.bountyEntry.status, 'awarded')));
+  if (!row || Number(row.entries) !== Number(row.grants)) return null;
+  return Math.max(Number(row.net), 0);
+}
+
+/**
+ * Sets the bounty's `awarded_credits` from its entries (`netAwarded`), so
+ * what was taken back returns to its budget. The caller holds the bounty's
+ * lock (`lockClawedBounties` or the takeback's own).
+ */
+export async function recountAwarded(tx: Tx, bountyId: string): Promise<void> {
+  const net = await netAwarded(tx, bountyId);
+  if (net !== null) await tx.update(schema.bounty).set({ awardedCredits: net }).where(eq(schema.bounty.id, bountyId));
+}
+
+/**
+ * The bounties of the rewards taken back among these grants, locked in id
+ * order before the caller locks the grants (the lock order: bounty, then
+ * grants). Returns their ids for `recountAwarded`.
+ */
+export async function lockClawedBounties(tx: Tx, grantIds: readonly string[]): Promise<string[]> {
+  const ids = [...new Set(grantIds)];
+  if (ids.length === 0) return [];
+  const rows = await tx
+    .selectDistinct({ bountyId: schema.bountyEntry.bountyId })
+    .from(schema.creditGrant)
+    .innerJoin(schema.bountyEntry, eq(schema.bountyEntry.id, schema.creditGrant.clawedBackEntryId))
+    .where(inArray(schema.creditGrant.id, ids));
+  const bountyIds = rows.map((row) => row.bountyId).sort();
+  if (bountyIds.length) await tx.select({ id: schema.bounty.id }).from(schema.bounty).where(inArray(schema.bounty.id, bountyIds)).orderBy(asc(schema.bounty.id)).for('update');
+  return bountyIds;
 }
 
 export interface HoldInput {
@@ -519,7 +664,7 @@ export async function settleHold(
   const ledger = options.ledger ?? (hold.ledger as SubLedger | null) ?? undefined;
   const { charged, released } = settlement(hold.amount, actual);
   const returned = releaseFrom(hold.allocations, released);
-  await moveGrants(tx, returned, 1);
+  await moveGrants(tx, returned, 1, now);
   await tx
     .update(schema.creditHold)
     .set({ status: 'settled', closedAt: now })
@@ -547,7 +692,7 @@ export async function releaseHold(
   const hold = await openHold(tx, holdId);
   if (!hold) return null;
   const ledger = options.ledger ?? (hold.ledger as SubLedger | null) ?? undefined;
-  await moveGrants(tx, hold.allocations, 1);
+  await moveGrants(tx, hold.allocations, 1, now);
   await tx
     .update(schema.creditHold)
     .set({ status: 'released', closedAt: now })
@@ -569,17 +714,19 @@ export async function releaseHold(
  * How much of a charge was paid from money someone paid in (review H2):
  * Plan and Pack grants bought through Paddle, and withdrawable earned
  * grants. Welcome credits, redeemed codes and console grants are free.
- * `invite` is the part of `paid` drawn from invite-funded earned grants; it
- * is kept out of `byPurchase` so the earnings it pays for carry the same
- * mark (the payout funding review tells them from purchased money).
+ * `invite` is the part of `paid` drawn from invite-funded earned grants and
+ * `bounty` the part drawn from bounty-funded ones (a reward, or earnings it
+ * paid for); both are kept out of `byPurchase` so the earnings they pay for
+ * carry the same mark (the payout funding review tells them from purchased
+ * money).
  */
 export async function paidShare(
   executor: Executor,
   allocations: readonly Allocation[],
-): Promise<{ paid: number; free: number; invite: number; byPurchase: Map<string | null, number> }> {
+): Promise<{ paid: number; free: number; invite: number; bounty: number; byPurchase: Map<string | null, number> }> {
   const byPurchase = new Map<string | null, number>();
   const ids = [...new Set(allocations.filter((entry) => entry.amount > 0).map((entry) => entry.grantId))];
-  if (ids.length === 0) return { paid: 0, free: 0, invite: 0, byPurchase };
+  if (ids.length === 0) return { paid: 0, free: 0, invite: 0, bounty: 0, byPurchase };
   const rows = await executor
     .select({
       id: schema.creditGrant.id,
@@ -588,16 +735,19 @@ export async function paidShare(
       withdrawableAt: schema.creditGrant.withdrawableAt,
       fundingPurchaseId: schema.creditGrant.fundingPurchaseId,
       inviteFunded: schema.creditGrant.inviteFunded,
+      bountyFunded: schema.creditGrant.bountyFunded,
       convertedPaid: schema.creditGrant.convertedPaid,
     })
     .from(schema.creditGrant)
     .where(inArray(schema.creditGrant.id, ids));
   const inviteFunded = new Set(rows.filter((row) => row.inviteFunded && grantIsPaid(row)).map((row) => row.id));
+  const bountyFunded = new Set(rows.filter((row) => row.bountyFunded && grantIsPaid(row)).map((row) => row.id));
   /* The purchase each paying grant traces back to: its own for a Plan or Pack, the one that funded it for earned credits. */
   const funding = new Map(rows.filter(grantIsPaid).map((row) => [row.id, row.source === 'earned' || row.convertedPaid ? row.fundingPurchaseId : row.purchaseId]));
   let paid = 0;
   let free = 0;
   let invite = 0;
+  let bounty = 0;
   for (const entry of allocations) {
     if (!funding.has(entry.grantId)) {
       free += entry.amount;
@@ -608,18 +758,23 @@ export async function paidShare(
       invite += entry.amount;
       continue;
     }
+    if (bountyFunded.has(entry.grantId)) {
+      bounty += entry.amount;
+      continue;
+    }
     const key = funding.get(entry.grantId) ?? null;
     byPurchase.set(key, (byPurchase.get(key) ?? 0) + entry.amount);
   }
-  return { paid, free, invite, byPurchase };
+  return { paid, free, invite, bounty, byPurchase };
 }
 
 /**
  * A settled query fee credited to the Ree's owner (answer.ts), as earned
  * credits: one grant per paying purchase, withdrawable after the maturity
  * period, so a refund of one voids only what it paid for while it has not
- * matured; one for the part paid from invite-funded credits, withdrawable on
- * the same terms and marked for the payout review; one for the part paid
+ * matured; one each for the parts paid from invite-funded and from
+ * bounty-funded credits, withdrawable on the same terms and marked for the
+ * payout review; one for the part paid
  * from free credits, never withdrawable (review H2). An open refund debt of
  * the owner's is paid from it first (`addGrant`).
  */
@@ -630,11 +785,38 @@ export async function creditQueryFee(
 ): Promise<void> {
   const share = await paidShare(tx, input.allocations);
   const matures = new Date(now.getTime() + EARNED_MATURITY_DAYS * 86_400_000);
-  const credit = (amount: number, withdrawableAt: Date | null, note: string, fundingPurchaseId: string | null, inviteFunded = false) =>
-    addGrant(tx, { userId: input.ownerId, source: 'earned', amount, reason: 'query_fee_earned', refId: input.replyId, reeId: input.reeId, note, withdrawableAt, fundingPurchaseId, inviteFunded }, now);
+  const credit = (amount: number, withdrawableAt: Date | null, note: string, fundingPurchaseId: string | null, funded: { inviteFunded?: boolean; bountyFunded?: boolean } = {}) =>
+    addGrant(tx, { userId: input.ownerId, source: 'earned', amount, reason: 'query_fee_earned', refId: input.replyId, reeId: input.reeId, note, withdrawableAt, fundingPurchaseId, ...funded }, now);
   for (const [purchaseId, amount] of share.byPurchase) if (amount > 0) await credit(amount, matures, input.reeName, purchaseId);
-  if (share.invite > 0) await credit(share.invite, matures, `${input.reeName} · invitation credits`, null, true);
+  if (share.invite > 0) await credit(share.invite, matures, `${input.reeName} · invitation credits`, null, { inviteFunded: true });
+  if (share.bounty > 0) await credit(share.bounty, matures, `${input.reeName} · bounty reward credits`, null, { bountyFunded: true });
   if (share.free > 0) await credit(share.free, null, `${input.reeName} · free credits, not withdrawable`, null);
+}
+
+/**
+ * Takes back what is left of an entry's bounty reward (docs/design/bounties.md
+ * §5.4) and marks the grant, so credits that come back into it later are
+ * taken back too (`moveGrants`). Only that one grant: it must be the
+ * entry's own reward, bounty-funded and its winner's. What was already
+ * spent, converted or withdrawn is not pursued; what a payout holds is the
+ * caller's to release first. Returns what it took; again, it takes nothing.
+ */
+export async function clawBackGrant(tx: Tx, grantId: string, entryId: string, note: string | null = null, now = new Date()): Promise<number> {
+  /* Grant before entry, the order `moveGrants` → `takeRemaining` locks them in, so a clawback and a release into the same grant never deadlock. */
+  const [grant] = await tx
+    .select({ userId: schema.creditGrant.userId, bountyFunded: schema.creditGrant.bountyFunded, source: schema.creditGrant.source })
+    .from(schema.creditGrant)
+    .where(eq(schema.creditGrant.id, grantId))
+    .for('update');
+  const [entry] = await tx
+    .select({ userId: schema.bountyEntry.userId, grantId: schema.bountyEntry.awardGrantId })
+    .from(schema.bountyEntry)
+    .where(eq(schema.bountyEntry.id, entryId))
+    .for('update');
+  if (!entry || entry.grantId !== grantId || !grant || !grant.bountyFunded || grant.source !== 'earned' || grant.userId !== entry.userId) {
+    throw new Error('clawBackGrant: not this entry’s bounty reward');
+  }
+  return takeRemaining(tx, grantId, entryId, note, now);
 }
 
 function grantIsPaid(grant: { source: GrantSource; purchaseId: string | null; withdrawableAt: Date | null; convertedPaid?: boolean }): boolean {

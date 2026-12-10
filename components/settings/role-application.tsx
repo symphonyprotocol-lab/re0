@@ -6,19 +6,18 @@ import { VERIFICATION_LINK_MAX, VERIFICATION_LINKS_MAX, VERIFICATION_STATEMENT_M
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
 import { fill } from '@/i18n/format';
-import { Spinner } from '@/components/ui/icons';
+import { Button, Field, Input, Note, Textarea } from '@/components/ui/kit/parts';
 import { useToast } from '@/components/ui/toast';
-import { I } from '@/components/settings/icon';
 
 type ErrorCode = 'statement' | 'links' | 'requirements' | 'pending' | 'cooldown' | 'role' | 'disabled' | 'failed';
 
 /**
  * The verification application (prototype `#role-application`): a statement
- * of up to 500 characters with a live count and up to three optional links.
+ * of up to 500 characters, its length beside its label (v47 「1–500」), and up to three optional links.
  * Disabled unless the server says the user may apply; the server checks the
  * threshold again on submit, and its refusal shows inline.
  */
-export function RoleApplication({ eligible, note }: { eligible: boolean; note: string }) {
+export function RoleApplication({ eligible, note, reason }: { eligible: boolean; note: string; reason?: string | null }) {
   const { t } = useI18n();
   const a = t.roles.apply;
   const router = useRouter();
@@ -27,7 +26,6 @@ export function RoleApplication({ eligible, note }: { eligible: boolean; note: s
   const [links, setLinks] = useState<string[]>(() => Array.from({ length: VERIFICATION_LINKS_MAX }, () => ''));
   const [error, setError] = useState<ErrorCode | null>(null);
   const [busy, setBusy] = useState(false);
-  const count = Array.from(statement).length;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -57,53 +55,53 @@ export function RoleApplication({ eligible, note }: { eligible: boolean; note: s
 
   return (
     <>
-      <p className="role-state-note">{note}</p>
-      <form id="role-application" onSubmit={submit} noValidate>
-        <fieldset disabled={!eligible || busy}>
-          <label htmlFor="role-statement">
-            {a.statement}{' '}
-            <small aria-live="polite" className={count > VERIFICATION_STATEMENT_MAX ? 'role-count-over' : undefined}>
-              {count} / {VERIFICATION_STATEMENT_MAX}
-            </small>
-          </label>
-          <textarea
+      <Note tone={eligible ? 'ok' : reason === 'disabled' ? 'err' : 'info'} icon={eligible ? 'check' : reason === 'pending' || reason === 'cooldown' ? 'clock' : 'lock'}>
+        {note}
+      </Note>
+      <form id="role-application" className="acct-stack" onSubmit={submit} noValidate>
+        <fieldset className="acct-stack acct-role-form" disabled={!eligible || busy}>
+          <Field
             id="role-statement"
-            name="statement"
-            rows={6}
-            required
-            maxLength={VERIFICATION_STATEMENT_MAX}
-            value={statement}
-            onChange={(event) => setStatement(event.target.value)}
-            placeholder={a.statementPlaceholder}
-            aria-invalid={error === 'statement' || undefined}
-          />
-          <label>{a.links}</label>
-          {links.map((link, index) => (
-            <input
-              key={index}
-              name="link"
-              type="url"
-              inputMode="url"
-              maxLength={VERIFICATION_LINK_MAX}
-              placeholder="https://"
-              aria-label={fill(a.link, { n: index + 1 })}
-              aria-invalid={error === 'links' || undefined}
-              value={link}
-              onChange={(event) => setLinks(links.map((value, at) => (at === index ? event.target.value : value)))}
+            label={a.statement}
+            note={`1–${VERIFICATION_STATEMENT_MAX}`}
+          >
+            <Textarea
+              id="role-statement"
+              name="statement"
+              rows={4}
+              required
+              maxLength={VERIFICATION_STATEMENT_MAX}
+              value={statement}
+              onChange={(event) => setStatement(event.target.value)}
+              placeholder={a.statementPlaceholder}
+              aria-invalid={error === 'statement' || undefined}
             />
-          ))}
+          </Field>
+          <div className="ui-field" role="group" aria-labelledby="role-links">
+            <span id="role-links" className="ui-field-label">{a.links}</span>
+            {links.map((link, index) => (
+              <Input
+                key={index}
+                name="link"
+                type="url"
+                inputMode="url"
+                maxLength={VERIFICATION_LINK_MAX}
+                placeholder="https://"
+                aria-label={fill(a.link, { n: index + 1 })}
+                aria-invalid={error === 'links' || undefined}
+                value={link}
+                onChange={(event) => setLinks(links.map((value, at) => (at === index ? event.target.value : value)))}
+              />
+            ))}
+          </div>
         </fieldset>
-        <button type="submit" className="btn full" disabled={!eligible || busy}>
-          {busy && <Spinner />}
-          {a.submit}
-          {!busy && <I name="arrow" />}
-        </button>
-        <p className="role-footnote">{a.footnote}</p>
-        {error && (
-          <p role="alert" className="form-error role-form-error">
-            {a.errors[error]}
-          </p>
-        )}
+        {error && <Note tone="err" role="alert">{a.errors[error]}</Note>}
+        <div className="acct-acts">
+          <Button type="submit" look="primary" small busy={busy} disabled={!eligible}>
+            {a.submit}
+          </Button>
+        </div>
+        <p className="acct-fine">{a.footnote}</p>
       </form>
     </>
   );

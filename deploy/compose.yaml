@@ -110,6 +110,7 @@ services:
       BING_SITE_VERIFICATION:
       CLAIM_DNS_RESOLVERS:
       CSP_REPORT_ONLY:
+      ADMIN_CREATE_ACCOUNTS:
     # Nothing restarts it for failing its health check (the image's, on
     # /api/readyz): restarting the app would not bring a database back.
     # Longer than one request of 900 seconds. Nothing limits how long work in

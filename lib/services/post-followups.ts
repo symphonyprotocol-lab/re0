@@ -58,6 +58,7 @@ import {
 import { PUBLIC_QA_MODERATION_ATTEMPTS, redact } from '@/lib/domain/public-qa';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import { db, schema, type Executor } from '@/lib/infra/db';
+import { errorSummary } from '@/lib/infra/error-summary';
 import { maxCostFor } from '@/lib/services/grounded-answer';
 import { embedQuestion, type QuestionVector } from '@/lib/services/retrieval';
 import { aiAnswersFor, aiFollowupsOpen, aiRoundKey, answerWithAi, type AiAnswerer } from '@/lib/services/ai-answers';
@@ -239,7 +240,7 @@ export async function moderateFollowup(id: string, judge: Judge = modelJudge, no
   try {
     verdict = (await judge(row.question, '')).publish;
   } catch (error) {
-    console.warn(`followup ${id} review failed: ${error instanceof Error ? error.message : 'unknown'}`);
+    console.warn(`followup ${id} review failed: ${errorSummary(error)}`);
   }
   if (verdict === null && row.attempts < PUBLIC_QA_MODERATION_ATTEMPTS) return 'pending';
   if (verdict) {
@@ -322,10 +323,11 @@ const CONTEXT_ANSWER_CHARS = 4_000;
 export async function followupAnswerInput(followupId: string, reeId: string): Promise<{ subject: string; lang: 'zh' | 'en'; vector: QuestionVector | null; turns: { role: 'user' | 'assistant'; content: string }[] } | null> {
   const [row] = await db().select({ followup, post }).from(followup).innerJoin(post, eq(post.id, followup.postId)).where(eq(followup.id, followupId)).limit(1);
   if (!row) return null;
+  /* Earlier than this follow-up's time as the database has it: a Date read back keeps milliseconds only, and would leave out one asked earlier in that millisecond. */
   const earlier = await db()
     .select({ id: followup.id, question: followup.question })
     .from(followup)
-    .where(and(eq(followup.postId, row.post.id), shownFollowup(), lt(followup.createdAt, row.followup.createdAt)))
+    .where(and(eq(followup.postId, row.post.id), shownFollowup(), lt(followup.createdAt, sql`(select f0.created_at from ${followup} f0 where f0.id = ${followupId})`)))
     .orderBy(asc(followup.createdAt));
   const own = await db()
     .select({ followupId: answer.followupId, text: answer.text })
@@ -424,14 +426,14 @@ export async function processFollowup(id: string, deps: FollowupDeps = {}): Prom
           const input = await followupAnswerInput(id, entry.reeId);
           result = input ? await (deps.answerOne ?? groundedAnswer)({ reeId: entry.reeId, ...input, vector: scoring.vector }) : { state: 'failed', model: null };
         } catch (error) {
-          console.warn(`followup ${id} answer ree=${entry.reeId} failed: ${error instanceof Error ? error.message : 'unknown'}`);
+          console.warn(`followup ${id} answer ree=${entry.reeId} failed: ${errorSummary(error)}`);
           result = { state: 'failed', model: null };
         }
         await closeAnswer(entry.id, result, now());
       }),
     );
   } catch (error) {
-    console.warn(`followup ${id} answering failed: ${error instanceof Error ? error.message : 'unknown'}`);
+    console.warn(`followup ${id} answering failed: ${errorSummary(error)}`);
   }
   await finishFollowup(id, now());
   /* No Ree answered this follow-up (none close enough, or none could): its asker gets an AI answer, at the base fee. */
@@ -499,7 +501,7 @@ export async function settleStaleFollowups(now = new Date(), deps: Pick<Followup
   for (const row of dead) {
     if (Date.now() >= deadline) return handled;
     await finishFollowup(row.id, now);
-    await answerWithAi(row.postId, row.id, deps).catch((error: unknown) => console.warn(`followup ${row.id} ai answer failed: ${error instanceof Error ? error.message : 'unknown'}`));
+    await answerWithAi(row.postId, row.id, deps).catch((error: unknown) => console.warn(`followup ${row.id} ai answer failed: ${errorSummary(error)}`));
     handled += 1;
   }
   return handled;
@@ -528,7 +530,7 @@ export async function processWaitingFollowups(deps: FollowupDeps = {}, options: 
   const worker = async () => {
     while (next < waiting.length && Date.now() - started < options.budgetMs) {
       const row = waiting[next++]!;
-      await processFollowup(row.id, deps).catch((error: unknown) => console.warn(`followup ${row.id} sweep failed: ${error instanceof Error ? error.message : 'unknown'}`));
+      await processFollowup(row.id, deps).catch((error: unknown) => console.warn(`followup ${row.id} sweep failed: ${errorSummary(error)}`));
       handled += 1;
     }
   };
@@ -574,8 +576,9 @@ export async function threadFor(row: PostRow, viewerId: string | undefined): Pro
   const readable = rows.filter((entry) => entry.followup.status === 'published' || entry.followup.userId === viewerId).map((entry) => entry.followup.id);
   const answers = await answersFor([], readable);
   const voted = await votedBy(viewerId, answers.map((entry) => entry.id));
-  /* Only the author ever reads a private thread: their "没帮助" marks and what each answer cost. */
-  const own = row.visibility === 'private' && viewerId === row.userId ? { unvoted: await unvotedBy(viewerId, answers.map((entry) => entry.id)) } : null;
+  /* The viewer's own "没帮助" marks; only the author ever reads a private thread, with its counts and what each answer cost. */
+  const unvoted = await unvotedBy(viewerId, answers.map((entry) => entry.id));
+  const own = row.visibility === 'private' && viewerId === row.userId ? { unvoted } : null;
   const mentionIds = [...new Set(rows.flatMap((entry) => entry.followup.mentionReeIds))];
   const named = mentionIds.length ? await db().select({ id: ree.id, name: ree.name }).from(ree).where(inArray(ree.id, mentionIds)) : [];
   const mine = rows.filter((entry) => entry.followup.userId === viewerId);
@@ -606,12 +609,13 @@ export async function threadFor(row: PostRow, viewerId: string | undefined): Pro
   return {
     followups: rows.map(({ followup: entry, name, avatar }) => {
       const asker = entry.userId === viewerId;
-      const poster = posterId !== null && entry.userId === posterId;
+      /* Whether the asker wrote the post, for that asker only: anyone else could match it to the post's named author. */
+      const poster = asker && posterId !== null && entry.userId === posterId;
       const hiddenToViewer = entry.status === 'hidden' && !asker;
       return {
         id: entry.id,
-        /* The post's author stays anonymous on an anonymous post: "发帖人", no name. */
-        author: { name: poster && row.anonymous ? null : name, avatar: poster && row.anonymous ? null : avatar, poster, mine: asker },
+        /* Who asked a round is shown only to that asker (v48: everyone else sees 「?」 · 一位用户, in short rounds and long threads alike). */
+        author: { name: asker ? name : null, avatar: asker ? avatar : null, poster, mine: asker },
         question: hiddenToViewer ? '' : entry.question,
         mentions: hiddenToViewer ? [] : entry.mentionReeIds.map((reeId) => ({ reeId, reeName: named.find((other) => other.id === reeId)?.name ?? '' })).filter((other) => other.reeName),
         status: entry.status,
@@ -620,7 +624,7 @@ export async function threadFor(row: PostRow, viewerId: string | undefined): Pro
         candidates: entry.candidates,
         skipped: entry.skipped,
         createdAt: (entry.publishedAt ?? entry.createdAt).toISOString(),
-        answers: hiddenToViewer ? [] : answers.filter((other) => other.followupId === entry.id && (other.shown || entry.answerState !== 'done')).map((other) => answerView(other, voted, true, own)),
+        answers: hiddenToViewer ? [] : answers.filter((other) => other.followupId === entry.id && (other.shown || entry.answerState !== 'done')).map((other) => answerView(other, voted, true, own, viewerId, unvoted)),
         awaiting: hiddenToViewer ? 0 : (waitingRows.find((other) => other.followupId === entry.id)?.n ?? 0),
         /* A private thread has no requests: its author paid for every Ree when asking. */
         paidRequests: asker && entry.status === 'published' && row.visibility === 'public' ? (requests.find(([key]) => key === entry.id)?.[1] ?? []) : [],

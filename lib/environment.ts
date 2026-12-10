@@ -44,3 +44,14 @@ export function consoleEnvironment(env: Env = process.env, nodeEnv: string | und
   if (env.VERCEL_ENV === 'production' || env.VERCEL_ENV === 'preview') return env.VERCEL_ENV;
   return nodeEnv === 'production' ? 'production' : 'development';
 }
+
+/**
+ * `ADMIN_CREATE_ACCOUNTS`: the console's 新建用户 and 新建 Ree (for a user).
+ * On only when it is `1` or `true`; unset or anything else, both are hidden
+ * and their routes answer 404 as if they did not exist. Read on every
+ * request, so changing it takes a restart and nothing else.
+ */
+export function adminCreateAccounts(env: Env = process.env): boolean {
+  const value = env.ADMIN_CREATE_ACCOUNTS?.trim().toLowerCase();
+  return value === '1' || value === 'true';
+}

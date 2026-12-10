@@ -50,6 +50,18 @@
       "schedule": "50 3 * * *"
     },
     {
+      "path": "/api/cron/purge-mcp-calls",
+      "schedule": "20 4 * * *"
+    },
+    {
+      "path": "/api/cron/bounties",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/self-tests",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/cron/posts",
       "schedule": "*/5 * * * *"
     },

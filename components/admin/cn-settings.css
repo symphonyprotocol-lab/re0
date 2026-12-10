@@ -1,0 +1,43 @@
+/*
+ * The console's settings pages in the mockup's 管理后台 look: 请求限额,
+ * 价格与促销, 兑换码 and 邀请与任务. Lists, tables, sections and fields are
+ * the kit's (components/ui/kit/records.tsx); this file holds only what those
+ * pages place themselves. Every class starts with `cn-settings-`.
+ */
+
+/* A row's actions, side by side. */
+.cn-settings-acts { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px; }
+
+/* 豁免的账号: the limits to exempt from, then the account, a note and 添加. */
+.cn-settings-exempt { display: grid; gap: 10px; min-width: 0; }
+
+/* Two fields or two sections side by side (the mockup's adm-2). */
+.cn-settings-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.cn-settings-2 > * { min-width: 0; }
+.cn-settings-2 > .cn-settings-wide { grid-column: 1 / -1; }
+
+/* A section of settings is a form around a Panel; its fields one under another. */
+.cn-settings-form { display: contents; }
+.cn-settings-fields { display: grid; align-content: start; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.cn-settings-current { font-size: 12.5px; font-weight: 700; }
+.cn-settings-current b { font-weight: 900; }
+
+/* Numbers typed as the mockup draws them: no spin buttons. */
+.cn-settings-num { appearance: textfield; }
+.cn-settings-num::-webkit-inner-spin-button,
+.cn-settings-num::-webkit-outer-spin-button { margin: 0; appearance: none; }
+.cn-settings-switch { color: var(--color-re-muted); font-size: 12.5px; }
+.ui-dense .cn-settings-check.ui-check { font-size: 13.5px; }
+
+/* A code in its row: masked or shown, and 显示 / 隐藏 after it. */
+.cn-settings-code { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
+.cn-settings-code .ui-link { font-size: 12.5px; }
+.cn-settings-code .ui-link:disabled { opacity: 0.45; }
+
+/* The codes just made: a list that scrolls. */
+.cn-settings-codes { max-height: 220px; overflow-y: auto; }
+
+@media (max-width: 880px) {
+  .cn-settings-2 { grid-template-columns: minmax(0, 1fr); }
+}
+

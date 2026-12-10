@@ -242,7 +242,7 @@ export const REE_LIMITS = {
   systemPrompt: 4_000,
   tags: 3,
   tag: 20,
-  sampleQuestions: 3,
+  sampleQuestions: 5,
   sampleQuestion: 160,
 } as const;
 
@@ -314,6 +314,8 @@ export const KNOWLEDGE_URL_MAX = 2_048;
 export const KNOWLEDGE_FOLDER_NAME_MAX = 40;
 /** A website crawl stops at this many pages (2.1). */
 export const SITE_MAX_PAGES = 500;
+/** A website's crawl writes its progress (「正在抓取：32 / 46 个页面」) at most this often. */
+export const CRAWL_PROGRESS_MS = 3_000;
 /** One fetched page, before conversion. */
 export const PAGE_MAX_BYTES = 5 * 1024 * 1024;
 /** A repository: files read per snapshot, the size of one file, and of all of them. */
@@ -420,8 +422,12 @@ export const EXPLORE_BATCH_SIZES = [24, 48, 96] as const;
 /* ------------------------------------------------------------ models, 2.5 */
 
 export const OPENAI_SPEECH_BASE = 'https://api.openai.com/v1';
-export const MODEL_KINDS = ['generation', 'embedding', 'transcription', 'speech'] as const;
+/** The kinds the console offers. */
+export const MODEL_KINDS = ['generation', 'embedding', 'transcription'] as const;
 export type ModelKind = (typeof MODEL_KINDS)[number];
+/** The kinds a stored entry or list may have: also `speech`, whose kept entries nothing uses since videos were retired. */
+export const STORED_MODEL_KINDS = [...MODEL_KINDS, 'speech'] as const;
+export type StoredModelKind = (typeof STORED_MODEL_KINDS)[number];
 
 /** Width of every stored vector column. */
 export const EMBEDDING_DIMENSIONS = 1536;
@@ -449,7 +455,6 @@ export const DEFAULT_MODELS: Record<ModelKind, string> = {
   generation: 'openai/gpt-5-mini',
   embedding: 'openai/text-embedding-3-small',
   transcription: 'openai/whisper-1',
-  speech: 'openai/tts-1',
 };
 
 /* ------------------------------------------------------------- admin, 2.5 */
@@ -569,11 +574,17 @@ export const USER_RATE_LIMITS = {
   domainVerify: [{ windowSeconds: 60, limit: 5 }, { windowSeconds: 3_600, limit: 30 }],
   /* `/api/explore` without a question; a question has its own EXPLORE_RATE_LIMIT. */
   browse: [{ windowSeconds: 60, limit: 120 }, { windowSeconds: 3_600, limit: 2_000 }],
+  /* Starting a pre-publish self-test (six answers and their grading); a Ree's daily ceiling is SELF_TEST_DAILY_LIMIT. */
+  selfTest: [{ windowSeconds: 60, limit: 5 }, { windowSeconds: 3_600, limit: 30 }],
+  /* Publishing through the publish check: each one reads every source again under the Ree's lock. */
+  publish: [{ windowSeconds: 60, limit: 20 }, { windowSeconds: 3_600, limit: 120 }],
+  /* Entering a bounty and withdrawing an entry: each locks the bounty and the Ree. */
+  bountyEntry: [{ windowSeconds: 60, limit: 10 }, { windowSeconds: 3_600, limit: 60 }],
 } as const satisfies Record<string, readonly { windowSeconds: number; limit: number }[]>;
 /** What a console exemption from `USER_RATE_LIMITS` covers unless the administrator picks otherwise: no model-cost routes. */
 export const RATE_LIMIT_EXEMPT_DEFAULT = ['uploadToken', 'browse'] as const satisfies readonly (keyof typeof USER_RATE_LIMITS)[];
 /** Limits whose routes call models and so cost money; the console flags them on exemptions. */
-export const RATE_LIMIT_MODEL_COST = ['ask', 'post', 'postAction'] as const satisfies readonly (keyof typeof USER_RATE_LIMITS)[];
+export const RATE_LIMIT_MODEL_COST = ['ask', 'post', 'postAction', 'selfTest'] as const satisfies readonly (keyof typeof USER_RATE_LIMITS)[];
 /** Quality signals look back this far (2.4). */
 export const QUALITY_WINDOW_DAYS = 30;
 /**
@@ -646,8 +657,9 @@ export const REEMBED_STEP_BUDGET_MS = 240_000;
 export const REEMBED_GRACE_MS = 10 * 60_000;
 /** Chunks one cleanup statement clears (reembed.ts `cleanupEmbeddingSpaces`). */
 export const REEMBED_CLEANUP_BATCH = 500;
-/** Notices per page in the settings list. */
+/** Notices per page in the list, and the other size 每页 offers (v47 notif). */
 export const NOTICE_PAGE_SIZE = 20;
+export const NOTICE_PAGE_SIZES = [NOTICE_PAGE_SIZE, 50] as const;
 /**
  * Prices for the overview's estimated model cost (USD per million tokens, or
  * per minute for transcription). Operational overview estimates only; knowledge billing uses actual supplier costs
@@ -748,47 +760,15 @@ export const PAYOUT_PAYERS_PAGE_SIZE = 20;
 /** Upcoming maturity dates listed on the payout review page. */
 export const PAYOUT_MATURITY_DATES = 6;
 
-/* ------------------------------------------------------- video, 2.6 (step 7) */
+/* --------------------------------------- videos, retired */
 
-/** A Ree's introduction: fixed 15 seconds at 24 fps, 720p (2.6 "规格与缓存"). Users cannot change the length. */
+/** What the script code kept until the second step paces a narration to: 15 seconds at 24 fps. */
 export const VIDEO_FPS = 24;
-export const VIDEO_SECONDS = 15;
-export const VIDEO_FRAMES = VIDEO_FPS * VIDEO_SECONDS;
-/** The short side of either aspect: 1280×720 landscape, 720×1280 portrait. */
-export const VIDEO_SHORT_SIDE = 720;
-export const VIDEO_LONG_SIDE = 1280;
-/**
- * Limits of the script's poster text (the name, positioning, titles and
- * closing line cards and link previews show), counted in characters.
- */
+export const VIDEO_FRAMES = VIDEO_FPS * 15;
+/** Limits of the text saved with a script, counted in characters. */
 export const VIDEO_LIMITS = { name: 20, position: 24, sources: 4, source: 20, question: 30, answer: 50, cta: 16 } as const;
-/**
- * The narrated video types: each tells a different 15-second story from the
- * Ree's knowledge (a product demo, a manual's quick start, a course
- * introduction, an article summary) with an AI voiceover.
- */
-export const VIDEO_TEMPLATES = ['product-demo', 'user-manual', 'course-intro', 'article-summary'] as const;
-export type VideoTemplate = (typeof VIDEO_TEMPLATES)[number];
-/** What an export row may name: the current types and the retired four-shot templates, kept for past exports. */
-export const VIDEO_EXPORT_TEMPLATES = [...VIDEO_TEMPLATES, 'editorial', 'blueprint', 'spotlight'] as const;
-export const VIDEO_ASPECTS = ['16:9', '9:16'] as const;
-export type VideoAspect = (typeof VIDEO_ASPECTS)[number];
-export const VIDEO_DEFAULT_ACCENT = '#127ee3';
-/** Default script price, covering observed development model costs with room for rewrites. */
-export const DEFAULT_VIDEO_SCRIPT_CREDITS = 5;
-/** An MP4 export: each Ree's first is free, then this much; a cache hit is free and does not use up the free one. */
-export const DEFAULT_VIDEO_EXPORT_CREDITS = 50;
-/** An exported 15-second 720p MP4 is a few MB; the upload token allows up to this. */
-export const VIDEO_EXPORT_MAX_BYTES = 60 * 1024 * 1024;
-/** A started export older than this (the tab was closed) is released by `/api/cron/abandon-exports`. */
+/** An export or script left open this long is released by `/api/cron/abandon-exports`. */
 export const VIDEO_EXPORT_ABANDON_MINUTES = 30;
-/** Videos per page on `/videos` (the My Rees sizes). */
-export const VIDEO_PAGE_SIZES = [12, 24, 48] as const;
-/**
- * Bumped whenever the composition in `video/` draws differently, so an
- * export cached under the old drawing is not handed out for the new one.
- */
-export const VIDEO_COMPOSITION_VERSION = 1;
 
 /* ------------------------------------------------------------------ MCP */
 
@@ -810,6 +790,10 @@ export const MCP_RATE_LIMIT = { windowSeconds: 60, perKey: 30, perUser: 60 } as 
  * clicking through three steps); a script with a key could make thousands.
  */
 export const MCP_REE_CREATE_PER_DAY = 20;
+/** MCP call records (`mcp_call`) and the daily counts of unknown keys are deleted after this many days. */
+export const MCP_CALL_DAYS = 90;
+/** Call records shown at a time in Settings → API. */
+export const MCP_CALL_PAGE = 20;
 /** `search_rees` returns at most this many Rees (explore's question search gives 10). */
 export const MCP_SEARCH_MAX = 10;
 /** Ready sources listed by title in `get_ree` for the caller's own Ree. */

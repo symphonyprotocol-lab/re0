@@ -59,3 +59,11 @@ export async function setReeFavorite(userId: string, reeId: string, favorite: bo
     return true;
   });
 }
+
+/** Each of these public Rees' first sample question, for its card's question bubble (收藏). Rees without one are left out. */
+export async function firstSampleQuestions(ids: readonly string[]): Promise<Map<string, string>> {
+  if (!ids.length) return new Map();
+  const rows = await db().select({ id: ree.id, question: sql<string | null>`${ree.sampleQuestions} ->> 0` }).from(ree)
+    .where(and(inArray(ree.id, [...new Set(ids)]), publicRee()));
+  return new Map(rows.filter((row): row is { id: string; question: string } => Boolean(row.question?.trim())).map((row) => [row.id, row.question.trim()]));
+}

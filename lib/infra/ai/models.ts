@@ -17,11 +17,10 @@ import {
   EMBEDDING_DIMENSIONS,
   MODEL_CACHE_MS,
   MODEL_TIMEOUT_MS,
-  OPENAI_SPEECH_BASE,
   type ModelKind,
 } from '@/lib/constants';
 import { mayCarryKey, type GenerationAudience, type ModelTransport } from '@/lib/domain/models';
-import { chainAudience, embeddingModelName, hasFailover, planWithFree, type ChainEntry } from '@/lib/domain/model-failover';
+import { chainAudience, embeddingModelName, planWithFree, type ChainEntry } from '@/lib/domain/model-failover';
 import { failoverEmbeddingModel, failoverLanguageModel, type EmbeddingModelV4, type LanguageModelV4, type Link } from '@/lib/infra/ai/failover';
 import type { GenerationCallContext } from '@/lib/domain/model-calls';
 import { openCredential } from '@/lib/infra/crypto/credentials';
@@ -60,7 +59,6 @@ const ENV_PREFIX: Record<ModelKind, string> = {
   generation: 'GENERATION',
   embedding: 'EMBEDDING',
   transcription: 'TRANSCRIPTION',
-  speech: 'SPEECH',
 };
 
 function env(name: string): string | null {
@@ -71,15 +69,6 @@ function env(name: string): string | null {
 /** The endpoint a kind falls back to with no console entry. */
 export function environmentEndpoint(kind: ModelKind): ModelEndpoint {
   const prefix = ENV_PREFIX[kind];
-  if (kind === 'speech') {
-    const apiKey = env('SPEECH_API_KEY') ?? env('AI_GATEWAY_API_KEY');
-    const model = env('SPEECH_MODEL');
-    return {
-      kind, configId: null, name: 'Vercel AI Gateway', transport: 'gateway',
-      baseUrl: null, model: model ?? DEFAULT_MODELS.speech, apiKey,
-      timeoutMs: MODEL_TIMEOUT_MS.default, source: apiKey || model ? 'environment' : 'default',
-    };
-  }
   /* EMBEDDING_PROVIDER_* are what deployments before the rebuild hold. */
   const legacyKey = kind === 'embedding' ? env('EMBEDDING_PROVIDER_API_KEY') : null;
   const legacyBase =
@@ -127,12 +116,11 @@ function environmentImages(kind: ModelKind): { supportsImages?: boolean } {
  * for an OpenAI-compatible endpoint, the same origin, so a blank key can never
  * send the deployment's credential to a host an operator typed in.
  */
-export async function consoleEndpoint(row: typeof schema.modelConfig.$inferSelect): Promise<ModelEndpoint> {
+export async function consoleEndpoint(row: typeof schema.modelConfig.$inferSelect & { kind: ModelKind }): Promise<ModelEndpoint> {
   let apiKey = await openCredential(row.apiKeyCipher, 'provider');
   if (!row.apiKeyCipher) {
     const fallback = environmentEndpoint(row.kind);
-    apiKey = mayCarryKey(fallback, row) ? fallback.apiKey
-      : row.kind === 'speech' && row.baseUrl === OPENAI_SPEECH_BASE ? env('OPENAI_API_KEY') : null;
+    apiKey = mayCarryKey(fallback, row) ? fallback.apiKey : null;
   }
   return {
     kind: row.kind,
@@ -163,17 +151,18 @@ async function primaryRow(kind: ModelKind, plan: boolean) {
     .from(schema.modelConfig)
     .where(and(eq(schema.modelConfig.kind, kind), eq(plan ? schema.modelConfig.enabledPlan : schema.modelConfig.enabled, true)))
     .limit(1);
-  return row;
+  return row && { ...row, kind };
 }
 
 /** One list's active entries other than its primary, in order. */
 async function storedBackups(kind: ModelKind, audience: 'free' | 'plan' | 'all', primaryId: string) {
-  return db()
+  const rows = await db()
     .select({ config: schema.modelConfig, position: schema.modelChain.position })
     .from(schema.modelChain)
     .innerJoin(schema.modelConfig, eq(schema.modelConfig.id, schema.modelChain.modelConfigId))
     .where(and(eq(schema.modelChain.kind, kind), eq(schema.modelChain.audience, audience), eq(schema.modelChain.active, true), ne(schema.modelChain.modelConfigId, primaryId)))
     .orderBy(asc(schema.modelChain.position));
+  return rows.map((row) => ({ ...row, config: { ...row.config, kind } }));
 }
 
 /** A list: the enabled entry first (it names the primary, as before lists), then its backups. Empty without an enabled entry. */
@@ -181,7 +170,6 @@ async function storedChain(kind: ModelKind, plan: boolean): Promise<ModelEndpoin
   const primary = await primaryRow(kind, plan);
   if (!primary) return [];
   const head = { ...(await consoleEndpoint(primary)), position: 0 };
-  if (!hasFailover(kind)) return [head];
   let backups = await storedBackups(kind, chainAudience(kind, plan ? 'plan' : 'free'), primary.id);
   /* An embedding backup must make the primary's vectors: the same model in the same space, or it is left out. */
   if (kind === 'embedding') {
@@ -193,8 +181,7 @@ async function storedChain(kind: ModelKind, plan: boolean): Promise<ModelEndpoin
 
 /**
  * The entries a request of this kind and audience may use, primary first;
- * the environment's model when no entry is enabled. Speech has one entry (a
- * narration keeps its voice). A Plan list with a primary continues with the
+ * the environment's model when no entry is enabled. A Plan list with a primary continues with the
  * Free list's entries (design Q3); one without falls back to the
  * environment, as before lists existed. Every entry of the embedding list
  * makes the primary's vectors: it reports the primary's space.
@@ -235,11 +222,7 @@ function compatible(endpoint: ModelEndpoint) {
   });
 }
 
-export function endpointHasCredentials(endpoint: ModelEndpoint): boolean {
-  return Boolean(endpoint.apiKey || (endpoint.transport === 'gateway' && (env('VERCEL_OIDC_TOKEN') || env('VERCEL') === '1')));
-}
-
-export function gatewayFor(endpoint: ModelEndpoint) {
+export function gatewayFor(endpoint: Pick<ModelEndpoint, 'apiKey'>) {
   return endpoint.apiKey ? createGateway({ apiKey: endpoint.apiKey }) : gateway;
 }
 

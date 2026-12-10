@@ -40,7 +40,7 @@ export function PostCard({ cover, font }: { cover: CoverData; font: boolean }) {
   const stacked = cover.rees.slice(0, STACK);
   const extra = cover.answers - stacked.length;
   return (
-    <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '52px 64px 50px', position: 'relative', background: PAPER.background, color: PAPER.ink, fontFamily: font ? OG_FONT_FAMILY : undefined }}>
+    <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '52px 64px 50px', position: 'relative', background: PAPER.background, color: PAPER.ink, ...(font ? { fontFamily: OG_FONT_FAMILY } : {}) }}>
       <Rings />
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <OgWordmark size={30} color={PAPER.ink} />
@@ -50,7 +50,7 @@ export function PostCard({ cover, font }: { cover: CoverData; font: boolean }) {
       {first ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '22px 28px', borderRadius: 24, background: PAPER.soft, border: `1.5px solid ${PAPER.line}` }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <ReeTile color={first.color} image={first.image} size={42} />
+            <ReeTile id={first.reeId} name={first.name} color={first.color} image={first.image} size={42} />
             <div style={{ display: 'flex', fontSize: 25, fontWeight: 700 }}>{fitText(first.name, 28, true)}</div>
             {cover.answers > 1 && first.helpful > 0 && (
               <Chip size={17} color={PAPER.accent} background={PAPER.tint}>
@@ -64,7 +64,7 @@ export function PostCard({ cover, font }: { cover: CoverData; font: boolean }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 22, padding: '22px 28px', borderRadius: 24, border: `2px dashed ${PAPER.dashed}` }}>
           <div style={{ display: 'flex' }}>
             {[0, 1, 2].map((index) => (
-              <div key={index} style={{ width: 44, height: 44, marginLeft: index ? -12 : 0, borderRadius: 14, border: `2px dashed ${PAPER.dashed}`, background: PAPER.background }} />
+              <div key={index} style={{ width: 44, height: 44, marginLeft: index ? -12 : 0, borderRadius: 999, border: `2px dashed ${PAPER.dashed}`, background: PAPER.background }} />
             ))}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -79,10 +79,10 @@ export function PostCard({ cover, font }: { cover: CoverData; font: boolean }) {
             <div style={{ display: 'flex' }}>
               {stacked.map((entry, index) => (
                 <div key={index} style={{ display: 'flex', marginLeft: index ? -10 : 0 }}>
-                  <ReeTile color={entry.color} image={entry.image} size={36} ring={PAPER.background} />
+                  <ReeTile id={entry.reeId} name={entry.name} color={entry.color} image={entry.image} size={36} ring={PAPER.background} />
                 </div>
               ))}
-              {extra > 0 && <div style={{ display: 'flex', marginLeft: -10, width: 36, height: 36, borderRadius: 11, background: PAPER.tint, color: PAPER.accent, border: `3px solid ${PAPER.background}`, fontSize: 15, fontWeight: 700, alignItems: 'center', justifyContent: 'center' }}>{`+${extra}`}</div>}
+              {extra > 0 && <div style={{ display: 'flex', marginLeft: -10, width: 36, height: 36, borderRadius: 999, background: PAPER.tint, color: PAPER.accent, border: `3px solid ${PAPER.background}`, fontSize: 15, fontWeight: 700, alignItems: 'center', justifyContent: 'center' }}>{`+${extra}`}</div>}
             </div>
           )}
           {first && <div style={{ display: 'flex', fontSize: 23, color: PAPER.ink }}>{words.answers(cover.answers)}</div>}

@@ -14,6 +14,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 const { ActivitiesView } = await import('@/components/activities/activities-view');
+const { AccountPage } = await import('@/components/account/parts');
 
 const settings = { ...INVITE_DEFAULTS };
 const off = { ...settings, firstReeCredits: 0, firstPostCredits: 0, firstHelpfulCredits: 0 };
@@ -73,7 +74,7 @@ describe('which activities an account can take part in', () => {
 const checkIn = (state: CheckInStatus['state'], used = 3): CheckInStatus => ({ state, credits: state === 'off' ? 0 : 1_500, used, maxDays: 30, windowMonths: 3, windowEndsAt: new Date('2027-02-16T00:00:00Z') });
 const invite = { credits: 5_000, link: 'https://re0.ai/login?invite=ABCDEFGH', copy: { withdrawableNote: true, progress: true, status: null }, ownWithdrawable: 2, ownCap: 20 } as const;
 const render = (activities: Activities, locale: 'zh' | 'en' = 'zh', inviteSummary: Parameters<typeof ActivitiesView>[0]['invite'] = invite) =>
-  renderToStaticMarkup(createElement(I18nProvider, { locale, t: messages(locale), children: createElement(ActivitiesView, { activities, invite: inviteSummary }) }));
+  renderToStaticMarkup(createElement(I18nProvider, { locale, t: messages(locale), children: createElement(AccountPage, { title: messages(locale).invites.activities.title, children: createElement(ActivitiesView, { activities, invite: inviteSummary }) }) }));
 
 describe('the Activities page', () => {
   it('offers the check-in, the open tasks and the invite link to a new account', () => {
@@ -86,7 +87,8 @@ describe('the Activities page', () => {
       checkIn: checkIn('available'),
       state: { visible: true, claimable: true, dot: true },
     });
-    for (const text of ['活动', '每日打卡', '已打卡 3 / 30 天', '>打卡</button>', '新手任务', '已完成 2 / 3', '+2,500 credits', 'href="/rees/new"', '邀请朋友', 'login?invite=ABCDEFGH', '你的可提现邀请奖励：已用 2 / 20 位', 'href="/settings?tab=invite"'])
+    expect(html.match(/<h1[^>]*>[^<]*<\/h1>/g)).toEqual(['<h1 class="ui-h1">活动</h1>']);
+    for (const text of ['每日打卡', '已打卡 3 / 30 天', '>打卡</button>', '新手任务', '已完成 2 / 3', '+2,500 credits', 'href="/rees/new"', '邀请朋友', 'login?invite=ABCDEFGH', '你的可提现邀请奖励：已用 2 / 20 位', 'href="/settings?tab=invite"'])
       expect(html).toContain(text);
     expect(html).not.toContain('今天能领的奖励都已领完');
     /* No dismiss: the page is permanent. */
@@ -109,7 +111,9 @@ describe('the Activities page', () => {
     for (const text of ['你已打卡满 30 天', '已完成全部打卡']) expect(finished).toContain(text);
     expect(finished).not.toContain('>打卡</button>');
     const expired = render({ tasks: open, checkIn: checkIn('expired', 4), state: { visible: true, claimable: true, dot: false } }, 'en');
-    for (const text of ['4 of 30 days', 'Check-in period ended', 'Check-ins are open for 3 months after sign-up; yours ended on']) expect(expired).toContain(text);
+    for (const text of ['Check-in period ended', 'Check-ins are open for 3 months after sign-up; yours ended on']) expect(expired).toContain(text);
+    /* v47: an ended check-in shows no progress beside its heading. */
+    expect(expired).not.toContain('4 of 30 days');
     const offTasks = render({ tasks: [{ key: 'signup', done: true, credits: null }], checkIn: checkIn('available', 0), state: { visible: true, claimable: true, dot: true } });
     expect(offTasks).toContain('目前没有新手任务奖励');
     expect(offTasks).not.toContain('已完成 1 / 1');
@@ -151,5 +155,22 @@ describe('the Activities page', () => {
     const closed = render({ tasks: [{ key: 'signup', done: true, credits: 1 }], checkIn: checkIn('done_today'), state: { visible: true, claimable: true, dot: true } }, 'en', { ...invite, copy: { withdrawableNote: false, progress: false, status: 'closed' } });
     expect(closed).toContain('See your invitations');
     expect(closed).not.toContain('login?invite=');
+  });
+
+  it('names its three regions after their headings, and lists the check-in and each task', () => {
+    const html = render({
+      tasks: [
+        { key: 'signup', done: true, credits: 10_000 },
+        { key: 'first_ree', done: false, credits: 2_500 },
+        { key: 'first_post', done: true, credits: 1_000 },
+      ],
+      checkIn: checkIn('available'),
+      state: { visible: true, claimable: true, dot: true },
+    });
+    const regions = [...html.matchAll(/<section aria-labelledby="([^"]+)"/g)].map((match) => html.match(new RegExp(`<h2 id="${match[1]}">([^<]*)</h2>`))?.[1]);
+    expect(regions).toEqual(['每日打卡', '新手任务', '邀请朋友']);
+    /* v47: the check-in is one line under its heading; the tasks are a list. */
+    expect(html).toMatch(/<section aria-labelledby="activities-check-in"[^>]*><div class="acct-card-head">.*?<\/div><div class="acct-row">/);
+    expect([...html.matchAll(/<ol[^>]*role="list"[^>]*>(.*?)<\/ol>/g)].map((match) => match[1]!.match(/<li /g)!.length)).toEqual([3]);
   });
 });

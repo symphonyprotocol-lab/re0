@@ -1,0 +1,63 @@
+/*
+ * The parts of a long record form (editor.tsx), from the mockup's 管理后台 ·
+ * 悬赏 editor: adm-ed, adm-col, adm-2, tagin and tg, edtb, rub and para,
+ * kind. Every class starts with `ui-` and only means something inside a
+ * `.ui` root. Drawn at the console's size, the only place that uses them.
+ */
+
+.ui-ed { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 12px; }
+.ui-ed-col { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.ui-ed-side { position: sticky; top: var(--ui-ed-top, 12px); }
+
+.ui-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+
+.ui-tagin { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px; border: 2px solid var(--color-re-line); border-radius: 12px; background: var(--color-re-card); }
+.ui-tagin:focus-within { border-color: var(--color-re-coral-ring); box-shadow: 0 0 0 4px rgb(255 90 60 / 0.12); }
+.ui-tagin.is-off { opacity: 0.6; }
+.ui-tg { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 2px 10px; border-radius: var(--radius-re-pill); background: var(--color-re-bg); font-size: 12px; font-weight: 800; overflow-wrap: anywhere; }
+.ui-tg.is-muted { outline: 1.5px dashed var(--color-re-line); outline-offset: -1.5px; background: transparent; color: var(--color-re-muted); font-weight: 700; }
+.ui-tg button { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: var(--color-re-muted); cursor: pointer; }
+.ui-tg button:hover:not(:disabled) { background: var(--color-re-line); color: var(--color-re-ink); }
+.ui-tg svg { width: 12px; height: 12px; }
+.ui-tagin input { flex: 1; min-width: 120px; border: 0; outline: 0; background: transparent; color: var(--color-re-ink); font: 700 12.5px var(--font-re); }
+.ui-tagin input::placeholder { color: var(--color-re-faint); }
+
+.ui-edtb { display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 10px; background: var(--color-re-bg); }
+.ui-edtb button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: #3d4058; font-size: 13px; cursor: pointer; }
+.ui-edtb button:hover:not(:disabled) { background: var(--color-re-card); }
+.ui-edtb button:disabled { opacity: 0.45; cursor: not-allowed; }
+.ui-edtb svg { width: 14px; height: 14px; }
+.ui-edtb-sp { flex: 1; }
+
+.ui-lines { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.ui-lines > li { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 5px 8px; border-radius: 8px; background: var(--color-re-bg); font-size: 12.5px; font-weight: 700; }
+.ui-lines > li > .ui-act { height: 18px; }
+.ui-lines > li > svg { flex: none; width: 13px; height: 13px; color: var(--color-re-ok); }
+.ui-lines.is-info > li > svg { color: var(--color-re-info); }
+.ui-lines > li.is-add { padding: 0; background: transparent; }
+.ui-lines > li.is-add > button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 8px; color: var(--color-re-coral-600); font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.ui-lines > li.is-add > button:hover:not(:disabled) { background: var(--color-re-bg); }
+.ui-lines > li.is-add > button:disabled { opacity: 0.45; cursor: not-allowed; }
+.ui-lines > li.is-add svg { width: 13px; height: 13px; color: var(--color-re-coral-600); }
+.ui-line-input { flex: 1; min-width: 0; margin: -3px -4px; padding: 2px 4px; border: 0; border-radius: 6px; background: transparent; color: var(--color-re-ink); font: inherit; line-height: 1.4; resize: none; overflow: hidden; field-sizing: content; }
+.ui-line-input:focus { outline: 2px solid var(--color-re-coral-ring); background: var(--color-re-card); }
+.ui-line-input:disabled { color: inherit; }
+
+.ui-kind { display: inline-block; padding: 0 8px; border-radius: var(--radius-re-pill); background: var(--color-re-bg); color: #4a4f6c; font-size: 11px; font-weight: 800; white-space: nowrap; }
+.ui-kind.is-neg { background: #f1edfb; color: #5b3fb0; }
+
+@media (max-width: 1100px) {
+  .ui-ed { grid-template-columns: minmax(0, 1fr); }
+  .ui-ed-side { position: static; }
+}
+@media (max-width: 680px) {
+  .ui-pair { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .ui-tagin input,
+  .ui-line-input { font-size: 16px; }
+}
+@media (pointer: coarse) {
+  .ui-edtb button { width: 44px; height: 44px; }
+  .ui-tg button { width: 28px; height: 28px; }
+}

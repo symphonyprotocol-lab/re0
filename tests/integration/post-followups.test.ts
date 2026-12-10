@@ -140,6 +140,15 @@ describeWithDb('follow-ups in a post (追问)', () => {
     expect(view.followups[0]!.answers.map((entry) => entry.reeId)).toEqual([near.reeId]);
     expect(view.followups[0]!.spent).toBeNull();
     expect((await posts.getPost(postId, reader))!.followups[0]!.spent).toBe(BASE);
+    /* Who asked a round reaches only that asker: a visitor and the post's author get no name or picture. */
+    const [{ readerName } = { readerName: '' }] = await db().select({ readerName: schema.user.name }).from(schema.user).where(eq(schema.user.id, reader));
+    expect(readerName).toBeTruthy();
+    for (const viewer of [undefined, author]) {
+      const round = (await posts.getPost(postId, viewer))!.followups[0]!;
+      expect(round.author).toEqual({ name: null, avatar: null, poster: false, mine: false });
+      expect(JSON.stringify(round)).not.toContain(readerName);
+    }
+    expect((await posts.getPost(postId, reader))!.followups[0]!.author).toMatchObject({ name: readerName, mine: true });
     /* The Ree page still lists the first round only. */
     expect((await posts.answeredPostCounts([near.reeId])).get(near.reeId)).toBe(1);
 
@@ -156,7 +165,9 @@ describeWithDb('follow-ups in a post (追问)', () => {
     const context = later[0]!.turns!.map((turn) => turn.content).join('\n');
     expect(context).toContain('And for a gift card?');
     expect(context).toContain(`Follow-up from ${near.reeId}.`);
-    expect((await posts.getPost(postId))!.followups[1]).toMatchObject({ author: { poster: true } });
+    expect((await posts.getPost(postId))!.followups[1]!.author).toEqual({ name: null, avatar: null, poster: false, mine: false });
+    expect((await posts.getPost(postId, reader))!.followups[1]!.author).toEqual({ name: null, avatar: null, poster: false, mine: false });
+    expect((await posts.getPost(postId, author))!.followups[1]!.author).toMatchObject({ poster: true, mine: true });
     /* No notice to the author for their own follow-up. */
     expect(await db().select().from(schema.notice).where(and(eq(schema.notice.userId, author), eq(schema.notice.kind, 'post_followup')))).toHaveLength(1);
   });

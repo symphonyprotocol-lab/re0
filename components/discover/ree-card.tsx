@@ -3,23 +3,19 @@
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import type { ReeCard as Card } from '@/lib/services/explore';
 import { useI18n } from '@/i18n/client';
-import { fill, formatNumber } from '@/i18n/format';
+import { fill, formatNumber, plural } from '@/i18n/format';
 import { Icon } from '@/components/ui/icons';
 import { RoleBadge } from '@/components/discover/role-badge';
 import { ReeFavoriteButton } from '@/components/rees/ree-favorite-button';
 import { ReeCardCover } from '@/components/rees/ree-card-cover';
 import { ReeCardMetrics } from '@/components/discover/ree-card-metrics';
-import { VideoPlaceholder } from '@/components/video/video-cover';
-import { IntroCoverFrame } from '@/components/video/intro-cover-frame';
-import type { IntroProps } from '@/lib/domain/video';
-import './ree-video-card.css';
+import { DefaultCover } from '@/components/rees/default-cover';
+import './ree-cover-card.css';
 
-/**
- * A Ree's 16:9 card image, falling back to the intro still or placeholder.
- */
-export function ReeCover({ ree }: { ree: Pick<Card, 'name' | 'avatarBlob' | 'color'> & { coverBlob?: string | null; video?: IntroProps | null } }) {
+/** A Ree's 16:9 card image: its uploaded cover, else the default one. */
+export function ReeCover({ ree }: { ree: Pick<Card, 'id' | 'name' | 'color'> & { coverBlob?: string | null } }) {
   if (ree.coverBlob) return <img src={`/media/${ree.coverBlob}`} alt="" loading="lazy" className="aspect-video w-full object-cover" />;
-  return ree.video ? <IntroCoverFrame video={ree.video} lazy /> : <VideoPlaceholder ree={ree} />;
+  return <DefaultCover id={ree.id} name={ree.name} color={ree.color} />;
 }
 
 /**
@@ -38,9 +34,9 @@ export function ReeCardView({ ree, from, favorite, viewerId, pinned = false }: {
   const n = (value: number) => formatNumber(value, locale);
   const href = `/r/${ree.slug}`;
   return (
-    <article className={`dot-card discovery-card ree-video-card${pinned ? ' is-pinned' : ''}`} aria-label={ree.name}>
+    <article className={`dot-card discovery-card ree-cover-card${pinned ? ' is-pinned' : ''}`} aria-label={ree.name}>
       {pinned && <span className="discovery-pin">{c.pinned}</span>}
-      <ReeCardCover ree={ree} href={href} label={fill(c.view, { name: ree.name })} video={ree.video} />
+      <ReeCardCover ree={ree} href={href} label={fill(c.view, { name: ree.name })} />
       <div className="ree-card-info">
         <div className="flex items-start gap-2">
           <p className="description min-w-0 flex-1">{ree.description}</p>
@@ -49,7 +45,7 @@ export function ReeCardView({ ree, from, favorite, viewerId, pinned = false }: {
         {ree.excerpt && <p className="match-excerpt">“{ree.excerpt}”</p>}
         <div className="dot-sources">
           <Icon name="file" />
-          {fill(c.sources, { n: n(ree.sources) })}
+          {fill(plural(ree.sources, c.sources), { n: n(ree.sources) })}
           <span className="discovery-author">
             {ree.ownerName}
             <RoleBadge role={ree.role} />

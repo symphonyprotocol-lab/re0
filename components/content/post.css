@@ -1,0 +1,92 @@
+/* A post's card and pieces (components/content/post-card.tsx, post-parts.tsx). */
+.pcard { display: grid; gap: 10px; }
+.pcard > * { min-width: 0; }
+.pcard-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
+.pcard-meta > b { min-width: 0; color: var(--color-re-ink); font-weight: 800; overflow-wrap: anywhere; }
+.post-person { display: inline-grid; flex: none; place-items: center; overflow: hidden; border-radius: 50%; background: var(--color-re-person-bg); color: var(--color-re-person-text); font-size: 10px; font-weight: 900; line-height: 1; }
+/* The viewer's own. */
+.post-person.is-me { background: linear-gradient(135deg, var(--color-re-c1), var(--color-re-c2)); color: #fff; }
+.post-person img { width: 100%; height: 100%; object-fit: cover; }
+.post-person svg { width: 55%; height: 55%; }
+
+/* Two classes: kit.css gives every heading its own line height and wrapping. */
+.pcard .pcard-q { justify-self: start; max-width: 100%; border-radius: 18px 18px 18px 4px; background: var(--color-re-ink); color: #fff; font-size: 15.5px; font-weight: 800; line-height: 1.45; overflow-wrap: anywhere; text-wrap: wrap; }
+.pcard-q a { display: block; padding: 10px 14px; border-radius: inherit; white-space: pre-line; }
+.pcard-q a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pcard-channels { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; }
+.post-tag { color: var(--color-re-info-text); font-weight: 800; overflow-wrap: anywhere; }
+.post-tag:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.pcard-a { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 8px; }
+.pcard-a > div { min-width: 0; max-width: 100%; padding: 9px 13px; border-radius: 18px 18px 18px 4px; background: var(--color-re-bg); box-shadow: 0 4px 12px rgb(32 34 58 / 0.06); font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.pcard-a b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--c, var(--color-re-ink)); font-size: 12px; font-weight: 900; }
+.pcard-a p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.pcard-a .ui-cite { background: var(--color-re-card); }
+.pcard-a.is-ai > div { border: 2px dashed var(--color-re-line); background: transparent; color: var(--color-re-muted); }
+.pcard-a.is-ai b { color: var(--color-re-muted); }
+.pcard-ai { display: grid; place-items: center; width: 30px; height: 30px; border: 2px dashed var(--color-re-faint); border-radius: 50%; color: var(--color-re-muted); }
+.pcard-ai svg { width: 15px; height: 15px; }
+.pcard-empty { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border: 2px dashed var(--color-re-line); border-radius: 18px 18px 18px 4px; color: var(--color-re-muted); font-size: 13px; }
+.pcard-empty > svg { flex: none; width: 16px; height: 16px; margin-top: 3px; }
+.pcard-empty > div { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+.pcard-empty b { color: var(--color-re-ink); font-weight: 800; }
+
+.pcard-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.pcard-foot > .ui-link { font-size: 13px; }
+/*
+ * The buttons sit in the foot's own row, after a spacer (v47 .pc-foot .sp):
+ * on one line they end at the right; wrapped under the link, they start at
+ * the left.
+ */
+.pcard-acts { display: contents; }
+.pcard-acts::before { content: ''; flex: 1 0 0; }
+
+.post-cat { margin-left: 4px; padding: 2px 9px; border-radius: var(--radius-re-pill); background: var(--color-re-bg); color: var(--color-re-muted); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.post-vis { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: var(--radius-re-pill); background: var(--color-re-info-bg); color: var(--color-re-info-text); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.post-vis.is-private { background: var(--color-re-private-bg); color: var(--color-re-private-text); }
+.post-vis svg { flex: none; width: 12px; height: 12px; }
+.post-qstrip { display: grid; grid-template-columns: auto 30px minmax(0, 1fr); align-items: start; gap: 8px; padding: 10px 12px; border-left: 3px solid var(--color-re-c2); border-radius: 16px; background: var(--color-re-bg); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.post-qstrip-l { padding-top: 6px; color: var(--color-re-muted); font-size: 11px; font-weight: 900; }
+.post-qstrip b { display: block; font-size: 12.5px; font-weight: 900; }
+a.post-qstrip:hover b { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 680px) {
+  .post-qstrip { grid-template-columns: 30px minmax(0, 1fr); }
+  .post-qstrip-l { grid-column: 1 / -1; padding-top: 0; }
+}
+.pquote { display: grid; gap: 6px; padding: 10px 14px; border-left: 3px solid var(--color-re-c2); border-radius: 16px; background: var(--color-re-bg); font-size: 13px; overflow-wrap: anywhere; }
+a.pquote:hover .pquote-q { text-decoration: underline; text-underline-offset: 3px; }
+.pquote.is-gone { border-left-color: var(--color-re-faint); color: var(--color-re-muted); }
+.pquote > * { min-width: 0; }
+.pquote-by { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
+.pquote-by b { color: var(--color-re-ink); font-weight: 800; }
+.pquote-q { font-weight: 800; }
+.pquote-a { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+.pquote-a b { display: block; font-size: 12px; font-weight: 900; }
+
+/* On its author's own list (post-mine.tsx, v47 mpCard). */
+.pcard-me .post-person { font-size: 13px; background: linear-gradient(135deg, var(--color-re-c1), var(--color-re-c2)); color: #fff; }
+.pcard-x { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pcard-x-img { display: block; flex: none; width: 84px; height: 64px; overflow: hidden; border-radius: var(--radius-re-icon); background: var(--color-re-bg); }
+.pcard-x-img img { width: 100%; height: 100%; object-fit: cover; }
+.pcard-x-n, .pcard-fine { color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
+.pcard-ai-q { display: grid; gap: 2px; padding: 9px 12px; border-left: 3px solid var(--color-re-c2); border-radius: 14px; background: var(--color-re-bg); font-size: 13.5px; font-weight: 700; overflow-wrap: anywhere; }
+.pcard-ai-q small { color: var(--color-re-muted); font-size: 11.5px; font-weight: 800; }
+.pcard-st { display: flex; align-items: flex-start; gap: 8px; padding: 9px 12px; border-radius: 14px; background: var(--color-re-bg); color: var(--color-re-muted); font-size: 13px; font-weight: 700; }
+.pcard-st > svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
+.pcard-st > span { min-width: 0; overflow-wrap: anywhere; }
+.pcard-st a { font-weight: 900; text-decoration: underline; }
+.pcard-st.is-warn { background: var(--color-re-warn-bg); color: var(--color-re-warn-text); }
+.pcard-st.is-err { background: var(--color-re-err-bg); color: var(--color-re-err-text); }
+.pcard.is-mine .pcard-foot { gap: 6px; padding-top: 4px; }
+.pcard-more { gap: 5px; font-size: 13px; }
+
+/* Lists that load as they scroll (post-list.tsx). */
+.post-list { display: grid; gap: 12px; }
+.post-list > * { min-width: 0; }
+.list-foot { display: grid; justify-items: center; gap: 10px; min-height: 1px; padding-top: 4px; text-align: center; }
+.list-foot > [aria-busy] { justify-self: stretch; text-align: start; }
+
+@media (pointer: coarse) {
+  .pcard-foot > .ui-link, .post-tag { min-height: 44px; display: inline-flex; align-items: center; }
+  .pcard-q a { min-height: 44px; }
+}

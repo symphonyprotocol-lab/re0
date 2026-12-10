@@ -169,9 +169,9 @@ describeWithDb('public Q&A', () => {
     await db().update(schema.ree).set({ publicQaEnabled: false }).where(eq(schema.ree.id, reeId));
     expect((await qa.listPublicQa(reeId))!.total).toBe(0);
     expect((await visitorPublished(reeId, QUESTION))).toBe('skipped');
-    expect((await reeCards([reeId], new Map(), { includeIntros: false }))[0]?.publicQa).toBe(0);
+    expect((await reeCards([reeId]))[0]?.publicQa).toBe(0);
     await db().update(schema.ree).set({ publicQaEnabled: true }).where(eq(schema.ree.id, reeId));
-    expect((await reeCards([reeId], new Map(), { includeIntros: false }))[0]?.publicQa).toBe(2);
+    expect((await reeCards([reeId]))[0]?.publicQa).toBe(2);
 
     expect(await qa.ownerAct(ownerId, reeId, older.id, 'hide')).toBe(true);
     expect((await qa.listPublicQa(reeId))!.items.map((item) => item.id)).not.toContain(older.id);
@@ -251,7 +251,7 @@ describeWithDb('public Q&A', () => {
       await privatePosts.processPrivatePost(made.id);
     }
     await computeRanks();
-    const [card] = await reeCards([reeId], new Map(), { includeIntros: false });
+    const [card] = await reeCards([reeId]);
     expect(card?.asked7).toBe(2);
     expect(card?.lastAnsweredAt).not.toBeNull();
   });

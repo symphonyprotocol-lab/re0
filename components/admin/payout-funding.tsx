@@ -1,21 +1,22 @@
-import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
-import { Fragment, type ReactNode } from 'react';
 import { PAYOUT_REVIEW_SIGNALS, QUERY_FEE } from '@/lib/constants';
 import type { FundingFlag, PayoutFundingSummary } from '@/lib/domain/payout-funding';
 import type { FundingLine, PayoutFunding } from '@/lib/services/payout-funding';
 import type { Messages } from '@/i18n';
 import type { Locale } from '@/i18n/locale';
-import { fill, formatDate, formatNumber } from '@/i18n/format';
+import { fill, formatNumber } from '@/i18n/format';
 import { CI } from '@/components/admin/console-icon';
-import { Person, RecordsTable, Subline, Tag } from '@/components/admin/list-kit';
-import { creditsUsd } from '@/components/admin/payout-kit';
+import { LinkPager, Person, RecordsTable, Subline, Tag } from '@/components/admin/list-kit';
+import { shortDay } from '@/components/admin/payout-kit';
+import { Fine, KeyValues, Panel, StatGrid } from '@/components/ui/kit/records';
+import './cn-money.css';
 
 const percent = (share: number) => `${Math.round(share * 1000) / 10}%`;
 const DAY_MS = 86_400_000;
+const FLAGS: FundingFlag[] = ['top_payer', 'fresh_payers', 'exclusive_payers', 'max_fee', 'refunded', 'invite_funded', 'shared_identity'];
 
-/** Each raised flag, worded with its numbers and threshold. */
-function flagText(t: Messages, flag: FundingFlag, s: PayoutFundingSummary, locale: Locale): string {
-  const f = t.consolePayouts.funding.flags;
+/** Each signal, worded with its numbers and threshold: the full warning when raised, a short all-clear when not. */
+function flagText(t: Messages, flag: FundingFlag, s: PayoutFundingSummary, locale: Locale, raised: boolean): string {
+  const f = raised ? t.consolePayouts.funding.flags : t.consolePayouts.funding.ok;
   const signals = PAYOUT_REVIEW_SIGNALS;
   switch (flag) {
     case 'top_payer':
@@ -35,117 +36,140 @@ function flagText(t: Messages, flag: FundingFlag, s: PayoutFundingSummary, local
   }
 }
 
-function rows(items: [ReactNode, ReactNode][]) {
-  return (
-    <div className="review-checklist">
-      {items.map(([label, value], index) => (
-        <div key={index}>
-          <span>{label}</span>
-          <strong>{value}</strong>
-        </div>
-      ))}
-    </div>
-  );
-}
+type Props = { t: Messages; locale: Locale; data: PayoutFunding };
 
 /**
- * The review page's "资金来源与付款人" (review H2): who paid for the earned
- * credits a payout draws on, from what, the signals worth a second look, and
- * the applicant's earnings by maturity. Read-only; approval is decided
- * elsewhere on the page, as before.
+ * 资金来源和付费人: the figures behind the credits a payout draws on, then
+ * every review signal, raised (warn) or clear (ok). A review aid only.
  */
-export function PayoutFundingCards({ t, locale, data, pageHref, back, now = new Date() }: { t: Messages; locale: Locale; data: PayoutFunding; pageHref: (page: number) => string; back: string; now?: Date }) {
+export function FundingSummaryCard({ t, locale, data }: Props) {
   const f = t.consolePayouts.funding;
   const s = data.summary;
   const n = (value: number) => formatNumber(value, locale);
-  const credits = (value: number) => `${n(value)} credits · ${creditsUsd(value)}`;
-  const pages = Math.max(1, Math.ceil(data.payers.total / data.payers.size));
-  const page = data.payers.page;
-  const sources = s.sources;
-  const m = data.maturity;
+  const untraced = Math.max(0, s.drawn - s.traced);
   return (
-    <>
-      <section className="card payout-detail-card">
-        <h2>{f.title}</h2>
-        <p className="form-hint mb16">{f.lede}</p>
-        {rows([
-          [f.drawn, credits(s.drawn)],
-          [f.traced, credits(s.traced)],
-          [f.drawnInvite, credits(s.drawnInvite)],
-          [f.ownerInvited, n(s.ownerInvited)],
-          [f.payers, n(s.payers)],
-          [f.questions, n(s.questions)],
-          [f.topShare, s.payers ? percent(s.topShare) : '—'],
-          [f.top3Share, s.payers ? percent(s.top3Share) : '—'],
+    <Panel title={f.title}>
+      <StatGrid
+        items={[
+          { value: n(s.drawn), label: f.kpi.drawn },
+          { value: s.drawn ? percent(s.traced / s.drawn) : '—', label: f.kpi.traced },
+          { value: n(s.payers), label: f.kpi.payers },
+          { value: s.payers ? percent(s.topShare) : '—', label: f.kpi.topShare },
+          { value: s.payers ? percent(s.top3Share) : '—', label: f.kpi.top3Share },
+          { value: n(s.ownerInvited), label: f.kpi.ownerInvited },
+          { value: n(s.questions), label: f.kpi.questions },
+          { value: s.drawn ? percent(untraced / s.drawn) : '—', label: f.kpi.untraced },
+        ]}
+      />
+      <div>
+        {FLAGS.map((flag) => {
+          const raised = s.flags.includes(flag);
+          return (
+            <p key={flag} className={`cn-flag ${raised ? 'is-warn' : 'is-ok'}`}>
+              <CI name={raised ? 'alert' : 'check'} />
+              <span>{flagText(t, flag, s, locale, raised)}</span>
+            </p>
+          );
+        })}
+      </div>
+      {untraced > 0 && <Fine>{fill(f.untraced, { credits: n(untraced) })}</Fine>}
+      <Fine>{f.aid}</Fine>
+    </Panel>
+  );
+}
+
+/** 付款人: who paid for those credits, largest first, a page at a time (question counts only). */
+export function FundingPayersCard({ t, locale, data, pageHref, back, now = new Date() }: Props & { pageHref: (page: number) => string; back: string; now?: Date }) {
+  const f = t.consolePayouts.funding;
+  const n = (value: number) => formatNumber(value, locale);
+  return (
+    <Panel title={f.payersTitle}>
+      <RecordsTable
+        label={f.payersTitle}
+        empty={f.noPayers}
+        widths={[1.5, 1.1, 0.7, 0.8, 1.5]}
+        head={[f.columns.payer, f.columns.credits, f.columns.questions, f.columns.age, f.columns.signals]}
+        rows={data.payers.items.map((payer) => [
+          <Person key="payer" name={payer.name} email={payer.email} href={`/admin/users/${payer.userId}?from=${back}`} />,
+          `${n(payer.credits)} · ${percent(payer.share)}`,
+          n(payer.questions),
+          fill(f.ageDays, { n: Math.max(0, Math.floor((now.getTime() - payer.createdAt.getTime()) / DAY_MS)) }),
+          payer.disabled || payer.fresh || payer.exclusive || payer.sharesIdentity ? (
+            <span key="signals" className="cn-money-inline">
+              {payer.disabled && <Tag tone="red">{f.tags.disabled}</Tag>}
+              {payer.fresh && <Tag tone="orange">{f.tags.fresh}</Tag>}
+              {payer.exclusive && <Tag tone="orange">{f.tags.exclusive}</Tag>}
+              {payer.sharesIdentity && <Tag tone="red">{f.tags.shared}</Tag>}
+            </span>
+          ) : (
+            '—'
+          ),
         ])}
-        {s.traced < s.drawn && <p className="form-hint mt16">{fill(f.untraced, { credits: n(s.drawn - s.traced) })}</p>}
-        <h3 className="payout-funding-subtitle">{f.flagsTitle}</h3>
-        {s.flags.length ? (
-          <ul className="payout-funding-flags">
-            {s.flags.map((flag) => (
-              <li key={flag}>
-                <CI name="info" />
-                <span>{flagText(t, flag, s, locale)}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="form-hint">{f.noFlags}</p>
-        )}
-        <h3 className="payout-funding-subtitle">{f.sourcesTitle}</h3>
-        {rows([
+      />
+      <LinkPager t={t} page={data.payers.page} total={data.payers.total} size={data.payers.size} href={pageHref} sizes={[]} />
+      <Fine>{f.payersNote}</Fine>
+    </Panel>
+  );
+}
+
+/** 查询费由哪些余额支付: what the questions behind the payout were paid from, in credits. */
+export function FundingSourcesCard({ t, locale, data }: Props) {
+  const f = t.consolePayouts.funding;
+  const n = (value: number) => formatNumber(value, locale);
+  const sources = data.summary.sources;
+  return (
+    <Panel title={f.sourcesTitle}>
+      <KeyValues
+        items={[
           [f.sources.paid, n(sources.paid)],
           [f.sources.invite, n(sources.invite)],
+          [f.sources.bounty, n(sources.bounty)],
           [f.sources.refunded, n(sources.refunded)],
           [f.sources.welcome, n(sources.welcome)],
           [f.sources.redeemed, n(sources.redeemed)],
           [f.sources.console, n(sources.console)],
           [f.sources.earnedFree, n(sources.earnedFree)],
-          [f.drawnRefunded, n(s.drawnRefunded)],
-        ])}
-        <p className="form-hint mt16">{f.sourcesNote}</p>
-      </section>
-      <section className="card payout-detail-card">
-        <h2>{f.payersTitle}</h2>
-        <RecordsTable
-          label={f.payersTitle}
-          empty={f.noPayers}
-          head={[f.columns.payer, f.columns.credits, f.columns.questions, f.columns.age, f.columns.signals]}
-          rows={data.payers.items.map((payer) => [
-            <Person key="payer" name={payer.name} email={payer.email} href={`/admin/users/${payer.userId}?from=${back}`} />,
-            <Fragment key="credits">
-              <strong className="mono">{n(payer.credits)}</strong>
-              <Subline>{fill(f.share, { share: percent(payer.share) })}</Subline>
-            </Fragment>,
-            <span key="questions">{n(payer.questions)}</span>,
-            <span key="age">{fill(f.ageDays, { n: Math.max(0, Math.floor((now.getTime() - payer.createdAt.getTime()) / DAY_MS)) })}</span>,
-            <span key="signals" className="payout-funding-tags">
-              {payer.disabled && <Tag tone="red">{f.tags.disabled}</Tag>}
-              {payer.fresh && <Tag tone="orange">{f.tags.fresh}</Tag>}
-              {payer.exclusive && <Tag tone="orange">{f.tags.exclusive}</Tag>}
-              {payer.sharesIdentity && <Tag tone="red">{f.tags.shared}</Tag>}
-              {!payer.disabled && !payer.fresh && !payer.exclusive && !payer.sharesIdentity && '—'}
-            </span>,
-          ])}
-        />
-        {pages > 1 && (
-          <nav className="payout-funding-pager" aria-label={f.payersTitle}>
-            {page > 1 ? <Link href={pageHref(page - 1)} className="text-link">{f.previous}</Link> : <span />}
-            <span>{fill(f.page, { page, pages })}</span>
-            {page < pages ? <Link href={pageHref(page + 1)} className="text-link">{f.next}</Link> : <span />}
-          </nav>
-        )}
-      </section>
-      <section className="card payout-detail-card">
-        <h2>{f.maturityTitle}</h2>
-        {rows([
-          [f.withdrawable, credits(m.withdrawable)],
-          [f.maturing, credits(m.maturing)],
-          ...m.schedule.map((entry) => [fill(f.maturesOn, { date: formatDate(entry.date, locale) }), n(entry.credits)] as [ReactNode, ReactNode]),
-          ...(m.later > 0 ? [[f.later, n(m.later)] as [ReactNode, ReactNode]] : []),
-          [f.locked, credits(m.locked)],
-        ])}
-      </section>
+        ]}
+      />
+      <Fine>{f.sourcesNote}</Fine>
+    </Panel>
+  );
+}
+
+/** 申请人的收入状态: the applicant's earned credits by maturity. */
+export function FundingMaturityCard({ t, locale, data, now = new Date() }: Props & { now?: Date }) {
+  const f = t.consolePayouts.funding;
+  const n = (value: number) => formatNumber(value, locale);
+  const m = data.maturity;
+  return (
+    <Panel title={f.maturityTitle}>
+      <KeyValues
+        items={[
+          [f.withdrawable, n(m.withdrawable)],
+          [f.maturing, n(m.maturing)],
+          ...m.schedule.map((entry) => [fill(f.maturesOn, { date: shortDay(entry.date, locale, now) }), n(entry.credits)] as const),
+          ...(m.later > 0 ? [[f.later, n(m.later)] as const] : []),
+          [f.locked, n(m.locked)],
+        ]}
+      />
+    </Panel>
+  );
+}
+
+/**
+ * The review page's funding parts in the mockup's order: the summary, the
+ * payers, then the sources and the applicant's earnings side by side. The
+ * detail page places them itself; this keeps them together elsewhere.
+ */
+export function PayoutFundingCards({ t, locale, data, pageHref, back, now = new Date() }: Props & { pageHref: (page: number) => string; back: string; now?: Date }) {
+  return (
+    <>
+      <FundingSummaryCard t={t} locale={locale} data={data} />
+      <FundingPayersCard t={t} locale={locale} data={data} pageHref={pageHref} back={back} now={now} />
+      <div className="cn-2">
+        <FundingSourcesCard t={t} locale={locale} data={data} />
+        <FundingMaturityCard t={t} locale={locale} data={data} now={now} />
+      </div>
     </>
   );
 }
@@ -155,7 +179,7 @@ export function FundingSummaryLine({ t, line }: { t: Messages; line: FundingLine
   const f = t.consolePayouts.funding;
   if (!line || line.payers === 0) return <Subline>{f.lineEmpty}</Subline>;
   return (
-    <Subline className={line.flags.length ? 'payout-funding-flagged' : ''}>
+    <Subline className={line.flags.length ? 'cn-money-flagged' : ''}>
       {fill(f.line, { payers: line.payers, share: percent(line.topShare) })}
       {line.flags.length > 0 && ` · ${fill(f.lineFlags, { n: line.flags.length })}`}
     </Subline>

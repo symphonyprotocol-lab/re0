@@ -15,7 +15,7 @@ import {
 } from '@/lib/domain/post-images';
 import { uploadToBlob } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
-import { fill } from '@/i18n/format';
+import { fill, plural } from '@/i18n/format';
 import { Icon } from '@/components/ui/icons';
 
 const MB = POST_IMAGE_MAX_BYTES / 1024 / 1024;
@@ -82,12 +82,17 @@ async function uploadPostImage(file: File): Promise<{ pathname: string } | { err
   return uploaded;
 }
 
-interface Attachment {
+export interface Attachment {
   key: string;
   /** The file in the browser, shown until the post exists (`/media` serves an image only once a post names it). */
   preview: string;
   state: 'uploading' | 'done' | 'failed';
   pathname: string | null;
+}
+
+/** After the server refused the post's images (`invalid_images`): every uploaded one is failed and sends nothing, so the post waits until they are removed. */
+export function expiredImages(items: readonly Attachment[]): Attachment[] {
+  return items.map((item) => (item.state === 'done' ? { ...item, state: 'failed', pathname: null } : item));
 }
 
 /**
@@ -143,6 +148,15 @@ export function usePostImages() {
     });
   }, []);
 
+  /** The server no longer takes the images it was sent (v48 c-imgx): each is marked, and the post waits until they are removed. */
+  const expire = useCallback(
+    (message: string) => {
+      setItems(expiredImages);
+      setProblem(message);
+    },
+    [],
+  );
+
   const clear = useCallback(() => {
     live.current.forEach((item) => URL.revokeObjectURL(item.preview));
     setItems([]);
@@ -167,6 +181,7 @@ export function usePostImages() {
     items,
     add,
     remove,
+    expire,
     clear,
     onPaste,
     uploading,
@@ -262,7 +277,7 @@ export function PostImageThumb({ images }: { images: readonly { url: string; thu
   const { t } = useI18n();
   if (images.length === 0) return null;
   return (
-    <span className="post-image-thumb" title={fill(t.posts.images.count, { n: images.length })}>
+    <span className="post-image-thumb" title={fill(plural(images.length, t.posts.images.count), { n: images.length })}>
       {/* eslint-disable-next-line @next/next/no-img-element -- private media, served per viewer */}
       <img src={images[0]!.thumbUrl} alt={fill(t.posts.images.alt, { n: 1 })} loading="lazy" />
       {images.length > 1 && <small>{images.length}</small>}

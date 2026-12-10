@@ -121,7 +121,7 @@ async function figures(ree: { ownerId: string; reeId: string; slug: string }, ke
   await computeRanks();
   const [row] = await db().select({ answers: answersByOthers, up: votesByOthers('up'), down: votesByOthers('down'), rank: schema.ree.rank }).from(schema.ree).where(eq(schema.ree.id, ree.reeId));
   const page = (await publicReeBySlug(ree.slug))!;
-  const [card] = await reeCards([ree.reeId], new Map(), { includeIntros: false });
+  const [card] = await reeCards([ree.reeId]);
   const metrics = await roleMetrics(db(), ree.ownerId);
   const [usage] = (await apiKeys.listApiKeys(keyOwner)).filter((item) => item.id === keyId);
   const rank = row!.rank!;

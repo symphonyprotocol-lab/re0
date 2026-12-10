@@ -4,8 +4,6 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Fragment, type ReactNode } from 'react';
 import { useI18n } from '@/i18n/client';
 import { Icon } from '@/components/ui/icons';
-import { useShell } from '@/components/shell/app-shell';
-import { MobileTop } from '@/components/shell/mobile-top';
 
 export interface Crumb {
   label: string;
@@ -20,16 +18,14 @@ export interface ContextTab {
 }
 
 /**
- * The fixed top bar every workspace page renders first (prototype app.js
- * `shell` / `workspaceHeader`, styles in ./shell.css): the fold button,
- * breadcrumbs (the way back up), page actions, and an optional context row -- a Ree's tabs, the settings tabs,
- * or the wizard's steps -- that scrolls sideways on a phone. It also renders
- * its own in-flow spacer, so content always starts below it.
+ * The bar every old signed-in page renders first (prototype app.js `shell`
+ * / `workspaceHeader`, styles in ./shell.css): breadcrumbs (the way back
+ * up), page actions, and an optional context row -- a Ree's tabs, the
+ * settings tabs, or the wizard's steps -- that scrolls sideways on a phone.
+ * The site's header above it scrolls away; this bar then sticks to the top.
  *
- * On a phone it reads like 首页's head (`FeedColumns`): the shared brand line
- * with the menu (`MobileTop`) comes first and scrolls away, then this bar
- * sticks as the page's title row -- the last crumb as the title, with ← to
- * the nearest crumb above it -- in place of the breadcrumbs.
+ * On a phone it is the page's title row: the last crumb as the title, with
+ * ← to the nearest crumb above it, in place of the breadcrumbs.
  *
  * `mobileBack` is a Ree's pages on a phone (prototype `.ree-workspace-shell`):
  * the first row is only ← back and the Ree's name, and
@@ -54,7 +50,6 @@ export function Topbar({
   mobileBack?: { href: string; label: string; title: string };
 }) {
   const { t } = useI18n();
-  const { collapsed, toggleCollapsed } = useShell();
   const nav = t.common.nav;
   const hasRow = Boolean(tabs?.length || secondRow);
   /* A phone's title row: the page's name, and ← to the nearest crumb above it that links somewhere. */
@@ -62,21 +57,9 @@ export function Topbar({
   const up = crumbs.slice(0, -1).reverse().find((crumb) => crumb.href);
   return (
     <>
-      <MobileTop />
       <header data-topbar className={`topbar${mobileBack ? ' ree-workspace-shell' : ''}`}>
         <div className="topbar-main">
           <div className="topbar-location">
-            <button
-              type="button"
-              className="icon-btn sidebar-collapse"
-              onClick={toggleCollapsed}
-              aria-controls="sidebar"
-              aria-expanded={!collapsed}
-              aria-label={collapsed ? nav.expand : nav.collapse}
-              title={collapsed ? nav.expand : nav.collapse}
-            >
-              <Icon name={collapsed ? 'panelOpen' : 'panelClose'} className="" />
-            </button>
             {mobileBack && (
               <div className="ree-mobile-location">
                 <Link href={mobileBack.href} className="ree-mobile-back" aria-label={mobileBack.title} title={mobileBack.title}>
@@ -116,7 +99,7 @@ export function Topbar({
             </nav>
           </div>
           <div className="topbar-right">
-            {/* No language or 返回官网 here (v6): the language is in the sidebar's last line, the site is the shell itself. */}
+            {/* No language or 返回官网 here: the site's header has them. */}
             {actions && <div className="flex items-center gap-2">{actions}</div>}
           </div>
         </div>

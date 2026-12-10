@@ -1,143 +1,37 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
-import { POST_DETAIL_MAX, POST_MAX_ANSWERS, POST_QUESTION_MAX, PRIVATE_POST_MAX_REES, PRIVATE_POST_SUGGESTIONS, type PostQuote, type PostView, type PrivateReeOption } from '@/lib/domain/post';
+import { POST_DETAIL_MAX, POST_MAX_ANSWERS, POST_QUESTION_MAX, PRIVATE_POST_MAX_REES, PRIVATE_POST_SUGGESTIONS, quotedAnswerIn, type PostQuote, type PostView, type PrivateReeOption } from '@/lib/domain/post';
 import { QUERY_BASE_FEE } from '@/lib/constants';
+import { shouldLookUp, suggestRequest } from '@/components/ask/flow';
+import { askRefusalText, askTextProblem, privateMaxCost, privatePostBody, publicPostBody, publishedPostHref, withPrices, type AskRefusal, type Mention } from '@/components/ask/rules';
+import { isSendKey } from '@/lib/client/ime';
 import { QuoteCard } from '@/components/posts/post-card';
 import { PrivateReePicker } from '@/components/posts/ree-picker';
 import { ImageButton, ImageTray, usePostImages } from '@/components/posts/post-images';
 import { ReeAvatar } from '@/components/ui/ree-avatar';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
-import type { Locale } from '@/i18n/locale';
-import { localizeHref } from '@/i18n/paths';
 import { Icon } from '@/components/ui/icons';
 import { useToast } from '@/components/ui/toast';
 import './posts.css';
 import '@/components/ui/tabs.css';
 
-/**
- * Leaving the composer window for another page. Closing a `<dialog>` fires
- * its `close` event a task later; that handler drops `?compose=` with a
- * `router.replace` of the current page, and a newer navigation discards an
- * older one -- so closing first and then pushing `/p/<id>` lands back where
- * the user was (review round 2, B1). Instead `leave` marks the exit and
- * navigates; the new address closes the window, and the `close` that
- * follows is swallowed once.
+/*
+ * The old look's post forms: a Ree page's and a share page's box
+ * (ree-ask.tsx) and the posts feed's (`HomeComposer`). The new one is
+ * components/ask/ask-box.tsx, and what both send and say is
+ * components/ask/rules.ts. These go when those pages take the new design.
  */
-export function composerExit() {
-  let leaving = false;
-  return {
-    leave(navigate: () => void) {
-      leaving = true;
-      navigate();
-    },
-    /** The window closed: drop the parameter -- unless it closed because the page is leaving. */
-    closed(dropParameter: () => void) {
-      if (leaving) {
-        leaving = false;
-        return;
-      }
-      dropParameter();
-    },
-  };
-}
-
-/**
- * The current page's address with the composer opened on it: every
- * parameter the page has is kept (`/explore?tab=posts&q=…`), so closing
- * the window returns to exactly that page (review round 2, S7).
- */
-export function composeHref(pathname: string, current: URLSearchParams | string, extra: Record<string, string> = {}): string {
-  const next = new URLSearchParams(typeof current === 'string' ? current : current.toString());
-  next.set('compose', extra.compose ?? 'public');
-  for (const [key, value] of Object.entries(extra)) if (key !== 'compose') next.set(key, value);
-  return `${pathname}?${next.toString()}`;
-}
-
-/**
- * Where a new post opens: its page in the language of the page it was
- * written on (`/en/p/<id>`). The plain `/p/<id>` would let the middleware
- * pick the language from the cookie or Accept-Language, so a post written
- * on an English page could open in Chinese.
- */
-export function publishedPostHref(locale: Locale, id: string): string {
-  return localizeHref(locale, `/p/${id}`);
-}
-
-/** `composeHref` for the page being shown. Reads the address's parameters: render it inside a Suspense boundary (`ComposeLink` does). */
-export function useComposeHref(extra: Record<string, string> = {}): string {
-  const pathname = usePathname();
-  const params = useSearchParams();
-  return composeHref(pathname, params, extra);
-}
-
-type ComposeLinkProps = { className: string; label: string; children: ReactNode };
-
-/** The link that last opened the composer: where focus goes back when the window closes (`openComposer`). */
-let composerOpener: HTMLElement | null = null;
-
-/**
- * A tap on a 发帖 link. iOS raises the keyboard only for a focus() made
- * inside the tap itself, and the window opens a render later (the address
- * changes first). So on a touch screen the tap focuses a hidden text field
- * at once; the window's question box takes the focus, and the keyboard,
- * from it as it opens. A field still holding the focus after a while (the
- * window never opened) lets it go.
- */
-function openComposer(event: MouseEvent<HTMLAnchorElement>) {
-  composerOpener = event.currentTarget;
-  if (!window.matchMedia('(pointer: coarse)').matches) return;
-  const field = document.createElement('input');
-  field.className = 'composer-keyboard';
-  field.tabIndex = -1;
-  field.setAttribute('aria-hidden', 'true');
-  document.body.append(field);
-  field.addEventListener('blur', () => field.remove(), { once: true });
-  field.focus({ preventScroll: true });
-  setTimeout(() => field.blur(), 2500);
-}
-
-function ComposeLinkInner({ className, label, children }: ComposeLinkProps) {
-  return (
-    <Link href={useComposeHref()} className={className} aria-label={label} title={label} scroll={false} onClick={openComposer}>
-      {children}
-    </Link>
-  );
-}
-
-/**
- * The shell's 发帖 link, with the page's parameters kept (S7). Reading them
- * suspends where the address is not known yet (a static render), so the
- * boundary shows the same link opening the composer on the bare page.
- */
-export function ComposeLink(props: ComposeLinkProps) {
-  return (
-    <Suspense
-      fallback={
-        <Link href="?compose=public" className={props.className} aria-label={props.label} title={props.label} scroll={false} onClick={openComposer}>
-          {props.children}
-        </Link>
-      }
-    >
-      <ComposeLinkInner {...props} />
-    </Suspense>
-  );
-}
+export { composeHref, composerExit, privateMaxCost, publicPostBody, publishedPostHref, type Mention } from '@/components/ask/rules';
 
 interface Allowance {
   balance: number;
   baseFee: number;
   maxAnswers: number;
   maxCost: number;
-}
-
-/** A Ree the post names ("发帖问它"): it answers first. */
-export interface Mention {
-  id: string;
-  name: string;
 }
 
 /**
@@ -153,11 +47,6 @@ export interface FormFrame {
   question?: string;
   onQuestionChange?: (question: string) => void;
   onPublished?: (id: string) => void;
-}
-
-/** What `POST /api/posts` is sent: no `mentionReeId` once the chip's × took the mention off. */
-export function publicPostBody({ question, detail, anonymous, mention, quote, clientToken, images }: { question: string; detail: string; anonymous: boolean; mention: Mention | null; quote: { postId: string; answerId: string | null } | null; clientToken: string; images: string[] }) {
-  return { question, detail, anonymous, mentionReeId: mention?.id ?? null, quotePostId: quote?.postId ?? null, quoteAnswerId: quote?.answerId ?? null, clientToken, images };
 }
 
 /**
@@ -216,7 +105,7 @@ export function PublicPostForm({ mention: initialMention = null, quote = null, a
       .then((response) => (response.ok ? (response.json() as Promise<PostView>) : null))
       .then((view) => {
         if (!live) return;
-        const shown = quote.answerId ? view?.answers.find((entry) => entry.id === quote.answerId && entry.state === 'answered') : null;
+        const shown = quote.answerId && view ? quotedAnswerIn(view, quote.answerId) : null;
         if (!view || view.status !== 'published' || view.deleted || (quote.answerId && !shown)) return setQuoted('gone');
         setQuoted({
           kind: shown ? 'answer' : 'post',
@@ -225,7 +114,7 @@ export function PublicPostForm({ mention: initialMention = null, quote = null, a
           question: view.question,
           author: view.author,
           createdAt: view.createdAt,
-          answer: shown ? { id: shown.id, reeName: shown.reeName, reeSlug: shown.reeSlug, reeAvatar: shown.reeAvatar, reeColor: shown.reeColor, text: shown.text.replace(/ ?\[\d{1,2}\]/g, '').slice(0, 160) } : null,
+          answer: shown ? { id: shown.id, reeId: shown.reeId, reeName: shown.reeName, reeSlug: shown.reeSlug, reeAvatar: shown.reeAvatar, reeColor: shown.reeColor, text: shown.text.replace(/ ?\[\d{1,2}\]/g, '').slice(0, 160) } : null,
         });
         if (shown) setMention({ id: shown.reeId, name: shown.reeName });
       })
@@ -255,8 +144,8 @@ export function PublicPostForm({ mention: initialMention = null, quote = null, a
 
   async function publish() {
     if (busy) return;
-    if (!question.trim()) return setError(c.empty);
-    if (question.trim().length > POST_QUESTION_MAX || detail.trim().length > POST_DETAIL_MAX) return setError(fill(c.tooLong, { question: POST_QUESTION_MAX, detail: POST_DETAIL_MAX }));
+    const wrong = askTextProblem(t, locale, { question, detail });
+    if (wrong) return setError(wrong);
     /* Cmd/Ctrl+Enter reaches here with uploads running or failed: say so rather than do nothing. */
     if (!images.ready) return setError(images.uploading ? c.imageUploading : c.imageFailed);
     setBusy(true);
@@ -267,7 +156,7 @@ export function PublicPostForm({ mention: initialMention = null, quote = null, a
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(publicPostBody({ question, detail, anonymous, mention, quote, clientToken: token, images: images.pathnames })),
       });
-      const body = (await response.json().catch(() => ({}))) as { id?: string; error?: string; balance?: number; needed?: number };
+      const body = (await response.json().catch(() => ({}))) as AskRefusal & { id?: string };
       if ((response.status === 201 || response.status === 200) && body.id) {
         /* Published: the form stays busy and empty until the post's page opens, so nothing can send it twice. */
         setQuestion('');
@@ -282,23 +171,7 @@ export function PublicPostForm({ mention: initialMention = null, quote = null, a
         return;
       }
       setBusy(false);
-      setError(
-        body.error === 'insufficient_credits'
-          ? fill(c.insufficient, { needed: formatNumber(body.needed ?? 0, locale), balance: formatNumber(body.balance ?? 0, locale) })
-          : body.error === 'quote_unavailable'
-            ? t.posts.quote.unavailable
-          : body.error === 'daily_limit'
-            ? c.dailyLimit
-            : body.error === 'too_long'
-              ? fill(c.tooLong, { question: POST_QUESTION_MAX, detail: POST_DETAIL_MAX })
-              : body.error === 'empty'
-                ? c.empty
-                : body.error === 'invalid_images' || body.error === 'too_many_images'
-                  ? c.imageInvalid
-                  : body.error === 'images_unsupported'
-                    ? c.imageUnsupported
-                    : c.failed,
-      );
+      setError(askRefusalText(t, locale, body));
     } catch {
       toast(c.failed);
       setBusy(false);
@@ -334,7 +207,7 @@ export function PublicPostForm({ mention: initialMention = null, quote = null, a
         onChange={(event) => write(event.target.value)}
         onPaste={images.onPaste}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void publish();
+          if (isSendKey(event)) void publish();
         }}
       />
       {showDetail && (
@@ -386,11 +259,6 @@ export function PublicPostForm({ mention: initialMention = null, quote = null, a
 /** The question that, unchanged this long, asks for suggested Rees. */
 const SUGGEST_DELAY_MS = 600;
 
-/** One private question's price at most: every chosen Ree answering. */
-export function privateMaxCost(rees: readonly PrivateReeOption[]): number {
-  return rees.reduce((sum, entry) => sum + entry.price, 0);
-}
-
 /**
  * 私密提问 (design 稿 2): the question, the Rees that answer it -- suggested
  * from the question (up to three, preselected), removable, more with
@@ -411,6 +279,9 @@ export function PrivatePostForm({ reeIds = null, rees = null, question: initialQ
   /* Once the author removes, adds or brings their own Rees, suggestions no longer replace their list. */
   const [touched, setTouched] = useState(Boolean(rees?.length || reeIds?.length));
   const [suggesting, setSuggesting] = useState(false);
+  /* An input method is still composing a word: suggestions wait for it. */
+  const [composing, setComposing] = useState(false);
+  const askedFor = useRef('');
   const [picker, setPicker] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -438,12 +309,14 @@ export function PrivatePostForm({ reeIds = null, rees = null, question: initialQ
 
   const text = question.trim();
   useEffect(() => {
-    if (touched || !text) return;
+    if (touched || !shouldLookUp({ text, composing, done: (done) => done === askedFor.current })) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setSuggesting(true);
       try {
-        const response = await fetch(`/api/posts/private/suggest?${new URLSearchParams({ q: text })}`, { signal: controller.signal, headers: { accept: 'application/json' } });
+        const { url, init } = suggestRequest(text);
+        const response = await fetch(url, { ...init, signal: controller.signal });
+        if (response.ok) askedFor.current = text;
         if (response.ok) setChosen(((await response.json()) as { items: PrivateReeOption[] }).items.slice(0, PRIVATE_POST_SUGGESTIONS));
       } catch {
         /* aborted by newer text, or offline: the list stays as it was */
@@ -455,7 +328,7 @@ export function PrivatePostForm({ reeIds = null, rees = null, question: initialQ
       clearTimeout(timer);
       controller.abort();
     };
-  }, [text, touched]);
+  }, [text, touched, composing]);
 
   const total = privateMaxCost(chosen);
   const full = chosen.length >= PRIVATE_POST_MAX_REES;
@@ -471,11 +344,9 @@ export function PrivatePostForm({ reeIds = null, rees = null, question: initialQ
 
   async function send() {
     if (busy) return;
-    if (!text) return setError(c.empty);
-    if (text.length > POST_QUESTION_MAX || detail.trim().length > POST_DETAIL_MAX) return setError(fill(c.tooLong, { question: POST_QUESTION_MAX, detail: POST_DETAIL_MAX }));
+    const wrong = askTextProblem(t, locale, { question, detail });
+    if (wrong) return setError(wrong);
     if (!images.ready) return setError(images.uploading ? c.imageUploading : c.imageFailed);
-    /* No Ree chosen: 只问 AI -- a private post only the AI answers, at the base fee (AI 通用回答). */
-    const aiOnly = chosen.length === 0;
     setBusy(true);
     setError(null);
     setLacking(false);
@@ -483,9 +354,9 @@ export function PrivatePostForm({ reeIds = null, rees = null, question: initialQ
       const response = await fetch('/api/posts/private', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ question, detail, reeIds: chosen.map((entry) => entry.reeId), fees: Object.fromEntries(chosen.map((entry) => [entry.reeId, entry.price])), aiOnly, clientToken: token, images: images.pathnames }),
+        body: JSON.stringify(privatePostBody({ question, detail, rees: chosen, clientToken: token, images: images.pathnames })),
       });
-      const body = (await response.json().catch(() => ({}))) as { id?: string; error?: string; balance?: number; needed?: number; prices?: { reeId: string; price: number }[] };
+      const body = (await response.json().catch(() => ({}))) as AskRefusal & { id?: string };
       if ((response.status === 201 || response.status === 200) && body.id) {
         /* Asked: the form stays busy until the post's page opens, so nothing is held twice. */
         setToken(crypto.randomUUID());
@@ -499,32 +370,12 @@ export function PrivatePostForm({ reeIds = null, rees = null, question: initialQ
       setBusy(false);
       if (body.error === 'price_changed' && body.prices) {
         /* Nothing was held: the new prices are shown and the author sends again to agree to them. */
-        const prices = new Map(body.prices.map((entry) => [entry.reeId, entry.price]));
-        setChosen((current) => current.map((entry) => (prices.has(entry.reeId) ? { ...entry, price: prices.get(entry.reeId)!, paid: prices.get(entry.reeId)! > QUERY_BASE_FEE } : entry)));
+        const prices = body.prices;
+        setChosen((current) => withPrices(current, prices));
         return setError(c.priceChanged);
       }
       if (body.error === 'insufficient_credits') setLacking(true);
-      setError(
-        body.error === 'insufficient_credits'
-          ? fill(c.insufficient, { needed: formatNumber(body.needed ?? 0, locale), balance: formatNumber(body.balance ?? 0, locale) })
-          : body.error === 'daily_limit'
-            ? c.dailyLimit
-            : body.error === 'too_long'
-              ? fill(c.tooLong, { question: POST_QUESTION_MAX, detail: POST_DETAIL_MAX })
-              : body.error === 'empty'
-                ? c.empty
-                : body.error === 'no_rees'
-                  ? c.noRees
-                  : body.error === 'too_many_rees'
-                    ? fill(c.tooManyRees, { max: PRIVATE_POST_MAX_REES })
-                    : body.error === 'ree_unavailable'
-                      ? c.reeUnavailable
-                      : body.error === 'invalid_images' || body.error === 'too_many_images'
-                        ? c.imageInvalid
-                        : body.error === 'images_unsupported'
-                          ? c.imageUnsupported
-                          : c.failed,
-      );
+      setError(askRefusalText(t, locale, body));
     } catch {
       setError(c.failed);
       setBusy(false);
@@ -545,8 +396,10 @@ export function PrivatePostForm({ reeIds = null, rees = null, question: initialQ
           onQuestionChange?.(event.target.value);
         }}
         onPaste={images.onPaste}
+        onCompositionStart={() => setComposing(true)}
+        onCompositionEnd={() => setComposing(false)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void send();
+          if (isSendKey(event)) void send();
         }}
       />
       {showDetail && (
@@ -612,89 +465,7 @@ export function PrivatePostForm({ reeIds = null, rees = null, question: initialQ
   );
 }
 
-/**
- * The composer window: `?compose=public` (or `private`, and `&ree=<id>&name=`
- * for 发帖问它) on any workspace page opens it; closing drops the parameter.
- * The private tab takes `&rees=<id>,<id>` (the Rees to ask, preselected: a
- * share page, a Ree page, 一起问) and `&ask=<text>` (the question, prefilled;
- * the public tab too, for an AI answer's "换个说法再问").
- */
-function ComposerDialogInner() {
-  const { t } = useI18n();
-  const c = t.posts.composer;
-  const params = useSearchParams();
-  const pathname = usePathname();
-  const router = useRouter();
-  const compose = params.get('compose');
-  const [tab, setTab] = useState<'public' | 'private'>(compose === 'private' ? 'private' : 'public');
-  const dialog = useRef<HTMLDialogElement>(null);
-  const open = compose === 'public' || compose === 'private';
-  const mentionId = params.get('ree');
-  const mention = mentionId ? { id: mentionId, name: params.get('name') ?? '' } : null;
-  const quotePostId = params.get('quote');
-  const quoteAnswerId = params.get('qa');
-  const quote = useMemo(() => (quotePostId ? { postId: quotePostId, answerId: quoteAnswerId } : null), [quotePostId, quoteAnswerId]);
-  const exit = useRef(composerExit()).current;
-  const reesParam = params.get('rees') ?? '';
-  const reeIds = useMemo(() => (reesParam ? reesParam.split(',').filter(Boolean).slice(0, PRIVATE_POST_MAX_REES) : null), [reesParam]);
-  const ask = params.get('ask') ?? '';
-
-  useEffect(() => {
-    if (open) setTab(compose === 'private' ? 'private' : 'public');
-    const element = dialog.current;
-    if (!element) return;
-    if (open && !element.open) {
-      /*
-       * The question box takes the first focus, not the 公开帖子 tab: the
-       * form mounted (and React's autoFocus ran) while the window was still
-       * closed, so it is marked for showModal's own focusing steps. Going
-       * straight there keeps the keyboard a tap raised (`openComposer`).
-       */
-      element.querySelector('textarea')?.setAttribute('autofocus', '');
-      element.showModal();
-    }
-    if (!open && element.open) element.close();
-  }, [open, compose]);
-
-  /**
-   * Closed in place: focus goes back to the 发帖 link that opened it when the
-   * browser did not put it back -- the tap focused the keyboard field, or a
-   * click left no focus at all -- and it is still on the closed window.
-   */
-  function closed() {
-    exit.closed(() => {
-      if (open) close();
-      const active = document.activeElement;
-      if ((!active || active === document.body || dialog.current?.contains(active)) && composerOpener?.isConnected) composerOpener.focus({ preventScroll: true });
-      composerOpener = null;
-    });
-  }
-
-  function close() {
-    const next = new URLSearchParams(params.toString());
-    for (const key of ['compose', 'ree', 'name', 'quote', 'qa', 'rees', 'ask']) next.delete(key);
-    const query = next.toString();
-    router.replace(`${pathname}${query ? `?${query}` : ''}`, { scroll: false });
-  }
-
-  return (
-    <dialog ref={dialog} className="post-dialog" aria-label={c.label} onClose={closed} onClick={(event) => event.target === dialog.current && close()}>
-      {open && (
-        <div className="post-dialog-body">
-          <header>
-            <ComposerTabs tab={tab} onChange={setTab} />
-            <button type="button" className="icon-btn" aria-label={c.close} title={c.close} onClick={close}>
-              <Icon name="close" className="" />
-            </button>
-          </header>
-          {tab === 'public' ? <PublicPostForm key={`${mention?.id ?? 'none'}:${quotePostId ?? ''}:${quoteAnswerId ?? ''}:${ask}`} mention={mention} quote={quote} question={ask} autoFocus leave={exit.leave} /> : <PrivatePostForm key={`${reesParam}:${ask}`} reeIds={reeIds} question={ask} autoFocus leave={exit.leave} />}
-        </div>
-      )}
-    </dialog>
-  );
-}
-
-/** 公开帖子 / 私密提问: the same two tabs in the 发帖 dialog and in 首页's box. */
+/** 公开帖子 / 私密提问: the two tabs over the feed's box. */
 function ComposerTabs({ tab, onChange, className = '' }: { tab: 'public' | 'private'; onChange: (tab: 'public' | 'private') => void; className?: string }) {
   const { t } = useI18n();
   const c = t.posts.composer;
@@ -710,18 +481,9 @@ function ComposerTabs({ tab, onChange, className = '' }: { tab: 'public' | 'priv
   );
 }
 
-export function PostComposerDialog() {
-  return (
-    <Suspense fallback={null}>
-      <ComposerDialogInner />
-    </Suspense>
-  );
-}
-
 /**
- * 首页's box: for a signed-in user the dialog's two forms behind the same
- * 公开帖子 / 私密提问 tabs, the question kept across switching; a sign-in
- * card for a visitor.
+ * The posts feed's box (`/?tab=…`): the two forms behind 公开帖子 / 私密提问
+ * tabs, the question kept across switching; a sign-in card for a visitor.
  */
 export function HomeComposer({ signedIn }: { signedIn: boolean }) {
   const { t } = useI18n();

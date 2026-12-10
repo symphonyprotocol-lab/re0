@@ -1,0 +1,174 @@
+/*
+ * A Ree's fields in 设置 (and 新建), and the settings page around them
+ * (components/ree-form), inside a `.ui` root. Values are the `--*-re-*`
+ * tokens (app/globals.css). Every class starts with `rform-`.
+ */
+
+.rform-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.rform-row > .ui-input { flex: 1 1 180px; width: auto; }
+.rform-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.rform-select.ui-select { display: flex; border: 2px solid var(--color-re-line); border-radius: 14px; box-shadow: none; }
+/* The rule above would take the kit's focus ring away too. */
+.rform-select.ui-select:focus-within { box-shadow: 0 0 0 3px var(--color-re-info); }
+.rform-select.ui-select select { flex: 1; min-width: 0; }
+.rform-number.ui-input { max-width: 180px; }
+.rform-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rform-colors { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.rform-colors legend { margin-bottom: 6px; }
+.rform-colors label { position: relative; display: inline-flex; border-radius: 50%; cursor: pointer; }
+.rform-colors input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.rform-colors label:has(input:checked) { box-shadow: 0 0 0 2px var(--color-re-card), 0 0 0 4px var(--color-re-ink); }
+.rform-colors label:has(input:focus-visible) { outline: 3px solid var(--color-re-info); outline-offset: 5px; }
+
+.rform-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+/* Mock `.pk`: grey until chosen, then white with a coral edge. */
+.rform-choice { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 12px 14px; border: 2px solid transparent; border-radius: 18px; background: var(--color-re-bg); cursor: pointer; }
+.rform-choice input { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--color-re-coral-600); }
+.rform-choice > span { min-width: 0; }
+.rform-choice b { display: flex; align-items: center; gap: 6px; font-size: 14.5px; font-weight: 900; }
+.rform-choice svg { flex: none; width: 15px; height: 15px; }
+.rform-choice small { display: block; margin-top: 2px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 600; }
+.rform-choice:has(input:checked) { border-color: var(--color-re-coral-600); background: var(--color-re-card); }
+.rform-choice.is-off, .rform-choice:has(input:disabled) { opacity: 0.62; cursor: not-allowed; }
+
+/* Mock `.te`: chosen tags as grey pills with their ×, suggestions as small grey chips. */
+.rform-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 12px; border-radius: var(--radius-re-pill); background: var(--color-re-bg); font-size: 13px; font-weight: 800; overflow-wrap: anywhere; }
+.rform-tag button { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 50%; cursor: pointer; }
+.rform-tag button:hover { background: var(--color-re-line); }
+.rform-tag button svg { width: 12px; height: 12px; }
+.rform-sug { padding: 3px 10px; border-radius: var(--radius-re-pill); background: var(--color-re-bg); color: var(--color-re-ink); font-size: 12.5px; font-weight: 800; cursor: pointer; transition: transform 0.15s; }
+.rform-sug:not(:disabled):hover { transform: translateY(-1px); }
+.rform-sug:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Mock `.mini-in` and `.fee`: a small number pill, its unit beside it. */
+.rform-fee { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 800; }
+.ui-input.rform-mini { width: 96px; padding: 5px 12px; border-radius: var(--radius-re-pill); font-size: 14px; font-weight: 800; text-align: right; appearance: textfield; -moz-appearance: textfield; }
+.rform-mini::-webkit-inner-spin-button, .rform-mini::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
+.ui-input.rform-mini[aria-invalid='true'] { border-color: var(--color-re-err); background: var(--color-re-err-bg); }
+
+/* Mock `.swatch`: the default avatar's colours as dots. */
+.rform-swatch { display: flex; flex-wrap: wrap; gap: 6px; }
+.rform-swatch label { position: relative; width: 22px; height: 22px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.7); cursor: pointer; }
+.rform-swatch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.rform-swatch label:has(input:checked) { outline: 2px solid var(--color-re-ink); outline-offset: 2px; }
+.rform-swatch label:has(input:focus-visible) { outline: 3px solid var(--color-re-info); outline-offset: 2px; }
+
+/* Mock `.ic-t`: a quiet text button. */
+.rform-text-btn { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border-radius: var(--radius-re-pill); color: var(--color-re-muted); font-size: 12.5px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.rform-text-btn:hover { background: var(--color-re-bg); color: var(--color-re-ink); }
+.rform-text-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.rform-text-btn svg { width: 16px; height: 16px; }
+.rform-text-link { display: inline-flex; align-items: center; gap: 4px; justify-self: start; color: var(--color-re-coral-600); font-weight: 800; }
+.rform-text-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.rform-text-link svg { width: 14px; height: 14px; }
+.rform-fine { color: var(--color-re-muted); font-size: 13.5px; }
+.rform-grow { flex: 1; }
+.rform-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.rform-cover { width: min(360px, 100%); overflow: hidden; border-radius: var(--radius-re-action); }
+.rform-cover > img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.rform-crop { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.rform-crop.is-page .rform-cropbox { position: relative; padding: 18px; border-radius: 16px; background: #20223a; }
+.rform-crop.is-page .rform-cropbox::after { content: ''; position: absolute; inset: 18px; border: 2px solid #fff; border-radius: 10px; pointer-events: none; }
+.rform-crop.is-page canvas { border-radius: 10px; }
+.rform-range { width: 100%; accent-color: var(--color-re-coral-600); }
+.rform-crop canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: var(--radius-re-icon); background: var(--color-re-bg); touch-action: none; }
+.rform-crop canvas.rform-movable { cursor: grab; }
+.rform-crop canvas.rform-movable:active { cursor: grabbing; }
+.rform-slider { display: flex; flex: 1 1 220px; align-items: center; gap: 10px; min-width: 0; min-height: 32px; font-size: 13px; font-weight: 800; }
+.rform-slider input { flex: 1; min-width: 0; accent-color: var(--color-re-coral-600); }
+.rform-avatar-crop { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 14px; border-radius: var(--radius-re-action); background: var(--color-re-bg); }
+.rform-avatar-crop canvas { width: 140px; height: 140px; border-radius: 50%; }
+.rform-avatar-crop > div { display: grid; flex: 1 1 220px; gap: 8px; min-width: 0; }
+
+.rform-product, .rform-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.rform-rows > * { justify-self: start; }
+.rform-rows ol { display: grid; gap: 10px; justify-self: stretch; }
+.rform-rows li { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.rform-rows li > div { display: grid; flex: 1; gap: 8px; min-width: 0; }
+/* 设置 (mock `.pe-row`): title, text and the bin on one row. */
+.rform-rows.is-page { gap: 8px; }
+.rform-rows.is-page legend { margin-bottom: 4px; font-size: 16px; }
+.rform-rows.is-page legend small { color: var(--color-re-ink); font-size: 13.5px; font-weight: 800; }
+.rform-rows.is-page ol { gap: 8px; }
+.rform-rows.is-page li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 40px; align-items: start; gap: 8px; }
+.rform-rows.is-page li > div { display: contents; }
+@media (max-width: 880px) {
+  .rform-rows.is-page li { grid-template-columns: minmax(0, 1fr) 40px; }
+  .rform-rows.is-page li > div > :nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
+}
+
+/* ---- The settings page (mock-up v47 `rsSettings`) ---------------------- */
+
+.rform-page { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 16px; }
+.rform-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.rform-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; padding: 16px 18px; border-radius: var(--radius-re-card); background: var(--color-re-card); box-shadow: var(--shadow-re-md); scroll-margin-top: 16px; }
+.rform-section > * { min-width: 0; }
+.rform-section > h2 { font-size: 17px; font-weight: 900; }
+.rform-section.is-danger > h2 { color: var(--color-re-err-text); }
+.rform-section .rform-two { gap: 14px; }
+.rform-media { display: grid; grid-template-columns: 180px minmax(0, 1fr); align-items: start; gap: 16px; }
+.rform-av { gap: 10px; justify-items: start; }
+.rform-av .ui-avatar { font-size: 20px; }
+.rform-suggest { flex-wrap: wrap; }
+.rform-suggest > span { min-width: 0; }
+.rform-suggest ul { display: grid; gap: 4px; margin: 0; padding-left: 18px; font-size: 13.5px; font-weight: 700; list-style: disc; overflow-wrap: anywhere; }
+.rform-pubrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 14px; background: var(--color-re-bg); }
+.rform-pubrow .rform-fine { font-size: 12.5px; }
+.rform-dz { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.rform-dz > div { flex: 1 1 220px; min-width: 0; }
+.rform-dz b { display: block; font-size: 14px; font-weight: 900; }
+.rform-dz small { display: block; color: var(--color-re-muted); font-size: 12.5px; font-weight: 600; }
+/* Mock `.wz-foot`: always in view at the bottom, the form is long. */
+.rform-save { position: sticky; bottom: max(12px, env(safe-area-inset-bottom, 0px)); z-index: 8; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; padding: 8px 8px 8px 16px; border-radius: 26px; background: rgb(255 255 255 / 0.94); box-shadow: var(--shadow-re-lg); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.rform-save small { display: inline-flex; align-items: center; gap: 5px; color: var(--color-re-muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.rform-save small svg { width: 13px; height: 13px; color: var(--color-re-ok); }
+.rform-side { position: sticky; top: 16px; display: grid; gap: 12px; min-width: 0; }
+.rform-card { display: grid; gap: 8px; min-width: 0; padding: 14px 16px; border-radius: 22px; background: var(--color-re-card); box-shadow: var(--shadow-re-md); overflow-wrap: anywhere; }
+.rform-over .rform-cover { width: 100%; border-radius: 14px; }
+.rform-over > b { font-size: 16px; font-weight: 900; }
+.rform-tagx { justify-self: start; padding: 1px 9px; border-radius: var(--radius-re-pill); background: var(--color-re-bg); color: var(--color-re-muted); font-size: 11.5px; font-weight: 800; }
+.rform-over .rform-fine { font-weight: 700; }
+.rform-clamp { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+.rform-acts { display: grid; gap: 2px; padding-top: 8px; border-top: 1px solid var(--color-re-line); }
+.rform-act { display: inline-flex; align-items: center; justify-content: flex-start; gap: 5px; height: 30px; padding: 0 10px; border-radius: var(--radius-re-pill); color: var(--color-re-muted); font-size: 12.5px; font-weight: 800; white-space: nowrap; }
+.rform-act:hover { background: var(--color-re-bg); color: var(--color-re-ink); }
+.rform-act svg { width: 16px; height: 16px; }
+/* The 悬赏 card (v47 `.rs-card h3`). */
+.rform-bounty { justify-items: start; }
+.rform-bounty h3 { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 900; }
+.rform-bounty h3 svg { width: 16px; height: 16px; color: var(--color-re-coral-500); }
+.rform-bounty p { font-size: 13.5px; }
+.rform-bounty .rform-fine { font-size: 12.5px; font-weight: 700; }
+/* Mock `.bt-err.solid`; the trash on its dialog's head is red too. */
+.ui-btn.is-danger.rform-danger-solid { background: #c62a30; color: #fff; }
+.ui-dialog:has(.rform-danger-solid) .ui-dialog-icon { background: var(--color-re-err-bg); color: var(--color-re-err-text); }
+
+@media (max-width: 980px) {
+  .rform-page { grid-template-columns: minmax(0, 1fr); }
+  .rform-side { position: static; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+}
+@media (max-width: 680px) {
+  .rform-section { padding: 14px; border-radius: 22px; }
+  .rform-media, .rform-choices { grid-template-columns: minmax(0, 1fr); }
+  .rform-save { padding: 8px; border-radius: 22px; }
+  .rform-save small, .rform-save .rform-grow { display: none; }
+  .rform-save > .ui-btn:first-of-type { margin-right: auto; }
+  .rform-save .ui-btn { padding: 9px 14px; }
+}
+@media (max-width: 560px) {
+  .rform-two { grid-template-columns: minmax(0, 1fr); }
+}
+@media (pointer: coarse) {
+  .rform-colors { gap: 14px; }
+  .rform-colors label { padding: 5px; }
+  .rform-slider, .rform-act { min-height: 44px; }
+}
+
+/* 新建 Ree's example questions, one per row (mock `.sq` / `.sq-r`). */
+.rform-sq { display: grid; gap: 6px; }
+.rform-sq-r { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rform-sq-r > .ui-input { flex: 1; min-width: 0; }
+/* 新建 Ree's avatar (mock `.av-up`): the avatar, the toggle under it. */
+.rform-av-up { display: grid; justify-items: start; gap: 10px; }
+.rform-av-up .ui-avatar { font-size: 20px; }

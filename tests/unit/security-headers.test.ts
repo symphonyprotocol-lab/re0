@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NextConfig } from 'next';
 import { NextRequest } from 'next/server';
 import { getScriptNonceFromHeader } from 'next/dist/server/app-render/get-script-nonce-from-header';
+import { getPathMatch } from 'next/dist/shared/lib/router/utils/path-match';
 import { middleware } from '@/middleware';
 import { contentSecurityPolicy } from '@/lib/http/csp';
 import { PATH_HEADER, SESSION_COOKIE } from '@/lib/http/cookies';
@@ -17,6 +18,20 @@ async function configHeaders(source: string): Promise<Record<string, string>> {
   const rule = rules.find((candidate) => candidate.source === source);
   return Object.fromEntries((rule?.headers ?? []).map(({ key, value }) => [key.toLowerCase(), value]));
 }
+
+/** Every config header a request for this path gets, matched the way Next matches them at runtime (router-utils/filesystem). */
+async function headersFor(path: string): Promise<Record<string, string>> {
+  const rules = await (await nextConfig()).headers!();
+  const found: Record<string, string> = {};
+  for (const rule of rules) {
+    if (getPathMatch(rule.source, { strict: true, removeUnnamedParams: true })(path) === false) continue;
+    for (const { key, value } of rule.headers) found[key.toLowerCase()] = value;
+  }
+  return found;
+}
+
+const NO_FRAMES = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+const SOURCE_FILE = '/api/rees/1d2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d/knowledge/0c8f4f43-1f0a-4cf5-9f44-8a4c7bd5e222/file';
 
 function page(path: string, cookies: Record<string, string> = {}) {
   const request = new NextRequest(`https://re0.test${path}`, { headers: { cookie: Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join('; ') } });
@@ -42,8 +57,10 @@ describe('security response headers', () => {
     expect(headers['strict-transport-security']).toMatch(/max-age=\d{8,}/);
     expect(headers['x-content-type-options']).toBe('nosniff');
     expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
-    expect(headers['x-frame-options']).toBe('DENY');
     expect(headers['permissions-policy']).toContain('camera=()');
+    for (const path of ['/', '/zh', '/zh/rees/x/knowledge', '/admin/users', '/api/rees/x/knowledge/y/text', '/api/rees/x/knowledge', '/media/a.png', '/api/rees/x/knowledge/y/file/more', '/api/storage/file']) {
+      expect((await headersFor(path))['x-frame-options'], path).toBe('DENY');
+    }
     /* Pages get their policy from middleware; a second, nonce-less one here would block every script. */
     expect(headers).not.toHaveProperty('content-security-policy');
     expect(headers).not.toHaveProperty('content-security-policy-report-only');
@@ -65,10 +82,10 @@ describe('security response headers', () => {
     expect(parsed.get('script-src')).toEqual(["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", "'wasm-unsafe-eval'", 'https://cdn.paddle.com']);
     expect(policy).not.toMatch(/script-src[^;]*'unsafe-(inline|eval)'/);
     expect(parsed.get('default-src')).toEqual(["'self'"]);
-    expect(parsed.get('frame-src')).toEqual(['https://*.paddle.com']);
+    /* This origin: a knowledge source's original PDF in its preview (the file route allows only that to be framed). */
+    expect(parsed.get('frame-src')).toEqual(["'self'", 'https://*.paddle.com']);
     expect(parsed.get('worker-src')).toEqual(["'self'", 'blob:']);
-    /* www.remotion.pro: the video export's license usage report, which otherwise rejects unhandled after every export. */
-    expect(parsed.get('connect-src')).toEqual(["'self'", 'https://vercel.com', 'https://*.blob.vercel-storage.com', 'https://*.paddle.com', 'https://www.remotion.pro']);
+    expect(parsed.get('connect-src')).toEqual(["'self'", 'blob:', 'https://vercel.com', 'https://*.blob.vercel-storage.com', 'https://*.paddle.com']);
     expect(parsed.get('frame-ancestors')).toEqual(["'none'"]);
     expect(parsed.get('object-src')).toEqual(["'none'"]);
     expect(parsed.get('base-uri')).toEqual(["'self'"]);
@@ -92,9 +109,21 @@ describe('security response headers', () => {
   });
 
   it('gives what is never a document a policy that allows nothing', async () => {
-    for (const source of ['/api/:path*', '/media/:path*', '/_next/static/:path*']) {
-      expect((await configHeaders(source))['content-security-policy']).toBe("default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+    for (const source of ['/media/:path*', '/_next/static/:path*']) {
+      expect((await configHeaders(source))['content-security-policy']).toBe(NO_FRAMES);
     }
+    for (const path of ['/api/rees/x/knowledge/y/text', '/api/rees', '/api/storage/file', '/api/rees/x/knowledge/y/file/more', '/media/a.png', '/og/x', '/_next/static/chunks/a.js']) {
+      expect((await headersFor(path))['content-security-policy'], path).toBe(NO_FRAMES);
+    }
+  });
+
+  it('leaves only the knowledge file route to set its own framing headers', async () => {
+    const own = await headersFor(SOURCE_FILE);
+    expect(own).not.toHaveProperty('x-frame-options');
+    expect(own).not.toHaveProperty('content-security-policy');
+    /* The rest of the hardening still comes from the config. */
+    expect(own['x-content-type-options']).toBe('nosniff');
+    expect(own['strict-transport-security']).toMatch(/max-age=\d{8,}/);
   });
 
   it('has a kill switch: CSP_REPORT_ONLY=1 sends the same policy as Report-Only', async () => {
@@ -106,18 +135,9 @@ describe('security response headers', () => {
     expect(reported).toBe(contentSecurityPolicy({ nonce }));
     /* Next still finds the nonce, so pages render the same either way. */
     expect(forwarded(response, 'content-security-policy-report-only')).toBe(reported);
-    const api = await configHeaders('/api/:path*');
+    const api = await headersFor('/api/rees');
     expect(api['content-security-policy-report-only']).toContain("default-src 'none'");
     expect(api).not.toHaveProperty('content-security-policy');
-  });
-
-  it('lets the installed video renderer reach the host it sends license usage to', async () => {
-    const { readFile } = await import('node:fs/promises');
-    const source = await readFile('node_modules/@remotion/web-renderer/dist/esm/index.mjs', 'utf8');
-    const host = /var HOST = "(https:\/\/[^"]+)"/.exec(source)?.[1];
-    expect(host).toBe('https://www.remotion.pro');
-    expect(source).toContain('${HOST}/api/track/register-usage-point');
-    expect(directives(contentSecurityPolicy({ nonce: 'n' })).get('connect-src')).toContain(host);
   });
 
   it('takes the Paddle stylesheet from the CDN of the configured environment only', () => {

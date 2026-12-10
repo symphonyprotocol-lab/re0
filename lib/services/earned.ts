@@ -138,13 +138,13 @@ async function convertWithin(tx: Tx, userId: string, credits: number, rateBp: nu
     if (error instanceof InsufficientCredits) return { ok: false, error: 'insufficient_earned', available: error.available };
     throw error;
   }
-  /* Paid-for earnings, grouped by where their money came from (a purchase, an invitation, neither known), so the Pack grants stay traceable. */
+  /* Paid-for earnings, grouped by where their money came from (a purchase, an invitation, a bounty, neither known), so the Pack grants stay traceable. */
   const ids = allocations.map((entry) => entry.grantId);
   const origins = await tx
-    .select({ id: schema.creditGrant.id, withdrawableAt: schema.creditGrant.withdrawableAt, fundingPurchaseId: schema.creditGrant.fundingPurchaseId, inviteFunded: schema.creditGrant.inviteFunded })
+    .select({ id: schema.creditGrant.id, withdrawableAt: schema.creditGrant.withdrawableAt, fundingPurchaseId: schema.creditGrant.fundingPurchaseId, inviteFunded: schema.creditGrant.inviteFunded, bountyFunded: schema.creditGrant.bountyFunded })
     .from(schema.creditGrant)
     .where(inArray(schema.creditGrant.id, ids));
-  const groups = new Map<string, { fundingPurchaseId: string | null; inviteFunded: boolean; voidUntil: Date | null; earned: number }>();
+  const groups = new Map<string, { fundingPurchaseId: string | null; inviteFunded: boolean; bountyFunded: boolean; voidUntil: Date | null; earned: number }>();
   let freeEarned = 0;
   for (const entry of allocations) {
     const origin = origins.find((row) => row.id === entry.grantId);
@@ -154,8 +154,8 @@ async function convertWithin(tx: Tx, userId: string, credits: number, rateBp: nu
     }
     /* Still maturing: the Pack may be voided by a refund of what paid for it until the earnings would have matured (review S2). */
     const voidUntil = origin.withdrawableAt.getTime() > now.getTime() ? origin.withdrawableAt : null;
-    const key = `${origin.inviteFunded}:${origin.fundingPurchaseId ?? ''}:${voidUntil?.toISOString() ?? ''}`;
-    const group = groups.get(key) ?? { fundingPurchaseId: origin.fundingPurchaseId, inviteFunded: origin.inviteFunded, voidUntil, earned: 0 };
+    const key = `${origin.inviteFunded}:${origin.bountyFunded}:${origin.fundingPurchaseId ?? ''}:${voidUntil?.toISOString() ?? ''}`;
+    const group = groups.get(key) ?? { fundingPurchaseId: origin.fundingPurchaseId, inviteFunded: origin.inviteFunded, bountyFunded: origin.bountyFunded, voidUntil, earned: 0 };
     group.earned += entry.amount;
     groups.set(key, group);
   }
@@ -180,7 +180,7 @@ async function convertWithin(tx: Tx, userId: string, credits: number, rateBp: nu
     if (amount <= 0) continue;
     const granted = await addGrant(
       tx,
-      { userId, source: 'pack', amount, reason: 'earned_converted', refId: conversionId, convertedPaid: true, fundingPurchaseId: group.fundingPurchaseId, inviteFunded: group.inviteFunded, voidUntil: group.voidUntil, note: group.inviteFunded ? 'converted from invitation earnings' : 'converted from withdrawable earnings' },
+      { userId, source: 'pack', amount, reason: 'earned_converted', refId: conversionId, convertedPaid: true, fundingPurchaseId: group.fundingPurchaseId, inviteFunded: group.inviteFunded, bountyFunded: group.bountyFunded, voidUntil: group.voidUntil, note: group.inviteFunded ? 'converted from invitation earnings' : group.bountyFunded ? 'converted from bounty earnings' : 'converted from withdrawable earnings' },
       now,
     );
     offset += granted.offset;

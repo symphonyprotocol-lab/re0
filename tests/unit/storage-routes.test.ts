@@ -198,14 +198,40 @@ describe('a knowledge file from S3', () => {
       'content-disposition': `inline; filename="file"; filename*=UTF-8''${encodeURIComponent('报告 (1).pdf')}`,
       'content-length': '3',
       'content-range': 'bytes 2-4/10',
+      'content-security-policy': "default-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
       'content-type': 'application/pdf',
       'x-content-type-options': 'nosniff',
+      'x-frame-options': 'SAMEORIGIN',
     });
     const whole = await getFile({}, '?download=1');
     expect([whole.status, await whole.text()]).toEqual([200, '0123456789']);
     expect(whole.headers.get('content-disposition')).toMatch(/^attachment; /);
     const outside = await getFile({ range: 'bytes=10-' });
     expect([outside.status, await outside.text(), outside.headers.get('content-range'), outside.headers.get('cache-control')]).toEqual([416, '', 'bytes */10', 'private, no-store']);
+  });
+
+  it('may be framed by this site only when it is a PDF shown inline', async () => {
+    const none = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+    const framing = (response: Response) => [response.headers.get('x-frame-options'), response.headers.get('content-security-policy')];
+    expect(framing(await getFile())).toEqual(['DENY', none]);
+    Object.assign(access, { user: { id: user }, owner: true });
+    const pdf = await getFile();
+    expect([pdf.status, ...framing(pdf)]).toEqual([200, 'SAMEORIGIN', "default-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"]);
+    expect(pdf.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(framing(await getFile({}, '?download=1'))).toEqual(['DENY', none]);
+    access.fileName = 'talk.mp3';
+    store.objects.set(`knowledge/${user}/${file}/talk.mp3`, { body: Buffer.from('0123456789'), type: 'audio/mpeg' });
+    expect(framing(await getFile())).toEqual(['DENY', none]);
+    access.fileName = 'page.html';
+    store.objects.set(`knowledge/${user}/${file}/page.html`, { body: Buffer.from('<p>x</p>'), type: 'text/html' });
+    expect(framing(await getFile())).toEqual(['DENY', none]);
+    access.fileName = 'gone.pdf';
+    expect(framing(await getFile())).toEqual(['DENY', none]);
+    vi.stubEnv('CSP_REPORT_ONLY', '1');
+    access.fileName = '报告 (1).pdf';
+    const reported = await getFile();
+    expect(reported.headers.get('content-security-policy')).toBeNull();
+    expect(reported.headers.get('content-security-policy-report-only')).toContain("frame-ancestors 'self'");
   });
 
   it('is a 404 when missing and a safe 503 when storage cannot answer', async () => {

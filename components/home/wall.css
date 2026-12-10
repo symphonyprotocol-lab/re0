@@ -1,0 +1,122 @@
+/* The bubble wall (wall.tsx): fills its positioned parent, under what is in front. */
+.wall {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  mask-image: linear-gradient(#000 calc(100% - 90px), transparent);
+}
+.wall::before {
+  position: absolute;
+  inset: -10%;
+  background:
+    radial-gradient(28% 32% at 12% 22%, var(--color-re-blob-1), transparent 70%),
+    radial-gradient(26% 30% at 88% 18%, var(--color-re-blob-3), transparent 70%),
+    radial-gradient(30% 34% at 82% 84%, var(--color-re-blob-2), transparent 70%),
+    radial-gradient(26% 30% at 16% 86%, var(--color-re-blob-4), transparent 70%);
+  content: '';
+  animation: wall-blobs 30s ease-in-out infinite alternate;
+}
+.wall-veil {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 54% 64% at 50% 50%, rgb(247 248 252 / 0.98) 0%, rgb(247 248 252 / 0.93) 52%, rgb(247 248 252 / 0.55) 80%, rgb(247 248 252 / 0.15) 100%);
+}
+.wall-in {
+  position: absolute;
+  inset: -40px -30px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(190px, 1fr));
+  align-items: start;
+  gap: 18px;
+  opacity: 0.6;
+  animation: wall-in 0.6s ease;
+}
+.wall-col {
+  display: flex;
+  flex-direction: column;
+}
+/* A still wall starts below the header: its first row is the real ones. */
+.wall:not(.is-moving) .wall-in {
+  top: calc(var(--site-top) + 12px);
+}
+/* The gap is each pair's own, so two sets are exactly twice one and -50% lands on the start. */
+.wall-col > * {
+  margin-bottom: 18px;
+}
+.is-moving .wall-col {
+  animation: wall-up var(--duration) linear infinite;
+  animation-delay: var(--delay);
+}
+.wall.is-paused::before,
+.wall.is-paused .wall-col {
+  animation-play-state: paused;
+}
+.wall .ui-bubble-q {
+  padding: 7px 11px;
+  border-radius: 16px 16px 4px 16px;
+  font-size: 12px;
+}
+.wall .ui-bubble-a {
+  gap: 7px;
+}
+.wall .ui-bubble-a > div {
+  min-width: 0;
+  padding: 8px 11px;
+  border-radius: 16px 16px 16px 4px;
+  box-shadow: 0 4px 12px rgb(32 34 58 / 0.06);
+  font-size: 11.5px;
+}
+.wall .ui-bubble-name {
+  font-size: 11px;
+}
+.wall .ui-cite {
+  font-size: 10px;
+}
+.wall-ghost {
+  display: grid;
+  gap: 6px;
+}
+.wall-ghost i {
+  display: block;
+  width: 66%;
+  height: 34px;
+  border-radius: 16px 16px 4px 16px;
+  background: rgb(32 34 58 / 0.08);
+  justify-self: end;
+}
+.wall-ghost i + i {
+  width: 80%;
+  height: 72px;
+  border-radius: 16px 16px 16px 4px;
+  background: var(--color-re-card);
+  justify-self: start;
+}
+/* Columns that would be outside a narrower window are not drawn at all. */
+@media (max-width: 1240px) {
+  .wall-in { grid-template-columns: repeat(5, minmax(190px, 1fr)); }
+  .wall-col:nth-child(n + 6) { display: none; }
+}
+@media (max-width: 1030px) {
+  .wall-in { grid-template-columns: repeat(4, minmax(190px, 1fr)); }
+  .wall-col:nth-child(n + 5) { display: none; }
+}
+@media (max-width: 820px) {
+  .wall-in { grid-template-columns: repeat(3, minmax(190px, 1fr)); }
+  .wall-col:nth-child(n + 4) { display: none; }
+}
+/* A phone: the mock-up's two columns and its stronger veil, which keeps the middle clear. */
+@media (max-width: 760px) {
+  .wall-in { grid-template-columns: repeat(2, minmax(160px, 1fr)); }
+  .wall-col:nth-child(n + 3) { display: none; }
+  .wall-veil { background: radial-gradient(ellipse 110% 70% at 50% 42%, rgb(247 248 252 / 0.97) 0%, rgb(247 248 252 / 0.92) 62%, rgb(247 248 252 / 0.5) 100%); }
+}
+@keyframes wall-up { to { transform: translateY(-50%); } }
+@keyframes wall-in { from { opacity: 0; } }
+@keyframes wall-blobs { to { transform: translate(2%, -2%) rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .wall::before,
+  .wall .wall-in,
+  .wall .wall-col { animation: none; }
+}

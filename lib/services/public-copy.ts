@@ -7,7 +7,7 @@
  * identity verification note while submissions are closed, and the
  * posts' fees and limits, which are code constants (lib/domain/post.ts).
  */
-import { formatCreditsUsd } from '@/lib/domain/payouts';
+import { formatCreditsUsdInText } from '@/lib/domain/payouts';
 import { withdrawableInvitesPossible } from '@/lib/domain/invites';
 import { kycSubmissionsOpen } from '@/lib/services/kyc-availability';
 import { rewardSettings } from '@/lib/services/invites';
@@ -27,7 +27,7 @@ export async function publicCopyValues(t: Messages, locale: Locale): Promise<Rec
   const numbers = {
     welcomeCredits: n(welcome.credits),
     payoutMinCredits: n(payoutMin.credits),
-    payoutMinUsd: formatCreditsUsd(payoutMin.credits),
+    payoutMinUsd: formatCreditsUsdInText(payoutMin.credits),
     withdrawableInvites: n(rewards.withdrawableInvites),
     withdrawableInvitesPerInviter: n(rewards.withdrawableInvitesPerInviter),
     postBaseFee: n(QUERY_BASE_FEE),

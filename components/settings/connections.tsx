@@ -5,11 +5,14 @@ import { useEffect, useState } from 'react';
 import { dnsRecordName, wellKnownUrl } from '@/lib/domain/sources';
 import { api } from '@/lib/client/upload';
 import { useI18n } from '@/i18n/client';
-import { fill, formatDateTime } from '@/i18n/format';
-import { Spinner } from '@/components/ui/icons';
-import { ConfirmModal, Modal } from '@/components/ui/modal';
+import { ProviderMark } from '@/components/settings/provider-mark';
+import { fill, formatRelative } from '@/i18n/format';
+import { Section } from '@/components/account/parts';
+import { Icon } from '@/components/ui/icons';
+import { ConfirmDialog, Dialog } from '@/components/ui/kit/dialog';
+import { Badge, Button, buttonClass, Field, fieldNote, Input, Note, StateCard } from '@/components/ui/kit/parts';
+import './settings-tabs.css';
 import { useToast } from '@/components/ui/toast';
-import { I } from '@/components/settings/icon';
 
 export interface DomainRow {
   id: string;
@@ -25,7 +28,8 @@ type Method = 'dns_txt' | 'well_known';
 /**
  * `/settings?tab=connections` (prototype app.js "连接与域名"): connect or
  * disconnect GitHub for repository imports, and the domains verified for
- * website crawls -- add, a two-method verification wizard, remove.
+ * website crawls -- add, a verification wizard showing both ways at once
+ * (either passing verifies; v47), remove.
  */
 export function Connections({
   github,
@@ -33,7 +37,7 @@ export function Connections({
   domains: initialDomains,
   outcome,
 }: {
-  github: { login: string } | null;
+  github: { login: string; stale?: boolean } | null;
   githubAccess: { app: boolean; url: string };
   domains: DomainRow[];
   /** `?github=` after the connect flow returned. */
@@ -51,6 +55,7 @@ export function Connections({
   const [removing, setRemoving] = useState<DomainRow | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [now] = useState(() => Date.now());
 
   useEffect(() => setDomains(initialDomains), [initialDomains]);
   useEffect(() => {
@@ -110,111 +115,102 @@ export function Connections({
 
   return (
     <>
-      <section className="card settings-card">
-        <h2>{c.accounts}</h2>
-        <p className="muted">{c.accountsBody}</p>
-        <div className="settings-row">
-          <div className="s-flex min-w-0">
-            <span className="connection-icon">
-              <I name="github" />
-            </span>
-            <div className="min-w-0">
-              <h3>
-                GitHub {github && <span className="tag green">{c.connected}</span>}
-              </h3>
-              <p>{github ? fill(c.githubConnected, { login: github.login }) : c.githubIdle}</p>
-            </div>
-          </div>
-          {github ? (
-            <button type="button" className="btn secondary" onClick={() => setDisconnecting(true)}>
-              {c.disconnect}
-            </button>
-          ) : (
-            <form method="post" action="/api/auth/github/connect">
-              <input type="hidden" name="returnTo" value="/settings?tab=connections" />
-              <button type="submit" className="btn secondary">
-                {c.connect}
-              </button>
-            </form>
-          )}
-        </div>
-        <div className="info-strip mt24">
-          <I name="shield" />
+      <Section title="GitHub">
+        <div className="set-row">
           <div>
-            <p>{c.githubNote}</p>
-            <p>{githubAccess.app ? c.githubAppAccess : c.githubOauthAccess}</p>
-            <a className="text-link" href={githubAccess.url} target="_blank" rel="noreferrer">{c.githubManage}</a>
-            {github && (
+            <b>
+              <ProviderMark provider="github" />
+              {github ? github.login : 'GitHub'}
+            </b>
+            <small>{github?.stale ? t.knowledge.addModal.githubStale : github ? `${c.connected} · ${fill(c.githubConnected, { login: github.login })}` : c.githubIdle}</small>
+          </div>
+          {github && !github.stale ? (
+            <>
+              <a className={buttonClass('secondary', { small: true })} href={githubAccess.url} target="_blank" rel="noreferrer">
+                {c.githubManage}
+              </a>
+              <button type="button" className="set-text-btn is-err" onClick={() => setDisconnecting(true)}>
+                {c.disconnect}
+              </button>
+            </>
+          ) : (
+            <>
               <form method="post" action="/api/auth/github/connect">
                 <input type="hidden" name="returnTo" value="/settings?tab=connections" />
-                <button type="submit" className="text-link">{c.githubReconnect}</button>
+                <Button type="submit" look="primary" small>
+                  {github ? c.githubReconnect : c.connect}
+                </Button>
               </form>
-            )}
-          </div>
+              {/* A connection that no longer works can still be removed, next to 重新授权 (v48 gh-stale). */}
+              {github && (
+                <button type="button" className="set-text-btn is-err" onClick={() => setDisconnecting(true)}>
+                  {c.disconnect}
+                </button>
+              )}
+            </>
+          )}
         </div>
-      </section>
+        <p className="acct-fine">{c.githubNote}</p>
+      </Section>
 
-      <section className="card settings-card">
-        <div className="between">
-          <div>
-            <h2>{c.domains}</h2>
-            <p className="muted small domains-lede">{c.domainsBody}</p>
-          </div>
-          <button
-            type="button"
-            className="btn secondary sm"
-            onClick={() => {
-              setError('');
-              setAdding(true);
-            }}
-          >
-            <I name="plus" />
-            {c.addDomain}
-          </button>
-        </div>
-        <div className="mt24">
-          {domains.length === 0 && <p className="small muted">{c.noDomains}</p>}
-          {domains.map((domain) => (
-            <div key={domain.id} className="domain-row">
-              <div className="min-w-0">
-                <h3>{domain.domain}</h3>
-                <small>
-                  {domain.method ? c.method[domain.method] : `${c.method.dns_txt} / ${c.method.well_known}`} · {c.shared}
-                  {domain.checkedAt && domain.status !== 'verified' && ` · ${fill(c.lastChecked, { time: formatDateTime(domain.checkedAt, locale) })}`}
-                </small>
-              </div>
-              <div className="s-flex flex-none">
-                <span className={`tag ${domain.status === 'verified' ? 'green' : domain.status === 'failed' ? 'red' : 'orange'}`}>
-                  <I name={domain.status === 'verified' ? 'check' : 'clock'} />
-                  {c.status[domain.status]}
-                </span>
+      <Section title={c.domains}>
+        <p className="acct-fine">{c.domainsBody}</p>
+        {domains.length === 0 ? (
+          <StateCard icon="globe" title={c.noDomains} />
+        ) : (
+          <ul className="set-rows" role="list">
+            {domains.map((domain) => (
+              <li key={domain.id} className="set-row">
+                <div>
+                  <b className="acct-mono">{domain.domain}</b>
+                  <small>
+                    {domain.status === 'verified'
+                      ? `${domain.method ? c.method[domain.method] : c.method.dns_txt} · ${c.shared}`
+                      : domain.checkedAt
+                        ? fill(c.lastChecked, { time: formatRelative(domain.checkedAt, now, locale, t.discover.public.qa.justNow) })
+                        : `${c.method.dns_txt} / ${c.method.well_known}`}
+                  </small>
+                </div>
+                <Badge tone={domain.status === 'verified' ? 'ok' : domain.status === 'failed' ? 'err' : 'warn'}>{c.status[domain.status]}</Badge>
                 {domain.status !== 'verified' && (
-                  <button
-                    type="button"
-                    className="btn secondary sm"
+                  <Button
+                    small
                     onClick={() => {
                       setError('');
                       setWizard({ domain, method: domain.method ?? 'dns_txt' });
                     }}
                   >
                     {c.continue}
-                  </button>
+                  </Button>
                 )}
-                <button type="button" className="icon-btn" aria-label={c.remove} title={c.remove} onClick={() => setRemoving(domain)}>
-                  <I name="trash" />
+                <button type="button" className="set-text-btn is-err" aria-label={`${c.remove} ${domain.domain}`} onClick={() => setRemoving(domain)}>
+                  <Icon name="trash" className="" />
+                  {c.remove}
                 </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Button
+          small
+          icon="plus"
+          className="set-start"
+          onClick={() => {
+            setError('');
+            setAdding(true);
+          }}
+        >
+          {c.addDomain}
+        </Button>
+      </Section>
 
-      <ConfirmModal
+      <ConfirmDialog
         open={disconnecting}
         title={c.disconnectTitle}
         body={c.disconnectBody}
         confirmLabel={c.disconnect}
         danger
+        icon="link"
         onClose={() => setDisconnecting(false)}
         onConfirm={async () => {
           setDisconnecting(false);
@@ -224,12 +220,18 @@ export function Connections({
         }}
       />
 
-      <ConfirmModal
+      <ConfirmDialog
         open={Boolean(removing)}
         title={c.removeTitle}
-        body={c.removeBody}
+        body={
+          <>
+            <p className="acct-mono">{removing?.domain}</p>
+            <p>{c.removeBody}</p>
+          </>
+        }
         confirmLabel={c.removeConfirm}
         danger
+        icon="trash"
         onClose={() => setRemoving(null)}
         onConfirm={async () => {
           const domain = removing!;
@@ -239,20 +241,21 @@ export function Connections({
         }}
       />
 
-      <Modal
+      <Dialog
         open={adding}
         onClose={() => setAdding(false)}
         title={c.wizardAddTitle}
         subtitle={c.wizardSubtitle}
+        icon="globe"
+        small
         footer={
           <>
-            <button type="button" className="btn secondary" onClick={() => setAdding(false)}>
+            <Button look="white" onClick={() => setAdding(false)}>
               {t.common.actions.cancel}
-            </button>
-            <button type="submit" form="domain-form" className="btn" disabled={busy}>
-              {busy && <Spinner />}
+            </Button>
+            <Button type="submit" form="domain-form" look="primary" busy={busy}>
               {c.next}
-            </button>
+            </Button>
           </>
         }
       >
@@ -263,84 +266,60 @@ export function Connections({
             void add();
           }}
         >
-          <div className="field">
-            <label htmlFor="domain-name">{c.domainLabel}</label>
-            <input id="domain-name" value={name} placeholder="docs.example.com" maxLength={253} required autoFocus onChange={(event) => setName(event.target.value)} />
-            <small>{c.domainHint}</small>
-          </div>
-          {error && (
-            <p role="alert" className="form-error">
-              {error}
-            </p>
-          )}
+          <Field id="domain-name" label={c.domainLabel} hint={c.domainHint} error={error}>
+            <Input id="domain-name" className="acct-mono" value={name} placeholder="docs.example.com" maxLength={253} required data-autofocus="" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-invalid={Boolean(error) || undefined} aria-describedby={fieldNote('domain-name')} onChange={(event) => setName(event.target.value)} />
+          </Field>
         </form>
-      </Modal>
+      </Dialog>
 
-      <Modal
+      <Dialog
         open={Boolean(wizard)}
         onClose={() => setWizard(null)}
         title={c.wizardVerifyTitle}
-        subtitle={c.wizardSubtitle}
+        icon="shield"
         footer={
           <>
-            <button type="button" className="btn secondary" onClick={() => setWizard(null)}>
+            <Button look="white" onClick={() => setWizard(null)}>
               {t.common.actions.cancel}
-            </button>
-            <button type="button" className="btn" onClick={verify} disabled={busy}>
-              {busy && <Spinner />}
+            </Button>
+            <Button look="primary" onClick={verify} busy={busy}>
               {c.verify}
-            </button>
+            </Button>
           </>
         }
       >
         {wizard && (
-          <div>
-            <p className="mono small mb16 break-all">{wizard.domain.domain}</p>
-            <div className="radio-tabs" role="tablist">
-              {(['dns_txt', 'well_known'] as const).map((method) => (
-                <button
-                  key={method}
-                  type="button"
-                  role="tab"
-                  aria-selected={wizard.method === method}
-                  className={wizard.method === method ? 'active' : ''}
-                  onClick={() => setWizard({ ...wizard, method })}
-                >
-                  {c.method[method]}
-                </button>
-              ))}
-            </div>
-            <p className="form-hint mb16">{wizard.method === 'dns_txt' ? c.dnsHint : c.fileHint}</p>
-            <dl className="code-block domain-record">
-              {wizard.method === 'dns_txt' ? (
-                <>
-                  {row(c.host, dnsRecordName(wizard.domain.domain))}
-                  {row(c.type, 'TXT')}
-                  {row(c.value, wizard.domain.challenge)}
-                </>
-              ) : (
-                <>
-                  {row(c.filePath, wellKnownUrl(wizard.domain.domain))}
-                  {row(c.fileContent, wizard.domain.challenge)}
-                </>
-              )}
-            </dl>
-            <button type="button" className="btn secondary full mt16" onClick={() => copy(wizard.domain.challenge)}>
-              <I name="copy" />
-              {c.copy}
-            </button>
-            <div className="info-strip mt16">
-              <I name="info" />
-              <span>{c.either}</span>
-            </div>
+          <div className="acct-stack">
+            <p className="acct-fine">{c.either}</p>
+            <section className="set-verify">
+              <h3>{c.method.dns_txt}</h3>
+              <p className="acct-fine">{c.dnsHint}</p>
+              <dl>
+                {row(c.host, dnsRecordName(wizard.domain.domain))}
+                {row(c.type, 'TXT')}
+                {row(c.value, wizard.domain.challenge)}
+              </dl>
+            </section>
+            <section className="set-verify">
+              <h3>{c.method.well_known}</h3>
+              <p className="acct-fine">{c.fileHint}</p>
+              <dl>
+                {row(c.filePath, wellKnownUrl(wizard.domain.domain))}
+                {row(c.fileContent, wizard.domain.challenge)}
+              </dl>
+              <button type="button" className="set-text-btn" onClick={() => copy(wizard.domain.challenge)}>
+                <Icon name="copy" className="" />
+                {c.copy}
+              </button>
+            </section>
             {error && (
-              <p role="alert" className="form-error mt16">
+              <Note tone="err" icon="alert" role="alert">
                 {error}
-              </p>
+              </Note>
             )}
           </div>
         )}
-      </Modal>
+      </Dialog>
     </>
   );
 }

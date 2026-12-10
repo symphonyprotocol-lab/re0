@@ -11,27 +11,23 @@ import { RowMenu, type MenuItem } from '@/components/ui/row-menu';
 import './language-menu.css';
 
 /**
- * The language menu: the current language on the button, every language
- * of `LOCALES` in the menu by its own name, the current one checked.
+ * Choosing the language, for the menus that offer it (`LanguageMenu`
+ * below, and the site header's). Every language of `LOCALES` by its own
+ * name, the current one checked.
  *
  * The choice goes in the language cookie (which the middleware reads to
  * send plain public URLs to a language), through the account when someone
  * is signed in (it outranks the cookie, and saving it sets the cookie too).
  *
  * On a language URL (`/en/...`) the other languages are links to the same
- * page in that language, with `hreflang`, kept in the HTML while the menu
- * is closed so crawlers can follow them; a click saves the choice without
- * waiting and the browser loads the page.
+ * page in that language, with `hreflang`, to be kept in the HTML while the
+ * menu is closed so crawlers can follow them (`linked`); a click saves the
+ * choice without waiting and the browser loads the page.
  * Elsewhere they are buttons: the choice is saved, then the page renders
- * again in it. Until then the button is busy and ignores another choice.
+ * again in it. Until then the menu is busy and ignores another choice.
  */
-export function LanguageMenu({ signedIn = false, className = 'btn ghost sm', quiet = false }: {
-  signedIn?: boolean;
-  className?: string;
-  /** A footer link beside 隐私 · 条款 (the sidebar's, v6): a text-high globe and the language, no caret. */
-  quiet?: boolean;
-}) {
-  const { t, locale } = useI18n();
+export function useLanguageChoices(signedIn: boolean): { items: MenuItem[]; busy: boolean; linked: boolean } {
+  const { locale } = useI18n();
   const router = useRouter();
   const here = splitLocale(usePathname());
   const [saving, setSaving] = useState(false);
@@ -79,6 +75,18 @@ export function LanguageMenu({ signedIn = false, className = 'btn ghost sm', qui
     };
   });
 
+  return { items, busy, linked: Boolean(here) };
+}
+
+/** The current language on the button, the choices in the menu. */
+export function LanguageMenu({ signedIn = false, className = 'btn ghost sm', quiet = false }: {
+  signedIn?: boolean;
+  className?: string;
+  /** A footer link beside 隐私 · 条款 (the sidebar's, v6): a text-high globe and the language, no caret. */
+  quiet?: boolean;
+}) {
+  const { t, locale } = useI18n();
+  const { items, busy, linked } = useLanguageChoices(signedIn);
   return (
     <RowMenu
       label={t.common.language.label}
@@ -86,7 +94,7 @@ export function LanguageMenu({ signedIn = false, className = 'btn ghost sm', qui
       triggerClassName={`${className} language-menu-trigger${quiet ? ' is-quiet' : ''}`}
       width={168}
       busy={busy}
-      prerender={Boolean(here)}
+      prerender={linked}
       items={items}
       trigger={
         <>

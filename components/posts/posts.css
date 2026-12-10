@@ -1,7 +1,7 @@
 /*
  * Public posts (v5, docs/design/discover-posts.html): the feed, the
  * composer and its window, and a post's page with up to five answers.
- * Same tokens and values as explore.css, feed.css and answer-parts.css.
+ * Same tokens and values as explore.css and feed.css.
  */
 
 /* ---------------------------------------------------------------- the home */
@@ -396,41 +396,7 @@
 .post-composer-foot .btn {
   margin-left: 4px;
 }
-.post-dialog {
-  width: min(600px, calc(100vw - 32px));
-  max-height: calc(100dvh - 64px);
-  margin: 8vh auto auto;
-  padding: 0;
-  border: 0;
-  border-radius: 18px;
-  background: #ffffff;
-  box-shadow: 0 24px 60px rgb(15 23 42 / 0.22);
-}
-.post-dialog::backdrop {
-  background: rgb(15 23 42 / 0.4);
-}
-.post-dialog-body {
-  padding: 4px 20px 16px;
-}
-.post-dialog-body > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-.post-dialog-body > header .cl-tabs {
-  margin-bottom: 0;
-  border-bottom: 0;
-}
-.post-dialog-body > header .cl-tab {
-  font-size: 13px;
-}
-.post-dialog-body > header .cl-tab.active {
-  border-bottom-color: var(--color-blue);
-  color: var(--color-ink);
-}
-/* 首页's box: the dialog's 公开帖子 / 私密提问 tabs above the question, a size smaller. */
+/* The feed's box: 公开帖子 / 私密提问 tabs above the question, a size smaller. */
 .post-composer .composer-tabs {
   gap: 20px;
   margin: -6px 0 6px;
@@ -526,28 +492,6 @@
   margin: 0;
   border-radius: 0;
   border-width: 0 0 1px;
-}
-@media (max-width: 760px) {
-  .post-dialog {
-    margin-top: 4vh;
-  }
-  /* The window opens with the question focused: below 16px iOS would zoom the page in. */
-  .post-dialog .post-form textarea:not(.post-detail) {
-    font-size: 16px;
-  }
-}
-/* The hidden field a tap on 发帖 focuses to raise the iOS keyboard before the window opens (composer.tsx `openComposer`); 16px so it does not zoom. */
-.composer-keyboard {
-  position: fixed;
-  top: 20%;
-  left: 0;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  border: 0;
-  opacity: 0;
-  font-size: 16px;
-  pointer-events: none;
 }
 .post-search {
   display: flex;
@@ -1422,70 +1366,6 @@ a.post-quote:hover {
   .mention-remove::before {
     inset: -11px;
   }
-}
-/* 免登录提问 (visitor-ask.tsx): a signed-out visitor's question on a share page, and what became of the ones they asked. */
-.visitor-ask-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: 6px;
-  color: var(--color-muted);
-  font-size: 11px;
-}
-.visitor-ask textarea:disabled {
-  opacity: 0.6;
-}
-.visitor-asked {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--color-line);
-}
-.visitor-asked h3 {
-  margin-bottom: 8px;
-  color: var(--color-muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-.visitor-asked ul {
-  display: grid;
-  gap: 10px;
-}
-.visitor-asked-item {
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--color-wash);
-}
-.visitor-asked-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-.visitor-asked-question {
-  min-width: 0;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.visitor-asked-state {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  color: var(--color-muted);
-  font-size: 11px;
-}
-.visitor-asked-item.is-answered .visitor-asked-state {
-  color: var(--color-blue);
-}
-.visitor-asked-answer {
-  margin: 6px 0 4px;
-  color: var(--color-ink);
-  font-size: 13px;
-  line-height: 1.6;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
 }
 /* A share page's and a Ree page's answered posts: the cards run to the edges of their column. */
 .ree-post-feed .post-card {

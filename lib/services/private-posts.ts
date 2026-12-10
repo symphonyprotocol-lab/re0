@@ -46,13 +46,14 @@ import {
 import { redact } from '@/lib/domain/public-qa';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import { db, schema, type Tx } from '@/lib/infra/db';
+import { errorSummary } from '@/lib/infra/error-summary';
 import { maxCostFor, readyRees } from '@/lib/services/grounded-answer';
 import { fileUnderChannels } from '@/lib/services/channels';
 import { embedQuestion, type QuestionVector } from '@/lib/services/retrieval';
 import { balanceOf, placeHold } from '@/lib/services/credits';
 import { publicRee, searchRees } from '@/lib/services/explore';
 import { finishFollowup, followupAnswerInput, passageMatcher, privateThreadRees, type FollowupMatcher } from '@/lib/services/post-followups';
-import { closeAnswer, finishPost, firstRound, groundedAnswer, ownPrivatePost, privateAnswerShown, shownAnswer, shownFollowupOf, takesPosts, type AnswerOne, type AnswerResult } from '@/lib/services/posts';
+import { closeAnswer, finishPost, firstRound, groundedAnswer, ownPrivatePost, privateAnswerShown, shownAnswer, shownFollowupOf, takesPosts, visiblePost, type AnswerOne, type AnswerResult } from '@/lib/services/posts';
 import { grantTaskReward } from '@/lib/services/task-rewards';
 import { answerWithAi, type AiAnswerer } from '@/lib/services/ai-answers';
 import { parsePostImages, postSubject } from '@/lib/domain/post-images';
@@ -139,7 +140,7 @@ async function answerRunning(rows: { id: string; reeId: string }[], ask: (reeId:
       try {
         result = await ask(entry.reeId);
       } catch (error) {
-        console.warn(`private answer ree=${entry.reeId} failed: ${error instanceof Error ? error.message : 'unknown'}`);
+        console.warn(`private answer ree=${entry.reeId} failed: ${errorSummary(error)}`);
         result = { state: 'failed', model: null };
       }
       await closeAnswer(entry.id, result, now());
@@ -315,7 +316,7 @@ export async function processPrivatePost(id: string, deps: PrivateDeps = {}): Pr
   let imageText = row.imageText;
   if (images.length && !imageText) {
     imageText = await ensureImageText(id, { images, describe: deps.describe }).catch((error: unknown) => {
-      console.warn(`private post ${id} image description failed: ${error instanceof Error ? error.message : 'unknown'}`);
+      console.warn(`private post ${id} image description failed: ${errorSummary(error)}`);
       return null;
     });
   }
@@ -652,18 +653,22 @@ export async function convertToPublic(userId: string, id: string, options: { ano
 }
 
 /**
- * 没帮助 on an answer of the author's own private post (nobody else may),
- * on or off; it takes back their 有帮助 on the same answer. Null when the
- * answer is not theirs to mark.
+ * 没帮助 on an answer, on or off, by whoever may mark it 有帮助 (posts.ts
+ * `setAnswerHelpful`): any signed-in user on a shown answer of a visible
+ * post, and the author alone on their own private post's. It takes back
+ * their 有帮助 on the same answer. Null when the answer is not theirs to
+ * mark. `unhelpful` counts the marks only for that private post's author,
+ * the one reader who is shown them (`answerView`).
  */
 export async function setAnswerUnhelpful(userId: string, answerId: string, on: boolean): Promise<{ unhelpful: number; unvoted: boolean; helpful: number; voted: boolean } | null> {
   if (!isUuid(answerId)) return null;
   return db().transaction(async (tx) => {
     const [target] = await tx
-      .select({ id: answer.id })
+      .select({ id: answer.id, visibility: post.visibility })
       .from(answer)
+      .innerJoin(ree, eq(ree.id, answer.reeId))
       .innerJoin(post, eq(post.id, answer.postId))
-      .where(and(eq(answer.id, answerId), privateAnswerShown(), ownPrivatePost(userId), shownFollowupOf()))
+      .where(and(eq(answer.id, answerId), or(and(shownAnswer(), visiblePost()), and(privateAnswerShown(), ownPrivatePost(userId))), shownFollowupOf()))
       .for('update', { of: answer });
     if (!target) return null;
     if (on) {
@@ -678,6 +683,6 @@ export async function setAnswerUnhelpful(userId: string, answerId: string, on: b
       .from(answer)
       .where(eq(answer.id, answerId));
     const [voted] = await tx.select({ id: vote.answerId }).from(vote).where(and(eq(vote.answerId, answerId), eq(vote.userId, userId)));
-    return { unhelpful: counted?.unhelpful ?? 0, unvoted: on, helpful: counted?.helpful ?? 0, voted: Boolean(voted) };
+    return { unhelpful: target.visibility === 'private' ? (counted?.unhelpful ?? 0) : 0, unvoted: on, helpful: counted?.helpful ?? 0, voted: Boolean(voted) };
   });
 }

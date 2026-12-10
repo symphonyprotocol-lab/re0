@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { coverExcerpt, coverVersion, ems, fitLines, fitText } from '@/lib/og/text';
 import { postCoverPath, postMetadata } from '@/lib/og/post-meta';
 import type { PostCover } from '@/lib/services/posts';
+import { ReeTile } from '@/lib/og/parts';
+import { avatarColor } from '@/lib/domain/ree-mark';
 
 beforeEach(() => vi.stubEnv('APP_BASE_URL', 'https://re0.io/'));
 afterEach(() => vi.unstubAllEnvs());
@@ -75,8 +77,8 @@ describe('postMetadata', () => {
     question: '租房合同还没到期，房东要求提前收回房子，押金怎么算？',
     detail: '',
     answers: 2,
-    rees: [{ name: '租房法律助手', avatar: null, color: 'sage' }, { name: '消费维权指南', avatar: null, color: 'rose' }],
-    first: { id: 'a1', name: '租房法律助手', avatar: null, color: 'sage', text: '属于房东违约 [1]。', helpful: 3 },
+    rees: [{ reeId: 'r1', name: '租房法律助手', avatar: null, color: 'sage' }, { reeId: 'r2', name: '消费维权指南', avatar: null, color: 'rose' }],
+    first: { id: 'a1', reeId: 'r1', name: '租房法律助手', avatar: null, color: 'sage', text: '属于房东违约 [1]。', helpful: 3 },
   };
 
   it('names the versioned cover for Open Graph and a large Twitter card', () => {
@@ -89,7 +91,7 @@ describe('postMetadata', () => {
   });
 
   it('gives a new image URL once another Ree answers', () => {
-    const more = { ...shown, answers: 3, rees: [...shown.rees, { name: 'Third', avatar: null, color: 'default' }] };
+    const more = { ...shown, answers: 3, rees: [...shown.rees, { reeId: 'r3', name: 'Third', avatar: null, color: 'default' }] };
     expect(postCoverPath(id, more)).not.toBe(postCoverPath(id, shown));
   });
 
@@ -115,5 +117,43 @@ describe('postMetadata', () => {
     expect(meta.openGraph).toMatchObject({ images: [{ url: '/og/site/zh', alt: 'RE0 — 问一次，多个 Ree 来回答。' }] });
     expect(meta.twitter).toMatchObject({ card: 'summary_large_image', images: [{ url: '/og/site/zh' }] });
     expect(meta.robots).toEqual({ index: false, follow: true });
+  });
+});
+
+describe('a Ree’s avatar in a link preview', () => {
+  const tile = (props: Parameters<typeof ReeTile>[0]) => ReeTile(props) as unknown as { type: string; props: { style: Record<string, unknown>; children?: unknown; src?: string } };
+
+  it('is two letters of its name in white on its colour, in a circle, as the site draws it', () => {
+    const drawn = tile({ id: 'r1', name: '租房法律助手', color: 'sage', size: 42 });
+    expect(drawn.props.children).toBe('租房');
+    expect(drawn.props.style).toMatchObject({ background: '#12b886', color: '#ffffff', borderRadius: 999 });
+    /* Satori reads every style value as a string: without a ring there is no border key at all. */
+    expect(drawn.props.style).not.toHaveProperty('border');
+    expect(tile({ id: 'r1', name: 'x', size: 36, ring: '#ffffff' }).props.style).toMatchObject({ border: '3px solid #ffffff' });
+    expect(tile({ id: 'r2', name: 'Japan Road Trips', color: 'slate', size: 34 }).props).toMatchObject({ children: 'JT', style: { background: '#3b8cff' } });
+  });
+
+  it('takes the colour its id picks when the owner picked none', () => {
+    const hex = { c1: '#12b886', c2: '#3b8cff', c3: '#ff5c93', c4: '#f5a623', c5: '#8b6cff', c6: '#10b4c8' };
+    for (const id of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) expect(tile({ id, name: 'x', color: 'default', size: 36 }).props.style.background).toBe(hex[avatarColor({ id, color: 'default' })]);
+  });
+
+  it('shows an uploaded picture as it is', () => {
+    expect(tile({ id: 'r1', name: 'x', image: 'data:image/png;base64,AA', size: 36 })).toMatchObject({ type: 'img', props: { src: 'data:image/png;base64,AA' } });
+  });
+
+  /* Fetching the web font fails here, as it can in production: the previews still draw, in the built-in font. */
+  const isPng = async (image: Response) => Array.from(new Uint8Array(await image.arrayBuffer()).slice(1, 4), (byte) => String.fromCharCode(byte)).join('') === 'PNG';
+
+  it('renders in the site’s link preview', async () => {
+    const { siteOpenGraphImage } = await import('@/lib/og/site-image');
+    expect(await isPng(await siteOpenGraphImage('en'))).toBe(true);
+  });
+
+  it('renders in a Ree’s link preview', async () => {
+    vi.doMock('@/lib/services/public-rees', () => ({ publicReeBySlug: async () => ({ name: 'Rent Law Helper', description: 'Answers on tenancy law.', queryFee: 5, sources: 12, answers: 40 }) }));
+    const { reeOpenGraphImage } = await import('@/lib/og/ree-image');
+    expect(await isPng(await reeOpenGraphImage('rent-law'))).toBe(true);
+    vi.doUnmock('@/lib/services/public-rees');
   });
 });

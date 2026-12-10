@@ -1,0 +1,177 @@
+/*
+ * Explore (components/explore), after the v47 mockup's explore() (docs/design/agent-first-ui/re0-redesign.html,
+ * `.ex*`, `.rcard`, `.mcard`, `.pcard`, `.skc`, `.lend`). Values are the `--*-re-*` tokens (app/globals.css).
+ */
+.xpl-page { position: relative; isolation: isolate; }
+.xpl-bg { position: absolute; inset: calc(-1 * var(--site-top)) 0 auto; z-index: -1; height: 420px; background: radial-gradient(30% 70% at 10% 0%, var(--color-re-blob-1), transparent 70%), radial-gradient(28% 70% at 90% 0%, var(--color-re-blob-3), transparent 70%), radial-gradient(30% 60% at 55% 0%, var(--color-re-blob-2), transparent 70%); opacity: 0.8; pointer-events: none; }
+
+/* ---- The top: the box, the tabs and the filters; it sticks and folds ---- */
+.xpl-stick { display: grid; gap: 14px; margin-inline: -16px; padding: 4px 16px 10px; }
+.xpl-stick > * { min-width: 0; }
+.xpl-search { width: min(760px, 100%); margin-inline: auto; }
+.xpl-row { display: grid; gap: 14px; min-width: 0; }
+
+.xpl-box { position: relative; border: 2px solid transparent; border-radius: 24px; background: var(--color-re-card); box-shadow: 0 18px 50px rgb(32 34 58 / 0.12); transition: border-color 0.15s, box-shadow 0.15s; }
+.xpl-box:focus-within { border-color: var(--color-re-coral-ring); box-shadow: 0 0 0 6px rgb(255 90 60 / 0.12), 0 18px 50px rgb(32 34 58 / 0.12); }
+.xpl-box-row { display: flex; align-items: center; gap: 12px; padding: 12px 12px 4px 18px; }
+.xpl-box-row > svg { flex: none; width: 20px; height: 20px; color: var(--color-re-coral-500); }
+.xpl-box textarea { flex: 1; min-width: 0; min-height: 30px; max-height: 200px; border: 0; outline: none; resize: none; background: transparent; font-family: inherit; font-size: 16.5px; font-weight: 700; line-height: 1.5; field-sizing: content; }
+.xpl-box textarea::placeholder { color: var(--color-re-faint); font-weight: 600; opacity: 1; }
+.xpl-go { display: inline-flex; flex: none; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px; background: var(--color-re-coral-600); box-shadow: var(--shadow-re-coral); color: #fff; font-weight: 900; white-space: nowrap; transition: transform 0.15s; }
+.xpl-go > svg { width: 16px; height: 16px; }
+.xpl-go:not(:disabled):hover { background: var(--color-re-coral-700); transform: translateY(-1px); }
+.xpl-go:disabled { opacity: 0.45; cursor: not-allowed; }
+.xpl-box-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; max-height: 40px; padding: 0 12px 10px 50px; overflow: hidden; transition: max-height 0.25s ease, opacity 0.2s ease, padding 0.25s ease; }
+.xpl-hint { color: var(--color-re-muted); font-size: 12.5px; font-weight: 600; }
+.xpl-intent { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--color-re-bg); color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
+.xpl-intent > svg { width: 14px; height: 14px; }
+
+.xpl-tabs > .ui-tabs { justify-content: center; }
+.xpl-fbar { display: flex; align-items: center; gap: 10px; min-width: 0; }
+/* Stuck: one compact row. */
+.xpl-stick.is-stuck { gap: 10px; padding-top: 10px; }
+.is-stuck .xpl-search { width: min(1120px, 100%); }
+.is-stuck .xpl-box { box-shadow: var(--shadow-re-sm); }
+.is-stuck .xpl-box-row { padding-block: 7px; }
+.is-stuck .xpl-box-bar { max-height: 0; padding-bottom: 0; opacity: 0; }
+.is-stuck .xpl-box textarea { min-height: 26px; max-height: 26px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; field-sizing: fixed; }
+.is-stuck .xpl-row { display: flex; align-items: center; gap: 12px; }
+.is-stuck .xpl-tabs { flex: none; }
+.is-stuck .xpl-tabs .ui-tab { min-height: 0; padding: 6px 14px; font-size: 14px; }
+.is-stuck .xpl-fbar { flex: 1; }
+.is-stuck .xpl-fbar .ui-chip { min-height: 0; padding: 5px 12px; }
+.is-stuck .ui-sortpill { height: 32px; }
+
+/* ---- Notes and the saved Rees ---- */
+.xpl-lnote { margin-top: -4px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
+.xpl-saved { display: flex; align-items: center; gap: 8px; padding: 2px; overflow-x: auto; scrollbar-width: none; }
+.xpl-saved::-webkit-scrollbar { display: none; }
+.xpl-sv-l { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-right: 4px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 800; }
+.xpl-sv-l > svg { width: 16px; height: 16px; }
+.xpl-sv { display: inline-flex; flex: none; align-items: center; gap: 8px; max-width: 240px; padding: 4px 12px 4px 4px; border-radius: 999px; background: var(--color-re-card); box-shadow: var(--shadow-re-sm); font-size: 12.5px; font-weight: 800; white-space: nowrap; }
+.xpl-sv > span { overflow: hidden; text-overflow: ellipsis; }
+.xpl-sv.is-more { gap: 6px; padding: 6px 12px; color: var(--color-re-coral-600); }
+.xpl-sv.is-more > svg { width: 16px; height: 16px; }
+
+/* ---- The lists ---- */
+.xpl-results { display: grid; gap: 16px; transition: opacity 0.2s; }
+.xpl-results > * { min-width: 0; }
+.xpl-results[data-busy] { opacity: 0.55; }
+.xpl-list { display: grid; gap: 16px; }
+.xpl-list > * { min-width: 0; }
+.xpl-mlist, .xpl-plist { display: grid; gap: 12px; }
+.xpl-plist, .xpl-shead, .xpl-rt, .xpl-mlist, .xpl-page .ui-art-empty, .xpl-two, .xpl-lend.is-posts { width: min(820px, 100%); margin-inline: auto; }
+.xpl-results:has(.xpl-mlist) .xpl-list { width: min(820px, 100%); margin-inline: auto; }
+
+/* A Ree's tile (the kit's ReeTile): what is Explore's own in its footer */
+.xpl-sp { flex: 1; }
+.xpl-price { font-size: 12px; font-weight: 800; white-space: nowrap; }
+
+/* A match */
+.xpl-mcard-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.xpl-id { min-width: 0; }
+.xpl-id h3 { font-size: 15.5px; font-weight: 900; line-height: 1.3; overflow-wrap: anywhere; }
+.xpl-id h3 a:hover { color: var(--color-re-coral-600); }
+.xpl-id small { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
+.xpl-mc-acts { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
+/* Search: the roundtable and the matches */
+.xpl-shead { display: grid; gap: 2px; }
+.xpl-shead b { font-size: 18px; font-weight: 900; overflow-wrap: anywhere; }
+.xpl-shead small { color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
+.xpl-shead.is-posts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.xpl-rt { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border: 2px dashed var(--color-re-coral-ring); border-radius: 24px; background: var(--color-re-card); box-shadow: var(--shadow-re-md); }
+.xpl-rt-ic { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 14px 14px 14px 4px; background: var(--color-re-coral-50); color: var(--color-re-coral-500); }
+.xpl-rt-ic > svg { width: 20px; height: 20px; }
+.xpl-rt-t { display: grid; flex: 1 1 260px; min-width: 0; }
+.xpl-rt-t b { font-size: 15px; font-weight: 900; }
+.xpl-rt-t small { color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
+.xpl-rt .xpl-sp { flex: 0 1 0; }
+.xpl-mcard { display: grid; gap: 10px; padding: 14px 16px; border-radius: 24px; background: var(--color-re-card); box-shadow: var(--shadow-re-md); }
+.xpl-best { display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; background: var(--color-re-info-bg); color: var(--color-re-info-text); font-size: 11.5px; font-weight: 800; }
+.xpl-best > svg { width: 13px; height: 13px; }
+.xpl-mcard-body { display: grid; grid-template-columns: minmax(0, 1fr) 168px; align-items: start; gap: 12px; margin-left: 54px; }
+.xpl-pass { padding: 10px 14px; border-radius: 18px 18px 18px 4px; background: var(--color-re-bg); font-size: 14px; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
+.xpl-pass-l { display: block; margin-bottom: 2px; color: var(--color-re-muted); font-size: 11px; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; }
+.xpl-mcard-cov { display: block; overflow: hidden; border-radius: 16px; }
+.xpl-mcard-cov > * { border-radius: 0; }
+
+/* Nothing found: the kit's ArtEmpty, then two ways on */
+.xpl-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.xpl-opt { display: grid; align-content: start; gap: 6px; padding: 14px 16px; border-radius: 24px; background: var(--color-re-card); box-shadow: 0 14px 40px rgb(32 34 58 / 0.12); font-size: 13px; text-align: left; transition: transform 0.15s; }
+.xpl-opt:hover { transform: translateY(-2px); }
+.xpl-opt b { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; }
+.xpl-opt b > svg { width: 18px; height: 18px; color: var(--color-re-coral-500); }
+.xpl-opt > span { color: var(--color-re-muted); }
+.xpl-opt .xpl-go-l { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; color: var(--color-re-coral-600); font-weight: 800; }
+.xpl-go-l > svg { width: 16px; height: 16px; }
+
+/* Posts */
+.ui-card.xpl-pcard { gap: 10px; padding: 16px; border-radius: 24px; box-shadow: var(--shadow-re-md); }
+.xpl-pcard .pcard-foot { gap: 6px; padding-top: 4px; }
+/* v47's answer bubble fills the card and names the Ree in its own colour. */
+.xpl-pcard .pcard-a > div { justify-self: stretch; }
+.xpl-pcard .pcard-a:not(.is-ai) b { color: var(--c, var(--color-re-ink)); }
+.xpl-more { display: inline-flex; align-items: center; gap: 5px; color: var(--color-re-coral-600); font-size: 13px; font-weight: 800; }
+.xpl-more > svg { width: 16px; height: 16px; }
+.xpl-more:hover { color: var(--color-re-coral-700); }
+.xpl-pc-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+/* 有答案时通知我, on: the label stays, the button shows it is on. */
+.xpl-follow[aria-pressed='true'] { background: var(--color-re-coral-50); color: var(--color-re-coral-600); }
+.xpl-follow[aria-pressed='true'] svg { fill: color-mix(in srgb, currentcolor 18%, transparent); }
+/* 我的 Ree 能答: the reader's Rees under the actions, as the post page's Ree picker. */
+.xpl-mine { display: grid; flex: 1 1 100%; gap: 6px; min-width: 0; padding: 10px; border: 1px solid var(--color-re-line); border-radius: 18px; background: var(--color-re-card); }
+.xpl-mine-t { font-size: 13.5px; font-weight: 900; }
+.xpl-mine-note { color: var(--color-re-muted); font-size: 12.5px; font-weight: 600; }
+.xpl-mine-list { display: grid; gap: 2px; min-width: 0; max-height: 280px; padding: 4px 0; overflow-y: auto; }
+.xpl-mine-pick { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 7px 8px; border-radius: 12px; font-size: 13.5px; font-weight: 800; text-align: left; cursor: pointer; }
+.xpl-mine-pick:is(:hover, :focus-visible):not(:disabled) { background: var(--color-re-bg); }
+.xpl-mine-pick:disabled { cursor: default; opacity: 0.6; }
+.xpl-mine-pick > span:not(.ui-avatar) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.xpl-mine-pick small { color: var(--color-re-muted); font-weight: 700; }
+
+/* The end of a list */
+.xpl-lend { display: grid; justify-items: center; gap: 12px; padding-top: 4px; text-align: center; }
+.xpl-lend .ui-tiles { width: 100%; opacity: 0.55; }
+.xpl-lend p { color: var(--color-re-muted); font-size: 12.5px; font-weight: 800; }
+
+/* ---- Channels (`?posts=channels`) ---- */
+.xpl-channels { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; }
+.xpl-channels > li { min-width: 0; }
+.ui-card.xpl-channel { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.xpl-channel > span:nth-child(2) { flex: 1; min-width: 0; }
+.xpl-channel b { display: block; font-size: 15px; font-weight: 900; overflow-wrap: anywhere; }
+.xpl-channel small { color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
+.xpl-channel svg { flex: none; width: 16px; height: 16px; color: var(--color-re-muted); }
+.xpl-channel-mark { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 14px 14px 14px 4px; background: var(--color-re-info-bg); color: var(--color-re-info-text); font-size: 18px; font-weight: 900; }
+
+@media (max-width: 1100px) {
+  .xpl-mcard-body { grid-template-columns: minmax(0, 1fr) 128px; }
+}
+@media (max-width: 680px) {
+  .xpl-lend .ui-tiles > :nth-child(n + 2) { display: none; }
+  .xpl-fbar { flex-wrap: wrap; }
+  .xpl-fbar .ui-chipbar { flex-basis: 100%; }
+  .xpl-mcard-head { flex-wrap: wrap; row-gap: 8px; }
+  .xpl-mcard-head .xpl-id { flex: 1 1 calc(100% - 60px); }
+  .xpl-mcard-body { grid-template-columns: minmax(0, 1fr); margin-left: 0; }
+  .xpl-mcard-cov { display: none; }
+  .ui-tile-foot > .ui-btn { margin-left: auto; }
+  .xpl-go-t { display: none; }
+  .xpl-box-bar { padding-left: 18px; }
+  .xpl-tabs .ui-tab { padding: 8px 16px; }
+  .xpl-two { grid-template-columns: minmax(0, 1fr); }
+  .xpl-stick { gap: 10px; }
+  .xpl-stick.is-stuck { gap: 8px; padding-block: 8px; }
+  .is-stuck .xpl-box-row { padding: 4px 6px 4px 14px; }
+  .is-stuck .xpl-go { padding: 6px 10px; }
+  .is-stuck .xpl-row { gap: 8px; }
+  .is-stuck .xpl-tabs .ui-tabs { gap: 2px; }
+  .is-stuck .xpl-tabs .ui-tab { padding: 5px 10px; font-size: 13px; }
+  .is-stuck .xpl-tabs .ui-tab small { display: none; }
+  .is-stuck .xpl-fbar { flex-wrap: nowrap; }
+  .is-stuck .xpl-fbar .ui-chipbar { flex-basis: auto; }
+  .is-stuck .ui-sortpill { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xpl-box, .xpl-box-bar, .xpl-go, .xpl-opt, .xpl-results { transition: none; }
+}

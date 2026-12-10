@@ -30,8 +30,8 @@ export const CRAWL_DISALLOWED = ['/admin', '/api/', '/billing', '/redeem', '/log
  * - `ap` (that pager), in either position.
  * - A Ree page's `?tab=` (comments, intro: the same page, another tab open).
  * - `compose` (the composer window over whatever page; `?compose=…&ree=…
- *   &name=…` on a Ree, `&quote=…` on a post) and `?video=1` (the intro
- *   video's share link, which only starts the video).
+ *   &name=…` on a Ree, `&quote=…` on a post) and `?video=1` (the share
+ *   link of the retired intro videos, which is ignored).
  *
  * Named parameters, not "any query on /r/ or /p/": a Ree's preview image
  * is `/r/<slug>/opengraph-image-<id>?<hash>`, and link-preview bots read

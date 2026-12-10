@@ -3,10 +3,10 @@ import { reportingDate } from '@/lib/domain/statistics';
 import { currentUser } from '@/lib/http/session';
 import { kycOverview } from '@/lib/services/kyc';
 import { serverMessages } from '@/i18n/server';
-import { Topbar } from '@/components/shell/topbar';
+import { BackLink } from '@/components/account/parts';
+import { StateCard } from '@/components/ui/kit/parts';
 import { IdentityForm } from '@/components/payouts/identity-form';
-import { OfficialNotice } from '@/components/settings/role-tab';
-import '@/components/settings/settings.css';
+import { UI_ROOT } from '@/components/ui/kit/root';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await serverMessages();
@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * `/settings/identity` (8.2: the KYC page stands on its own; prototype
  * `#/settings/identity`). Official accounts do not verify identity and see
- * a notice instead of the form. While submissions are closed the form is
+ * a notice instead of the form (v47: a state card under the back link). While submissions are closed the form is
  * not rendered at all: a notice and the user's own status take its place.
  */
 export default async function IdentityPage() {
@@ -25,16 +25,14 @@ export default async function IdentityPage() {
   const f = t.payouts.identity;
   const { open, state, official, record } = await kycOverview(user.id);
   return (
-    <>
-      <Topbar
-        crumbs={[
-          { label: t.settings.tabs.balance, href: '/settings?tab=balance' },
-          { label: f.crumb },
-        ]}
-      />
-      <main className="settings-page kyc-page">
+    <main className={`${UI_ROOT} ui-page is-glow`}>
+      <div className="ui-page-in is-wide acct-page">
+        <BackLink href="/settings?tab=payouts" label={t.account.payoutsBack} />
         {official ? (
-          <OfficialNotice t={t} />
+          <>
+            <h1 className="ui-sr">{f.title}</h1>
+            <StateCard icon="shield" title={t.roles.official.title} body={t.roles.official.body} />
+          </>
         ) : (
           <IdentityForm
             open={open}
@@ -59,7 +57,7 @@ export default async function IdentityPage() {
             }
           />
         )}
-      </main>
-    </>
+      </div>
+    </main>
   );
 }

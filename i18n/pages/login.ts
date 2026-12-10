@@ -30,7 +30,7 @@ export const zh = {
     oauth_failed: '登录没有完成，请重试。',
     oauth_canceled: '你取消了授权。',
     email_unverified: '这个账号没有已验证的邮箱。',
-    account_disabled: '这个账号已停用。',
+    account_disabled: '这个账号已停用。如果你觉得是误会，请写信给 support@re0.io。',
     provider_unavailable: '登录服务暂时不可用，请稍后再试。',
   },
 };
@@ -65,7 +65,7 @@ export const en: Shape<typeof zh> = {
     oauth_failed: 'Sign-in did not complete. Please try again.',
     oauth_canceled: 'You cancelled the authorization.',
     email_unverified: 'This account has no verified email.',
-    account_disabled: 'This account is disabled.',
+    account_disabled: 'This account is disabled. If you think that’s a mistake, write to support@re0.io.',
     provider_unavailable: 'The sign-in service is unavailable. Please try again later.',
   },
 };

@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import type { KnowledgeActivity } from '@/lib/domain/knowledge';
+import type { KnowledgeActivity, KnowledgeKind } from '@/lib/domain/knowledge';
 import type { Messages } from '@/i18n';
 import { fill, formatNumber } from '@/i18n/format';
 import { failureLabel } from '@/components/knowledge/status-badge';
@@ -9,17 +9,15 @@ import type { ProviderCharge } from '@/lib/domain/provider-cost';
 
 export { KIND_ICONS, SOURCE_ICONS } from '@/components/knowledge/kind-icons';
 
-
-/** `m:ss`, or `h:mm:ss` past an hour. */
-export function clock(seconds: number): string {
-  const whole = Math.max(0, Math.floor(seconds));
-  const h = Math.floor(whole / 3600);
-  const m = Math.floor((whole % 3600) / 60);
-  const s = String(whole % 60).padStart(2, '0');
-  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
-}
+/** 「6:21」, 「1:02:09」: a recording's place (the kit's player says it the same way). */
+export { clock } from '@/components/ui/kit/audio-player';
 
 /** `text` with every occurrence of `query` marked, case-insensitively (prototype `mark`). */
+/** A ready site or repository with nothing in it: said as such, not as a search that found nothing. */
+export function emptyChildrenTitle(t: Messages, kind: KnowledgeKind): string {
+  return kind === 'github' ? t.knowledge.children.noFiles : t.knowledge.children.noPages;
+}
+
 export function highlight(text: string, query: string): ReactNode {
   if (!query) return text;
   const lower = text.toLowerCase();
@@ -39,11 +37,6 @@ export function highlight(text: string, query: string): ReactNode {
   }
   parts.push(text.slice(at));
   return parts;
-}
-
-/** The on/off switch of "参与回答" (prototype `.switch`; the knob is its ::before). */
-export function Switch({ checked, label, disabled, onChange }: { checked: boolean; label: string; disabled?: boolean; onChange: () => void }) {
-  return <button type="button" className="switch" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={onChange} />;
 }
 
 export function errorText(t: Messages, code: string | undefined): string {
@@ -92,4 +85,18 @@ export function activityLabel(t: Messages, locale: 'zh' | 'en', entry: Knowledge
     default:
       return fill(k[entry.code], Object.fromEntries(Object.entries(d).map(([key, value]) => [key, typeof value === 'number' ? n(value) : value])));
   }
+}
+
+const DAY_MS = 86_400_000;
+const UTC8 = 8 * 3_600_000;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** 「今天 14:20」, 「昨天」, 「11 月 26 日」 (UTC+8, as formatDateTime): when a source last changed, as the library lists it. */
+export function shortWhen(value: Date | string, words: { today: string; yesterday: string; date: string }, now = Date.now()): string {
+  const at = new Date(value).getTime() + UTC8;
+  const days = Math.floor((now + UTC8) / DAY_MS) - Math.floor(at / DAY_MS);
+  const date = new Date(at);
+  if (days <= 0) return fill(words.today, { time: `${String(date.getUTCHours()).padStart(2, '0')}:${String(date.getUTCMinutes()).padStart(2, '0')}` });
+  if (days === 1) return words.yesterday;
+  return fill(words.date, { m: date.getUTCMonth() + 1, d: date.getUTCDate(), mon: MONTHS[date.getUTCMonth()]! });
 }

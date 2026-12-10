@@ -41,14 +41,16 @@ import {
 } from '@/lib/domain/public-qa';
 import { isUuid } from '@/lib/domain/list';
 import { db, schema } from '@/lib/infra/db';
+import { errorSummary } from '@/lib/infra/error-summary';
 import { publicRee } from '@/lib/services/explore';
 import { audit } from '@/lib/services/admin';
 import { consolePost, lockConsolePost } from '@/lib/services/console-posts';
 import { generationForUser } from '@/lib/services/generation';
-import { answeredPostCounts, flagQuotingAnswer, ownerActOnAnswer, reportAnswer, setAnswerHelpful, shownAnswer, visiblePost, type OwnerAction } from '@/lib/services/posts';
+import { answeredPostCounts, flagQuotingAnswer, ownerActOnAnswer, REE_ANSWER_ORDER, reportAnswer, setAnswerHelpful, shownAnswer, visiblePost, type OwnerAction } from '@/lib/services/posts';
 import { syncPublicQa } from '@/lib/services/public-qa-sync';
 import { imagesNote } from '@/lib/domain/post-images';
 import { visionOptions, withImages, type ImagePart } from '@/lib/services/post-images';
+import { tellFollowers } from '@/lib/services/post-follows';
 
 const { ree, reePublicQa: qa, post, postAnswer: answer, postAnswerVote: vote, postAnswerReport: report, user } = schema;
 
@@ -138,7 +140,7 @@ export async function moderateSnapshot(id: string, judge: Judge = modelJudge, no
   try {
     verdict = (await judge(row.question, row.answer)).publish;
   } catch (error) {
-    console.warn(`public answer ${id} moderation failed: ${error instanceof Error ? error.message : 'unknown'}`);
+    console.warn(`public answer ${id} moderation failed: ${errorSummary(error)}`);
   }
   if (verdict === null && row.attempts < PUBLIC_QA_MODERATION_ATTEMPTS) return 'pending';
   const status = verdict ? 'published' : 'rejected';
@@ -147,7 +149,7 @@ export async function moderateSnapshot(id: string, judge: Judge = modelJudge, no
     .set(status === 'published' ? { status, publishedAt: now } : { status })
     .where(and(eq(qa.id, id), eq(qa.status, 'pending')));
   /* v5: shown as a post with one answer from now on. A failure here is caught up by the hourly cron. */
-  if (status === 'published') await syncPublicQa().catch((error: unknown) => console.warn(`public answer ${id} not copied yet: ${error instanceof Error ? error.message : 'unknown'}`));
+  if (status === 'published') await syncPublicQa().catch((error: unknown) => console.warn(`public answer ${id} not copied yet: ${errorSummary(error)}`));
   return status;
 }
 
@@ -273,10 +275,11 @@ export async function listPublicQa(reeId: string, options: { before?: string | n
     if (!isUuid(options.before)) return null;
     const [cursor] = await db().select({ at: answer.answeredAt, id: answer.id }).from(answer).where(and(eq(answer.id, options.before), eq(answer.reeId, reeId))).limit(1);
     if (!cursor?.at) return { items: [], total, next: null };
-    boundary = sql`(${answer.answeredAt}, ${answer.id}) < (${cursor.at.toISOString()}::timestamptz, ${cursor.id}::uuid)`;
+    /* The cursor answer's time as the database has it (microseconds), not as read back, and only while it is still this Ree's. */
+    boundary = sql`(${answer.answeredAt}, ${answer.id}) < (select a0.answered_at, a0.id from ${answer} a0 where a0.id = ${cursor.id} and a0.ree_id = ${reeId})`;
   }
   const pinned = options.before ? [] : await answers().where(and(base, isNotNull(answer.pinnedAt))).limit(1);
-  const rows = await answers().where(and(base, isNull(answer.pinnedAt), boundary)).orderBy(desc(answer.answeredAt), desc(answer.id)).limit(size + 1);
+  const rows = await answers().where(and(base, isNull(answer.pinnedAt), boundary)).orderBy(...REE_ANSWER_ORDER).limit(size + 1);
   const page = [...pinned, ...rows.slice(0, size)] as Row[];
   const voted = await votedBy(options.viewerId, page.map((row) => row.id));
   return { items: page.map((row) => toPublic(row, voted)), total, next: rows.length > size ? rows[size - 1]!.id : null };
@@ -432,6 +435,8 @@ export async function adminSetPublicQa(administratorId: string, reeId: string, i
       /* The post's first round only, as posts.ts `recount`: a follow-up's answers are not the post's. */
       .set({ answerCount: sql`(select count(*)::int from ${answer} a where a.post_id = ${before.postId} and a.followup_id is null and a.state = 'answered' and a.hidden_by is null)` })
       .where(and(eq(post.id, before.postId), eq(post.answerState, 'done')));
+    /* Restored: maybe the post's first answer anyone can read, for those waiting on it (有答案时通知我). */
+    if (show) await tellFollowers(tx, before.postId);
     await audit(tx, { administratorId, action: show ? 'ree.qa.restore' : 'ree.qa.hide', target: reeId, before: { qa: id, status: before.hiddenBy ? 'hidden' : 'published', hiddenBy: before.hiddenBy, question: before.question.slice(0, 200) } });
     return true;
   });

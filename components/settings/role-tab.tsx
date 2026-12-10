@@ -2,18 +2,21 @@ import type { ReactNode } from 'react';
 import { verificationChecks, type RoleMetrics, type UserRole } from '@/lib/domain/roles';
 import type { VerificationOverview } from '@/lib/services/roles';
 import { serverMessages } from '@/i18n/server';
-import { fill, formatDateTime, formatNumber } from '@/i18n/format';
+import { fill, formatDateTime, formatNumber, formatShortDate } from '@/i18n/format';
 import type { Messages } from '@/i18n';
 import type { Locale } from '@/i18n/locale';
 import { RoleApplication } from '@/components/settings/role-application';
-import { I } from '@/components/settings/icon';
+import { Section } from '@/components/account/parts';
+import { Icon } from '@/components/ui/icons';
+import { Badge, Note, type Tone } from '@/components/ui/kit/parts';
 
-/** The role as the prototype's badge (user-roles.js `badge`): verified with a shield, official with a globe. */
-export function RoleTag({ t, role }: { t: Messages; role: UserRole }) {
+/** The role as a badge: verified with a shield, official with a globe. */
+function RoleTag({ t, role }: { t: Messages; role: UserRole }) {
   return (
-    <span className={`role-badge role-${role}`} title={`${t.roles.badgeTitle}${t.roles.roles[role]}`}>
-      {role !== 'normal' && <I name={role === 'official' ? 'globe' : 'shield'} />}
-      {t.roles.roles[role]}
+    <span title={`${t.roles.badgeTitle}${t.roles.roles[role]}`}>
+      <Badge tone={role === 'normal' ? undefined : 'ok'} icon={role === 'normal' ? undefined : role === 'official' ? 'globe' : 'shield'}>
+        {t.roles.roles[role]}
+      </Badge>
     </span>
   );
 }
@@ -21,13 +24,9 @@ export function RoleTag({ t, role }: { t: Messages; role: UserRole }) {
 /** The official account's notice (prototype role-pages.js `officialNotice`), also shown in place of the payout card. */
 export function OfficialNotice({ t }: { t: Messages }) {
   return (
-    <section className="card role-panel role-official-notice">
-      <I name="globe" />
-      <div>
-        <h2>{t.roles.official.title}</h2>
-        <p>{t.roles.official.body}</p>
-      </div>
-    </section>
+    <Section title={t.roles.official.title}>
+      <Note icon="globe">{t.roles.official.body}</Note>
+    </Section>
   );
 }
 
@@ -56,39 +55,33 @@ export async function RoleTab({ overview }: { overview: VerificationOverview }) 
               : r.apply.state.requirements;
   return (
     <>
-      <section className="card role-panel role-account-summary">
-        <div>
-          <span className="role-eyebrow">{r.summary.eyebrow}</span>
-          <h2>
+      <Section
+        title={
+          <>
             {r.summary.title} <RoleTag t={t} role={role} />
-          </h2>
-          <p>{r.summary.note}</p>
-        </div>
-        <small>{overview.roleChangedAt ? fill(r.summary.updated, { date: formatDateTime(overview.roleChangedAt, locale) }) : r.summary.default}</small>
-      </section>
+          </>
+        }
+      >
+        <p className="acct-fine">{r.summary.note}</p>
+        <p className="ui-small">{overview.roleChangedAt ? fill(r.summary.updated, { date: formatDateTime(overview.roleChangedAt, locale) }) : r.summary.default}</p>
+      </Section>
 
       {role === 'official' ? (
         <OfficialNotice t={t} />
       ) : role === 'verified' ? (
-        <section className="card role-panel role-success">
-          <h2>
-            <I name="shield" />
-            {r.verified.title}
-          </h2>
-          <p>{r.verified.body}</p>
-        </section>
+        <Section title={r.verified.title}>
+          <Note tone="ok" icon="shield">{r.verified.body}</Note>
+        </Section>
       ) : (
-        <div className="role-settings-grid">
-          <section className="card role-panel">
-            <h2>{r.requirements.title}</h2>
-            <p>{r.requirements.lede}</p>
+        <div className="acct-pair is-top">
+          <Section title={r.requirements.title}>
+            <p className="acct-fine">{r.requirements.lede}</p>
             <Requirements t={t} locale={locale} metrics={overview.metrics} />
-            <p className="role-footnote">{r.requirements.footnote}</p>
-          </section>
-          <section className="card role-panel">
-            <h2>{r.apply.title}</h2>
-            <RoleApplication eligible={access.eligible} note={stateNote} />
-          </section>
+            <p className="acct-fine">{r.requirements.footnote}</p>
+          </Section>
+          <Section title={r.apply.title}>
+            <RoleApplication eligible={access.eligible} note={stateNote} reason={access.reason} />
+          </Section>
         </div>
       )}
 
@@ -102,7 +95,7 @@ function Requirements({ t, locale, metrics }: { t: Messages; locale: Locale; met
   const q = t.roles.requirements;
   const n = (value: number) => formatNumber(value, locale);
   return (
-    <div className="role-requirements">
+    <ul className="acct-checks" role="list">
       {verificationChecks(metrics).map((check) => {
         const value =
           check.key === 'helpfulRate'
@@ -112,56 +105,55 @@ function Requirements({ t, locale, metrics }: { t: Messages; locale: Locale; met
             : fill(q.value, { value: n(check.value ?? 0), target: n(check.target) });
         const missing = check.passed ? q.met : check.missing === null ? q.needFeedback : fill(q.missing[check.key], { n: n(check.missing) });
         return (
-          <div key={check.key} className={`role-requirement ${check.passed ? 'met' : ''}`}>
-            <span className="role-check" role="img" aria-label={check.passed ? q.metLabel : q.pendingLabel}>
-              <I name={check.passed ? 'check' : 'clock'} />
+          <li key={check.key} className={check.passed ? 'is-met' : undefined}>
+            <span role="img" aria-label={check.passed ? q.metLabel : q.pendingLabel}>
+              <Icon name={check.passed ? 'check' : 'clock'} className="" />
             </span>
             <div>
-              <strong>{q.items[check.key]}</strong>
-              <span>{value}</span>
+              <b>{q.items[check.key]}</b>
+              <small>{value}</small>
             </div>
-            <small>{missing}</small>
-          </div>
+            <Badge tone={check.passed ? 'ok' : 'mute'}>{missing}</Badge>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }
 
 function History({ overview, t, locale }: { overview: VerificationOverview; t: Messages; locale: Locale }) {
   const h = t.roles.history;
   const date = (value: Date) => formatDateTime(value, locale);
+  const now = Date.now();
+  const day = (value: Date) => formatShortDate(value, now, locale);
   const entries: { at: number; node: ReactNode }[] = [
     ...overview.requests.map((request) => ({
       at: request.createdAt.getTime(),
       node: (
-        <article key={`request-${request.id}`} className="role-history-entry">
-          <div className="between">
-            <strong>{h.application}</strong>
-            <StatusTag status={request.status} t={t} />
-          </div>
-          <small>
-            {date(request.createdAt)}
-            {request.decidedAt && ` · ${fill(h.reviewed, { date: date(request.decidedAt) })}`}
-          </small>
-          <p className="role-pre">{request.statement}</p>
+        <article key={`request-${request.id}`} className="acct-entry">
+          <b>
+            {h.application} <StatusTag status={request.status} t={t} />
+          </b>
+          <small title={date(request.createdAt)}>{request.decidedAt ? fill(h.reviewed, { date: day(request.decidedAt) }) : day(request.createdAt)}</small>
+          <p className="acct-fine acct-pre">{request.statement}</p>
           {request.links.length > 0 && (
-            <ul className="role-history-links" aria-label={h.links}>
-              {request.links.map((link) => (
-                <li key={link}>
-                  <a href={link} target="_blank" rel="noopener noreferrer nofollow" className="text-link">
-                    <I name="external" />
-                    <span>{link}</span>
+            <p className="acct-fine acct-links">
+              {h.links}:{' '}
+              {request.links.map((link, index) => (
+                <span key={link}>
+                  {index > 0 && ' · '}
+                  <a href={link} target="_blank" rel="noopener noreferrer nofollow">
+                    {link}
                   </a>
-                </li>
+                </span>
               ))}
-            </ul>
+            </p>
           )}
           {request.rejectedReason && (
-            <div className="role-feedback">
-              <strong>{request.status === 'rejected' ? h.rejection : h.note}</strong>
-              <p className="role-pre">{request.rejectedReason}</p>
-            </div>
+            <p className="acct-reason">
+              <b>{request.status === 'rejected' ? h.rejection : h.note}</b>
+              <span className="acct-pre">{request.rejectedReason}</span>
+            </p>
           )}
           {request.closedByRoleChange && <small>{h.closedByRole}</small>}
         </article>
@@ -170,25 +162,23 @@ function History({ overview, t, locale }: { overview: VerificationOverview; t: M
     ...overview.events.map((event) => ({
       at: event.at.getTime(),
       node: (
-        <article key={`event-${event.id}`} className="role-history-entry">
-          <div className="between">
-            <strong>{fill(h.roleChange, { from: t.roles.roles[event.from], to: t.roles.roles[event.to] })}</strong>
-            <small>{date(event.at)}</small>
-          </div>
-          <p className="role-pre">{event.reason || '—'}</p>
+        <article key={`event-${event.id}`} className="acct-entry">
+          <b>{fill(h.roleChange, { from: t.roles.roles[event.from], to: t.roles.roles[event.to] })}</b>
+          <small title={date(event.at)}>{day(event.at)}</small>
+          {event.reason && <p className="acct-fine acct-pre">{event.reason}</p>}
         </article>
       ),
     })),
   ].sort((a, b) => b.at - a.at);
   return (
-    <section className="card role-panel">
-      <h2>{h.title}</h2>
-      {entries.length ? entries.map((entry) => entry.node) : <p className="muted">{h.empty}</p>}
-    </section>
+    <Section title={h.title}>
+      {entries.length ? entries.map((entry) => entry.node) : <p className="acct-fine">{h.empty}</p>}
+    </Section>
   );
 }
 
+const TONES: Record<'pending' | 'approved' | 'rejected' | 'closed', Tone | undefined> = { approved: 'ok', rejected: 'err', pending: 'info', closed: undefined };
+
 function StatusTag({ status, t }: { status: 'pending' | 'approved' | 'rejected' | 'closed'; t: Messages }) {
-  const tone = status === 'approved' ? 'green' : status === 'rejected' ? 'red' : status === 'pending' ? 'orange' : '';
-  return <span className={`tag ${tone}`}>{t.roles.history.status[status]}</span>;
+  return <Badge tone={TONES[status]}>{t.roles.history.status[status]}</Badge>;
 }
