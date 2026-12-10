@@ -426,19 +426,46 @@ describe('.dockerignore', () => {
     for (const directory of ['', 'app/', 'lib/infra/', 'db/migrations/', 'scripts/', 'deploy/docker/']) {
       for (const name of names) expect([directory + name, sent(directory + name)]).toEqual([directory + name, false]);
     }
-    for (const path of ['README.md', 'AGENTS.md', 'docs/self-hosting.md', 'tests/unit/a.test.ts', 'deploy/compose.yaml', 'deploy/storage/setup.sh', 'pnpm-lock.yaml', 'scripts/reset-dev-database.mts', 'secrets/key']) {
+    for (const path of ['README.md', 'AGENTS.md', 'docs/self-hosting.md', 'tests/unit/a.test.ts', 'deploy/compose.yaml', 'deploy/storage/setup.sh', 'pnpm-lock.yaml', 'scripts/reset-dev-database.mts', 'scripts/test-database.vitest.mts', 'secrets/key']) {
       expect([path, sent(path)]).toEqual([path, false]);
     }
   });
 
   it('sends every file of the app, its migrations and its scripts', () => {
     const files = (directory: string): string[] => readdirSync(directory, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? files(`${directory}/${entry.name}`) : [`${directory}/${entry.name}`]));
-    const all = ['app', 'components', 'db', 'i18n', 'lib', 'scripts', 'deploy/docker', ...(existsSync('public') ? ['public'] : [])].flatMap(files).filter((path) => !path.endsWith('.DS_Store') && path !== 'scripts/reset-dev-database.mts');
+    const all = ['app', 'components', 'db', 'i18n', 'lib', 'scripts', 'deploy/docker', ...(existsSync('public') ? ['public'] : [])].flatMap(files).filter((path) => !path.endsWith('.DS_Store') && path !== 'scripts/reset-dev-database.mts' && !path.endsWith('.vitest.mts'));
     expect(all.length).toBeGreaterThan(500);
     expect(all.filter((path) => !sent(path))).toEqual([]);
     for (const path of ['lib/infra/crypto/secrets.ts', 'deploy/docker/settings.mjs', 'db/migrations/meta/_journal.json', 'package-lock.json', 'next.config.mjs', 'middleware.ts', 'drizzle.config.ts', 'tsconfig.json', 'postcss.config.mjs']) {
       expect([path, existsSync(path), sent(path)]).toEqual([path, true, true]);
     }
+  });
+
+  it('every relative import in a file it sends points at a file it also sends', () => {
+    // next build type-checks every .ts, .tsx and .mts in the image, so an import of a file left out fails the build.
+    const files = (directory: string): string[] => readdirSync(directory, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? files(`${directory}/${entry.name}`) : [`${directory}/${entry.name}`]));
+    const roots = ['app', 'components', 'db', 'i18n', 'lib', 'scripts', ...(existsSync('public') ? ['public'] : [])];
+    const sources = [...roots.flatMap(files), 'middleware.ts', 'drizzle.config.ts'].filter((path) => /\.(ts|tsx|mts)$/.test(path) && sent(path));
+    expect(sources.length).toBeGreaterThan(500);
+    const candidates = (target: string) => {
+      const stem = target.replace(/\.(m?js|m?ts|tsx)$/, '');
+      return [target, ...['.ts', '.tsx', '.mts', '.mjs', '.js', '.json', '/index.ts', '/index.tsx'].map((end) => stem + end)];
+    };
+    const missing: string[] = [];
+    for (const path of sources) {
+      const directory = path.split('/').slice(0, -1);
+      for (const [, specifier] of read(path).matchAll(/(?:from\s+|import\s*\(\s*|import\s+)['"](\.{1,2}\/[^'"]+)['"]/g)) {
+        const parts = [...directory];
+        for (const part of specifier!.split('/')) {
+          if (part === '..') parts.pop();
+          else if (part !== '.') parts.push(part);
+        }
+        const target = parts.join('/');
+        const found = candidates(target).find((each) => existsSync(each));
+        if (!found || !sent(found)) missing.push(`${path} -> ${specifier}`);
+      }
+    }
+    expect(missing).toEqual([]);
   });
 });
 
