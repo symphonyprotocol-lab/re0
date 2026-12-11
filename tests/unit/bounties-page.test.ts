@@ -3,10 +3,10 @@
  * page as a visitor sees it, and 悬赏条款. The services are stubbed; what
  * they read is tests/integration/bounties-public.test.ts.
  */
-import { createElement, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { I18nProvider } from '@/i18n/client';
+import { inRoute } from '../fixtures/route-scopes';
 import { messages } from '@/i18n';
 import type { PublicBounty, PublicBountyCard } from '@/lib/services/bounties';
 
@@ -62,7 +62,8 @@ const list = await import('@/app/(product)/(site)/bounties/page');
 const detail = await import('@/app/(product)/(site)/bounties/[slug]/page');
 const legal = await import('@/app/(product)/(site)/legal/bounties/page');
 
-const html = (tree: ReactNode) => renderToStaticMarkup(createElement(I18nProvider, { locale: state.locale, t: messages(state.locale), children: tree }));
+const ROUTES = { list: 'app/(product)/(site)/bounties/page.tsx', detail: 'app/(product)/(site)/bounties/[slug]/page.tsx', legal: 'app/(product)/(site)/legal/bounties/page.tsx' };
+const html = (tree: ReactNode, route: keyof typeof ROUTES = 'list') => renderToStaticMarkup(inRoute(ROUTES[route], state.locale, tree));
 const links = (markup: string) => [...markup.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
 
 beforeEach(() => {
@@ -138,7 +139,7 @@ describe('/bounties/[slug]', () => {
   it('shows the brief, the twelve rules with this bounty’s numbers, the side card and 登录后参加 to a visitor', async () => {
     state.bounty = bounty();
     const t = messages('zh').bounties;
-    const page = html(await detail.default({ params: Promise.resolve({ slug: 'bounty-1' }) }));
+    const page = html(await detail.default({ params: Promise.resolve({ slug: 'bounty-1' }) }), 'detail');
     expect(page.match(/<h1\b/g)).toHaveLength(1);
     expect(page).toContain('<p>第一段。</p><p>第二段。</p>');
     expect(page).toContain('知识点甲');
@@ -154,9 +155,9 @@ describe('/bounties/[slug]', () => {
 
   it('dates a changed brief, and an ended bounty says so instead of its brief', async () => {
     state.bounty = bounty({ briefUpdatedAt: '2026-12-01T02:00:00.000Z' });
-    expect(html(await detail.default({ params: Promise.resolve({ slug: 'bounty-1' }) }))).toContain('公告于 12 月 1 日 更新');
+    expect(html(await detail.default({ params: Promise.resolve({ slug: 'bounty-1' }) }), 'detail')).toContain('公告于 12 月 1 日 更新');
     state.bounty = bounty({ status: 'ended', placesLeft: 0, awarded: 5, maxWinners: 5 });
-    const page = html(await detail.default({ params: Promise.resolve({ slug: 'bounty-1' }) }));
+    const page = html(await detail.default({ params: Promise.resolve({ slug: 'bounty-1' }) }), 'detail');
     expect(page).toContain('这个悬赏已经结束，5 个名额都发完了。题目不会公开。');
     expect(page).not.toContain('第一段');
     expect(page).toMatch(/<button[^>]*disabled=""[^>]*>已结束<\/button>/);
@@ -177,7 +178,7 @@ describe('/bounties/[slug]', () => {
 describe('/legal/bounties', () => {
   it('is the legal pages’ fourth tab, marked as pending until the terms are confirmed', async () => {
     const t = messages('zh').bounties.legal;
-    const page = html(await legal.default());
+    const page = html(await legal.default(), 'legal');
     expect(t.placeholder).toBe('待确认');
     expect(messages('en').bounties.legal.placeholder).toBe('Pending confirmation');
     expect(page).toContain(t.placeholder);
@@ -192,7 +193,7 @@ describe('/legal/bounties', () => {
     expect(page).not.toContain('修改只对之后参加的参赛生效');
     expect(links(page)).toEqual(expect.arrayContaining(['/zh/legal/terms', '/zh/legal/privacy', '/zh/legal/source', '/zh/legal/bounties']));
     state.terms = { confirmed: true, keepPublicDays: 60 };
-    const confirmed = html(await legal.default());
+    const confirmed = html(await legal.default(), 'legal');
     expect(confirmed).not.toContain(t.placeholder);
     expect(confirmed).toContain('领奖后至少保持公开 60 天');
   });

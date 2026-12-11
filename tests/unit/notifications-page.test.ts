@@ -1,8 +1,7 @@
 /** /notifications, the page itself: what its address asks the database for, and what it then shows. */
-import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { I18nProvider } from '@/i18n/client';
+import { inRoute } from '../fixtures/route-scopes';
 import { messages } from '@/i18n';
 
 const listNoticesIn = vi.hoisted(() => vi.fn());
@@ -20,7 +19,7 @@ const t = messages('zh');
 
 async function open(query: Record<string, string>) {
   const children = await NotificationsPage({ searchParams: Promise.resolve(query) });
-  return renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t, children }));
+  return renderToStaticMarkup(inRoute('app/(product)/(workspace)/notifications/page.tsx', 'zh', children));
 }
 
 beforeEach(() => {

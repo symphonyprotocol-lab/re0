@@ -1,0 +1,51 @@
+import { messagesLayout } from '@/i18n/messages-layout';
+
+/**
+ * Messages the client code under here shares, sent once for all of it:
+ * its pages, and the loading and error states, which cannot send their
+ * own (i18n/scope.tsx).
+ */
+export default messagesLayout([
+  'bounties.feeValue',
+  'bounties.gap',
+  'bounties.gapAdj',
+  'bounties.placesLeft',
+  'chat.citation',
+  'chat.failed',
+  'common.status',
+  'content.post',
+  'content.share',
+  'discover.roles',
+  'knowledge.activity',
+  'knowledge.children',
+  'knowledge.errors',
+  'knowledge.failures',
+  'knowledge.folders',
+  'knowledge.pv',
+  'myBounties.ree',
+  'postPage.added',
+  'postPage.answering',
+  'postPage.askIt',
+  'postPage.copy',
+  'postPage.helpful',
+  'postPage.mentioned',
+  'postPage.owner',
+  'postPage.paidTag',
+  'postPage.price',
+  'postPage.private',
+  'postPage.public',
+  'postPage.quote',
+  'postPage.quoting',
+  'postPage.report',
+  'postPage.signInToVote',
+  'postPage.unhelpful',
+  'postPage.writing',
+  'posts.card',
+  'posts.channels',
+  'posts.mine',
+  'posts.page',
+  'reeSetup.fields',
+  'reeSetup.messages',
+  'share.button',
+  'share.dialog',
+]);

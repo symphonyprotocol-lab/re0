@@ -11,6 +11,10 @@ import { PATH_HEADER } from '@/lib/http/cookies';
 
 vi.mock('@/lib/http/session', () => ({ currentUser: vi.fn() }));
 vi.mock('next/headers', () => ({ headers: vi.fn() }));
+vi.mock('@/i18n/server', async () => {
+  const { messages } = await import('@/i18n');
+  return { serverMessages: async () => ({ locale: 'zh', t: messages('zh') }) };
+});
 vi.mock('next/navigation', () => ({ redirect: vi.fn((url: string) => { throw new Error(`redirect:${url}`); }) }));
 vi.mock('@/components/shell/workspace-frame', () => ({ WorkspaceFrame: ({ children }: { children: React.ReactNode }) => createElement('div', { 'data-shell': 'workspace' }, children) }));
 vi.mock('@/components/shell/visitor-shell', () => ({ VisitorShell: ({ children }: { children: React.ReactNode }) => createElement('div', { 'data-shell': 'visitor' }, children) }));
@@ -22,7 +26,8 @@ describe('shared product layout and private route access', () => {
     vi.mocked(currentUser).mockResolvedValue({ id: 'signed-in-user' } as SessionUser);
     const children = createElement('p', null, 'Private page');
     const content = await WorkspaceLayout({ children });
-    expect(content).toBe(children);
+    /* No frame of its own: only its messages around the page. */
+    expect((content as React.ReactElement<{ children: React.ReactNode }>).props.children).toBe(children);
     const html = renderToStaticMarkup(await ProductLayout({ children: content }));
     expect(html.match(/data-shell="workspace"/g)).toHaveLength(1);
     expect(html).toContain('Private page');

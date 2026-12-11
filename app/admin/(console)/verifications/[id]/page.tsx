@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { param } from '@/lib/domain/list';
 import { verificationDetail } from '@/lib/services/roles';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 import { fill, formatNumber } from '@/i18n/format';
 import { OpenLink, PageHead } from '@/components/admin/list-kit';
 import { ConsolePage } from '@/components/admin/console-topbar';
@@ -56,83 +57,85 @@ export default async function VerificationReviewPage({ params, searchParams }: P
   const self = `/admin/verifications/${id}${from !== '/admin/verifications' ? `?from=${encodeURIComponent(from)}` : ''}`;
   const back = encodeURIComponent(self);
   return (
-    <ConsolePage>
-      <BackLink href={from}>{from.startsWith('/admin/users') ? t.console.nav.users : v.title}</BackLink>
-      <PageHead
-        title={
-          <span className="cn-users-h1">
-            {user.name} <VerificationStatusTag t={t} status={request.status} />
-          </span>
-        }
-        lede={fill(d.submitted, { date: shortDay(request.createdAt, locale) })}
-      />
-      <div className="cn-2">
-        <Panel title={d.application}>
-          <p className="cn-users-q">{request.statement}</p>
-          <KeyValues
-            items={[
-              [
-                d.links,
-                request.links.length === 0
-                  ? d.noLinks
-                  : request.links.map((url, index) => (
-                      <span key={url}>
-                        {index > 0 && ' · '}
-                        <a className="cn-users-url" href={url} title={url} target="_blank" rel="noopener noreferrer">
-                          {bare(url)}
-                        </a>
-                      </span>
-                    )),
-              ],
-            ]}
-          />
+    <I18nScope t={t} locale={locale} names={['consoleUsers.verifications']}>
+      <ConsolePage>
+        <BackLink href={from}>{from.startsWith('/admin/users') ? t.console.nav.users : v.title}</BackLink>
+        <PageHead
+          title={
+            <span className="cn-users-h1">
+              {user.name} <VerificationStatusTag t={t} status={request.status} />
+            </span>
+          }
+          lede={fill(d.submitted, { date: shortDay(request.createdAt, locale) })}
+        />
+        <div className="cn-2">
+          <Panel title={d.application}>
+            <p className="cn-users-q">{request.statement}</p>
+            <KeyValues
+              items={[
+                [
+                  d.links,
+                  request.links.length === 0
+                    ? d.noLinks
+                    : request.links.map((url, index) => (
+                        <span key={url}>
+                          {index > 0 && ' · '}
+                          <a className="cn-users-url" href={url} title={url} target="_blank" rel="noopener noreferrer">
+                            {bare(url)}
+                          </a>
+                        </span>
+                      )),
+                ],
+              ]}
+            />
+          </Panel>
+          <Panel title={d.criteria}>
+            <CriteriaTable t={t} locale={locale} submitted={request.metrics} current={current} />
+          </Panel>
+        </div>
+        <Panel title={d.rees}>
+          {rees.length === 0 ? (
+            <Fine>{d.noRees}</Fine>
+          ) : (
+            <DataTable
+              label={d.rees}
+              columns={[{ label: d.reeColumns.name, width: 2 }, { label: d.reeColumns.ready, width: 1 }, { label: '', width: 0.5, actions: true }]}
+              rows={rees.map((ree) => [
+                ree.name,
+                formatNumber(ree.readySources, locale),
+                <OpenLink key="view" href={`/admin/rees/${ree.id}?from=${back}`}>
+                  {d.view}
+                </OpenLink>,
+              ])}
+            />
+          )}
         </Panel>
-        <Panel title={d.criteria}>
-          <CriteriaTable t={t} locale={locale} submitted={request.metrics} current={current} />
-        </Panel>
-      </div>
-      <Panel title={d.rees}>
-        {rees.length === 0 ? (
-          <Fine>{d.noRees}</Fine>
+        {request.status === 'pending' ? (
+          <Panel title={d.decision}>
+            {user.disabled && <Note tone="warn">{d.disabled}</Note>}
+            <VerificationDecision id={request.id} name={user.name} />
+            <Fine>{d.decisionNote}</Fine>
+          </Panel>
         ) : (
-          <DataTable
-            label={d.rees}
-            columns={[{ label: d.reeColumns.name, width: 2 }, { label: d.reeColumns.ready, width: 1 }, { label: '', width: 0.5, actions: true }]}
-            rows={rees.map((ree) => [
-              ree.name,
-              formatNumber(ree.readySources, locale),
-              <OpenLink key="view" href={`/admin/rees/${ree.id}?from=${back}`}>
-                {d.view}
-              </OpenLink>,
-            ])}
-          />
+          <Panel title={d.result}>
+            <KeyValues
+              items={[
+                [d.reviewer, request.status === 'closed' ? d.system : (data.reviewer ?? '—')],
+                [d.time, shortTime(request.decidedAt)],
+                [d.resultNote, request.rejectedReason || '—'],
+                [d.currentRole, t.console.roles[user.role]],
+              ]}
+            />
+            {request.status === 'rejected' && <Fine>{d.rejectedNote}</Fine>}
+            {request.status === 'closed' && <Fine>{d.closedNote}</Fine>}
+          </Panel>
         )}
-      </Panel>
-      {request.status === 'pending' ? (
-        <Panel title={d.decision}>
-          {user.disabled && <Note tone="warn">{d.disabled}</Note>}
-          <VerificationDecision id={request.id} name={user.name} />
-          <Fine>{d.decisionNote}</Fine>
-        </Panel>
-      ) : (
-        <Panel title={d.result}>
-          <KeyValues
-            items={[
-              [d.reviewer, request.status === 'closed' ? d.system : (data.reviewer ?? '—')],
-              [d.time, shortTime(request.decidedAt)],
-              [d.resultNote, request.rejectedReason || '—'],
-              [d.currentRole, t.console.roles[user.role]],
-            ]}
-          />
-          {request.status === 'rejected' && <Fine>{d.rejectedNote}</Fine>}
-          {request.status === 'closed' && <Fine>{d.closedNote}</Fine>}
-        </Panel>
-      )}
-      <div className="cn-acts">
-        <Link className={textActionClass()} href={`/admin/users/${user.id}?tab=roles&from=${back}`}>
-          {d.userLink} <CI name="arrow" />
-        </Link>
-      </div>
-    </ConsolePage>
+        <div className="cn-acts">
+          <Link className={textActionClass()} href={`/admin/users/${user.id}?tab=roles&from=${back}`}>
+            {d.userLink} <CI name="arrow" />
+          </Link>
+        </div>
+      </ConsolePage>
+    </I18nScope>
   );
 }
