@@ -60,7 +60,7 @@ export default async function AdminLoginPage({ searchParams }: Props) {
   const title = empty ? t.admin.setup.title : enrolment ? t.consoleRees.enrol.title : idle ? l.idleTitle : l.title;
   const lede = empty ? t.admin.setup.lede : enrolment ? fill(t.consoleRees.enrol.lede, { days: ADMIN_INVITE_TTL_MS / 86_400_000 }) : idle ? l.idleLede : l.lede;
   return (
-    <I18nScope t={t} locale={locale} names={['admin', 'consoleRees', 'common']}>
+    <I18nScope t={t} locale={locale} names={['admin.login', 'admin.setup', 'common.errors', 'consoleRees.enrol']}>
       <ConsoleAuthFrame
         t={t}
         title={title}

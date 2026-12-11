@@ -4,10 +4,16 @@ import { currentUser } from '@/lib/http/session';
 import { getPost, postCover } from '@/lib/services/posts';
 import { postMetadata } from '@/lib/og/post-meta';
 import { serverMessages } from '@/i18n/server';
-import { I18nScope } from '@/i18n/scope';
+import { I18nScope, type MessageEntry } from '@/i18n/scope';
 import { PostPageView } from '@/components/post-page/post-page';
 import { PostJsonLd } from '@/components/site/structured-data';
 import { UI_ROOT } from '@/components/ui/kit/root';
+
+/** What this page's client code reads (i18n/scope.tsx). */
+const MESSAGES: readonly MessageEntry[] = [
+  'chat.drawer', 'chat.removedRee', 'content.source', 'postPage', 'posts.followupComposer',
+  'posts.followups',
+];
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -32,7 +38,7 @@ export default async function PostPage({ params }: Props) {
   const post = await getPost(id, user?.id);
   if (!post) notFound();
   return (
-    <I18nScope t={t} locale={locale} names={['chat', 'discover', 'content', 'postPage']}>
+    <I18nScope t={t} locale={locale} names={MESSAGES}>
       <main className={`${UI_ROOT} ui-page`}>
         <PostJsonLd post={post} locale={locale} />
         <div className="ui-page-in">

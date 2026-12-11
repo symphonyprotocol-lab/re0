@@ -8,7 +8,7 @@ import { payoutFundingLines } from '@/lib/services/payout-funding';
 import { sitePayoutMinimum } from '@/lib/services/payout-minimum';
 import { SitePayoutMinimumForm } from '@/components/admin/payout-minimum-forms';
 import { serverMessages } from '@/i18n/server';
-import { I18nScope } from '@/i18n/scope';
+import { I18nScope, type MessageEntry } from '@/i18n/scope';
 import { fill, formatNumber } from '@/i18n/format';
 import { ConsolePeriodControls, FinanceChart } from '@/components/admin/finance-chart';
 import { ListFilters } from '@/components/admin/list-client';
@@ -18,6 +18,12 @@ import { creditsUsd } from '@/components/admin/payout-kit';
 import { PayoutsTable } from '@/components/admin/payouts-table';
 import { Fine } from '@/components/ui/kit/records';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
+
+/** What this page's client code reads (i18n/scope.tsx). */
+const MESSAGES: readonly MessageEntry[] = [
+  'consolePayouts.finance', 'consolePayouts.minimum', 'consolePayouts.payoutStatus',
+  'consoleUsers.purchases', 'statistics.calendar', 'statistics.pager', 'statistics.period',
+];
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await serverMessages();
@@ -48,7 +54,7 @@ export default async function PayoutsPage({ searchParams }: Props) {
   const filtered = Boolean(view.q) || view.status !== 'all' || view.period !== 'all' || view.sort !== 'oldest';
   const reset = listHref('/admin/payouts', { size: view.size, metric: view.metric }, {}, PAYOUT_QUEUE_DEFAULTS);
   return (
-    <I18nScope t={t} locale={locale} names={['consolePayouts', 'consoleUsers', 'statistics']}>
+    <I18nScope t={t} locale={locale} names={MESSAGES}>
       <ConsolePage>
         <PageHead title={p.title} lede={p.lede} />
         <SitePayoutMinimumForm initial={minimum} />

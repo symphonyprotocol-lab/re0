@@ -4,10 +4,10 @@
  * state, and the text in both languages. The service is stubbed; what it
  * reads is tests/integration/legal-source.test.ts.
  */
-import { createElement, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { I18nProvider } from '@/i18n/client';
+import { inRoute } from '../fixtures/route-scopes';
 import { messages } from '@/i18n';
 import * as legalSource from '@/i18n/pages/legal-source';
 import { fill } from '@/i18n/format';
@@ -25,7 +25,7 @@ vi.mock('@/lib/services/source-policy', () => ({ publicSourcePolicy: async () =>
 
 const page = await import('@/app/(product)/(site)/legal/source/page');
 
-const html = (tree: ReactNode) => renderToStaticMarkup(createElement(I18nProvider, { locale: state.locale, t: messages(state.locale), children: tree }));
+const html = (tree: ReactNode) => renderToStaticMarkup(inRoute('app/(product)/(site)/legal/source/page.tsx', state.locale, tree));
 const render = async () => html(await page.default());
 const links = (markup: string) => [...markup.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
 const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#x27;': "'" };

@@ -7,7 +7,7 @@
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { I18nProvider } from '@/i18n/client';
+import { inRoute } from '../fixtures/route-scopes';
 import { messages } from '@/i18n';
 import type { WallItem } from '@/lib/domain/home';
 
@@ -67,7 +67,8 @@ async function resolved(node: unknown): Promise<unknown> {
 }
 async function front(params: Params = {}): Promise<string> {
   const page = params.posts ? await explorePage.default({ searchParams: Promise.resolve(params) }) : await home.default();
-  return renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t: messages('zh'), children: (await resolved(page)) as never }));
+  const route = params.posts ? 'app/(product)/(discover)/explore/page.tsx' : 'app/(product)/page.tsx';
+  return renderToStaticMarkup(inRoute(route, 'zh', (await resolved(page)) as never));
 }
 
 const item = (n: number): WallItem => ({ postId: `post-${n}`, question: `第 ${n} 个问题怎么办？`, ree: { id: `ree-${n}`, slug: `answering-${n}`, name: `解答者 ${n}`, avatar: null, color: 'default' }, answer: `第 ${n} 个回答。`, source: { index: 3, title: `资料 ${n}` } });

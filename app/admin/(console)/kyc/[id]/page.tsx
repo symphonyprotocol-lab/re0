@@ -85,7 +85,7 @@ export default async function KycReviewPage({ params, searchParams }: Props) {
   const files = record.status !== 'reset' && <KycFiles id={record.id} available={!record.filesDeletedAt && (record.hasDocument || record.hasSelfie)} />;
   const filesDue = <Fine>{`${d.filesDue} ${record.filesDeletedAt ? fill(d.filesDeletedAt, { time: shortTime(record.filesDeletedAt) }) : data.filesDueAt ? shortTime(data.filesDueAt) : '—'}`}</Fine>;
   return (
-    <I18nScope t={t} locale={locale} names={['consolePayouts', 'consoleConfirm']}>
+    <I18nScope t={t} locale={locale} names={['consoleConfirm', 'consolePayouts.errors', 'consolePayouts.kycDetail', 'consolePayouts.payoutDetail']}>
       <ConsolePage>
         <ConsoleTopbar crumbs={[{ label: t.console.nav.home, href: '/admin/overview' }, { label: crumb, href: from }, { label: user.name }]} />
         <PageHead

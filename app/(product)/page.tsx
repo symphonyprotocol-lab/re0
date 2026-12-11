@@ -28,7 +28,7 @@ export default async function Page() {
   const [user, { t, locale }, counts, payoutMin, bounty] = await Promise.all([currentUser(), serverMessages(), homeCounts(), payoutMinimum(), bountyCard()]);
   const wall = await homeWall(locale);
   return (
-    <I18nScope t={t} locale={locale} names={['home']}>
+    <I18nScope t={t} locale={locale} names={['bounties.feeValue', 'bounties.gap', 'bounties.gapAdj', 'bounties.placesLeft', 'home']}>
       <>
         <JsonLd data={siteJsonLd(t.site.seo.description)} />
         <main className={`${UI_ROOT} ui-page`}>

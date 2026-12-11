@@ -38,7 +38,7 @@ export default async function AdminPostsPage({ searchParams }: { searchParams: P
   const viewHref = (key: AdminPostView, query = q) => `/admin/posts?view=${key}${query ? `&q=${encodeURIComponent(query)}` : ''}`;
   const n = (value: number) => formatNumber(value, locale);
   return (
-    <I18nScope t={t} locale={locale} names={['posts']}>
+    <I18nScope t={t} locale={locale} names={['posts.admin']}>
       <ConsolePage>
         <PageHead title={a.title} lede={view === 'reported' ? a.lede : a.ledeOther} />
         <ConsoleTabs

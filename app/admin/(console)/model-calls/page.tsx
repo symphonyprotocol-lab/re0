@@ -7,7 +7,7 @@ import { costUsd } from '@/lib/domain/knowledge-costs';
 import { CALL_PURPOSES, CALL_STATUSES, callCostBasis, modelCallsView } from '@/lib/domain/model-calls';
 import { modelCallReport } from '@/lib/services/admin-model-calls';
 import { serverMessages } from '@/i18n/server';
-import { I18nScope } from '@/i18n/scope';
+import { I18nScope, type MessageEntry } from '@/i18n/scope';
 import { formatNumber } from '@/i18n/format';
 import { ConsolePage } from '@/components/admin/console-topbar';
 import { ConsolePeriodControls } from '@/components/admin/finance-chart';
@@ -15,6 +15,12 @@ import { ListFilters } from '@/components/admin/list-client';
 import { DetailSection, LinkPager, OpenLink, PageHead, RecordSection, RecordsTable, SummaryCards, Tag } from '@/components/admin/list-kit';
 import { Dollars, compact, secondsOf, stamp } from '@/components/admin/govern-kit';
 import { Fine } from '@/components/ui/kit/records';
+
+/** What this page's client code reads (i18n/scope.tsx). */
+const MESSAGES: readonly MessageEntry[] = [
+  'consolePayouts.finance', 'consolePayouts.payoutStatus', 'consoleUsers.purchases',
+  'statistics.calendar', 'statistics.pager', 'statistics.period',
+];
 
 export async function generateMetadata() { return { title: (await serverMessages()).t.modelCalls.title }; }
 
@@ -33,7 +39,7 @@ export default async function ModelCallsPage({ searchParams }: { searchParams: P
   const s = report.summary;
   const models = [...new Set([...report.models.map((row) => row.model), ...(view.model ? [view.model] : [])])];
   return (
-    <I18nScope t={t} locale={locale} names={['consoleUsers', 'consolePayouts', 'statistics']}>
+    <I18nScope t={t} locale={locale} names={MESSAGES}>
       <ConsolePage>
         <PageHead title={m.title} lede={m.lede} />
         <SummaryCards items={[

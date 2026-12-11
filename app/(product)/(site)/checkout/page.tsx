@@ -68,7 +68,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     : null;
   const config = paddleConfig();
   return (
-    <I18nScope t={t} locale={locale} names={['site']}>
+    <I18nScope t={t} locale={locale} names={['common.errors', 'publicPages.checkout', 'site.checkout', 'site.prices']}>
       <PublicPage wide>
         <p className="buy-steps">
           <b>{c.step1}</b>

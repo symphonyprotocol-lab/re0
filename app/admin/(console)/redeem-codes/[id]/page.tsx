@@ -5,7 +5,7 @@ import { codeState } from '@/lib/domain/redeem';
 import { csvHref, listHref, REDEEM_BATCH_DEFAULTS, redeemBatchView } from '@/lib/domain/admin-lists';
 import { getBatch, listCodes, listRedemptions } from '@/lib/services/admin-redeem';
 import { serverMessages } from '@/i18n/server';
-import { I18nScope } from '@/i18n/scope';
+import { I18nScope, type MessageEntry } from '@/i18n/scope';
 import { fill, formatNumber } from '@/i18n/format';
 import { CI } from '@/components/admin/console-icon';
 import { ListFilters } from '@/components/admin/list-client';
@@ -15,6 +15,12 @@ import { Note, StateCard } from '@/components/ui/kit/parts';
 import { Fine, Panel } from '@/components/ui/kit/records';
 import { BatchActions, CodeToggle, RevealCode, RevealScope } from '@/components/admin/redeem-codes';
 import { batchCredits, batchGives, PHASE_TONES, stamp } from '@/components/admin/redeem-kit';
+
+/** What this page's client code reads (i18n/scope.tsx). */
+const MESSAGES: readonly MessageEntry[] = [
+  'redeemAdmin.create', 'redeemAdmin.detail', 'redeemAdmin.errors', 'redeemAdmin.form',
+  'redeemAdmin.result',
+];
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -90,7 +96,7 @@ export default async function RedeemBatchPage({ params, searchParams }: Props) {
   );
 
   return (
-    <I18nScope t={t} locale={locale} names={['redeemAdmin']}>
+    <I18nScope t={t} locale={locale} names={MESSAGES}>
       <ConsolePage>
         <ConsoleTopbar crumbs={[{ label: t.console.nav.home, href: '/admin/overview' }, { label: r.title, href: '/admin/redeem-codes' }, { label: batch.name }]} />
         <PageHead

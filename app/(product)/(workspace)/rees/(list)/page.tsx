@@ -7,7 +7,6 @@ import { MyRees } from '@/components/my-rees/rees-list';
 import { ReesHead, ReesTabs } from '@/components/my-rees/rees-page-head';
 import { UI_ROOT } from '@/components/ui/kit/root';
 import { serverMessages } from '@/i18n/server';
-import { I18nScope } from '@/i18n/scope';
 import { appBaseUrl } from '@/lib/http/cookies';
 import { param } from '@/lib/domain/list';
 import { favoriteReesHref, myReesQuery } from '@/lib/domain/my-rees';
@@ -46,33 +45,29 @@ export default async function ReesPage({ searchParams }: { searchParams: Promise
     const [result, totals, connect, bounties] = await Promise.all([listFavoriteRees(user.id, query.page), reeTotals(user.id), mcpConnect(user.id), myBountyCount(user.id)]);
     if (result.page !== query.page) redirect(favoriteReesHref(result.page));
     return (
-      <I18nScope t={t} locale={locale} names={['knowledge', 'myBounties', 'reeCreate', 'keepPublic', 'reeSetup']}>
-        <main className={`${UI_ROOT} ui-page is-glow`}>
-          <div className="ui-page-in">
-            <ReesHead t={t} connect={connect} />
-            <ReesTabs t={t} created={totals.rees} favorites={result.total} bounties={bounties} current="favorites" />
-            <FavoriteRees result={result} t={t} />
-          </div>
-        </main>
-      </I18nScope>
+      <main className={`${UI_ROOT} ui-page is-glow`}>
+        <div className="ui-page-in">
+          <ReesHead t={t} connect={connect} />
+          <ReesTabs t={t} created={totals.rees} favorites={result.total} bounties={bounties} current="favorites" />
+          <FavoriteRees result={result} t={t} />
+        </div>
+      </main>
     );
   }
 
   if (param(search, 'tab') === 'bounties') {
     const [mine, totals, favorites, connect] = await Promise.all([myBounties(user.id), reeTotals(user.id), listFavoriteRees(user.id, 1), mcpConnect(user.id)]);
     return (
-      <I18nScope t={t} locale={locale} names={['knowledge', 'myBounties', 'reeCreate', 'keepPublic', 'reeSetup']}>
-        <main className={`${UI_ROOT} ui-page is-glow`}>
-          <div className="ui-page-in">
-            <ReesHead t={t} connect={connect} />
-            {/* v47: with no toolbar under them, the tabs sit on a rule (`.ptabs.left`). */}
-            <div className="myr-tabs-rule">
-              <ReesTabs t={t} created={totals.rees} favorites={favorites.total} bounties={mine.entries.length} current="bounties" />
-            </div>
-            <MyBountiesView data={mine} t={t} locale={locale} now={Date.now()} />
+      <main className={`${UI_ROOT} ui-page is-glow`}>
+        <div className="ui-page-in">
+          <ReesHead t={t} connect={connect} />
+          {/* v47: with no toolbar under them, the tabs sit on a rule (`.ptabs.left`). */}
+          <div className="myr-tabs-rule">
+            <ReesTabs t={t} created={totals.rees} favorites={favorites.total} bounties={mine.entries.length} current="bounties" />
           </div>
-        </main>
-      </I18nScope>
+          <MyBountiesView data={mine} t={t} locale={locale} now={Date.now()} />
+        </div>
+      </main>
     );
   }
 
@@ -87,22 +82,20 @@ export default async function ReesPage({ searchParams }: { searchParams: Promise
     myBountyCount(user.id),
   ]);
   return (
-    <I18nScope t={t} locale={locale} names={['knowledge', 'myBounties', 'reeCreate', 'keepPublic', 'reeSetup']}>
-      <main className={`${UI_ROOT} ui-page is-glow`}>
-        <div className="ui-page-in">
-          <ReesHead t={t} connect={connect} />
-          <MyRees
-            result={JSON.parse(JSON.stringify(result))}
-            totals={totals}
-            figures={figures}
-            query={query}
-            draft={draft && { name: draft.name, step: draft.step }}
-            favorites={favorites.total}
-            bounties={bounties}
-            connect={connect}
-          />
-        </div>
-      </main>
-    </I18nScope>
+    <main className={`${UI_ROOT} ui-page is-glow`}>
+      <div className="ui-page-in">
+        <ReesHead t={t} connect={connect} />
+        <MyRees
+          result={JSON.parse(JSON.stringify(result))}
+          totals={totals}
+          figures={figures}
+          query={query}
+          draft={draft && { name: draft.name, step: draft.step }}
+          favorites={favorites.total}
+          bounties={bounties}
+          connect={connect}
+        />
+      </div>
+    </main>
   );
 }

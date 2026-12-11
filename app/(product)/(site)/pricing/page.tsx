@@ -52,7 +52,7 @@ export default async function PricingPage() {
   const packLocked = Boolean(user) && !planActive;
   const values = { ...publicValues, ...pricingFaqValues(prices, locale, t.site.prices), baseFee: n(QUERY_BASE_FEE), feeMin: n(QUERY_FEE.min), feeMax: n(QUERY_FEE.max), days: n(EARNED_MATURITY_DAYS), knowledgeHold: n(KNOWLEDGE_INITIAL_HOLD) };
   return (
-    <I18nScope t={t} locale={locale} names={['site']}>
+    <I18nScope t={t} locale={locale} names={['site.pricing']}>
       <PublicPage>
         <JsonLd data={pricingJsonLd(prices, locale, c.lede)} />
         <header className="pub-hero">

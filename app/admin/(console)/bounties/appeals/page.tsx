@@ -3,7 +3,6 @@ import { requireAdministrator } from '@/lib/http/admin';
 import { appealQueue, openAppeal } from '@/lib/services/bounty-appeals';
 import { reviewCounts } from '@/lib/services/bounty-review';
 import { serverMessages } from '@/i18n/server';
-import { I18nScope } from '@/i18n/scope';
 import { fill, formatNumber, formatShortDate, plural } from '@/i18n/format';
 import { EmptyRecords, PageHead, personColor, personInitials } from '@/components/admin/list-kit';
 import { ConsolePage } from '@/components/admin/console-topbar';
@@ -134,35 +133,33 @@ export default async function BountyAppealsPage({ searchParams }: Props) {
   }
 
   return (
-    <I18nScope t={t} locale={locale} names={['consoleBountyReview', 'consoleBounties']}>
-      <ConsolePage>
-        <BountyTabs t={t} active="appeals" counts={counts} />
-        <PageHead title={a.title} lede={a.lede} />
-        {queue.length === 0 ? (
-          <EmptyRecords t={t} body={a.empty} />
-        ) : (
-          <QueueLayout
-            label={a.queue}
-            queue={queue.map((item) => (
-              <QueueItem
-                key={item.id}
-                href={`/admin/bounties/appeals?appeal=${item.id}`}
-                current={item.id === chosen?.id}
-                initials={personInitials(item.user.name)}
-                color={personColor(item.user.id)}
-                name={item.user.name}
-                lines={[
-                  item.kind === 'rejection' ? fill(a.rejected, { ree: item.ree.name }) : fill(a.failed, { ree: item.ree.name, passed: item.run?.passedCount ?? 0, total: item.run?.totalCount ?? 0 }),
-                  fill(a.filed, { date: day(item.createdAt), n: item.daysLeft }),
-                ]}
-                badge={<Badge tone="warn">{a.open}</Badge>}
-              />
-            ))}
-          >
-            {detail}
-          </QueueLayout>
-        )}
-      </ConsolePage>
-    </I18nScope>
+    <ConsolePage>
+      <BountyTabs t={t} active="appeals" counts={counts} />
+      <PageHead title={a.title} lede={a.lede} />
+      {queue.length === 0 ? (
+        <EmptyRecords t={t} body={a.empty} />
+      ) : (
+        <QueueLayout
+          label={a.queue}
+          queue={queue.map((item) => (
+            <QueueItem
+              key={item.id}
+              href={`/admin/bounties/appeals?appeal=${item.id}`}
+              current={item.id === chosen?.id}
+              initials={personInitials(item.user.name)}
+              color={personColor(item.user.id)}
+              name={item.user.name}
+              lines={[
+                item.kind === 'rejection' ? fill(a.rejected, { ree: item.ree.name }) : fill(a.failed, { ree: item.ree.name, passed: item.run?.passedCount ?? 0, total: item.run?.totalCount ?? 0 }),
+                fill(a.filed, { date: day(item.createdAt), n: item.daysLeft }),
+              ]}
+              badge={<Badge tone="warn">{a.open}</Badge>}
+            />
+          ))}
+        >
+          {detail}
+        </QueueLayout>
+      )}
+    </ConsolePage>
   );
 }

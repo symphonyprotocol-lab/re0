@@ -5,7 +5,7 @@
  * one at a time (vitest.config.ts), so emptying the table for one test and
  * putting every row back afterwards touches no other file.
  */
-import { createElement, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { inArray } from 'drizzle-orm';
@@ -24,10 +24,10 @@ const { db, schema } = await import('@/lib/infra/db');
 const { publicSourcePolicy } = await import('@/lib/services/source-policy');
 const page = await import('@/app/(product)/(site)/legal/source/page');
 const { messages } = await import('@/i18n');
-const { I18nProvider } = await import('@/i18n/client');
+const { inRoute } = await import('../fixtures/route-scopes');
 const { fill } = await import('@/i18n/format');
 
-const html = (tree: ReactNode) => renderToStaticMarkup(createElement(I18nProvider, { locale: state.locale, t: messages(state.locale), children: tree }));
+const html = (tree: ReactNode) => renderToStaticMarkup(inRoute('app/(product)/(site)/legal/source/page.tsx', state.locale, tree));
 const render = async () => html(await page.default());
 const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#x27;': "'" };
 const text = (markup: string) => markup.replace(/<[^>]+>/g, ' ').replace(/&(?:amp|lt|gt|quot|#x27);/g, (entity) => ENTITIES[entity]!).replace(/\s+/g, ' ').trim();

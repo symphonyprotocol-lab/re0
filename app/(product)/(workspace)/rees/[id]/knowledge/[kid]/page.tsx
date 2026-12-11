@@ -9,7 +9,7 @@ import { NotFoundCard } from '@/components/site/not-found-card';
 import { buttonClass } from '@/components/ui/kit/parts';
 import { UI_ROOT } from '@/components/ui/kit/root';
 import { serverMessages } from '@/i18n/server';
-import { I18nScope } from '@/i18n/scope';
+import { I18nScope, type MessageEntry } from '@/i18n/scope';
 import { knowledgeQuery } from '@/lib/http/knowledge';
 import { currentUser } from '@/lib/http/session';
 import { db } from '@/lib/infra/db';
@@ -17,6 +17,14 @@ import { knowledgeHeader, matchingIds } from '@/lib/services/knowledge';
 import { reeBounty, RUNS_AHEAD } from '@/lib/services/my-bounties';
 import { ownedRee } from '@/lib/services/rees';
 import '@/components/knowledge/ree-knowledge.css';
+
+/** What this page's client code reads (i18n/scope.tsx). */
+const MESSAGES: readonly MessageEntry[] = [
+  'knowledge.audio', 'knowledge.busyTitle', 'knowledge.chunk', 'knowledge.chunksTitle',
+  'knowledge.contentEmpty', 'knowledge.details', 'knowledge.failedTitle', 'knowledge.find',
+  'knowledge.findLabel', 'knowledge.matches', 'knowledge.nextMatch', 'knowledge.page',
+  'knowledge.preview', 'knowledge.previewTabs',
+];
 
 type Props = { params: Promise<{ id: string; kid: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -50,7 +58,7 @@ export default async function KnowledgeSourcePage({ params, searchParams }: Prop
 
   if (!header) {
     return (
-      <I18nScope t={t} locale={locale} names={['knowledge', 'myBounties', 'reeSetup', 'chat', 'share', 'content', 'myRees']}>
+      <I18nScope t={t} locale={locale} names={MESSAGES}>
         <main className={`${UI_ROOT} ui-page is-glow`}>
           <div className="ui-page-in">
             <ReeHeader ree={ree} active="knowledge" bounty={bounty} />
@@ -86,7 +94,7 @@ export default async function KnowledgeSourcePage({ params, searchParams }: Prop
     );
 
   return (
-    <I18nScope t={t} locale={locale} names={['knowledge', 'myBounties', 'reeSetup', 'chat', 'share', 'content', 'myRees']}>
+    <I18nScope t={t} locale={locale} names={MESSAGES}>
       <main className={`${UI_ROOT} ui-page is-glow`}>
         <div className="ui-page-in">
           <ReeHeader ree={ree} active="knowledge" bounty={bounty} />

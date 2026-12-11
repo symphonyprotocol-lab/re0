@@ -6,7 +6,7 @@ import { batchCounts, listBatches } from '@/lib/services/admin-redeem';
 import { currentUnitCredits } from '@/lib/services/pricing';
 import { db } from '@/lib/infra/db';
 import { serverMessages } from '@/i18n/server';
-import { I18nScope } from '@/i18n/scope';
+import { I18nScope, type MessageEntry } from '@/i18n/scope';
 import { formatNumber } from '@/i18n/format';
 import { ListFilters } from '@/components/admin/list-client';
 import { LinkPager, OpenLink, PageHead, RecordSection, RecordsTable, Subline, SummaryCards, Tag } from '@/components/admin/list-kit';
@@ -14,6 +14,12 @@ import { ConsolePage } from '@/components/admin/console-topbar';
 import { RowTitle } from '@/components/ui/kit/records';
 import { CreateBatchButton } from '@/components/admin/redeem-codes';
 import { PHASE_TONES, stamp } from '@/components/admin/redeem-kit';
+
+/** What this page's client code reads (i18n/scope.tsx). */
+const MESSAGES: readonly MessageEntry[] = [
+  'redeemAdmin.create', 'redeemAdmin.detail', 'redeemAdmin.errors', 'redeemAdmin.form',
+  'redeemAdmin.result',
+];
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await serverMessages();
@@ -41,7 +47,7 @@ export default async function RedeemCodesPage({ searchParams }: Props) {
   const n = (value: number) => formatNumber(value, locale);
   const filtered = Boolean(view.q) || view.status !== 'all' || view.kind !== 'all' || view.period !== 'all' || view.sort !== 'newest';
   return (
-    <I18nScope t={t} locale={locale} names={['redeemAdmin']}>
+    <I18nScope t={t} locale={locale} names={MESSAGES}>
       <ConsolePage>
         <PageHead title={r.title} lede={r.lede} actions={<CreateBatchButton planCredits={planCredits} packCredits={packCredits} />} />
         <SummaryCards

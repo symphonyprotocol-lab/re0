@@ -1,13 +1,14 @@
-import type { ReactNode } from 'react';
-import { serverMessages } from '@/i18n/server';
-import { I18nScope } from '@/i18n/scope';
+import { messagesLayout } from '@/i18n/messages-layout';
 
-/** Sends the messages ./answers/error.tsx and ./sources/error.tsx read: client files cannot send them themselves (i18n/scope.tsx). */
-export default async function MessagesLayout({ children }: { children: ReactNode }) {
-  const { t, locale } = await serverMessages();
-  return (
-    <I18nScope t={t} locale={locale} names={['rees', 'statistics', 'account']}>
-      {children}
-    </I18nScope>
-  );
-}
+/**
+ * Messages the client code under here shares, sent once for all of it:
+ * its pages, and the loading and error states, which cannot send their
+ * own (i18n/scope.tsx).
+ */
+export default messagesLayout([
+  'rees.title',
+  'statistics.owner',
+  'statistics.pager',
+  'statistics.period',
+  'statistics.workspace',
+]);

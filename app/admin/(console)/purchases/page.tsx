@@ -8,7 +8,7 @@ import { listPurchases, listSubscriptions, purchaseCounts, purchaseTrend } from 
 import { formatCentsUsd } from '@/lib/domain/payouts';
 import { unmatchedBillingEvents } from '@/lib/services/billing';
 import { serverMessages } from '@/i18n/server';
-import { I18nScope } from '@/i18n/scope';
+import { I18nScope, type MessageEntry } from '@/i18n/scope';
 import { fill, formatDay, formatNumber } from '@/i18n/format';
 import { ConsolePeriodControls, FinanceChart } from '@/components/admin/finance-chart';
 import { ListFilters } from '@/components/admin/list-client';
@@ -16,6 +16,12 @@ import { Clip, DetailSection, LinkPager, OpenLink, PageHead, Person, RecordSecti
 import { ConsolePage, ConsoleTabs } from '@/components/admin/console-topbar';
 import { shortTime } from '@/components/admin/payout-kit';
 import { Fine } from '@/components/ui/kit/records';
+
+/** What this page's client code reads (i18n/scope.tsx). */
+const MESSAGES: readonly MessageEntry[] = [
+  'consolePayouts.finance', 'consolePayouts.payoutStatus', 'consoleUsers.purchases',
+  'statistics.calendar', 'statistics.pager', 'statistics.period',
+];
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await serverMessages();
@@ -66,7 +72,7 @@ export default async function PurchasesPage({ searchParams }: Props) {
   const mono = (value: string | null) => (value ? <Clip value={value} className="cn-mono" /> : '—');
 
   return (
-    <I18nScope t={t} locale={locale} names={['consoleUsers', 'consolePayouts', 'statistics']}>
+    <I18nScope t={t} locale={locale} names={MESSAGES}>
       <ConsolePage>
         <PageHead title={p.title} lede={subscriptions ? undefined : p.lede} />
         <ConsoleTabs

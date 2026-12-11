@@ -1,13 +1,37 @@
-import type { ReactNode } from 'react';
-import { serverMessages } from '@/i18n/server';
-import { I18nScope } from '@/i18n/scope';
+import { messagesLayout } from '@/i18n/messages-layout';
 
-/** Sends the messages ./error.tsx and ./loading.tsx read: client files cannot send them themselves (i18n/scope.tsx). */
-export default async function MessagesLayout({ children }: { children: ReactNode }) {
-  const { t, locale } = await serverMessages();
-  return (
-    <I18nScope t={t} locale={locale} names={['rees', 'apiKeys', 'account', 'myRees']}>
-      {children}
-    </I18nScope>
-  );
-}
+/**
+ * The page's messages, kept here rather than on the page so that they
+ * stay on the client while its search parameters (tabs, filters, pages)
+ * change (i18n/scope.tsx).
+ */
+export default messagesLayout([
+  'account.api',
+  'apiKeys',
+  'common.status',
+  'keepPublic',
+  'knowledge.activity',
+  'knowledge.children',
+  'knowledge.errors',
+  'knowledge.failures',
+  'knowledge.folders',
+  'knowledge.pv',
+  'myBounties.mark',
+  'myRees.bounties',
+  'myRees.card',
+  'myRees.draft',
+  'myRees.empty',
+  'myRees.figures',
+  'myRees.lede',
+  'myRees.loadFailed',
+  'myRees.mcp',
+  'myRees.mcpCard',
+  'myRees.search',
+  'myRees.searchLabel',
+  'myRees.viaMcp',
+  'reeCreate.after',
+  'reeCreate.check',
+  'reeCreate.wizard',
+  'reeSetup.wizard',
+  'rees',
+]);

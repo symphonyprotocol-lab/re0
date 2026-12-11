@@ -50,8 +50,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang={HTML_LANG[locale]} className={`${inter.variable} ${jetbrains.variable}`}>
       <body className="min-h-dvh font-sans">
-        {/* No messages here: each layout and page sends what its own client code reads (i18n/scope.tsx). */}
-        <I18nScope t={t} locale={locale} names={[]}>
+        {/* Only what app/error.tsx reads: each layout and page sends what its own client code reads (i18n/scope.tsx). */}
+        <I18nScope t={t} locale={locale} names={['common.failed']}>
           <LocaleBoundary locale={locale} preferred={preferred} account={account} />
           <PageView />
           <ToastProvider><NavigationProvider>{children}</NavigationProvider></ToastProvider>

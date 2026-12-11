@@ -48,7 +48,7 @@ export default async function AboutPage() {
   const createRel = user ? undefined : 'nofollow';
   const values = { ...pricingFaqValues(prices, locale, t.site.prices), ...publicValues };
   return (
-    <I18nScope t={t} locale={locale} names={['site', 'rees']}>
+    <I18nScope t={t} locale={locale} names={['rees.favorite', 'site.demo']}>
       <PublicPage>
         <header className="pub-hero">
           <span className="pub-pill">{a.pill}</span>

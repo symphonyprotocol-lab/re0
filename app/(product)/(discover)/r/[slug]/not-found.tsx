@@ -15,7 +15,7 @@ export default async function PublicReeNotFound() {
   const { t, locale } = await serverMessages();
   const p = t.discover.public.notFound;
   return (
-    <I18nScope t={t} locale={locale} names={['publicPages']}>
+    <I18nScope t={t} locale={locale} names={['publicPages.loading']}>
       <PublicPage>
         <NotFoundCard title={p.title} body={p.body}>
           <Link href="/explore" className={buttonClass('primary')}>

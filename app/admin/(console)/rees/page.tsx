@@ -44,7 +44,7 @@ export default async function ReesPage({ searchParams }: Props) {
   const filtered = Boolean(view.q) || view.status !== 'all' || view.pin !== 'all' || view.sort !== 'newest';
   const back = encodeURIComponent(href({}));
   return (
-    <I18nScope t={t} locale={locale} names={['consoleRees', 'consoleBountyReview']}>
+    <I18nScope t={t} locale={locale} names={['consoleBountyReview.errors', 'consoleBountyReview.takedown', 'consoleRees.ree']}>
       <ConsolePage>
         <PageHead title={r.title} lede={r.lede} />
         <RecordSection>

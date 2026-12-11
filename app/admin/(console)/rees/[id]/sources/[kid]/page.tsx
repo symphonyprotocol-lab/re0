@@ -107,7 +107,7 @@ export default async function AdminSourcePage({ params, searchParams }: Props) {
     const href = detail ? sourcesHref : back.href;
     const label = detail ? s.back : t.consoleRees.ree.back;
     return (
-      <I18nScope t={t} locale={locale} names={['consoleRees', 'consoleBountyReview']}>
+      <I18nScope t={t} locale={locale} names={['consoleBountyReview.errors', 'consoleBountyReview.takedown', 'consoleRees.ree']}>
         <ConsolePage>
           <BackLink href={href}>{label}</BackLink>
           <NotFoundCard title={s.notFound} href={href} label={label} />
@@ -177,7 +177,7 @@ export default async function AdminSourcePage({ params, searchParams }: Props) {
   const recorded = (value: ReactNode) => value || s.notRecorded;
 
   return (
-    <I18nScope t={t} locale={locale} names={['consoleRees', 'consoleBountyReview']}>
+    <I18nScope t={t} locale={locale} names={['consoleBountyReview.errors', 'consoleBountyReview.takedown', 'consoleRees.ree']}>
       <ConsolePage>
         <BackLink href={sourcesHref}>{s.back}</BackLink>
         <PageHead

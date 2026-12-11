@@ -1,13 +1,26 @@
-import type { ReactNode } from 'react';
-import { serverMessages } from '@/i18n/server';
-import { I18nScope } from '@/i18n/scope';
+import { messagesLayout } from '@/i18n/messages-layout';
 
-/** Sends the messages ./error.tsx reads: a client file cannot send them itself (i18n/scope.tsx). */
-export default async function MessagesLayout({ children }: { children: ReactNode }) {
-  const { t, locale } = await serverMessages();
-  return (
-    <I18nScope t={t} locale={locale} names={['invites', 'account']}>
-      {children}
-    </I18nScope>
-  );
-}
+/**
+ * The page's messages, kept here rather than on the page so that they
+ * stay on the client while its search parameters (tabs, filters, pages)
+ * change (i18n/scope.tsx).
+ */
+export default messagesLayout([
+  'account.api',
+  'account.ledger',
+  'apiKeys',
+  'billing',
+  'bounties.feeValue',
+  'bounties.gap',
+  'bounties.gapAdj',
+  'bounties.placesLeft',
+  'knowledge.addModal',
+  'payouts.card',
+  'payouts.paypal',
+  'payouts.request',
+  'reeSetup.fields',
+  'roles.apply',
+  'settings',
+  'statistics.calendar',
+  'statistics.period',
+]);

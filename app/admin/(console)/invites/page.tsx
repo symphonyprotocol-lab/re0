@@ -38,7 +38,7 @@ export default async function InvitesPage() {
   const table = t.console.list.tableRegion;
   const tasks = TASK_KINDS.map((task) => ({ task, row: overview.tasks.find((entry) => entry.task === task) })).filter(({ task, row }) => LIVE_TASKS.has(task) || (row?.accounts ?? 0) > 0);
   return (
-    <I18nScope t={t} locale={locale} names={['invites']}>
+    <I18nScope t={t} locale={locale} names={['invites.admin']}>
       <ConsolePage>
         <InvitesForm
           initial={overview.settings}

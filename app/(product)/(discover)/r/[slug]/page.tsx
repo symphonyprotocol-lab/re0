@@ -6,7 +6,6 @@ import { authorOthersPages, publicReeBySlug as lookup, type PublicRee } from '@/
 import { reeAnsweredExamples } from '@/lib/services/posts';
 import { reeDescription, reeJsonLd, reeMetaDescription, reePage, SITE_NAME, UNLISTED_ROBOTS } from '@/lib/seo';
 import { serverMessages } from '@/i18n/server';
-import { I18nScope } from '@/i18n/scope';
 import { localePath } from '@/i18n/paths';
 import type { Locale } from '@/i18n/locale';
 import { ReeExamples } from '@/components/ree-page/examples';
@@ -66,14 +65,12 @@ export default async function PublicReePage({ params, searchParams }: Props) {
   const examples = await answeredExamples(ree.id);
   const category = t.common.categories[ree.category as keyof typeof t.common.categories] ?? ree.category;
   return (
-    <I18nScope t={t} locale={locale} names={['rees', 'chat', 'discover', 'share', 'content', 'explore', 'postPage', 'reePage']}>
-      <main className={`${UI_ROOT} ui-page`}>
-        <JsonLd data={reeJsonLd(ree, locale, { home: t.site.nav.home, explore: t.discover.explore.title, category, description: reeDescription(ree, t.site.seo.reeFallback) })} />
-        <div className="ui-page-in reepg-page">
-          {/* Opening another Ree from here is another page: nothing of this one's state stays. */}
-          <ReePage key={ree.id} ree={ree} query={query} viewerId={user?.id} examples={<ReeExamples examples={examples} locale={locale} labels={t.discover.public.examples} />} />
-        </div>
-      </main>
-    </I18nScope>
+    <main className={`${UI_ROOT} ui-page`}>
+      <JsonLd data={reeJsonLd(ree, locale, { home: t.site.nav.home, explore: t.discover.explore.title, category, description: reeDescription(ree, t.site.seo.reeFallback) })} />
+      <div className="ui-page-in reepg-page">
+        {/* Opening another Ree from here is another page: nothing of this one's state stays. */}
+        <ReePage key={ree.id} ree={ree} query={query} viewerId={user?.id} examples={<ReeExamples examples={examples} locale={locale} labels={t.discover.public.examples} />} />
+      </div>
+    </main>
   );
 }

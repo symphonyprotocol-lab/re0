@@ -9,7 +9,7 @@ import { isLoginError, safeReturnTo } from '@/lib/domain/auth';
 import { currentUser } from '@/lib/http/session';
 import { UNLISTED_ROBOTS } from '@/lib/seo';
 import { serverMessages } from '@/i18n/server';
-import { I18nScope } from '@/i18n/scope';
+import { I18nScope, type MessageEntry } from '@/i18n/scope';
 import { SignInProviders } from '@/components/login/providers';
 import { SignInWaiting } from '@/components/login/sign-in-waiting';
 import { SignInWall } from '@/components/login/sign-in-wall';
@@ -18,6 +18,12 @@ import { Icon } from '@/components/ui/icons';
 import { Badge, Note, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { UI_ROOT } from '@/components/ui/kit/root';
 import '@/components/login/login.css';
+
+/** What this page's client code reads (i18n/scope.tsx). */
+const MESSAGES: readonly MessageEntry[] = [
+  'common.language', 'home.pause', 'home.resume', 'login', 'publicPages.login', 'ui.brand',
+  'ui.footer', 'ui.home',
+];
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await serverMessages();
@@ -43,7 +49,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const error = isLoginError(params.error) ? params.error : null;
   const inviteCode = invite?.code ?? null;
   return (
-    <I18nScope t={t} locale={locale} names={['login', 'home', 'common', 'publicPages', 'ui']}>
+    <I18nScope t={t} locale={locale} names={MESSAGES}>
       <div className={`${UI_ROOT} signin`}>
         <SignInWall items={wall}>
           <BareTop />

@@ -57,7 +57,7 @@ export default async function VerificationReviewPage({ params, searchParams }: P
   const self = `/admin/verifications/${id}${from !== '/admin/verifications' ? `?from=${encodeURIComponent(from)}` : ''}`;
   const back = encodeURIComponent(self);
   return (
-    <I18nScope t={t} locale={locale} names={['consoleUsers']}>
+    <I18nScope t={t} locale={locale} names={['consoleUsers.verifications']}>
       <ConsolePage>
         <BackLink href={from}>{from.startsWith('/admin/users') ? t.console.nav.users : v.title}</BackLink>
         <PageHead

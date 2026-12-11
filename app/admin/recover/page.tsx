@@ -28,7 +28,7 @@ export default async function AdminRecoverPage() {
   const r = t.consoleRecovery;
   const nonce = /'nonce-([^']+)'/.exec((await headers()).get(policyHeaderName()) ?? '')?.[1];
   return (
-    <I18nScope t={t} locale={locale} names={['admin', 'consoleRees', 'common', 'consoleRecovery']}>
+    <I18nScope t={t} locale={locale} names={['admin.login', 'admin.setup', 'common.errors', 'consoleRecovery', 'consoleRees.enrol']}>
       <ConsoleAuthFrame
         t={t}
         first={<script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: TAKE_TOKEN }} />}

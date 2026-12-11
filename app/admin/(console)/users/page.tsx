@@ -41,7 +41,7 @@ export default async function UsersPage({ searchParams }: Props) {
   const back = encodeURIComponent(href({}));
   const periods: Record<(typeof RECENT_PERIODS)[number], string> = { all: l.allTime, '7': l.last7, '30': l.last30, '90': l.last90 };
   return (
-    <I18nScope t={t} locale={locale} names={['consoleCreate', 'consoleUsers', 'apiKeys']}>
+    <I18nScope t={t} locale={locale} names={['apiKeys.admin', 'common.categories', 'consoleCreate', 'consoleUsers.detail']}>
       <ConsolePage>
         <PageHead title={u.title} actions={welcome ? <CreateUserButton welcomeCredits={welcome.credits} /> : undefined} />
         <SummaryCards

@@ -26,7 +26,8 @@ describe('shared product layout and private route access', () => {
     vi.mocked(currentUser).mockResolvedValue({ id: 'signed-in-user' } as SessionUser);
     const children = createElement('p', null, 'Private page');
     const content = await WorkspaceLayout({ children });
-    expect(content).toBe(children);
+    /* No frame of its own: only its messages around the page. */
+    expect((content as React.ReactElement<{ children: React.ReactNode }>).props.children).toBe(children);
     const html = renderToStaticMarkup(await ProductLayout({ children: content }));
     expect(html.match(/data-shell="workspace"/g)).toHaveLength(1);
     expect(html).toContain('Private page');

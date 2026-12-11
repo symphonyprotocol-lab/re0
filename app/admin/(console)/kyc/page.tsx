@@ -44,7 +44,7 @@ export default async function KycPage({ searchParams }: Props) {
   const periods: Record<(typeof RECENT_PERIODS)[number], string> = { all: l.allTime, '7': l.last7, '30': l.last30, '90': l.last90 };
   const reset = listHref('/admin/kyc', { size: view.size }, {}, KYC_DEFAULTS);
   return (
-    <I18nScope t={t} locale={locale} names={['consolePayouts']}>
+    <I18nScope t={t} locale={locale} names={['consolePayouts.availability']}>
       <ConsolePage>
         <PageHead title={k.title} lede={k.lede} />
         <KycAvailabilityCard initial={availability} owner={administrator.role === 'owner'} />

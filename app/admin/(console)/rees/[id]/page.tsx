@@ -7,7 +7,7 @@ import { consoleReeAnswers } from '@/lib/services/ree-counts';
 import { adminPublicQa } from '@/lib/services/public-qa';
 import { takedownContext } from '@/lib/services/bounty-takedown';
 import { serverMessages } from '@/i18n/server';
-import { I18nScope } from '@/i18n/scope';
+import { I18nScope, type MessageEntry } from '@/i18n/scope';
 import { formatDateTime, formatShortDate } from '@/i18n/format';
 import { StateCard } from '@/components/ui/kit/parts';
 import { BackLink } from '@/components/ui/kit/records';
@@ -17,6 +17,12 @@ import { OpenLink, RecordsTable } from '@/components/admin/list-kit';
 import { NotFoundCard, ReeHeader, ReeOverviewTab, ReeSourcesTab, ReeTabsNav, reeBackLabel, reeBackPath, reeDetailHref, reeTab, sourceParams } from '@/components/admin/ree-detail';
 import { ReeStatisticsPage } from '@/components/admin/ree-statistics';
 import { ReePublicQaTab } from '@/components/admin/ree-public-qa';
+
+/** What this page's client code reads (i18n/scope.tsx). */
+const MESSAGES: readonly MessageEntry[] = [
+  'consoleBountyReview.errors', 'consoleBountyReview.takedown', 'consoleRees.ree',
+  'statistics.calendar', 'statistics.pager', 'statistics.period',
+];
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -49,7 +55,7 @@ export default async function ReeDetailPage({ params, searchParams }: Props) {
   const detail = await load(administrator, id);
   if (!detail) {
     return (
-      <I18nScope t={t} locale={locale} names={['consoleRees', 'consoleBountyReview', 'statistics']}>
+      <I18nScope t={t} locale={locale} names={MESSAGES}>
         <ConsolePage>
           {backLink}
           <NotFoundCard title={r.notFound} href={back.href} label={r.back} />
@@ -118,7 +124,7 @@ export default async function ReeDetailPage({ params, searchParams }: Props) {
     inPayouts: won.standing.inPayouts,
   };
   return (
-    <I18nScope t={t} locale={locale} names={['consoleRees', 'consoleBountyReview', 'statistics']}>
+    <I18nScope t={t} locale={locale} names={MESSAGES}>
       <ConsolePage>
         {backLink}
         <ReeHeader t={t} locale={locale} detail={detail} answers={answers} full={tab === 'overview'} winner={winner} />

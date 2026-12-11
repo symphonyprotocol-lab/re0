@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { requireAdministrator } from '@/lib/http/admin';
 import { serverMessages } from '@/i18n/server';
-import { I18nScope } from '@/i18n/scope';
+import { I18nScope, type MessageEntry } from '@/i18n/scope';
 import { fill, formatNumber } from '@/i18n/format';
 import type { CrawlerMetric } from '@/lib/domain/crawler-traffic';
 import { periodFilter, periodRange } from '@/lib/domain/statistics';
@@ -14,6 +14,12 @@ import { OpenLink, PageHead, RecordsTable, Stats } from '@/components/admin/list
 import { CI } from '@/components/admin/console-icon';
 import { Fine, Panel, ToggleChips } from '@/components/ui/kit/records';
 import { ChartTotal, CrawlerChart, crawlerValue, TRAFFIC_SERIES, TrafficChart, type TrafficSeries } from '@/components/admin/traffic';
+
+/** What this page's client code reads (i18n/scope.tsx). */
+const MESSAGES: readonly MessageEntry[] = [
+  'consolePayouts.finance', 'consolePayouts.payoutStatus', 'consoleUsers.purchases',
+  'statistics.calendar', 'statistics.pager', 'statistics.period',
+];
 
 export const dynamic = 'force-dynamic';
 
@@ -70,7 +76,7 @@ export default async function TrafficPage({ searchParams }: { searchParams: Prom
   const crawlFormat = (value: number) => (crawlMetric === 'originBytes' ? `${value.toLocaleString('en-US', { maximumFractionDigits: 2 })} GB` : n(value));
   const crawlTotal = crawl.trend.points.reduce((sum, point) => sum + crawlerValue(point, crawlMetric), 0);
   return (
-    <I18nScope t={t} locale={locale} names={['consoleUsers', 'consolePayouts', 'statistics']}>
+    <I18nScope t={t} locale={locale} names={MESSAGES}>
       <ConsolePage>
         <PageHead title={c.title} lede={c.lede} />
         <ConsolePeriodControls filter={filter} id="traffic-period" />

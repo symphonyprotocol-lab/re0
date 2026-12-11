@@ -5,13 +5,19 @@ import { financeFilter } from '@/lib/domain/admin-finance';
 import { AMOUNT_SORTS, csvHref, listHref, PAYOUT_HISTORY_FILTERS, payoutHistoryView } from '@/lib/domain/admin-lists';
 import { listPayouts, payoutTrend } from '@/lib/services/payouts';
 import { serverMessages } from '@/i18n/server';
-import { I18nScope } from '@/i18n/scope';
+import { I18nScope, type MessageEntry } from '@/i18n/scope';
 import { fill, formatNumber } from '@/i18n/format';
 import { ConsolePeriodControls, FinanceChart } from '@/components/admin/finance-chart';
 import { ListFilters } from '@/components/admin/list-client';
 import { LinkPager, PageHead, RecordSection, SummaryCards } from '@/components/admin/list-kit';
 import { ConsolePage } from '@/components/admin/console-topbar';
 import { PayoutsTable } from '@/components/admin/payouts-table';
+
+/** What this page's client code reads (i18n/scope.tsx). */
+const MESSAGES: readonly MessageEntry[] = [
+  'consolePayouts.finance', 'consolePayouts.payoutStatus', 'consoleUsers.purchases',
+  'statistics.calendar', 'statistics.pager', 'statistics.period',
+];
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await serverMessages();
@@ -48,7 +54,7 @@ export default async function PayoutHistoryPage({ searchParams }: Props) {
     title: fill(l.filterBy, { label: p.cards[status] }),
   });
   return (
-    <I18nScope t={t} locale={locale} names={['consoleUsers', 'consolePayouts', 'statistics']}>
+    <I18nScope t={t} locale={locale} names={MESSAGES}>
       <ConsolePage>
         <PageHead title={p.historyTitle} />
         <SummaryCards

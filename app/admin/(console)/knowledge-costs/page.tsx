@@ -2,7 +2,7 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { redirect } from 'next/navigation';
 import { requireAdministrator } from '@/lib/http/admin';
 import { serverMessages } from '@/i18n/server';
-import { I18nScope } from '@/i18n/scope';
+import { I18nScope, type MessageEntry } from '@/i18n/scope';
 import { formatDay, formatNumber } from '@/i18n/format';
 import { COST_SORTS, COST_STATUSES, costUsd, knowledgeCostsView } from '@/lib/domain/knowledge-costs';
 import { KNOWLEDGE_KIND_LIST } from '@/lib/domain/knowledge';
@@ -16,6 +16,12 @@ import { DetailSection, LinkPager, OpenLink, PageHead, RecordSection, RecordsTab
 import { CostStatus, CostUsage } from '@/components/admin/knowledge-costs';
 import { Dollars } from '@/components/admin/govern-kit';
 import { Fine, RowTitle } from '@/components/ui/kit/records';
+
+/** What this page's client code reads (i18n/scope.tsx). */
+const MESSAGES: readonly MessageEntry[] = [
+  'consolePayouts.finance', 'consolePayouts.payoutStatus', 'consoleUsers.purchases',
+  'statistics.calendar', 'statistics.pager', 'statistics.period',
+];
 
 const USAGE = ['inputTokens', 'outputTokens', 'audioInputTokens', 'seconds', 'firecrawlCredits'] as const;
 
@@ -36,7 +42,7 @@ export default async function KnowledgeCostsPage({ searchParams }: { searchParam
   const s = report.summary;
   const kind = (value: string) => t.common.kinds[value as keyof typeof t.common.kinds] ?? value;
   return (
-    <I18nScope t={t} locale={locale} names={['consoleUsers', 'consolePayouts', 'statistics']}>
+    <I18nScope t={t} locale={locale} names={MESSAGES}>
       <ConsolePage>
         <PageHead title={c.title} lede={c.description} />
         <Stats columns={5} items={[

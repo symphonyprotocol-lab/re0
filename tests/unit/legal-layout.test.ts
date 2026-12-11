@@ -12,12 +12,12 @@
  * The text's tests know nothing about the layout: they pass on the one
  * before the redesign as well.
  */
-import { createElement, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Locale } from '@/i18n';
 import { messages } from '@/i18n';
-import { I18nProvider } from '@/i18n/client';
+import { inRoute } from '../fixtures/route-scopes';
 import { fill } from '@/i18n/format';
 import saved from '../fixtures/legal-text.json';
 
@@ -68,7 +68,7 @@ const pieces = (html: string) => [...html.matchAll(/>([^<]+)</g)].map((match) =>
 async function render(doc: keyof typeof DOCS, locale: Locale): Promise<string> {
   state.locale = locale;
   const page = (await DOCS[doc].page.default()) as ReactElement;
-  return renderToStaticMarkup(createElement(I18nProvider, { locale, t: messages(locale), children: page }));
+  return renderToStaticMarkup(inRoute(`app/(product)/(site)/legal/${doc}/page.tsx`, locale, page));
 }
 
 /** What a page says: its name, each section's pieces under its anchor, the links to them, and everything else in the document, in any order. */

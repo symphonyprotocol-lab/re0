@@ -16,7 +16,7 @@ export default async function AdministratorsPage() {
   const items = await listAdministrators(administrator);
   const { t, locale } = await serverMessages();
   return (
-    <I18nScope t={t} locale={locale} names={['consoleRees']}>
+    <I18nScope t={t} locale={locale} names={['consoleRees.administrators']}>
       <ConsolePage>
         <AdministratorsBoard initial={items.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() }))} self={administrator.id} owner={administrator.role === 'owner'} />
       </ConsolePage>

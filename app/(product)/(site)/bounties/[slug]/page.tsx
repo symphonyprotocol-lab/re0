@@ -2,11 +2,17 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { publicPage } from '@/lib/seo';
 import { serverMessages } from '@/i18n/server';
-import { I18nScope } from '@/i18n/scope';
+import { I18nScope, type MessageEntry } from '@/i18n/scope';
 import { currentUser } from '@/lib/http/session';
 import { bountySlugOf, publicBounty, viewerState } from '@/lib/services/bounties';
 import { BountyDetail } from '@/components/bounties/bounty-detail';
 import { textIn } from '@/components/bounties/words';
+
+/** What this page's client code reads (i18n/scope.tsx). */
+const MESSAGES: readonly MessageEntry[] = [
+  'bounties', 'common.categories', 'common.errors', 'content.ree', 'discover.card',
+  'discover.public', 'discover.roles', 'explore.bounties', 'posts.explore', 'rees.favorite',
+];
 
 type Params = Promise<{ slug: string }>;
 
@@ -37,7 +43,7 @@ export default async function BountyPage({ params }: { params: Params }) {
   const viewer = user ? await viewerState(user.id, item, now) : null;
   const { t, locale } = await serverMessages();
   return (
-    <I18nScope t={t} locale={locale} names={['bounties', 'rees', 'discover', 'content', 'explore']}>
+    <I18nScope t={t} locale={locale} names={MESSAGES}>
       <BountyDetail item={item} viewer={viewer} now={now.getTime()} />
     </I18nScope>
   );

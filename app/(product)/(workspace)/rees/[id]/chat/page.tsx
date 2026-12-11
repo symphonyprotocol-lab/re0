@@ -28,7 +28,7 @@ export default async function ReeTryPage({ params }: { params: Promise<{ id: str
   const [counts, items] = await Promise.all([readiness(ree.id), listReeTries(user.id, ree.id)]);
   const { t, locale } = await serverMessages();
   return (
-    <I18nScope t={t} locale={locale} names={['myBounties', 'reeSetup', 'chat', 'discover', 'share', 'content', 'postPage']}>
+    <I18nScope t={t} locale={locale} names={['chat', 'content.source', 'myBounties.differ']}>
       <main className={`${UI_ROOT} ui-page is-glow`}>
         <div className="ui-page-in">
           <ReeHeader ree={ree} active="chat" />

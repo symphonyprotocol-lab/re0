@@ -3,7 +3,6 @@ import { requireAdministrator } from '@/lib/http/admin';
 import { openReview, reviewCounts, reviewQueue } from '@/lib/services/bounty-review';
 import type { RunAnswerView } from '@/lib/services/admin-bounty-runs';
 import { serverMessages } from '@/i18n/server';
-import { I18nScope } from '@/i18n/scope';
 import { fill, formatTodayOrDate, formatShortDate } from '@/i18n/format';
 import { EmptyRecords, PageHead, personColor, personInitials } from '@/components/admin/list-kit';
 import { ConsolePage } from '@/components/admin/console-topbar';
@@ -118,33 +117,31 @@ export default async function BountyReviewPage({ searchParams }: Props) {
   }
 
   return (
-    <I18nScope t={t} locale={locale} names={['consoleBountyReview', 'consoleBounties']}>
-      <ConsolePage>
-        <BountyTabs t={t} active="review" counts={counts} />
-        <PageHead title={r.title} lede={r.lede} />
-        {queue.length === 0 ? (
-          <EmptyRecords t={t} body={r.empty} />
-        ) : (
-          <QueueLayout
-            label={r.queue}
-            queue={queue.map((item) => (
-              <QueueItem
-                key={item.entryId}
-                href={`/admin/bounties/review?entry=${item.entryId}`}
-                current={item.entryId === chosen?.entryId}
-                initials={personInitials(item.user.name)}
-                color={personColor(item.user.id)}
-                name={item.user.name}
-                lines={[item.ree.name, fill(r.runOf, { bounty: bountyTitle(item.title, locale), n: item.runNo })]}
-                badge={<Badge tone={item.overdue ? 'warn' : 'ok'}>{figures(item)}</Badge>}
-              />
-            ))}
-          >
-            {detail}
-          </QueueLayout>
-        )}
-      </ConsolePage>
-    </I18nScope>
+    <ConsolePage>
+      <BountyTabs t={t} active="review" counts={counts} />
+      <PageHead title={r.title} lede={r.lede} />
+      {queue.length === 0 ? (
+        <EmptyRecords t={t} body={r.empty} />
+      ) : (
+        <QueueLayout
+          label={r.queue}
+          queue={queue.map((item) => (
+            <QueueItem
+              key={item.entryId}
+              href={`/admin/bounties/review?entry=${item.entryId}`}
+              current={item.entryId === chosen?.entryId}
+              initials={personInitials(item.user.name)}
+              color={personColor(item.user.id)}
+              name={item.user.name}
+              lines={[item.ree.name, fill(r.runOf, { bounty: bountyTitle(item.title, locale), n: item.runNo })]}
+              badge={<Badge tone={item.overdue ? 'warn' : 'ok'}>{figures(item)}</Badge>}
+            />
+          ))}
+        >
+          {detail}
+        </QueueLayout>
+      )}
+    </ConsolePage>
   );
 }
 
