@@ -1,10 +1,21 @@
 import type { Metadata } from 'next';
 import { publicPage } from '@/lib/seo';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope, type MessageEntry } from '@/i18n/scope';
 import { currentUser } from '@/lib/http/session';
 import { BOUNTY_SUBJECTS, type BountySubject } from '@/lib/domain/bounty';
 import { listPublicBounties, parseBountySort } from '@/lib/services/bounties';
 import { BountyList } from '@/components/bounties/bounty-list';
+
+/** What this page's client code reads (i18n/scope.tsx). */
+const MESSAGES: readonly MessageEntry[] = [
+  'bounties.all', 'bounties.empty', 'bounties.emptyAll', 'bounties.emptyReset', 'bounties.ends',
+  'bounties.fee', 'bounties.feeValue', 'bounties.gap', 'bounties.gapAdj', 'bounties.how',
+  'bounties.lede', 'bounties.login', 'bounties.mine', 'bounties.perWin', 'bounties.places',
+  'bounties.placesLeft', 'bounties.questionsHidden', 'bounties.sort', 'bounties.sorts',
+  'bounties.status', 'bounties.subjects', 'bounties.subjectsLabel', 'bounties.tabs',
+  'bounties.title', 'bounties.view', 'explore.bounties', 'posts.explore',
+];
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
@@ -25,5 +36,10 @@ export default async function BountiesPage({ searchParams }: { searchParams: Sea
   const subject = (BOUNTY_SUBJECTS as readonly string[]).includes(asked ?? '') ? (asked as BountySubject) : null;
   const sort = parseBountySort(one(search.sort));
   const [user, list] = await Promise.all([currentUser(), listPublicBounties({ subject, sort })]);
-  return <BountyList items={list.items} live={list.live} subjects={list.subjects} subject={subject} sort={sort} signedIn={Boolean(user)} now={Date.now()} />;
+  const { t, locale } = await serverMessages();
+  return (
+    <I18nScope t={t} locale={locale} names={MESSAGES}>
+      <BountyList items={list.items} live={list.live} subjects={list.subjects} subject={subject} sort={sort} signedIn={Boolean(user)} now={Date.now()} />
+    </I18nScope>
+  );
 }

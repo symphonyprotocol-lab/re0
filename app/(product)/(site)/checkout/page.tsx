@@ -11,6 +11,7 @@ import { paddleConfig } from '@/lib/infra/paddle';
 import { hasActivePlan } from '@/lib/services/billing';
 import { earnedBalance, earnedSettings } from '@/lib/services/earned';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 import { Icon } from '@/components/ui/icons';
 import { Badge, buttonClass, Note } from '@/components/ui/kit/parts';
 import { UserAvatar } from '@/components/ui/ree-avatar';
@@ -67,54 +68,56 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     : null;
   const config = paddleConfig();
   return (
-    <PublicPage wide>
-      <p className="buy-steps">
-        <b>{c.step1}</b>
-        <span aria-hidden="true">—</span>
-        <span>{c.step2}</span>
-      </p>
-      <div className="buy">
-        <div className="buy-about">
-          <h1>
-            <HeroLines lines={[c.headline1, c.headline2]} locale={locale} />
-          </h1>
-          <section className="pub-section">
-            <div className="buy-account-head">
-              <h2>{c.account}</h2>
-              <Badge tone={user ? 'ok' : undefined}>{user ? c.signedIn : c.signedOut}</Badge>
-            </div>
-            {user ? (
-              <div className="buy-account">
-                <UserAvatar avatar={user.avatarBlob} name={user.name} className="" />
-                <p>
-                  <b>{user.name}</b>
-                  <small>{user.email}</small>
-                </p>
+    <I18nScope t={t} locale={locale} names={['common.errors', 'publicPages.checkout', 'site.checkout', 'site.prices']}>
+      <PublicPage wide>
+        <p className="buy-steps">
+          <b>{c.step1}</b>
+          <span aria-hidden="true">—</span>
+          <span>{c.step2}</span>
+        </p>
+        <div className="buy">
+          <div className="buy-about">
+            <h1>
+              <HeroLines lines={[c.headline1, c.headline2]} locale={locale} />
+            </h1>
+            <section className="pub-section">
+              <div className="buy-account-head">
+                <h2>{c.account}</h2>
+                <Badge tone={user ? 'ok' : undefined}>{user ? c.signedIn : c.signedOut}</Badge>
               </div>
-            ) : (
-              <>
-                <p className="pub-fine">{c.signInBody}</p>
-                <Link rel="nofollow" href={`/login?returnTo=${encodeURIComponent(pending ? `/checkout?_ptxn=${pending}` : self)}`} className={buttonClass('primary', { small: true, className: 'justify-self-start' })}>
-                  {c.signIn}
-                  <Icon name="arrow" className="" />
-                </Link>
-              </>
-            )}
-          </section>
-          <Note icon="shield">{c.paddleNote}</Note>
+              {user ? (
+                <div className="buy-account">
+                  <UserAvatar avatar={user.avatarBlob} name={user.name} className="" />
+                  <p>
+                    <b>{user.name}</b>
+                    <small>{user.email}</small>
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <p className="pub-fine">{c.signInBody}</p>
+                  <Link rel="nofollow" href={`/login?returnTo=${encodeURIComponent(pending ? `/checkout?_ptxn=${pending}` : self)}`} className={buttonClass('primary', { small: true, className: 'justify-self-start' })}>
+                    {c.signIn}
+                    <Icon name="arrow" className="" />
+                  </Link>
+                </>
+              )}
+            </section>
+            <Note icon="shield">{c.paddleNote}</Note>
+          </div>
+          <CheckoutPanel
+            price={previous?.price ?? prices[kind]}
+            kind={kind}
+            quantity={quantity}
+            signedIn={Boolean(user)}
+            email={user?.email ?? null}
+            planActive={planActive}
+            paddle={config ? { clientToken: config.clientToken, environment: config.environment } : null}
+            pendingTransaction={pending}
+            earned={earned}
+          />
         </div>
-        <CheckoutPanel
-          price={previous?.price ?? prices[kind]}
-          kind={kind}
-          quantity={quantity}
-          signedIn={Boolean(user)}
-          email={user?.email ?? null}
-          planActive={planActive}
-          paddle={config ? { clientToken: config.clientToken, environment: config.environment } : null}
-          pendingTransaction={pending}
-          earned={earned}
-        />
-      </div>
-    </PublicPage>
+      </PublicPage>
+    </I18nScope>
   );
 }

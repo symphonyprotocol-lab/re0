@@ -6,6 +6,7 @@ import { readiness } from '@/lib/services/knowledge';
 import { listReeTries } from '@/lib/services/ree-try';
 import { ownedRee } from '@/lib/services/rees';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 import { ReeHeader } from '@/components/my-rees/ree-header';
 import { UI_ROOT } from '@/components/ui/kit/root';
 import { ReeTry } from '@/components/rees/ree-try';
@@ -25,12 +26,15 @@ export default async function ReeTryPage({ params }: { params: Promise<{ id: str
   const ree = await ownedRee(db(), user.id, (await params).id);
   if (!ree) notFound();
   const [counts, items] = await Promise.all([readiness(ree.id), listReeTries(user.id, ree.id)]);
+  const { t, locale } = await serverMessages();
   return (
-    <main className={`${UI_ROOT} ui-page is-glow`}>
-      <div className="ui-page-in">
-        <ReeHeader ree={ree} active="chat" />
-        <ReeTry ree={{ id: ree.id, name: ree.name, avatarBlob: ree.avatarBlob, color: ree.color, sampleQuestions: ree.sampleQuestions }} readiness={counts} initial={items ?? []} />
-      </div>
-    </main>
+    <I18nScope t={t} locale={locale} names={['chat', 'content.source', 'myBounties.differ']}>
+      <main className={`${UI_ROOT} ui-page is-glow`}>
+        <div className="ui-page-in">
+          <ReeHeader ree={ree} active="chat" />
+          <ReeTry ree={{ id: ree.id, name: ree.name, avatarBlob: ree.avatarBlob, color: ree.color, sampleQuestions: ree.sampleQuestions }} readiness={counts} initial={items ?? []} />
+        </div>
+      </main>
+    </I18nScope>
   );
 }

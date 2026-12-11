@@ -9,6 +9,7 @@ import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n/client';
+import { inRoute } from '../fixtures/route-scopes';
 import { messages } from '@/i18n';
 import type { PostView } from '@/lib/domain/post';
 import type { PublicRee } from '@/lib/services/public-rees';
@@ -72,8 +73,15 @@ const reeRoute = await import('@/app/(product)/(discover)/r/[slug]/page');
 const { ReeExamples } = await import('@/components/ree-page/examples');
 const { ReeView } = await import('@/components/ree-page/ree-view');
 
-const wrap = (element: ReactElement) => renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t, children: element }));
-const share = async () => wrap((await SharePage({ params: Promise.resolve({ slug: 'tax' }), searchParams: Promise.resolve({}) })) as ReactElement);
+/* Each rendered inside the route that shows it, with that route's messages. */
+const ROUTES = {
+  ree: 'app/(product)/(discover)/r/[slug]/page.tsx',
+  share: 'app/s/[slug]/page.tsx',
+  preview: 'app/(product)/(workspace)/rees/[id]/preview/page.tsx',
+  chat: 'app/(product)/(workspace)/rees/[id]/chat/page.tsx',
+};
+const wrap = (element: ReactElement, route: keyof typeof ROUTES = 'ree') => renderToStaticMarkup(inRoute(ROUTES[route], 'zh', element, { page: true }));
+const share = async () => wrap((await SharePage({ params: Promise.resolve({ slug: 'tax' }), searchParams: Promise.resolve({}) })) as ReactElement, 'share');
 const reePage = (viewerId?: string, { sparse = false }: { sparse?: boolean } = {}) =>
   wrap(
     createElement(ReeView, {
@@ -399,7 +407,7 @@ const previewFigures = { askedThisWeek: 0, characters: 0, createdAt: new Date(0)
 describe('the owner’s preview', () => {
   it('draws design v47 prev-saved: four figures, 仅自己, the note under the tabs and one side card with a dead ask button', async () => {
     const { ReePreview } = await import('@/components/ree-page/ree-preview');
-    const html = wrap(createElement(ReePreview, { saved: { ...ree, answers: 0, positiveRate: null }, tab: 'qa', now: 0, mix: [], figures: previewFigures }));
+    const html = wrap(createElement(ReePreview, { saved: { ...ree, answers: 0, positiveRate: null }, tab: 'qa', now: 0, mix: [], figures: previewFigures }), 'preview');
     expect(html.match(/class="ui-stat-tile"/g)).toHaveLength(4);
     expect(html).toContain('<b>—</b><span>有帮助</span>');
     expect(html).toContain('仅自己');
@@ -416,7 +424,7 @@ describe('the owner’s preview', () => {
 
   it('is the Ree page with nothing to press, under 「← name / 预览」 and what it shows', async () => {
     const { ReePreview } = await import('@/components/ree-page/ree-preview');
-    const html = wrap(createElement(ReePreview, { saved: ree, tab: 'qa', now: 0, mix: [], figures: previewFigures }));
+    const html = wrap(createElement(ReePreview, { saved: ree, tab: 'qa', now: 0, mix: [], figures: previewFigures }), 'preview');
     const crumb = html.slice(html.indexOf('<p class="rpv-crumb">'));
     expect(crumb).toMatch(/^<p class="rpv-crumb"><a [^>]*href="\/rees\/[^"]+\/settings">/);
     expect(crumb).toMatch(/<\/svg>个税顾问<span class="workspace-link-progress"[^>]*><\/span><\/a><span aria-current="page"> \/ 预览<\/span><\/p>/);
@@ -428,7 +436,7 @@ describe('the owner’s preview', () => {
 
   it('shows only the note while the settings form is read', async () => {
     const { ReePreview } = await import('@/components/ree-page/ree-preview');
-    const html = wrap(createElement(ReePreview, { saved: ree, draftId: '00000000-0000-4000-8000-0000000000e1', tab: 'qa', now: 0, mix: [], figures: previewFigures }));
+    const html = wrap(createElement(ReePreview, { saved: ree, draftId: '00000000-0000-4000-8000-0000000000e1', tab: 'qa', now: 0, mix: [], figures: previewFigures }), 'preview');
     expect(html).toContain(t.reeSetup.settings.draftPreviewLoading);
     expect(html).not.toContain(t.discover.public.qa.previewNote);
   });
@@ -461,6 +469,8 @@ describe('the Ree page route', () => {
 describe('一起问前 3 个 Ree', () => {
   it('opens the composer\'s 私密提问 with the Rees chosen and the question written', async () => {
     const { RoundtableEntry, roundtableHref } = await import('@/components/discover/roundtable-entry');
+    /* No route renders it at present, so no route sends its messages: all of them here. */
+    const wrap = (element: ReactElement) => renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t, children: element }));
     const rees = [{ id: 'a1', name: 'A', price: 20, avatarBlob: null, color: 'default' }, { id: 'b2', name: 'B', price: 50, avatarBlob: null, color: 'default' }];
     const href = roundtableHref('租房扣除？', ['a1', 'b2']);
     expect(href).toBe(`/?compose=private&rees=a1%2Cb2&ask=${encodeURIComponent('租房扣除？')}`);
@@ -474,7 +484,7 @@ describe('试问', () => {
   it('shows each try as a question with its answer card, not a chat', async () => {
     const { ReeTry } = await import('@/components/rees/ree-try');
     const tried: PostView = { ...post, visibility: 'private', author: { kind: 'user', name: '王税务', avatar: null, mine: true }, answers: [{ ...post.answers[0]!, cost: 20 }] };
-    const html = wrap(createElement(ReeTry, { ree: { id: ree.id, name: ree.name, avatarBlob: null, color: 'default', sampleQuestions: ree.sampleQuestions }, readiness: { ready: 3, processing: 0 }, initial: [tried] }));
+    const html = wrap(createElement(ReeTry, { ree: { id: ree.id, name: ree.name, avatarBlob: null, color: 'default', sampleQuestions: ree.sampleQuestions }, readiness: { ready: 3, processing: 0 }, initial: [tried] }), 'chat');
     expect(html).toContain('试问「个税顾问」');
     expect(html).toContain('class="rtry-i"');
     /* The shared answer parts (components/content), with what it cost under the Ree's name. */

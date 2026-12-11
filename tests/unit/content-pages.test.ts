@@ -7,7 +7,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { I18nProvider } from '@/i18n/client';
+import { inRoute } from '../fixtures/route-scopes';
 import { messages } from '@/i18n';
 import { EARNED_MATURITY_DAYS, KNOWLEDGE_INITIAL_HOLD, QUERY_BASE_FEE, QUERY_FEE } from '@/lib/constants';
 import { POST_DAILY_LIMIT, POST_MAX_ANSWERS, POST_SUMMARY_FEE } from '@/lib/domain/post';
@@ -47,8 +47,11 @@ vi.mock('@/lib/services/billing', () => ({ hasActivePlan: async () => false }));
 const { VisitorShell } = await import('@/components/shell/visitor-shell');
 const { default: PricingPage } = await import('@/app/(product)/(site)/pricing/page');
 
+/* The frame (VisitorShell) is the product layout's: its messages are that layout's. */
+const PRICING = 'app/(product)/(site)/pricing/page.tsx';
+
 describe('价格', () => {
-  const page = async () => renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t: messages('zh'), children: await PricingPage() }));
+  const page = async () => renderToStaticMarkup(inRoute(PRICING, 'zh', await PricingPage()));
 
   it('lists public posts: publishing, each answer and the summary, at the prices the code charges', async () => {
     const html = await page();
@@ -90,7 +93,7 @@ describe('价格', () => {
   });
 
   it('keeps the terms and the privacy policy in the frame around it', async () => {
-    const html = renderToStaticMarkup(createElement(I18nProvider, { locale: 'zh', t: messages('zh'), children: createElement(VisitorShell, null, await PricingPage()) }));
+    const html = renderToStaticMarkup(inRoute(PRICING, 'zh', createElement(VisitorShell, null, await PricingPage())));
     expect(html).not.toContain('xp-footer');
     expect(html).toMatch(/href="(\/zh)?\/legal\/terms"/);
     expect(html).toMatch(/href="(\/zh)?\/legal\/privacy"/);

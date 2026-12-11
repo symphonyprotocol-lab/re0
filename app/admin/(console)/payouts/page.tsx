@@ -8,6 +8,7 @@ import { payoutFundingLines } from '@/lib/services/payout-funding';
 import { sitePayoutMinimum } from '@/lib/services/payout-minimum';
 import { SitePayoutMinimumForm } from '@/components/admin/payout-minimum-forms';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope, type MessageEntry } from '@/i18n/scope';
 import { fill, formatNumber } from '@/i18n/format';
 import { ConsolePeriodControls, FinanceChart } from '@/components/admin/finance-chart';
 import { ListFilters } from '@/components/admin/list-client';
@@ -17,6 +18,12 @@ import { creditsUsd } from '@/components/admin/payout-kit';
 import { PayoutsTable } from '@/components/admin/payouts-table';
 import { Fine } from '@/components/ui/kit/records';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
+
+/** What this page's client code reads (i18n/scope.tsx). */
+const MESSAGES: readonly MessageEntry[] = [
+  'consolePayouts.finance', 'consolePayouts.minimum', 'consolePayouts.payoutStatus',
+  'consoleUsers.purchases', 'statistics.calendar', 'statistics.pager', 'statistics.period',
+];
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await serverMessages();
@@ -47,44 +54,46 @@ export default async function PayoutsPage({ searchParams }: Props) {
   const filtered = Boolean(view.q) || view.status !== 'all' || view.period !== 'all' || view.sort !== 'oldest';
   const reset = listHref('/admin/payouts', { size: view.size, metric: view.metric }, {}, PAYOUT_QUEUE_DEFAULTS);
   return (
-    <ConsolePage>
-      <PageHead title={p.title} lede={p.lede} />
-      <SitePayoutMinimumForm initial={minimum} />
-      <SummaryCards
-        label={c.summary}
-        items={[
-          { label: p.cards.open, value: n(data.counts.open ?? 0), href: reset, active: !filtered, title: c.clear.payouts },
-          { label: p.cards.pending, value: n(data.counts.pending ?? 0), href: href({ status: 'pending' }), active: view.status === 'pending', title: fill(l.filterBy, { label: p.cards.pending }) },
-          { label: p.cards.approved, value: n(data.counts.approved ?? 0), href: href({ status: 'approved' }), active: view.status === 'approved', title: fill(l.filterBy, { label: p.cards.approved }) },
-          { label: p.cards.held, value: creditsUsd(data.held), href: reset, title: c.clear.payouts },
-        ]}
-      />
-      <ConsolePeriodControls filter={financeFilter(view)} id="admin-finance-period" />
-      <FinanceChart kind="payouts" trend={trend} metric={view.metric} metricHrefs={{ amount: href({ metric: 'amount' }), count: href({ metric: 'count' }) }} />
-      <RecordSection>
-        <ListFilters
-          q={view.q}
-          placeholder={p.search}
-          defaults={{ status: 'all', sort: 'oldest', size: '20' }}
-          resetHref={reset}
-          filtered={filtered}
-          exportHref={csvHref('/api/admin/payouts', view, PAYOUT_QUEUE_DEFAULTS)}
-          selects={[
-            { name: 'status', label: l.status, aria: c.aria.status, value: view.status, options: PAYOUT_QUEUE_FILTERS.map((status) => [status, status === 'all' ? p.allOpen : c.payoutStatus[status]] as [string, string]) },
-            { name: 'sort', label: l.sort, aria: c.aria.sort, value: view.sort, options: AMOUNT_SORTS.map((sort) => [sort, p.sorts[sort]] as [string, string]) },
+    <I18nScope t={t} locale={locale} names={MESSAGES}>
+      <ConsolePage>
+        <PageHead title={p.title} lede={p.lede} />
+        <SitePayoutMinimumForm initial={minimum} />
+        <SummaryCards
+          label={c.summary}
+          items={[
+            { label: p.cards.open, value: n(data.counts.open ?? 0), href: reset, active: !filtered, title: c.clear.payouts },
+            { label: p.cards.pending, value: n(data.counts.pending ?? 0), href: href({ status: 'pending' }), active: view.status === 'pending', title: fill(l.filterBy, { label: p.cards.pending }) },
+            { label: p.cards.approved, value: n(data.counts.approved ?? 0), href: href({ status: 'approved' }), active: view.status === 'approved', title: fill(l.filterBy, { label: p.cards.approved }) },
+            { label: p.cards.held, value: creditsUsd(data.held), href: reset, title: c.clear.payouts },
           ]}
-        >
-          <input type="hidden" name="period" value={view.period} />
-        </ListFilters>
-        <PayoutsTable t={t} locale={locale} items={data.items} back={encodeURIComponent(href({}))} funding={funding} />
-        <LinkPager t={t} page={data.page} total={data.total} size={data.size} href={(page) => href({ page })} />
-      </RecordSection>
-      <Fine>
-        {t.consoleBountyReview.payoutsNote}{' '}
-        <Link className="ui-link" href="/admin/bounties/payouts">
-          {t.consoleBountyReview.payoutsLink}
-        </Link>
-      </Fine>
-    </ConsolePage>
+        />
+        <ConsolePeriodControls filter={financeFilter(view)} id="admin-finance-period" />
+        <FinanceChart kind="payouts" trend={trend} metric={view.metric} metricHrefs={{ amount: href({ metric: 'amount' }), count: href({ metric: 'count' }) }} />
+        <RecordSection>
+          <ListFilters
+            q={view.q}
+            placeholder={p.search}
+            defaults={{ status: 'all', sort: 'oldest', size: '20' }}
+            resetHref={reset}
+            filtered={filtered}
+            exportHref={csvHref('/api/admin/payouts', view, PAYOUT_QUEUE_DEFAULTS)}
+            selects={[
+              { name: 'status', label: l.status, aria: c.aria.status, value: view.status, options: PAYOUT_QUEUE_FILTERS.map((status) => [status, status === 'all' ? p.allOpen : c.payoutStatus[status]] as [string, string]) },
+              { name: 'sort', label: l.sort, aria: c.aria.sort, value: view.sort, options: AMOUNT_SORTS.map((sort) => [sort, p.sorts[sort]] as [string, string]) },
+            ]}
+          >
+            <input type="hidden" name="period" value={view.period} />
+          </ListFilters>
+          <PayoutsTable t={t} locale={locale} items={data.items} back={encodeURIComponent(href({}))} funding={funding} />
+          <LinkPager t={t} page={data.page} total={data.total} size={data.size} href={(page) => href({ page })} />
+        </RecordSection>
+        <Fine>
+          {t.consoleBountyReview.payoutsNote}{' '}
+          <Link className="ui-link" href="/admin/bounties/payouts">
+            {t.consoleBountyReview.payoutsLink}
+          </Link>
+        </Fine>
+      </ConsolePage>
+    </I18nScope>
   );
 }

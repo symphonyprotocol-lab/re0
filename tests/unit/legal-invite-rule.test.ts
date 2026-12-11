@@ -4,11 +4,10 @@
  * tests/fixtures/legal-text.json with the console's numbers, or the saved
  * wording for when none can be withdrawn. Only the settings are made up.
  */
-import { createElement, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
-import { I18nProvider } from '@/i18n/client';
-import { messages } from '@/i18n';
+import { inRoute } from '../fixtures/route-scopes';
 import { fill } from '@/i18n/format';
 import saved from '../fixtures/legal-text.json';
 
@@ -30,7 +29,7 @@ for (const locale of ['zh', 'en'] as const) {
   for (const [rule, withdrawableInvites, withdrawableInvitesPerInviter, inviteCredits] of [['withdrawable', 4_321, 17, 5], ['none', 0, 17, 5], ['none', 4_321, 0, 5], ['none', 4_321, 17, 0]] as const) {
     it(`says the saved rule, "${rule}", in ${locale} for ${withdrawableInvites}, ${withdrawableInvitesPerInviter} and ${inviteCredits} credits`, async () => {
       Object.assign(state, { locale, rewards: { withdrawableInvites, withdrawableInvitesPerInviter, inviteCredits } });
-      const html = renderToStaticMarkup(createElement(I18nProvider, { locale, t: messages(locale), children: (await TermsPage()) as ReactElement }))
+      const html = renderToStaticMarkup(inRoute('app/(product)/(site)/legal/terms/page.tsx', locale, (await TermsPage()) as ReactElement))
         .replaceAll('&#x27;', "'").replaceAll('&quot;', '"').replaceAll('&amp;', '&');
       const numbers = { withdrawableInvites: '4,321', withdrawableInvitesPerInviter: '17' };
       const words = { withdrawable: fill(saved[locale].inviteRule.withdrawable, numbers), none: saved[locale].inviteRule.none };
