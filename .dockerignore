@@ -53,3 +53,6 @@ deploy/*
 **/node_modules
 # Clears a database, and is only for development.
 scripts/reset-dev-database.mts
+# Test runner settings: they import the root vitest configs, which stay out,
+# and next build type-checks every .mts it is given.
+scripts/*.vitest.mts
