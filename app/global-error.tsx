@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { HTML_LANG, isLocale, localeFromAcceptLanguage, type Locale } from '@/i18n/locale';
-import { Page } from '@/components/ui/kit/page';
-import { Button, buttonClass, StateCard } from '@/components/ui/kit/parts';
+import { PageCard } from '@/components/site/not-found-card';
+import { PublicPage } from '@/components/site/public-page';
+import { Button, buttonClass } from '@/components/ui/kit/parts';
 import './globals.css';
 
 /*
@@ -37,24 +38,16 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
   return (
     <html lang={HTML_LANG[locale]}>
       <body className="min-h-dvh font-sans">
-        <Page width="narrow">
-          <StateCard
-            error
-            icon="alert"
-            title={w.title}
-            body={w.body}
-            actions={
-              <>
-                <Button look="primary" small icon="refresh" onClick={reset}>
-                  {w.retry}
-                </Button>
-                <a href="/" className={buttonClass('secondary', { small: true })}>
-                  {w.home}
-                </a>
-              </>
-            }
-          />
-        </Page>
+        <PublicPage>
+          <PageCard error icon="alert" title={w.title} body={w.body}>
+            <Button look="primary" small icon="refresh" onClick={reset}>
+              {w.retry}
+            </Button>
+            <a href="/" className={buttonClass('secondary', { small: true })}>
+              {w.home}
+            </a>
+          </PageCard>
+        </PublicPage>
       </body>
     </html>
   );
