@@ -47,7 +47,7 @@ const isRead = (readers: string[], entry: string) =>
  * It is the messages only: what server code hands client components as
  * props (`t.posts.ask` and the like) is part of the page's own data and not
  * counted. The whole dictionary is about 390 KB of JSON; the heaviest
- * route, a Ree's settings, sends about 75 KB.
+ * route, new Ree, sends about 81 KB.
  */
 const SCOPE_BUDGET = 110_000;
 
