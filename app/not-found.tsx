@@ -1,6 +1,7 @@
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { currentUser } from '@/lib/http/session';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 import { WorkspaceFrame } from '@/components/shell/workspace-frame';
 import { VisitorShell } from '@/components/shell/visitor-shell';
 import { NotFoundCard } from '@/components/site/not-found-card';
@@ -10,7 +11,7 @@ import { buttonClass } from '@/components/ui/kit/parts';
 
 /** Any address with no page: in the site's frame like every page, one card and the way home. */
 export default async function NotFound() {
-  const [user, { t }] = await Promise.all([currentUser(), serverMessages()]);
+  const [user, { t, locale }] = await Promise.all([currentUser(), serverMessages()]);
   const n = t.common.notFound;
   const page = (
     <PublicPage>
@@ -22,5 +23,9 @@ export default async function NotFound() {
       </NotFoundCard>
     </PublicPage>
   );
-  return user ? <WorkspaceFrame user={user}>{page}</WorkspaceFrame> : <VisitorShell>{page}</VisitorShell>;
+  return (
+    <I18nScope t={t} locale={locale} names={['common', 'posts', 'publicPages', 'ui']}>
+      {user ? <WorkspaceFrame user={user}>{page}</WorkspaceFrame> : <VisitorShell>{page}</VisitorShell>}
+    </I18nScope>
+  );
 }

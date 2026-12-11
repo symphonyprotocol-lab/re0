@@ -7,6 +7,7 @@ import { consoleReeAnswers } from '@/lib/services/ree-counts';
 import { adminPublicQa } from '@/lib/services/public-qa';
 import { takedownContext } from '@/lib/services/bounty-takedown';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 import { formatDateTime, formatShortDate } from '@/i18n/format';
 import { StateCard } from '@/components/ui/kit/parts';
 import { BackLink } from '@/components/ui/kit/records';
@@ -48,10 +49,12 @@ export default async function ReeDetailPage({ params, searchParams }: Props) {
   const detail = await load(administrator, id);
   if (!detail) {
     return (
-      <ConsolePage>
-        {backLink}
-        <NotFoundCard title={r.notFound} href={back.href} label={r.back} />
-      </ConsolePage>
+      <I18nScope t={t} locale={locale} names={['consoleRees', 'consoleBountyReview', 'statistics']}>
+        <ConsolePage>
+          {backLink}
+          <NotFoundCard title={r.notFound} href={back.href} label={r.back} />
+        </ConsolePage>
+      </I18nScope>
     );
   }
   const tab = reeTab(query);
@@ -115,11 +118,13 @@ export default async function ReeDetailPage({ params, searchParams }: Props) {
     inPayouts: won.standing.inPayouts,
   };
   return (
-    <ConsolePage>
-      {backLink}
-      <ReeHeader t={t} locale={locale} detail={detail} answers={answers} full={tab === 'overview'} winner={winner} />
-      <ReeTabsNav t={t} id={id} from={from} active={tab} />
-      {body}
-    </ConsolePage>
+    <I18nScope t={t} locale={locale} names={['consoleRees', 'consoleBountyReview', 'statistics']}>
+      <ConsolePage>
+        {backLink}
+        <ReeHeader t={t} locale={locale} detail={detail} answers={answers} full={tab === 'overview'} winner={winner} />
+        <ReeTabsNav t={t} id={id} from={from} active={tab} />
+        {body}
+      </ConsolePage>
+    </I18nScope>
   );
 }

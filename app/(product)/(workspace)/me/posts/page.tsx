@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { currentUser } from '@/lib/http/session';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 import { listMyPosts, myPostCounts, type MinePostsFilter } from '@/lib/services/posts';
 import { myPrivateReeOptions } from '@/lib/services/private-posts';
 import { parseMineFilter, type MyPostsTab } from '@/components/posts/my-posts-tabs';
@@ -34,7 +35,7 @@ const pageOf = (value: string | undefined) => (value && /^[1-9]\d{0,8}$/.test(va
  */
 export default async function MyPostsPage({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
-  const [user, { t }] = await Promise.all([currentUser(), serverMessages()]);
+  const [user, { t, locale }] = await Promise.all([currentUser(), serverMessages()]);
   const requested = one(params.tab);
   const tab: MyPostsTab =
     requested === 'all' || requested === 'public' || requested === 'trash' || requested === 'private'
@@ -61,26 +62,28 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
     />
   );
   return (
-    <AccountPage title={m.title} width="narrow" tight>
-      <MyPostsBar tabs={tabs} filter={tab === 'private' ? { query, rees } : undefined} />
-      {tab === 'private' && <Note icon="lock">{m.privateListNote}</Note>}
-      {tab === 'trash' && counts.trash > 0 && (
-        <Note tone="warn" icon="trash">
-          {m.trashNote}
-        </Note>
-      )}
-      <Suspense
-        key={`${tab}:${page}:${JSON.stringify(query)}`}
-        fallback={
-          <div className="acct-list" aria-busy="true">
-            <SkeletonCard kind="post" />
-            <SkeletonCard kind="post" />
-          </div>
-        }
-      >
-        <MyPosts userId={user!.id} tab={tab} page={page} filter={filter} query={query} now={now} />
-      </Suspense>
-    </AccountPage>
+    <I18nScope t={t} locale={locale} names={['chat', 'discover', 'invites', 'account', 'content', 'explore', 'postPage']}>
+      <AccountPage title={m.title} width="narrow" tight>
+        <MyPostsBar tabs={tabs} filter={tab === 'private' ? { query, rees } : undefined} />
+        {tab === 'private' && <Note icon="lock">{m.privateListNote}</Note>}
+        {tab === 'trash' && counts.trash > 0 && (
+          <Note tone="warn" icon="trash">
+            {m.trashNote}
+          </Note>
+        )}
+        <Suspense
+          key={`${tab}:${page}:${JSON.stringify(query)}`}
+          fallback={
+            <div className="acct-list" aria-busy="true">
+              <SkeletonCard kind="post" />
+              <SkeletonCard kind="post" />
+            </div>
+          }
+        >
+          <MyPosts userId={user!.id} tab={tab} page={page} filter={filter} query={query} now={now} />
+        </Suspense>
+      </AccountPage>
+    </I18nScope>
   );
 }
 

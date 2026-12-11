@@ -10,6 +10,7 @@ import { homeCounts } from '@/lib/services/home';
 import { favoriteReeIds, listFavoriteRees } from '@/lib/services/ree-favorites';
 import { publicPage, siteJsonLd, UNLISTED_ROBOTS } from '@/lib/seo';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 import { localePath } from '@/i18n/paths';
 import type { Messages } from '@/i18n';
 import { fill } from '@/i18n/format';
@@ -83,13 +84,15 @@ export default async function ExplorePage({ searchParams }: Props) {
   if (posts) {
     const counts = await homeCounts();
     return (
-      <main className={`${UI_ROOT} ui-page xpl-page`}>
-        <div className="xpl-bg" aria-hidden="true" />
-        <JsonLd data={siteJsonLd(t.site.seo.description)} />
-        <div className="ui-page-in">
-          <PostsExplore view={posts} user={user} total={counts?.total ?? null} t={t} locale={locale} />
-        </div>
-      </main>
+      <I18nScope t={t} locale={locale} names={['home', 'rees', 'chat', 'discover', 'content', 'explore', 'postPage']}>
+        <main className={`${UI_ROOT} ui-page xpl-page`}>
+          <div className="xpl-bg" aria-hidden="true" />
+          <JsonLd data={siteJsonLd(t.site.seo.description)} />
+          <div className="ui-page-in">
+            <PostsExplore view={posts} user={user} total={counts?.total ?? null} t={t} locale={locale} />
+          </div>
+        </main>
+      </I18nScope>
     );
   }
   const query = parseExploreQuery(params);
@@ -108,22 +111,24 @@ export default async function ExplorePage({ searchParams }: Props) {
   ]);
   const words = describe(t, listed, page);
   return (
-    <main className={`${UI_ROOT} ui-page xpl-page`}>
-      <div className="xpl-bg" aria-hidden="true" />
-      <ExploreJsonLd query={query} page={page} locale={locale} rees={result.items} name={words.title} description={words.body} />
-      <div className="ui-page-in">
-        <ReesExplore
-          query={query}
-          result={result}
-          page={page}
-          limited={limited}
-          favoriteIds={favoriteIds}
-          viewerId={user?.id}
-          total={counts?.total ?? null}
-          saved={saved}
-          heading={words.heading}
-        />
-      </div>
-    </main>
+    <I18nScope t={t} locale={locale} names={['home', 'rees', 'chat', 'discover', 'content', 'explore', 'postPage']}>
+      <main className={`${UI_ROOT} ui-page xpl-page`}>
+        <div className="xpl-bg" aria-hidden="true" />
+        <ExploreJsonLd query={query} page={page} locale={locale} rees={result.items} name={words.title} description={words.body} />
+        <div className="ui-page-in">
+          <ReesExplore
+            query={query}
+            result={result}
+            page={page}
+            limited={limited}
+            favoriteIds={favoriteIds}
+            viewerId={user?.id}
+            total={counts?.total ?? null}
+            saved={saved}
+            heading={words.heading}
+          />
+        </div>
+      </main>
+    </I18nScope>
   );
 }

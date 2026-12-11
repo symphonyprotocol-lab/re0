@@ -5,6 +5,7 @@ import { reeCards } from '@/lib/services/explore';
 import { firstSampleQuestions, listFavoriteRees } from '@/lib/services/ree-favorites';
 import { listSavedPosts } from '@/lib/services/posts';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 import { AccountPage } from '@/components/account/parts';
 import { SavedPosts, SavedRees } from '@/components/account/saved-lists';
 import { RetryCard } from '@/components/account/states';
@@ -28,41 +29,43 @@ const pageOf = (value: string | undefined) => (value && /^[1-9]\d{0,8}$/.test(va
  * loads under them, and if it fails, says so there.
  */
 export default async function SavedPage({ searchParams }: { searchParams: Promise<Params> }) {
-  const [user, { t }, query] = await Promise.all([currentUser(), serverMessages(), searchParams]);
+  const [user, { t, locale }, query] = await Promise.all([currentUser(), serverMessages(), searchParams]);
   const tab = one(query.tab) === 'posts' ? 'posts' : 'rees';
   const page = pageOf(one(query.page));
   const s = t.posts.saved;
   return (
-    <AccountPage title={s.title} width="wide" tight>
-      <div className="acct-tabs-line">
-        <LinkTabs
-          label={t.common.nav.saved}
-          items={[
-            { href: '/saved', label: s.rees, current: tab === 'rees' },
-            { href: '/saved?tab=posts', label: s.posts, current: tab === 'posts' },
-          ]}
-        />
-      </div>
-      <Suspense
-        key={`${tab}:${page}`}
-        fallback={
-          tab === 'rees' ? (
-            <div className="rcard-grid" aria-busy="true">
-              <SkeletonCard kind="person" />
-              <SkeletonCard kind="person" />
-              <SkeletonCard kind="person" />
-            </div>
-          ) : (
-            <div className="acct-list is-centered" aria-busy="true">
-              <SkeletonCard kind="post" />
-              <SkeletonCard kind="post" />
-            </div>
-          )
-        }
-      >
-        {tab === 'rees' ? <Rees userId={user!.id} page={page} /> : <Posts userId={user!.id} page={page} />}
-      </Suspense>
-    </AccountPage>
+    <I18nScope t={t} locale={locale} names={['rees', 'chat', 'discover', 'invites', 'account', 'content', 'explore', 'postPage']}>
+      <AccountPage title={s.title} width="wide" tight>
+        <div className="acct-tabs-line">
+          <LinkTabs
+            label={t.common.nav.saved}
+            items={[
+              { href: '/saved', label: s.rees, current: tab === 'rees' },
+              { href: '/saved?tab=posts', label: s.posts, current: tab === 'posts' },
+            ]}
+          />
+        </div>
+        <Suspense
+          key={`${tab}:${page}`}
+          fallback={
+            tab === 'rees' ? (
+              <div className="rcard-grid" aria-busy="true">
+                <SkeletonCard kind="person" />
+                <SkeletonCard kind="person" />
+                <SkeletonCard kind="person" />
+              </div>
+            ) : (
+              <div className="acct-list is-centered" aria-busy="true">
+                <SkeletonCard kind="post" />
+                <SkeletonCard kind="post" />
+              </div>
+            )
+          }
+        >
+          {tab === 'rees' ? <Rees userId={user!.id} page={page} /> : <Posts userId={user!.id} page={page} />}
+        </Suspense>
+      </AccountPage>
+    </I18nScope>
   );
 }
 

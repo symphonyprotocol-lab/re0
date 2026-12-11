@@ -8,6 +8,7 @@ import { channelHref } from '@/lib/domain/hashtags';
 import { publicPage, SITE_NAME, UNLISTED_ROBOTS } from '@/lib/seo';
 import { localizeHref } from '@/i18n/paths';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 import { fill, formatNumber } from '@/i18n/format';
 import { FeedColumns } from '@/components/shell/feed-columns';
 import { PostFeed } from '@/components/posts/post-feed';
@@ -81,12 +82,14 @@ export default async function ChannelPage({ params }: Props) {
     </div>
   );
   return (
-    <FeedColumns title={`#${channel.name}`} back="/?tab=channels" rail={rail}>
-      <div className="channel-head">
-        <p>{fill(c.count, { n: formatNumber(channel.posts, locale) })}</p>
-        {post}
-      </div>
-      <PostFeed key={channel.name} tab="latest" channel={channel.name} initial={feed} now={Date.now()} signedIn={Boolean(user)} empty={<p className="px-[18px] py-10 text-center text-[13px] text-muted">{c.pageEmpty}</p>} />
-    </FeedColumns>
+    <I18nScope t={t} locale={locale} names={['discover']}>
+      <FeedColumns title={`#${channel.name}`} back="/?tab=channels" rail={rail}>
+        <div className="channel-head">
+          <p>{fill(c.count, { n: formatNumber(channel.posts, locale) })}</p>
+          {post}
+        </div>
+        <PostFeed key={channel.name} tab="latest" channel={channel.name} initial={feed} now={Date.now()} signedIn={Boolean(user)} empty={<p className="px-[18px] py-10 text-center text-[13px] text-muted">{c.pageEmpty}</p>} />
+      </FeedColumns>
+    </I18nScope>
   );
 }

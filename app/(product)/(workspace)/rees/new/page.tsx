@@ -7,6 +7,7 @@ import { currentUser } from '@/lib/http/session';
 import { db } from '@/lib/infra/db';
 import { getDraft, ownedRee } from '@/lib/services/rees';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await serverMessages();
@@ -27,5 +28,10 @@ export default async function NewReePage({ searchParams }: Props) {
   const ree = typeof params.ree === 'string' ? await ownedRee(db(), user.id, params.ree) : null;
   if (!ree) notFound();
   if (ree.isPublished || ree.moderatedAt) redirect(`/rees/${ree.id}/settings`);
-  return <NewReeSteps key={`${user.id}:${ree.id}`} ree={JSON.parse(JSON.stringify(ree))} />;
+  const { t, locale } = await serverMessages();
+  return (
+    <I18nScope t={t} locale={locale} names={['reeCreate', 'knowledge', 'settings', 'myBounties', 'rees', 'reeSetup', 'chat', 'myRees']}>
+      <NewReeSteps key={`${user.id}:${ree.id}`} ree={JSON.parse(JSON.stringify(ree))} />
+    </I18nScope>
+  );
 }

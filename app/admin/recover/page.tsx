@@ -4,6 +4,7 @@ import { ConsoleAuthFrame } from '@/components/admin/console-auth-frame';
 import { AdminRecoveryForm } from '@/components/admin/admin-recovery-form';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 import { policyHeaderName } from '@/lib/http/csp';
 import { TAKE_TOKEN } from '@/lib/http/recovery-token';
 
@@ -23,23 +24,25 @@ export async function generateMetadata(): Promise<Metadata> {
  * posts the token to find out whose account it is.
  */
 export default async function AdminRecoverPage() {
-  const { t } = await serverMessages();
+  const { t, locale } = await serverMessages();
   const r = t.consoleRecovery;
   const nonce = /'nonce-([^']+)'/.exec((await headers()).get(policyHeaderName()) ?? '')?.[1];
   return (
-    <ConsoleAuthFrame
-      t={t}
-      first={<script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: TAKE_TOKEN }} />}
-      title={r.title}
-      lede={r.lede}
-      caption={r.caption}
-      below={
-        <Link href="/admin/login" className="cn-lfine">
-          {r.signIn}
-        </Link>
-      }
-    >
-      <AdminRecoveryForm />
-    </ConsoleAuthFrame>
+    <I18nScope t={t} locale={locale} names={['admin', 'consoleRees', 'common', 'consoleRecovery']}>
+      <ConsoleAuthFrame
+        t={t}
+        first={<script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: TAKE_TOKEN }} />}
+        title={r.title}
+        lede={r.lede}
+        caption={r.caption}
+        below={
+          <Link href="/admin/login" className="cn-lfine">
+            {r.signIn}
+          </Link>
+        }
+      >
+        <AdminRecoveryForm />
+      </ConsoleAuthFrame>
+    </I18nScope>
   );
 }

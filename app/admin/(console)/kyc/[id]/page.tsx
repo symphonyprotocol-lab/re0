@@ -9,6 +9,7 @@ import { reportingDate } from '@/lib/domain/statistics';
 import { kycDetail } from '@/lib/services/kyc';
 import { kycSubmissionsOpen } from '@/lib/services/kyc-availability';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 import { fill, formatDay } from '@/i18n/format';
 import { ReasonAction } from '@/components/admin/list-client';
 import { Clip, DetailSection, Fields, OpenLink, PageHead, RecordsTable, Tag } from '@/components/admin/list-kit';
@@ -84,96 +85,98 @@ export default async function KycReviewPage({ params, searchParams }: Props) {
   const files = record.status !== 'reset' && <KycFiles id={record.id} available={!record.filesDeletedAt && (record.hasDocument || record.hasSelfie)} />;
   const filesDue = <Fine>{`${d.filesDue} ${record.filesDeletedAt ? fill(d.filesDeletedAt, { time: shortTime(record.filesDeletedAt) }) : data.filesDueAt ? shortTime(data.filesDueAt) : '—'}`}</Fine>;
   return (
-    <ConsolePage>
-      <ConsoleTopbar crumbs={[{ label: t.console.nav.home, href: '/admin/overview' }, { label: crumb, href: from }, { label: user.name }]} />
-      <PageHead
-        title={
-          <>
-            {d.title} · {user.name} <KycStatusTag t={t} status={record.status} />
-          </>
-        }
-        lede={fill(d.submittedOn, { date: shortDay(record.createdAt, locale) })}
-      />
-      {record.status === 'reset' && data.latest && (
-        <Note tone="info" icon="clock" role="status">
-          {d.waiting}
-        </Note>
-      )}
-      {user.role === 'official' && <Note tone="warn">{d.official}</Note>}
-      {reviewable ? (
-        <>
-          <div className="cn-2">
-            <DetailSection title={d.details}>
-              <Fields items={facts} />
-            </DetailSection>
-            <div className="cn-stack">
-              {files}
-              {filesDue}
-            </div>
-          </div>
-          <KycDecision id={record.id} submissionsOpen={submissionsOpen} expired={expired} name={record.legalName ? `${user.name} · ${record.legalName}` : user.name} />
-        </>
-      ) : (
-        <>
-          <div className="cn-2">
-            <DetailSection title={d.details}>
-              <Fields items={facts} />
-            </DetailSection>
-            <DetailSection title={d.result}>
-              <Fields
-                items={[
-                  [record.status === 'reset' ? d.handlerTime : d.reviewerTime, `${data.reviewer ?? '—'} · ${shortTime(record.decidedAt)}`],
-                  [d.resultNote, record.reason ? <span className="cn-money-wrap">{record.reason}</span> : '—'],
-                ]}
-              />
-              {!data.latest && <Fine>{d.historical}</Fine>}
-            </DetailSection>
-          </div>
-          {resettable && (
-            <div className="cn-acts">
-              <ReasonAction
-                endpoint={`/api/admin/kyc/${record.id}/reset`}
-                label={d.reset}
-                look="danger"
-                danger
-                title={d.resetTitle}
-                body={submissionsOpen ? d.resetBody : `${d.resetBody} ${d.resetClosed}`}
-                confirmLabel={d.resetConfirm}
-                reason={{ min: ADMIN_REASON.min, max: ADMIN_REASON.max, required: true, label: d.resetReason }}
-                errors={t.consolePayouts.errors}
-              />
-            </div>
-          )}
-          {files}
-          {files && filesDue}
-        </>
-      )}
-      <DetailSection title={d.others}>
-        <RecordsTable
-          t={t}
-          actions
-          label={d.others}
-          empty={d.noneBody}
-          widths={[0.9, 1.4, 0.8, 0.6]}
-          head={[k.columns.status, k.columns.submission, k.columns.submitted, '']}
-          rows={data.history.map((row) => [
-            <span key="status" className="cn-money-inline">
-              <KycStatusTag t={t} status={row.status} />
-              {row.id === data.latestId && <Tag tone="blue">{d.current}</Tag>}
-            </span>,
-            <Clip key="name" value={row.legalName} />,
-            formatDay(row.createdAt),
-            row.id === record.id ? '—' : (
-              <OpenLink key="open" href={`/admin/kyc/${row.id}${keep}`}>
-                {k.view}
-              </OpenLink>
-            ),
-          ])}
+    <I18nScope t={t} locale={locale} names={['consolePayouts', 'consoleConfirm']}>
+      <ConsolePage>
+        <ConsoleTopbar crumbs={[{ label: t.console.nav.home, href: '/admin/overview' }, { label: crumb, href: from }, { label: user.name }]} />
+        <PageHead
+          title={
+            <>
+              {d.title} · {user.name} <KycStatusTag t={t} status={record.status} />
+            </>
+          }
+          lede={fill(d.submittedOn, { date: shortDay(record.createdAt, locale) })}
         />
-        <div className="cn-acts">
-          <OpenLink href={`/admin/users/${user.id}?tab=kyc&from=${back}`}>{d.userLink}</OpenLink>
-        </div>
-      </DetailSection>
-    </ConsolePage>
+        {record.status === 'reset' && data.latest && (
+          <Note tone="info" icon="clock" role="status">
+            {d.waiting}
+          </Note>
+        )}
+        {user.role === 'official' && <Note tone="warn">{d.official}</Note>}
+        {reviewable ? (
+          <>
+            <div className="cn-2">
+              <DetailSection title={d.details}>
+                <Fields items={facts} />
+              </DetailSection>
+              <div className="cn-stack">
+                {files}
+                {filesDue}
+              </div>
+            </div>
+            <KycDecision id={record.id} submissionsOpen={submissionsOpen} expired={expired} name={record.legalName ? `${user.name} · ${record.legalName}` : user.name} />
+          </>
+        ) : (
+          <>
+            <div className="cn-2">
+              <DetailSection title={d.details}>
+                <Fields items={facts} />
+              </DetailSection>
+              <DetailSection title={d.result}>
+                <Fields
+                  items={[
+                    [record.status === 'reset' ? d.handlerTime : d.reviewerTime, `${data.reviewer ?? '—'} · ${shortTime(record.decidedAt)}`],
+                    [d.resultNote, record.reason ? <span className="cn-money-wrap">{record.reason}</span> : '—'],
+                  ]}
+                />
+                {!data.latest && <Fine>{d.historical}</Fine>}
+              </DetailSection>
+            </div>
+            {resettable && (
+              <div className="cn-acts">
+                <ReasonAction
+                  endpoint={`/api/admin/kyc/${record.id}/reset`}
+                  label={d.reset}
+                  look="danger"
+                  danger
+                  title={d.resetTitle}
+                  body={submissionsOpen ? d.resetBody : `${d.resetBody} ${d.resetClosed}`}
+                  confirmLabel={d.resetConfirm}
+                  reason={{ min: ADMIN_REASON.min, max: ADMIN_REASON.max, required: true, label: d.resetReason }}
+                  errors={t.consolePayouts.errors}
+                />
+              </div>
+            )}
+            {files}
+            {files && filesDue}
+          </>
+        )}
+        <DetailSection title={d.others}>
+          <RecordsTable
+            t={t}
+            actions
+            label={d.others}
+            empty={d.noneBody}
+            widths={[0.9, 1.4, 0.8, 0.6]}
+            head={[k.columns.status, k.columns.submission, k.columns.submitted, '']}
+            rows={data.history.map((row) => [
+              <span key="status" className="cn-money-inline">
+                <KycStatusTag t={t} status={row.status} />
+                {row.id === data.latestId && <Tag tone="blue">{d.current}</Tag>}
+              </span>,
+              <Clip key="name" value={row.legalName} />,
+              formatDay(row.createdAt),
+              row.id === record.id ? '—' : (
+                <OpenLink key="open" href={`/admin/kyc/${row.id}${keep}`}>
+                  {k.view}
+                </OpenLink>
+              ),
+            ])}
+          />
+          <div className="cn-acts">
+            <OpenLink href={`/admin/users/${user.id}?tab=kyc&from=${back}`}>{d.userLink}</OpenLink>
+          </div>
+        </DetailSection>
+      </ConsolePage>
+    </I18nScope>
   );
 }

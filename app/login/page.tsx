@@ -9,6 +9,7 @@ import { isLoginError, safeReturnTo } from '@/lib/domain/auth';
 import { currentUser } from '@/lib/http/session';
 import { UNLISTED_ROBOTS } from '@/lib/seo';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 import { SignInProviders } from '@/components/login/providers';
 import { SignInWaiting } from '@/components/login/sign-in-waiting';
 import { SignInWall } from '@/components/login/sign-in-wall';
@@ -42,66 +43,68 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const error = isLoginError(params.error) ? params.error : null;
   const inviteCode = invite?.code ?? null;
   return (
-    <div className={`${UI_ROOT} signin`}>
-      <SignInWall items={wall}>
-        <BareTop />
-        <main id="main" tabIndex={-1} className="signin-main">
-          <div className="signin-card">
-            <span className="signin-bubble" aria-hidden="true">
-              0
-            </span>
-            <h1 id={TITLE_ID} tabIndex={-1}>
-              {p.hello}
-            </h1>
-            <p className="signin-subtitle">{p.subtitle}</p>
-            {/* A bad link says so; switched-off invitations simply show no invitation. */}
-            {invite?.state === 'open' && invite.inviterName && (
-              <Note avatar={<ReeMarkAvatar ree={{ id: invite.code ?? invite.inviterName, name: invite.inviterName, avatar: invite.inviterAvatar }} size={32} />}>
-                <b>{fill(p.invited, { name: invite.inviterName })}</b>
-                <br />
-                {t.invites.login.invitedBody}
-              </Note>
-            )}
-            {invite?.state === 'unknown' && (
-              <Note tone="warn" role="status">
-                {t.invites.login.unknown}
-              </Note>
-            )}
-            <SignInWaiting returnTo={returnTo} plainHref={inviteCode ? `/login?invite=${encodeURIComponent(inviteCode)}` : '/login'} titleId={TITLE_ID} />
-            {error && (
-              <Note tone={error === 'oauth_canceled' ? 'warn' : 'err'} icon={error === 'oauth_canceled' ? 'clock' : error === 'account_disabled' ? 'close' : undefined} role="alert">
-                {error === 'oauth_canceled' ? p.canceled : l.errors[error]}
-              </Note>
-            )}
-            <SignInProviders returnTo={returnTo} invite={inviteCode} />
-            {welcome.credits > 0 && (
-              <p className="signin-gift">
-                <Badge tone="ok" icon="gift">
-                  {fill(l.giftAmount, { welcomeCredits: formatNumber(welcome.credits, locale) })}
-                </Badge>
-                <small>{l.giftText}</small>
+    <I18nScope t={t} locale={locale} names={['login', 'home', 'common', 'publicPages', 'ui']}>
+      <div className={`${UI_ROOT} signin`}>
+        <SignInWall items={wall}>
+          <BareTop />
+          <main id="main" tabIndex={-1} className="signin-main">
+            <div className="signin-card">
+              <span className="signin-bubble" aria-hidden="true">
+                0
+              </span>
+              <h1 id={TITLE_ID} tabIndex={-1}>
+                {p.hello}
+              </h1>
+              <p className="signin-subtitle">{p.subtitle}</p>
+              {/* A bad link says so; switched-off invitations simply show no invitation. */}
+              {invite?.state === 'open' && invite.inviterName && (
+                <Note avatar={<ReeMarkAvatar ree={{ id: invite.code ?? invite.inviterName, name: invite.inviterName, avatar: invite.inviterAvatar }} size={32} />}>
+                  <b>{fill(p.invited, { name: invite.inviterName })}</b>
+                  <br />
+                  {t.invites.login.invitedBody}
+                </Note>
+              )}
+              {invite?.state === 'unknown' && (
+                <Note tone="warn" role="status">
+                  {t.invites.login.unknown}
+                </Note>
+              )}
+              <SignInWaiting returnTo={returnTo} plainHref={inviteCode ? `/login?invite=${encodeURIComponent(inviteCode)}` : '/login'} titleId={TITLE_ID} />
+              {error && (
+                <Note tone={error === 'oauth_canceled' ? 'warn' : 'err'} icon={error === 'oauth_canceled' ? 'clock' : error === 'account_disabled' ? 'close' : undefined} role="alert">
+                  {error === 'oauth_canceled' ? p.canceled : l.errors[error]}
+                </Note>
+              )}
+              <SignInProviders returnTo={returnTo} invite={inviteCode} />
+              {welcome.credits > 0 && (
+                <p className="signin-gift">
+                  <Badge tone="ok" icon="gift">
+                    {fill(l.giftAmount, { welcomeCredits: formatNumber(welcome.credits, locale) })}
+                  </Badge>
+                  <small>{l.giftText}</small>
+                </p>
+              )}
+              <p className="signin-terms">
+                {l.termsBefore}{' '}
+                <Link href="/legal/terms" className="ui-link">
+                  {l.termsLink}
+                </Link>{' '}
+                {l.termsAnd}{' '}
+                <Link href="/legal/privacy" className="ui-link">
+                  {l.privacyLink}
+                </Link>
+                {l.termsAfter}
               </p>
-            )}
-            <p className="signin-terms">
-              {l.termsBefore}{' '}
-              <Link href="/legal/terms" className="ui-link">
-                {l.termsLink}
-              </Link>{' '}
-              {l.termsAnd}{' '}
-              <Link href="/legal/privacy" className="ui-link">
-                {l.privacyLink}
-              </Link>
-              {l.termsAfter}
-            </p>
-            <div className="signin-more">
-              <Link href="/explore" className="ui-link">
-                {l.explore}
-                <Icon name="arrow" className="" />
-              </Link>
+              <div className="signin-more">
+                <Link href="/explore" className="ui-link">
+                  {l.explore}
+                  <Icon name="arrow" className="" />
+                </Link>
+              </div>
             </div>
-          </div>
-        </main>
-      </SignInWall>
-    </div>
+          </main>
+        </SignInWall>
+      </div>
+    </I18nScope>
   );
 }

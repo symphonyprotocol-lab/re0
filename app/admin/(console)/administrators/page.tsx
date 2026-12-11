@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { requireAdministrator } from '@/lib/http/admin';
 import { listAdministrators } from '@/lib/services/admin-administrators';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 import { ConsolePage } from '@/components/admin/console-topbar';
 import { AdministratorsBoard } from '@/components/admin/administrators-board';
 
@@ -13,9 +14,12 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AdministratorsPage() {
   const administrator = await requireAdministrator();
   const items = await listAdministrators(administrator);
+  const { t, locale } = await serverMessages();
   return (
-    <ConsolePage>
-      <AdministratorsBoard initial={items.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() }))} self={administrator.id} owner={administrator.role === 'owner'} />
-    </ConsolePage>
+    <I18nScope t={t} locale={locale} names={['consoleRees']}>
+      <ConsolePage>
+        <AdministratorsBoard initial={items.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() }))} self={administrator.id} owner={administrator.role === 'owner'} />
+      </ConsolePage>
+    </I18nScope>
   );
 }

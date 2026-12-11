@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { publicPage } from '@/lib/seo';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 import { currentUser } from '@/lib/http/session';
 import { bountySlugOf, publicBounty, viewerState } from '@/lib/services/bounties';
 import { BountyDetail } from '@/components/bounties/bounty-detail';
@@ -34,5 +35,10 @@ export default async function BountyPage({ params }: { params: Params }) {
   const user = await currentUser();
   const now = new Date();
   const viewer = user ? await viewerState(user.id, item, now) : null;
-  return <BountyDetail item={item} viewer={viewer} now={now.getTime()} />;
+  const { t, locale } = await serverMessages();
+  return (
+    <I18nScope t={t} locale={locale} names={['bounties', 'rees', 'discover', 'content', 'explore']}>
+      <BountyDetail item={item} viewer={viewer} now={now.getTime()} />
+    </I18nScope>
+  );
 }

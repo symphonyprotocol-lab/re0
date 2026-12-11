@@ -8,6 +8,7 @@ import { ADMIN_HOME, safeAdminNext } from '@/lib/http/admin-next';
 import { bootstrapChallenge, hasAdministrator } from '@/lib/services/admin';
 import { enrolmentChallenge } from '@/lib/services/admin-administrators';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 import { fill } from '@/i18n/format';
 import { ADMIN_INVITE_TTL_MS, ADMIN_LOCKOUT_MS, ADMIN_MAX_FAILED_ATTEMPTS, ADMIN_SESSION_IDLE_MS, ADMIN_SESSION_LIFETIME_MS } from '@/lib/constants';
 import { ConsoleAuthFrame } from '@/components/admin/console-auth-frame';
@@ -37,7 +38,7 @@ export default async function AdminLoginPage({ searchParams }: Props) {
   const invite = typeof raw === 'string' ? raw.slice(0, 4096) : '';
   const next = safeAdminNext(params.next) ?? ADMIN_HOME;
   if (!invite && (await currentAdministrator())) redirect(next);
-  const { t } = await serverMessages();
+  const { t, locale } = await serverMessages();
   const empty = !(await hasAdministrator());
   const challenge = empty ? await bootstrapChallenge() : null;
   const qr = challenge
@@ -59,24 +60,26 @@ export default async function AdminLoginPage({ searchParams }: Props) {
   const title = empty ? t.admin.setup.title : enrolment ? t.consoleRees.enrol.title : idle ? l.idleTitle : l.title;
   const lede = empty ? t.admin.setup.lede : enrolment ? fill(t.consoleRees.enrol.lede, { days: ADMIN_INVITE_TTL_MS / 86_400_000 }) : idle ? l.idleLede : l.lede;
   return (
-    <ConsoleAuthFrame
-      t={t}
-      title={title}
-      lede={lede}
-      caption={fill(l.caption, { attempts: ADMIN_MAX_FAILED_ATTEMPTS, minutes: ADMIN_LOCKOUT_MS / 60_000, idle: ADMIN_SESSION_IDLE_MS / 60_000, hours: ADMIN_SESSION_LIFETIME_MS / 3_600_000 })}
-      below={
-        <Link href="/login" className="cn-lfine">
-          {l.userLogin}
-        </Link>
-      }
-    >
-      {challenge && qr ? (
-        <AdminBootstrapForm sealedSecret={challenge.sealed} secret={challenge.secret} qr={qr} />
-      ) : enrolment && enrolmentQr ? (
-        <AdminEnrolForm token={invite} name={enrolment.name} email={enrolment.email} sealedSecret={enrolment.sealedSecret} secret={enrolment.secret} qr={enrolmentQr} />
-      ) : (
-        <AdminLoginForm next={next} notice={notice} />
-      )}
-    </ConsoleAuthFrame>
+    <I18nScope t={t} locale={locale} names={['admin', 'consoleRees', 'common']}>
+      <ConsoleAuthFrame
+        t={t}
+        title={title}
+        lede={lede}
+        caption={fill(l.caption, { attempts: ADMIN_MAX_FAILED_ATTEMPTS, minutes: ADMIN_LOCKOUT_MS / 60_000, idle: ADMIN_SESSION_IDLE_MS / 60_000, hours: ADMIN_SESSION_LIFETIME_MS / 3_600_000 })}
+        below={
+          <Link href="/login" className="cn-lfine">
+            {l.userLogin}
+          </Link>
+        }
+      >
+        {challenge && qr ? (
+          <AdminBootstrapForm sealedSecret={challenge.sealed} secret={challenge.secret} qr={qr} />
+        ) : enrolment && enrolmentQr ? (
+          <AdminEnrolForm token={invite} name={enrolment.name} email={enrolment.email} sealedSecret={enrolment.sealedSecret} secret={enrolment.secret} qr={enrolmentQr} />
+        ) : (
+          <AdminLoginForm next={next} notice={notice} />
+        )}
+      </ConsoleAuthFrame>
+    </I18nScope>
   );
 }

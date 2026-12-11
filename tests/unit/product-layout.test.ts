@@ -11,6 +11,10 @@ import { PATH_HEADER } from '@/lib/http/cookies';
 
 vi.mock('@/lib/http/session', () => ({ currentUser: vi.fn() }));
 vi.mock('next/headers', () => ({ headers: vi.fn() }));
+vi.mock('@/i18n/server', async () => {
+  const { messages } = await import('@/i18n');
+  return { serverMessages: async () => ({ locale: 'zh', t: messages('zh') }) };
+});
 vi.mock('next/navigation', () => ({ redirect: vi.fn((url: string) => { throw new Error(`redirect:${url}`); }) }));
 vi.mock('@/components/shell/workspace-frame', () => ({ WorkspaceFrame: ({ children }: { children: React.ReactNode }) => createElement('div', { 'data-shell': 'workspace' }, children) }));
 vi.mock('@/components/shell/visitor-shell', () => ({ VisitorShell: ({ children }: { children: React.ReactNode }) => createElement('div', { 'data-shell': 'visitor' }, children) }));

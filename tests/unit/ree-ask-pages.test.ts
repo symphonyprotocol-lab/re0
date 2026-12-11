@@ -449,8 +449,8 @@ describe('the Ree page route', () => {
   });
 
   it('hands the page its answered questions, rendered on the server', async () => {
-    type Page = ReactElement<{ children: [unknown, ReactElement<{ children: ReactElement<{ examples: ReactElement }> }>] }>;
-    const examplesOf = (element: unknown) => (element as Page).props.children[1].props.children.props.examples;
+    type Page = ReactElement<{ children: ReactElement<{ children: [unknown, ReactElement<{ children: ReactElement<{ examples: ReactElement }> }>] }> }>;
+    const examplesOf = (element: unknown) => (element as Page).props.children.props.children[1].props.children.props.examples;
     const examples = examplesOf(await reeRoute.default(props));
     expect(renderToStaticMarkup(examples)).toContain('>年度汇算什么时候办？</h3>');
     state.sparse = true;

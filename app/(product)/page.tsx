@@ -7,6 +7,7 @@ import { sampleQuestions } from '@/lib/domain/home';
 import { homeMetadata } from '@/lib/home-metadata';
 import { siteJsonLd } from '@/lib/seo';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 import { HomeHero } from '@/components/home/hero';
 import { JsonLd } from '@/components/site/json-ld';
 import { UI_ROOT } from '@/components/ui/kit/root';
@@ -27,12 +28,14 @@ export default async function Page() {
   const [user, { t, locale }, counts, payoutMin, bounty] = await Promise.all([currentUser(), serverMessages(), homeCounts(), payoutMinimum(), bountyCard()]);
   const wall = await homeWall(locale);
   return (
-    <>
-      <JsonLd data={siteJsonLd(t.site.seo.description)} />
-      <main className={`${UI_ROOT} ui-page`}>
-        <HomeHero counts={counts} wall={wall} samples={sampleQuestions(wall)} owner={user?.id ?? null} payoutMin={payoutMin} bounty={bounty} now={Date.now()} />
-      </main>
-    </>
+    <I18nScope t={t} locale={locale} names={['home']}>
+      <>
+        <JsonLd data={siteJsonLd(t.site.seo.description)} />
+        <main className={`${UI_ROOT} ui-page`}>
+          <HomeHero counts={counts} wall={wall} samples={sampleQuestions(wall)} owner={user?.id ?? null} payoutMin={payoutMin} bounty={bounty} now={Date.now()} />
+        </main>
+      </>
+    </I18nScope>
   );
 }
 

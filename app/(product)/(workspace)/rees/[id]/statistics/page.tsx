@@ -5,6 +5,7 @@ import { db } from '@/lib/infra/db';
 import { ownedRee } from '@/lib/services/rees';
 import { reeStatistics, statisticsQuery } from '@/lib/services/statistics';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 import { ReeHeader } from '@/components/my-rees/ree-header';
 import { UI_ROOT } from '@/components/ui/kit/root';
 import { OwnerReeStatistics } from '@/components/statistics/owner/ree-statistics';
@@ -33,18 +34,20 @@ export default async function ReeStatisticsPage({
   const showIncome = user.role !== 'official';
   const data = await reeStatistics(ree.id, statisticsQuery(await searchParams), { withIncome: showIncome, monthlyAll: true });
   return (
-    <main className={`${UI_ROOT} ui-page is-glow`}>
-      <div className="ui-page-in">
-        <ReeHeader ree={ree} active="statistics" />
-        <OwnerReeStatistics
-          t={t}
-          locale={locale}
-          data={data}
-          basePath={`/rees/${ree.id}/statistics`}
-          sourcesHref={`/rees/${ree.id}/knowledge?status=ready`}
-          showIncome={showIncome}
-        />
-      </div>
-    </main>
+    <I18nScope t={t} locale={locale} names={['reeSetup', 'statistics', 'share', 'content']}>
+      <main className={`${UI_ROOT} ui-page is-glow`}>
+        <div className="ui-page-in">
+          <ReeHeader ree={ree} active="statistics" />
+          <OwnerReeStatistics
+            t={t}
+            locale={locale}
+            data={data}
+            basePath={`/rees/${ree.id}/statistics`}
+            sourcesHref={`/rees/${ree.id}/knowledge?status=ready`}
+            showIncome={showIncome}
+          />
+        </div>
+      </main>
+    </I18nScope>
   );
 }

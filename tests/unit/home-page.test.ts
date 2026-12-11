@@ -60,7 +60,7 @@ async function resolved(node: unknown): Promise<unknown> {
   if (Array.isArray(node)) return Promise.all(node.map(resolved));
   if (!node || typeof node !== 'object' || !('type' in node)) return node;
   const { type, props } = node as ReactElement<{ children?: unknown }>;
-  if (typeof type === 'function') return type.constructor.name === 'AsyncFunction' ? resolved(await (type as (props: unknown) => Promise<unknown>)(props)) : node;
+  if (typeof type === 'function' && type.constructor.name === 'AsyncFunction') return resolved(await (type as (props: unknown) => Promise<unknown>)(props));
   if (props.children === undefined) return node;
   const { children, ...rest } = props;
   return createElement(type as never, rest as never, ...([(await resolved(children))].flat() as never[]));

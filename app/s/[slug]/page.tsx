@@ -11,6 +11,7 @@ import { reePostPicks } from '@/lib/services/posts';
 import { publicTags } from '@/lib/domain/explore';
 import { askOption, REE_ASK_ANCHOR, SHARE_POST_PICKS, type PostView } from '@/lib/domain/post';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 import { fill, formatNumber, plural } from '@/i18n/format';
 import { Icon } from '@/components/ui/icons';
 import { Badge, buttonClass, ReeMarkAvatar } from '@/components/ui/kit/parts';
@@ -124,146 +125,148 @@ export default async function SharePage({ params }: Props) {
   );
 
   return (
-    <ShareFrame
-      powered={s.powered}
-      signedIn={Boolean(user)}
-      action={
-        ready ? (
-          <AskJump className={buttonClass('primary', { small: true })}>
-            <Icon name="chat" className="" />
-            {t.posts.ask.jump}
-          </AskJump>
-        ) : null
-      }
-    >
-      <ShareVisit slug={ree.slug} />
-      <section className="shp-hero" aria-labelledby="shp-name">
-        <div className="shp-l">
-          <p className="shp-by">
-            <AuthorAvatar author={{ kind: 'user', name: ree.ownerName, avatar: ree.ownerAvatar, mine: false }} />
-            <span>{fill(s.sharedBy, { name: ree.ownerName })}</span>
-          </p>
-          {product ? product.line && <p className="shp-eyebrow">{product.line}</p> : <ReeMarkAvatar ree={mark} />}
-          <h1 id="shp-name">{title}</h1>
-          <p className="shp-by">
-            {product && (
-              <>
-                <ReeMarkAvatar ree={mark} /> <b>{ree.name}</b>
-              </>
-            )}
-            {fill(s.by, { name: ree.ownerName })} <RoleTag role={ree.role} />
-          </p>
-          {ree.description && <p>{ree.description}</p>}
-          {product?.maker && <p className="pub-fine">{fill(s.product.madeBy, { maker: product.maker })}</p>}
-          <ul className="shp-tags" aria-label={category}>
-            <li>{category}</li>
-            {tags.slice(0, 5).map((tag) => (
-              <li key={tag}>{tag}</li>
-            ))}
-          </ul>
-          <div className="shp-acts">
-            {ready ? (
-              <AskJump className={buttonClass('primary')}>
-                <Icon name="chat" className="" />
-                {ask}
-              </AskJump>
-            ) : (
-              <Badge tone="warn" icon="clock">
-                {s.preparing}
-              </Badge>
-            )}
-            {product?.link ? (
-              <a href={product.link} className={buttonClass('secondary')} target="_blank" rel="noopener noreferrer nofollow">
-                <Icon name="globe" className="" />
-                {s.product.site}
-              </a>
-            ) : (
-              <Link href={`/r/${ree.slug}`} className={buttonClass('secondary')}>
-                {s.profile}
-              </Link>
-            )}
-          </div>
-          <dl className="shp-fig" aria-label={fill(s.facts.label, { name: ree.name })}>
-            <div>
-              <dt>{s.facts.price}</dt>
-              <dd>{n(own ? ree.price - ree.queryFee : ree.price)}</dd>
+    <I18nScope t={t} locale={locale} names={['discover', 'posts', 'content', 'postPage']}>
+      <ShareFrame
+        powered={s.powered}
+        signedIn={Boolean(user)}
+        action={
+          ready ? (
+            <AskJump className={buttonClass('primary', { small: true })}>
+              <Icon name="chat" className="" />
+              {t.posts.ask.jump}
+            </AskJump>
+          ) : null
+        }
+      >
+        <ShareVisit slug={ree.slug} />
+        <section className="shp-hero" aria-labelledby="shp-name">
+          <div className="shp-l">
+            <p className="shp-by">
+              <AuthorAvatar author={{ kind: 'user', name: ree.ownerName, avatar: ree.ownerAvatar, mine: false }} />
+              <span>{fill(s.sharedBy, { name: ree.ownerName })}</span>
+            </p>
+            {product ? product.line && <p className="shp-eyebrow">{product.line}</p> : <ReeMarkAvatar ree={mark} />}
+            <h1 id="shp-name">{title}</h1>
+            <p className="shp-by">
+              {product && (
+                <>
+                  <ReeMarkAvatar ree={mark} /> <b>{ree.name}</b>
+                </>
+              )}
+              {fill(s.by, { name: ree.ownerName })} <RoleTag role={ree.role} />
+            </p>
+            {ree.description && <p>{ree.description}</p>}
+            {product?.maker && <p className="pub-fine">{fill(s.product.madeBy, { maker: product.maker })}</p>}
+            <ul className="shp-tags" aria-label={category}>
+              <li>{category}</li>
+              {tags.slice(0, 5).map((tag) => (
+                <li key={tag}>{tag}</li>
+              ))}
+            </ul>
+            <div className="shp-acts">
+              {ready ? (
+                <AskJump className={buttonClass('primary')}>
+                  <Icon name="chat" className="" />
+                  {ask}
+                </AskJump>
+              ) : (
+                <Badge tone="warn" icon="clock">
+                  {s.preparing}
+                </Badge>
+              )}
+              {product?.link ? (
+                <a href={product.link} className={buttonClass('secondary')} target="_blank" rel="noopener noreferrer nofollow">
+                  <Icon name="globe" className="" />
+                  {s.product.site}
+                </a>
+              ) : (
+                <Link href={`/r/${ree.slug}`} className={buttonClass('secondary')}>
+                  {s.profile}
+                </Link>
+              )}
             </div>
-            {ready && (
+            <dl className="shp-fig" aria-label={fill(s.facts.label, { name: ree.name })}>
               <div>
-                <dt>{plural(ree.sources, s.facts.sources)}</dt>
-                <dd>{n(ree.sources)}</dd>
+                <dt>{s.facts.price}</dt>
+                <dd>{n(own ? ree.price - ree.queryFee : ree.price)}</dd>
               </div>
-            )}
-            {ree.answers > 0 && (
-              <div>
-                <dt>{plural(ree.answers, s.facts.answers)}</dt>
-                <dd>{n(ree.answers)}</dd>
-              </div>
-            )}
-            {ree.positiveRate !== null && (
-              <div>
-                <dt>{s.facts.helpful}</dt>
-                <dd>{ree.positiveRate}%</dd>
-              </div>
-            )}
-          </dl>
-        </div>
-        {proof ? <Proof post={proof} ree={ree} t={t} n={n} locale={locale} /> : cover}
-      </section>
-
-      {product && <ProductSections product={product} ree={ree} ready={ready} t={t} />}
-
-      <ShareAsk
-        slug={ree.slug}
-        ree={{ id: ree.id, name: ree.name, option: askOption(ree, own), takesPosts: ree.takesPosts }}
-        owner={user?.id ?? null}
-        heading={ask}
-        lede={lede}
-        topicsLabel={s.topics}
-        topics={questions}
-        ready={ready}
-        visitorAsk={visitorAsk}
-        loginHref={`/login?returnTo=${encodeURIComponent(`/s/${ree.slug}#${REE_ASK_ANCHOR}`)}`}
-        conversion={Boolean(user) && !own}
-      />
-
-      {picks && listed.length > 0 && (
-        <section className="shp-card" aria-labelledby="shp-picks">
-          <h2 id="shp-picks">{s.picks}</h2>
-          <p className="pub-fine">{fill(plural(picks.total, s.picksCount), { n: n(picks.total) })}</p>
-          {listed.map((post) => (
-            <Link key={post.id} href={`/p/${post.id}`} className="shp-q">
-              <b>{post.question}</b>
-              <p>{excerpt(post.answers[0]!.text)}</p>
-              {post.helpful > 0 && <small>{fill(s.helpful, { n: n(post.helpful) })}</small>}
-            </Link>
-          ))}
-          <Link href={`/r/${ree.slug}`} className="ui-link">
-            {fill(plural(picks.total, s.allAnswers), { n: n(picks.total) })}
-            <Icon name="arrow" className="" />
-          </Link>
+              {ready && (
+                <div>
+                  <dt>{plural(ree.sources, s.facts.sources)}</dt>
+                  <dd>{n(ree.sources)}</dd>
+                </div>
+              )}
+              {ree.answers > 0 && (
+                <div>
+                  <dt>{plural(ree.answers, s.facts.answers)}</dt>
+                  <dd>{n(ree.answers)}</dd>
+                </div>
+              )}
+              {ree.positiveRate !== null && (
+                <div>
+                  <dt>{s.facts.helpful}</dt>
+                  <dd>{ree.positiveRate}%</dd>
+                </div>
+              )}
+            </dl>
+          </div>
+          {proof ? <Proof post={proof} ree={ree} t={t} n={n} locale={locale} /> : cover}
         </section>
-      )}
 
-      {!product && ready && <Knowledge ree={ree} mix={mix} cited={cited} t={t} n={n} />}
+        {product && <ProductSections product={product} ree={ree} ready={ready} t={t} />}
 
-      <section className="shp-foot" aria-labelledby="shp-last">
-        <h2 id="shp-last">{ask}</h2>
-        {ready ? (
-          <AskJump className={buttonClass('primary')}>
-            <Icon name="chat" className="" />
-            {t.posts.ask.jump}
-          </AskJump>
-        ) : (
-          <p>{s.preparing}</p>
+        <ShareAsk
+          slug={ree.slug}
+          ree={{ id: ree.id, name: ree.name, option: askOption(ree, own), takesPosts: ree.takesPosts }}
+          owner={user?.id ?? null}
+          heading={ask}
+          lede={lede}
+          topicsLabel={s.topics}
+          topics={questions}
+          ready={ready}
+          visitorAsk={visitorAsk}
+          loginHref={`/login?returnTo=${encodeURIComponent(`/s/${ree.slug}#${REE_ASK_ANCHOR}`)}`}
+          conversion={Boolean(user) && !own}
+        />
+
+        {picks && listed.length > 0 && (
+          <section className="shp-card" aria-labelledby="shp-picks">
+            <h2 id="shp-picks">{s.picks}</h2>
+            <p className="pub-fine">{fill(plural(picks.total, s.picksCount), { n: n(picks.total) })}</p>
+            {listed.map((post) => (
+              <Link key={post.id} href={`/p/${post.id}`} className="shp-q">
+                <b>{post.question}</b>
+                <p>{excerpt(post.answers[0]!.text)}</p>
+                {post.helpful > 0 && <small>{fill(s.helpful, { n: n(post.helpful) })}</small>}
+              </Link>
+            ))}
+            <Link href={`/r/${ree.slug}`} className="ui-link">
+              {fill(plural(picks.total, s.allAnswers), { n: n(picks.total) })}
+              <Icon name="arrow" className="" />
+            </Link>
+          </section>
         )}
-        <p>
-          <b>{ree.ownerName}</b>
-          {bio && ` · ${bio}`}
-        </p>
-        <Contacts ree={ree} t={t} />
-      </section>
-    </ShareFrame>
+
+        {!product && ready && <Knowledge ree={ree} mix={mix} cited={cited} t={t} n={n} />}
+
+        <section className="shp-foot" aria-labelledby="shp-last">
+          <h2 id="shp-last">{ask}</h2>
+          {ready ? (
+            <AskJump className={buttonClass('primary')}>
+              <Icon name="chat" className="" />
+              {t.posts.ask.jump}
+            </AskJump>
+          ) : (
+            <p>{s.preparing}</p>
+          )}
+          <p>
+            <b>{ree.ownerName}</b>
+            {bio && ` · ${bio}`}
+          </p>
+          <Contacts ree={ree} t={t} />
+        </section>
+      </ShareFrame>
+    </I18nScope>
   );
 }
 

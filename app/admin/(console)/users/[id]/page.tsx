@@ -11,6 +11,7 @@ import { adminUser, userEntries, userPurchases, userRees, userRoles, type AdminU
 import type { Messages } from '@/i18n';
 import type { Locale } from '@/i18n/locale';
 import { serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 import { fill, formatDay, formatNumber, formatUsd } from '@/i18n/format';
 import { OpenLink, PageHead, RoleBadge, personColor, personInitials } from '@/components/admin/list-kit';
 import { ConsolePage, ConsoleTabs } from '@/components/admin/console-topbar';
@@ -436,54 +437,56 @@ export default async function UserDetailPage({ params, searchParams }: Props) {
   const role = <RoleBadge t={t} role={user.role} showNormal />;
   const sub = `${user.email} · ${user.id}`;
   return (
-    <ConsolePage>
-      <BackLink href={from}>{listLabel(t, from)}</BackLink>
-      {big ? (
-        <>
-          <EntityHead
-            avatar={
-              <span className="ui-avatar" style={{ '--c': personColor(user.email || user.name) } as CSSProperties} aria-hidden="true">
-                {personInitials(user.name || user.email)}
+    <I18nScope t={t} locale={locale} names={['consoleUsers', 'consoleCreate', 'consoleRees', 'consoleBountyReview', 'consolePayouts', 'apiKeys']}>
+      <ConsolePage>
+        <BackLink href={from}>{listLabel(t, from)}</BackLink>
+        {big ? (
+          <>
+            <EntityHead
+              avatar={
+                <span className="ui-avatar" style={{ '--c': personColor(user.email || user.name) } as CSSProperties} aria-hidden="true">
+                  {personInitials(user.name || user.email)}
+                </span>
+              }
+              title={
+                <>
+                  {user.name} {status} {role}
+                </>
+              }
+              sub={sub}
+            />
+            <StatGrid
+              columns={3}
+              items={[
+                {
+                  label: d.stats.plan,
+                  value: n(user.balances.plan),
+                  note:
+                    user.planActive && user.planSource === 'redeemed' && user.redeemedUntil
+                      ? fill(t.redeemAdmin.user.redeemedUntil, { date: shortDay(user.redeemedUntil, locale) })
+                      : user.planActive && user.subscription?.currentPeriodEnd
+                        ? fill(d.stats.planUntil, { date: shortDay(user.subscription.currentPeriodEnd, locale) })
+                        : d.stats.planNone,
+                },
+                { label: d.stats.pack, value: n(user.balances.pack), note: d.stats.packHint },
+                { label: d.stats.earned, value: n(user.balances.earned), note: official ? d.stats.earnedOfficial : d.stats.earnedHint },
+              ]}
+            />
+          </>
+        ) : (
+          <PageHead
+            title={
+              <span className="cn-users-h1">
+                {user.name} {user.disabledAt && status} {role}
               </span>
             }
-            title={
-              <>
-                {user.name} {status} {role}
-              </>
-            }
-            sub={sub}
+            lede={official ? user.email : sub}
           />
-          <StatGrid
-            columns={3}
-            items={[
-              {
-                label: d.stats.plan,
-                value: n(user.balances.plan),
-                note:
-                  user.planActive && user.planSource === 'redeemed' && user.redeemedUntil
-                    ? fill(t.redeemAdmin.user.redeemedUntil, { date: shortDay(user.redeemedUntil, locale) })
-                    : user.planActive && user.subscription?.currentPeriodEnd
-                      ? fill(d.stats.planUntil, { date: shortDay(user.subscription.currentPeriodEnd, locale) })
-                      : d.stats.planNone,
-              },
-              { label: d.stats.pack, value: n(user.balances.pack), note: d.stats.packHint },
-              { label: d.stats.earned, value: n(user.balances.earned), note: official ? d.stats.earnedOfficial : d.stats.earnedHint },
-            ]}
-          />
-        </>
-      ) : (
-        <PageHead
-          title={
-            <span className="cn-users-h1">
-              {user.name} {user.disabledAt && status} {role}
-            </span>
-          }
-          lede={official ? user.email : sub}
-        />
-      )}
-      <ConsoleTabs tabs={TABS.map((value) => ({ label: d.tabs[value], href: href(value), active: value === tab }))} label={d.tabs.label} />
-      {body}
-    </ConsolePage>
+        )}
+        <ConsoleTabs tabs={TABS.map((value) => ({ label: d.tabs[value], href: href(value), active: value === tab }))} label={d.tabs.label} />
+        {body}
+      </ConsolePage>
+    </I18nScope>
   );
 }
 

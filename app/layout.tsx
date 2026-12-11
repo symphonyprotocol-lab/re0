@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import type { ReactNode } from 'react';
-import { I18nProvider } from '@/i18n/client';
 import { localePreference, serverMessages } from '@/i18n/server';
+import { I18nScope } from '@/i18n/scope';
 import { appBaseUrl } from '@/lib/http/cookies';
 import { HTML_LANG } from '@/i18n/locale';
 import { ogLocale, SITE_NAME } from '@/lib/seo';
@@ -50,11 +50,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang={HTML_LANG[locale]} className={`${inter.variable} ${jetbrains.variable}`}>
       <body className="min-h-dvh font-sans">
-        <I18nProvider locale={locale} t={t}>
+        {/* No messages here: each layout and page sends what its own client code reads (i18n/scope.tsx). */}
+        <I18nScope t={t} locale={locale} names={[]}>
           <LocaleBoundary locale={locale} preferred={preferred} account={account} />
           <PageView />
           <ToastProvider><NavigationProvider>{children}</NavigationProvider></ToastProvider>
-        </I18nProvider>
+        </I18nScope>
       </body>
     </html>
   );
