@@ -12,7 +12,7 @@ import { buttonClass } from '@/components/ui/kit/parts';
 /** What this file's client code reads (i18n/scope.tsx). */
 const MESSAGES: readonly MessageEntry[] = [
   'common.account', 'common.actions', 'common.language', 'common.pager', 'common.units', 'posts.ai',
-  'posts.ask', 'posts.composer', 'posts.images', 'posts.quote', 'publicPages.loading', 'ui',
+  'posts.ask', 'posts.composer', 'posts.images', 'posts.quote', 'ui',
 ];
 
 /** Any address with no page: in the site's frame like every page, one card and the way home. */
