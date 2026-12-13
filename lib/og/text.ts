@@ -13,20 +13,21 @@ import { plainOf, redact } from '@/lib/domain/public-qa';
 
 const WIDE = /[\u1100-\u11FF\u2E80-\u9FFF\uA960-\uA97F\uAC00-\uD7FF\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFFEF]/;
 
+/* Nunito's advance widths, in hundredths of an em, for " " to "~": at 600 (body) and 900 (headings). */
+const NUNITO_600 = [26, 24, 42, 60, 60, 94, 71, 23, 34, 34, 45, 60, 24, 43, 24, 30, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 24, 24, 60, 60, 60, 45, 95, 74, 68, 68, 75, 59, 55, 73, 77, 27, 34, 64, 55, 86, 74, 78, 64, 78, 68, 62, 61, 73, 70, 111, 66, 61, 60, 33, 30, 33, 60, 50, 37, 54, 59, 47, 59, 54, 35, 59, 58, 24, 25, 52, 31, 87, 58, 56, 59, 59, 37, 48, 36, 57, 52, 85, 53, 52, 47, 37, 28, 37, 60];
+const NUNITO_900 = [29, 27, 52, 60, 60, 96, 77, 27, 41, 41, 46, 60, 27, 44, 27, 35, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 27, 27, 60, 60, 60, 48, 95, 76, 70, 69, 79, 61, 58, 75, 79, 31, 39, 71, 58, 88, 76, 81, 68, 81, 71, 65, 64, 75, 74, 113, 70, 64, 62, 40, 35, 40, 60, 50, 40, 57, 62, 48, 62, 56, 40, 63, 61, 28, 29, 58, 35, 90, 61, 60, 62, 62, 43, 50, 43, 60, 54, 87, 57, 54, 49, 44, 32, 44, 60];
+
 /**
- * The width of `text` in ems, roughly, for Noto Sans SC: CJK and
- * full-width 1, Latin about half (measured against satori's layout of
- * it: bold sets Latin about 2% wider than regular).
+ * The width of `text` in ems, as the cards set it (lib/og/font.ts): CJK and
+ * full-width in Noto Sans SC, 1 each; ASCII by Nunito's own widths, at the
+ * body's weight or, `bold`, the headings'; other Latin about 0.6.
  */
 export function ems(text: string, bold = false): number {
+  const widths = bold ? NUNITO_900 : NUNITO_600;
   let width = 0;
   for (const char of text) {
-    if (WIDE.test(char)) {
-      width += 1;
-      continue;
-    }
-    const latin = char === ' ' ? 0.28 : /[ijlt.,'’:;!|()[\]]/.test(char) ? 0.3 : /[A-Z0-9%@#&mwMW]/.test(char) ? 0.62 : 0.52;
-    width += latin * (bold ? 1.05 : 1.03);
+    const code = char.codePointAt(0)!;
+    width += WIDE.test(char) ? 1 : code >= 32 && code <= 126 ? widths[code - 32]! / 100 : 0.6;
   }
   return width;
 }

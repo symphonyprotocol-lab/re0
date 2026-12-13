@@ -1,20 +1,30 @@
 /**
- * Fonts for the `next/og` cards. Satori's built-in font is Latin only and
- * has no bold, so a card with Chinese, or one that wants real weights,
- * fetches Noto Sans SC from Google Fonts, subset by `text=` to the glyphs
- * it draws (tens of KB for a card, where the whole face is ~8 MB a weight
- * and satori cannot read woff2). Without the network, null: a caller draws
- * a card that needs no font instead of one with boxes for letters.
+ * Fonts for the `next/og` cards, as the site sets its text (kit root.ts):
+ * Latin and numbers in Nunito, Chinese in a Chinese face -- the site leaves
+ * that to the system, the cards take Noto Sans SC. Satori's built-in font is
+ * Latin only and has no bold, so both are fetched from Google Fonts, subset
+ * by `text=` to the glyphs a card draws (tens of KB, where a whole Chinese
+ * face is ~8 MB a weight and satori cannot read woff2). Satori draws each
+ * glyph in the first family that has it, so Nunito comes first. Without the
+ * network, null: a caller draws a card that needs no font instead of one
+ * with boxes for letters.
  */
 
-export const OG_FONT_FAMILY = 'Noto Sans SC';
+export const OG_LATIN = 'Nunito';
+export const OG_CJK = 'Noto Sans SC';
+/** A card's `fontFamily`. */
+export const OG_FONT_FAMILY = `${OG_LATIN}, ${OG_CJK}`;
 
-export type OgFont = { name: string; data: ArrayBuffer; weight: 400 | 700; style: 'normal' };
+/** The kit's body text, labels and headings (kit.css `.ui`, `.ui-h2`, `.ui-h1`). */
+export type OgWeight = 600 | 800 | 900;
+export const OG_WEIGHTS: readonly OgWeight[] = [600, 800, 900];
+
+export type OgFont = { name: string; data: ArrayBuffer; weight: OgWeight; style: 'normal' };
 
 const TIMEOUT_MS = 3_000;
 
-async function subset(text: string, weight: 400 | 700): Promise<ArrayBuffer> {
-  const query = `family=${encodeURIComponent(OG_FONT_FAMILY)}:wght@${weight}&text=${encodeURIComponent(text)}`;
+async function subset(family: string, text: string, weight: OgWeight): Promise<ArrayBuffer> {
+  const query = `family=${encodeURIComponent(family)}:wght@${weight}&text=${encodeURIComponent(text)}`;
   const css = await fetch(`https://fonts.googleapis.com/css2?${query}`, { signal: AbortSignal.timeout(TIMEOUT_MS) }).then((response) => {
     if (!response.ok) throw new Error(`fonts.googleapis.com ${response.status}`);
     return response.text();
@@ -27,13 +37,16 @@ async function subset(text: string, weight: 400 | 700): Promise<ArrayBuffer> {
   });
 }
 
-/** The glyphs of `text` (each once) in the given weights, or null if any could not be fetched. */
-export async function ogFonts(text: string, weights: readonly (400 | 700)[] = [400, 700]): Promise<OgFont[] | null> {
+/** The glyphs of `text` (each once) in the given weights, in Nunito and, if it has more than Latin, Noto Sans SC; or null if any could not be fetched. */
+export async function ogFonts(text: string, weights: readonly OgWeight[] = OG_WEIGHTS): Promise<OgFont[] | null> {
   /* With the ellipsis satori's lineClamp may draw, whether or not the text has one. */
   const glyphs = [...new Set(`${text.replace(/\s/g, '')}…`)].join('') + ' ';
+  /* Nunito has Latin and its punctuation; anything else (Chinese, "→") needs the second family. */
+  const families = /[^\u0000-\u024F\u2000-\u206F]/u.test(glyphs) ? [OG_LATIN, OG_CJK] : [OG_LATIN];
+  const wanted = families.flatMap((name) => weights.map((weight) => ({ name, weight })));
   try {
-    const data = await Promise.all(weights.map((weight) => subset(glyphs, weight)));
-    return weights.map((weight, index) => ({ name: OG_FONT_FAMILY, data: data[index]!, weight, style: 'normal' }));
+    const data = await Promise.all(wanted.map(({ name, weight }) => subset(name, glyphs, weight)));
+    return wanted.map(({ name, weight }, index) => ({ name, data: data[index]!, weight, style: 'normal' }));
   } catch {
     return null;
   }
