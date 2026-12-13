@@ -1,4 +1,4 @@
-/** The RE0 mark (prototype icon.svg): a blue tile with the voice ring. */
+/** The earlier RE0 mark (rebuild-prototype/icon.svg), a blue tile with the voice ring. Only the share cards (lib/og) still draw it; the site icon is the header bubble (app/icon.svg). */
 export function BrandMark({ className, size }: { className?: string; size?: number }) {
   return (
     <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden="true" className={className}>
