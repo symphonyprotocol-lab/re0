@@ -17,7 +17,6 @@ export const PAPER = {
   card: '#ffffff',
   ink: '#20223a',
   muted: '#676b84',
-  faint: '#a5a9bd',
   line: '#e6e8f2',
   dashed: '#d3d6e4',
   coral: '#ff5a3c',
@@ -26,12 +25,12 @@ export const PAPER = {
   coralSoft: '#fff0ec',
 } as const;
 
-/** The kit's shadows (`--shadow-re-sm`, `-md`, `-lg`), at the cards' scale. */
-export const SHADOW = {
-  sm: '0 4px 14px rgba(32,34,58,0.08)',
-  md: '0 14px 40px rgba(32,34,58,0.08)',
-  lg: '0 24px 70px rgba(32,34,58,0.13)',
-} as const;
+/**
+ * The edge of a white card or chip on the ground. The kit gives them a soft
+ * shadow, but satori draws a shadow as a blur that costs a card a tenth of
+ * a second or more each, so the cards take a hairline instead.
+ */
+export const EDGE = `1.5px solid ${PAPER.line}`;
 
 /** The six avatar colours (globals.css `--color-re-c1`…`c6`), for a Ree without an uploaded avatar. */
 const MARK_COLORS: Record<ReeMarkColor, string> = { c1: '#12b886', c2: '#3b8cff', c3: '#ff5c93', c4: '#f5a623', c5: '#8b6cff', c6: '#10b4c8' };
@@ -60,7 +59,7 @@ const BLOBS = [
 /** The pale ground's four colour blobs, leaving the middle clear for the words. */
 export function Blobs() {
   return (
-    <svg width={1200} height={630} viewBox="0 0 1200 630" style={{ position: 'absolute', left: 0, top: 0 }}>
+    <svg width={OG_SIZE.width} height={OG_SIZE.height} viewBox={`0 0 ${OG_SIZE.width} ${OG_SIZE.height}`} style={{ position: 'absolute', left: 0, top: 0 }}>
       <defs>
         {BLOBS.map(({ color }, index) => (
           <radialGradient key={color} id={`blob${index}`}>
@@ -98,9 +97,9 @@ export function ReeTile({ id, name, color, image, size, ring }: { id: string; na
   );
 }
 
-/** A small rounded label: the kit's chip, white on the ground with a soft shadow, or in the given colours. */
+/** A small rounded label: the kit's chip, white on the ground with a hairline, or in the given colours. */
 export function Chip({ children, size = 20, color = PAPER.ink, background = PAPER.card }: { children: string; size?: number; color?: string; background?: string }) {
-  return <div style={{ display: 'flex', fontSize: size, fontWeight: 800, padding: `${Math.round(size * 0.35)}px ${Math.round(size * 0.85)}px`, borderRadius: 999, background, color, ...(background === PAPER.card ? { boxShadow: SHADOW.sm } : {}) }}>{children}</div>;
+  return <div style={{ display: 'flex', fontSize: size, fontWeight: 800, padding: `${Math.round(size * 0.35)}px ${Math.round(size * 0.85)}px`, borderRadius: 999, background, color, ...(background === PAPER.card ? { border: EDGE } : {}) }}>{children}</div>;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { OG_FONT_FAMILY, ogFonts, textOf } from '@/lib/og/font';
-import { avatarData, Blobs, Chip, nameColor, OG_SIZE, PAPER, ReeTile, SHADOW } from '@/lib/og/parts';
+import { avatarData, Blobs, Chip, EDGE, nameColor, OG_SIZE, PAPER, ReeTile } from '@/lib/og/parts';
 import { SHORT_CACHE, siteOpenGraphImage } from '@/lib/og/site-image';
 import { postCoverVersion } from '@/lib/og/post-meta';
 import { coverExcerpt, fitLines, fitText } from '@/lib/og/text';
@@ -46,7 +46,7 @@ export function PostCard({ cover, font }: { cover: CoverData; font: boolean }) {
       </div>
       <div style={{ display: 'block', lineClamp: title.lines, fontSize: title.size, fontWeight: 900, lineHeight: 1.24, letterSpacing: cover.lang === 'zh' ? 0.5 : -0.5 }}>{fitLines(cover.question, WIDTH / title.size, title.lines, true)}</div>
       {first ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '22px 28px', borderRadius: 24, background: PAPER.card, boxShadow: SHADOW.md }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '22px 28px', borderRadius: 24, background: PAPER.card, border: EDGE }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             <ReeTile id={first.reeId} name={first.name} color={first.color} image={first.image} size={42} />
             <div style={{ display: 'flex', fontSize: 25, fontWeight: 900, color: nameColor(first.reeId, first.color) }}>{fitText(first.name, 28, true)}</div>

@@ -1,7 +1,7 @@
 import { ImageResponse } from 'next/og';
 import type { Locale } from '@/i18n/locale';
 import { OG_FONT_FAMILY, ogFonts, textOf } from '@/lib/og/font';
-import { Blobs, Chip, nameColor, OG_SIZE, PAPER, ReeTile, SHADOW } from '@/lib/og/parts';
+import { Blobs, Chip, EDGE, nameColor, OG_SIZE, PAPER, ReeTile } from '@/lib/og/parts';
 import { OgWordmark } from '@/lib/og/wordmark';
 
 /*
@@ -54,11 +54,11 @@ export function SiteCard({ lang, font }: { lang: Locale; font: boolean }) {
         </div>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 16, marginLeft: 40, width: 392 }}>
-        <div style={{ display: 'flex', alignSelf: 'flex-end', padding: '16px 22px', borderRadius: '26px 26px 6px 26px', background: PAPER.ink, color: '#ffffff', fontSize: 21, fontWeight: 800, lineHeight: 1.4, boxShadow: SHADOW.md }}>{copy.question}</div>
+        <div style={{ display: 'flex', alignSelf: 'flex-end', padding: '16px 22px', borderRadius: '26px 26px 6px 26px', background: PAPER.ink, color: '#ffffff', fontSize: 21, fontWeight: 800, lineHeight: 1.4 }}>{copy.question}</div>
         {copy.rees.map(([name, color], index) => (
           <div key={name} style={{ display: 'flex', alignItems: 'flex-end', gap: 10 }}>
             <ReeTile id={name} name={name} color={color} size={36} />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 9, flexGrow: 1, padding: '13px 18px 15px', borderRadius: '22px 22px 22px 6px', background: PAPER.card, boxShadow: SHADOW.md }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 9, flexGrow: 1, padding: '13px 18px 15px', borderRadius: '22px 22px 22px 6px', background: PAPER.card, border: EDGE }}>
               <div style={{ display: 'flex', fontSize: 17, fontWeight: 900, color: nameColor(name, color) }}>{name}</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                 <div style={{ width: 196 - index * 34, height: 8, borderRadius: 4, background: PAPER.line }} />
