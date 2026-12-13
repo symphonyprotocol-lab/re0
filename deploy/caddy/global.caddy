@@ -1,6 +1,8 @@
 # Global options both Caddyfiles share.
 
-# No admin API: a new configuration needs a restart.
+# No admin API. A new configuration is read from the files with a signal,
+# without dropping a connection: deploy/compose.sh <which> <settings> kill -s
+# SIGUSR1 caddy. A configuration that doesn't load leaves the old one running.
 admin off
 persist_config off
 

@@ -59,7 +59,7 @@ beforeEach(() => {
   mkdirSync(secrets);
   encryption = join(root, 'encryption');
   mkdirSync(encryption);
-  for (const file of ['entrypoint.mjs', 'settings.mjs', 'key-check.mjs', 'cron.mjs']) copyFileSync(join('deploy/docker', file), join(root, 'deploy', file));
+  for (const file of ['entrypoint.mjs', 'settings.mjs', 'key-check.mjs', 'cron.mjs', 'drain.mjs']) copyFileSync(join('deploy/docker', file), join(root, 'deploy', file));
   writeFileSync(join(root, 'server.js'), 'require("fs").writeFileSync(__dirname + "/started.json", JSON.stringify(process.env)); console.log("server started");');
   mkdirSync(join(root, 'node_modules/pg'), { recursive: true });
   writeFileSync(join(root, 'node_modules/pg/index.js'), FAKE_PG);
