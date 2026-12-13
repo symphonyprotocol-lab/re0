@@ -1,7 +1,9 @@
 import { readdirSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- plain JavaScript, run by the image as it is
-import { parseSchedule, readJobs, runSchedule } from '../../deploy/docker/cron.mjs';
+import { parseSchedule, readJobs, runSchedule, untilConnected } from '../../deploy/docker/cron.mjs';
 
 type Job = { path: string; schedule: string; due: (date: Date) => boolean };
 const at = (iso: string) => new Date(iso);
@@ -54,5 +56,46 @@ describe('the cron container (deploy/docker/cron.mjs)', () => {
     /* Minute 0: both. 1: a is still running, b not due. 2: both. 3: a. */
     expect(calls).toEqual(['/api/cron/a', '/api/cron/b', '/api/cron/a', '/api/cron/b', '/api/cron/a']);
     expect(lines).toContain('cron /api/cron/a skipped: the last call has not finished');
+  });
+
+  describe('a call that reaches no app', () => {
+    /* A port nothing listens on: what a draining app, which has closed its own, answers. */
+    async function closedPort() {
+      const server = createServer();
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const { port } = server.address() as AddressInfo;
+      await new Promise((resolve) => server.close(resolve));
+      return port;
+    }
+
+    it('is made again until an app answers, one second apart', async () => {
+      const port = await closedPort();
+      const waits: number[] = [];
+      let server: Server | undefined;
+      const status = await untilConnected(() => fetch(`http://127.0.0.1:${port}/api/cron/a`).then((response) => response.status), {
+        wait: async (ms: number) => {
+          waits.push(ms);
+          /* The new app is up from the third try on. */
+          if (waits.length === 2) {
+            server = createServer((_, response) => response.writeHead(204).end());
+            await new Promise<void>((resolve) => server!.listen(port, '127.0.0.1', resolve));
+          }
+        },
+      });
+      server?.close();
+      expect([status, waits]).toEqual([204, [1_000, 1_000]]);
+    });
+
+    it('gives up after its tries, and never repeats a call that had an answer or failed otherwise', async () => {
+      const port = await closedPort();
+      let tries = 0;
+      const refused = untilConnected(() => (tries++, fetch(`http://127.0.0.1:${port}/`)), { tries: 3, wait: async () => undefined });
+      await expect(refused).rejects.toMatchObject({ cause: { code: 'ECONNREFUSED' } });
+      expect(tries).toBe(3);
+      let other = 0;
+      await expect(untilConnected(() => (other++, Promise.reject(Object.assign(new Error('reset'), { code: 'ECONNRESET' }))), { wait: async () => undefined })).rejects.toThrow('reset');
+      await expect(untilConnected(() => (other++, Promise.reject(new DOMException('slow', 'TimeoutError'))), { wait: async () => undefined })).rejects.toThrow('slow');
+      expect(other).toBe(2);
+    });
   });
 });

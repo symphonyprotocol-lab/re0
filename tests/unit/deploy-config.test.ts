@@ -527,11 +527,11 @@ describe('Caddyfiles', () => {
 
   it('close the health paths, limit bodies, and say where a visitor really is', () => {
     const site = inside(common, '(re0)');
-    expect(words(site)).toEqual(['log', '@health path /api/livez /api/livez/* /api/readyz /api/readyz/*', 'respond @health 404', '@upload path /api/storage/upload', 'request_body @upload', '@small not path /api/storage/upload', 'request_body @small', 'reverse_proxy app:3000']);
+    expect(words(site)).toEqual(['log', '@health path /api/livez /api/livez/* /api/readyz /api/readyz/*', 'respond @health 404', '@upload path /api/storage/upload', 'request_body @upload', '@small not path /api/storage/upload', 'request_body @small', 'reverse_proxy']);
     /* Uploads to S3 go through the app, which checks each ticket's own limit. */
     expect(words(inside(site, 'request_body @upload'))).toEqual(['max_size 110MB']);
     expect(words(inside(site, 'request_body @small'))).toEqual(['max_size 5MB']);
-    const proxy = words(inside(site, 'reverse_proxy app:3000'));
+    const proxy = words(inside(site, 'reverse_proxy')).filter((word) => !/^(dynamic|lb_)/.test(word));
     expect(proxy[0]).toBe('header_up X-Real-IP {remote_host}');
     /* Nothing sets the three Caddy replaces by itself, and nothing puts one back. */
     expect(proxy.slice(1).filter((word) => word !== 'transport http')).toEqual(proxy.slice(1, -1));
@@ -540,9 +540,26 @@ describe('Caddyfiles', () => {
     expect(words(inside(common, 'http://127.0.0.1:2020'))).toEqual(['bind 127.0.0.1', 'respond 200']);
   });
 
+  it('send each request to any app container, and retry only one that no app has taken', () => {
+    const proxy = inside(common, '(re0)', 'reverse_proxy');
+    /* Before the headers, and nothing between them. */
+    expect(words(proxy).slice(0, 5)).toEqual(['dynamic a app 3000', 'lb_policy round_robin', 'lb_try_duration 30s', 'lb_try_interval 50ms', 'lb_retry_match expression `false`']);
+    expect(words(proxy).filter((word) => /^(dynamic|lb_|to |health_|fail_duration|max_fails|unhealthy_)/.test(word))).toHaveLength(5);
+    /* Docker's DNS gives every container of the service; Caddy asks again each second. */
+    expect(words(inside(proxy, 'dynamic a app 3000'))).toEqual(['refresh 1s', 'versions ipv4']);
+    /* A refused connection is always retried; nothing else is, not even a GET. */
+    const seconds = (text: string) => Number(/(\d+)s$/.exec(text)![1]);
+    const retry = seconds(words(proxy).find((word) => word.startsWith('lb_try_duration'))!);
+    const dial = seconds(words(inside(proxy, 'transport http')).find((word) => word.startsWith('dial_timeout'))!);
+    expect(retry).toBeGreaterThan(dial);
+    /* Still no admin API: the new configuration is loaded with a signal. */
+    expect(code('deploy/caddy/global.caddy')).toMatch(/^admin off$/m);
+    expect(read('deploy/caddy/global.caddy')).toContain('kill -s\n# SIGUSR1 caddy');
+  });
+
   it('keep their times, and Docker\'s, in an order that lets a request of 900 seconds finish once', () => {
     const seconds = (text: string) => [...text.matchAll(/(\d+)(m|s)/g)].reduce((sum, [, value, unit]) => sum + Number(value) * (unit === 'm' ? 60 : 1), 0);
-    const transport = Object.fromEntries(words(inside(common, '(re0)', 'reverse_proxy app:3000', 'transport http')).map((word) => word.split(' ') as [string, string]));
+    const transport = Object.fromEntries(words(inside(common, '(re0)', 'reverse_proxy', 'transport http')).map((word) => word.split(' ') as [string, string]));
     const header = seconds(transport.response_header_timeout!);
     expect(header).toBeGreaterThan(900);
     /* On a reused connection, the read limit has already run for as long as it was idle. */
@@ -705,5 +722,122 @@ exit 0
     for (const result of refused) expectRefusal(result, /uses the database and store that already exist/);
     expect(setup!.stdout).toMatch(/-f \S+\/compose\.storage\.yaml -f \S+\/compose\.storage\.test\.yaml run --rm storage-setup\n/);
     expect(up!.stdout).not.toContain('storage');
+  });
+});
+
+describe('deploy/rollout.sh', () => {
+  const IMAGES = `RE0_APP_IMAGE=re0-app:47e28800\nRE0_MIGRATE_IMAGE=re0-migrate:47e28800\n`;
+  let bin: string;
+  /*
+   * Stands in for Docker, with the app's containers in files: `running`, and
+   * `broken` for a new one that never became healthy. Compose's own options
+   * are left out of the log; compose.sh's tests cover them.
+   */
+  beforeAll(() => {
+    bin = stubFolder('re0-rollout-', 'docker', `#!/bin/sh
+state="$HOME"
+echo "$*" | sed 's/^compose --project-name [^ ]* --env-file [^ ]* -f [^ ]* -f [^ ]* /compose /' >> "$state/log"
+echo "$DOCKER_HOST" >> "$state/hosts"
+touch "$state/running" "$state/broken"
+case "$*" in
+  *' ps --quiet --status running app') cat "$state/running" ;;
+  *' ps --all --quiet app') cat "$state/running" "$state/broken" ;;
+  *' --no-recreate --scale '*)
+    if [ -f "$state/fail" ]; then echo new1 > "$state/broken"; exit 1; fi
+    echo new1 >> "$state/running" ;;
+  *' up --detach --no-deps --wait --wait-timeout 300 app') echo first >> "$state/running" ;;
+  'rm '*)
+    for file in running broken; do grep -vx "$2" "$state/$file" > "$state/left" || true; mv "$state/left" "$state/$file"; done ;;
+esac
+exit 0
+`);
+    writeFileSync(join(bin, 'sleep'), '#!/bin/sh\nexit 0\n');
+    chmodSync(join(bin, 'sleep'), 0o755);
+  });
+  afterAll(() => rmSync(bin, { recursive: true, force: true }));
+
+  let home: string;
+  beforeEach(() => {
+    home = mkdtempSync(join(tmpdir(), 're0-rollout-home-'));
+  });
+  afterEach(() => rmSync(home, { recursive: true, force: true }));
+
+  type Ran = { status: number | null; stdout: string; stderr: string; log: string[]; running: string[] };
+  function rollout(state: { running?: string[]; fail?: boolean; settings?: string; env?: Record<string, string> }, ...args: string[]): Promise<Ran> {
+    writeFileSync(join(home, 'running'), (state.running ?? []).map((id) => `${id}\n`).join(''));
+    if (state.fail) writeFileSync(join(home, 'fail'), '');
+    const settings = join(home, 'settings.env');
+    writeFileSync(settings, state.settings ?? IMAGES);
+    const env = { PATH: `${bin}:${process.env.PATH}`, HOME: home, ...state.env };
+    return new Promise((resolve, reject) => {
+      const child = spawn('sh', ['deploy/rollout.sh', ...(args.length ? args : ['production', settings])], { env: env as unknown as NodeJS.ProcessEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+      let stdout = '';
+      let stderr = '';
+      child.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk));
+      child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk));
+      child.on('error', reject);
+      child.on('close', (status) => {
+        const lines = (name: string) => (existsSync(join(home, name)) ? read(join(home, name)).split('\n').filter(Boolean) : []);
+        resolve({ status, stdout, stderr, log: lines('log'), running: lines('running') });
+      });
+    });
+  }
+
+  it('starts the new app beside the old, moves the scheduler, then lets the old one finish and removes it', async () => {
+    const { status, log, running, stderr } = await rollout({ running: ['old1'] });
+    expect([status, stderr]).toEqual([0, expect.stringContaining('done: one app, on the new image')]);
+    expect(log).toEqual([
+      'compose rm --force app',
+      'compose ps --quiet --status running app',
+      'compose up --detach --no-deps --no-recreate --scale app=2 --wait --wait-timeout 300 app',
+      'compose ps --quiet --status running app',
+      'compose up --detach --no-deps cron',
+      /* No time of its own: Docker gives it the container's stop_grace_period. */
+      'stop old1',
+      'rm old1',
+    ]);
+    expect(running).toEqual(['new1']);
+    expect(read(join(home, 'hosts')).trim().split('\n')).toEqual(Array(log.length).fill('unix:///var/run/docker.sock'));
+    /* Never all of the app's containers at once, and never Caddy. */
+    expect(log.join('\n')).not.toMatch(/compose (stop|down|restart|kill)|caddy|--force-recreate/);
+  });
+
+  it('replaces every app that was running', async () => {
+    const { status, log, running } = await rollout({ running: ['old1', 'old2'] });
+    expect(status).toBe(0);
+    expect(log).toContain('compose up --detach --no-deps --no-recreate --scale app=3 --wait --wait-timeout 300 app');
+    expect(log.slice(-4)).toEqual(['stop old1', 'rm old1', 'stop old2', 'rm old2']);
+    expect(running).toEqual(['new1']);
+  });
+
+  it('removes a new app that is not healthy, and leaves the old one and the scheduler as they were', async () => {
+    const { status, log, running, stderr } = await rollout({ running: ['old1'], fail: true });
+    expect(status).toBe(1);
+    expect(stderr).toContain('the new app is not healthy');
+    expect(log.slice(3)).toEqual(['compose ps --all --quiet app', 'stop new1', 'rm new1']);
+    expect(running).toEqual(['old1']);
+  });
+
+  it('starts one app when none is running', async () => {
+    const { status, log, running } = await rollout({});
+    expect(status).toBe(0);
+    expect(log.slice(2)).toEqual(['compose up --detach --no-deps --wait --wait-timeout 300 app', 'compose up --detach --no-deps cron']);
+    expect(running).toEqual(['first']);
+  });
+
+  it('refuses without a deployment or a settings file, or with more, and runs nothing compose.sh refuses', async () => {
+    const missing = join(home, 'none');
+    const runs = await Promise.all([
+      rollout({}, 'staging', missing),
+      rollout({}, 'production'),
+      rollout({}, 'production', missing),
+      rollout({}, 'production', 'deploy/test.env.example', 'app'),
+      rollout({ env: { DOCKER_HOST: 'tcp://other' } }),
+      rollout({ settings: 'RE0_APP_IMAGE=re0-app\n' }),
+    ]);
+    for (const { status, stdout, stderr, log } of runs) {
+      expect([status, stdout, log]).toEqual([1, '', []]);
+      expect(stderr).toMatch(/^(Docker server: .*\n)?refused: /);
+    }
   });
 });
