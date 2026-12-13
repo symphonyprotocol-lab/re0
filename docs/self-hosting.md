@@ -251,12 +251,24 @@ Without `RE0_ENV`, on Vercel or during local development, both return 404 straig
 
 ## Stopping
 
-For planned restarts and updates, use a maintenance window, and stop the services in this order. Wait for each one to finish before you stop the next:
+To stop the site for planned maintenance, stop the services in this order. Wait for each one to finish before you stop the next:
 1. **Caddy** stops taking new requests, and gives open ones up to 16 minutes. Docker waits 17 minutes before killing it. That's enough for one 900-second request.
 2. **The app** gets up to 17 minutes to finish its requests and background work. **Nothing limits how long background work can run,** so some can still be cut off.
 3. **Postgres** gets 5 minutes.
 
-`compose.sh … stop` and `down` follow this order. **If Docker or the whole server shuts down, the order and times may not apply:** systemd may allow much less time. Stop the services yourself first. Replacing only the app interrupts every visitor, so it needs a maintenance window too.
+`compose.sh … stop` and `down` follow this order. **If Docker or the whole server shuts down, the order and times may not apply:** systemd may allow much less time. Stop the services yourself first.
+
+## Updating the app
+
+Never replace the app with `compose.sh … up -d app` or `restart app`: they stop the running app before the new one starts, and every visitor gets an error until it does. Use `deploy/rollout.sh production SETTINGS` instead, after setting the new image in the settings file. It also replaces the scheduler, which runs the same image:
+
+1. A new app container starts beside the old one. Caddy looks up `app` in Docker's DNS every second, so it sends requests to both.
+2. Once Docker reports the new app healthy, the scheduler is replaced.
+3. The old app gets SIGTERM and closes its port. Caddy and the scheduler retry a refused connection on the other app (Caddy for up to 30 seconds), so nobody notices. From then on, each answer the old app sends closes its connection (`deploy/docker/drain.mjs`). Its open requests get up to 17 minutes to finish. The script waits for them, then removes the old app.
+
+If the new app isn't healthy within 5 minutes, the script removes it and exits with 1; the old app goes on serving. Run one rollout at a time. For a short while, the two apps together use up to twice the app's memory and CPU limit.
+
+Caddy has no admin API. To load changed Caddy files without dropping connections, run `deploy/compose.sh production SETTINGS kill -s SIGUSR1 caddy`. If the new files are invalid, Caddy logs the error and keeps its old configuration.
 
 In production, Postgres assumes 7 GB of memory for caching (`effective_cache_size`). This is only a starting point, so measure it before relying on it.
 

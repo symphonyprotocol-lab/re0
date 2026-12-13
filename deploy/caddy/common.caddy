@@ -23,7 +23,25 @@
 	# Responses are not compressed or buffered here. Caddy passes on a stream
 	# (no length, or text/event-stream) as it arrives. flush_interval stays
 	# unset: -1 would also keep a request running after its visitor has left.
-	reverse_proxy app:3000 {
+	reverse_proxy {
+		# Every app container: one, or two while deploy/rollout.sh replaces
+		# one, which then drains with its port already closed. The addresses
+		# come from Docker's DNS, read again each second; Caddy's own health
+		# checks never run for these.
+		dynamic a app 3000 {
+			refresh 1s
+			versions ipv4
+		}
+		# A container that refuses the connection (a draining one, or one just
+		# gone) is no answer: the next one is tried, for up to 30 seconds,
+		# and the request reaches no app before that. Nothing is retried once
+		# an app has it, not even a GET.
+		lb_policy round_robin
+		lb_try_duration 30s
+		lb_try_interval 50ms
+		lb_retry_match expression `false`
+
+
 		# The app limits sign-ins and anonymous use by address, and compares
 		# a request's origin with its host. Caddy itself replaces
 		# X-Forwarded-For, -Host and -Proto, since it trusts no proxy

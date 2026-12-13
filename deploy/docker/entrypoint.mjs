@@ -29,6 +29,7 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkDatabase, checkPaddle, ENCRYPTION_KEY, passOn, readSecret, Refused, refuse, withoutVercelSignIn } from './settings.mjs';
 import { startCron } from './cron.mjs';
+import { drainOnStop } from './drain.mjs';
 import { runKeyCheck } from './key-check.mjs';
 
 const SECRETS = {
@@ -173,6 +174,7 @@ if (role === 'cron') {
   });
 } else if (role === 'app') {
   /* The server runs in this process, so it gets the signals itself and can finish its work. */
+  drainOnStop();
   await import(new URL('../server.js', import.meta.url).href);
 } else {
   run(command);

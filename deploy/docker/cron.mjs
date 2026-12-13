@@ -8,6 +8,9 @@
  *   skipped for that minute, and the skip is logged.
  * - Only the path and the status are logged; nothing of the answer.
  * - Minutes that pass while this is not running are not made up for.
+ * - A call that reaches no app (refused, no address) is made again each
+ *   second for up to 30 seconds: while deploy/rollout.sh replaces the app,
+ *   `app` is two containers, and the old one refuses every new connection.
  */
 import { readFileSync } from 'node:fs';
 
@@ -97,6 +100,21 @@ export async function runSchedule(jobs, call, { now = () => new Date(), wait = (
   }
 }
 
+/** Errors that mean the call reached no app, so nothing of it was sent. */
+const NOT_CONNECTED = new Set(['ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH', 'ENOTFOUND', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT']);
+
+/** Runs `attempt` until it reaches an app, `tries` times at most, one second apart. Any other error ends it. */
+export async function untilConnected(attempt, { tries = 30, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = {}) {
+  for (let left = tries; ; left -= 1) {
+    try {
+      return await attempt();
+    } catch (error) {
+      if (left <= 1 || !NOT_CONNECTED.has(error?.cause?.code ?? error?.code)) throw error;
+      await wait(1_000);
+    }
+  }
+}
+
 /** The container's own start: entrypoint.mjs cron. */
 export async function startCron(env, jobsFile) {
   const base = new URL(env.RE0_CRON_TARGET || 'http://app:3000');
@@ -107,7 +125,9 @@ export async function startCron(env, jobsFile) {
   /* A call in flight is not waited for: the app finishes it, and the job is idempotent. */
   for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => process.exit(0));
   await runSchedule(jobs, async (path) => {
-    const response = await fetch(new URL(path, base), { headers: { authorization: `Bearer ${secret}`, 'user-agent': 're0-cron' }, signal: AbortSignal.timeout(CALL_TIMEOUT_MS) });
+    /* One time limit for every try. */
+    const signal = AbortSignal.timeout(CALL_TIMEOUT_MS);
+    const response = await untilConnected(() => fetch(new URL(path, base), { headers: { authorization: `Bearer ${secret}`, 'user-agent': 're0-cron' }, signal }));
     await response.body?.cancel().catch(() => undefined);
     return response.status;
   });
