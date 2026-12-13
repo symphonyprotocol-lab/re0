@@ -10,7 +10,7 @@ const fonts = vi.hoisted(() => ({ available: true }));
 vi.mock('@/lib/og/font', async (original) => {
   const actual = await original<typeof import('@/lib/og/font')>();
   const { fixtureOgFonts } = await import('../fixtures/og-offline');
-  return { ...actual, ogFonts: vi.fn(async () => (fonts.available ? fixtureOgFonts(actual.OG_FONT_FAMILY) : null)) };
+  return { ...actual, ogFonts: vi.fn(async () => (fonts.available ? fixtureOgFonts() : null)) };
 });
 offlineOgAssets();
 

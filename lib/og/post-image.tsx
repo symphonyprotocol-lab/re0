@@ -1,8 +1,6 @@
 import { ImageResponse } from 'next/og';
-import { avatarImageUrl } from '@/lib/domain/ree';
-import { absoluteUrl } from '@/lib/seo';
 import { OG_FONT_FAMILY, ogFonts, textOf } from '@/lib/og/font';
-import { Chip, OG_SIZE, PAPER, ReeTile, Rings } from '@/lib/og/parts';
+import { avatarData, Blobs, Chip, nameColor, OG_SIZE, PAPER, ReeTile, SHADOW } from '@/lib/og/parts';
 import { SHORT_CACHE, siteOpenGraphImage } from '@/lib/og/site-image';
 import { postCoverVersion } from '@/lib/og/post-meta';
 import { coverExcerpt, fitLines, fitText } from '@/lib/og/text';
@@ -10,7 +8,7 @@ import { OgWordmark } from '@/lib/og/wordmark';
 import { postCover, type CoverRee, type PostCover } from '@/lib/services/posts';
 
 /*
- * A post's link preview (封面图设计稿 02, on white): the question, the
+ * A post's link preview (封面图设计稿 02, in the redesign's look): the question, the
  * answer that leads its page with the Ree that gave it, and how many Rees
  * answered; a post nobody answered yet asks for answers instead. Never the
  * asker: a cover is the same for an anonymous post. Its words follow the
@@ -40,35 +38,35 @@ export function PostCard({ cover, font }: { cover: CoverData; font: boolean }) {
   const stacked = cover.rees.slice(0, STACK);
   const extra = cover.answers - stacked.length;
   return (
-    <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '52px 64px 50px', position: 'relative', background: PAPER.background, color: PAPER.ink, ...(font ? { fontFamily: OG_FONT_FAMILY } : {}) }}>
-      <Rings />
+    <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '52px 64px 50px', position: 'relative', background: PAPER.ground, color: PAPER.ink, fontWeight: 600, ...(font ? { fontFamily: OG_FONT_FAMILY } : {}) }}>
+      <Blobs />
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <OgWordmark size={30} color={PAPER.ink} />
         <Chip>{words.asked}</Chip>
       </div>
-      <div style={{ display: 'block', lineClamp: title.lines, fontSize: title.size, fontWeight: 700, lineHeight: 1.24, letterSpacing: cover.lang === 'zh' ? 0.5 : -0.5 }}>{fitLines(cover.question, WIDTH / title.size, title.lines, true)}</div>
+      <div style={{ display: 'block', lineClamp: title.lines, fontSize: title.size, fontWeight: 900, lineHeight: 1.24, letterSpacing: cover.lang === 'zh' ? 0.5 : -0.5 }}>{fitLines(cover.question, WIDTH / title.size, title.lines, true)}</div>
       {first ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '22px 28px', borderRadius: 24, background: PAPER.soft, border: `1.5px solid ${PAPER.line}` }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '22px 28px', borderRadius: 24, background: PAPER.card, boxShadow: SHADOW.md }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             <ReeTile id={first.reeId} name={first.name} color={first.color} image={first.image} size={42} />
-            <div style={{ display: 'flex', fontSize: 25, fontWeight: 700 }}>{fitText(first.name, 28, true)}</div>
+            <div style={{ display: 'flex', fontSize: 25, fontWeight: 900, color: nameColor(first.reeId, first.color) }}>{fitText(first.name, 28, true)}</div>
             {cover.answers > 1 && first.helpful > 0 && (
-              <Chip size={17} color={PAPER.accent} background={PAPER.tint}>
+              <Chip size={17} color={PAPER.coralText} background={PAPER.coralSoft}>
                 {words.best}
               </Chip>
             )}
           </div>
-          <div style={{ display: 'block', lineClamp: EXCERPT.lines, fontSize: EXCERPT.size, lineHeight: 1.5, color: PAPER.body }}>{fitLines(first.text, (WIDTH - 56) / EXCERPT.size, EXCERPT.lines)}</div>
+          <div style={{ display: 'block', lineClamp: EXCERPT.lines, fontSize: EXCERPT.size, lineHeight: 1.5, color: PAPER.muted }}>{fitLines(first.text, (WIDTH - 56) / EXCERPT.size, EXCERPT.lines)}</div>
         </div>
       ) : (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 22, padding: '22px 28px', borderRadius: 24, border: `2px dashed ${PAPER.dashed}` }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 22, padding: '22px 28px', borderRadius: 24, border: `2px dashed ${PAPER.dashed}`, background: 'rgba(255,255,255,0.6)' }}>
           <div style={{ display: 'flex' }}>
             {[0, 1, 2].map((index) => (
-              <div key={index} style={{ width: 44, height: 44, marginLeft: index ? -12 : 0, borderRadius: 999, border: `2px dashed ${PAPER.dashed}`, background: PAPER.background }} />
+              <div key={index} style={{ width: 44, height: 44, marginLeft: index ? -12 : 0, borderRadius: 999, border: `2px dashed ${PAPER.dashed}`, background: PAPER.card }} />
             ))}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <div style={{ display: 'flex', fontSize: 26, fontWeight: 700 }}>{words.pendingTitle}</div>
+            <div style={{ display: 'flex', fontSize: 26, fontWeight: 900 }}>{words.pendingTitle}</div>
             <div style={{ display: 'flex', fontSize: 21, color: PAPER.muted }}>{words.pendingBody}</div>
           </div>
         </div>
@@ -79,39 +77,18 @@ export function PostCard({ cover, font }: { cover: CoverData; font: boolean }) {
             <div style={{ display: 'flex' }}>
               {stacked.map((entry, index) => (
                 <div key={index} style={{ display: 'flex', marginLeft: index ? -10 : 0 }}>
-                  <ReeTile id={entry.reeId} name={entry.name} color={entry.color} image={entry.image} size={36} ring={PAPER.background} />
+                  <ReeTile id={entry.reeId} name={entry.name} color={entry.color} image={entry.image} size={36} ring={PAPER.card} />
                 </div>
               ))}
-              {extra > 0 && <div style={{ display: 'flex', marginLeft: -10, width: 36, height: 36, borderRadius: 999, background: PAPER.tint, color: PAPER.accent, border: `3px solid ${PAPER.background}`, fontSize: 15, fontWeight: 700, alignItems: 'center', justifyContent: 'center' }}>{`+${extra}`}</div>}
+              {extra > 0 && <div style={{ display: 'flex', marginLeft: -10, width: 36, height: 36, borderRadius: 999, background: PAPER.coralSoft, color: PAPER.coralText, border: `3px solid ${PAPER.card}`, fontSize: 15, fontWeight: 900, alignItems: 'center', justifyContent: 'center' }}>{`+${extra}`}</div>}
             </div>
           )}
-          {first && <div style={{ display: 'flex', fontSize: 23, color: PAPER.ink }}>{words.answers(cover.answers)}</div>}
+          {first && <div style={{ display: 'flex', fontSize: 23, fontWeight: 800, color: PAPER.ink }}>{words.answers(cover.answers)}</div>}
         </div>
-        <div style={{ display: 'flex', fontSize: 21, color: PAPER.muted }}>{`${first ? words.more : words.open} →`}</div>
+        <div style={{ display: 'flex', fontSize: 21, fontWeight: 800, color: PAPER.coralText }}>{`${first ? words.more : words.open} →`}</div>
       </div>
     </div>
   );
-}
-
-/**
- * A Ree's uploaded avatar as a data URL, or null for its color: satori
- * fails the whole card on an image it cannot fetch or decode (it reads
- * PNG and JPEG), so it gets only what was fetched and checked here.
- */
-const AVATAR_MAX_BYTES = 2_000_000;
-
-async function avatarData(avatar: string | null): Promise<string | null> {
-  const url = avatarImageUrl(avatar);
-  if (!url) return null;
-  try {
-    const response = await fetch(url.startsWith('/') ? absoluteUrl(url) : url, { signal: AbortSignal.timeout(2_000) });
-    const type = response.headers.get('content-type')?.split(';')[0]?.trim() ?? '';
-    if (!response.ok || !['image/png', 'image/jpeg'].includes(type) || Number(response.headers.get('content-length') ?? 0) > AVATAR_MAX_BYTES) return null;
-    const body = Buffer.from(await response.arrayBuffer());
-    return body.length > 0 && body.length <= AVATAR_MAX_BYTES ? `data:${type};base64,${body.toString('base64')}` : null;
-  } catch {
-    return null;
-  }
 }
 
 /** The cover's data from a shown post: its first answer's excerpt cleaned, the stacked Rees' images fetched. */

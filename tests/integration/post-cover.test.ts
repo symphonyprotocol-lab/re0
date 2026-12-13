@@ -22,7 +22,7 @@ vi.mock('next/headers', () => ({
 vi.mock('@/lib/og/font', async (original) => {
   const actual = await original<typeof import('@/lib/og/font')>();
   const { fixtureOgFonts } = await import('../fixtures/og-offline');
-  return { ...actual, ogFonts: async () => fixtureOgFonts(actual.OG_FONT_FAMILY) };
+  return { ...actual, ogFonts: async () => fixtureOgFonts() };
 });
 offlineOgAssets();
 
