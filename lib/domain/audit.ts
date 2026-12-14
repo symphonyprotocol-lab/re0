@@ -111,6 +111,8 @@ export const AUDIT_ACTIONS = [
   'bounty.takedown_keep',
   'bounty.duplicate_clawback',
   'bounty.unban',
+  'sql.read',
+  'sql.write',
 ] as const;
 
 /** The steps of an administrator recovery; the console shows each for a week. */

@@ -52,6 +52,7 @@ const NEW = [
   'components/admin/cn-govern.css',
   'components/admin/cn-platform.css',
   'components/admin/cn-bounties.css',
+  'components/admin/cn-sql.css',
   'components/content/thread-card.css',
   'components/content/top-bar.css',
   'components/post-page/post-page.css',
