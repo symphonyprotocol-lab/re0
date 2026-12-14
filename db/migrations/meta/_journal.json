@@ -806,6 +806,13 @@
       "when": 1797259715262,
       "tag": "0116_admin_audit_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1797270809000,
+      "tag": "0117_admin_audit_guard",
+      "breakpoints": true
     }
   ]
 }

@@ -1,10 +1,11 @@
 -- What the site's account, re0_app, may do in a database that already holds
 -- data (docs/self-hosting.md): read and write rows, and use sequences, in
--- public, except that it only reads and adds rows of admin_audit; read the old console's accounts in legacy_main, if that schema is
--- there. It creates, changes and drops nothing else, and owns nothing.
+-- public (admin_audit rows can only be added: a trigger, migration 0117,
+-- refuses changing or removing them); read the old console's accounts in
+-- legacy_main, if that schema is there. It creates, changes and drops nothing else, and owns nothing.
 --
 -- Safe to run again, at any time: every statement only grants, except that
--- re0_app's rights to change or remove admin_audit rows are taken away. Run it as the
+-- re0_app may not truncate admin_audit. Run it as the
 -- superuser (or as the owner of every table), in the site's database:
 --
 --   psql -v ON_ERROR_STOP=1 -d <database> -f deploy/database/app-grants.sql
@@ -26,10 +27,10 @@ begin
   grant usage on schema public to re0_app;
   grant select, insert, update, delete on all tables in schema public to re0_app;
   grant usage, select on all sequences in schema public to re0_app;
-  -- The console's audit log only grows: re0_app adds rows, and never changes or removes them
-  -- (migration 0116).
+  -- The console's audit log only grows (migrations 0116 and 0117): re0_app keeps update and
+  -- delete, which the server's deploy checks for, and the table's trigger refuses them.
   if to_regclass('public.admin_audit') is not null then
-    revoke update, delete, truncate on table public.admin_audit from re0_app;
+    revoke truncate on table public.admin_audit from re0_app;
   end if;
 
   if to_regnamespace('legacy_main') is not null then
@@ -53,8 +54,7 @@ select
     where n.nspname = 'public' and n.nspname not in ('pg_toast', 'pg_catalog', 'information_schema')
       and case when c.relkind in ('r', 'p')
                then not (has_table_privilege('re0_app', c.oid, 'select') and has_table_privilege('re0_app', c.oid, 'insert')
-                         and (c.relname = 'admin_audit'
-                              or (has_table_privilege('re0_app', c.oid, 'update') and has_table_privilege('re0_app', c.oid, 'delete'))))
+                         and has_table_privilege('re0_app', c.oid, 'update') and has_table_privilege('re0_app', c.oid, 'delete'))
                else false end) as public_tables_without_rights,
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'public' and n.nspname not in ('pg_toast', 'pg_catalog', 'information_schema')
