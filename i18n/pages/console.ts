@@ -32,6 +32,7 @@ export const zh = {
     invites: '邀请与任务',
     'knowledge-costs': '知识处理成本',
     audit: '审计',
+    sql: 'SQL 查询',
     kyc: 'KYC 记录',
     payouts: '提现审核',
     'payout-history': '提现记录',
@@ -215,6 +216,8 @@ export const zh = {
     'bounty.takedown_keep': '下架拿过奖励的 Ree（不扣回）',
     'bounty.duplicate_clawback': '扣回重复领取的悬赏奖励',
     'bounty.unban': '解除悬赏禁止',
+    'sql.read': '执行只读 SQL',
+    'sql.write': '执行写入 SQL',
   },
   footer: 'RE0 CONSOLE · 所有时间为 UTC+8',
   administrators: {
@@ -272,6 +275,7 @@ export const en: Shape<typeof zh> = {
     invites: 'Invitations & tasks',
     'knowledge-costs': 'Knowledge costs',
     audit: 'Audit log',
+    sql: 'SQL query',
     kyc: 'KYC records',
     payouts: 'Payout review',
     'payout-history': 'Payout history',
@@ -455,6 +459,8 @@ export const en: Shape<typeof zh> = {
     'bounty.takedown_keep': 'Take down a bounty winner (no reclaim)',
     'bounty.duplicate_clawback': 'Reclaim a duplicate bounty reward',
     'bounty.unban': 'Lift a bounty ban',
+    'sql.read': 'Run read-only SQL',
+    'sql.write': 'Run writing SQL',
   },
   footer: 'RE0 CONSOLE · All times are UTC+8',
   administrators: {

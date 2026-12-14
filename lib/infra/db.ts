@@ -164,12 +164,17 @@ export function databaseOn(target: Pool): ReturnType<typeof overNeon> {
   return overNeon(target);
 }
 
-export function db() {
-  if (process.env.NODE_ENV === 'development') return databaseOn(developmentPool());
+/** The pool `db()` runs on. The console's SQL page takes a connection of its own from it (lib/services/admin-sql.ts). */
+export function currentPool(): Pool {
+  if (process.env.NODE_ENV === 'development') return developmentPool();
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL is not set');
   pool ??= createPool(url);
-  return databaseOn(pool);
+  return pool;
+}
+
+export function db() {
+  return databaseOn(currentPool());
 }
 
 export type Database = ReturnType<typeof db>;

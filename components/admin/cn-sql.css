@@ -1,0 +1,36 @@
+/*
+ * The console's SQL page (components/admin/sql-console.tsx). Fields, notes
+ * and panels are the kit's; this file holds the statement box, the mode row
+ * and the result grid, which has as many columns as the statement returned.
+ * Every class starts with `cn-sql`.
+ */
+
+.cn-sql { display: contents; }
+.cn-sql .ui-panel > :not(:first-child) { margin-top: 12px; }
+
+.cn-sql-rules { display: grid; gap: 4px; margin: 0; padding-left: 18px; color: var(--color-re-muted); font-size: 12.5px; line-height: 1.55; }
+
+.cn-sql-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.cn-sql-label { font-size: 12.5px; font-weight: 800; }
+
+.cn-sql-text { min-height: 160px; font-family: var(--font-jetbrains), ui-monospace, Menlo, monospace; font-size: 13px; tab-size: 2; white-space: pre; overflow-wrap: normal; overflow-x: auto; }
+.cn-sql-code { max-width: 160px; font-family: var(--font-jetbrains), ui-monospace, Menlo, monospace; letter-spacing: 0.12em; }
+
+.cn-sql-acts { display: flex; justify-content: flex-end; }
+
+.cn-sql-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+
+.cn-sql-error { display: grid; gap: 6px; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.cn-sql-error-text { margin: 0; color: var(--color-re-err-text); font-weight: 700; white-space: pre-wrap; }
+.cn-sql-error p { margin: 0; }
+
+/* The rows: their own scroll both ways, the header kept in view. */
+.cn-sql-scroll { max-height: min(70vh, 720px); overflow: auto; border: 1px solid var(--color-re-line); border-radius: 10px; background: var(--color-re-card); }
+.cn-sql-table { min-width: 100%; border-collapse: collapse; font-family: var(--font-jetbrains), ui-monospace, Menlo, monospace; font-size: 12px; }
+.cn-sql-table th,
+.cn-sql-table td { max-width: 420px; padding: 6px 10px; border-bottom: 1px solid var(--color-re-line); text-align: left; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cn-sql-table th { position: sticky; top: 0; z-index: 1; background: var(--color-re-bg); font-weight: 800; white-space: nowrap; }
+.cn-sql-table th small { display: block; color: var(--color-re-muted); font-weight: 500; font-size: 10.5px; }
+.cn-sql-table tbody tr:last-child td { border-bottom: 0; }
+.cn-sql-null { color: var(--color-re-muted); font-style: italic; }
+.cn-sql-none { color: var(--color-re-muted); text-align: center; }

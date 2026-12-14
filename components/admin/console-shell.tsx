@@ -19,7 +19,7 @@ import './console.css';
 
 export type ConsoleEnvironment = 'production' | 'preview' | 'development';
 
-type NavKey = 'overview' | 'traffic' | 'models' | 'firecrawl' | 'rate-limits' | 'pricing' | 'redeem-codes' | 'invites' | 'users' | 'verifications' | 'model-calls' | 'knowledge-costs' | 'kyc' | 'purchases' | 'payouts' | 'payout-history' | 'rees' | 'posts' | 'bounties' | 'audit' | 'administrators';
+type NavKey = 'overview' | 'traffic' | 'models' | 'firecrawl' | 'rate-limits' | 'pricing' | 'redeem-codes' | 'invites' | 'users' | 'verifications' | 'model-calls' | 'knowledge-costs' | 'kyc' | 'purchases' | 'payouts' | 'payout-history' | 'rees' | 'posts' | 'bounties' | 'audit' | 'sql' | 'administrators';
 /** In the mockup's navigation, not built yet: shown, never a link. */
 type SoonKey = 'mcp' | 'policy';
 type NavItem = { key: NavKey; icon: ConsoleIconName } | { key: SoonKey; icon: ConsoleIconName; soon: true; tag?: 'new' };
@@ -60,6 +60,7 @@ const NAV: { group: 'platform' | 'usageCosts' | 'trust' | 'governance'; items: N
       { key: 'mcp', icon: 'plug', soon: true, tag: 'new' },
       { key: 'policy', icon: 'shield', soon: true, tag: 'new' },
       { key: 'audit', icon: 'list' },
+      { key: 'sql', icon: 'term' },
       { key: 'administrators', icon: 'key' },
     ],
   },

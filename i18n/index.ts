@@ -10,6 +10,7 @@ import * as pricingAdmin from './pages/pricing-admin';
 import * as admin from './pages/admin';
 import * as firecrawl from './pages/firecrawl';
 import * as rateLimits from './pages/rate-limits';
+import * as sqlConsole from './pages/sql-console';
 import * as billing from './pages/billing';
 import * as chat from './pages/chat';
 import * as common from './pages/common';
@@ -93,7 +94,7 @@ const redesign = {
   reePage,
   ui,
 };
-const pages = { servicePricing, modelCalls, knowledgeCosts, pricingAdmin, common, login, dashboard, rees, reeSetup, knowledge, chat, settings, billing, site, legal, admin, firecrawl, rateLimits, discover, ...step5, ...step6, ...sharing, ...mcp, ...redeem, ...confirmations, ...invitations, ...v5, ...siteTraffic, ...redesign };
+const pages = { servicePricing, modelCalls, knowledgeCosts, pricingAdmin, common, login, dashboard, rees, reeSetup, knowledge, chat, settings, billing, site, legal, admin, firecrawl, rateLimits, sqlConsole, discover, ...step5, ...step6, ...sharing, ...mcp, ...redeem, ...confirmations, ...invitations, ...v5, ...siteTraffic, ...redesign };
 
 type Pages = typeof pages;
 export type Messages = { [K in keyof Pages]: Pages[K]['en'] };
