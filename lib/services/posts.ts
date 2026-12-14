@@ -37,7 +37,7 @@ import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { generateText } from 'ai';
-import { citationSnapshots, readsAsUncovered, type CitationSnapshot } from '@/lib/domain/answer';
+import { citationSnapshots, OPENS_WITH_GAP_PATTERN, readsAsUncovered, type CitationSnapshot } from '@/lib/domain/answer';
 import { InsufficientCredits } from '@/lib/domain/credits';
 import { isUuid } from '@/lib/domain/list';
 import { answerSummary, REE_EXAMPLE_READ_CHARS, REE_EXAMPLES, type ReeExample } from '@/lib/domain/ree-examples';
@@ -2272,6 +2272,11 @@ export async function reeAnsweredPosts(reeId: string, options: { before?: string
   return { items: await viewsOf(ordered, options.viewerId, { whole: false, onlyRee: reeId }), total: counted?.n ?? 0, next: rows.length > size ? rows[size - 1]!.answerId : null };
 }
 
+/** An answer that does not open by saying its sources lack what was asked (lib/domain/answer.ts `OPENS_WITH_GAP_PATTERN`): one a page may feature. */
+function opensWithoutGap(): SQL {
+  return sql`not (${answer.text} ~* ${OPENS_WITH_GAP_PATTERN})`;
+}
+
 /**
  * A share page's "大家问过的": the posts this Ree answered in their first
  * round, public ones only -- the pinned answer first, then the most helpful,
@@ -2289,8 +2294,8 @@ export async function reePostPicks(reeId: string, count: number, viewerId?: stri
     .from(answer)
     .innerJoin(ree, eq(ree.id, answer.reeId))
     .innerJoin(post, eq(post.id, answer.postId))
-    /* Never an answer that says its sources do not cover the question, however helpful or pinned (post_answer.uncovered). */
-    .where(and(base, eq(answer.uncovered, false)))
+    /* Never an answer that says its sources do not cover the question (post_answer.uncovered) or opens by saying so (`OPENS_WITH_GAP_PATTERN`), however helpful or pinned. */
+    .where(and(base, eq(answer.uncovered, false), opensWithoutGap()))
     .orderBy(sql`${answer.pinnedAt} is null`, desc(answer.helpfulCount), desc(answer.answeredAt), desc(answer.id))
     .limit(count);
   if (picked.length === 0) return { items: [], total: counted?.n ?? 0 };
@@ -2326,8 +2331,8 @@ export async function reeAnsweredExamples(reeId: string, count = REE_EXAMPLES): 
       .from(answer)
       .innerJoin(ree, eq(ree.id, answer.reeId))
       .innerJoin(post, eq(post.id, answer.postId))
-      /* Never an answer that says its sources do not cover the question, however helpful or pinned (post_answer.uncovered). */
-      .where(and(eq(answer.reeId, reeId), firstRound(), shownAnswer(), visiblePost(), eq(answer.uncovered, false), where))
+      /* Never an answer that says its sources do not cover the question (post_answer.uncovered) or opens by saying so, however helpful or pinned. */
+      .where(and(eq(answer.reeId, reeId), firstRound(), shownAnswer(), visiblePost(), eq(answer.uncovered, false), opensWithoutGap(), where))
       /* NULLS LAST as the index has it: a plain DESC (nulls first) would not match it, and every answer would be sorted. */
       .orderBy(sql`${answer.helpfulCount} desc nulls last`, sql`${answer.answeredAt} desc nulls last`, sql`${answer.id} desc nulls last`)
       .limit(limit);

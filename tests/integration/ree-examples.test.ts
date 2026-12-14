@@ -3,8 +3,9 @@
  * `reeAnsweredExamples`): only posts a search engine may index -- public,
  * published, not deleted, this Ree's first-round answer shown -- the pinned
  * one first, then the most helpful, then the newest; never an answer that
- * says its sources do not cover the question; the answer's opening only,
- * with its cited sources' titles. Read in index order (migration 0093).
+ * says its sources do not cover the question, or opens by saying so; the
+ * answer's opening only, with its cited sources' titles. Read in index
+ * order (migration 0093).
  */
 import { describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
@@ -58,13 +59,14 @@ describeWithDb('a Ree page\'s answered questions', () => {
     const helpful = await answered(reeId, owner, 'Most helpful answer [1].', { helpful: 9, at: old });
     const pinned = await answered(reeId, owner, 'Pinned answer [1].', { pinned: true });
     const refusal = await answered(reeId, owner, 'I cannot answer this from my sources.', { helpful: 50, uncovered: true });
+    const gap = await answered(reeId, owner, 'The provided passages do not mention that author; they cover the trial itself [1].', { helpful: 45 });
     const hidden = await answered(reeId, owner, 'Hidden answer.', { helpful: 40, hidden: true });
     const privatePost = await answered(reeId, owner, 'Private answer.', { helpful: 30, visibility: 'private' });
     const deleted = await answered(reeId, owner, 'Deleted post.', { helpful: 20, deleted: true });
 
     const examples = await reeAnsweredExamples(reeId);
     expect(examples.map((example) => example.postId)).toEqual([pinned, helpful, newest]);
-    for (const left of [refusal, hidden, privatePost, deleted]) expect(examples.map((example) => example.postId)).not.toContain(left);
+    for (const left of [refusal, gap, hidden, privatePost, deleted]) expect(examples.map((example) => example.postId)).not.toContain(left);
     expect(examples[0]).toMatchObject({ lang: 'en', summary: 'Pinned answer [1].' });
     expect(await reeAnsweredExamples(reeId, 2)).toHaveLength(2);
   });

@@ -177,6 +177,28 @@ export function readsAsUncovered(text: string): boolean {
 }
 
 /**
+ * An answer that opens by saying its sources do not hold what was asked --
+ * "The provided passages do not mention Horace Bleackley…",
+ * 「提供的资料没有提到……」 -- whatever follows it. Not `uncovered`: the Ree
+ * may go on to give part of an answer, and it is charged and counted as
+ * one. But it is never a page's example: not a Ree page's answered
+ * questions or its search snippet (`reeAnsweredExamples`), not a share
+ * page's picks (`reePostPicks`). On 2026-12-14, 19 of 61 sampled Ree pages
+ * whose description quoted an answer quoted one like this.
+ *
+ * Only the opening counts: an answer that notes a gap after answering
+ * ("… [1]. The passages do not give its price.") is an example like any
+ * other. Plain enough for both JavaScript and Postgres (`~*`).
+ */
+export const OPENS_WITH_GAP_PATTERN =
+  '^\\s*(the |these )?((provided|supplied|given|available|retrieved|attached) )?(knowledge )?(passages?|sources?|texts?|documents?|excerpts?|materials?|context)( (provided|supplied|given|here))? (do|does) not |^\\s*(提供的|所给的?|现有的?)?(资料|段落|文本|知识|来源)(里|中)?(并)?(没有|未)';
+const OPENS_WITH_GAP = new RegExp(OPENS_WITH_GAP_PATTERN, 'i');
+
+export function opensWithGap(text: string): boolean {
+  return OPENS_WITH_GAP.test(text);
+}
+
+/**
  * Whether a finished stream settles as no answer (review H3): it was the
  * sentinel from the start, or it ends on the sentinel after no more than a
  * short refusal was shown. A reply that showed more than `refusalChars`
