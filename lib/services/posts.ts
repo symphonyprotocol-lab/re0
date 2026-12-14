@@ -37,7 +37,7 @@ import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { generateText } from 'ai';
-import { citationSnapshots, OPENS_WITH_GAP_PATTERN, readsAsUncovered, type CitationSnapshot } from '@/lib/domain/answer';
+import { citationSnapshots, OPENS_WITH_GAP_CHARS, OPENS_WITH_GAP_PATTERN, readsAsUncovered, type CitationSnapshot } from '@/lib/domain/answer';
 import { InsufficientCredits } from '@/lib/domain/credits';
 import { isUuid } from '@/lib/domain/list';
 import { answerSummary, REE_EXAMPLE_READ_CHARS, REE_EXAMPLES, type ReeExample } from '@/lib/domain/ree-examples';
@@ -2272,9 +2272,13 @@ export async function reeAnsweredPosts(reeId: string, options: { before?: string
   return { items: await viewsOf(ordered, options.viewerId, { whole: false, onlyRee: reeId }), total: counted?.n ?? 0, next: rows.length > size ? rows[size - 1]!.answerId : null };
 }
 
-/** An answer that does not open by saying its sources lack what was asked (lib/domain/answer.ts `OPENS_WITH_GAP_PATTERN`): one a page may feature. */
+/**
+ * An answer that does not open by saying its sources lack what was asked
+ * (lib/domain/answer.ts `OPENS_WITH_GAP_PATTERN`): one a page may feature.
+ * Reads only the opening, so a long answer is not scanned whole.
+ */
 function opensWithoutGap(): SQL {
-  return sql`not (${answer.text} ~* ${OPENS_WITH_GAP_PATTERN})`;
+  return sql`not (left(${answer.text}, ${OPENS_WITH_GAP_CHARS}) ~* ${OPENS_WITH_GAP_PATTERN})`;
 }
 
 /**
@@ -2282,8 +2286,8 @@ function opensWithoutGap(): SQL {
  * round, public ones only -- the pinned answer first, then the most helpful,
  * then the newest (as the Q&A picks were chosen) -- each card showing this
  * Ree's answer; and how many there are in all. An answer that says its
- * sources do not cover the question is counted but never picked: the first
- * pick is the page's featured exchange.
+ * sources do not cover the question, or opens by saying so, is counted but
+ * never picked: the first pick is the page's featured exchange.
  */
 export async function reePostPicks(reeId: string, count: number, viewerId?: string): Promise<{ items: PostView[]; total: number }> {
   if (!isUuid(reeId)) return { items: [], total: 0 };
@@ -2309,11 +2313,12 @@ export async function reePostPicks(reeId: string, count: number, viewerId?: stri
  * the best few posts this Ree answered, picked as the share page picks them
  * (`reePostPicks`) -- the pinned answer first, then the most helpful, then
  * the newest; never an answer that says its sources do not cover the
- * question -- and only posts a search engine may index, as `postMetadata`
+ * question, or opens by saying so -- and only posts a search engine may index, as `postMetadata`
  * decides: public, published, not deleted, with this Ree's answer shown.
  * Runs on every Ree page, so it reads little: the question, the first
  * `REE_EXAMPLE_READ_CHARS` of the answer and its citations' numbers and
- * titles, at most `count` + 1 rows read in index order (migration 0093).
+ * titles, read in index order (migration 0093): `count` + 1 rows, and one
+ * more for each answer ahead of them that opens with a gap and is skipped.
  * Empty for a Ree that is not public.
  */
 export async function reeAnsweredExamples(reeId: string, count = REE_EXAMPLES): Promise<ReeExample[]> {

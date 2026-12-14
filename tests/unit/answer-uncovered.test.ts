@@ -65,6 +65,12 @@ describe('opensWithGap', () => {
       '  the sources do not say who built it.',
       '提供的资料没有提到这位作者的观点 [1]。',
       '资料中并没有关于价格的说明。',
+      "The passages don't mention a second edition.",
+      '**The provided passages do not mention** the author.',
+      'The  supplied  passages  do not contain that list.',
+      'There is no information in the provided passages about his death.',
+      '根据提供的资料，没有关于他晚年的记载。',
+      '所提供的资料中没有提到这个人。',
     ]) expect(opensWithGap(text), text).toBe(true);
   });
 
@@ -75,6 +81,11 @@ describe('opensWithGap', () => {
       'These passages describe three schools of tea [2].',
       'The text describes the tea-room as a fragile hut [3].',
       '资料里写到，茶室是一间简朴的小屋 [1]。',
+      'The documents do not need to be notarized if both parties sign in person [2].',
+      'The materials do not burn below 300°C [1].',
+      'Sources do not agree: Smith says 1802 [1], Jones 1804 [2].',
+      '来源未注明，但 [1] 引用了同一份手稿。',
+      '文本未经删节，全文见 [3]。',
       '',
     ]) expect(opensWithGap(text), text).toBe(false);
   });

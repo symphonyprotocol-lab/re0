@@ -188,10 +188,14 @@ export function readsAsUncovered(text: string): boolean {
  *
  * Only the opening counts: an answer that notes a gap after answering
  * ("… [1]. The passages do not give its price.") is an example like any
- * other. Plain enough for both JavaScript and Postgres (`~*`).
+ * other. The sources must be the subject and a word of telling ("mention",
+ * "contain", 提到…) must follow, so "The documents do not need to be
+ * notarized" is an answer. Plain enough for both JavaScript and Postgres
+ * (`~*`), which reads only the first `OPENS_WITH_GAP_CHARS` characters.
  */
 export const OPENS_WITH_GAP_PATTERN =
-  '^\\s*(the |these )?((provided|supplied|given|available|retrieved|attached) )?(knowledge )?(passages?|sources?|texts?|documents?|excerpts?|materials?|context)( (provided|supplied|given|here))? (do|does) not |^\\s*(提供的|所给的?|现有的?)?(资料|段落|文本|知识|来源)(里|中)?(并)?(没有|未)';
+  "^\\s*(\\*\\*)?\\s*(the +|these +)?((provided|supplied|given|available|retrieved|attached) +)?(knowledge +)?(passages?|sources?|texts?|documents?|excerpts?|materials?|context|information|content)( +(provided|supplied|given|here))? +(do|does) *(not|n't|n’t) +(mention|contain|include|say|state|describe|provide|specify|list|give|cover|discuss|address|explain|name|identify|offer|refer)|^\\s*(\\*\\*)?\\s*there +(is|are) +no +(information|mention|description|reference|details?|discussion) +(in|of|about|on)|^\\s*(\\*\\*)?\\s*(根据)?(所)?(提供的|所给的?|现有的?)?(资料|段落|文本|知识|来源)(里|中)?[，,]?\\s*(并)?(没有|未)(提到|提及|涉及|包含|说明|记载|描述|给出|关于|相关)";
+export const OPENS_WITH_GAP_CHARS = 300;
 const OPENS_WITH_GAP = new RegExp(OPENS_WITH_GAP_PATTERN, 'i');
 
 export function opensWithGap(text: string): boolean {

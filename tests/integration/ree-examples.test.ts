@@ -20,6 +20,7 @@ const { reeAnsweredExamples } = await import('@/lib/services/posts');
 const { db, schema } = await import('@/lib/infra/db');
 const { newReeDraft } = await import('@/lib/domain/ree');
 const { REE_EXAMPLE_READ_CHARS } = await import('@/lib/domain/ree-examples');
+const { OPENS_WITH_GAP_CHARS, OPENS_WITH_GAP_PATTERN, opensWithGap } = await import('@/lib/domain/answer');
 
 async function person() {
   const subject = uniqueName('p');
@@ -69,6 +70,25 @@ describeWithDb('a Ree page\'s answered questions', () => {
     for (const left of [refusal, gap, hidden, privatePost, deleted]) expect(examples.map((example) => example.postId)).not.toContain(left);
     expect(examples[0]).toMatchObject({ lang: 'en', summary: 'Pinned answer [1].' });
     expect(await reeAnsweredExamples(reeId, 2)).toHaveLength(2);
+  });
+
+  it('reads an opening gap in Postgres as JavaScript does', async () => {
+    const texts = [
+      'The provided passages do not mention Horace Bleackley [2].',
+      "The passages don't mention a second edition.",
+      '**The provided passages do not mention** the author.',
+      'There is no information in the provided passages about his death.',
+      '根据提供的资料，没有关于他晚年的记载。',
+      '所提供的资料中没有提到这个人。',
+      'The documents do not need to be notarized [2].',
+      'Sources do not agree: Smith says 1802 [1].',
+      '来源未注明，但 [1] 引用了同一份手稿。',
+      'DW200 is an access-control device [1]. The passages do not give its price.',
+    ];
+    for (const text of texts) {
+      const { rows: [row] } = await db().execute<{ gap: boolean }>(sql`select left(${text}, ${OPENS_WITH_GAP_CHARS}) ~* ${OPENS_WITH_GAP_PATTERN} as gap`);
+      expect(row!.gap, text).toBe(opensWithGap(text));
+    }
   });
 
   it('reads only the opening of a long answer, with the titles of its citations', async () => {
