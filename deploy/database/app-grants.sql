@@ -3,7 +3,8 @@
 -- public, except that it only reads and adds rows of admin_audit; read the old console's accounts in legacy_main, if that schema is
 -- there. It creates, changes and drops nothing else, and owns nothing.
 --
--- Safe to run again, at any time: every statement only grants. Run it as the
+-- Safe to run again, at any time: every statement only grants, except that
+-- re0_app's rights to change or remove admin_audit rows are taken away. Run it as the
 -- superuser (or as the owner of every table), in the site's database:
 --
 --   psql -v ON_ERROR_STOP=1 -d <database> -f deploy/database/app-grants.sql

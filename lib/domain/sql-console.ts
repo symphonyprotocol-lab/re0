@@ -70,8 +70,8 @@ export function isTimeout(code: string | null | undefined, message: string): boo
   return (code === '57014' && /statement timeout/i.test(message)) || (code === '55P03' && /lock timeout/i.test(message));
 }
 
-/** Command tags that open, end or split a transaction: the page runs its own, so these are refused. */
-export const TRANSACTION_COMMANDS: readonly string[] = ['BEGIN', 'START', 'COMMIT', 'ROLLBACK', 'SAVEPOINT', 'RELEASE', 'PREPARE'];
+/** Command tags that open, end or split a transaction: the page runs its own, so these are refused. (PREPARE TRANSACTION is refused by its words, before it runs.) */
+export const TRANSACTION_COMMANDS: readonly string[] = ['BEGIN', 'START', 'COMMIT', 'ROLLBACK', 'SAVEPOINT', 'RELEASE'];
 
 /** The cell as shown: at most `max` characters (code points, as Postgres's `left` counts), and whether it was longer. */
 export function cutCell(cell: string | null, max: number = SQL_CONSOLE_LIMITS.maxCellChars): { cell: string | null; cut: boolean } {

@@ -27,6 +27,8 @@ export function SqlConsole() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [outcome, setOutcome] = useState<SqlOutcome | null>(null);
+  /* Announced by the live region below, which is always there so screen readers notice it change. */
+  const [announce, setAnnounce] = useState('');
 
   const message = (data: { error?: string; retryAfter?: number }) => {
     const key = (data.error ?? 'failed') as keyof typeof m.errors;
@@ -44,6 +46,7 @@ export function SqlConsole() {
     setBusy(true);
     setError('');
     setOutcome(null);
+    setAnnounce('');
     try {
       const result = await api<{ outcome?: SqlOutcome; error?: string; retryAfter?: number }>('/api/admin/sql', {
         method: 'POST',
@@ -51,13 +54,15 @@ export function SqlConsole() {
       });
       if (result.ok && result.data.outcome) {
         setOutcome(result.data.outcome);
+        setAnnounce(result.data.outcome.ok ? `${summaryOf(result.data.outcome, m, n)} · ${fill(m.duration, { ms: n(result.data.outcome.durationMs) })}` : m.failed);
         if (ran === 'write') {
           setCode('');
           /* Back to read-only after each write, so the next run does not write by habit. */
           if (result.data.outcome.ok) setMode('read');
         }
       } else {
-        if (ran === 'write') setCode('');
+        /* A code the server checked is gone either way; one refused before that (busy, network) still works. */
+        if (ran === 'write' && (result.data.error === 'totp' || result.data.error === 'too_many_attempts')) setCode('');
         setError(result.status === 0 ? (ran === 'write' ? m.errors.network : m.errors.networkRead) : message(result.data));
       }
     } finally {
@@ -150,9 +155,22 @@ export function SqlConsole() {
           </div>
         </Panel>
       </form>
+      <p className="ui-sr" role="status" aria-live="polite">
+        {announce}
+      </p>
       {outcome && <SqlResult outcome={outcome} />}
     </>
   );
+}
+
+type Copy = ReturnType<typeof useI18n>['t']['sqlConsole'];
+
+/** One line for what a run did: the command and its rows. */
+function summaryOf(outcome: Extract<SqlOutcome, { ok: true }>, m: Copy, n: (value: number) => string): string {
+  const command = outcome.command ?? '—';
+  if (outcome.columns.length) return `${command} · ${fill(outcome.rows.length === 1 ? m.row : m.rows, { n: n(outcome.rows.length) })}`;
+  if (outcome.rowCount === null) return fill(m.noCount, { command });
+  return fill(outcome.rowCount === 1 ? m.affectedOne : m.affected, { command, n: n(outcome.rowCount) });
 }
 
 export function SqlResult({ outcome }: { outcome: SqlOutcome }) {
@@ -188,12 +206,7 @@ export function SqlResult({ outcome }: { outcome: SqlOutcome }) {
 
   const command = outcome.command ?? '—';
   const shown = outcome.rows.length;
-  const rows = (count: number) => fill(count === 1 ? m.row : m.rows, { n: n(count) });
-  const summary = outcome.columns.length
-    ? `${command} · ${rows(shown)}`
-    : outcome.rowCount === null
-      ? fill(m.noCount, { command })
-      : fill(outcome.rowCount === 1 ? m.affectedOne : m.affected, { command, n: n(outcome.rowCount) });
+  const summary = summaryOf(outcome, m, n);
   const notes = [
     outcome.truncated === 'rows' && fill(m.truncatedRows, { n: n(shown) }),
     outcome.truncated === 'size' && fill(m.truncatedSize, { chars: n(charsIn(locale)), n: n(shown) }),
@@ -211,9 +224,6 @@ export function SqlResult({ outcome }: { outcome: SqlOutcome }) {
         </span>
       }
     >
-      <p className="ui-sr" role="status">
-        {`${summary} · ${duration}`}
-      </p>
       {notes.map((note) => (
         <Note key={note} tone="warn">
           {note}

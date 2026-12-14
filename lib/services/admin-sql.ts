@@ -23,7 +23,8 @@
  * `write` mode the rest of the query is then run (MOVE ALL), so a query with
  * side effects is never committed half done. Any other statement (a write,
  * EXPLAIN, SHOW) runs as itself, and at most `maxRows` + 1 of its rows are
- * read. Statements that open or end a transaction are refused.
+ * read. Statements that open or end a transaction are refused: by their
+ * first word before anything runs, and by their command tag after.
  *
  * Every run, and every refused write, leaves an audit row with the SQL.
  */
@@ -130,7 +131,8 @@ class LimitedQuery extends (pg.Query as unknown as new (config: object, values: 
     connection.sync();
   }
   override handleError(error: Error, connection: Connection) {
-    if (!this.synced) {
+    /* Only an error the server sent: after the client's own read timeout the statement may still be running, and its end brings a Sync of its own. */
+    if (!this.synced && error instanceof pg.DatabaseError) {
       this.synced = true;
       connection.sync();
     }
@@ -145,9 +147,18 @@ class Refused extends Error {
   }
 }
 
+/** COMMIT answered ROLLBACK: the write did not happen. */
+class RolledBackAtCommit extends Error {}
+
+/** SQL kept in the record of a refused write: enough to know it, without letting refusals fill the log. */
+const REFUSED_SQL_CHARS = 2_000;
+
 function refusedAudit(administratorId: string, sql: string, refused: string): Promise<void> {
-  return audit(db(), { administratorId, action: 'sql.write', after: { sql: sql.slice(0, SQL_CONSOLE_LIMITS.maxSqlChars), refused } });
+  return audit(db(), { administratorId, action: 'sql.write', after: { sql: sql.slice(0, REFUSED_SQL_CHARS), sqlLength: sql.length, refused } });
 }
+
+/** Leading comments and blanks, then a word that opens, ends or splits a transaction. */
+const TRANSACTION_START = /^(?:\s+|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*(?:begin|start|commit|end|rollback|abort|savepoint|release|prepare\s+transaction)\b/i;
 
 export async function runConsoleSql(administrator: Administrator, input: { sql?: unknown; mode?: unknown; code?: unknown }, now = new Date()): Promise<SqlOutcome> {
   assertConsole(administrator);
@@ -162,6 +173,12 @@ export async function runConsoleSql(administrator: Administrator, input: { sql?:
   };
   if (typed.length > SQL_CONSOLE_LIMITS.maxSqlChars) return refuse('too_long');
   if (!text) return refuse('invalid_sql');
+  if (TRANSACTION_START.test(text)) {
+    /* Refused before anything runs, so a code is not spent on it either. */
+    const outcome: SqlFailure = { ok: false, mode, error: { code: null, message: 'transaction_control', detail: null, hint: null, position: null, timeout: false, refused: 'transaction_control' }, durationMs: 0 };
+    await audit(db(), { administratorId: administrator.id, action: mode === 'write' ? 'sql.write' : 'sql.read', after: { sql: text.slice(0, REFUSED_SQL_CHARS), sqlLength: text.length, error: { code: 'transaction_control' } } });
+    return outcome;
+  }
   if (running >= SQL_CONSOLE_LIMITS.concurrent) return refuse('busy');
   running += 1;
   try {
@@ -196,7 +213,11 @@ export async function runConsoleSql(administrator: Administrator, input: { sql?:
   }
 }
 
-/** A connection for this run only, from the same settings as the site's, that gives up a little after the statement's own limits. */
+/**
+ * A connection for this run only, straight to Postgres over TCP with the
+ * site's DATABASE_URL (as the server runs: DB_DRIVER=pg), that gives up a
+ * little after the statement's own limits.
+ */
 async function connect(): Promise<pg.Client> {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL is not set');
@@ -316,30 +337,30 @@ async function execute(client: pg.Client, administratorId: string, mode: SqlMode
 
     if (query) {
       /* What the query returns, before any of it runs. */
+      await budget();
       fields = (await q({ text: `fetch forward 0 from ${PROBE}`, rowMode: 'array', types: RAW_TYPES })).fields ?? [];
       let cursor = PROBE;
-      let perCell = Infinity;
       if (fields.length) {
-        /* The same query again, each cell cut by Postgres: `left` of its text. The newline ends a trailing comment. */
-        const head = `declare ${VIEW} no scroll cursor for select ${fields.map((_, index) => `left(re0_q.c${index}::text, ${maxCellChars + 1})`).join(', ')} from (\n`;
-        await q('savepoint re0_sql_view');
-        try {
-          await q(`close ${PROBE}`);
-          prefix = head.length;
-          await q(named(`${head}${sql}\n) as re0_q(${fields.map((_, index) => `c${index}`).join(', ')})`));
-          cursor = VIEW;
-          perCell = maxCellChars + 1;
-        } catch {
-          /* A query that cannot sit in a subquery is read as it is, a few rows at a time. */
-          await q('rollback to savepoint re0_sql_view');
-          prefix = probe.length;
-        }
+        /*
+         * The same query again, each cell cut by Postgres to its first characters, as its type prints it
+         * (`format('%s')` uses the output function, as a result does; `::text` would not, for booleans
+         * or inet). `num_nulls` keeps SQL NULL apart from a row of nulls. The newline ends a trailing
+         * comment. A query that cannot sit in a subquery fails here, with its error.
+         */
+        const cells = fields.map((_, index) => `case when num_nulls(re0_q.c${index}) = 1 then null else left(format('%s', re0_q.c${index}), ${maxCellChars + 1}) end`);
+        const head = `declare ${VIEW} no scroll cursor for select ${cells.join(', ')} from (\n`;
+        prefix = head.length;
+        await budget();
+        await q(named(`${head}${sql}\n) as re0_q(${fields.map((_, index) => `c${index}`).join(', ')})`));
+        await q(`close ${PROBE}`);
+        cursor = VIEW;
       }
+      const perCell = maxCellChars + 1;
       read = [];
       let chars = 0;
       for (;;) {
         const room = Math.max(1, Math.floor((maxChars - chars) / (Math.max(1, fields.length) * perCell)));
-        const want = Math.min(FETCH_BATCH, maxRows + 1 - read.length, perCell === Infinity ? 10 : room);
+        const want = Math.min(FETCH_BATCH, maxRows + 1 - read.length, room);
         await budget();
         const batch = await q({ text: `fetch forward ${want} from ${cursor}`, rowMode: 'array', types: RAW_TYPES });
         for (const row of batch.rows as (string | null)[][]) {
@@ -385,7 +406,7 @@ async function execute(client: pg.Client, administratorId: string, mode: SqlMode
         JSON.stringify({ sql, command, rows: rowCount, truncated, durationMs }),
       ]);
       const commit = await q('commit');
-      if (commit.command !== 'COMMIT') throw Object.assign(new Error('the transaction was rolled back at commit'), { code: '40000' });
+      if (commit.command !== 'COMMIT') throw new RolledBackAtCommit();
     } else {
       await q('rollback');
     }
@@ -395,6 +416,9 @@ async function execute(client: pg.Client, administratorId: string, mode: SqlMode
     await q('rollback').catch(() => undefined);
     if (error instanceof Refused) {
       return { outcome: { ok: false, mode, error: { code: null, message: error.reason, detail: null, hint: null, position: null, timeout: false, refused: error.reason }, durationMs }, audited: false };
+    }
+    if (error instanceof RolledBackAtCommit) {
+      return { outcome: { ok: false, mode, error: { code: '40000', message: 'the transaction was rolled back at COMMIT', detail: null, hint: null, position: null, timeout: false, refused: null }, durationMs }, audited: false };
     }
     if (!(error instanceof pg.DatabaseError)) {
       await audit(db(), { administratorId, action: mode === 'write' ? 'sql.write' : 'sql.read', after: { sql, error: { code: null, message: 'internal error' }, durationMs } });
@@ -406,7 +430,8 @@ async function execute(client: pg.Client, administratorId: string, mode: SqlMode
       outcome: {
         ok: false,
         mode,
-        error: { code: error.code ?? null, message, detail: error.detail ?? null, hint: error.hint ?? null, position, timeout: isTimeout(error.code, message), refused: null },
+        /* By its message, or, where the server's messages are not in English, by having used the whole budget. */
+        error: { code: error.code ?? null, message, detail: error.detail ?? null, hint: error.hint ?? null, position, timeout: isTimeout(error.code, message) || (error.code === '57014' && durationMs >= timeoutMs * 0.95), refused: null },
         durationMs,
       },
       audited: false,

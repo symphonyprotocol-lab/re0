@@ -18,6 +18,8 @@ describe('the console SQL page', () => {
     expect(zh).toContain('最多显示 1,000 行、共约 500 万个字符，每个单元格最多 20,000 个字符');
     expect(zh).toMatch(/role="radio"[^>]*aria-checked="true"[^>]*>.*只读/);
     expect(zh).not.toContain('one-time-code');
+    /* The live region is there before any result, so its change is announced. */
+    expect(zh).toMatch(/<p class="ui-sr" role="status" aria-live="polite"><\/p>/);
     const en = render('en', createElement(SqlConsole));
     expect(en).toContain('for at most 10 seconds');
     expect(en).toContain('At most 1,000 rows and about 5 million characters');
@@ -37,7 +39,6 @@ describe('the console SQL page', () => {
     expect(html).toContain('Only the first 2 rows are shown');
     expect(html).toContain('12 ms');
     expect(html).toContain('Some cells are longer than 20,000 characters');
-    expect(html).toContain('role="status"');
   });
 
   it('reports a write’s count and a failure’s SQLSTATE and position', () => {
@@ -65,6 +66,6 @@ describe('the console SQL page', () => {
     expect(query).toContain('SELECT · 1 row<');
     expect(query).toContain('The query had 50 rows; all of them ran and were committed.');
     const empty = render('zh', createElement(SqlResult, { outcome: { ok: true, mode: 'read', command: 'SELECT', columns: [], rows: [[], []], rowCount: 2, truncated: null, cellsCut: false, durationMs: 1 } }));
-    expect(empty).toContain('查询没有列（2 行）');
+    expect(empty).toContain('查询没有列。行数：2');
   });
 });

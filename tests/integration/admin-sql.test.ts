@@ -207,11 +207,25 @@ suite('the console SQL page', () => {
   });
 
   it('refuses statements that open or end a transaction', async () => {
-    for (const statement of ['commit', 'rollback', 'begin', 'savepoint x', 'release savepoint re0_sql']) {
+    for (const statement of ['commit', 'rollback', 'begin', 'savepoint x', 'release savepoint re0_sql', '/* note */ -- more\n  COMMIT', "prepare transaction 'held'", 'end']) {
       const outcome = await read(statement);
       expect(outcome, statement).toMatchObject({ ok: false, error: { refused: 'transaction_control' } });
     }
     expect((await lastAudit()).after).toMatchObject({ error: { code: 'transaction_control' } });
+    /* A prepared statement is not a transaction. */
+    expect(await read('prepare re0_p as select 1')).toMatchObject({ ok: true, command: 'PREPARE' });
+  });
+
+  it('shows values as Postgres prints them, through the cut', async () => {
+    const outcome = await read(`select true as yes, '10.0.0.1'::inet as address, 'ab'::char(3) as padded, row(null, null) as empty_row, null::int as nothing, '{"a": 1}'::jsonb as data -- trailing note`);
+    expect(outcome).toMatchObject({ ok: true, rows: [['t', '10.0.0.1', 'ab ', '(,)', null, '{"a": 1}']] });
+    expect(outcome.ok && outcome.columns.map((column) => column.type)).toEqual(['boolean', 'inet', 'character', 'record', 'integer', 'jsonb']);
+  });
+
+  it('gives a query’s own error when it cannot be read through the cut', async () => {
+    /* Planned as a query, refused inside a subquery: FOR UPDATE is not allowed with an aggregate there either way, so this checks only that the error is the statement's, not a missing cursor. */
+    const outcome = await read(`select * from ${table} where id = 0 limit 1 for update`);
+    expect(outcome.ok === false ? outcome.error.code : 'ok').not.toBe('34000');
   });
 
   it('writes only with a fresh TOTP code, and commits the write with its audit row', async () => {

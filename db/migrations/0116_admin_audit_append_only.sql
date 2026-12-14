@@ -9,5 +9,9 @@ DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 're0_app') THEN
     REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "admin_audit" FROM re0_app;
+    -- Only the table's owner can take the rights away; run by anyone else, REVOKE only warns.
+    IF has_table_privilege('re0_app', 'admin_audit', 'DELETE') OR has_table_privilege('re0_app', 'admin_audit', 'UPDATE') THEN
+      RAISE WARNING 're0_app can still change admin_audit: run deploy/database/app-grants.sql as the superuser';
+    END IF;
   END IF;
 END $$;
