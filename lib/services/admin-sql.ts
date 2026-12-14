@@ -1,29 +1,39 @@
 /**
  * The console's SQL page: one statement at a time, on a connection of its
- * own that is closed afterwards, so nothing the statement sets (a role, a
- * search path, a session setting) outlives it.
+ * own, opened for the run and closed after it, so nothing the statement sets
+ * (a role, a search path, a session setting, a lock) outlives it, and the
+ * site's pool is never used.
  *
  * - `read` runs in a READ ONLY transaction that is always rolled back:
- *   Postgres itself refuses any write. A savepoint around the statement
- *   keeps it in a subtransaction, where the transaction cannot be switched
- *   to read-write either.
+ *   Postgres refuses any change to data or tables. A savepoint around the
+ *   statement keeps it in a subtransaction, and a query has taken the
+ *   snapshot first, so the transaction cannot be switched to read-write.
  * - `write` needs a TOTP code from the administrator's authenticator, spent
- *   on use like a sign-in's (at most five wrong codes in 15 minutes), and
- *   commits together with its audit row: a write that cannot be audited is
- *   rolled back.
+ *   on use like a sign-in's, with at most five wrong codes in 15 minutes and
+ *   ten a day. It commits together with its audit row: a write that cannot
+ *   be audited is rolled back.
  *
  * The statement is sent as one extended-protocol query, which Postgres
  * refuses if it holds more than one. `statement_timeout` and `lock_timeout`
- * bound it. A query is read through a cursor, so at most `maxRows` + 1 rows
- * and about `maxChars` of text are ever fetched; any other statement (a
- * write, EXPLAIN, SHOW) runs as itself and its rows are cut afterwards.
+ * bound it, and the client gives up a few seconds after them.
+ *
+ * A query is read through a cursor that Postgres cuts each cell of to
+ * `maxCellChars` before sending it, in batches sized to what is left of
+ * `maxChars`, so the server process never holds more than about that. In
+ * `write` mode the rest of the query is then run (MOVE ALL), so a query with
+ * side effects is never committed half done. Any other statement (a write,
+ * EXPLAIN, SHOW) runs as itself, and at most `maxRows` + 1 of its rows are
+ * read. Statements that open or end a transaction are refused.
+ *
  * Every run, and every refused write, leaves an audit row with the SQL.
  */
+import pg from 'pg';
 import { and, eq, isNull, lt, or } from 'drizzle-orm';
-import { capRows, isTimeout, normaliseSql, SQL_CONSOLE_LIMITS, isSqlMode, type SqlMode } from '@/lib/domain/sql-console';
+import { PG_CONNECT_TIMEOUT_MS, pgConnection } from '@/lib/infra/db-driver';
+import { capRows, cutCell, isSqlMode, isTimeout, normaliseSql, positionInTyped, SQL_CONSOLE_LIMITS, TRANSACTION_COMMANDS, type SqlMode } from '@/lib/domain/sql-console';
 import { verifyTotpCounter } from '@/lib/domain/totp';
 import { openCredential } from '@/lib/infra/crypto/credentials';
-import { currentPool, db, schema } from '@/lib/infra/db';
+import { db, schema } from '@/lib/infra/db';
 import { assertConsole, audit, type Administrator } from '@/lib/services/admin';
 import { takeRateSlots } from '@/lib/services/rate-limit';
 
@@ -36,14 +46,16 @@ export interface SqlColumn {
 export interface SqlSuccess {
   ok: true;
   mode: SqlMode;
-  /** The command tag's verb (SELECT, UPDATE, EXPLAIN…), or null for an empty statement. */
+  /** The command tag's verb (SELECT, UPDATE, EXPLAIN…), or null when Postgres did not finish sending it. */
   command: string | null;
   columns: SqlColumn[];
   /** Every value as Postgres printed it; null is SQL NULL. */
   rows: (string | null)[][];
-  /** Rows returned or affected, as Postgres counted them; for a query read through the cursor, the rows read. */
+  /** Rows returned or affected, as Postgres counted them; for a read-only query, the rows read. Null if unknown. */
   rowCount: number | null;
   truncated: 'rows' | 'size' | null;
+  /** Some cells were longer than `maxCellChars` and are shown cut. */
+  cellsCut: boolean;
   durationMs: number;
 }
 
@@ -51,7 +63,7 @@ export interface SqlFailure {
   ok: false;
   mode: SqlMode;
   error: {
-    /** SQLSTATE. */
+    /** SQLSTATE, or null for a statement the page refused itself. */
     code: string | null;
     message: string;
     detail: string | null;
@@ -59,6 +71,8 @@ export interface SqlFailure {
     /** 1-based character in the text as it was sent to the page, when Postgres gives one. */
     position: number | null;
     timeout: boolean;
+    /** Set when the page refused the statement: it opens or ends a transaction. */
+    refused: 'transaction_control' | null;
   };
   durationMs: number;
 }
@@ -79,7 +93,12 @@ export class SqlConsoleError extends Error {
 /** Every value as the text Postgres sent: no dates, numbers or JSON reinterpreted. */
 const RAW_TYPES = { getTypeParser: () => (value: string) => value };
 const FETCH_BATCH = 250;
-const CURSOR = 're0_sql_console';
+const PROBE = 're0_sql_probe';
+const VIEW = 're0_sql_view';
+/** How long after the server's own timeout the client stops waiting for an answer. */
+const CLIENT_GRACE_MS = 5_000;
+/** Wrong codes for writes per administrator per day, on top of the 15-minute limit. */
+const TOTP_FAILURES_PER_DAY = 10;
 
 let running = 0;
 
@@ -88,22 +107,46 @@ export function sqlRunsInFlight(): number {
   return running;
 }
 
-interface PgError {
-  code?: unknown;
-  message?: unknown;
-  detail?: unknown;
-  hint?: unknown;
-  position?: unknown;
+type Field = { name: string; dataTypeID: number };
+type Result = { command: string | null; rowCount: number | null; rows: unknown[]; fields: Field[] };
+
+type Connection = { sync(): void };
+type PgQuery = { handlePortalSuspended(connection: Connection): void; handleError(error: Error, connection: Connection): void };
+
+/**
+ * A statement whose rows are read through one Execute of at most `rows`:
+ * where pg would ask for the next batch, the portal is closed instead.
+ * Postgres still runs the statement to the end (a write with RETURNING
+ * completes); only the rows sent are limited. pg sends no Sync after an
+ * error when `rows` is set, so this does, or the connection would wait for
+ * ever.
+ */
+class LimitedQuery extends (pg.Query as unknown as new (config: object, values: undefined, callback: (error: Error | null, result: Result) => void) => PgQuery) {
+  suspended = false;
+  private synced = false;
+  override handlePortalSuspended(connection: Connection) {
+    this.suspended = true;
+    this.synced = true;
+    connection.sync();
+  }
+  override handleError(error: Error, connection: Connection) {
+    if (!this.synced) {
+      this.synced = true;
+      connection.sync();
+    }
+    super.handleError(error, connection);
+  }
 }
 
-/** An error Postgres sent (it has a SQLSTATE), not one of the driver or the network. */
-function postgresError(error: unknown): error is Error & PgError {
-  return error instanceof Error && typeof (error as PgError).code === 'string' && /^[0-9A-Z]{5}$/.test((error as PgError).code as string);
+/** A statement refused by the page, raised inside the run so the transaction is rolled back. */
+class Refused extends Error {
+  constructor(readonly reason: 'transaction_control') {
+    super(reason);
+  }
 }
 
-interface QueryClient {
-  query(config: unknown, values?: unknown[]): Promise<{ command: string | null; rowCount: number | null; rows: unknown[]; fields?: { name: string; dataTypeID: number }[] }>;
-  release(destroy?: boolean | Error): void;
+function refusedAudit(administratorId: string, sql: string, refused: string): Promise<void> {
+  return audit(db(), { administratorId, action: 'sql.write', after: { sql: sql.slice(0, SQL_CONSOLE_LIMITS.maxSqlChars), refused } });
 }
 
 export async function runConsoleSql(administrator: Administrator, input: { sql?: unknown; mode?: unknown; code?: unknown }, now = new Date()): Promise<SqlOutcome> {
@@ -111,27 +154,81 @@ export async function runConsoleSql(administrator: Administrator, input: { sql?:
   if (!isSqlMode(input.mode)) throw new SqlConsoleError('invalid_mode');
   const mode = input.mode;
   const typed = typeof input.sql === 'string' ? input.sql : '';
-  if (typed.length > SQL_CONSOLE_LIMITS.maxSqlChars) throw new SqlConsoleError('too_long');
   const text = normaliseSql(typed);
-  if (!text) throw new SqlConsoleError('invalid_sql');
-  const action = mode === 'write' ? 'sql.write' : 'sql.read';
-
-  if (running >= SQL_CONSOLE_LIMITS.concurrent) throw new SqlConsoleError('busy');
+  /* A refused write is recorded too; a refused read never reached the database. */
+  const refuse = async (code: 'invalid_sql' | 'too_long' | 'busy' | 'totp') => {
+    if (mode === 'write') await refusedAudit(administrator.id, typed, code);
+    throw new SqlConsoleError(code);
+  };
+  if (typed.length > SQL_CONSOLE_LIMITS.maxSqlChars) return refuse('too_long');
+  if (!text) return refuse('invalid_sql');
+  if (running >= SQL_CONSOLE_LIMITS.concurrent) return refuse('busy');
   running += 1;
   try {
-    if (mode === 'write') await spendCode(administrator, typeof input.code === 'string' ? input.code : '', text, now);
-    const leading = typed.length - typed.trimStart().length;
-    return await execute(administrator.id, action, mode, text, leading);
+    const code = typeof input.code === 'string' ? input.code.trim() : '';
+    /* A code that cannot be one is refused before it takes one of the wrong-code tries. */
+    if (mode === 'write' && !/^\d{6}$/.test(code)) return await refuse('totp');
+    const action = mode === 'write' ? 'sql.write' : 'sql.read';
+    let client: pg.Client;
+    try {
+      client = await connect();
+    } catch (error) {
+      await audit(db(), { administratorId: administrator.id, action, after: { sql: text, error: { code: null, message: 'could not connect' } } });
+      throw error;
+    }
+    try {
+      /* Connected first, so a code is never spent on a run that cannot start. */
+      if (mode === 'write') await spendCode(administrator, code, text, now);
+      const leading = Array.from(typed.slice(0, typed.length - typed.trimStart().length)).length;
+      const { outcome, audited } = await execute(client, administrator.id, mode, text, leading);
+      if (!audited) {
+        const after = outcome.ok
+          ? { sql: text, command: outcome.command, rows: outcome.rowCount, truncated: outcome.truncated, durationMs: outcome.durationMs }
+          : { sql: text, error: { code: outcome.error.code ?? outcome.error.refused, message: outcome.error.message }, durationMs: outcome.durationMs };
+        await audit(db(), { administratorId: administrator.id, action, target: outcome.ok ? outcome.command : null, after });
+      }
+      return outcome;
+    } finally {
+      await close(client);
+    }
   } finally {
     running -= 1;
   }
 }
 
+/** A connection for this run only, from the same settings as the site's, that gives up a little after the statement's own limits. */
+async function connect(): Promise<pg.Client> {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error('DATABASE_URL is not set');
+  const client = new pg.Client({
+    ...pgConnection(url),
+    connectionTimeoutMillis: PG_CONNECT_TIMEOUT_MS,
+    query_timeout: SQL_CONSOLE_LIMITS.timeoutMs + CLIENT_GRACE_MS,
+    application_name: 're0-sql-console',
+  });
+  client.on('error', () => undefined);
+  await client.connect();
+  return client;
+}
+
+/** Closed, never pooled; a server that does not answer the goodbye is cut off. */
+async function close(client: pg.Client): Promise<void> {
+  const ended = client.end().catch(() => undefined);
+  const late = new Promise<'late'>((resolve) => setTimeout(() => resolve('late'), 2_000).unref());
+  if ((await Promise.race([ended, late])) === 'late') (client as unknown as { connection?: { stream?: { destroy(): void } } }).connection?.stream?.destroy();
+}
+
 /** A write's TOTP code: throttled per administrator, and spent so it cannot be used again (for a sign-in either). */
 async function spendCode(administrator: Administrator, code: string, sql: string, now: Date): Promise<void> {
-  const slots = await takeRateSlots([{ key: `sql-console-totp:${administrator.id}`, limit: SQL_CONSOLE_LIMITS.totpFailures, windowSeconds: SQL_CONSOLE_LIMITS.totpWindowSeconds }], now);
+  const slots = await takeRateSlots(
+    [
+      { key: `sql-console-totp:${administrator.id}`, limit: SQL_CONSOLE_LIMITS.totpFailures, windowSeconds: SQL_CONSOLE_LIMITS.totpWindowSeconds },
+      { key: `sql-console-totp-day:${administrator.id}`, limit: TOTP_FAILURES_PER_DAY, windowSeconds: 24 * 60 * 60 },
+    ],
+    now,
+  );
   if (!slots.ok) {
-    await audit(db(), { administratorId: administrator.id, action: 'sql.write', after: { sql, refused: 'too_many_attempts' } });
+    await refusedAudit(administrator.id, sql, 'too_many_attempts');
     throw new SqlConsoleError('too_many_attempts', slots.retryAfter);
   }
   const database = db();
@@ -158,122 +255,173 @@ async function spendCode(administrator: Administrator, code: string, sql: string
           )
           .returning({ id: schema.administrator.id });
   if (!spent) {
-    await audit(database, { administratorId: administrator.id, action: 'sql.write', after: { sql, refused: 'totp' } });
+    await refusedAudit(administrator.id, sql, 'totp');
     throw new SqlConsoleError('totp');
   }
-  /* Not a failure: give back the slot this attempt held. */
+  /* Not a failure: give back the slots this attempt held. */
   await slots.release();
 }
 
-async function execute(administratorId: string, action: 'sql.read' | 'sql.write', mode: SqlMode, sql: string, leading: number): Promise<SqlOutcome> {
-  const client = (await currentPool().connect()) as unknown as QueryClient;
-  const { timeoutMs, lockTimeoutMs, maxRows, maxChars } = SQL_CONSOLE_LIMITS;
+/**
+ * The run itself. A successful write is audited inside its transaction
+ * (`audited: true`); everything else is left for the caller to audit, so a
+ * failure to write that record is never taken for the statement's.
+ */
+async function execute(client: pg.Client, administratorId: string, mode: SqlMode, sql: string, leading: number): Promise<{ outcome: SqlOutcome; audited: boolean }> {
+  const { timeoutMs, lockTimeoutMs, maxRows, maxChars, maxCellChars } = SQL_CONSOLE_LIMITS;
+  const q = (config: unknown, values?: unknown[]) => client.query(config as string, values) as unknown as Promise<Result>;
   let started = performance.now();
   const elapsed = () => Math.round(performance.now() - started);
+  const remaining = () => String(Math.max(1, Math.ceil(timeoutMs - (performance.now() - started))));
+  const budget = () => q(`select set_config('statement_timeout', $1, true)`, [remaining()]);
   let statement = 0;
   const named = (text: string) => ({ name: `re0_sql_${(statement += 1)}`, text, rowMode: 'array', types: RAW_TYPES });
-  let viaCursor = false;
+  /* Characters before the statement in what was last sent, for Postgres's error positions. */
+  let prefix: number | null = null;
   try {
-    await client.query(`begin isolation level read committed ${mode === 'read' ? 'read only' : 'read write'}`);
+    await q(`begin isolation level read committed ${mode === 'read' ? 'read only' : 'read write'}`);
     /* A query, not SET: it takes the transaction's snapshot, after which it cannot become read-write. */
-    await client.query(`select set_config('statement_timeout', $1, true), set_config('lock_timeout', $2, true), set_config('idle_in_transaction_session_timeout', $3, true), set_config('TimeZone', 'UTC', true)`, [
+    await q(`select set_config('statement_timeout', $1, true), set_config('lock_timeout', $2, true), set_config('idle_in_transaction_session_timeout', $3, true), set_config('TimeZone', 'UTC', true)`, [
       String(timeoutMs),
       String(lockTimeoutMs),
       String(timeoutMs * 3),
     ]);
-    await client.query(`savepoint ${CURSOR}`);
+    await q('savepoint re0_sql');
     started = performance.now();
+
+    let query = true;
+    const probe = `declare ${PROBE} no scroll cursor for `;
+    prefix = probe.length;
+    try {
+      /* Only a query can follow DECLARE. It is planned here, not run. */
+      await q(named(probe + sql));
+    } catch (error) {
+      /* Not a query (a write, EXPLAIN, SHOW): it runs as itself below. Any other failure is the statement's own. */
+      if (!(error instanceof pg.DatabaseError) || (error.code !== '42601' && error.code !== '0A000')) throw error;
+      query = false;
+      await q('rollback to savepoint re0_sql');
+    }
 
     let command: string | null;
     let rowCount: number | null;
-    let fields: { name: string; dataTypeID: number }[];
+    let fields: Field[];
     let read: (string | null)[][];
-    viaCursor = true;
-    try {
-      /* Only a query can follow DECLARE; anything else fails here, before it runs, and runs as itself below. */
-      await client.query(named(`declare ${CURSOR} no scroll cursor for ${sql}`));
-    } catch {
-      viaCursor = false;
-      await client.query(`rollback to savepoint ${CURSOR}`);
-    }
-    if (viaCursor) {
+    let cellsCut = false;
+    const cut = (row: (string | null)[]) =>
+      row.map((value) => {
+        const { cell, cut: shortened } = cutCell(value, maxCellChars);
+        cellsCut ||= shortened;
+        return cell;
+      });
+
+    if (query) {
+      /* What the query returns, before any of it runs. */
+      fields = (await q({ text: `fetch forward 0 from ${PROBE}`, rowMode: 'array', types: RAW_TYPES })).fields ?? [];
+      let cursor = PROBE;
+      let perCell = Infinity;
+      if (fields.length) {
+        /* The same query again, each cell cut by Postgres: `left` of its text. The newline ends a trailing comment. */
+        const head = `declare ${VIEW} no scroll cursor for select ${fields.map((_, index) => `left(re0_q.c${index}::text, ${maxCellChars + 1})`).join(', ')} from (\n`;
+        await q('savepoint re0_sql_view');
+        try {
+          await q(`close ${PROBE}`);
+          prefix = head.length;
+          await q(named(`${head}${sql}\n) as re0_q(${fields.map((_, index) => `c${index}`).join(', ')})`));
+          cursor = VIEW;
+          perCell = maxCellChars + 1;
+        } catch {
+          /* A query that cannot sit in a subquery is read as it is, a few rows at a time. */
+          await q('rollback to savepoint re0_sql_view');
+          prefix = probe.length;
+        }
+      }
       read = [];
-      fields = [];
       let chars = 0;
       for (;;) {
-        const remaining = Math.max(1, Math.ceil(timeoutMs - (performance.now() - started)));
-        await client.query(`select set_config('statement_timeout', $1, true)`, [String(remaining)]);
-        const want = Math.min(FETCH_BATCH, maxRows + 1 - read.length);
-        const batch = await client.query({ text: `fetch forward ${want} from ${CURSOR}`, rowMode: 'array', types: RAW_TYPES });
-        if (!fields.length) fields = batch.fields ?? [];
+        const room = Math.max(1, Math.floor((maxChars - chars) / (Math.max(1, fields.length) * perCell)));
+        const want = Math.min(FETCH_BATCH, maxRows + 1 - read.length, perCell === Infinity ? 10 : room);
+        await budget();
+        const batch = await q({ text: `fetch forward ${want} from ${cursor}`, rowMode: 'array', types: RAW_TYPES });
         for (const row of batch.rows as (string | null)[][]) {
-          read.push(row);
-          chars += row.reduce((sum, cell) => sum + (cell?.length ?? 0), 0);
+          const shown = cut(row);
+          read.push(shown);
+          chars += shown.reduce((sum, cell) => sum + (cell?.length ?? 0), 0);
         }
         if (batch.rows.length < want || read.length > maxRows || chars > maxChars) break;
       }
       command = 'SELECT';
-      rowCount = null;
+      rowCount = read.length;
+      if (mode === 'write') {
+        /* The rest of it runs too, so what is committed is the whole query, not the rows that were shown. */
+        await budget();
+        const moved = await q(`move forward all in ${cursor}`);
+        rowCount = read.length + (moved.rowCount ?? 0);
+      }
     } else {
-      const result = await client.query(named(sql));
-      command = result.command || null;
-      rowCount = typeof result.rowCount === 'number' ? result.rowCount : null;
+      prefix = 0;
+      await budget();
+      const result = await new Promise<Result & { suspended: boolean }>((resolve, reject) => {
+        const limited = new LimitedQuery({ ...named(sql), rows: maxRows + 1 }, undefined, (error, done) => (error ? reject(error) : resolve({ ...done, suspended: limited.suspended })));
+        client.query(limited as never);
+      });
+      const tag = result.command || (result.suspended ? (sql.match(/^[a-z]+/i)?.[0].toUpperCase() ?? null) : null);
+      if (tag && TRANSACTION_COMMANDS.includes(tag)) throw new Refused('transaction_control');
+      command = tag;
+      rowCount = result.suspended ? null : typeof result.rowCount === 'number' ? result.rowCount : null;
       fields = result.fields ?? [];
-      read = (result.rows ?? []) as (string | null)[][];
+      read = ((result.rows ?? []) as (string | null)[][]).map(cut);
     }
     const durationMs = elapsed();
     const { rows, truncated } = capRows(read, { maxRows, maxChars });
-    if (viaCursor) rowCount = rows.length;
-    const outcome = { ok: true as const, mode, command, rowCount, truncated, durationMs };
+    if (mode === 'read' && query) rowCount = rows.length;
+    prefix = null;
 
     if (mode === 'write') {
       /* In the transaction, so the write and its record commit together. Qualified, whatever search_path the statement set. */
-      await client.query('insert into public.admin_audit (administrator_id, action, target, after) values ($1, $2, $3, $4::jsonb)', [
+      await q('insert into public.admin_audit (administrator_id, action, target, after) values ($1, $2, $3, $4::jsonb)', [
         administratorId,
-        action,
+        'sql.write',
         command,
         JSON.stringify({ sql, command, rows: rowCount, truncated, durationMs }),
       ]);
-      const commit = await client.query('commit');
+      const commit = await q('commit');
       if (commit.command !== 'COMMIT') throw Object.assign(new Error('the transaction was rolled back at commit'), { code: '40000' });
     } else {
-      await client.query('rollback');
-      await audit(db(), { administratorId, action, target: command, after: { sql, command, rows: rowCount, truncated, durationMs } });
+      await q('rollback');
     }
-    return { ...outcome, columns: await columnsOf(client, fields), rows };
+    return { outcome: { ok: true, mode, command, columns: await columnsOf(client, fields), rows, rowCount, truncated, cellsCut, durationMs }, audited: mode === 'write' };
   } catch (error) {
     const durationMs = elapsed();
-    await client.query('rollback').catch(() => undefined);
-    if (!postgresError(error)) {
-      await audit(db(), { administratorId, action, after: { sql, error: { code: null, message: 'internal error' }, durationMs } });
+    await q('rollback').catch(() => undefined);
+    if (error instanceof Refused) {
+      return { outcome: { ok: false, mode, error: { code: null, message: error.reason, detail: null, hint: null, position: null, timeout: false, refused: error.reason }, durationMs }, audited: false };
+    }
+    if (!(error instanceof pg.DatabaseError)) {
+      await audit(db(), { administratorId, action: mode === 'write' ? 'sql.write' : 'sql.read', after: { sql, error: { code: null, message: 'internal error' }, durationMs } });
       throw error;
     }
-    const position = typeof error.position === 'string' && /^\d+$/.test(error.position) ? Number(error.position) : null;
-    const failure: SqlFailure['error'] = {
-      code: error.code as string,
-      message: String(error.message ?? ''),
-      detail: typeof error.detail === 'string' ? error.detail : null,
-      hint: typeof error.hint === 'string' ? error.hint : null,
-      /* Through the cursor the text had a prefix: positions are kept only for the statement run as itself. */
-      position: position === null || viaCursor ? null : position + leading,
-      timeout: isTimeout(error.code as string),
+    const message = error.message;
+    const position = error.position && /^\d+$/.test(error.position) && prefix !== null ? positionInTyped(Number(error.position), prefix, sql, leading) : null;
+    return {
+      outcome: {
+        ok: false,
+        mode,
+        error: { code: error.code ?? null, message, detail: error.detail ?? null, hint: error.hint ?? null, position, timeout: isTimeout(error.code, message), refused: null },
+        durationMs,
+      },
+      audited: false,
     };
-    await audit(db(), { administratorId, action, after: { sql, error: { code: failure.code, message: failure.message }, durationMs } });
-    return { ok: false, mode, error: failure, durationMs };
-  } finally {
-    /* Closed, not pooled: nothing the statement set reaches the site's own queries. */
-    client.release(true);
   }
 }
 
 /** Column names with Postgres's names for their types, looked up after the transaction (a failure only loses the names). */
-async function columnsOf(client: QueryClient, fields: { name: string; dataTypeID: number }[]): Promise<SqlColumn[]> {
+async function columnsOf(client: pg.Client, fields: Field[]): Promise<SqlColumn[]> {
   const names = new Map<number, string>();
   const oids = [...new Set(fields.map((field) => field.dataTypeID))];
   if (oids.length) {
     try {
-      const result = await client.query('select oid::int8::text as oid, pg_catalog.format_type(oid, null) as name from pg_catalog.pg_type where oid = any($1::oid[])', [oids]);
-      for (const row of result.rows as { oid: string; name: string }[]) names.set(Number(row.oid), row.name);
+      const result = await client.query<{ oid: string; name: string }>('select oid::int8::text as oid, pg_catalog.format_type(oid, null) as name from pg_catalog.pg_type where oid = any($1::oid[])', [oids]);
+      for (const row of result.rows) names.set(Number(row.oid), row.name);
     } catch {
       /* The numbers will do. */
     }

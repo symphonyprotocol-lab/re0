@@ -13,7 +13,8 @@ import './cn-sql.css';
 
 const SECONDS = SQL_CONSOLE_LIMITS.timeoutMs / 1000;
 const LOCK_SECONDS = SQL_CONSOLE_LIMITS.lockTimeoutMs / 1000;
-const MB = Math.round(SQL_CONSOLE_LIMITS.maxChars / 1_000_000);
+/** `maxChars` as the copy says it: 万 in Chinese, millions in English. */
+const charsIn = (locale: string) => (locale === 'zh' ? SQL_CONSOLE_LIMITS.maxChars / 10_000 : SQL_CONSOLE_LIMITS.maxChars / 1_000_000);
 
 /** `/admin/sql`: a statement, read-only or a write with a TOTP code, and what came back. */
 export function SqlConsole() {
@@ -35,10 +36,14 @@ export function SqlConsole() {
     return text;
   };
 
+  const ready = !!sql.trim() && (mode === 'read' || /^\d{6}$/.test(code));
   const run = async () => {
-    if (busy) return;
+    /* The shortcut skips the button's checks, so they are made here too: an empty or partial code never reaches the server. */
+    if (busy || !ready) return;
+    const ran = mode;
     setBusy(true);
     setError('');
+    setOutcome(null);
     try {
       const result = await api<{ outcome?: SqlOutcome; error?: string; retryAfter?: number }>('/api/admin/sql', {
         method: 'POST',
@@ -46,9 +51,14 @@ export function SqlConsole() {
       });
       if (result.ok && result.data.outcome) {
         setOutcome(result.data.outcome);
-        if (mode === 'write') setCode('');
+        if (ran === 'write') {
+          setCode('');
+          /* Back to read-only after each write, so the next run does not write by habit. */
+          if (result.data.outcome.ok) setMode('read');
+        }
       } else {
-        setError(result.status === 0 ? m.errors.network : message(result.data));
+        if (ran === 'write') setCode('');
+        setError(result.status === 0 ? (ran === 'write' ? m.errors.network : m.errors.networkRead) : message(result.data));
       }
     } finally {
       setBusy(false);
@@ -72,7 +82,7 @@ export function SqlConsole() {
         <Panel>
           <ul className="cn-sql-rules">
             <li>{fill(m.rules.one, { seconds: n(SECONDS), lock: n(LOCK_SECONDS) })}</li>
-            <li>{fill(m.rules.rows, { rows: n(SQL_CONSOLE_LIMITS.maxRows), mb: n(MB) })}</li>
+            <li>{fill(m.rules.rows, { rows: n(SQL_CONSOLE_LIMITS.maxRows), chars: n(charsIn(locale)), cell: n(SQL_CONSOLE_LIMITS.maxCellChars) })}</li>
             <li>{m.rules.read}</li>
             <li>{m.rules.write}</li>
           </ul>
@@ -119,11 +129,11 @@ export function SqlConsole() {
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   pattern="\d{6}"
-                  maxLength={6}
+                  maxLength={12}
                   required
                   aria-describedby={fieldNote('sql-code')}
                   value={code}
-                  onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
+                  onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
                 />
               </Field>
             </>
@@ -134,7 +144,7 @@ export function SqlConsole() {
             </Note>
           )}
           <div className="cn-sql-acts">
-            <Button type="submit" look={mode === 'write' ? 'danger' : 'primary'} icon="play" busy={busy} disabled={busy || !sql.trim() || (mode === 'write' && code.length !== 6)}>
+            <Button type="submit" look={mode === 'write' ? 'danger' : 'primary'} icon="play" busy={busy} disabled={busy || !ready}>
               {mode === 'write' ? m.runWrite : m.run}
             </Button>
           </div>
@@ -153,14 +163,14 @@ export function SqlResult({ outcome }: { outcome: SqlOutcome }) {
 
   if (!outcome.ok) {
     const { error } = outcome;
+    const headline = error.refused === 'transaction_control' ? m.transactionControl : error.timeout ? fill(m.timeout, { seconds: n(SECONDS), lock: n(LOCK_SECONDS) }) : error.message;
+    const facts = [error.code && fill(m.sqlstate, { code: error.code }), error.position !== null && fill(m.position, { n: n(error.position) })].filter(Boolean).join(' · ');
     return (
       <Panel title={m.failed} small={duration}>
         <div className="cn-sql-error" role="alert">
-          <p className="cn-sql-error-text">{error.timeout ? fill(m.timeout, { seconds: n(SECONDS), lock: n(LOCK_SECONDS) }) : error.message}</p>
+          <p className="cn-sql-error-text">{headline}</p>
           {error.timeout && <p className="cn-mono">{error.message}</p>}
-          <Fine>
-            {[error.code && fill(m.sqlstate, { code: error.code }), error.position !== null && fill(m.position, { n: n(error.position) })].filter(Boolean).join(' · ')}
-          </Fine>
+          {facts && <Fine>{facts}</Fine>}
           {error.detail && (
             <p>
               <b>{m.detail}</b> {error.detail}
@@ -176,25 +186,41 @@ export function SqlResult({ outcome }: { outcome: SqlOutcome }) {
     );
   }
 
-  const count = outcome.rowCount === null ? null : n(outcome.rowCount);
   const command = outcome.command ?? '—';
-  const summary = outcome.columns.length ? fill(m.rows, { n: n(outcome.rows.length) }) : count === null ? fill(m.noCount, { command }) : fill(m.affected, { command, n: count });
+  const shown = outcome.rows.length;
+  const rows = (count: number) => fill(count === 1 ? m.row : m.rows, { n: n(count) });
+  const summary = outcome.columns.length
+    ? `${command} · ${rows(shown)}`
+    : outcome.rowCount === null
+      ? fill(m.noCount, { command })
+      : fill(outcome.rowCount === 1 ? m.affectedOne : m.affected, { command, n: n(outcome.rowCount) });
+  const notes = [
+    outcome.truncated === 'rows' && fill(m.truncatedRows, { n: n(shown) }),
+    outcome.truncated === 'size' && fill(m.truncatedSize, { chars: n(charsIn(locale)), n: n(shown) }),
+    outcome.cellsCut && fill(m.cellsCut, { n: n(SQL_CONSOLE_LIMITS.maxCellChars) }),
+    outcome.mode === 'write' && outcome.columns.length > 0 && outcome.rowCount !== null && outcome.rowCount > shown && fill(m.totalRows, { n: n(outcome.rowCount) }),
+  ].filter((note): note is string => !!note);
   return (
     <Panel
       title={m.result}
       small={
         <span className="cn-sql-meta">
           <Badge tone={outcome.mode === 'write' ? 'warn' : 'mute'}>{outcome.mode === 'write' ? m.committed : m.rolledBack}</Badge>
-          <span>{outcome.columns.length ? `${command} · ${summary}` : summary}</span>
+          <span>{summary}</span>
           <span>{duration}</span>
         </span>
       }
     >
-      {outcome.truncated && (
-        <Note tone="warn">{outcome.truncated === 'rows' ? fill(m.truncatedRows, { n: n(outcome.rows.length) }) : fill(m.truncatedSize, { mb: n(MB), n: n(outcome.rows.length) })}</Note>
-      )}
+      <p className="ui-sr" role="status">
+        {`${summary} · ${duration}`}
+      </p>
+      {notes.map((note) => (
+        <Note key={note} tone="warn">
+          {note}
+        </Note>
+      ))}
       {!outcome.columns.length ? (
-        <Fine>{m.noColumns}</Fine>
+        <Fine>{command === 'SELECT' ? fill(m.noColumnsRows, { n: n(outcome.rowCount ?? 0) }) : m.noColumns}</Fine>
       ) : (
         <div className="cn-sql-scroll">
           <table className="cn-sql-table">
@@ -209,7 +235,7 @@ export function SqlResult({ outcome }: { outcome: SqlOutcome }) {
               </tr>
             </thead>
             <tbody>
-              {outcome.rows.length ? (
+              {shown ? (
                 outcome.rows.map((row, index) => (
                   <tr key={index}>
                     {row.map((cell, column) => (

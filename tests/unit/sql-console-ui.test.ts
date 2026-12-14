@@ -15,19 +15,19 @@ describe('the console SQL page', () => {
     const zh = render('zh', createElement(SqlConsole));
     expect(zh).toContain('SQL 查询');
     expect(zh).toContain('最长 10 秒');
-    expect(zh).toContain('最多显示 1,000 行、约 5 MB');
+    expect(zh).toContain('最多显示 1,000 行、共约 500 万个字符，每个单元格最多 20,000 个字符');
     expect(zh).toMatch(/role="radio"[^>]*aria-checked="true"[^>]*>.*只读/);
     expect(zh).not.toContain('one-time-code');
     const en = render('en', createElement(SqlConsole));
     expect(en).toContain('for at most 10 seconds');
-    expect(en).toContain('At most 1,000 rows and about 5 MB');
+    expect(en).toContain('At most 1,000 rows and about 5 million characters');
   });
 
   it('draws rows with their columns, NULL apart from text, and says when it cut them', () => {
     const html = render(
       'en',
       createElement(SqlResult, {
-        outcome: { ok: true, mode: 'read', command: 'SELECT', columns: [{ name: 'id', type: 'integer' }, { name: 'label', type: 'text' }], rows: [['1', 'NULL'], ['2', null]], rowCount: 2, truncated: 'rows', durationMs: 12 },
+        outcome: { ok: true, mode: 'read', command: 'SELECT', columns: [{ name: 'id', type: 'integer' }, { name: 'label', type: 'text' }], rows: [['1', 'NULL'], ['2', null]], rowCount: 2, truncated: 'rows', cellsCut: true, durationMs: 12 },
       }),
     );
     expect(html).toContain('<th scope="col"><span>id</span><small>integer</small></th>');
@@ -36,20 +36,35 @@ describe('the console SQL page', () => {
     expect(html).toContain('Read-only · rolled back');
     expect(html).toContain('Only the first 2 rows are shown');
     expect(html).toContain('12 ms');
+    expect(html).toContain('Some cells are longer than 20,000 characters');
+    expect(html).toContain('role="status"');
   });
 
   it('reports a write’s count and a failure’s SQLSTATE and position', () => {
-    const written = render('zh', createElement(SqlResult, { outcome: { ok: true, mode: 'write', command: 'UPDATE', columns: [], rows: [], rowCount: 3, truncated: null, durationMs: 4 } }));
+    const written = render('zh', createElement(SqlResult, { outcome: { ok: true, mode: 'write', command: 'UPDATE', columns: [], rows: [], rowCount: 3, truncated: null, cellsCut: false, durationMs: 4 } }));
     expect(written).toContain('已提交');
     expect(written).toContain('UPDATE · 3 行');
     const failed = render(
       'en',
-      createElement(SqlResult, { outcome: { ok: false, mode: 'read', error: { code: '42601', message: 'syntax error at or near "selec"', detail: null, hint: null, position: 4, timeout: false }, durationMs: 1 } }),
+      createElement(SqlResult, { outcome: { ok: false, mode: 'read', error: { code: '42601', message: 'syntax error at or near "selec"', detail: null, hint: null, position: 4, timeout: false, refused: null }, durationMs: 1 } }),
     );
     expect(failed).toContain('role="alert"');
     expect(failed).toContain('syntax error at or near "selec"');
     expect(failed).toContain('SQLSTATE 42601 · near character 4');
-    const slow = render('zh', createElement(SqlResult, { outcome: { ok: false, mode: 'read', error: { code: '57014', message: 'canceling statement due to statement timeout', detail: null, hint: null, position: null, timeout: true }, durationMs: 10_000 } }));
+    const slow = render('zh', createElement(SqlResult, { outcome: { ok: false, mode: 'read', error: { code: '57014', message: 'canceling statement due to statement timeout', detail: null, hint: null, position: null, timeout: true, refused: null }, durationMs: 10_000 } }));
     expect(slow).toContain('已超时取消');
+    const control = render('en', createElement(SqlResult, { outcome: { ok: false, mode: 'write', error: { code: null, message: 'transaction_control', detail: null, hint: null, position: null, timeout: false, refused: 'transaction_control' }, durationMs: 1 } }));
+    expect(control).toContain('transaction statements are refused');
+    expect(control).not.toContain('SQLSTATE');
+  });
+
+  it('says one row, not one rows, and shows a write query’s full count', () => {
+    const one = render('en', createElement(SqlResult, { outcome: { ok: true, mode: 'write', command: 'DELETE', columns: [], rows: [], rowCount: 1, truncated: null, cellsCut: false, durationMs: 1 } }));
+    expect(one).toContain('DELETE · 1 row<');
+    const query = render('en', createElement(SqlResult, { outcome: { ok: true, mode: 'write', command: 'SELECT', columns: [{ name: 'n', type: 'bigint' }], rows: [['1']], rowCount: 50, truncated: 'rows', cellsCut: false, durationMs: 1 } }));
+    expect(query).toContain('SELECT · 1 row<');
+    expect(query).toContain('The query had 50 rows; all of them ran and were committed.');
+    const empty = render('zh', createElement(SqlResult, { outcome: { ok: true, mode: 'read', command: 'SELECT', columns: [], rows: [[], []], rowCount: 2, truncated: null, cellsCut: false, durationMs: 1 } }));
+    expect(empty).toContain('查询没有列（2 行）');
   });
 });

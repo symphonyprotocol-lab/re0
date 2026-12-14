@@ -14,8 +14,10 @@ export const SQL_CONSOLE_LIMITS = {
   lockTimeoutMs: 5_000,
   /** Rows shown at most; more are read only to know there were more. */
   maxRows: 1_000,
-  /** Characters of cell text shown at most, all rows together (about 5 MB). */
+  /** Characters of cell text read at most, all rows together. */
   maxChars: 5_000_000,
+  /** Characters of one cell shown at most; a query's cells are cut by Postgres, before they are sent. */
+  maxCellChars: 20_000,
   /** The longest statement accepted. */
   maxSqlChars: 50_000,
   /** Runs at once in one server process; more wait for none of them and are refused. */
@@ -63,7 +65,26 @@ export function capRows(read: readonly (readonly (string | null)[])[], limits: {
   return { rows, truncated: null };
 }
 
-/** A failed statement's SQLSTATE that means it ran out of time, waiting for a lock included. */
-export function isTimeout(code: string | null | undefined): boolean {
-  return code === '57014' || code === '55P03';
+/** A failure that means a run reached `statement_timeout` or `lock_timeout` (not a cancel by hand, or NOWAIT). */
+export function isTimeout(code: string | null | undefined, message: string): boolean {
+  return (code === '57014' && /statement timeout/i.test(message)) || (code === '55P03' && /lock timeout/i.test(message));
+}
+
+/** Command tags that open, end or split a transaction: the page runs its own, so these are refused. */
+export const TRANSACTION_COMMANDS: readonly string[] = ['BEGIN', 'START', 'COMMIT', 'ROLLBACK', 'SAVEPOINT', 'RELEASE', 'PREPARE'];
+
+/** The cell as shown: at most `max` characters (code points, as Postgres's `left` counts), and whether it was longer. */
+export function cutCell(cell: string | null, max: number = SQL_CONSOLE_LIMITS.maxCellChars): { cell: string | null; cut: boolean } {
+  /* A UTF-16 length within the limit holds no more code points than that. */
+  if (cell === null || cell.length <= max) return { cell, cut: false };
+  const points = Array.from(cell);
+  return points.length <= max ? { cell, cut: false } : { cell: points.slice(0, max).join(''), cut: true };
+}
+
+/** 1-based characters (code points, as Postgres counts) from the start of the text as typed, for a position in `sent`, which holds `sql` after `prefix` characters. */
+export function positionInTyped(position: number | null, prefix: number, sql: string, leading: number): number | null {
+  if (position === null) return null;
+  const at = position - prefix;
+  if (at < 1 || at > [...sql].length + 1) return null;
+  return at + leading;
 }
