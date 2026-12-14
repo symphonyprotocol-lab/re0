@@ -45,6 +45,8 @@ export function ReeCard({ ree, font }: { ree: ReeCardData; font: boolean }) {
   );
 }
 
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 export async function reeOpenGraphImage(slug: string): Promise<ImageResponse> {
   const ree = await publicReeBySlug(slug);
   const data: ReeCardData = {
@@ -54,7 +56,7 @@ export async function reeOpenGraphImage(slug: string): Promise<ImageResponse> {
     image: ree ? await avatarData(ree.avatarBlob) : null,
     description: (ree?.description ?? '').slice(0, 240),
     price: ree ? `${QUERY_BASE_FEE + ree.queryFee} credits / answer` : '',
-    facts: ree ? `${ree.sources} sources · ${ree.answers} answers` : '',
+    facts: ree ? `${count(ree.sources, 'source')} · ${count(ree.answers, 'answer')}` : '',
   };
   const fonts = await ogFonts(textOf(<ReeCard ree={data} font />));
   return new ImageResponse(<ReeCard ree={data} font={Boolean(fonts)} />, { ...OG_SIZE, fonts: fonts ?? undefined });
