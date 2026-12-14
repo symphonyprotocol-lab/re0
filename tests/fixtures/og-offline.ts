@@ -13,13 +13,19 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { afterAll, beforeAll, vi } from 'vitest';
-import type { OgFont } from '@/lib/og/font';
+import type { OgFont, OgWeight } from '@/lib/og/font';
 
-/** The Latin face next/og ships with, under the cards' family, in the weights asked for. */
-export function fixtureOgFonts(family: string, weights: readonly (400 | 700)[] = [400, 700]): OgFont[] {
+/*
+ * The cards' two families (lib/og/font.ts `OG_LATIN`, `OG_CJK`), spelled out:
+ * this module is loaded inside a vi.mock of that file.
+ */
+const FAMILIES = ['Nunito', 'Noto Sans SC'];
+
+/** The Latin face next/og ships with, under both of the cards' families, in the weights asked for. */
+export function fixtureOgFonts(weights: readonly OgWeight[] = [600, 800, 900]): OgFont[] {
   const data = readFileSync(createRequire(import.meta.url).resolve('next/dist/compiled/@vercel/og/noto-sans-v27-latin-regular.ttf'));
   const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
-  return weights.map((weight) => ({ name: family, data: buffer, weight, style: 'normal' }));
+  return FAMILIES.flatMap((name) => weights.map((weight) => ({ name, data: buffer, weight, style: 'normal' as const })));
 }
 
 const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]']);

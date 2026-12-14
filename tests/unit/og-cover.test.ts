@@ -16,7 +16,7 @@ afterEach(() => vi.unstubAllEnvs());
 describe('fitLines', () => {
   it('leaves what fits alone, folding whitespace', () => {
     expect(fitText('  How do  I\ndeploy? ', 40)).toBe('How do I deploy?');
-    expect(fitLines('How do I deploy a Next.js app with a Postgres database on a single small VPS?', 1072 / 54, 2, true)).toBe('How do I deploy a Next.js app with a Postgres database on a single small VPS?');
+    expect(fitLines('How do I deploy a Next.js app with a Postgres database on a small VPS?', 1072 / 54, 2, true)).toBe('How do I deploy a Next.js app with a Postgres database on a small VPS?');
   });
 
   it('cuts Chinese anywhere, with an ellipsis and no trailing punctuation', () => {
@@ -31,14 +31,15 @@ describe('fitLines', () => {
   });
 
   it('cuts a word longer than a line by its characters', () => {
-    expect(fitText('Supercalifragilisticexpialidocious', 6)).toBe('Supercali…');
+    expect(fitText('Supercalifragilisticexpialidocious', 6)).toBe('Supercalifr…');
   });
 
-  it('counts CJK as one em and Latin as about half, wider in bold', () => {
+  it('counts CJK as one em and ASCII by Nunito’s widths, wider in bold', () => {
     expect(ems('提问')).toBe(2);
     expect(ems('提问', true)).toBe(2);
-    expect(ems('ab')).toBeCloseTo(1.0712);
-    expect(ems('ab', true)).toBeCloseTo(1.092);
+    expect(ems('ab')).toBeCloseTo(1.13);
+    expect(ems('ab', true)).toBeCloseTo(1.19);
+    expect(ems('é')).toBeCloseTo(0.6);
   });
 });
 

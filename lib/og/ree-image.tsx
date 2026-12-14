@@ -1,37 +1,61 @@
 import { ImageResponse } from 'next/og';
 import { QUERY_BASE_FEE } from '@/lib/constants';
-import { ogFonts } from '@/lib/og/font';
-import { OG_SIZE } from '@/lib/og/parts';
+import { OG_FONT_FAMILY, ogFonts, textOf } from '@/lib/og/font';
+import { avatarData, Blobs, Chip, OG_SIZE, PAPER, ReeTile } from '@/lib/og/parts';
+import { fitLines } from '@/lib/og/text';
 import { OgWordmark } from '@/lib/og/wordmark';
 import { publicReeBySlug } from '@/lib/services/public-rees';
 
 /**
  * The link preview of a public Ree (rebuild-proposal.md 2.6 "分享链接"),
- * drawn per Ree by `next/og`: its name, description, price and figures. Both `/r/[slug]` and the share page `/s/[slug]` use it, so a link looks
- * the same wherever it lands.
+ * drawn per Ree by `next/og` in the redesign's look (parts.tsx): its
+ * avatar, name, description, price and figures. Both `/r/[slug]` and the
+ * share page `/s/[slug]` use it, so a link looks the same wherever it lands.
  */
-export async function reeOpenGraphImage(slug: string): Promise<ImageResponse> {
-  const ree = await publicReeBySlug(slug);
-  const name = ree?.name ?? 'RE0';
-  const description = (ree?.description ?? '').slice(0, 120);
-  const price = ree ? `${QUERY_BASE_FEE + ree.queryFee} credits / answer` : '';
-  const facts = ree ? `${ree.sources} sources · ${ree.answers} answers` : '';
-  const fonts = await ogFonts(`${name}${description}${price}${facts}`, [700]);
-  const font = Boolean(fonts);
-  return new ImageResponse(
-    (
-      <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: 72, background: 'linear-gradient(135deg, #0b1a4a 0%, #091135 55%, #123a7a 100%)', color: 'white', ...(font ? { fontFamily: 'Noto Sans SC' } : {}) }}>
-        <OgWordmark size={36} color="white" />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div style={{ fontSize: 68, fontWeight: 700, lineHeight: 1.1 }}>{name}</div>
-          {description && <div style={{ fontSize: 30, opacity: 0.75, lineHeight: 1.4 }}>{description}</div>}
-        </div>
-        <div style={{ display: 'flex', gap: 24, fontSize: 26, opacity: 0.85 }}>
-          {price && <div style={{ padding: '10px 20px', borderRadius: 999, background: 'rgba(255,255,255,0.12)' }}>{price}</div>}
-          {facts && <div style={{ padding: '10px 20px', borderRadius: 999, background: 'rgba(255,255,255,0.12)' }}>{facts}</div>}
+
+const NAME = { size: 62, lines: 2 };
+const DESCRIPTION = { size: 28, lines: 3 };
+const AVATAR = 116;
+/** The text column: 1200 less 72 a side, the avatar and its gap. */
+const WIDTH = 1200 - 144 - AVATAR - 36;
+
+export type ReeCardData = { id: string; name: string; color: string | null; image: string | null; description: string; price: string; facts: string };
+
+export function ReeCard({ ree, font }: { ree: ReeCardData; font: boolean }) {
+  return (
+    <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: 72, position: 'relative', background: PAPER.ground, color: PAPER.ink, fontWeight: 600, ...(font ? { fontFamily: OG_FONT_FAMILY } : {}) }}>
+      <Blobs />
+      <OgWordmark size={34} color={PAPER.ink} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 36 }}>
+        <ReeTile id={ree.id} name={ree.name} color={ree.color} image={ree.image} size={AVATAR} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, width: WIDTH }}>
+          <div style={{ display: 'block', lineClamp: NAME.lines, fontSize: NAME.size, fontWeight: 900, lineHeight: 1.14, letterSpacing: -1 }}>{fitLines(ree.name, WIDTH / NAME.size, NAME.lines, true)}</div>
+          {ree.description && <div style={{ display: 'block', lineClamp: DESCRIPTION.lines, fontSize: DESCRIPTION.size, lineHeight: 1.45, color: PAPER.muted }}>{fitLines(ree.description, WIDTH / DESCRIPTION.size, DESCRIPTION.lines)}</div>}
         </div>
       </div>
-    ),
-    { ...OG_SIZE, fonts: fonts ?? undefined },
+      <div style={{ display: 'flex', gap: 16 }}>
+        {ree.price && (
+          <Chip size={24} color={PAPER.coralText}>
+            {ree.price}
+          </Chip>
+        )}
+        {ree.facts && <Chip size={24}>{ree.facts}</Chip>}
+      </div>
+    </div>
   );
+}
+
+export async function reeOpenGraphImage(slug: string): Promise<ImageResponse> {
+  const ree = await publicReeBySlug(slug);
+  const data: ReeCardData = {
+    id: ree?.id ?? slug,
+    name: ree?.name ?? 'RE0',
+    color: ree?.color ?? null,
+    image: ree ? await avatarData(ree.avatarBlob) : null,
+    description: (ree?.description ?? '').slice(0, 240),
+    price: ree ? `${QUERY_BASE_FEE + ree.queryFee} credits / answer` : '',
+    facts: ree ? `${ree.sources} sources · ${ree.answers} answers` : '',
+  };
+  const fonts = await ogFonts(textOf(<ReeCard ree={data} font />));
+  return new ImageResponse(<ReeCard ree={data} font={Boolean(fonts)} />, { ...OG_SIZE, fonts: fonts ?? undefined });
 }
