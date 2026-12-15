@@ -77,9 +77,15 @@ export function FavoriteButton({ ree, favorite, returnTo, look = 'icon', onChang
 
   return (
     /* aria-disabled, not disabled: a disabled button would lose the focus while it saves. */
-    <button type="button" className={className} aria-label={fill(f.toggle, { name: ree.name })} aria-pressed={selected} aria-busy={pending || undefined} aria-disabled={pending || undefined} title={selected ? f.remove : f.add} onClick={toggle}>
+    /* The one with words says them, and the Ree's name only to a screen reader: a label would have to start with 收藏 / 已收藏 (label-content-name-mismatch). */
+    <button type="button" className={className} aria-label={named ? undefined : fill(f.toggle, { name: ree.name })} aria-pressed={selected} aria-busy={pending || undefined} aria-disabled={pending || undefined} title={selected ? f.remove : f.add} onClick={toggle}>
       <Icon name="bookmark" className="" />
-      {named && (selected ? f.saved : f.add)}
+      {named && (
+        <>
+          {selected ? f.saved : f.add}
+          <span className="ui-sr">{fill(f.named, { name: ree.name })}</span>
+        </>
+      )}
     </button>
   );
 }

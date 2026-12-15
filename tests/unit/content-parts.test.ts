@@ -21,7 +21,7 @@ const { AnswerSources, AnswerText } = await import('@/components/content/answer-
 const { FavoriteButton } = await import('@/components/content/favorite-button');
 const { PostCard } = await import('@/components/content/post-card');
 const { PostImages } = await import('@/components/content/post-images');
-const { HashtagText, PostHelpful, PostSave, QuoteCard } = await import('@/components/content/post-parts');
+const { HashtagText, PostHelpful, PostSave, QuoteCard, QuoteStrip } = await import('@/components/content/post-parts');
 const { ReeCard, ReeCover } = await import('@/components/content/ree-card');
 const { SiteBrand } = await import('@/components/shell/site-brand');
 const { ReeTile } = await import('@/components/ui/kit/discover');
@@ -498,6 +498,30 @@ describe('a button with a name of its own', () => {
       expect(fill(t.discover.card.askTitle, { name })).toContain(t.discover.card.ask);
       /* A post's channel chip shows #name. */
       expect(fill(t.posts.channels.label, { name: 'gardening' })).toContain('#gardening');
+    }
+  });
+});
+
+describe('a link or button named by what it shows', () => {
+  const quote = { kind: 'answer', available: true, postId: 'p0', question: 'Old?', author: { kind: 'hidden', mine: false }, createdAt: '2026-11-30T00:00:00Z', answer: { id: 'a0', reeId: 'rx', reeName: 'X', reeSlug: 'x', reeAvatar: null, reeColor: 'default', text: 'Yes' } } as const;
+
+  it('a quote: its words are its name, no label that leaves out what it shows', () => {
+    for (const out of [html(createElement(QuoteCard, { quote, now: NOW })), html(createElement(QuoteStrip, { quote }))]) {
+      expect(out).toMatch(/<a [^>]*href="\/zh\/p\/p0#a-a0"/);
+      expect(out).not.toMatch(/<a [^>]*aria-label=/);
+    }
+  });
+
+  it('收藏 with words: says them, then the Ree only to a screen reader; the icon alone keeps its label', () => {
+    for (const [locale, add, saved] of [['zh', '收藏', '已收藏'], ['en', 'Favorite', 'Favorited']] as const) {
+      for (const [favorite, words] of [[false, add], [true, saved]] as const) {
+        const out = html(createElement(FavoriteButton, { ree: { id: 'r', name: 'HR Basics' }, favorite, returnTo: '/explore', look: 'button' }), locale);
+        expect(out).toMatch(new RegExp(`<button [^>]*aria-pressed="${favorite}"`));
+        expect(out).not.toMatch(/<button [^>]*aria-label=/);
+        expect(out).toContain(`${words}<span class="ui-sr">${locale === 'zh' ? '：' : ': '}HR Basics</span></button>`);
+      }
+      const icon = html(createElement(FavoriteButton, { ree: { id: 'r', name: 'HR Basics' }, favorite: true, returnTo: '/explore', look: 'icon' }), locale);
+      expect(icon).toMatch(/<button [^>]*aria-label="[^"]*HR Basics"/);
     }
   });
 });

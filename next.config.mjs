@@ -1,4 +1,3 @@
-
 /*
  * Response headers for every route (rebuild review M14): HSTS, no MIME
  * sniffing, a same-origin referrer, no framing by anyone (the console approves
