@@ -8,6 +8,8 @@ export const zh = {
     label: '主导航',
     menu: '打开菜单',
     rees: 'Rees',
+    /** Explore's 帖子 tab: the same word as the tab (posts.explore.posts). */
+    feed: '帖子',
     bounty: '悬赏',
     mine: '我的 Ree',
     pricing: '价格',
@@ -46,6 +48,7 @@ export const en: Shape<typeof zh> = {
     label: 'Main navigation',
     menu: 'Open menu',
     rees: 'Rees',
+    feed: 'Posts',
     bounty: 'Bounties',
     mine: 'My Rees',
     pricing: 'Pricing',

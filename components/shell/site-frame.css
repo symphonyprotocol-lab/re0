@@ -335,6 +335,21 @@ html:has(.site-top.is-sticky) {
   color: var(--color-re-ink);
 }
 
+/* ---- Tablets ---------------------------------------------------------- */
+
+/* A visitor's header has five places, 登录 and 免费注册: just above a phone's width the places sit closer and the language says only "EN" / "中文", as on a phone, so it all fits on one line. */
+@media (max-width: 860px) {
+  .site-places {
+    gap: 2px;
+  }
+  .site-language-name {
+    display: none;
+  }
+  .site-language-short {
+    display: inline;
+  }
+}
+
 /* ---- Phones ----------------------------------------------------------- */
 
 @media (max-width: 760px) {
@@ -373,7 +388,7 @@ html:has(.site-top.is-sticky) {
 /*
  * A visitor's phone has 登录 and 免费注册 and no menu, as the mock-up does.
  * Only a header too narrow for both keeps one, with 登录 and the places
- * (Rees, 悬赏, 价格, 关于) in a menu.
+ * (Rees, 帖子, 悬赏, 价格, 关于) in a menu.
  */
 @media (max-width: 359px) {
   .site-top .ui-menu.site-phone-only {
