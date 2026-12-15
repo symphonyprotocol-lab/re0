@@ -87,23 +87,27 @@ function ExplorePostCard({ post: initial, now, signedIn, hasRees }: { post: Post
       {/* The design's unanswered card has its actions in place of the foot; one with the AI's answer keeps its foot under them. */}
       {!unanswered && (
         <div className="pcard-foot">
-          {post.answered > 0 ? (
-            <Link href={`${href}#answers`} className="xpl-more">
-              {fill(plural(post.answered, x.answered), { n: n(post.answered) })} · {x.seeAll}
-              <Icon name="arrow" className="" />
-            </Link>
-          ) : (
-            <Link href={href} className="xpl-more">
-              {x.seeAll}
-              <Icon name="arrow" className="" />
-            </Link>
-          )}
-          {post.followupCount > 0 && (
-            <Link href={`${href}#followup`} className="content-act">
-              <Icon name="reply" className="" />
-              {fill(plural(post.followupCount, c.followups), { n: n(post.followupCount) })}
-            </Link>
-          )}
+          <div className="xpl-foot-lead">
+            {post.answered > 0 ? (
+              <Link href={`${href}#answers`} className="xpl-more">
+                {fill(plural(post.answered, x.answered), { n: n(post.answered) })}{' '}
+                {/* Left out where the card is narrow (explore.css), so the foot stays one row. */}
+                <span className="xpl-more-all">· {x.seeAll}</span>
+                <Icon name="arrow" className="" />
+              </Link>
+            ) : (
+              <Link href={href} className="xpl-more">
+                {x.seeAll}
+                <Icon name="arrow" className="" />
+              </Link>
+            )}
+            {post.followupCount > 0 && (
+              <Link href={`${href}#followup`} className="content-act">
+                <Icon name="reply" className="" />
+                {fill(plural(post.followupCount, c.followups), { n: n(post.followupCount) })}
+              </Link>
+            )}
+          </div>
           <div className="pcard-acts">
             <PostHelpful post={post} signedIn={signedIn} onChange={(vote) => setPost((current) => ({ ...current, ...vote }))} />
             <PostSave post={post} signedIn={signedIn} onChange={(saved) => setPost((current) => ({ ...current, saved }))} />
