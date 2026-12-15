@@ -84,6 +84,11 @@ describeWithDb('a Ree page\'s answered questions', () => {
       'Sources do not agree: Smith says 1802 [1].',
       '来源未注明，但 [1] 引用了同一份手稿。',
       'DW200 is an access-control device [1]. The passages do not give its price.',
+      /* Every kind of leading space JavaScript's `\s` knows, which Postgres's does not all know (OPENS_WITH_GAP_PATTERN spells them out). */
+      ...['\u00a0', '\ufeff', '\u202f', '\u2007', '\u3000', '\u2028', '\u1680', '\u205f', '\t', '\v', '\r\n'].map((space) => `${space}The passages do not mention it.`),
+      '\u00a0**\u00a0The provided passages do not mention** the author.',
+      '根据提供的资料，\u00a0没有关于他晚年的记载。',
+      '\u0085The passages do not mention it.',
     ];
     for (const text of texts) {
       const { rows: [row] } = await db().execute<{ gap: boolean }>(sql`select left(${text}, ${OPENS_WITH_GAP_CHARS}) ~* ${OPENS_WITH_GAP_PATTERN} as gap`);

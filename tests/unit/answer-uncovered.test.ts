@@ -10,7 +10,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { opensWithGap, readsAsUncovered, UNCOVERED_MAX_CHARS, UNCOVERED_PATTERN } from '@/lib/domain/answer';
+import { isRefusal, OPENS_WITH_GAP_CHARS, opensWithGap, readsAsUncovered, UNCOVERED_MAX_CHARS, UNCOVERED_PATTERN } from '@/lib/domain/answer';
 
 const DW200 =
   'The provided passages only mention DW200 as the name of the device in the manual\'s title [1]. They do not contain a description of what DW200 is or what it does, so I cannot answer this question based on the supplied text.';
@@ -91,3 +91,17 @@ describe('opensWithGap', () => {
   });
 });
 
+describe('isRefusal', () => {
+  it('reads an answer as a refusal when it is marked uncovered or opens with the gap', () => {
+    expect(isRefusal({ uncovered: true, text: 'Tea came to Japan in the ninth century [1].' })).toBe(true);
+    expect(isRefusal({ uncovered: false, text: 'The provided passages do not mention Horace Bleackley [2].' })).toBe(true);
+    expect(isRefusal({ uncovered: false, text: 'Tea came to Japan in the ninth century [1]. The passages do not give a year.' })).toBe(false);
+    expect(isRefusal({ uncovered: false, text: null })).toBe(false);
+  });
+
+  it('reads only the opening, as Postgres does (`left(text, OPENS_WITH_GAP_CHARS)`)', () => {
+    const late = `${' '.repeat(OPENS_WITH_GAP_CHARS)}The passages do not mention it.`;
+    expect(opensWithGap(late)).toBe(false);
+    expect(opensWithGap(late.slice(OPENS_WITH_GAP_CHARS))).toBe(true);
+  });
+});

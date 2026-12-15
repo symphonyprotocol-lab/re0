@@ -21,7 +21,7 @@ export const PAPER = {
   dashed: '#d3d6e4',
   coral: '#ff5a3c',
   /** Coral text and fills under white text (`--color-re-coral-600`): the 500 is too light for either. */
-  coralText: '#d63c1f',
+  coralText: '#cb391d',
   coralSoft: '#fff0ec',
 } as const;
 

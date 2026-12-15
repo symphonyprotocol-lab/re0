@@ -193,13 +193,30 @@ export function readsAsUncovered(text: string): boolean {
  * notarized" is an answer. Plain enough for both JavaScript and Postgres
  * (`~*`), which reads only the first `OPENS_WITH_GAP_CHARS` characters.
  */
+/*
+ * Whitespace, spelled out: JavaScript's `\s` takes a no-break space and a
+ * BOM, Postgres's (by the server's locale) does not, so the pattern names
+ * every character JavaScript counts as one instead.
+ */
+const SPACE = '[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]';
 export const OPENS_WITH_GAP_PATTERN =
-  "^\\s*(\\*\\*)?\\s*(the +|these +)?((provided|supplied|given|available|retrieved|attached) +)?(knowledge +)?(passages?|sources?|texts?|documents?|excerpts?|materials?|context|information|content)( +(provided|supplied|given|here))? +(do|does) *(not|n't|n’t) +(mention|contain|include|say|state|describe|provide|specify|list|give|cover|discuss|address|explain|name|identify|offer|refer)|^\\s*(\\*\\*)?\\s*there +(is|are) +no +(information|mention|description|reference|details?|discussion) +(in|of|about|on)|^\\s*(\\*\\*)?\\s*(根据)?(所)?(提供的|所给的?|现有的?)?(资料|段落|文本|知识|来源)(里|中)?[，,]?\\s*(并)?(没有|未)(提到|提及|涉及|包含|说明|记载|描述|给出|关于|相关)";
+  "^" + SPACE + "*(\\*\\*)?" + SPACE + "*(the +|these +)?((provided|supplied|given|available|retrieved|attached) +)?(knowledge +)?(passages?|sources?|texts?|documents?|excerpts?|materials?|context|information|content)( +(provided|supplied|given|here))? +(do|does) *(not|n't|n’t) +(mention|contain|include|say|state|describe|provide|specify|list|give|cover|discuss|address|explain|name|identify|offer|refer)|^" + SPACE + "*(\\*\\*)?" + SPACE + "*there +(is|are) +no +(information|mention|description|reference|details?|discussion) +(in|of|about|on)|^" + SPACE + "*(\\*\\*)?" + SPACE + "*(根据)?(所)?(提供的|所给的?|现有的?)?(资料|段落|文本|知识|来源)(里|中)?[，,]?" + SPACE + "*(并)?(没有|未)(提到|提及|涉及|包含|说明|记载|描述|给出|关于|相关)";
 export const OPENS_WITH_GAP_CHARS = 300;
 const OPENS_WITH_GAP = new RegExp(OPENS_WITH_GAP_PATTERN, 'i');
 
+/** Reads, as Postgres does (`left(text, OPENS_WITH_GAP_CHARS)`), only the first `OPENS_WITH_GAP_CHARS` characters. */
 export function opensWithGap(text: string): boolean {
-  return OPENS_WITH_GAP.test(text);
+  return OPENS_WITH_GAP.test(Array.from(text).slice(0, OPENS_WITH_GAP_CHARS).join(''));
+}
+
+/**
+ * A shown answer that is only a refusal: it says its sources do not cover
+ * the question (post_answer.uncovered) or opens by saying so
+ * (`opensWithGap`). A post whose every shown answer is one is not indexed
+ * (lib/services/posts.ts `hasIndexableAnswer`, the same rule in Postgres).
+ */
+export function isRefusal(answer: { uncovered: boolean; text: string | null }): boolean {
+  return answer.uncovered || opensWithGap(answer.text ?? '');
 }
 
 /**

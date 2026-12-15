@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import type { Locale } from '@/i18n/locale';
+import { LOCALES, type Locale } from '@/i18n/locale';
 import { localeAlternates } from '@/i18n/paths';
 import { coverVersion } from '@/lib/og/text';
-import { absoluteUrl, localeUrl, oneLine, siteImage, SITE_NAME, UNLISTED_ROBOTS } from '@/lib/seo';
+import { absoluteUrl, localeUrl, ogLocale, oneLine, siteImage, SITE_NAME, UNLISTED_ROBOTS } from '@/lib/seo';
 import type { PostCover } from '@/lib/services/posts';
 
 type Shown = Extract<PostCover, { state: 'shown' }>;
@@ -19,7 +19,11 @@ export function postCoverPath(id: string, cover: Shown): string {
 
 /**
  * `/p/[id]`'s metadata, from `postCover`. Indexed only once a Ree's answer
- * may be read (P11). A shown post names its cover outright, for Open Graph
+ * may be read (P11), and only while one of them is not a refusal
+ * (`cover.indexable`: one that says its sources do not cover the question,
+ * or opens by saying so; the sitemap leaves those posts out too). In the
+ * page's language, with the other as `og:locale:alternate`, as
+ * `publicPage` gives the other public pages. A shown post names its cover outright, for Open Graph
  * and a large Twitter card. A private one -- or none at all -- gives away
  * nothing: the site's name, no image (its own `openGraph` keeps the root
  * file's out too), not indexed. A hidden, deleted or unapproved one shows
@@ -42,8 +46,8 @@ export function postMetadata(id: string, cover: PostCover | null, locale: Locale
     title,
     description,
     alternates: { canonical: url, languages: localeAlternates(path, absoluteUrl) },
-    openGraph: { type: 'article', siteName: SITE_NAME, url, title, description, images: [image] },
+    openGraph: { type: 'article', siteName: SITE_NAME, locale: ogLocale(locale), alternateLocale: LOCALES.filter((other) => other !== locale).map(ogLocale), url, title, description, images: [image] },
     twitter: { card: 'summary_large_image', title, description, images: [image] },
-    ...(cover.answers > 0 ? {} : { robots: UNLISTED_ROBOTS }),
+    ...(cover.answers > 0 && cover.indexable > 0 ? {} : { robots: UNLISTED_ROBOTS }),
   };
 }
