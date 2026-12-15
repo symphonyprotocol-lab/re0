@@ -144,6 +144,9 @@ html:has(.site-top.is-sticky) {
   font-size: 14px;
   transition: transform 0.2s;
 }
+.site-brand-bubble::before {
+  content: '0';
+}
 .site-brand:hover .site-brand-bubble {
   transform: rotate(-8deg) scale(1.08);
 }

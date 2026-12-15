@@ -27,6 +27,11 @@ import './post.css';
  * row, such as a Ree owner's 置顶 and 隐藏. It always shows `post` as it is
  * now, with the reader's own votes and saves since (post-marks.ts).
  *
+ * The question is an h2: a list of cards sits right under its page's h1
+ * (a Ree page's answers, a channel, Explore's posts), and an h3 there skips
+ * a level (Lighthouse heading-order, 2026-12-15). It looks the same either
+ * way (post.css styles `.pcard-q`).
+ *
  * `mine`: on its author's own list (我的帖子, v47 mpCard): the post's marks,
  * where it stands as one line, its topics as labels, and 打开帖子 when no
  * Ree has answered. `'trash'`: it is in the trash, so nothing but opening it.
@@ -61,9 +66,9 @@ export function PostCard({ post: latest, now, signedIn, loginHref, footer, mine 
     return (
       <article className="ui-card pcard is-mine" aria-label={title}>
         <MineMeta post={post} now={now} trash={trash} />
-        <h3 className="pcard-q">
+        <h2 className="pcard-q">
           <Link href={href}>{title}</Link>
-        </h3>
+        </h2>
         <MineExtras post={post} />
         {post.quote && <QuoteCard quote={post.quote} now={now} />}
         <MineAi post={post} />
@@ -98,9 +103,9 @@ export function PostCard({ post: latest, now, signedIn, loginHref, footer, mine 
   return (
     <article className="ui-card pcard" aria-label={title}>
       <PostMeta post={post} now={now} />
-      <h3 className="pcard-q">
+      <h2 className="pcard-q">
         <Link href={href}>{title}</Link>
-      </h3>
+      </h2>
       <ChannelChips channels={post.channels} />
       <PostImageThumb images={post.images} />
       {post.quote && <QuoteCard quote={post.quote} now={now} />}
