@@ -64,13 +64,15 @@
  * (site-frame.css `--site-max`). v47 kept these lists in one 820px column;
  * on a wide window a post or a match card that wide would read as one long
  * line, so they are cards side by side instead, as many as fit at least
- * `--xpl-card` wide (posts: three from a 1392px window, two from 940px;
- * matches: two from 1260px), else one. A row's cards are as tall as its
+ * `--xpl-card` wide (posts: three from a page 1392px wide, two from 940px;
+ * matches: two from 1260px; a window's scrollbar comes on top), else one. A row's cards are as tall as its
  * tallest, with the footer at the bottom.
  */
 .xpl-mlist, .xpl-plist { --xpl-card: 440px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--xpl-card), 100%), 1fr)); gap: 12px; }
 /* A match has its passage and a cover side by side, so it needs more room. */
 .xpl-mlist { --xpl-card: 600px; }
+/* What the list holds besides cards (频道's list, an empty state) takes the whole row. */
+.xpl-plist > :not(.xpl-pcard) { grid-column: 1 / -1; }
 
 /* A Ree's tile (the kit's ReeTile): what is Explore's own in its footer */
 .xpl-sp { flex: 1; }
@@ -98,8 +100,8 @@
 .xpl-mcard { display: grid; align-content: start; gap: 10px; padding: 14px 16px; border-radius: 24px; background: var(--color-re-card); box-shadow: var(--shadow-re-md); }
 .xpl-best { display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; background: var(--color-re-info-bg); color: var(--color-re-info-text); font-size: 11.5px; font-weight: 800; }
 .xpl-best > svg { width: 13px; height: 13px; }
-/* The passage at most 640px wide; on a card wider than that, the cover stays at the card's right edge. */
-.xpl-mcard-body { display: grid; grid-template-columns: minmax(0, 640px) 168px; justify-content: space-between; align-items: start; gap: 12px; margin-left: 54px; }
+/* The passage at most 640px wide, the cover right beside it. */
+.xpl-mcard-body { display: grid; grid-template-columns: minmax(0, 640px) 168px; justify-content: start; align-items: start; gap: 12px; margin-left: 54px; }
 .xpl-pass { padding: 10px 14px; border-radius: 18px 18px 18px 4px; background: var(--color-re-bg); font-size: 14px; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
 .xpl-pass-l { display: block; margin-bottom: 2px; color: var(--color-re-muted); font-size: 11px; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; }
 .xpl-mcard-cov { display: block; overflow: hidden; border-radius: 16px; }
@@ -145,6 +147,8 @@
 /* The end of a list */
 .xpl-lend { display: grid; justify-items: center; gap: 12px; padding-top: 4px; text-align: center; }
 .xpl-lend .ui-tiles { width: 100%; opacity: 0.55; }
+/* The next page's placeholder is one card wide, not the whole row. */
+.xpl-lend.is-posts > .ui-tile-skel { width: min(100%, 560px); }
 .xpl-lend p { color: var(--color-re-muted); font-size: 12.5px; font-weight: 800; }
 
 /* ---- Channels (`?posts=channels`) ---- */

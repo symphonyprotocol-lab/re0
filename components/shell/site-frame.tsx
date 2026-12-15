@@ -52,8 +52,8 @@ export interface ShellUser {
  *
  * The header and the footer are the new design. The page between them is
  * either: a new page's outermost element is `.ui-page` and takes the whole
- * width; anything else is an old page, in the 1008px column and on the white
- * it was drawn for (site-frame.css).
+ * width; anything else is an old page, on the white it was drawn for. Both
+ * keep to the header's column (site-frame.css `--site-max`).
  */
 export function SiteFrame({ user, children }: { user: ShellUser | null; children: ReactNode }) {
   /* 首页 is the one page whose header stays at the top (v47). */
@@ -222,7 +222,7 @@ function AccountMenu({ user }: { user: ShellUser }) {
       <MenuLink href={POSTS_PLACE_HREF} icon="msg" className="site-phone-only" current={place === 'posts'}>
         <span>{nav.feed}</span>
       </MenuLink>
-      <MenuLink href="/bounties" icon="trophy" className="site-phone-only" current={path === '/bounties'}>
+      <MenuLink href="/bounties" icon="trophy" className="site-phone-only" current={place === 'bounty'}>
         <span>{nav.bounty}</span>
       </MenuLink>
       <MenuLink href="/rees" icon="ree" current={path === '/rees'}>

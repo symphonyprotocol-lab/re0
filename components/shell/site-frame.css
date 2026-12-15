@@ -18,7 +18,8 @@
    * A page with a main column and a side column (a post, a Ree, a bounty):
    * two to one across the site's column, so both reach its edges, and the
    * main column's lines stay readable (at most about 940px at `--site-max`).
-   * Below 980px each page stacks them.
+   * Each page stacks them below its own breakpoint (980px or 880px; the
+   * channel feed's old columns at 1199px).
    */
   --site-main-side: minmax(0, 2fr) minmax(320px, 1fr);
 }
