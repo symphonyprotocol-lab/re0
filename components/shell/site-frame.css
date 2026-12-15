@@ -6,6 +6,21 @@
 :root {
   /* The header's height, for a page that draws something behind it (首页's wall). */
   --site-top: 62px;
+  /*
+   * The site's one column, shared by the header and every page's
+   * `.ui-page-in`: content at most `--site-max` wide, centred, and never
+   * closer than `--site-gutter` to the window's edge. The logo and the
+   * avatar sit on its edges, so a page's content lines up with them.
+   */
+  --site-max: 1440px;
+  --site-gutter: 24px;
+  /*
+   * A page with a main column and a side column (a post, a Ree, a bounty):
+   * two to one across the site's column, so both reach its edges, and the
+   * main column's lines stay readable (at most about 940px at `--site-max`).
+   * Below 980px each page stacks them.
+   */
+  --site-main-side: minmax(0, 2fr) minmax(320px, 1fr);
 }
 .site-frame {
   display: flex;
@@ -17,14 +32,13 @@
 /* ---- The page --------------------------------------------------------- */
 
 /*
- * An old page keeps the column it was drawn for -- 680 + 28 + 300, or one
- * 1008px column -- on white. The sidebar that used to stand beside it is
- * gone, so it is centred.
+ * An old page (a channel's feed, FeedColumns) is on white, in the site's
+ * column (`--site-max`), so its edges are the header's too.
  */
 .xshell {
   flex: 1 0 auto;
   box-sizing: border-box;
-  width: min(1008px, calc(100% - 32px));
+  width: min(var(--site-max), calc(100% - 2 * var(--site-gutter)));
   /* At least the rest of the window: the footer starts below it, so it is not on screen to be pushed away when a page streams in. */
   min-height: calc(100vh - var(--site-top));
   margin-inline: auto;
@@ -47,9 +61,11 @@ body:has(.site-frame .ui-page) {
 }
 /*
  * The ordinary new page's column: `<main className={`${UI_ROOT} ui-page`}><div className="ui-page-in">`.
- * v47's `.ex-in` / `.rp-in`: 1120px with the padding inside, so 1088px of content.
- * Pages whose mock-up has another column set their own (kit.css `is-narrow` /
- * `is-list`, ree-create `.rnew-in`, public-page `.pub-column`).
+ * The header's column (`--site-max`, `--site-gutter`), so the page's edges
+ * are the logo's and the avatar's. (v47's `.ex-in` / `.rp-in` were 1120px
+ * under a header as wide as the window, so neither edge lined up.)
+ * Pages whose mock-up has a narrower column set their own (kit.css `is-narrow` /
+ * `is-list` / `is-wide`, ree-create `.rnew-in`, public-page `.pub-column`).
  */
 .ui-page {
   min-height: 100%;
@@ -77,9 +93,9 @@ body:has(.site-frame .ui-page) {
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   box-sizing: border-box;
-  width: min(1120px, 100%);
+  width: min(calc(var(--site-max) + 2 * var(--site-gutter)), 100%);
   margin-inline: auto;
-  padding: 18px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px));
+  padding: 18px max(var(--site-gutter), env(safe-area-inset-right, 0px)) 40px max(var(--site-gutter), env(safe-area-inset-left, 0px));
 }
 /* The one thing that may stick (设计规范 · 吸顶): a page's own bar, at the very top. At most about 100px tall on a phone. */
 .ui-sticky {
@@ -105,7 +121,8 @@ body:has(.site-frame .ui-page) {
   gap: 10px;
   box-sizing: border-box;
   height: var(--site-top);
-  padding: 0 max(24px, env(safe-area-inset-right, 0px)) 0 max(24px, env(safe-area-inset-left, 0px));
+  /* The site's column (`--site-max`): on a wide window the logo and the avatar stay over the page's edges. */
+  padding: 0 max(var(--site-gutter), env(safe-area-inset-right, 0px), (100% - var(--site-max)) / 2) 0 max(var(--site-gutter), env(safe-area-inset-left, 0px), (100% - var(--site-max)) / 2);
 }
 /* `sticky` (首页 only): stays at the top, with a light shadow once scrolled; on phones too. */
 .site-top.is-sticky {
@@ -321,13 +338,15 @@ html:has(.site-top.is-sticky) {
 /* ---- Phones ----------------------------------------------------------- */
 
 @media (max-width: 760px) {
+  :root {
+    --site-gutter: 16px;
+  }
   /* An old page ran edge to edge on a phone, with its own padding. */
   .xshell {
     width: 100%;
   }
   .site-top {
     gap: 6px;
-    padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
   }
   .site-places {
     display: none;

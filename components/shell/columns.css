@@ -7,10 +7,10 @@
 .xshell .app-main {
   --color-bg: #ffffff;
 }
-/* 680 + 28 + 300. No lines down the sides of the centre column. */
+/* The site's main and side columns (site-frame.css `--site-main-side`), across the site's column. No lines down the sides of the centre column. */
 .xmain-grid {
   display: grid;
-  grid-template-columns: minmax(0, 680px) 300px;
+  grid-template-columns: var(--site-main-side);
   gap: 28px;
 }
 .xcol {
@@ -310,12 +310,7 @@
   font-weight: 600;
 }
 
-/* Narrower windows: the right column narrows to 272, then from 1199px it folds away (explore.css and `.xcol-search` change at the same widths) and the centre column is centred. */
-@media (max-width: 1279px) {
-  .xmain-grid {
-    grid-template-columns: minmax(0, 680px) 272px;
-  }
-}
+/* Narrower windows: from 1199px the right column folds away (`.xcol-search` changes at the same width) and the centre column is centred. */
 @media (max-width: 1199px) {
   .xmain-grid {
     grid-template-columns: minmax(0, 640px);

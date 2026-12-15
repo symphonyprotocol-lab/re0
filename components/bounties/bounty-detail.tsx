@@ -153,7 +153,7 @@ export function BountyDetail({ item, viewer, now }: { item: PublicBounty; viewer
 
   return (
     <main className={`${UI_ROOT} ui-page bt-page`}>
-      <div className="ui-page-in is-wide bt-in">
+      <div className="ui-page-in bt-in">
         <Link href="/bounties" className="bt-textlink bt-back">
           <Icon name="arrowLeft" className="" />
           {d.back}
