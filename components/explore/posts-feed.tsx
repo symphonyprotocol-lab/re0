@@ -43,9 +43,9 @@ function ExplorePostCard({ post: initial, now, signedIn, hasRees }: { post: Post
   return (
     <article className="ui-card pcard xpl-pcard" aria-label={post.question}>
       <PostMeta post={post} now={now} />
-      <h3 className="pcard-q">
+      <h2 className="pcard-q">
         <Link href={href}>{post.question}</Link>
-      </h3>
+      </h2>
       <ChannelChips channels={post.channels} />
       <PostImageThumb images={post.images} />
       {post.quote && <QuoteCard quote={post.quote} now={now} />}

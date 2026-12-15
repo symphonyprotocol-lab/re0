@@ -22,6 +22,7 @@ const { PostCard } = await import('@/components/content/post-card');
 const { PostImages } = await import('@/components/content/post-images');
 const { HashtagText, PostHelpful, PostSave, QuoteCard } = await import('@/components/content/post-parts');
 const { ReeCard, ReeCover } = await import('@/components/content/ree-card');
+const { SiteBrand } = await import('@/components/shell/site-brand');
 
 const NOW = Date.parse('2026-12-01T12:00:00Z');
 const none = () => {};
@@ -70,6 +71,13 @@ describe('a post card', () => {
     expect(out).toContain('[1] Leave guide');
     expect(out).toContain('src="/media/a-t"');
     expect(out).not.toContain('/media/b');
+  });
+
+  it('heads the card with an h2, so a list right under a page\'s h1 skips no level, on its author\'s list too', () => {
+    for (const out of [card(post()), html(createElement(PostCard, { post: post(), now: NOW, signedIn: true, mine: true }))]) {
+      expect(out).toMatch(/<h2 class="pcard-q"><a [^>]*>How much leave do I get\?/);
+      expect(out).not.toContain('<h3');
+    }
   });
 
   it('never names an anonymous author or a visitor', () => {
@@ -455,4 +463,15 @@ it('drops the parameters of a long address, and anything off the site, from wher
   const at = (returnTo: string) => html(createElement(FavoriteButton, { ree: { id: 'r', name: 'R' }, returnTo }));
   expect(at(`/explore?q=${'x'.repeat(600)}`)).toContain('href="/login?returnTo=%2Fexplore"');
   expect(at('https://example.com/')).not.toContain('example.com');
+});
+
+describe('the logo', () => {
+  it('leads home with a label that starts with its visible text: the bubble\'s "0" is drawn, not written', () => {
+    for (const [locale, label] of [['en', 're0 home'], ['zh', 're0 首页']] as const) {
+      const out = html(createElement(SiteBrand), locale);
+      expect(out).toContain(`aria-label="${label}"`);
+      expect(out).toContain('<span class="site-brand-bubble" aria-hidden="true"></span>re0');
+      expect(out.replace(/<[^>]+>/g, '')).toBe('re0');
+    }
+  });
 });
