@@ -70,7 +70,8 @@ export default async function ChannelPage({ params }: Props) {
   const rail = (
     <div className="discovery-page">
       <section className="rail-card">
-        <h3>{c.railTitle}</h3>
+        {/* An h2: the page's h1 is the channel's name, and nothing comes between (Lighthouse heading-order). */}
+        <h2>{c.railTitle}</h2>
         <p className="text-[12px] text-muted">{fill(c.railBody, { name: channel.name })}</p>
         <p className="pt-2 text-[12px]">
           <Link href="/?tab=channels" className="text-link">
