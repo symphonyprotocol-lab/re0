@@ -103,11 +103,11 @@ export function MatchCard({ ree, best, returnTo, favorite, onFavorite, viewerId 
       <div className="xpl-mcard-head">
         <ReeMarkAvatar ree={{ id: ree.id, name: ree.name, avatar: ree.avatarBlob, color: ree.color }} size={44} />
         <div className="xpl-id">
-          <h3>
+          <h2>
             <Link href={href} title={fill(t.discover.card.view, { name: ree.name })}>
               {ree.name}
             </Link>
-          </h3>
+          </h2>
           <small>
             <Owner ree={ree} own={own} />
           </small>
