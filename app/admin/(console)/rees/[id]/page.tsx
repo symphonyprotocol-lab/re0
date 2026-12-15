@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { cache } from 'react';
 import { requireAdministrator } from '@/lib/http/admin';
 import type { Administrator } from '@/lib/services/admin';
 import { adminRee, adminReeSources, reeAudit, sourceFilter } from '@/lib/services/admin-rees';
@@ -28,9 +29,8 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<str
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function load(administrator: Administrator, id: string) {
-  return UUID.test(id) ? adminRee(administrator, id) : null;
-}
+/** Once per request: the title (generateMetadata, which the loading state now waits for) and the page read the same Ree. */
+const load = cache(async (administrator: Administrator, id: string) => (UUID.test(id) ? adminRee(administrator, id) : null));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const administrator = await requireAdministrator();

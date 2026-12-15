@@ -49,7 +49,7 @@ export function QuoteCard({ quote, now }: { quote: PostQuote; now: number }) {
   if (!quote.available) return <div className="post-quote is-gone">{q.gone}</div>;
   const href = `/p/${quote.postId}${quote.answer ? `#a-${quote.answer.id}` : ''}`;
   return (
-    <Link href={href} className="post-quote" aria-label={fill(q.open, { question: quote.question })}>
+    <Link href={href} className="post-quote">
       <span className="post-quote-head">
         <AuthorAvatar author={quote.author} className="size-5" />
         <strong>{authorName(t, quote.author)}</strong>
