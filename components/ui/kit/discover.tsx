@@ -66,9 +66,9 @@ export function ReeTile({ label, href, cover, corner, coverBadges, avatar, name,
         <div className="ui-tile-top">
           <span className="ui-tile-av">{avatar}</span>
           <div className="ui-tile-id">
-            <h3>
+            <h2>
               <Link href={href}>{name}</Link>
-            </h3>
+            </h2>
             {owner && <small>{owner}</small>}
           </div>
         </div>

@@ -70,8 +70,8 @@
 /* A match */
 .xpl-mcard-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .xpl-id { min-width: 0; }
-.xpl-id h3 { font-size: 15.5px; font-weight: 900; line-height: 1.3; overflow-wrap: anywhere; }
-.xpl-id h3 a:hover { color: var(--color-re-coral-600); }
+.xpl-id h2 { font-size: 15.5px; font-weight: 900; line-height: 1.3; overflow-wrap: anywhere; }
+.xpl-id h2 a:hover { color: var(--color-re-coral-600); }
 .xpl-id small { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
 .xpl-mc-acts { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
 /* Search: the roundtable and the matches */

@@ -76,7 +76,7 @@ export default async function AboutPage() {
               ? examples.map((ree) => (
                   <article key={ree.id}>
                     <ReeMarkAvatar ree={{ id: ree.id, name: ree.name, avatar: ree.avatarBlob, color: ree.color }} />
-                    <h3>{ree.name}</h3>
+                    <h2>{ree.name}</h2>
                     <p className="line-clamp-3">{ree.description}</p>
                     <ReePrice price={ree.price} unit={a.perAnswer} />
                     <div className="about-ree-foot">
@@ -91,7 +91,7 @@ export default async function AboutPage() {
               : (['design', 'code', 'read'] as const).map((key) => (
                   <article key={key}>
                     <ReeMarkAvatar ree={{ id: key, name: h.examples[key].name }} />
-                    <h3>{h.examples[key].name}</h3>
+                    <h2>{h.examples[key].name}</h2>
                     <p>{h.examples[key].body}</p>
                     <ReePrice price={h.examples[key].fee} unit={a.perAnswer} />
                     <div className="about-ree-foot">
