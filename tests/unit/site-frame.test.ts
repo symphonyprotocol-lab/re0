@@ -103,6 +103,15 @@ describe('the language', () => {
     expect(signedIn('en')).toContain('aria-label="Interface language: English"');
   });
 
+  it('leaves the main landmark to the page: an old feed page\'s centre column is its one <main>, the rail beside it', () => {
+    const page = createElement(FeedColumns, { title: 'x', rail: createElement('p', null, 'rail'), children: createElement('p', null, 'feed') });
+    for (const html of [signedIn('zh', {}, page), render('en', createElement(VisitorShell, { children: page }))]) {
+      expect(html.match(/<main\b/g)).toHaveLength(1);
+      expect(html).toMatch(/<main class="xcol">[\s\S]*<p>feed<\/p><\/main><aside class="xrail"><p>rail<\/p><\/aside>/);
+    }
+    expect(signedIn('zh')).not.toMatch(/<main\b/);
+  });
+
   it('on a language URL is a link to the same page in the other one, in the HTML while the menu is closed', () => {
     pathname = '/en/r/some-ree';
     const html = render('en', createElement(VisitorShell, { children: null }));
