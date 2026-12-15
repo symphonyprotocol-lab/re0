@@ -63,9 +63,10 @@
  * Everything spans the page's column, whose edges are the header's
  * (site-frame.css `--site-max`). v47 kept these lists in one 820px column;
  * on a wide window a post or a match card that wide would read as one long
- * line, so they are cards side by side instead: two at the site's width,
- * one on a narrower column (`--xpl-card`: a card's least width). A row's
- * cards are as tall as its tallest, with the footer at the bottom.
+ * line, so they are cards side by side instead, as many as fit at least
+ * `--xpl-card` wide (posts: three from a 1392px window, two from 940px;
+ * matches: two from 1260px), else one. A row's cards are as tall as its
+ * tallest, with the footer at the bottom.
  */
 .xpl-mlist, .xpl-plist { --xpl-card: 440px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--xpl-card), 100%), 1fr)); gap: 12px; }
 /* A match has its passage and a cover side by side, so it needs more room. */
