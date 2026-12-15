@@ -1,5 +1,7 @@
 /* A post's page (components/post-page), as the design draws it (提问和回答). Answers and cards are components/content. */
 .postpg { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 24px; width: min(1088px, 100%); margin-inline: auto; }
+/* ← 返回 over both columns, 14px above them like the parts of the column. */
+.postpg > .ui-page-back { grid-column: 1 / -1; margin-bottom: -10px; }
 .postpg-main { display: grid; gap: 14px; min-width: 0; max-width: 780px; }
 .postpg-main > * { min-width: 0; }
 .postpg-main :is(.ui-note, .postpg-visitor) { overflow-wrap: anywhere; }

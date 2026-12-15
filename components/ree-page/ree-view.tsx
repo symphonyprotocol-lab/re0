@@ -9,6 +9,7 @@ import { ReeCover } from '@/components/content/ree-card';
 import { ShareButton } from '@/components/content/share-button';
 import { TopBar } from '@/components/content/top-bar';
 import { PublicVisit, rememberExploreReturn, useExploreReturn } from '@/components/discover/public-visit';
+import { PageBack } from '@/components/ui/kit/back-link';
 import { ReeAnswers, type AnsweredPosts } from '@/components/ree-page/answers';
 import { ReeAuthor } from '@/components/ree-page/author';
 import { ReeComments } from '@/components/ree-page/comments';
@@ -221,6 +222,8 @@ export function ReeView({ ree, tab: asked, viewerId, now, related, author, comme
               </Link>
             )}
           </TopBar>
+          {/* Back where the reader came from on this site, else to the Explore list it was opened from (useExploreReturn), or Explore. */}
+          <PageBack href={from} label={t.common.actions.back} />
         </>
       )}
 

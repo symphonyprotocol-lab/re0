@@ -80,6 +80,20 @@ export function publishedPostHref(locale: Locale, id: string): string {
   return localizeHref(locale, `/p/${id}`);
 }
 
+/**
+ * Whether the new post's page, sent from the post window, takes the place
+ * of the page it was sent from in this tab's history: only of the window's
+ * own address (`?compose=public` or `private`). Pushed after it, Back (the
+ * browser's, or the post page's ←) would open the window again, emptied;
+ * in its place, Back is the page the window was opened on. A send that
+ * finished after the window was closed is left from that page itself,
+ * which stays; so is one from a page's own box (no `leave`).
+ */
+export function replacesSendingPage(search: string): boolean {
+  const compose = new URLSearchParams(search).get('compose');
+  return compose === 'public' || compose === 'private';
+}
+
 /* ---- What is sent ---- */
 
 /** What `POST /api/posts` is sent: no `mentionReeId` once the chip's × took the mention off. */
