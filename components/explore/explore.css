@@ -120,10 +120,26 @@
 /* Posts */
 .ui-card.xpl-pcard { gap: 10px; padding: 16px; border-radius: 24px; box-shadow: var(--shadow-re-md); }
 .xpl-pcard .pcard-foot { gap: 6px; padding-top: 4px; }
-/* In the two-up list: the question stays a bubble, the footer goes to the card's bottom. */
+/* In the list (up to three a row): the question stays a bubble, the footer goes to the card's bottom. */
 .xpl-plist > .ui-card.xpl-pcard { display: flex; flex-direction: column; }
 .xpl-plist > .xpl-pcard > .pcard-q { align-self: flex-start; }
 .xpl-plist > .xpl-pcard > .pcard-foot { margin-top: auto; }
+/*
+ * The foot is one row of two groups: the links on the left, 有帮助 / 收藏 /
+ * 分享 together on the right (post.css spreads them as separate items,
+ * which left 分享 alone on a second line in a three-up card). Wrapped, the
+ * buttons start at the left, as v47 has them (space-between with one item
+ * on a line). Narrower than 440px, or beside a 追问 link, the answers
+ * link keeps "N 个 Ree 回答了" and drops "· 看全部回答" so the row fits.
+ */
+.xpl-pcard .pcard-foot { container-type: inline-size; justify-content: space-between; }
+.xpl-foot-lead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.xpl-pcard .pcard-acts { display: flex; flex: none; align-items: center; gap: 6px; }
+.xpl-pcard .pcard-acts::before { content: none; }
+.xpl-foot-lead:has(> .content-act) .xpl-more-all { display: none; }
+@container (max-width: 439px) {
+  .xpl-more-all { display: none; }
+}
 /* v47's answer bubble fills the card; it names the Ree in its own colour (post.css). */
 .xpl-pcard .pcard-a > div { justify-self: stretch; }
 .xpl-more { display: inline-flex; align-items: center; gap: 5px; color: var(--color-re-coral-600); font-size: 13px; font-weight: 800; }
