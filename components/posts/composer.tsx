@@ -6,7 +6,7 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { POST_DETAIL_MAX, POST_MAX_ANSWERS, POST_QUESTION_MAX, PRIVATE_POST_MAX_REES, PRIVATE_POST_SUGGESTIONS, quotedAnswerIn, type PostQuote, type PostView, type PrivateReeOption } from '@/lib/domain/post';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import { shouldLookUp, suggestRequest } from '@/components/ask/flow';
-import { askRefusalText, askTextProblem, privateMaxCost, privatePostBody, publicPostBody, publishedPostHref, withPrices, type AskRefusal, type Mention } from '@/components/ask/rules';
+import { askRefusalText, askTextProblem, privateMaxCost, privatePostBody, publicPostBody, publishedPostHref, replacesSendingPage, withPrices, type AskRefusal, type Mention } from '@/components/ask/rules';
 import { isSendKey } from '@/lib/client/ime';
 import { QuoteCard } from '@/components/posts/post-card';
 import { PrivateReePicker } from '@/components/posts/ree-picker';
@@ -165,7 +165,7 @@ export function PublicPostForm({ mention: initialMention = null, quote = null, a
         setToken(crypto.randomUUID());
         onPublished?.(body.id);
         const href = publishedPostHref(locale, body.id);
-        const go = () => router.push(href);
+        const go = () => (replacesSendingPage(window.location.search) ? router.replace(href) : router.push(href));
         if (leave) leave(go);
         else go();
         return;
@@ -362,7 +362,7 @@ export function PrivatePostForm({ reeIds = null, rees = null, question: initialQ
         setToken(crypto.randomUUID());
         onPublished?.(body.id);
         const href = publishedPostHref(locale, body.id);
-        const go = () => router.push(href);
+        const go = () => (replacesSendingPage(window.location.search) ? router.replace(href) : router.push(href));
         if (leave) leave(go);
         else go();
         return;

@@ -14,7 +14,7 @@ import { Segmented } from '@/components/ui/kit/choices';
 import { Button, buttonClass, Checkbox, Input, Note, ReeMarkAvatar } from '@/components/ui/kit/parts';
 import { keepAskDraft, readAskDraft, windowVisibility, type AskOwner } from '@/components/ask/drafts';
 import { afterRefusal, canSend, quoteFrom, sendRequest, shouldLookUp, suggestRequest, tokenFor, tokenSpent, type AskForm, type AskTokens, type QuoteState } from '@/components/ask/flow';
-import { askTextProblem, privateMaxCost, publishedPostHref, type AskRefusal, type AskVisibility, type Mention } from '@/components/ask/rules';
+import { askTextProblem, privateMaxCost, publishedPostHref, replacesSendingPage, type AskRefusal, type AskVisibility, type Mention } from '@/components/ask/rules';
 import { isSendKey } from '@/lib/client/ime';
 import './ask-box.css';
 
@@ -294,7 +294,7 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
         if (draftKey) keepAskDraft(draftKey, owner, null);
         onPublished?.(reply.id);
         const href = publishedPostHref(locale, reply.id);
-        const go = () => router.push(href);
+        const go = () => (replacesSendingPage(window.location.search) ? router.replace(href) : router.push(href));
         if (leave) leave(go);
         else go();
         return;

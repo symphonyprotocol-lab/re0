@@ -80,6 +80,18 @@ export function publishedPostHref(locale: Locale, id: string): string {
   return localizeHref(locale, `/p/${id}`);
 }
 
+/**
+ * Whether the new post's page takes the place of the page it was sent from
+ * in this tab's history: only of the post window's own address
+ * (`?compose=…`). Pushed after it, Back (the browser's, or the post page's
+ * ←) would open the window again, emptied; in its place, Back is the page
+ * the window was opened on. A send that finished after the window was
+ * closed is left from that page itself, which stays.
+ */
+export function replacesSendingPage(search: string): boolean {
+  return new URLSearchParams(search).has('compose');
+}
+
 /* ---- What is sent ---- */
 
 /** What `POST /api/posts` is sent: no `mentionReeId` once the chip's × took the mention off. */

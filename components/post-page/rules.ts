@@ -1,3 +1,5 @@
+import { channelHref } from '@/lib/domain/hashtags';
+import { postsHref } from '@/lib/domain/posts-view';
 import { FOLLOWUP_FOLD_HEAD, FOLLOWUP_FOLD_TAIL, FOLLOWUP_ROUND_ANSWERS, type AiAnswerView, type FollowupView, type PostAnswerView, type PostView } from '@/lib/domain/post';
 
 /*
@@ -15,6 +17,20 @@ export const isMine = (post: PostView): boolean => post.author.kind !== 'visitor
 
 /** Anyone who may see it can act on it. One in the trash, under review or taken down only takes what its author does to the post itself. */
 export const isLive = (post: PostView): boolean => post.status === 'published' && !post.deleted;
+
+/**
+ * Where the page's "← 返回" goes when the reader has no page of this site to
+ * go back to (components/ui/kit/back-link.tsx): a search engine, a shared
+ * link. Its author's own post goes to 我的帖子, which lists it in every state
+ * (the trash, under review, private). Anyone else's goes to its first
+ * channel, the posts on the same subject, and without one to Explore's
+ * 帖子, the feed every public post is in.
+ */
+export function postBackHref(post: PostView): string {
+  if (isMine(post)) return `/me/posts?tab=${post.deleted ? 'trash' : post.visibility === 'private' ? 'private' : 'public'}`;
+  const channel = post.visibility === 'public' ? post.channels[0] : undefined;
+  return channel ? channelHref(channel) : postsHref('for_you');
+}
 
 export const answersShown = (answers: readonly PostAnswerView[]) => answers.filter((entry) => entry.state === 'answered');
 export const answersComing = (answers: readonly PostAnswerView[]) => answers.filter((entry) => entry.state === 'queued' || entry.state === 'answering');

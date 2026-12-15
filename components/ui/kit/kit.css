@@ -87,6 +87,8 @@
 .ui-link { display: inline-flex; align-items: center; gap: 4px; color: var(--color-re-coral-600); font-weight: 800; }
 .ui-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ui-link svg { flex: none; width: 14px; height: 14px; }
+/* A detail page's way back over its column (back-link.tsx, the mockup's "← 悬赏"): at least 24px tall, a finger's 44px below. */
+.ui-page-back { justify-self: start; align-self: flex-start; min-height: 24px; font-size: 13.5px; }
 
 /* A round button holding only an icon: always give it an aria-label. */
 .ui-icon-btn {
@@ -510,7 +512,7 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
 }
 /* A finger needs 44px. */
 @media (pointer: coarse) {
-  .ui-btn, .ui-btn.is-sm, .ui-input, .ui-select, .ui-select select, .ui-tab, .ui-chip, .ui-menu-item, .ui-check, .ui-switch, .ui-seg button { min-height: 44px; }
+  .ui-btn, .ui-btn.is-sm, .ui-input, .ui-select, .ui-select select, .ui-tab, .ui-chip, .ui-menu-item, .ui-check, .ui-switch, .ui-seg button, .ui-page-back { min-height: 44px; }
   /* 16px stops iOS from zooming into a focused field, on a tablet as on a phone. */
   .ui-input, .ui-select select { font-size: 16px; }
   .ui-check, .ui-switch { align-items: center; }
