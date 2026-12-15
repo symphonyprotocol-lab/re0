@@ -108,9 +108,8 @@
 /* Posts */
 .ui-card.xpl-pcard { gap: 10px; padding: 16px; border-radius: 24px; box-shadow: var(--shadow-re-md); }
 .xpl-pcard .pcard-foot { gap: 6px; padding-top: 4px; }
-/* v47's answer bubble fills the card and names the Ree in its own colour. */
+/* v47's answer bubble fills the card; it names the Ree in its own colour (post.css). */
 .xpl-pcard .pcard-a > div { justify-self: stretch; }
-.xpl-pcard .pcard-a:not(.is-ai) b { color: color-mix(in srgb, var(--c, var(--color-re-ink)) 45%, var(--color-re-ink)); }
 .xpl-more { display: inline-flex; align-items: center; gap: 5px; color: var(--color-re-coral-600); font-size: 13px; font-weight: 800; }
 .xpl-more > svg { width: 16px; height: 16px; }
 .xpl-more:hover { color: var(--color-re-coral-700); }

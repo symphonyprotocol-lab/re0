@@ -155,7 +155,7 @@ export function hasShownAnswer(): SQL {
  * one that opens by saying so (lib/domain/answer.ts
  * `OPENS_WITH_GAP_PATTERN`). A post whose every shown answer is such a
  * refusal is left out of the sitemap and its page is not indexed
- * (`indexableAnswers`, lib/og/post-meta.ts): on 2026-12-15 up to 7% of the
+ * (`postCover().indexable`, lib/og/post-meta.ts): on 2026-12-15 up to 7% of the
  * indexed posts were.
  */
 export function hasIndexableAnswer(): SQL {
@@ -1283,9 +1283,11 @@ export async function postCover(id: string): Promise<PostCover | null> {
 
 /**
  * For the sitemap: visible posts with an answer anyone can read now that is
- * not a refusal (`hasIndexableAnswer`), in the
- * order they were published (then by id), so a post keeps its sitemap file
- * (app/sitemap/[file]/route.ts) as newer ones are added. `at` is mapped through the
+ * not a refusal (`hasIndexableAnswer`), in the order they were published
+ * (then by id), so newer posts fill the last file (app/sitemap/[file]/route.ts).
+ * A post that leaves or joins the list (hidden, answered, refused) moves
+ * those after it by one place, so some cross into the next file; Search
+ * Console only reads them again. `at` is mapped through the
  * column so it arrives as a Date: a raw `sql` value comes back as Postgres
  * text (`2026-11-22 16:47:46.953+00`), which Search Console rejects as a
  * `<lastmod>`.
