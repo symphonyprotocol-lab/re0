@@ -124,6 +124,18 @@
 .xpl-plist > .ui-card.xpl-pcard { display: flex; flex-direction: column; }
 .xpl-plist > .xpl-pcard > .pcard-q { align-self: flex-start; }
 .xpl-plist > .xpl-pcard > .pcard-foot { margin-top: auto; }
+/*
+ * The foot is one row: 看全部回答 on the left, 有帮助 / 收藏 / 分享 kept
+ * together on the right (post.css spreads them as separate items, which
+ * left 分享 alone on a second line in a three-up card). Narrower than
+ * 480px, the link drops its "N 个 Ree 回答了 ·" so the row still fits.
+ */
+.xpl-pcard .pcard-foot { container-type: inline-size; }
+.xpl-pcard .pcard-acts { display: flex; flex: none; align-items: center; gap: 6px; margin-left: auto; }
+.xpl-pcard .pcard-acts::before { content: none; }
+@container (max-width: 479px) {
+  .xpl-more-n { display: none; }
+}
 /* v47's answer bubble fills the card; it names the Ree in its own colour (post.css). */
 .xpl-pcard .pcard-a > div { justify-self: stretch; }
 .xpl-more { display: inline-flex; align-items: center; gap: 5px; color: var(--color-re-coral-600); font-size: 13px; font-weight: 800; }

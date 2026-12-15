@@ -89,7 +89,9 @@ function ExplorePostCard({ post: initial, now, signedIn, hasRees }: { post: Post
         <div className="pcard-foot">
           {post.answered > 0 ? (
             <Link href={`${href}#answers`} className="xpl-more">
-              {fill(plural(post.answered, x.answered), { n: n(post.answered) })} · {x.seeAll}
+              {/* Left out where the card is narrow (explore.css), so the foot stays one row. */}
+              <span className="xpl-more-n">{fill(plural(post.answered, x.answered), { n: n(post.answered) })} ·</span>
+              {x.seeAll}
               <Icon name="arrow" className="" />
             </Link>
           ) : (
