@@ -95,6 +95,8 @@ export const zh = {
     noPublicQa: '还没有公开问答',
     ask: '提问',
     askTitle: '向 {name} 提问',
+    /** For a button that reads 问它: the label starts with what it shows (Lighthouse label-content-name-mismatch). */
+    askItTitle: '问它：{name}',
     share: '复制分享链接',
     shareCopied: '分享链接已复制',
   },
@@ -325,6 +327,7 @@ export const en: Shape<typeof zh> = {
     noPublicQa: 'No public answers yet',
     ask: 'Ask',
     askTitle: 'Ask {name}',
+    askItTitle: 'Ask {name}',
     share: 'Copy share link',
     shareCopied: 'Share link copied',
   },

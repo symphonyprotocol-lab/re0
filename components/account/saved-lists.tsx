@@ -92,7 +92,7 @@ export function SavedRees({ rees, viewerId, now, page, pages, hrefs }: { rees: (
                 onFavorite={(favorite) => !favorite && setGone((ids) => new Set(ids).add(ree.id))}
                 onFavoriteSay={setSaid}
                 actions={
-                  <Link href={`${href}#${PUBLIC_QA_ASK_ANCHOR}`} className={buttonClass('primary', { small: true })} aria-label={fill(c.askTitle, { name: ree.name })}>
+                  <Link href={`${href}#${PUBLIC_QA_ASK_ANCHOR}`} className={buttonClass('primary', { small: true })} aria-label={fill(c.askItTitle, { name: ree.name })}>
                     <Icon name="chat" className="" />
                     {s.ask}
                   </Link>

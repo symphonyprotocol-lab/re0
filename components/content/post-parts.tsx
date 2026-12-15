@@ -111,7 +111,7 @@ export function QuoteStrip({ quote }: { quote: PostQuote }) {
   if (!quote.available) return <div className="pquote is-gone">{q.gone}</div>;
   const { answer } = quote;
   return (
-    <Link href={`/p/${quote.postId}${answer ? `#a-${answer.id}` : ''}`} className="post-qstrip" aria-label={fill(q.open, { question: quote.question })}>
+    <Link href={`/p/${quote.postId}${answer ? `#a-${answer.id}` : ''}`} className="post-qstrip">
       <span className="post-qstrip-l">{t.postPage.quoting}</span>
       {answer ? <ReeMarkAvatar ree={{ id: answer.reeId, name: answer.reeName, avatar: answer.reeAvatar, color: answer.reeColor }} size={28} /> : <AuthorAvatar author={quote.author} size={28} />}
       <span>
@@ -168,7 +168,7 @@ export function QuoteCard({ quote, now }: { quote: PostQuote; now: number }) {
   if (!quote.available) return <div className="pquote is-gone">{q.gone}</div>;
   const { answer } = quote;
   return (
-    <Link href={`/p/${quote.postId}${answer ? `#a-${answer.id}` : ''}`} className="pquote" aria-label={fill(q.open, { question: quote.question })}>
+    <Link href={`/p/${quote.postId}${answer ? `#a-${answer.id}` : ''}`} className="pquote">
       <span className="pquote-by">
         <AuthorAvatar author={quote.author} size={20} />
         <b>{authorName(t, quote.author)}</b>

@@ -1,5 +1,3 @@
-import htmlBots from 'next/dist/shared/lib/router/utils/html-bots.js';
-
 /*
  * Response headers for every route (rebuild review M14): HSTS, no MIME
  * sniffing, a same-origin referrer, no framing by anyone (the console approves
@@ -34,17 +32,18 @@ const SECURITY_HEADERS = [
 ];
 
 /*
- * Metadata in <head> for Googlebot (2026-11-23, GSC). Next streams
- * generateMetadata's tags into <body> for any user agent not on its
- * HTML-limited list, and plain `Googlebot` is not on it (`Google-*` and
- * `*-Google` are). Google then read no canonical at all ("User-declared
- * canonical: None") and picked `?from=` / `?ap=` copies and the redirecting
- * plain `/r/...` as canonicals. Next's own list, plus Googlebot; everyone
- * else keeps streaming. Search Console's live test sends
- * Google-InspectionTool, which was already on the list, so it never showed
- * this.
+ * Metadata in <head> for every user agent (2026-12-15). Next streams
+ * generateMetadata's tags into <body> for any agent not on its HTML-limited
+ * list once a page's shell has gone out ahead of it, which a loading.tsx
+ * does: the public (site) pages and the share page sent their description
+ * and canonical after </head> to browsers, Lighthouse ("meta description
+ * missing") and any crawler not on the list. Plain `Googlebot` was not on it
+ * either (2026-11-23, GSC: "User-declared canonical: None"). Those pages'
+ * metadata awaits only the messages (the share page also the Ree, which its
+ * page reads too), so waiting for it costs nothing worth streaming for;
+ * pages without a loading.tsx already waited.
  */
-const HTML_LIMITED_BOTS = new RegExp(`${htmlBots.HTML_LIMITED_BOT_UA_RE.source}|Googlebot`, 'i');
+const HTML_LIMITED_BOTS = /.*/;
 
 /*
  * Routes from before the rebuild (2026-11-23, GSC review A13): Google still

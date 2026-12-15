@@ -8,7 +8,7 @@ export const zh = {
   create: '新建 Ree',
   tabs: { label: '我的 Ree 分类', created: '我创建的', favorites: '我的收藏' },
   favorite: {
-    add: '收藏', saved: '已收藏', remove: '取消收藏', toggle: '收藏 Ree：{name}',
+    add: '收藏', saved: '已收藏', remove: '取消收藏', toggle: '收藏 Ree：{name}', named: '：{name}',
     signIn: '登录后收藏 {name}', added: '已添加到我的收藏。', removed: '已取消收藏。',
     unavailable: '这个 Ree 暂时无法收藏。', failed: '收藏状态更新失败，请重试。',
     lede: '随时找回你收藏的 Ree。',
@@ -127,7 +127,7 @@ export const en: Shape<typeof zh> = {
   create: 'New Ree',
   tabs: { label: 'My Rees sections', created: 'Created by me', favorites: 'My favorites' },
   favorite: {
-    add: 'Favorite', saved: 'Favorited', remove: 'Remove favorite', toggle: 'Favorite Ree: {name}',
+    add: 'Favorite', saved: 'Favorited', remove: 'Remove favorite', toggle: 'Favorite Ree: {name}', named: ': {name}',
     signIn: 'Sign in to favorite {name}', added: 'Added to My favorites.', removed: 'Removed from My favorites.',
     unavailable: 'This Ree is currently unavailable to favorite.', failed: 'Could not update the favorite. Please try again.',
     lede: 'Find the Rees you’ve saved.',

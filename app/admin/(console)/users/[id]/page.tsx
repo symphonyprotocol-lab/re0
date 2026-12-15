@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { cache } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { requireAdministrator } from '@/lib/http/admin';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
@@ -43,6 +44,9 @@ const TABS = ['summary', 'roles', 'credits', 'kyc', 'purchases', 'payouts', 'ree
 type Tab = (typeof TABS)[number];
 const LEDGER_SIZE = 20;
 
+/** Once per request: the title (generateMetadata, which the loading state now waits for) and the page read the same user. */
+const loadUser = cache((id: string) => adminUser(id));
+
 type Props = {
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -52,7 +56,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   await requireAdministrator();
   const { t } = await serverMessages();
   const { id } = await params;
-  const user = UUID.test(id) ? await adminUser(id) : null;
+  const user = UUID.test(id) ? await loadUser(id) : null;
   return { title: user ? `${user.name} · ${t.consoleUsers.detail.title}` : t.consoleUsers.detail.title };
 }
 
@@ -82,7 +86,7 @@ export default async function UserDetailPage({ params, searchParams }: Props) {
   if (!UUID.test(id)) notFound();
   const query = await searchParams;
   const { t, locale } = await serverMessages();
-  const user = await adminUser(id);
+  const user = await loadUser(id);
   if (!user) notFound();
   const d = t.consoleUsers.detail;
   const tabParam = param(query, 'tab');

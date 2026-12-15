@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { cache } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { publicPage } from '@/lib/seo';
 import { serverMessages } from '@/i18n/server';
@@ -16,10 +17,13 @@ const MESSAGES: readonly MessageEntry[] = [
 
 type Params = Promise<{ slug: string }>;
 
+/** Once per request: the metadata and the page read the same bounty. */
+const bountyBySlug = cache((slug: string) => publicBounty(slug));
+
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { slug } = await params;
   const { t, locale } = await serverMessages();
-  const item = await publicBounty(slug);
+  const item = await bountyBySlug(slug);
   if (!item) return { title: t.bounties.seoTitle };
   return publicPage({ path: `/bounties/${item.slug}`, title: textIn(item.title, locale), description: textIn(item.scope, locale), locale });
 }
@@ -32,7 +36,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  */
 export default async function BountyPage({ params }: { params: Params }) {
   const { slug } = await params;
-  const item = await publicBounty(slug);
+  const item = await bountyBySlug(slug);
   if (!item) {
     const real = await bountySlugOf(slug);
     if (real && real !== slug) redirect(`/bounties/${real}`);
