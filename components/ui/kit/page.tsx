@@ -7,7 +7,7 @@ import { UI_ROOT } from '@/components/ui/kit/root';
  * components both use it.
  */
 
-/** v47's column widths: `narrow` 820px (我的帖子, 活动), `list` 900px (通知), `wide` 1120px (收藏, 账户). */
+/** v47's column widths, content only: `narrow` 820px (我的帖子, 活动), `list` 900px (通知), `wide` 1088px (收藏, 账户). Without one, the page takes the site's column, as wide as the header (site-frame.css `--site-max`). */
 export type PageWidth = 'narrow' | 'list' | 'wide';
 
 /**

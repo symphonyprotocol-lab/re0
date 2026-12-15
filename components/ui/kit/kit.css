@@ -443,9 +443,10 @@ textarea.ui-input { line-height: 1.55; resize: vertical; }
 
 /* ---- A page's column and heading (page.tsx) ---------------------------- */
 
-.ui-page-in.is-narrow { width: min(852px, 100%); }
-.ui-page-in.is-list { width: min(932px, 100%); }
-.ui-page-in.is-wide { width: min(1120px, 100%); }
+/* Content 820, 900 and 1088px wide, plus the site's gutters (site-frame.css). */
+.ui-page-in.is-narrow { width: min(calc(820px + 2 * var(--site-gutter)), 100%); }
+.ui-page-in.is-list { width: min(calc(900px + 2 * var(--site-gutter)), 100%); }
+.ui-page-in.is-wide { width: min(calc(1088px + 2 * var(--site-gutter)), 100%); }
 .ui-page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 12px; }
 .ui-page-head > div:first-child { flex: 1 1 320px; min-width: 0; }
 .ui-page-head p { margin-top: 2px; color: var(--color-re-muted); font-size: 14px; font-weight: 600; }

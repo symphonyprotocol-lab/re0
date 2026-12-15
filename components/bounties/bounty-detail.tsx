@@ -154,7 +154,7 @@ export function BountyDetail({ item, viewer, now }: { item: PublicBounty; viewer
 
   return (
     <main className={`${UI_ROOT} ui-page bt-page`}>
-      <div className="ui-page-in is-wide bt-in">
+      <div className="ui-page-in bt-in">
         <PageBack href="/bounties" label={d.back} history={false} />
         <header className="bt-hero" style={subjectHue(item.subject)}>
           <div className="bt-hero-top">

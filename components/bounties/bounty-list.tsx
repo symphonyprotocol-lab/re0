@@ -71,7 +71,7 @@ export function BountyList({ items, live, subjects, subject, sort, signedIn, now
   return (
     <main className={`${UI_ROOT} ui-page bt-page`}>
       <div className="bt-bg" aria-hidden="true" />
-      <div className="ui-page-in is-wide bt-in">
+      <div className="ui-page-in bt-in">
         <div className="bt-tabs">
           <LinkTabs toTop label={b.tabs} items={tabs} />
         </div>
