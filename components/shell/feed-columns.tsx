@@ -29,7 +29,8 @@ export function FeedColumns({ title, back, tabs, rail, heading = true, wide = fa
   const { t } = useI18n();
   return (
     <div className={wide ? 'xmain-grid is-wide' : 'xmain-grid'}>
-      <div className="xcol">
+      {/* The page's one main landmark (the site frame has none of its own; Lighthouse landmark-one-main); the rail stays beside it. */}
+      <main className="xcol">
         <header className="xcol-head">
           <div className="xcol-title">
             {back && (
@@ -42,7 +43,7 @@ export function FeedColumns({ title, back, tabs, rail, heading = true, wide = fa
           {tabs}
         </header>
         {children}
-      </div>
+      </main>
       {rail && <aside className="xrail">{rail}</aside>}
     </div>
   );
