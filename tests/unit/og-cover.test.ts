@@ -78,6 +78,7 @@ describe('postMetadata', () => {
     question: '租房合同还没到期，房东要求提前收回房子，押金怎么算？',
     detail: '',
     answers: 2,
+    indexable: 2,
     rees: [{ reeId: 'r1', name: '租房法律助手', avatar: null, color: 'sage' }, { reeId: 'r2', name: '消费维权指南', avatar: null, color: 'rose' }],
     first: { id: 'a1', reeId: 'r1', name: '租房法律助手', avatar: null, color: 'sage', text: '属于房东违约 [1]。', helpful: 3 },
   };
@@ -91,13 +92,23 @@ describe('postMetadata', () => {
     expect(meta.robots).toBeUndefined();
   });
 
+  it('names the page\'s language for Open Graph, and the other as its alternate', () => {
+    expect(postMetadata(id, shown, 'en').openGraph).toMatchObject({ locale: 'en_US', alternateLocale: ['zh_CN'] });
+    expect(postMetadata(id, shown, 'zh').openGraph).toMatchObject({ locale: 'zh_CN', alternateLocale: ['en_US'] });
+  });
+
+  it('keeps a post out of search when every shown answer is a refusal, and indexes it once one is not', () => {
+    expect(postMetadata(id, { ...shown, indexable: 0 }, 'en').robots).toEqual({ index: false, follow: true });
+    expect(postMetadata(id, { ...shown, indexable: 1 }, 'en').robots).toBeUndefined();
+  });
+
   it('gives a new image URL once another Ree answers', () => {
     const more = { ...shown, answers: 3, rees: [...shown.rees, { reeId: 'r3', name: 'Third', avatar: null, color: 'default' }] };
     expect(postCoverPath(id, more)).not.toBe(postCoverPath(id, shown));
   });
 
   it('keeps an unanswered post out of search, cover and all', () => {
-    const meta = postMetadata(id, { ...shown, answers: 0, rees: [], first: null }, 'zh');
+    const meta = postMetadata(id, { ...shown, answers: 0, indexable: 0, rees: [], first: null }, 'zh');
     expect(meta.robots).toEqual({ index: false, follow: true });
     expect(meta.twitter).toMatchObject({ card: 'summary_large_image' });
   });

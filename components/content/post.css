@@ -19,7 +19,7 @@
 
 .pcard-a { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 8px; }
 .pcard-a > div { min-width: 0; max-width: 100%; padding: 9px 13px; border-radius: 18px 18px 18px 4px; background: var(--color-re-bg); box-shadow: 0 4px 12px rgb(32 34 58 / 0.06); font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
-.pcard-a b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--c, var(--color-re-ink)); font-size: 12px; font-weight: 900; }
+.pcard-a b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: color-mix(in srgb, var(--c, var(--color-re-ink)) 45%, var(--color-re-ink)); font-size: 12px; font-weight: 900; }
 .pcard-a p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .pcard-a .ui-cite { background: var(--color-re-card); }
 .pcard-a.is-ai > div { border: 2px dashed var(--color-re-line); background: transparent; color: var(--color-re-muted); }

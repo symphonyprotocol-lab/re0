@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { parseSitemapId, sitemapIndexXml, sitemapPart } from '@/lib/sitemaps';
-import { generateSitemaps } from '@/app/sitemap';
+import { gunzipSync } from 'node:zlib';
+import { acceptsGzip, parseSitemapId, POSTS_PER_SITEMAP, REES_PER_SITEMAP, sitemapIndexXml, sitemapPart, sitemapResponse, sitemapXml } from '@/lib/sitemaps';
 import { publicPage } from '@/lib/seo';
 import { LOCALES } from '@/i18n/locale';
 
@@ -26,10 +26,41 @@ describe('sitemap parts (lib/sitemaps.ts)', () => {
     for (const id of [undefined, '', 'rees', 'rees-0', 'rees-01', 'rees-1.xml', 'pages-1', 'users-1', 'rees-1234567']) expect(parseSitemapId(id)).toBeNull();
   });
 
-  it('builds at build time without the database, from parts that always exist', async () => {
-    const ids = (await generateSitemaps()).map((item) => item.id);
-    expect(ids).toEqual(['pages', 'rees-1', 'posts-1']);
-    for (const id of ids) expect(parseSitemapId(id)).not.toBeNull();
+  it('keeps a part at 1,000 URLs or fewer: two per Ree or post', () => {
+    expect(REES_PER_SITEMAP * 2).toBeLessThanOrEqual(1000);
+    expect(POSTS_PER_SITEMAP * 2).toBeLessThanOrEqual(1000);
+  });
+
+  it('writes a part as Next wrote app/sitemap.ts: loc, hreflang alternates, lastmod, changefreq, priority', () => {
+    const languages = { zh: 'https://re0.io/zh/p/1', en: 'https://re0.io/en/p/1', 'x-default': 'https://re0.io/en/p/1' };
+    const xml = sitemapXml([
+      { url: 'https://re0.io/zh/p/1', alternates: { languages }, lastModified: changed, changeFrequency: 'weekly', priority: 0.6 },
+      { url: 'https://re0.io/en/explore?category=a&b', changeFrequency: 'daily' },
+    ]);
+    expect(xml).toBe(
+      '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' +
+        '<url>\n<loc>https://re0.io/zh/p/1</loc>\n' +
+        '<xhtml:link rel="alternate" hreflang="zh" href="https://re0.io/zh/p/1" />\n' +
+        '<xhtml:link rel="alternate" hreflang="en" href="https://re0.io/en/p/1" />\n' +
+        '<xhtml:link rel="alternate" hreflang="x-default" href="https://re0.io/en/p/1" />\n' +
+        '<lastmod>2026-11-20T08:00:00.000Z</lastmod>\n<changefreq>weekly</changefreq>\n<priority>0.6</priority>\n</url>\n' +
+        '<url>\n<loc>https://re0.io/en/explore?category=a&amp;b</loc>\n<changefreq>daily</changefreq>\n</url>\n' +
+        '</urlset>\n',
+    );
+    expect(sitemapXml([{ url: 'https://re0.io/en/r/x' }])).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n');
+  });
+
+  it('gzips a sitemap only for a client that takes gzip', async () => {
+    for (const header of ['gzip', 'gzip, deflate, br', 'br;q=1.0, gzip;q=0.8', 'x-gzip', '*']) expect(acceptsGzip(header), header).toBe(true);
+    for (const header of [null, '', 'br', 'identity', 'gzip;q=0', 'gzip; q=0.0, br', 'deflate']) expect(acceptsGzip(header), String(header)).toBe(false);
+    const xml = sitemapXml([{ url: 'https://re0.io/en' }]).repeat(50);
+    const zipped = await sitemapResponse(xml, new Request('https://re0.io/sitemap/pages.xml', { headers: { 'accept-encoding': 'gzip, br' } }));
+    expect(zipped.headers.get('content-encoding')).toBe('gzip');
+    expect(zipped.headers.get('vary')).toBe('Accept-Encoding');
+    expect(gunzipSync(Buffer.from(await zipped.arrayBuffer())).toString()).toBe(xml);
+    const plain = await sitemapResponse(xml, new Request('https://re0.io/sitemap/pages.xml'));
+    expect(plain.headers.get('content-encoding')).toBeNull();
+    expect(await plain.text()).toBe(xml);
   });
 
   it('indexes the parts at their absolute URLs', () => {

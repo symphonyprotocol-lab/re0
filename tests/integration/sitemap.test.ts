@@ -5,9 +5,10 @@ import { db, schema } from '@/lib/infra/db';
 import { newReeDraft } from '@/lib/domain/ree';
 import { createSession } from '@/lib/services/auth';
 import { createReeFromDraft, deleteRee, saveDraft } from '@/lib/services/rees';
-import sitemap from '@/app/sitemap';
-import { GET as sitemapIndex } from '@/app/sitemap-index.xml/route';
-import { sitemapIds } from '@/lib/sitemaps';
+import { gunzipSync } from 'node:zlib';
+import { GET as sitemapIndexRoute } from '@/app/sitemap-index.xml/route';
+import { GET as sitemapFile } from '@/app/sitemap/[file]/route';
+import { parseSitemapId, sitemapIds, sitemapPart } from '@/lib/sitemaps';
 import { authorOthers, authorOthersPages, publicAuthorOthers, publicReeBySlug } from '@/lib/services/public-rees';
 import { PUBLIC_LIST_PAGE_SIZE, REE_CATEGORIES } from '@/lib/constants';
 import { explore } from '@/lib/services/explore';
@@ -15,6 +16,17 @@ import { crawlable } from '../fixtures/robots-match';
 import { publishForTest } from '../fixtures/publish';
 
 const suite = TEST_DATABASE_URL ? describe : describe.skip;
+
+/** A part's entries, as app/sitemap/[file]/route.ts serves them; throws for one that does not exist (its 404). */
+async function sitemap({ id }: { id: string }) {
+  const part = parseSitemapId(id);
+  const entries = part && (await sitemapPart(part));
+  if (!entries) throw new Error(`no sitemap part ${id}`);
+  return entries;
+}
+const sitemapIndex = () => sitemapIndexRoute(new Request('https://re0.test/sitemap.xml'));
+const sitemapGet = (file: string, acceptEncoding?: string) =>
+  sitemapFile(new Request(`https://re0.test/sitemap/${file}`, { headers: acceptEncoding ? { 'accept-encoding': acceptEncoding } : {} }), { params: Promise.resolve({ file }) });
 
 async function person() {
   const name = uniqueName('mapped');
@@ -100,6 +112,34 @@ suite('sitemap', () => {
     const past = ids.filter((id) => id.startsWith('rees-')).length + 1;
     await expect(sitemap({ id: `rees-${past}` })).rejects.toThrow();
     await expect(sitemap({ id: 'nope' })).rejects.toThrow();
+    vi.unstubAllEnvs();
+  });
+
+  it('serves each part at /sitemap/<id>.xml, gzipped for a client that takes it, and 404s one that is not', async () => {
+    vi.stubEnv('APP_BASE_URL', 'https://re0.test');
+    const shown = await ree(await person());
+    const ids = (await sitemapIds()).filter((id) => id.startsWith('rees-'));
+    const plain = await Promise.all(ids.map((id) => sitemapGet(`${id}.xml`)));
+    for (const response of plain) {
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-type')).toBe('application/xml');
+      expect(response.headers.get('content-encoding')).toBeNull();
+      expect(response.headers.get('vary')).toBe('Accept-Encoding');
+    }
+    const xml = (await Promise.all(plain.map((response) => response.text()))).join('\n');
+    expect(xml).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www.sitemaps.org\/schemas\/sitemap\/0.9"/);
+    expect(xml).toContain(`<loc>https://re0.test/zh/r/${shown.slug}</loc>\n<xhtml:link rel="alternate" hreflang="zh" href="https://re0.test/zh/r/${shown.slug}" />`);
+    const [first] = ids;
+    const gzipped = await sitemapGet(`${first}.xml`, 'gzip, deflate, br');
+    expect(gzipped.headers.get('content-encoding')).toBe('gzip');
+    const body = Buffer.from(await gzipped.arrayBuffer());
+    expect(Number(gzipped.headers.get('content-length'))).toBe(body.length);
+    expect(gunzipSync(body).toString()).toBe(await (await sitemapGet(`${first}.xml`)).text());
+    expect((await sitemapGet(`${first}.xml`, 'gzip;q=0, identity')).headers.get('content-encoding')).toBeNull();
+    const index = await sitemapIndexRoute(new Request('https://re0.test/sitemap.xml', { headers: { 'accept-encoding': 'gzip' } }));
+    expect(gunzipSync(Buffer.from(await index.arrayBuffer())).toString()).toContain(`<loc>https://re0.test/sitemap/${first}.xml</loc>`);
+    for (const file of [`rees-${ids.length + 1}.xml`, 'nope.xml', `${first}`, `${first}.txt`, 'pages.xml.gz']) expect((await sitemapGet(file)).status, file).toBe(404);
+    expect((await sitemapGet('pages.xml')).status).toBe(200);
     vi.unstubAllEnvs();
   });
 

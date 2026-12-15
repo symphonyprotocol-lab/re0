@@ -198,8 +198,19 @@ export const OPENS_WITH_GAP_PATTERN =
 export const OPENS_WITH_GAP_CHARS = 300;
 const OPENS_WITH_GAP = new RegExp(OPENS_WITH_GAP_PATTERN, 'i');
 
+/** Reads, as Postgres does (`left(text, OPENS_WITH_GAP_CHARS)`), only the first `OPENS_WITH_GAP_CHARS` characters. */
 export function opensWithGap(text: string): boolean {
-  return OPENS_WITH_GAP.test(text);
+  return OPENS_WITH_GAP.test(Array.from(text).slice(0, OPENS_WITH_GAP_CHARS).join(''));
+}
+
+/**
+ * A shown answer that is only a refusal: it says its sources do not cover
+ * the question (post_answer.uncovered) or opens by saying so
+ * (`opensWithGap`). A post whose every shown answer is one is not indexed
+ * (lib/services/posts.ts `hasIndexableAnswer`, the same rule in Postgres).
+ */
+export function isRefusal(answer: { uncovered: boolean; text: string | null }): boolean {
+  return answer.uncovered || opensWithGap(answer.text ?? '');
 }
 
 /**

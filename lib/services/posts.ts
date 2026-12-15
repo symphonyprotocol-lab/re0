@@ -37,7 +37,7 @@ import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { generateText } from 'ai';
-import { citationSnapshots, OPENS_WITH_GAP_CHARS, OPENS_WITH_GAP_PATTERN, readsAsUncovered, type CitationSnapshot } from '@/lib/domain/answer';
+import { citationSnapshots, isRefusal, OPENS_WITH_GAP_CHARS, OPENS_WITH_GAP_PATTERN, readsAsUncovered, type CitationSnapshot } from '@/lib/domain/answer';
 import { InsufficientCredits } from '@/lib/domain/credits';
 import { isUuid } from '@/lib/domain/list';
 import { answerSummary, REE_EXAMPLE_READ_CHARS, REE_EXAMPLES, type ReeExample } from '@/lib/domain/ree-examples';
@@ -146,9 +146,26 @@ export function shownAnswer(): SQL {
  * answered lists and the sitemap at once.
  */
 export function hasShownAnswer(): SQL {
+  return shownAnswerExists(sql`true`);
+}
+
+/**
+ * `hasShownAnswer`, and one of those answers says something: not one that
+ * says its sources do not cover the question (post_answer.uncovered) nor
+ * one that opens by saying so (lib/domain/answer.ts
+ * `OPENS_WITH_GAP_PATTERN`). A post whose every shown answer is such a
+ * refusal is left out of the sitemap and its page is not indexed
+ * (`indexableAnswers`, lib/og/post-meta.ts): on 2026-12-15 up to 7% of the
+ * indexed posts were.
+ */
+export function hasIndexableAnswer(): SQL {
+  return shownAnswerExists(sql`not sa.uncovered and not (left(coalesce(sa.text, ''), ${OPENS_WITH_GAP_CHARS}) ~* ${OPENS_WITH_GAP_PATTERN})`);
+}
+
+function shownAnswerExists(also: SQL): SQL {
   return sql`(${post.visibility} = 'public' and exists (select 1 from ${answer} sa join ${ree} on ${ree.id} = sa.ree_id
     where sa.post_id = ${post.id} and sa.followup_id is null and sa.state = 'answered' and sa.hidden_by is null
-      and ${publicRee()} and (sa.legacy_qa_id is null or ${ree.publicQaEnabled})))`;
+      and ${publicRee()} and (sa.legacy_qa_id is null or ${ree.publicQaEnabled}) and ${also}))`;
 }
 
 /** An answer of the post's first round, not of a follow-up (追问): what the counts, the cards, the summary and the Ree pages are about. */
@@ -1232,7 +1249,17 @@ export interface CoverRee {
 export type PostCover =
   | { state: 'private' }
   | { state: 'gone'; lang: 'zh' | 'en' }
-  | { state: 'shown'; lang: 'zh' | 'en'; question: string; detail: string; answers: number; rees: CoverRee[]; first: (CoverRee & { id: string; text: string; helpful: number }) | null };
+  | {
+      state: 'shown';
+      lang: 'zh' | 'en';
+      question: string;
+      detail: string;
+      answers: number;
+      /** How many of `answers` are not a refusal (lib/domain/answer.ts `isRefusal`): with none, the page is not indexed. */
+      indexable: number;
+      rees: CoverRee[];
+      first: (CoverRee & { id: string; text: string; helpful: number }) | null;
+    };
 
 export async function postCover(id: string): Promise<PostCover | null> {
   if (!isUuid(id)) return null;
@@ -1245,19 +1272,20 @@ export async function postCover(id: string): Promise<PostCover | null> {
   if (row.visibility === 'private') return { state: 'private' };
   if (!row.visible) return { state: 'gone', lang: row.lang };
   const shown = await db()
-    .select({ id: answer.id, text: answer.text, helpful: answer.helpfulCount, reeId: ree.id, name: ree.name, avatar: ree.avatarBlob, color: ree.color })
+    .select({ id: answer.id, text: answer.text, uncovered: answer.uncovered, helpful: answer.helpfulCount, reeId: ree.id, name: ree.name, avatar: ree.avatarBlob, color: ree.color })
     .from(answer)
     .innerJoin(ree, eq(ree.id, answer.reeId))
     .where(and(eq(answer.postId, id), firstRound(), shownAnswer()))
     .orderBy(desc(answer.mentioned), desc(answer.helpfulCount), sql`${answer.similarity} desc nulls last`, asc(answer.createdAt));
   const rees = shown.map((entry) => ({ reeId: entry.reeId, name: entry.name, avatar: entry.avatar, color: entry.color }));
-  return { state: 'shown', lang: row.lang, question: row.question, detail: row.detail, answers: shown.length, rees, first: shown[0] ?? null };
+  return { state: 'shown', lang: row.lang, question: row.question, detail: row.detail, answers: shown.length, indexable: shown.filter((entry) => !isRefusal(entry)).length, rees, first: shown[0] ?? null };
 }
 
 /**
- * For the sitemap: visible posts with an answer anyone can read now, in the
+ * For the sitemap: visible posts with an answer anyone can read now that is
+ * not a refusal (`hasIndexableAnswer`), in the
  * order they were published (then by id), so a post keeps its sitemap file
- * (app/sitemap.ts) as newer ones are added. `at` is mapped through the
+ * (app/sitemap/[file]/route.ts) as newer ones are added. `at` is mapped through the
  * column so it arrives as a Date: a raw `sql` value comes back as Postgres
  * text (`2026-11-22 16:47:46.953+00`), which Search Console rejects as a
  * `<lastmod>`.
@@ -1266,7 +1294,7 @@ export async function indexablePosts({ offset = 0, limit = 5000 }: { offset?: nu
   return db()
     .select({ id: post.id, at: sql<Date>`coalesce(${post.answeredAt}, ${post.publishedAt})`.mapWith(post.publishedAt) })
     .from(post)
-    .where(and(visiblePost(), hasShownAnswer()))
+    .where(and(visiblePost(), hasIndexableAnswer()))
     .orderBy(asc(post.publishedAt), asc(post.id))
     .offset(offset)
     .limit(limit);
@@ -1274,7 +1302,7 @@ export async function indexablePosts({ offset = 0, limit = 5000 }: { offset?: nu
 
 /** How many posts `indexablePosts` has in all, for the sitemap index. */
 export async function indexablePostCount(): Promise<number> {
-  const [{ total } = { total: 0 }] = await db().select({ total: sql<number>`count(*)::int` }).from(post).where(and(visiblePost(), hasShownAnswer()));
+  const [{ total } = { total: 0 }] = await db().select({ total: sql<number>`count(*)::int` }).from(post).where(and(visiblePost(), hasIndexableAnswer()));
   return total;
 }
 
