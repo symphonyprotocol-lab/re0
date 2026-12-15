@@ -1,4 +1,6 @@
 import type { MetadataRoute } from 'next';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import { LOCALES, type Locale } from '@/i18n/locale';
 import { localeAlternates, PUBLIC_PAGES } from '@/i18n/paths';
 import { indexablePostCount, indexablePosts } from '@/lib/services/posts';
@@ -14,13 +16,14 @@ import { absoluteUrl, localeUrl, reeContentLocale } from '@/lib/seo';
  * `/sitemap/pages.xml` (the site's own pages, Explore's categories that
  * have public Rees and the channels that have a visible post), `/sitemap/rees-<n>.xml`
  * (public Rees) and `/sitemap/posts-<n>.xml` (public posts a Ree answered),
- * served by app/sitemap.ts. Search Console then reports each part on its
- * own, and nothing is cut off at a fixed limit: a part that fills up gets
- * a next one. A part holds well under the 50,000 URLs and 50 MB a sitemap
- * may: at most two URLs per Ree or post.
+ * served by app/sitemap/[file]/route.ts. Search Console then reports each
+ * part on its own, and nothing is cut off at a fixed limit: a part that
+ * fills up gets a next one. A part holds at most 1,000 URLs (two per Ree or
+ * post, one per English-only Ree), about 500 KB before gzip: one of 10,000
+ * posts was 2.2 MB and took Googlebot up to 47 s to fetch (2026-12-15).
  */
-export const REES_PER_SITEMAP = 10_000;
-export const POSTS_PER_SITEMAP = 10_000;
+export const REES_PER_SITEMAP = 500;
+export const POSTS_PER_SITEMAP = 500;
 
 export type SitemapPart = { kind: 'pages' } | { kind: 'rees' | 'posts'; page: number };
 
@@ -76,6 +79,57 @@ export async function sitemapPart(part: SitemapPart): Promise<MetadataRoute.Site
   const posts = await indexablePosts({ offset: (part.page - 1) * POSTS_PER_SITEMAP, limit: POSTS_PER_SITEMAP });
   if (!posts.length && part.page > 1) return null;
   return posts.flatMap((post) => localized(`/p/${post.id}`, { lastModified: post.at, changeFrequency: 'weekly', priority: 0.6 }));
+}
+
+/** `&`, `<`, `>`, `"` and `'` as XML entities: URLs are encoded already, this is only so a stray one can never break the file. */
+function xmlText(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => `&${({ '&': 'amp', '<': 'lt', '>': 'gt', '"': 'quot', "'": 'apos' } as const)[char as '&']};`);
+}
+
+/**
+ * A part as a `<urlset>`, the way Next writes `app/sitemap.ts` (which served
+ * the parts until 2026-12-15): `<loc>`, each hreflang alternate as an
+ * `xhtml:link`, then `<lastmod>`, `<changefreq>` and `<priority>`.
+ */
+export function sitemapXml(entries: MetadataRoute.Sitemap): string {
+  const alternates = entries.some((entry) => Object.keys(entry.alternates?.languages ?? {}).length > 0);
+  const urls = entries.map((entry) => {
+    const lines = [`<loc>${xmlText(entry.url)}</loc>`];
+    for (const [language, href] of Object.entries(entry.alternates?.languages ?? {})) {
+      if (href) lines.push(`<xhtml:link rel="alternate" hreflang="${xmlText(language)}" href="${xmlText(String(href))}" />`);
+    }
+    if (entry.lastModified) lines.push(`<lastmod>${entry.lastModified instanceof Date ? entry.lastModified.toISOString() : xmlText(entry.lastModified)}</lastmod>`);
+    if (entry.changeFrequency) lines.push(`<changefreq>${entry.changeFrequency}</changefreq>`);
+    if (typeof entry.priority === 'number') lines.push(`<priority>${entry.priority}</priority>`);
+    return `<url>\n${lines.join('\n')}\n</url>\n`;
+  });
+  const namespaces = `xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"${alternates ? ' xmlns:xhtml="http://www.w3.org/1999/xhtml"' : ''}`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset ${namespaces}>\n${urls.join('')}</urlset>\n`;
+}
+
+/** Whether a request's Accept-Encoding takes gzip (`gzip`, `x-gzip` or `*`, not at `q=0`). */
+export function acceptsGzip(acceptEncoding: string | null): boolean {
+  return (acceptEncoding ?? '').split(',').some((part) => {
+    const [coding = '', ...params] = part.trim().toLowerCase().split(';');
+    const q = params.map((param) => param.trim()).find((param) => param.startsWith('q='));
+    return ['gzip', 'x-gzip', '*'].includes(coding.trim()) && !(q && Number(q.slice(2)) === 0);
+  });
+}
+
+const gzipped = promisify(gzip);
+
+/**
+ * A sitemap file (a part or the index) as a response, gzipped when the
+ * request takes it. Neither Caddy (deploy/caddy/common.caddy compresses
+ * nothing, so streams pass through) nor Next gzips it: Next compresses
+ * pages but not what a route handler returns, so the parts went out as
+ * plain XML. Compressed here, it is about a tenth of the size.
+ */
+export async function sitemapResponse(xml: string, request: Pick<Request, 'headers'>): Promise<Response> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/xml', 'Cache-Control': 'public, max-age=0, must-revalidate', Vary: 'Accept-Encoding' };
+  if (!acceptsGzip(request.headers.get('accept-encoding'))) return new Response(xml, { headers });
+  const body = await gzipped(Buffer.from(xml));
+  return new Response(new Uint8Array(body), { headers: { ...headers, 'Content-Encoding': 'gzip', 'Content-Length': String(body.length) } });
 }
 
 /** `/sitemap.xml`: the index of the parts, at their absolute URLs. */

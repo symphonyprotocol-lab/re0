@@ -213,7 +213,7 @@ export async function ownShareableRee(ownerId: string): Promise<{ name: string; 
   return row?.slug ? { name: row.name, slug: row.slug } : null;
 }
 
-/** A public Ree as the sitemap lists it (app/sitemap.ts): its URL, when it changed, and whose it is (lib/seo.ts `reeContentLocale`). */
+/** A public Ree as the sitemap lists it (lib/sitemaps.ts): its URL, when it changed, and whose it is (lib/seo.ts `reeContentLocale`). */
 export interface SitemapRee {
   slug: string;
   role: PublicRee['role'];

@@ -8,7 +8,7 @@ export function SiteBrand() {
   const { t } = useI18n();
   return (
     <Link href="/" className="site-brand" aria-label={t.ui.home}>
-      <span className="site-brand-bubble">0</span>
+      <span className="site-brand-bubble" aria-hidden="true">0</span>
       {t.ui.brand}
     </Link>
   );

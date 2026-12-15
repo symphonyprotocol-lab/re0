@@ -30,11 +30,11 @@
  * How to use them: docs/design/redesign-build.md.
  */
 @theme static {
-  /* Coral: 500 is decoration (logo, icons, numbers of 24px and up); text, links and buttons take 600. */
+  /* Coral: 500 is decoration (logo, icons, numbers of 24px and up); text, links and buttons take 600, at least 4.5:1 on bg (2026-12-15, Lighthouse; was #d63c1f, 4.37). */
   --color-re-coral-50: #fff0ec;
   --color-re-coral-ring: #ffc2b4;
   --color-re-coral-500: #ff5a3c;
-  --color-re-coral-600: #d63c1f;
+  --color-re-coral-600: #cb391d;
   --color-re-coral-700: #b8321a;
   --color-re-ink: #20223a;
   --color-re-muted: #676b84;
@@ -53,10 +53,10 @@
   --color-re-blob-2: #d6ebff;
   --color-re-blob-3: #ffe0ec;
   --color-re-blob-4: #fff0bf;
-  /* States: icon, background, text on that background. */
+  /* States: icon, background, text on that background (at least 4.5:1 on it; ok-text was #0b7f5c, 4.44). */
   --color-re-ok: #12b886;
   --color-re-ok-bg: #dcf8ec;
-  --color-re-ok-text: #0b7f5c;
+  --color-re-ok-text: #0b7a58;
   --color-re-warn: #f5a623;
   --color-re-warn-bg: #fff4d6;
   --color-re-warn-text: #8a5a00;

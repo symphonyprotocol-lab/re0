@@ -18,14 +18,14 @@ import { Faq } from '@/components/site/faq';
 import { HeroLines } from '@/components/site/hero-lines';
 import { PublicPage } from '@/components/site/public-page';
 import { FavoriteButton } from '@/components/content/favorite-button';
-import { publicPage, SITE_NAME } from '@/lib/seo';
+import { publicPage } from '@/lib/seo';
 import { publicCopyValues } from '@/lib/services/public-copy';
 import '@/components/site/pricing.css';
 import '@/components/site/about.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t, locale } = await serverMessages();
-  return publicPage({ path: '/about', title: `${t.site.visitor.aboutTitle} · ${SITE_NAME}`, absoluteTitle: true, description: t.site.seo.description, locale });
+  return publicPage({ path: '/about', title: t.site.visitor.aboutTitle, absoluteTitle: true, description: t.site.seo.description, locale });
 }
 
 const FAQ = ['q1', 'q2', 'q8', 'q3', 'q4'] as const;
