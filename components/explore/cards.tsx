@@ -36,7 +36,7 @@ function Owner({ ree, own }: { ree: Card; own: boolean }) {
 function AskLink({ ree, onOpen }: { ree: Card; onOpen?: (event: MouseEvent) => void }) {
   const { t } = useI18n();
   return (
-    <Link href={`/r/${ree.slug}#${PUBLIC_QA_ASK_ANCHOR}`} className={buttonClass('primary', { small: true })} aria-label={fill(t.discover.card.askTitle, { name: ree.name })} onClick={onOpen}>
+    <Link href={`/r/${ree.slug}#${PUBLIC_QA_ASK_ANCHOR}`} className={buttonClass('primary', { small: true })} aria-label={fill(t.discover.card.askItTitle, { name: ree.name })} onClick={onOpen}>
       <Icon name="chat" className="" />
       {t.explore.ask}
     </Link>

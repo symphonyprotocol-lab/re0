@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n/client';
 import { messages } from '@/i18n';
+import { fill } from '@/i18n/format';
 import type { CitationSnapshot } from '@/lib/domain/answer';
 import { SHARE_STATES } from '@/components/content/share-state';
 import type { AiAnswerView, PostAnswerView, PostView } from '@/lib/domain/post';
@@ -482,5 +483,21 @@ describe("a Ree's tile", () => {
     const out = html(createElement(ReeTile, { label: 'HR Basics', href: '/r/hr-basics', cover: null, avatar: null, name: 'HR Basics' }));
     expect(out).toMatch(/<div class="ui-tile-id"><h2><a [^>]*href="\/zh\/r\/hr-basics"[^>]*>HR Basics<\/a><\/h2>/);
     expect(out).not.toMatch(/<h[13-6]\b/);
+  });
+});
+
+describe('a button with a name of its own', () => {
+  it('has a label that contains what it shows, in both languages (Lighthouse label-content-name-mismatch)', () => {
+    for (const locale of ['zh', 'en'] as const) {
+      const t = messages(locale);
+      const name = 'HR Basics';
+      /* Explore's tiles and search matches, and the saved Rees: 问它 / Ask. */
+      expect(fill(t.discover.card.askItTitle, { name }).startsWith(t.explore.ask)).toBe(true);
+      expect(fill(t.discover.card.askItTitle, { name }).startsWith(t.posts.saved.ask)).toBe(true);
+      /* The other Ree cards: 提问 / Ask. */
+      expect(fill(t.discover.card.askTitle, { name })).toContain(t.discover.card.ask);
+      /* A post's channel chip shows #name. */
+      expect(fill(t.posts.channels.label, { name: 'gardening' })).toContain('#gardening');
+    }
   });
 });
