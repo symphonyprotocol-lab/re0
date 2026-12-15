@@ -4,7 +4,7 @@ import type { MouseEvent } from 'react';
 import { useNavigationRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
-import { canGoBackInSite, isPlainClick, tabHistory } from '@/lib/client/history-back';
+import { followBack, tabHistory } from '@/lib/client/history-back';
 
 /**
  * A detail page's way back, at the top of its column (the mockup's
@@ -21,9 +21,7 @@ import { canGoBackInSite, isPlainClick, tabHistory } from '@/lib/client/history-
 export function PageBack({ href, label, history = true }: { href: string; label: string; history?: boolean }) {
   const router = useNavigationRouter();
   function click(event: MouseEvent<HTMLAnchorElement>) {
-    if (!history || !isPlainClick(event) || !canGoBackInSite(tabHistory(), window.location.origin)) return;
-    event.preventDefault();
-    router.back();
+    if (history) followBack(event, tabHistory(), window.location, router.back, (delta) => window.history.go(delta));
   }
   return (
     <Link href={href} className="ui-link ui-page-back" onClick={click}>

@@ -294,7 +294,7 @@ function Box({ owner, ree = null, mention: initialMention = null, quote = null, 
         if (draftKey) keepAskDraft(draftKey, owner, null);
         onPublished?.(reply.id);
         const href = publishedPostHref(locale, reply.id);
-        const go = () => (replacesSendingPage(window.location.search) ? router.replace(href) : router.push(href));
+        const go = () => (leave && replacesSendingPage(window.location.search) ? router.replace(href) : router.push(href));
         if (leave) leave(go);
         else go();
         return;

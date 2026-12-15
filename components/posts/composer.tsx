@@ -165,7 +165,7 @@ export function PublicPostForm({ mention: initialMention = null, quote = null, a
         setToken(crypto.randomUUID());
         onPublished?.(body.id);
         const href = publishedPostHref(locale, body.id);
-        const go = () => (replacesSendingPage(window.location.search) ? router.replace(href) : router.push(href));
+        const go = () => (leave && replacesSendingPage(window.location.search) ? router.replace(href) : router.push(href));
         if (leave) leave(go);
         else go();
         return;
@@ -362,7 +362,7 @@ export function PrivatePostForm({ reeIds = null, rees = null, question: initialQ
         setToken(crypto.randomUUID());
         onPublished?.(body.id);
         const href = publishedPostHref(locale, body.id);
-        const go = () => (replacesSendingPage(window.location.search) ? router.replace(href) : router.push(href));
+        const go = () => (leave && replacesSendingPage(window.location.search) ? router.replace(href) : router.push(href));
         if (leave) leave(go);
         else go();
         return;

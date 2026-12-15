@@ -76,7 +76,7 @@ import { UI_ROOT } from '@/components/ui/kit/root';
 | 提示 | `useToast()`。在框架里自动是新样式，在后台和登录页还是旧样式 |
 | 翻页和状态 | `Pagination`、`Loading`、`SkeletonCard`、`StateCard`（空状态和加载失败，`actions` 里一定要给下一步） |
 | 页面外壳 | `Page`（`width`：`wide`、`narrow`、`list`；`busy`）、`PageHead`（`title`、`lede`、`aside`），在 `kit/page.tsx`。账户类页面的标题、加载和出错都用它们 |
-| 详情页返回 | `PageBack`（`href`、`label`、`history`），在 `kit/back-link.tsx`，样式 `.ui-page-back` 在 `kit.css`：栏目顶上的「← 返回」文字链接（设计稿悬赏详情的 `text-l`）。`history` 为真时，上一页是本站页面就后退（`lib/client/history-back.ts` 判断，登录页和发帖窗口 `?compose=` 不算），否则去 `href`。帖子页、Ree 页、悬赏详情在用 |
+| 详情页返回 | `PageBack`（`href`、`label`、`history`），在 `kit/back-link.tsx`，样式 `.ui-page-back` 在 `kit.css`：栏目顶上的「← 返回」文字链接（设计稿悬赏详情的 `text-l`）。`history` 为真时，退回到前面最近的另一个本站页面（`lib/client/history-back.ts` 判断：跳过同一页面的记录，如另一种语言、锚点和发帖窗口 `?compose=`；遇到登录页、API 或别的网站就停），否则去 `href`。帖子页、Ree 页、悬赏详情在用 |
 | 复制 | `CopyField`（`label`、`value`、`copyLabel`、`copied`、`failed`），在 `kit/copy-field.tsx`：一行代码样式的值，加一个复制按钮（邀请链接） |
 | 小变体 | `Pagination look="text"`（「上一页 · 第 n / m 页 · 下一页」）、`SkeletonCard kind="post" \| "person"`、`Badge tone="mute" \| "private"`、`Button small`、`Input` 加 `is-mono`、`.ui-page-in.is-wide` |
 | Ree 和问答 | `ReeMarkAvatar`、`QuestionBubble`、`AnswerBubble`、`Citation`。长回答或者有标题、列表的，用文章排版 |

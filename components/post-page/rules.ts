@@ -21,13 +21,19 @@ export const isLive = (post: PostView): boolean => post.status === 'published' &
 /**
  * Where the page's "← 返回" goes when the reader has no page of this site to
  * go back to (components/ui/kit/back-link.tsx): a search engine, a shared
- * link. Its author's own post goes to 我的帖子, which lists it in every state
- * (the trash, under review, private). Anyone else's goes to its first
- * channel, the posts on the same subject, and without one to Explore's
- * 帖子, the feed every public post is in.
+ * link. Its author's own post goes to 我的帖子, on the tab (and filter)
+ * that lists it in every state: the trash, under review, private,
+ * archived. Anyone else's goes to its first channel, the posts on the same
+ * subject, and without one to Explore's 帖子, the feed every public post
+ * is in.
  */
 export function postBackHref(post: PostView): string {
-  if (isMine(post)) return `/me/posts?tab=${post.deleted ? 'trash' : post.visibility === 'private' ? 'private' : 'public'}`;
+  if (isMine(post)) {
+    if (post.deleted) return '/me/posts?tab=trash';
+    /* 私密 lists an archived post only when its filter asks for archived ones. */
+    if (post.visibility === 'private') return post.archived ? '/me/posts?tab=private&archived=1' : '/me/posts?tab=private';
+    return '/me/posts?tab=public';
+  }
   const channel = post.visibility === 'public' ? post.channels[0] : undefined;
   return channel ? channelHref(channel) : postsHref('for_you');
 }
