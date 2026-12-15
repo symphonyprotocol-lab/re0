@@ -23,6 +23,7 @@ const { PostImages } = await import('@/components/content/post-images');
 const { HashtagText, PostHelpful, PostSave, QuoteCard } = await import('@/components/content/post-parts');
 const { ReeCard, ReeCover } = await import('@/components/content/ree-card');
 const { SiteBrand } = await import('@/components/shell/site-brand');
+const { ReeTile } = await import('@/components/ui/kit/discover');
 
 const NOW = Date.parse('2026-12-01T12:00:00Z');
 const none = () => {};
@@ -473,5 +474,13 @@ describe('the logo', () => {
       expect(out).toContain('<span class="site-brand-bubble" aria-hidden="true"></span>re0');
       expect(out.replace(/<[^>]+>/g, '')).toBe('re0');
     }
+  });
+});
+
+describe("a Ree's tile", () => {
+  it('names the Ree in an h2: Explore and 我的 Ree put the tiles straight under the page\'s h1 (Lighthouse heading-order)', () => {
+    const out = html(createElement(ReeTile, { label: 'HR Basics', href: '/r/hr-basics', cover: null, avatar: null, name: 'HR Basics' }));
+    expect(out).toMatch(/<div class="ui-tile-id"><h2><a [^>]*href="\/zh\/r\/hr-basics"[^>]*>HR Basics<\/a><\/h2>/);
+    expect(out).not.toMatch(/<h[13-6]\b/);
   });
 });
