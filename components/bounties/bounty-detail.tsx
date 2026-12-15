@@ -11,6 +11,7 @@ import { ReeCover } from '@/components/content/ree-card';
 import { useNavigationRouter as useRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon, type IconName } from '@/components/ui/icons';
+import { PageBack } from '@/components/ui/kit/back-link';
 import { RulesList, SubjectTag, subjectHue } from '@/components/ui/kit/bounty';
 import { ConfirmDialog } from '@/components/ui/kit/dialog';
 import { Button, buttonClass, Note, ReeMarkAvatar } from '@/components/ui/kit/parts';
@@ -154,10 +155,7 @@ export function BountyDetail({ item, viewer, now }: { item: PublicBounty; viewer
   return (
     <main className={`${UI_ROOT} ui-page bt-page`}>
       <div className="ui-page-in bt-in">
-        <Link href="/bounties" className="bt-textlink bt-back">
-          <Icon name="arrowLeft" className="" />
-          {d.back}
-        </Link>
+        <PageBack href="/bounties" label={d.back} history={false} />
         <header className="bt-hero" style={subjectHue(item.subject)}>
           <div className="bt-hero-top">
             <SubjectTag subject={item.subject}>{b.subjects[item.subject]}</SubjectTag>

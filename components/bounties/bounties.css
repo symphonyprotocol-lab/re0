@@ -29,7 +29,6 @@
 .bt-how p { margin-top: 2px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 600; }
 
 /* ---- a bounty ---- */
-.bt-back { font-size: 13.5px; }
 .bt-hero { display: grid; gap: 8px; padding: 22px 24px; border-radius: var(--radius-re-box); background: linear-gradient(135deg, color-mix(in srgb, var(--c) 18%, #fff), #fff 70%); box-shadow: var(--shadow-re-md); }
 .bt-hero .ui-subj { background: #fff; }
 .bt-hero-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
