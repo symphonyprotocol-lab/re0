@@ -1,5 +1,5 @@
 /* 试问 (ree-try.tsx, the mock-up's `tryPage`: `.ty-*`, `.ty-c .box.compact`, `.rs-side`). Every class starts with `rtry-`. */
-.rtry { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.rtry { display: grid; grid-template-columns: var(--site-main-side); gap: 16px; align-items: start; }
 .rtry-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
 .rtry-main > * { min-width: 0; }
 .rtry-grow { flex: 1 1 200px; min-width: 0; }
@@ -63,7 +63,7 @@
   .rtry { grid-template-columns: minmax(0, 1fr); }
   .rtry-side { position: static; }
   /* The composer stays at the bottom of the screen, under the list. */
-  .rtry-c { position: sticky; bottom: 0; z-index: 10; order: 9; margin-inline: -16px; padding: 6px 16px max(6px, env(safe-area-inset-bottom, 0px)); background: rgb(247 248 252 / 0.94); box-shadow: 0 -10px 24px rgb(32 34 58 / 0.08); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+  .rtry-c { position: sticky; bottom: 0; z-index: 10; order: 9; margin-inline: calc(-1 * var(--site-gutter)); padding: 6px var(--site-gutter) max(6px, env(safe-area-inset-bottom, 0px)); background: rgb(247 248 252 / 0.94); box-shadow: 0 -10px 24px rgb(32 34 58 / 0.08); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
   .rtry-row { padding: 6px 8px 0 14px; }
   .rtry-row textarea { max-height: 96px; overflow-y: auto; font-size: 16px; }
   .rtry-bar { padding: 2px 14px 6px; }

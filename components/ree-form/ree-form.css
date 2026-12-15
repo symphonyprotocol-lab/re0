@@ -100,7 +100,7 @@
 
 /* ---- The settings page (mock-up v47 `rsSettings`) ---------------------- */
 
-.rform-page { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 16px; }
+.rform-page { display: grid; grid-template-columns: var(--site-main-side); align-items: start; gap: 16px; }
 .rform-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
 .rform-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; padding: 16px 18px; border-radius: var(--radius-re-card); background: var(--color-re-card); box-shadow: var(--shadow-re-md); scroll-margin-top: 16px; }
 .rform-section > * { min-width: 0; }

@@ -5,7 +5,7 @@
  */
 
 /* The column: mock `.wz-in`, 820px wide, centred. */
-.ui-page-in.rnew-in { width: min(852px, 100%); gap: 14px; padding-bottom: 24px; }
+.ui-page-in.rnew-in { width: min(calc(820px + 2 * var(--site-gutter)), 100%); gap: 14px; padding-bottom: 24px; }
 .rnew-in > * { min-width: 0; }
 .rnew-back { justify-self: start; font-size: 13.5px; }
 .rnew-h { font-size: 28px; font-weight: 900; letter-spacing: -0.5px; line-height: 1.25; }

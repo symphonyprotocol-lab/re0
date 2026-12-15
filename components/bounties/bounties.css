@@ -29,14 +29,13 @@
 .bt-how p { margin-top: 2px; color: var(--color-re-muted); font-size: 12.5px; font-weight: 600; }
 
 /* ---- a bounty ---- */
-.bt-back { font-size: 13.5px; }
 .bt-hero { display: grid; gap: 8px; padding: 22px 24px; border-radius: var(--radius-re-box); background: linear-gradient(135deg, color-mix(in srgb, var(--c) 18%, #fff), #fff 70%); box-shadow: var(--shadow-re-md); }
 .bt-hero .ui-subj { background: #fff; }
 .bt-hero-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .bt-by { color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
 .bt-hero h1 { font-size: 30px; font-weight: 900; letter-spacing: -0.5px; line-height: 1.2; overflow-wrap: anywhere; }
 .bt-hero > p { color: #33364f; font-size: 15px; font-weight: 600; }
-.bt-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 24px; }
+.bt-cols { display: grid; grid-template-columns: var(--site-main-side); align-items: start; gap: 24px; }
 .bt-main { display: grid; gap: 14px; min-width: 0; }
 .bt-sec { display: grid; gap: 10px; min-width: 0; padding: 16px 18px; border-radius: var(--radius-re-card); background: var(--color-re-card); box-shadow: var(--shadow-re-sm); }
 .bt-sec h2 { display: flex; align-items: baseline; gap: 8px; font-size: 17px; font-weight: 900; }

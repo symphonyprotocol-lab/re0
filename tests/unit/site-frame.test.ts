@@ -123,9 +123,28 @@ describe('the language', () => {
 
 describe('the current place', () => {
   it('is marked whatever language the address is in', () => {
-    expect(['/en/explore', '/zh/r/x', '/rees/1/settings', '/workspace/answers', '/en/pricing', '/about', '/en', '/settings'].map(currentPlace)).toEqual(['rees', null, 'mine', 'mine', 'pricing', 'about', null, null]);
+    expect(['/en/explore', '/zh/r/x', '/rees/1/settings', '/workspace/answers', '/en/pricing', '/about', '/en', '/settings'].map((path) => currentPlace(path))).toEqual(['rees', null, 'mine', 'mine', 'pricing', 'about', null, null]);
     pathname = '/zh/explore';
     expect(signedIn('zh')).toMatch(/aria-current="page" class="workspace-link site-place" href="\/zh\/explore"/);
+  });
+
+  it('is 帖子 on Explore’s 帖子 tab, a post and a channel, and Rees only on Explore’s Rees', () => {
+    expect(currentPlace('/en/explore', '?posts=for_you')).toBe('posts');
+    expect(currentPlace('/zh/explore', new URLSearchParams('posts=latest&q=tax'))).toBe('posts');
+    expect(currentPlace('/explore', '?category=life')).toBe('rees');
+    expect(['/en/p/1', '/zh/c/cooking', '/me/posts'].map((path) => currentPlace(path))).toEqual(['posts', 'posts', null]);
+    pathname = '/en/explore';
+    search = 'posts=unanswered';
+    for (const html of [signedIn('en'), render('en', createElement(VisitorShell, { children: null }))]) {
+      const start = html.indexOf('site-places');
+      const nav = html.slice(start, html.indexOf('</nav>', start));
+      expect([...nav.matchAll(/<a[^>]*>([^<]*)</g)].map((m) => m[1]).slice(0, 3)).toEqual(['Rees', 'Posts', 'Bounties']);
+      expect(nav).toMatch(/aria-current="page" class="workspace-link site-place" href="\/en\/explore\?posts=for_you">Posts</);
+      expect(nav.match(/aria-current/g)).toHaveLength(1);
+    }
+    search = '';
+    pathname = '/zh/explore';
+    expect(signedIn('zh')).toMatch(/href="\/zh\/explore\?posts=for_you">帖子</);
   });
 });
 
@@ -136,8 +155,8 @@ describe('the footer', () => {
     pathname = '/zh/explore';
     expect(links(footer(signedIn('zh')))).toEqual(['/zh/legal/privacy', '/zh/legal/terms', '/zh/legal/source', '/zh/legal/bounties']);
     const visitor = footer(render('zh', createElement(VisitorShell, { children: null })));
-    expect(links(visitor)).toEqual(['/zh/explore', '/zh/bounties', '/zh/pricing', '/zh/about', '/zh/legal/privacy', '/zh/legal/terms', '/zh/legal/source', '/zh/legal/bounties']);
-    expect(visitor.match(/class="[^"]*site-foot-phone/g)).toHaveLength(4);
+    expect(links(visitor)).toEqual(['/zh/explore', '/zh/explore?posts=for_you', '/zh/bounties', '/zh/pricing', '/zh/about', '/zh/legal/privacy', '/zh/legal/terms', '/zh/legal/source', '/zh/legal/bounties']);
+    expect(visitor.match(/class="[^"]*site-foot-phone/g)).toHaveLength(5);
   });
 
   it('on 首页 leaves the small print to the page, and keeps only a visitor’s phone places', () => {
@@ -145,6 +164,6 @@ describe('the footer', () => {
     expect(signedIn('zh')).not.toContain('<footer');
     const visitor = footer(render('zh', createElement(VisitorShell, { children: null })));
     expect(visitor).toContain('site-foot is-phone-only');
-    expect(links(visitor)).toEqual(['/zh/explore', '/zh/bounties', '/zh/pricing', '/zh/about']);
+    expect(links(visitor)).toEqual(['/zh/explore', '/zh/explore?posts=for_you', '/zh/bounties', '/zh/pricing', '/zh/about']);
   });
 });

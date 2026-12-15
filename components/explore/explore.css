@@ -6,9 +6,10 @@
 .xpl-bg { position: absolute; inset: calc(-1 * var(--site-top)) 0 auto; z-index: -1; height: 420px; background: radial-gradient(30% 70% at 10% 0%, var(--color-re-blob-1), transparent 70%), radial-gradient(28% 70% at 90% 0%, var(--color-re-blob-3), transparent 70%), radial-gradient(30% 60% at 55% 0%, var(--color-re-blob-2), transparent 70%); opacity: 0.8; pointer-events: none; }
 
 /* ---- The top: the box, the tabs and the filters; it sticks and folds ---- */
-.xpl-stick { display: grid; gap: 14px; margin-inline: -16px; padding: 4px 16px 10px; }
+.xpl-stick { display: grid; gap: 14px; margin-inline: calc(-1 * var(--site-gutter)); padding: 4px var(--site-gutter) 10px; }
 .xpl-stick > * { min-width: 0; }
-.xpl-search { width: min(760px, 100%); margin-inline: auto; }
+/* The page's width, folded or not, so the box's edges are the header's (site-frame.css `--site-max`). */
+.xpl-search { width: 100%; }
 .xpl-row { display: grid; gap: 14px; min-width: 0; }
 
 .xpl-box { position: relative; border: 2px solid transparent; border-radius: 24px; background: var(--color-re-card); box-shadow: 0 18px 50px rgb(32 34 58 / 0.12); transition: border-color 0.15s, box-shadow 0.15s; }
@@ -30,7 +31,6 @@
 .xpl-fbar { display: flex; align-items: center; gap: 10px; min-width: 0; }
 /* Stuck: one compact row. */
 .xpl-stick.is-stuck { gap: 10px; padding-top: 10px; }
-.is-stuck .xpl-search { width: min(1120px, 100%); }
 .is-stuck .xpl-box { box-shadow: var(--shadow-re-sm); }
 .is-stuck .xpl-box-row { padding-block: 7px; }
 .is-stuck .xpl-box-bar { max-height: 0; padding-bottom: 0; opacity: 0; }
@@ -59,9 +59,20 @@
 .xpl-results[data-busy] { opacity: 0.55; }
 .xpl-list { display: grid; gap: 16px; }
 .xpl-list > * { min-width: 0; }
-.xpl-mlist, .xpl-plist { display: grid; gap: 12px; }
-.xpl-plist, .xpl-shead, .xpl-rt, .xpl-mlist, .xpl-page .ui-art-empty, .xpl-two, .xpl-lend.is-posts { width: min(820px, 100%); margin-inline: auto; }
-.xpl-results:has(.xpl-mlist) .xpl-list { width: min(820px, 100%); margin-inline: auto; }
+/*
+ * Everything spans the page's column, whose edges are the header's
+ * (site-frame.css `--site-max`). v47 kept these lists in one 820px column;
+ * on a wide window a post or a match card that wide would read as one long
+ * line, so they are cards side by side instead, as many as fit at least
+ * `--xpl-card` wide (posts: three from a page 1392px wide, two from 940px;
+ * matches: two from 1260px; a window's scrollbar comes on top), else one. A row's cards are as tall as its
+ * tallest, with the footer at the bottom.
+ */
+.xpl-mlist, .xpl-plist { --xpl-card: 440px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--xpl-card), 100%), 1fr)); gap: 12px; }
+/* A match has its passage and a cover side by side, so it needs more room. */
+.xpl-mlist { --xpl-card: 600px; }
+/* What the list holds besides cards (频道's list, an empty state) takes the whole row. */
+.xpl-plist > :not(.xpl-pcard) { grid-column: 1 / -1; }
 
 /* A Ree's tile (the kit's ReeTile): what is Explore's own in its footer */
 .xpl-sp { flex: 1; }
@@ -86,10 +97,11 @@
 .xpl-rt-t b { font-size: 15px; font-weight: 900; }
 .xpl-rt-t small { color: var(--color-re-muted); font-size: 12.5px; font-weight: 700; }
 .xpl-rt .xpl-sp { flex: 0 1 0; }
-.xpl-mcard { display: grid; gap: 10px; padding: 14px 16px; border-radius: 24px; background: var(--color-re-card); box-shadow: var(--shadow-re-md); }
+.xpl-mcard { display: grid; align-content: start; gap: 10px; padding: 14px 16px; border-radius: 24px; background: var(--color-re-card); box-shadow: var(--shadow-re-md); }
 .xpl-best { display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; background: var(--color-re-info-bg); color: var(--color-re-info-text); font-size: 11.5px; font-weight: 800; }
 .xpl-best > svg { width: 13px; height: 13px; }
-.xpl-mcard-body { display: grid; grid-template-columns: minmax(0, 1fr) 168px; align-items: start; gap: 12px; margin-left: 54px; }
+/* The passage at most 640px wide, the cover right beside it. */
+.xpl-mcard-body { display: grid; grid-template-columns: minmax(0, 640px) 168px; justify-content: start; align-items: start; gap: 12px; margin-left: 54px; }
 .xpl-pass { padding: 10px 14px; border-radius: 18px 18px 18px 4px; background: var(--color-re-bg); font-size: 14px; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
 .xpl-pass-l { display: block; margin-bottom: 2px; color: var(--color-re-muted); font-size: 11px; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; }
 .xpl-mcard-cov { display: block; overflow: hidden; border-radius: 16px; }
@@ -108,6 +120,10 @@
 /* Posts */
 .ui-card.xpl-pcard { gap: 10px; padding: 16px; border-radius: 24px; box-shadow: var(--shadow-re-md); }
 .xpl-pcard .pcard-foot { gap: 6px; padding-top: 4px; }
+/* In the two-up list: the question stays a bubble, the footer goes to the card's bottom. */
+.xpl-plist > .ui-card.xpl-pcard { display: flex; flex-direction: column; }
+.xpl-plist > .xpl-pcard > .pcard-q { align-self: flex-start; }
+.xpl-plist > .xpl-pcard > .pcard-foot { margin-top: auto; }
 /* v47's answer bubble fills the card; it names the Ree in its own colour (post.css). */
 .xpl-pcard .pcard-a > div { justify-self: stretch; }
 .xpl-more { display: inline-flex; align-items: center; gap: 5px; color: var(--color-re-coral-600); font-size: 13px; font-weight: 800; }
@@ -131,6 +147,8 @@
 /* The end of a list */
 .xpl-lend { display: grid; justify-items: center; gap: 12px; padding-top: 4px; text-align: center; }
 .xpl-lend .ui-tiles { width: 100%; opacity: 0.55; }
+/* The next page's placeholder is one card wide, not the whole row. */
+.xpl-lend.is-posts > .ui-tile-skel { width: min(100%, 560px); }
 .xpl-lend p { color: var(--color-re-muted); font-size: 12.5px; font-weight: 800; }
 
 /* ---- Channels (`?posts=channels`) ---- */
@@ -144,7 +162,7 @@
 .xpl-channel-mark { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 14px 14px 14px 4px; background: var(--color-re-info-bg); color: var(--color-re-info-text); font-size: 18px; font-weight: 900; }
 
 @media (max-width: 1100px) {
-  .xpl-mcard-body { grid-template-columns: minmax(0, 1fr) 128px; }
+  .xpl-mcard-body { grid-template-columns: minmax(0, 640px) 128px; }
 }
 @media (max-width: 680px) {
   .xpl-lend .ui-tiles > :nth-child(n + 2) { display: none; }

@@ -1,8 +1,9 @@
 'use client';
 
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import type { PlanUsage } from '@/lib/domain/billing';
+import { POSTS_PARAM, postsHref } from '@/lib/domain/posts-view';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber } from '@/i18n/format';
 import { HTML_LANG, LOCALE_NAMES } from '@/i18n/locale';
@@ -51,8 +52,8 @@ export interface ShellUser {
  *
  * The header and the footer are the new design. The page between them is
  * either: a new page's outermost element is `.ui-page` and takes the whole
- * width; anything else is an old page, in the 1008px column and on the white
- * it was drawn for (site-frame.css).
+ * width; anything else is an old page, on the white it was drawn for. Both
+ * keep to the header's column (site-frame.css `--site-max`).
  */
 export function SiteFrame({ user, children }: { user: ShellUser | null; children: ReactNode }) {
   /* 首页 is the one page whose header stays at the top (v47). */
@@ -71,14 +72,31 @@ export function SiteFrame({ user, children }: { user: ShellUser | null; children
   );
 }
 
-/** Which of the header's places the current page belongs to (`/en/explore` is Explore too). A Ree's own page (`/r/…`) is none of them, as in the mock-up. */
-export function currentPlace(path: string): 'rees' | 'bounty' | 'mine' | 'pricing' | 'about' | null {
+/** The header's places. */
+export type Place = 'rees' | 'posts' | 'bounty' | 'mine' | 'pricing' | 'about';
+
+/** Where the header's 帖子 leads: Explore's 帖子 tab, as Explore's own tab links it. */
+export const POSTS_PLACE_HREF = postsHref('for_you');
+
+/**
+ * Which of the header's places the current page belongs to (`/en/explore` is
+ * Explore too). Explore is Rees, or 帖子 when its address opens the 帖子 tab
+ * (`?posts=…`, posts-view.ts); a post (`/p/…`) and a channel (`/c/…`) are
+ * 帖子 too. A Ree's own page (`/r/…`) is none of them, as in the mock-up.
+ */
+export function currentPlace(path: string, search: string | URLSearchParams = ''): Place | null {
   const pathname = stripLocale(path);
-  if (pathname === '/explore') return 'rees';
+  if (pathname === '/explore') return new URLSearchParams(search).has(POSTS_PARAM) ? 'posts' : 'rees';
+  if (pathname.startsWith('/p/') || pathname.startsWith('/c/')) return 'posts';
   if (pathname === '/bounties' || pathname.startsWith('/bounties/')) return 'bounty';
   if (pathname.startsWith('/rees') || pathname.startsWith('/workspace')) return 'mine';
   if (pathname === '/pricing') return 'pricing';
   return pathname === '/about' ? 'about' : null;
+}
+
+/** The current page's place, following Explore's tab as it changes. */
+function usePlace(): Place | null {
+  return currentPlace(usePathname(), useSearchParams());
 }
 
 /** Scrolled this far, a header that stays at the top gets its shadow. */
@@ -110,15 +128,17 @@ export function SiteHeader({ user, sticky = false }: { user: ShellUser | null; s
   const { t } = useI18n();
   const scrolled = useScrolled(sticky);
   const nav = t.ui.nav;
-  const place = currentPlace(usePathname());
+  const place = usePlace();
   const places: [string, string, boolean][] = user
     ? [
         ['/explore', nav.rees, place === 'rees'],
+        [POSTS_PLACE_HREF, nav.feed, place === 'posts'],
         ['/bounties', nav.bounty, place === 'bounty'],
         ['/rees', nav.mine, place === 'mine'],
       ]
     : [
         ['/explore', nav.rees, place === 'rees'],
+        [POSTS_PLACE_HREF, nav.feed, place === 'posts'],
         ['/bounties', nav.bounty, place === 'bounty'],
         ['/pricing', nav.pricing, place === 'pricing'],
         ['/about', nav.about, place === 'about'],
@@ -176,13 +196,14 @@ function MenuLink({ href, icon, className = '', current = false, children }: { h
 
 /**
  * The avatar's menu: the balance, then the account's own pages. A phone's
- * header has no room for the places, so Rees and 我的 Ree are here too.
+ * header has no room for the places, so Rees, 帖子, 悬赏 and 我的 Ree are here too.
  */
 function AccountMenu({ user }: { user: ShellUser }) {
   const { t, locale } = useI18n();
   const nav = t.ui.nav;
   const pending = user.activities.visible && user.activities.dot;
   const path = stripLocale(usePathname());
+  const place = usePlace();
   return (
     <Menu
       label={pending ? nav.accountPending : nav.account}
@@ -195,10 +216,13 @@ function AccountMenu({ user }: { user: ShellUser }) {
       }
     >
       <Balance user={user} />
-      <MenuLink href="/explore" icon="compass" className="site-phone-only" current={path === '/explore'}>
+      <MenuLink href="/explore" icon="compass" className="site-phone-only" current={place === 'rees'}>
         <span>{nav.rees}</span>
       </MenuLink>
-      <MenuLink href="/bounties" icon="trophy" className="site-phone-only" current={path === '/bounties'}>
+      <MenuLink href={POSTS_PLACE_HREF} icon="msg" className="site-phone-only" current={place === 'posts'}>
+        <span>{nav.feed}</span>
+      </MenuLink>
+      <MenuLink href="/bounties" icon="trophy" className="site-phone-only" current={place === 'bounty'}>
         <span>{nav.bounty}</span>
       </MenuLink>
       <MenuLink href="/rees" icon="ree" current={path === '/rees'}>
@@ -275,12 +299,15 @@ function Balance({ user }: { user: ShellUser }) {
 function VisitorMenu() {
   const { t } = useI18n();
   const nav = t.ui.nav;
-  const place = currentPlace(usePathname());
+  const place = usePlace();
   return (
     <Menu label={nav.menu} className="site-phone-only" triggerClassName="ui-icon-btn" trigger={<Icon name="menu" className="" />}>
       <SignInLink label={nav.login} role="menuitem" className="ui-menu-item site-menu-login" icon={<Icon name="user" className="" />} />
       <MenuLink href="/explore" icon="compass" current={place === 'rees'}>
         <span>{nav.rees}</span>
+      </MenuLink>
+      <MenuLink href={POSTS_PLACE_HREF} icon="msg" current={place === 'posts'}>
+        <span>{nav.feed}</span>
       </MenuLink>
       <MenuLink href="/bounties" icon="trophy" current={place === 'bounty'}>
         <span>{nav.bounty}</span>
@@ -300,7 +327,7 @@ function VisitorMenu() {
  * The mock-up's small print (`.ex .h-foot`): 隐私 · 条款 as plain text, and
  * 悬赏条款 (docs/design/bounties.md §7.1). A visitor's
  * phone header has no places, so on phones the footer also lists them
- * (Rees, 悬赏, 价格, 关于); a signed-in phone has them in the account menu.
+ * (Rees, 帖子, 悬赏, 价格, 关于); a signed-in phone has them in the account menu.
  * 首页 has its own small print over the wall (`legal` false), so there the
  * footer is only those phone places.
  */
@@ -314,6 +341,7 @@ function SiteFooter({ visitor, legal }: { visitor: boolean; legal: boolean }) {
         {visitor && (
           <>
             <Link href="/explore" className="site-foot-phone">{nav.rees}</Link>
+            <Link href={POSTS_PLACE_HREF} className="site-foot-phone">{nav.feed}</Link>
             <Link href="/bounties" className="site-foot-phone">{nav.bounty}</Link>
             <Link href="/pricing" className="site-foot-phone">{nav.pricing}</Link>
             <Link href="/about" className="site-foot-phone">{nav.about}</Link>

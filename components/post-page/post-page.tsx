@@ -1,9 +1,11 @@
 import { listFeed } from '@/lib/services/posts';
 import type { PostPage, PostView as Post } from '@/lib/domain/post';
 import { PostView } from '@/components/post-page/post-view';
+import { postBackHref } from '@/components/post-page/rules';
 import { SuggestedRail } from '@/components/post-page/suggested-rees';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
+import { PageBack } from '@/components/ui/kit/back-link';
 import { ReeMarkAvatar } from '@/components/ui/kit/parts';
 import type { Messages } from '@/i18n';
 import { fill, formatNumber } from '@/i18n/format';
@@ -28,6 +30,8 @@ export async function PostPageView({ post, viewerId, t, locale, quoting: given }
   const suggesting = mine && !isPrivate && post.status === 'published' && !post.deleted && rees.length === 0 && post.answered === 0 && post.aiAnswer?.state === 'answered';
   return (
     <div className="postpg">
+      {/* The way out of a post, over both columns: back where the reader came from on this site, else to where posts like it are (postBackHref). */}
+      <PageBack href={postBackHref(post)} label={t.common.actions.back} />
       <div className="postpg-main">
         {/* Another account gets a page of its own: nothing of the last one's is left on it. */}
         <PostView key={`${post.id}:${viewerId ?? ''}`} initial={post} quoting={quoting} viewerId={viewerId} now={Date.now()} />
