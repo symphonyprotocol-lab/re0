@@ -141,6 +141,12 @@ const STAGE_RANK: readonly PayoutStage[] = ['official', 'payment', 'review', 'bo
 /** Where a user stands overall: the stage of whichever method is closer to a payout. */
 export function payoutStage(input: PayoutStageInput): PayoutStage {
   const stages = PAYOUT_METHODS.map((method) => methodStage(input, method));
+  /* Both addresses on hold: the one that ends first is closer. */
+  if (stages.includes('hold') && stages.includes('wallet_hold')) {
+    const paypal = paypalHoldUntil(input.paypalChangedAt)!;
+    const usdt = usdtHoldUntil(input.usdtChangedAt)!;
+    return usdt.getTime() < paypal.getTime() ? 'wallet_hold' : 'hold';
+  }
   return stages.reduce((best, stage) => (STAGE_RANK.indexOf(stage) < STAGE_RANK.indexOf(best) ? stage : best));
 }
 

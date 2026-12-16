@@ -41,7 +41,7 @@ export const zh = {
     chatsRemoval: '旧的私密对话已随改版删除，私密提问现在是私密帖子。',
     visitorAskPaused: '今天有访客没能在分享页向你的 Ree「{ree}」免登录提问：你的余额不够支付一个回答 {fee} credits 的基本使用费。充值后访客可以继续提问。',
     /* Bounties (docs/design/bounties.md §10.1). */
-    bountyAwarded: '悬赏「{bounty}」的奖励 {reward} credits 已到账，可以提现。累计达到 {minimum} credits 就能申请提现（提现前要完成身份验证），也可以在余额页换成 Pack credits。',
+    bountyAwarded: '悬赏「{bounty}」的奖励 {reward} credits 已到账，可以提现。累计达到 {minimum} credits 就能申请提现（用 PayPal 提现要先完成身份验证，USDT 不需要），也可以在余额页换成 Pack credits。',
     bountyRejected: '「{ree}」没有通过悬赏「{bounty}」的审核：{reason}。你可以在 14 天内申诉一次。',
     bountyRejectedWhy: {
       review: '管理员没有通过',
@@ -131,7 +131,7 @@ export const en: Shape<typeof zh> = {
     chatsRemoval: 'Your old private conversations were deleted with the redesign; private questions are now private posts.',
 
     visitorAskPaused: 'Visitors could not ask your Ree “{ree}” on its share page today: your balance cannot cover the {fee}-credit base fee of one answer. Top up and visitors can ask again.',
-    bountyAwarded: 'The {reward} credits for “{bounty}” are in your balance and withdrawable. You can request a payout once you have {minimum} credits (identity verification is required first), or convert them to Pack credits on the balance page.',
+    bountyAwarded: 'The {reward} credits for “{bounty}” are in your balance and withdrawable. You can request a payout once you have {minimum} credits (PayPal needs identity verification first; USDT doesn’t), or convert them to Pack credits on the balance page.',
     bountyRejected: '“{ree}” was not approved for “{bounty}”: {reason}. You can appeal once within 14 days.',
     bountyRejectedWhy: {
       review: 'an admin did not approve it',

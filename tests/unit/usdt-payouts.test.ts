@@ -172,6 +172,18 @@ describe('where a user stands by each method', () => {
     expect(payoutStage({ ...base, kyc: 'verified', paypalEmail: 'a@b.co', paypalChangedAt: now })).toBe('eligible');
     expect(payoutStage({ ...base, usdtChangedAt: now })).toBe('wallet_hold');
   });
+
+  it('ranks mixed stages: the nearer hold, a pending check over a missing address', () => {
+    const verified = { ...base, kyc: 'verified' as const, paypalEmail: 'a@b.co' };
+    const early = new Date(now.getTime() - 5 * DAY);
+    const late = new Date(now.getTime() - 1 * DAY);
+    /* Both on hold: whichever ends first, so the card shows the nearer date. */
+    expect(payoutStage({ ...verified, paypalChangedAt: early, usdtChangedAt: late })).toBe('hold');
+    expect(payoutStage({ ...verified, paypalChangedAt: late, usdtChangedAt: early })).toBe('wallet_hold');
+    expect(payoutStage({ ...base, kyc: 'pending', usdtAddress: null, usdtChangedAt: null })).toBe('identity_pending');
+    expect(payoutStage({ ...base, kyc: 'pending', usdtChangedAt: late })).toBe('wallet_hold');
+    expect(payoutStage({ ...verified, paypalChangedAt: late, withdrawable: 1 })).toBe('threshold');
+  });
 });
 
 describe('funding review', () => {
@@ -196,5 +208,13 @@ describe('funding review', () => {
     expect(shared.flags).toContain('shared_identity');
     const apart = summarizeFunding({ drawn: 500_000, payers: [payer(tronAddressOf(randomBytes(20)))], sources, drawnRefunded: 0, ownerEmails: ['owner@example.com'], ownerWallets: [KNOWN, null] });
     expect(apart.sharedIdentity).toBe(0);
+  });
+
+  it('flags a USDT address that other accounts hold or were paid to', () => {
+    const clear = summarizeFunding({ drawn: 500_000, payers: [], sources, drawnRefunded: 0, ownerEmails: [], walletShared: 0 });
+    expect(clear.flags).not.toContain('shared_wallet');
+    const shared = summarizeFunding({ drawn: 500_000, payers: [], sources, drawnRefunded: 0, ownerEmails: [], walletShared: 2 });
+    expect(shared).toMatchObject({ walletShared: 2 });
+    expect(shared.flags).toContain('shared_wallet');
   });
 });

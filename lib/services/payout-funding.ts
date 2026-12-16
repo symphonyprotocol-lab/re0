@@ -55,6 +55,7 @@ interface Raw {
   payout_paypal: string | null;
   owner_usdt: string | null;
   payout_wallet: string | null;
+  wallet_shared: string | number;
 }
 
 const EMPTY_SOURCES: FundingSources = { paid: 0, invite: 0, bounty: 0, welcome: 0, redeemed: 0, console: 0, earnedFree: 0, refunded: 0 };
@@ -157,7 +158,13 @@ async function fundingOf(ids: readonly string[]): Promise<Map<string, PayoutFund
                        where e.user_id = u.id and e.reason = 'query_base' and r.owner_id <> py.owner_id)))
         from payers py join "user" u on u.id = py.asker_id where py.payout_id = d.payout_id), '[]') as payers,
       ou.email as owner_email, ou.paypal_email as owner_paypal, po.paypal_email as payout_paypal,
-      ou.usdt_address as owner_usdt, po.wallet_address as payout_wallet
+      ou.usdt_address as owner_usdt, po.wallet_address as payout_wallet,
+      /* No identity check backs a USDT address, so the same wallet behind several accounts is the multi-account signal. */
+      (select count(*) from (
+          select su.id from "user" su where su.usdt_address = po.wallet_address and su.id <> d.owner_id
+          union
+          select sp.user_id from payout sp where sp.wallet_address = po.wallet_address and sp.user_id <> d.owner_id
+        ) shared) as wallet_shared
     from (select distinct payout_id, owner_id from drawn) d
     join "user" ou on ou.id = d.owner_id
     join payout po on po.id = d.payout_id
@@ -194,6 +201,7 @@ async function fundingOf(ids: readonly string[]): Promise<Map<string, PayoutFund
         ownerInvited: Number(raw.owner_invited),
         ownerEmails: [raw.owner_email, raw.owner_paypal, raw.payout_paypal],
         ownerWallets: [raw.owner_usdt, raw.payout_wallet],
+        walletShared: Number(raw.wallet_shared),
       }),
     );
   }

@@ -76,7 +76,9 @@ export async function PayoutDetailPage({ administrator, id, payment, query }: { 
       : user.paypalEmail && user.paypalEmail !== payout.paypalEmail
         ? fill(d.paypalChanged, { email: user.paypalEmail })
         : undefined;
-  const identity = [kyc?.legalName, payout.taxForm ? fill(d.taxValue, { form: payout.taxForm }) : null].filter(Boolean).join(' · ') || '—';
+  /* USDT needs no identity check: a name from an unverified record would read as one. */
+  const legalName = usdt && payout.kyc !== 'verified' ? null : kyc?.legalName;
+  const identity = [legalName, payout.taxForm ? fill(d.taxValue, { form: payout.taxForm }) : null].filter(Boolean).join(' · ') || '—';
   const kycLink = kyc && <OpenLink href={`/admin/kyc/${kyc.id}?from=${self}`}>{d.viewKyc}</OpenLink>;
   const who = (name: string | null, at: Date | null) => `${name ?? '—'} · ${shortTime(at)}`;
   const wrap = (value: string | null) => (value ? <span className="cn-money-wrap">{value}</span> : '—');
@@ -97,7 +99,7 @@ export async function PayoutDetailPage({ administrator, id, payment, query }: { 
       <KeyValues
         items={[
           ...(payment || finished ? ([[d.tax, identity]] as const) : []),
-          [d.kycStatus, <KycStatusTag key="kyc" t={t} status={payout.kyc} />],
+          [d.kycStatus, usdt ? t.consolePayouts.payouts.kycWaived : <KycStatusTag key="kyc" t={t} status={payout.kyc} />],
           ...(payment || finished ? [] : ([[d.tax, identity]] as const)),
           ...((usdt
             ? [

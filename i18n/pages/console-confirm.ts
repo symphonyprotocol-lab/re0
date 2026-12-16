@@ -20,7 +20,7 @@ export const zh = {
     approve: '确认通过',
     rejectTitle: '驳回这份身份认证？',
     rejectBody: '驳回 {name} 的身份认证，对方需要重新提交。',
-    rejectBodyClosed: '驳回 {name} 的身份认证。身份验证提交目前是关闭的，对方要等开放后才能重新提交，通过验证前不能申请提现。',
+    rejectBodyClosed: '驳回 {name} 的身份认证。身份验证提交目前是关闭的，对方要等开放后才能重新提交，通过验证前不能申请 PayPal 提现（USDT 提现不需要身份验证）。',
     reject: '确认驳回',
   },
   verification: {
@@ -52,7 +52,7 @@ export const en: Shape<typeof zh> = {
     approve: 'Approve',
     rejectTitle: 'Reject this identity check?',
     rejectBody: 'Reject the identity check of {name}. They will need to submit again.',
-    rejectBodyClosed: 'Reject the identity check of {name}. Submissions are closed, so this user can’t resubmit until they are opened, and can’t request a payout until verified.',
+    rejectBodyClosed: 'Reject the identity check of {name}. Submissions are closed, so this user can’t resubmit until they are opened, and can’t request a PayPal payout until verified (USDT payouts need no identity check).',
     reject: 'Reject',
   },
   verification: {

@@ -150,7 +150,7 @@ export function UsdtButton({ address }: { address: string | null }) {
               id="usdt-address"
               name="address"
               required
-              maxLength={34}
+              maxLength={64}
               autoComplete="off"
               spellCheck={false}
               className="is-mono"

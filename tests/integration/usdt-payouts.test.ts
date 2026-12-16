@@ -34,6 +34,7 @@ const payouts = await import('@/lib/services/payouts');
 const { tronAddressOf } = await import('@/lib/domain/tron');
 const { reportingDate } = await import('@/lib/domain/statistics');
 const { PAYOUTS_CSV } = await import('@/lib/http/admin-lists');
+const { payoutFunding } = await import('@/lib/services/payout-funding');
 
 const DAY = 24 * 60 * 60 * 1000;
 const address = () => tronAddressOf(randomBytes(20));
@@ -261,6 +262,66 @@ describeWithDb('the console', () => {
     const failed = await payouts.failPayout(reviewer, viaUsdt.id, 'Address rejected the transfer');
     expect(failed.status).toBe('failed');
     expect(await payouts.withdrawable(db(), userId)).toBe(1_200_000);
+  });
+
+  it('stops paying a USDT payout on a new debt or a disabled account, and takes the hash as a transfer id too', async () => {
+    const reviewer = await newAdministrator();
+    const { userId } = await usdtCreator(1_200_000);
+    const payout = await payouts.requestPayout(userId, 600_000, new Date(), DECLARED);
+    await payouts.decidePayout(reviewer, payout.id, 'approved', '');
+    await owe(userId, 50_000);
+    await expect(payouts.recordPayment(reviewer, payout.id, { txHash: hash(), paid: '59.00' })).rejects.toMatchObject({ code: 'debt_open' });
+    await db().delete(schema.creditDebt).where(eq(schema.creditDebt.userId, userId));
+    await db().update(schema.user).set({ disabledAt: new Date() }).where(eq(schema.user.id, userId));
+    await expect(payouts.recordPayment(reviewer, payout.id, { txHash: hash(), paid: '59.00' })).rejects.toMatchObject({ code: 'disabled' });
+    await db().update(schema.user).set({ disabledAt: null }).where(eq(schema.user.id, userId));
+    /* An older client that sends the hash as transferId still records it as the hash. */
+    const tx = hash();
+    expect(await payouts.recordPayment(reviewer, payout.id, { transferId: tx, paid: '59.00' })).toMatchObject({ status: 'paid', txHash: tx, transferId: null });
+  });
+
+  it('leaves USDT open after an identity reset or rejection', async () => {
+    const reviewer = await newAdministrator();
+    const reset = await newUser();
+    const record = await kyc.submitKyc(reset, kycForm(reset));
+    await kyc.decideKyc(reviewer, record.id, 'verified', { matched: true });
+    await kyc.requestReverification(reviewer, record.id, 'Document photo unreadable');
+    await payouts.setUsdtAddress(reset, address(), new Date(Date.now() - 8 * DAY));
+    await earn(reset, 700_000);
+    expect((await payouts.payoutOverview(reset)).stages).toMatchObject({ paypal: 'identity_required', usdt: 'eligible' });
+    await expect(payouts.requestPayout(reset, 600_000, new Date(), DECLARED)).resolves.toMatchObject({ method: 'usdt' });
+
+    const rejected = await newUser();
+    const other = await kyc.submitKyc(rejected, kycForm(rejected));
+    await kyc.decideKyc(reviewer, other.id, 'rejected', { reason: 'Unclear image' });
+    await payouts.setUsdtAddress(rejected, address(), new Date(Date.now() - 8 * DAY));
+    await earn(rejected, 700_000);
+    await expect(payouts.requestPayout(rejected, 600_000, new Date(), DECLARED)).resolves.toMatchObject({ method: 'usdt' });
+  });
+
+  it('flags a USDT address that other accounts hold or were paid to', async () => {
+    const reviewerId = await newAdministrator();
+    const [reviewer] = await db().select().from(schema.administrator).where(eq(schema.administrator.id, reviewerId));
+    const first = await usdtCreator();
+    const alone = await payouts.requestPayout(first.userId, 600_000, new Date(), DECLARED);
+    const clear = (await payoutFunding(reviewer!, alone.id, first.userId)).summary;
+    expect(clear).toMatchObject({ walletShared: 0 });
+    expect(clear.flags).not.toContain('shared_wallet');
+
+    /* A second account sets the same wallet: both payouts now carry the flag. */
+    const second = await newUser();
+    await payouts.setUsdtAddress(second, first.wallet, new Date(Date.now() - 8 * DAY));
+    await earn(second, 700_000);
+    const twin = await payouts.requestPayout(second, 600_000, new Date(), DECLARED);
+    for (const [id, owner] of [[alone.id, first.userId], [twin.id, second]] as const) {
+      const summary = (await payoutFunding(reviewer!, id, owner)).summary;
+      expect(summary).toMatchObject({ walletShared: 1 });
+      expect(summary.flags).toContain('shared_wallet');
+    }
+
+    /* Moving the first account elsewhere does not clear it: its payout went to that wallet. */
+    await payouts.setUsdtAddress(first.userId, address());
+    expect((await payoutFunding(reviewer!, twin.id, second)).summary.walletShared).toBe(1);
   });
 
   it('a PayPal payout still takes a PayPal transfer id', async () => {

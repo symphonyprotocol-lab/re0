@@ -69,7 +69,7 @@ import {
 import { PUBLIC_QA_ANSWER_MAX_CHARS, PUBLIC_QA_HIDERS, PUBLIC_QA_SOURCES, PUBLIC_QA_STATUSES, type PublicQaHider, type PublicQaSource, type PublicQaStatus } from '@/lib/domain/public-qa';
 import { CHAIN_AUDIENCES, COOLING_REASONS, type ChainAudience, type SwitchingClass } from '@/lib/domain/model-failover';
 import { MCP_CALL_EFFECTS, MCP_CALL_RESULTS, MCP_UNAUTHORIZED_REASONS } from '@/lib/domain/mcp-call';
-import { STORED_MODEL_KINDS, type StoredModelKind } from '@/lib/constants';
+import { PAYOUT_METHODS, STORED_MODEL_KINDS, type StoredModelKind } from '@/lib/constants';
 import { VIDEO_EXPORT_TEMPLATES, VIDEO_TEMPLATES, type VideoScenes } from '@/lib/domain/legacy-video';
 import {
   ACTIVE_ENTRY_STATUSES,
@@ -2264,7 +2264,7 @@ export const kycRecord = pgTable(
 export const PAYOUT_STATUSES = ['pending', 'approved', 'rejected', 'paid', 'failed'] as const;
 export type PayoutStatus = (typeof PAYOUT_STATUSES)[number];
 
-export const PAYOUT_METHODS = ['paypal', 'usdt'] as const;
+export { PAYOUT_METHODS };
 export type PayoutMethodColumn = (typeof PAYOUT_METHODS)[number];
 
 /**
