@@ -119,7 +119,7 @@ describe('middleware: language URLs', () => {
   });
 
   it('answers a prefix in front of no page at all where it is, in that language, instead of sending it on', () => {
-    for (const [path, locale, plain] of [['/en/nonexistent', 'en', '/nonexistent'], ['/zh/a/b/c?x=1', 'zh', '/a/b/c?x=1'], ['/en/legal/nope', 'en', '/legal/nope'], ['/zh/explore/x', 'zh', '/explore/x']] as const) {
+    for (const [path, locale, plain] of [['/en/nonexistent', 'en', '/nonexistent'], ['/zh/a/b/c?x=1', 'zh', '/a/b/c?x=1'], ['/en/legal/nope', 'en', '/legal/nope'], ['/zh/explore/x', 'zh', '/explore/x'], ['/en/r', 'en', '/r'], ['/zh/r/some-ree/junk', 'zh', '/r/some-ree/junk']] as const) {
       const response = request(path);
       expect(response.headers.get('location'), path).toBeNull();
       /* Served by the plain path, which has no page: Next's 404 (app/not-found.tsx, noindex), in the URL's language. */
@@ -131,8 +131,15 @@ describe('middleware: language URLs', () => {
   });
 
   it('still drops the prefix in front of every route with one URL for both languages, unknown paths below them included', () => {
-    for (const [path, plain] of [['/en/dashboard', '/dashboard'], ['/zh/admin/users', '/admin/users'], ['/en/api/explore', '/api/explore'], ['/en/r/some-ree/opengraph-image-abc', '/r/some-ree/opengraph-image-abc'], ['/en/opengraph-image-abc', '/opengraph-image-abc'], ['/zh/robots.txt', '/robots.txt'], ['/en/sitemap.xml', '/sitemap.xml'], ['/en/sitemap/pages.xml', '/sitemap/pages.xml'], ['/zh/rees/new/x', '/rees/new/x']] as const) {
+    for (const [path, plain] of [['/en/dashboard', '/dashboard'], ['/zh/admin/users', '/admin/users'], ['/en/api/explore', '/api/explore'], ['/en/r/some-ree/opengraph-image-abc', '/r/some-ree/opengraph-image-abc'], ['/en/opengraph-image-abc', '/opengraph-image-abc'], ['/zh/robots.txt', '/robots.txt'], ['/en/sitemap.xml', '/sitemap.xml'], ['/en/sitemap/pages.xml', '/sitemap/pages.xml'], ['/zh/rees/new/x', '/rees/new/x'], ['/en/r/some-ree/opengraph-image', '/r/some-ree/opengraph-image'], ['/en/_next/static/chunks/x.js', '/_next/static/chunks/x.js']] as const) {
       expect(request(path).headers.get('location'), path).toBe(`https://re0.test${plain}`);
+    }
+  });
+
+  it('never sends a request to another host, whatever its path holds', () => {
+    for (const path of ['/en//elsewhere.test/x', '/zh///elsewhere.test', '//elsewhere.test/en', '/en/%2F%2Felsewhere.test']) {
+      const response = request(path);
+      for (const target of [response.headers.get('location'), rewrittenTo(response)]) if (target) expect(new URL(target, 'https://re0.test').origin, path).toBe('https://re0.test');
     }
   });
 
@@ -159,9 +166,9 @@ describe('middleware: language URLs', () => {
     for (const url of unlocalized) expect(isUnlocalizedRoute(url), url).toBe(true);
     /* No name on the list that no route has (`sitemap.xml` is the middleware's rewrite to `sitemap-index.xml`). */
     const roots = new Set(unlocalized.map((url) => url.split('/')[1]));
-    expect([...UNLOCALIZED_ROOTS].filter((root) => !roots.has(root) && root !== 'sitemap.xml')).toEqual([]);
+    expect([...UNLOCALIZED_ROOTS].filter((root) => !roots.has(root) && root !== 'sitemap.xml' && root !== '_next')).toEqual([]);
     /* And none that a language URL starts with but has no route of its own of that kind (`/en/legal/nope` is a 404 in English). */
-    for (const root of ['explore', 'legal', 'about', 'pricing', 'bounties', 'p', 'c']) expect(UNLOCALIZED_ROOTS.has(root), root).toBe(false);
+    for (const root of ['explore', 'legal', 'about', 'pricing', 'bounties', 'p', 'c', 'r']) expect(UNLOCALIZED_ROOTS.has(root), root).toBe(false);
   });
 
   it('leaves the share page, sign-in and the workspace where they are', () => {
