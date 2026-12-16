@@ -59,10 +59,10 @@ vi.mock('@/lib/services/bounties', async () => {
 });
 
 const list = await import('@/app/(product)/(site)/bounties/page');
-const detail = await import('@/app/(product)/(site)/bounties/[slug]/page');
+const detail = await import('@/app/(product)/(no-loading)/bounties/[slug]/page');
 const legal = await import('@/app/(product)/(site)/legal/bounties/page');
 
-const ROUTES = { list: 'app/(product)/(site)/bounties/page.tsx', detail: 'app/(product)/(site)/bounties/[slug]/page.tsx', legal: 'app/(product)/(site)/legal/bounties/page.tsx' };
+const ROUTES = { list: 'app/(product)/(site)/bounties/page.tsx', detail: 'app/(product)/(no-loading)/bounties/[slug]/page.tsx', legal: 'app/(product)/(site)/legal/bounties/page.tsx' };
 const html = (tree: ReactNode, route: keyof typeof ROUTES = 'list') => renderToStaticMarkup(inRoute(ROUTES[route], state.locale, tree));
 const links = (markup: string) => [...markup.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
 
