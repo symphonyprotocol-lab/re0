@@ -56,6 +56,32 @@ export function isLocalizedPath(path: string): boolean {
   return PUBLIC_PATHS.has(path) || PUBLIC_REE.test(path) || PUBLIC_POST.test(path) || PUBLIC_CHANNEL.test(path) || PUBLIC_BOUNTY.test(path);
 }
 
+/**
+ * The first segment of every route with one URL for both languages
+ * (`/dashboard`, `/s/<slug>`, `/api/…`; and REE_PREVIEW_IMAGE). A
+ * language prefix in front of one of these is dropped (middleware.ts). Any
+ * other path that is not a language URL is no page at all: `/en/nonexistent`
+ * is answered there, as a 404 in English, not sent on to `/nonexistent`
+ * first. tests/unit/locale-urls.test.ts checks this list against app/.
+ */
+export const UNLOCALIZED_ROOTS: ReadonlySet<string> = new Set([
+  'activities', 'admin', 'api', 'apple-icon.png', 'billing', 'chats', 'checkout', 'dashboard', 'favicon.ico', 'icon.svg',
+  'login', 'me', 'media', 'notifications', 'og', 'opengraph-image', 'redeem', 'rees', 'robots.txt', 's', 'saved',
+  'settings', 'sitemap', 'sitemap-index.xml', 'sitemap.xml', 'talk', 'videos', 'workspace',
+  /* Next's own files (`/_next/static/…`): no route in app/, and no page. */
+  '_next',
+]);
+
+/** A public Ree's preview image (`/r/<slug>/opengraph-image`): under `/r/`, which is otherwise all language URLs. */
+const REE_PREVIEW_IMAGE = /^\/r\/[^/]+\/opengraph-image(-\w+)?$/;
+
+/** Whether a plain path is, or is below, a route with one URL for both languages (UNLOCALIZED_ROOTS). */
+export function isUnlocalizedRoute(path: string): boolean {
+  /* `opengraph-image-<hash>`: how Next names the site's preview image. */
+  const root = (path.split('/')[1] ?? '').replace(/^(opengraph-image)-\w+$/, '$1');
+  return UNLOCALIZED_ROOTS.has(root) || REE_PREVIEW_IMAGE.test(path);
+}
+
 /** `/en/pricing` → `{ locale: 'en', path: '/pricing' }`; `/en` → path `/`; anything else → null. */
 export function splitLocale(pathname: string): { locale: Locale; path: string } | null {
   const match = /^\/([a-z]{2})(\/.*)?$/.exec(pathname);

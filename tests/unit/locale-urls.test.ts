@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { NextRequest } from 'next/server';
 import { middleware } from '@/middleware';
-import { isLocalizedPath, LOCALE_HEADER, localeAlternates, localizeHref, PUBLIC_PAGES, splitLocale, stripLocale } from '@/i18n/paths';
+import { isLocalizedPath, isUnlocalizedRoute, LOCALE_HEADER, localeAlternates, localizeHref, PUBLIC_PAGES, splitLocale, stripLocale, UNLOCALIZED_ROOTS } from '@/i18n/paths';
 import { renderedLocale } from '@/components/shell/locale-boundary';
 import robots from '@/app/robots';
 import { CRAWL_DISALLOWED, QUERY_VARIANTS_DISALLOWED, WORKSPACE_PATHS } from '@/lib/http/private-paths';
 import { crawlable } from '../fixtures/robots-match';
 import { safeReturnTo } from '@/lib/domain/auth';
 import { PATH_HEADER, SESSION_COOKIE } from '@/lib/http/cookies';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 
 function request(path: string, headers: Record<string, string> = {}) {
   return middleware(new NextRequest(`https://re0.test${path}`, { headers }));
@@ -114,6 +116,59 @@ describe('middleware: language URLs', () => {
   it('drops a prefix in front of a page that has one URL for both languages', () => {
     expect(request('/en/dashboard?x=1').headers.get('location')).toBe('https://re0.test/dashboard?x=1');
     expect(request('/zh/s/some-ree').headers.get('location')).toBe('https://re0.test/s/some-ree');
+  });
+
+  it('answers a prefix in front of no page at all where it is, in that language, instead of sending it on', () => {
+    for (const [path, locale, plain] of [['/en/nonexistent', 'en', '/nonexistent'], ['/zh/a/b/c?x=1', 'zh', '/a/b/c?x=1'], ['/en/legal/nope', 'en', '/legal/nope'], ['/zh/explore/x', 'zh', '/explore/x'], ['/en/r', 'en', '/r'], ['/zh/r/some-ree/junk', 'zh', '/r/some-ree/junk']] as const) {
+      const response = request(path);
+      expect(response.headers.get('location'), path).toBeNull();
+      /* Served by the plain path, which has no page: Next's 404 (app/not-found.tsx, noindex), in the URL's language. */
+      expect(rewrittenTo(response), path).toBe(`https://re0.test${plain}`);
+      expect(forwarded(response, LOCALE_HEADER), path).toBe(locale);
+    }
+    /* A bounty's own URL is a language URL; one that does not exist is the page's notFound(), not this. */
+    expect(rewrittenTo(request('/en/bounties/nope'))).toBe('https://re0.test/bounties/nope');
+  });
+
+  it('still drops the prefix in front of every route with one URL for both languages, unknown paths below them included', () => {
+    for (const [path, plain] of [['/en/dashboard', '/dashboard'], ['/zh/admin/users', '/admin/users'], ['/en/api/explore', '/api/explore'], ['/en/r/some-ree/opengraph-image-abc', '/r/some-ree/opengraph-image-abc'], ['/en/opengraph-image-abc', '/opengraph-image-abc'], ['/zh/robots.txt', '/robots.txt'], ['/en/sitemap.xml', '/sitemap.xml'], ['/en/sitemap/pages.xml', '/sitemap/pages.xml'], ['/zh/rees/new/x', '/rees/new/x'], ['/en/r/some-ree/opengraph-image', '/r/some-ree/opengraph-image'], ['/en/_next/static/chunks/x.js', '/_next/static/chunks/x.js']] as const) {
+      expect(request(path).headers.get('location'), path).toBe(`https://re0.test${plain}`);
+    }
+  });
+
+  it('never sends a request to another host, whatever its path holds', () => {
+    for (const path of ['/en//elsewhere.test/x', '/zh///elsewhere.test', '//elsewhere.test/en', '/en/%2F%2Felsewhere.test']) {
+      const response = request(path);
+      for (const target of [response.headers.get('location'), rewrittenTo(response)]) if (target) expect(new URL(target, 'https://re0.test').origin, path).toBe('https://re0.test');
+    }
+  });
+
+  it('knows the first segment of every route in app/ that has one URL for both languages, and no other', () => {
+    /* Every route file, at the URL Next serves it from: groups `(x)` add nothing, `[x]` is any one segment, `[...x]` any several. */
+    const METADATA = /^(opengraph-image|twitter-image|icon|apple-icon)\.(tsx|ts|png|jpg|svg)$|^(favicon\.ico|robots\.ts|sitemap\.ts|manifest\.ts)$/;
+    const urls: string[] = [];
+    const walk = (dir: string, url: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+          if (entry.name.startsWith('_') || entry.name.startsWith('@')) continue;
+          const segment = /^\(.*\)$/.test(entry.name) ? '' : `/${entry.name.replace(/^\[\.\.\.(.+)\]$/, '$1/more').replace(/^\[(.+)\]$/, '$1')}`;
+          walk(join(dir, entry.name), url + segment);
+        } else if (/^(page|route)\.(tsx|ts)$/.test(entry.name)) {
+          urls.push(url || '/');
+        } else if (METADATA.test(entry.name)) {
+          urls.push(`${url}/${entry.name === 'robots.ts' ? 'robots.txt' : entry.name.replace(/\.tsx?$/, '')}`);
+        }
+      }
+    };
+    walk(join(process.cwd(), 'app'), '');
+    expect(urls.length).toBeGreaterThan(50);
+    const unlocalized = urls.filter((url) => !isLocalizedPath(url));
+    for (const url of unlocalized) expect(isUnlocalizedRoute(url), url).toBe(true);
+    /* No name on the list that no route has (`sitemap.xml` is the middleware's rewrite to `sitemap-index.xml`). */
+    const roots = new Set(unlocalized.map((url) => url.split('/')[1]));
+    expect([...UNLOCALIZED_ROOTS].filter((root) => !roots.has(root) && root !== 'sitemap.xml' && root !== '_next')).toEqual([]);
+    /* And none that a language URL starts with but has no route of its own of that kind (`/en/legal/nope` is a 404 in English). */
+    for (const root of ['explore', 'legal', 'about', 'pricing', 'bounties', 'p', 'c', 'r']) expect(UNLOCALIZED_ROOTS.has(root), root).toBe(false);
   });
 
   it('leaves the share page, sign-in and the workspace where they are', () => {

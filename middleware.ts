@@ -5,7 +5,7 @@ import { WORKSPACE_PATHS } from '@/lib/http/private-paths';
 import { contentSecurityPolicy, createNonce, policyHeaderName } from '@/lib/http/csp';
 import { movedPostsPath } from '@/lib/domain/posts-view';
 import { localeFromRequest } from '@/i18n/locale';
-import { isLocalizedPath, LOCALE_HEADER, localePath, SEARCH_DEFAULT_LOCALE, splitLocale } from '@/i18n/paths';
+import { isLocalizedPath, isUnlocalizedRoute, LOCALE_HEADER, localePath, SEARCH_DEFAULT_LOCALE, splitLocale } from '@/i18n/paths';
 
 /**
  * Three jobs, on every page request (and one rewrite: `/sitemap.xml` is
@@ -23,7 +23,9 @@ import { isLocalizedPath, LOCALE_HEADER, localePath, SEARCH_DEFAULT_LOCALE, spli
  *    as canonicals (docs/research/gsc-seo-review-2026-11.md, 问题 4). Not
  *    stored (`no-store`), so a client that ignores `Vary` and later sends a
  *    language is not stuck on English. A prefix in front of a page with no
- *    language URLs (`/en/dashboard`) is dropped.
+ *    language URLs (`/en/dashboard`) is dropped; a prefix in front of no page
+ *    at all (`/en/nonexistent`) is kept, and the path is served like a
+ *    language URL, so it is a 404 there, in that language.
  *
  * 1. The Content-Security-Policy (lib/http/csp.ts) with a fresh nonce. It is
  *    set on the request too, which is where Next finds the nonce to stamp on
@@ -42,11 +44,24 @@ import { isLocalizedPath, LOCALE_HEADER, localePath, SEARCH_DEFAULT_LOCALE, spli
 /** Where `/sitemap.xml`, the sitemap index, is built (app/sitemap-index.xml/route.ts, lib/sitemaps.ts). */
 export const SITEMAP_INDEX_ROUTE = '/sitemap-index.xml';
 
+/**
+ * `pathAndSearch` on this request's own origin. Set as a path, never parsed
+ * as a URL against this one, so whatever the path holds it cannot name
+ * another host.
+ */
+function onSite(request: NextRequest, pathAndSearch: string): URL {
+  const url = request.nextUrl.clone();
+  const at = pathAndSearch.indexOf('?');
+  url.pathname = at < 0 ? pathAndSearch : pathAndSearch.slice(0, at);
+  url.search = at < 0 ? '' : pathAndSearch.slice(at);
+  return url;
+}
+
 export function middleware(request: NextRequest): NextResponse {
   if (request.nextUrl.pathname === '/sitemap.xml') return NextResponse.rewrite(new URL(SITEMAP_INDEX_ROUTE, request.url));
   const search = request.nextUrl.search;
   const localized = splitLocale(request.nextUrl.pathname);
-  if (localized && !isLocalizedPath(localized.path)) return NextResponse.redirect(new URL(localized.path + search, request.url));
+  if (localized && !isLocalizedPath(localized.path) && isUnlocalizedRoute(localized.path)) return NextResponse.redirect(onSite(request, localized.path + search));
   const path = localized?.path ?? request.nextUrl.pathname;
   if (!localized && isLocalizedPath(path)) {
     const acceptLanguage = request.headers.get('accept-language');
@@ -54,7 +69,7 @@ export function middleware(request: NextRequest): NextResponse {
     const locale = unspoken ? SEARCH_DEFAULT_LOCALE : localeFromRequest((name) => request.cookies.get(name), acceptLanguage);
     /* An old address of the posts goes straight to its new one, never for good (below). */
     const moved = movedPostsPath(path, request.nextUrl.searchParams);
-    const response = NextResponse.redirect(new URL(moved ? localePath(locale, '/') + moved : localePath(locale, path) + search, request.url), unspoken && !moved ? 308 : 307);
+    const response = NextResponse.redirect(onSite(request, moved ? localePath(locale, '/') + moved : localePath(locale, path) + search), unspoken && !moved ? 308 : 307);
     response.headers.set('Vary', 'Cookie, Accept-Language');
     if (unspoken || moved) response.headers.set('Cache-Control', 'private, no-store');
     return response;
@@ -62,7 +77,7 @@ export function middleware(request: NextRequest): NextResponse {
   /* The posts feed's old addresses: Explore's 帖子 tab now (lib/domain/posts-view.ts), in the same language. Temporary and not stored, so no browser goes on using one that changes again. */
   const moved = localized ? movedPostsPath(path, request.nextUrl.searchParams) : null;
   if (localized && moved) {
-    const response = NextResponse.redirect(new URL(localePath(localized.locale, '/') + moved, request.url), 307);
+    const response = NextResponse.redirect(onSite(request, localePath(localized.locale, '/') + moved), 307);
     response.headers.set('Cache-Control', 'private, no-store');
     return response;
   }
@@ -88,7 +103,7 @@ export function middleware(request: NextRequest): NextResponse {
   headers.delete('content-security-policy');
   headers.delete('content-security-policy-report-only');
   headers.set(name, policy);
-  const response = localized ? NextResponse.rewrite(new URL(path + search, request.url), { request: { headers } }) : NextResponse.next({ request: { headers } });
+  const response = localized ? NextResponse.rewrite(onSite(request, path + search), { request: { headers } }) : NextResponse.next({ request: { headers } });
   response.headers.set(name, policy);
   return response;
 }
