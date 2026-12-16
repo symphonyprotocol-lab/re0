@@ -84,7 +84,9 @@ export function describeNotice(t: Messages, locale: Locale, notice: NoticeItem, 
     case 'kyc': {
       /* Step 6: an identity decision or a re-verification request. */
       const k = t.payouts.notices;
-      const line = p.decision === 'verified' ? k.verified : p.decision === 'rejected' ? (identityClosed ? k.rejectedClosed : k.rejected) : p.decision === 'reset' ? (identityClosed ? k.resetClosed : k.reset) : l.kyc;
+      /* `expired`: the daily purge rejected a submission no one reviewed within 30 days. */
+      const rejected = p.expired ? (identityClosed ? k.expiredClosed : k.expired) : identityClosed ? k.rejectedClosed : k.rejected;
+      const line = p.decision === 'verified' ? k.verified : p.decision === 'rejected' ? rejected : p.decision === 'reset' ? (identityClosed ? k.resetClosed : k.reset) : l.kyc;
       return { line, icon: 'shield', href: p.decision === 'verified' ? '/settings?tab=payouts' : '/settings/identity', action: p.decision === 'verified' ? o.billing : k.identity, reason };
     }
     case 'payout': {

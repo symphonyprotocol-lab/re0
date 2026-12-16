@@ -49,7 +49,7 @@ export default async function IdentityPage() {
                   documentExpires: record.documentExpires,
                   taxForm: record.taxForm,
                   declared: Boolean(record.taxDeclaredAt),
-                  reason: record.reason,
+                  reason: record.reason ?? (record.expired ? f.expiredReason : null),
                   createdAt: record.createdAt.toISOString(),
                   decidedAt: record.decidedAt?.toISOString() ?? null,
                   hasDocument: record.hasDocument,

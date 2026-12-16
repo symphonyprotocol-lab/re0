@@ -3,11 +3,12 @@
  * (rebuild-proposal.md 2.3, 2.5 "KYC 记录", 8.4 step 6): the user's
  * submission with its two images, the console's list and review, signed
  * links whose every issue is audited, re-verification requests, and the
- * retention purge. Every decision writes the audit and a notice in the
- * transaction that makes it.
+ * retention purge, which also rejects submissions left pending too long.
+ * Every decision writes the audit and a notice in the transaction that
+ * makes it.
  */
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
-import { KYC_FILE_RETENTION_DAYS, KYC_FILE_URL_TTL_SECONDS, KYC_IMAGE_MAX_BYTES, KYC_IMAGE_TYPES, KYC_ORPHAN_HOURS, KYC_PURGE_BATCH } from '@/lib/constants';
+import { KYC_FILE_RETENTION_DAYS, KYC_FILE_URL_TTL_SECONDS, KYC_IMAGE_MAX_BYTES, KYC_IMAGE_TYPES, KYC_ORPHAN_HOURS, KYC_PENDING_DAYS, KYC_PURGE_BATCH } from '@/lib/constants';
 import { parseAdminReason } from '@/lib/domain/adjustments';
 import { periodStart, type KycView } from '@/lib/domain/admin-lists';
 import { approvalBlocker, canSubmitKyc, filesDueAt, kycState, KYC_SLOTS, parseKycSubmission, type KycSlot, type KycState } from '@/lib/domain/kyc';
@@ -54,8 +55,8 @@ export interface KycOverview {
   open: boolean;
   state: KycState;
   official: boolean;
-  /** The newest record, without the image pathnames. */
-  record: Omit<KycRow, 'documentBlob' | 'selfieBlob'> & { hasDocument: boolean; hasSelfie: boolean };
+  /** The newest record, without the image pathnames. `expired`: rejected by the purge because no one reviewed it in time. */
+  record: Omit<KycRow, 'documentBlob' | 'selfieBlob'> & { hasDocument: boolean; hasSelfie: boolean; expired: boolean };
 }
 
 export async function kycOverview(userId: string): Promise<Omit<KycOverview, 'record'> & { record: KycOverview['record'] | null }> {
@@ -66,7 +67,7 @@ export async function kycOverview(userId: string): Promise<Omit<KycOverview, 're
 }
 
 function withoutPaths({ documentBlob, selfieBlob, ...row }: KycRow): KycOverview['record'] {
-  return { ...row, hasDocument: Boolean(documentBlob), hasSelfie: Boolean(selfieBlob) };
+  return { ...row, hasDocument: Boolean(documentBlob), hasSelfie: Boolean(selfieBlob), expired: expiredUnreviewed(row) };
 }
 
 async function submitter(executor: Executor, userId: string): Promise<{ role: UserRole; state: KycState }> {
@@ -408,18 +409,31 @@ export async function requestReverification(administratorId: string, id: string,
   });
 }
 
+/** Rejected without a reviewer: only the purge does that (`expirePendingBatch`); every reviewer's rejection names them. */
+export function expiredUnreviewed(record: Pick<KycRow, 'status' | 'reviewedBy'>): boolean {
+  return record.status === 'rejected' && record.reviewedBy === null;
+}
+
 /* --------------------------------------------------------------- purge */
 
 /**
- * `/api/cron/purge-kyc-files` (daily, idempotent): deletes the images of
- * records 30 days past approval, rejection or a reset, keeping every other
- * field, then images uploaded but never submitted (older than a day, under
- * `kyc/<user>/` for a user of this database, and named by no record). Blob first, then the row: should the row
- * update fail, the next run deletes again, which is harmless.
+ * `/api/cron/purge-kyc-files` (daily, idempotent): first rejects submissions
+ * still pending 30 days after they were made (`expirePendingBatch`), then deletes
+ * the images of records 30 days past approval, rejection or a reset, keeping
+ * every other field, then images uploaded but never submitted (older than a
+ * day, under `kyc/<user>/` for a user of this database, and named by no
+ * record). Blob first, then the row: should the row update fail, the next run
+ * deletes again, which is harmless.
  */
-export async function purgeKycFiles(now = new Date(), budgetMs = 240_000): Promise<{ records: number; orphans: number }> {
+export async function purgeKycFiles(now = new Date(), budgetMs = 240_000): Promise<{ expired: number; records: number; orphans: number }> {
   assertStorageWritable();
   const started = Date.now();
+  let expired = 0;
+  for (;;) {
+    const { seen, rejected } = await expirePendingBatch(now);
+    expired += rejected;
+    if (seen < KYC_PURGE_BATCH || Date.now() - started > budgetMs) break;
+  }
   let records = 0;
   for (;;) {
     const purged = await purgeDueBatch(now);
@@ -427,7 +441,46 @@ export async function purgeKycFiles(now = new Date(), budgetMs = 240_000): Promi
     if (purged < KYC_PURGE_BATCH || Date.now() - started > budgetMs) break;
   }
   /* One pass over the uploads per run, after the records. */
-  return { records, orphans: await purgeOrphans(now) };
+  return { expired, records, orphans: await purgeOrphans(now) };
+}
+
+/**
+ * Up to one batch of submissions pending since before the cutoff, each
+ * rejected in its own transaction as a reviewer's rejection would be, but
+ * with no reviewer and no reason: the user's page and notice say why. The
+ * images then go 30 days after this decision, like any rejection's. Under
+ * the lock `submitKyc` and `requestReverification` take, and with the row
+ * locked as `decideKyc` locks it, so a reviewer's decision made meanwhile
+ * wins and the record is left alone.
+ */
+async function expirePendingBatch(now: Date): Promise<{ seen: number; rejected: number }> {
+  const cutoff = new Date(now.getTime() - KYC_PENDING_DAYS * DAY);
+  const due = await db()
+    .select({ id: schema.kycRecord.id, userId: schema.kycRecord.userId })
+    .from(schema.kycRecord)
+    .where(and(eq(schema.kycRecord.status, 'pending'), lte(schema.kycRecord.createdAt, cutoff)))
+    .orderBy(asc(schema.kycRecord.createdAt), asc(schema.kycRecord.id))
+    .limit(KYC_PURGE_BATCH);
+  let rejected = 0;
+  for (const { id, userId } of due) {
+    const done = await db().transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`kyc:${userId}`}))`);
+      const [record] = await tx.select().from(schema.kycRecord).where(eq(schema.kycRecord.id, id)).for('update');
+      if (!record || record.status !== 'pending' || record.createdAt > cutoff) return false;
+      await tx.update(schema.kycRecord).set({ status: 'rejected', reason: null, reviewedBy: null, decidedAt: now }).where(eq(schema.kycRecord.id, id));
+      await audit(tx, {
+        administratorId: null,
+        action: 'kyc.expired',
+        target: id,
+        before: { status: 'pending', user: userId, createdAt: record.createdAt.toISOString() },
+        after: { status: 'rejected', user: userId, days: KYC_PENDING_DAYS },
+      });
+      await notify(tx, { userId, kind: 'kyc', params: { decision: 'rejected', expired: 1 }, refId: id });
+      return true;
+    });
+    if (done) rejected += 1;
+  }
+  return { seen: due.length, rejected };
 }
 
 /** Up to one batch of due records: their images in one Blob call, the rows in one update. */

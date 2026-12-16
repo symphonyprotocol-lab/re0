@@ -221,7 +221,7 @@ RustFS then starts with only the settings in that file, and nothing else from th
 | --- | --- |
 | `APP` | list, read, write and delete |
 | `COPY` | list, read and write, for moving files in; disable it afterwards. **Writing can replace a file**, and there are no older versions, so the copy tool must refuse to overwrite a file whose content is different |
-| `BACKUP` | list and read |
+| `BACKUP` | list and read, except identity images under `kyc/`: reading them is refused (403), so a file backup leaves them out. They're still listed, so tell the backup tool to skip `kyc/` too, or it reports an error for each one |
 
 - **Running it again is safe:** it keeps the bucket, and sets each account's secret and policy again. If you change an access key, the old account stays, so remove it yourself.
 - **Deleted files are gone:** it doesn't turn on versioning, Object Lock or lifecycle rules.

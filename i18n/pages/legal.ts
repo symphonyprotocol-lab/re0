@@ -70,7 +70,7 @@ export const zh = {
   },
   privacy: {
     title: '隐私政策',
-    updated: '最近更新：2026 年 12 月 10 日',
+    updated: '最近更新：2026 年 12 月 16 日',
     lede: '本政策说明 RE0 收集哪些信息、用于什么目的、交给哪些服务商处理、保留多久，以及你可以如何查看与删除自己的数据。',
     s1: {
       title: '我们收集的信息',
@@ -86,11 +86,11 @@ export const zh = {
     },
     s3: {
       title: '第三方服务商',
-      body: 'Paddle（付款、税费与发票）；Vercel（托管与文件存储）；Neon（数据库）；生成、向量化与音频转写所用的模型服务商（经 Vercel AI Gateway 或我们配置的接口调用；音频在提交前会提示将发送给转写服务）；GitHub（仅在你授权后读取私有仓库）。这些服务商只在提供相应服务所需的范围内处理数据。',
+      body: '网站、数据库与文件存储（包括身份验证照片）运行在我们自己管理的服务器上。我们使用的第三方服务商：Paddle（付款、税费与发票）；生成、向量化与音频转写所用的模型服务商（经 Vercel AI Gateway 或我们配置的接口调用；音频在提交前会提示将发送给转写服务）；GitHub（仅在你授权后读取私有仓库）。这些服务商只在提供相应服务所需的范围内处理数据。',
     },
     s4: {
       title: '身份验证资料（KYC）',
-      body: '用途：仅用于首次提现前的人工身份核验、防止冒名与盗号、履行与付款相关的法律和税务义务，不用于其他目的。\n\n收集内容：法定姓名、国家或地区、证件类型（护照、身份证或居留许可）、证件号码后四位、证件有效期、证件照片，以及手持证件的自拍。\n\n存储与访问：证件照片与自拍直接上传到私有存储，不公开、不可通过普通链接访问；只有经授权的管理员可以通过 60 秒内失效的签名链接查看，每一次查看都会写入审计记录。\n\n保留期与删除：审核通过 30 天后，证件照片与自拍原图会被自动删除，只保留证件类型、号码后四位、有效期、审核人与审核时间。未通过或被要求重新验证的提交，原图在审核结论作出后 30 天内删除。保留下来的核验记录与提现记录，在你的账号存续期间以及法律要求的会计与税务保存期限内保存，期满后删除。',
+      body: '用途：仅用于首次提现前的人工身份核验、防止冒名与盗号、履行与付款相关的法律和税务义务，不用于其他目的。\n\n收集内容：法定姓名、国家或地区、证件类型（护照、身份证或居留许可）、证件号码后四位、证件有效期、证件照片，以及手持证件的自拍；同时记录你选择的税务表单类型及声明时间（见下一节），以及你同意本节规则的时间。\n\n存储与访问：证件照片与自拍上传到我们自己服务器上的私有存储，不公开、不可通过普通链接访问；只有经授权的管理员可以通过 60 秒内失效的签名链接查看，每一次查看都会写入审计记录。\n\n审核期限：提交满 30 天仍未审核的，会被自动驳回，你会收到通知，之后可以重新提交。\n\n照片的删除：无论审核通过、未通过（包括自动驳回）还是被要求重新验证，证件照片与自拍原图都在这一结论作出满 30 天后自动删除，通常在随后一天内完成。上传后没有提交的图片在一天后删除。身份照片不会进入任何文件备份。\n\n照片删除后保留的内容：法定姓名、国家或地区、证件类型、证件号码后四位、证件有效期、税务表单类型及声明时间、同意时间、审核结论及其原因、审核人与审核时间。保留法定姓名与国家或地区，是为了核对收款人是否为你本人，以及履行税务申报义务。\n\n审计记录：审核、驳回、要求重新验证与每一次查看照片都会写入审计记录，内容为账号标识、操作、时间与原因，不含证件内容；审计记录写入后不能被修改。\n\n保留期限：上述核验记录、相关通知、审计记录与提现记录（均不含照片）在账号存续期间以及账号注销后 5 年内保存，期满后删除；目前这项删除由人工完成。数据库备份只在更新数据库结构前临时生成，更新成功后即删除；更新失败时保留到问题处理完毕。\n\n更正与删除：身份资料需要更正时，请发送邮件至 legal@re0.io，我们会请你重新完成身份验证，并以新提交的资料为准。你也可以用同样的方式申请删除身份资料：照片按上面的规则删除，仍在上述保留期内的记录会保留到期满后再删除。',
     },
     s5: {
       title: '税务信息',
@@ -98,7 +98,7 @@ export const zh = {
     },
     s6: {
       title: '保留期限',
-      body: '账号存续期间保留你的账号、知识与帖子（包括私密帖子）。移到回收站的知识与帖子（公开或私密）30 天后连同其回答清除；清空试问时，已完成的试问立即删除。旧的私密对话已随改版删除。被下架或未通过审核的帖子保存在你的账号下，你可以随时把它们移到回收站。付款、退款与 credit 流水按会计与税务法规要求的期限保存。删除账号的请求由人工处理，请按第 9 节所述的方式向我们提出。处理后，你发布的公开帖子及其回答会被移除；法律要求保存的记录（如付款、退款与 credit 流水）会按法律要求的期限保留。\n\nMCP 调用记录和上述按天统计的次数保留 90 天，到期后由每天运行的清理任务删除。',
+      body: '账号存续期间保留你的账号、知识与帖子（包括私密帖子）。移到回收站的知识与帖子（公开或私密）30 天后连同其回答清除；清空试问时，已完成的试问立即删除。旧的私密对话已随改版删除。被下架或未通过审核的帖子保存在你的账号下，你可以随时把它们移到回收站。付款、退款与 credit 流水按会计与税务法规要求的期限保存。删除账号的请求由人工处理，请按第 9 节所述的方式向我们提出。处理后，你发布的公开帖子及其回答会被移除；法律要求保存的记录（如付款、退款与 credit 流水）会按法律要求的期限保留。身份验证资料与提现记录的保留与删除见第 5 节。\n\nMCP 调用记录和上述按天统计的次数保留 90 天，到期后由每天运行的清理任务删除。',
     },
     s7: {
       title: 'Cookie',
@@ -178,7 +178,7 @@ export const en: Shape<typeof zh> = {
   },
   privacy: {
     title: 'Privacy Policy',
-    updated: 'Last updated: December 10, 2026',
+    updated: 'Last updated: December 16, 2026',
     lede: 'This policy explains what RE0 collects, why, which providers process it, how long it is kept, and how you can see and delete your data.',
     s1: {
       title: 'What we collect',
@@ -194,11 +194,11 @@ export const en: Shape<typeof zh> = {
     },
     s3: {
       title: 'Providers',
-      body: 'Paddle (payments, tax, and invoices); Vercel (hosting and file storage); Neon (database); the model providers used for generation, embeddings, and audio transcription (through Vercel AI Gateway or an endpoint we configure; you are told before audio is sent for transcription); GitHub (private repositories, only after you authorize). Each processes data only as far as its service requires.',
+      body: 'The website, the database and file storage (identity photos included) run on servers we manage ourselves. The third-party providers we use: Paddle (payments, tax, and invoices); the model providers used for generation, embeddings, and audio transcription (through Vercel AI Gateway or an endpoint we configure; you are told before audio is sent for transcription); GitHub (private repositories, only after you authorize). Each processes data only as far as its service requires.',
     },
     s4: {
       title: 'Identity verification (KYC)',
-      body: 'Purpose: only for the manual identity check before your first payout, to prevent impersonation and account takeover, and to meet legal and tax obligations around payments; for nothing else.\n\nWhat we collect: legal name, country or region, document type (passport, national ID, or residence permit), the document number’s last four digits, the document’s expiry date, a photo of the document, and a selfie holding it.\n\nStorage and access: the document photo and selfie are uploaded straight to private storage, never public or reachable by an ordinary link. Only authorized administrators can view them, through signed links that expire within 60 seconds, and every view is written to an audit log.\n\nRetention and deletion: 30 days after approval the original document photo and selfie are deleted automatically, keeping only the document type, last four digits, expiry date, reviewer, and review time. For submissions that are rejected or sent back for re-verification, the originals are deleted within 30 days of the decision. The verification and payout records kept are retained while your account exists and for the accounting and tax periods the law requires, then deleted.',
+      body: 'Purpose: only for the manual identity check before your first payout, to prevent impersonation and account takeover, and to meet legal and tax obligations around payments; for nothing else.\n\nWhat we collect: legal name, country or region, document type (passport, national ID, or residence permit), the document number’s last four digits, the document’s expiry date, a photo of the document, and a selfie holding it. We also record the tax form type you choose and when you declared it (next section), and when you agreed to the rules in this section.\n\nStorage and access: the document photo and selfie are uploaded to private storage on our own server, never public or reachable by an ordinary link. Only authorized administrators can view them, through signed links that expire within 60 seconds, and every view is written to an audit log.\n\nReview period: a submission still not reviewed 30 days after it was made is rejected automatically. You are notified and can submit again.\n\nDeleting the photos: whether a submission is approved, rejected (including automatically) or sent back for re-verification, the original document photo and selfie are deleted automatically 30 days after that decision, usually within the following day. Images uploaded but never submitted are deleted after a day. Identity photos are never included in any file backup.\n\nWhat is kept after the photos are deleted: legal name, country or region, document type, the last four digits, expiry date, tax form type and declaration time, consent time, the decision and its reason, the reviewer, and the time of the decision. The legal name and country are kept to check that a payout goes to you, and for tax reporting.\n\nAudit records: every review, rejection, re-verification request and view of the photos is written to an audit log with the account id, the action, its time and the reason, never the document’s contents. Audit records cannot be changed once written.\n\nRetention: these verification records, the notices about them, the audit records and payout records (none with photos) are kept while your account exists and for 5 years after it is closed, then deleted; for now that deletion is done by hand. Database backups are made only just before the database structure is updated and are deleted once the update succeeds; after a failed update they are kept until it is fixed.\n\nCorrections and deletion: to correct your identity details, email legal@re0.io; we will ask you to verify your identity again, and the new submission is what we use. You can ask the same way to have your identity data deleted: the photos are deleted under the rules above, and records still within the retention period above are kept until it ends.',
     },
     s5: {
       title: 'Tax information',
@@ -206,7 +206,7 @@ export const en: Shape<typeof zh> = {
     },
     s6: {
       title: 'Retention',
-      body: 'Your account, knowledge, and posts (private posts included) are kept while your account exists. Knowledge and posts (public or private) moved to the trash are purged after 30 days, with their answers; when you clear your test questions, the finished ones are deleted at once. Old private conversations were deleted with the redesign. Posts taken down or not approved are kept under your account, and you can move them to the trash at any time. Payment, refund, and credit records are kept for the periods accounting and tax rules require. Requests to delete an account are handled by hand; make one as section 9 describes. Once it is handled, your public posts and their answers are removed; records the law requires us to keep (such as payment, refund and credit records) are kept for the periods it requires.\n\nMCP call records and the daily counts described above are kept for 90 days, then deleted by a cleanup that runs every day.',
+      body: 'Your account, knowledge, and posts (private posts included) are kept while your account exists. Knowledge and posts (public or private) moved to the trash are purged after 30 days, with their answers; when you clear your test questions, the finished ones are deleted at once. Old private conversations were deleted with the redesign. Posts taken down or not approved are kept under your account, and you can move them to the trash at any time. Payment, refund, and credit records are kept for the periods accounting and tax rules require. Requests to delete an account are handled by hand; make one as section 9 describes. Once it is handled, your public posts and their answers are removed; records the law requires us to keep (such as payment, refund and credit records) are kept for the periods it requires. Identity verification data and payout records are kept and deleted as section 5 describes.\n\nMCP call records and the daily counts described above are kept for 90 days, then deleted by a cleanup that runs every day.',
     },
     s7: {
       title: 'Cookies',

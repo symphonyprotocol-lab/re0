@@ -281,6 +281,54 @@ describeWithDb('identity verification', () => {
     expect(blobs.deleted).toEqual([orphan]);
   });
 
+  it('rejects a submission still pending 30 days after it was made, with no reviewer; its images then follow the rejection', async () => {
+    const reviewer = await newAdministrator();
+    const now = new Date();
+    const at = (days: number) => new Date(now.getTime() - days * DAY);
+    const submitted = async (daysAgo: number) => {
+      const userId = await newUser();
+      const record = await kyc.submitKyc(userId, form(userId));
+      await db().update(schema.kycRecord).set({ createdAt: at(daysAgo) }).where(eq(schema.kycRecord.id, record.id));
+      return { userId, record };
+    };
+    const stale = await submitted(30);
+    const recent = await submitted(29);
+    const decided = await submitted(40);
+    await kyc.decideKyc(reviewer, decided.record.id, 'verified', { matched: true });
+
+    const result = await kyc.purgeKycFiles(now);
+    expect(result.expired).toBeGreaterThanOrEqual(1);
+    const state = async (id: string) => (await db().select().from(schema.kycRecord).where(eq(schema.kycRecord.id, id)))[0]!;
+    expect(await state(stale.record.id)).toMatchObject({ status: 'rejected', reviewedBy: null, reason: null, decidedAt: now, filesDeletedAt: null, documentBlob: stale.record.documentBlob });
+    expect((await state(recent.record.id)).status).toBe('pending');
+    expect(await state(decided.record.id)).toMatchObject({ status: 'verified', reviewedBy: reviewer });
+
+    /* The user sees why, may submit again, and a reviewer can no longer decide it. */
+    const overview = await kyc.kycOverview(stale.userId);
+    expect(overview.state).toBe('rejected');
+    expect(overview.record).toMatchObject({ expired: true, reason: null });
+    expect((await kyc.kycOverview(decided.userId)).record!.expired).toBe(false);
+    await expect(kyc.decideKyc(reviewer, stale.record.id, 'verified', { matched: true })).rejects.toMatchObject({ code: 'stale' });
+    const notices = async () => db().select().from(schema.notice).where(eq(schema.notice.userId, stale.userId));
+    expect((await notices()).map((notice) => [notice.kind, notice.text, notice.params])).toEqual([['kyc', '', { decision: 'rejected', expired: 1 }]]);
+    const audits = await adminAudit.listAudit(await consoleAdministrator(), auditView({ action: 'kyc.expired', q: stale.record.id }));
+    expect(audits.items.map((row) => [row.administratorId, row.target])).toEqual([[null, stale.record.id]]);
+
+    /* Idempotent: a second run decides nothing again. */
+    await kyc.purgeKycFiles(now);
+    expect(await notices()).toHaveLength(1);
+
+    /* The images go 30 days after this rejection, not after the submission. */
+    await kyc.purgeKycFiles(new Date(now.getTime() + 29 * DAY));
+    expect((await state(stale.record.id)).filesDeletedAt).toBeNull();
+    await kyc.purgeKycFiles(new Date(now.getTime() + 30 * DAY));
+    expect((await state(stale.record.id)).documentBlob).toBeNull();
+    expect(blobs.deleted).toEqual(expect.arrayContaining([stale.record.documentBlob, stale.record.selfieBlob]));
+
+    const again = await kyc.submitKyc(stale.userId, form(stale.userId));
+    expect(again.status).toBe('pending');
+  });
+
   it('keeps official accounts out of identity verification', async () => {
     const reviewer = await newAdministrator();
     const userId = await newUser('Official');

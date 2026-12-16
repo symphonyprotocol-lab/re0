@@ -124,8 +124,8 @@ export default async function KycReviewPage({ params, searchParams }: Props) {
               <DetailSection title={d.result}>
                 <Fields
                   items={[
-                    [record.status === 'reset' ? d.handlerTime : d.reviewerTime, `${data.reviewer ?? '—'} · ${shortTime(record.decidedAt)}`],
-                    [d.resultNote, record.reason ? <span className="cn-money-wrap">{record.reason}</span> : '—'],
+                    [record.status === 'reset' ? d.handlerTime : d.reviewerTime, `${data.reviewer ?? (record.expired ? d.system : '—')} · ${shortTime(record.decidedAt)}`],
+                    [d.resultNote, record.reason ? <span className="cn-money-wrap">{record.reason}</span> : record.expired ? d.expiredNote : '—'],
                   ]}
                 />
                 {!data.latest && <Fine>{d.historical}</Fine>}
