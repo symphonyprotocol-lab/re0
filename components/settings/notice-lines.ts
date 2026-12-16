@@ -110,7 +110,7 @@ export function describeNotice(t: Messages, locale: Locale, notice: NoticeItem, 
     case 'payout_destination': {
       /* A PayPal email or USDT address set or changed; the same params can be worded for another channel. */
       const change = readDestinationChange(p, notice.createdAt);
-      const line = change ? destinationChangeLines(t.payouts.notices.destination, change, (value) => formatDateTime(value, locale)).join(locale === 'zh' ? '' : ' ') : l.payout;
+      const line = change ? destinationChangeLines(t.payouts.notices.destination, change, (value) => formatDateTime(value, locale)).join(locale === 'zh' ? '' : ' ') : l.other;
       return { line, icon: 'wallet', href: '/settings?tab=payouts', action: o.billing, reason: null };
     }
     case 'post_answered':

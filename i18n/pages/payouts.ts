@@ -256,11 +256,12 @@ export const zh = {
     /* The payout destination change notice (lib/domain/payout-destination.ts): one sentence each. */
     destination: {
       paypalSet: '你账号的 PayPal 收款邮箱已于 {at} 设置为 {destination}。',
-      paypalChanged: '你账号的 PayPal 收款邮箱已于 {at} 更改为 {destination}。',
+      paypalChanged: '你账号的 PayPal 收款邮箱已于 {at} 更改为一个新的邮箱 {destination}，与之前的邮箱不同。',
       usdtSet: '你账号的 USDT（TRC20）收款地址已于 {at} 设置为 {destination}。',
-      usdtChanged: '你账号的 USDT（TRC20）收款地址已于 {at} 更改为 {destination}。',
-      usableFrom: '7 天等待期内不能用它提现，{date} 起可以使用。',
+      usdtChanged: '你账号的 USDT（TRC20）收款地址已于 {at} 更改为一个新的地址 {destination}，与之前的地址不同。',
+      usableFrom: '7 天保护期内不能用它提现，{date} 起可以使用。',
       notYou: '如果这不是你本人的操作，请立即登录并改回收款信息，并发送邮件至 support@re0.io。',
+      zone: '（UTC+8）',
     },
   },
 };
@@ -519,11 +520,12 @@ export const en: Shape<typeof zh> = {
     identity: 'View identity',
     destination: {
       paypalSet: 'Your account’s PayPal payout email was set to {destination} on {at}.',
-      paypalChanged: 'Your account’s PayPal payout email was changed to {destination} on {at}.',
+      paypalChanged: 'Your account’s PayPal payout email was changed on {at} to a new address, different from the previous one: {destination}.',
       usdtSet: 'Your account’s USDT (TRC20) payout address was set to {destination} on {at}.',
-      usdtChanged: 'Your account’s USDT (TRC20) payout address was changed to {destination} on {at}.',
+      usdtChanged: 'Your account’s USDT (TRC20) payout address was changed on {at} to a new address, different from the previous one: {destination}.',
       usableFrom: 'Payouts to it are on hold for 7 days; you can use it from {date}.',
       notYou: 'If this wasn’t you, sign in now, change your payout details back, and email support@re0.io.',
+      zone: ' (UTC+8)',
     },
   },
 };

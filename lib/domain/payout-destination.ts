@@ -22,11 +22,21 @@ export interface DestinationChange {
   usableFrom: Date | null;
 }
 
-/** `lin.wei@example.com` → `lin•••@example.com`: enough to recognise the address, not to read it off the screen. */
+/**
+ * `lin.wei@example.com` → `lin•••i@example.com`, `lin.x@…` → `l•••x@…`,
+ * `ab@…` → `a•@…`, `a@…` → `•@…`: the first and last characters of the
+ * name, fewer the shorter it is, so that two addresses with the same start
+ * read differently and a short name is never shown whole.
+ */
 export function maskEmail(email: string): string {
   const at = email.lastIndexOf('@');
   if (at < 1) return '•••';
-  return `${email.slice(0, Math.min(3, at - 1) || 1)}•••${email.slice(at)}`;
+  const name = email.slice(0, at);
+  const domain = email.slice(at);
+  if (name.length === 1) return `•${domain}`;
+  if (name.length === 2) return `${name[0]}•${domain}`;
+  const head = name.length >= 6 ? 3 : 1;
+  return `${name.slice(0, head)}•••${name.slice(-1)}${domain}`;
 }
 
 /** A destination as the notice shows it: the email or the TRC20 address, masked. */
@@ -71,11 +81,14 @@ export interface DestinationWords {
   usdtChanged: string;
   usableFrom: string;
   notYou: string;
+  /** After each time: the zone it is in. */
+  zone: string;
 }
 
 /**
  * The message in the reader's words, a sentence each: what changed and to
- * what, when; from when it can be used, while a hold applies; and what to do
+ * what (a change says it is a new address, not the one before), when, with
+ * its zone; from when it can be used, while a hold applies; and what to do
  * if the reader did not make the change.
  */
 export function destinationChangeLines(
@@ -83,10 +96,11 @@ export function destinationChangeLines(
   change: DestinationChange,
   dateTime: (value: Date) => string,
 ): string[] {
+  const time = (value: Date) => `${dateTime(value)}${words.zone}`;
   const what = change.method === 'usdt' ? (change.first ? words.usdtSet : words.usdtChanged) : change.first ? words.paypalSet : words.paypalChanged;
   return [
-    fill(what, { destination: change.destination, at: dateTime(change.changedAt) }),
-    change.usableFrom ? fill(words.usableFrom, { date: dateTime(change.usableFrom) }) : '',
+    fill(what, { destination: change.destination, at: time(change.changedAt) }),
+    change.usableFrom ? fill(words.usableFrom, { date: time(change.usableFrom) }) : '',
     words.notYou,
   ].filter(Boolean);
 }

@@ -99,8 +99,8 @@ describeWithDb('the payout destination change notice', () => {
 
     const rows = await destinationNotices(userId);
     expect(rows.map((row) => row.params)).toEqual([
-      { method: 'paypal', destination: 'lin•••@example.com', first: 1, changedAt: setAt.toISOString(), usableFrom: null },
-      { method: 'paypal', destination: 'mei•••@example.org', first: 0, changedAt: changedAt.toISOString(), usableFrom: new Date(changedAt.getTime() + 7 * DAY).toISOString() },
+      { method: 'paypal', destination: 'lin•••i@example.com', first: 1, changedAt: setAt.toISOString(), usableFrom: null },
+      { method: 'paypal', destination: 'mei•••n@example.org', first: 0, changedAt: changedAt.toISOString(), usableFrom: new Date(changedAt.getTime() + 7 * DAY).toISOString() },
     ]);
   });
 
