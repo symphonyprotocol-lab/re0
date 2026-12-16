@@ -69,7 +69,7 @@ import {
 import { PUBLIC_QA_ANSWER_MAX_CHARS, PUBLIC_QA_HIDERS, PUBLIC_QA_SOURCES, PUBLIC_QA_STATUSES, type PublicQaHider, type PublicQaSource, type PublicQaStatus } from '@/lib/domain/public-qa';
 import { CHAIN_AUDIENCES, COOLING_REASONS, type ChainAudience, type SwitchingClass } from '@/lib/domain/model-failover';
 import { MCP_CALL_EFFECTS, MCP_CALL_RESULTS, MCP_UNAUTHORIZED_REASONS } from '@/lib/domain/mcp-call';
-import { STORED_MODEL_KINDS, type StoredModelKind } from '@/lib/constants';
+import { PAYOUT_METHODS, STORED_MODEL_KINDS, type StoredModelKind } from '@/lib/constants';
 import { VIDEO_EXPORT_TEMPLATES, VIDEO_TEMPLATES, type VideoScenes } from '@/lib/domain/legacy-video';
 import {
   ACTIVE_ENTRY_STATUSES,
@@ -159,6 +159,10 @@ export const user = pgTable(
     disabledAt: timestampTz('disabled_at'),
     paypalEmail: text('paypal_email'),
     paypalEmailChangedAt: timestampTz('paypal_email_changed_at'),
+    /** The USDT payout address on Tron (TRC20), checksum checked; set without identity verification. */
+    usdtAddress: text('usdt_address'),
+    /** When the USDT address was last set: USDT payouts wait seven days from it, the first address too. */
+    usdtAddressChangedAt: timestampTz('usdt_address_changed_at'),
     reeDraft: jsonb('ree_draft').$type<ReeDraft>(),
     /** Unused: the dismissable task guide on `/rees` gave way to the permanent Activities page. Kept until a migration drops it. */
     taskGuideDismissedAt: timestampTz('task_guide_dismissed_at'),
@@ -172,6 +176,7 @@ export const user = pgTable(
     check('user_provider_check', oneOf('provider', ['google', 'github'])),
     check('user_role_check', oneOf('role', ['normal', 'verified', 'official'])),
     check('user_payout_min_check', sql`payout_min_credits is null or payout_min_credits between 1 and 100000000`),
+    check('user_usdt_address_check', sql`usdt_address is null or usdt_address ~ '^T[1-9A-HJ-NP-Za-km-z]{33}$'`),
   ],
 );
 
@@ -2259,12 +2264,16 @@ export const kycRecord = pgTable(
 export const PAYOUT_STATUSES = ['pending', 'approved', 'rejected', 'paid', 'failed'] as const;
 export type PayoutStatus = (typeof PAYOUT_STATUSES)[number];
 
+export { PAYOUT_METHODS };
+export type PayoutMethodColumn = (typeof PAYOUT_METHODS)[number];
+
 /**
- * A manual PayPal payout (2.3): the requested earned credits are held at
- * once (`hold_id`), an administrator approves or rejects, sends the money
- * outside the system and records the transfer, or marks it failed. Rejection
- * and failure release the hold; payment settles it. `pending` and `approved`
- * are in progress, and a user has at most one of those.
+ * A manual payout (2.3), by PayPal or by USDT on Tron (TRC20): the requested
+ * earned credits are held at once (`hold_id`), an administrator approves or
+ * rejects, sends the money outside the system and records the transfer (a
+ * PayPal transaction id, or the Tron transaction hash), or marks it failed.
+ * Rejection and failure release the hold; payment settles it. `pending` and
+ * `approved` are in progress, and a user has at most one of those.
  */
 export const payout = pgTable(
   'payout',
@@ -2274,18 +2283,28 @@ export const payout = pgTable(
       .notNull()
       .references(() => user.id),
     credits: bigint('credits', { mode: 'number' }).notNull(),
-    /** The PayPal address at request time, which is where the money goes. */
-    paypalEmail: text('paypal_email').notNull(),
+    method: text('method').$type<PayoutMethodColumn>().notNull().default('paypal'),
+    /** PayPal: the address at request time, which is where the money goes. */
+    paypalEmail: text('paypal_email'),
+    /** USDT: the network (`trc20`) and the address at request time, which is where the money goes. */
+    network: text('network').$type<'trc20'>(),
+    walletAddress: text('wallet_address'),
     status: text('status').$type<PayoutStatus>().notNull().default('pending'),
     holdId: uuid('hold_id').references(() => creditHold.id),
-    /** The verified identity the request was made under. */
+    /** PayPal: the verified identity the request was made under. */
     kycRecordId: uuid('kyc_record_id').references(() => kycRecord.id),
+    /** USDT: the tax declaration made with the request (PayPal's is on the identity record). */
+    taxForm: text('tax_form').$type<'W-8BEN' | 'W-9'>(),
+    taxDeclaredAt: timestampTz('tax_declared_at'),
     /** The reviewer's note: required on a rejection. */
     reviewNote: text('review_note'),
     reviewedBy: uuid('reviewed_by'),
     reviewedAt: timestampTz('reviewed_at'),
+    /** PayPal's transaction id. */
     transferId: text('transfer_id'),
-    /** What reached the user, in US cents; the rest of the request is PayPal's fee. */
+    /** USDT: the Tron transaction hash, 64 lower-case hex digits. */
+    txHash: text('tx_hash'),
+    /** What reached the user, in US cents (USDT counted one to one); the rest of the request is the fee. */
     paidCents: integer('paid_cents'),
     feeCredits: bigint('fee_credits', { mode: 'number' }),
     failureReason: text('failure_reason'),
@@ -2297,11 +2316,19 @@ export const payout = pgTable(
     uniqueIndex('payout_open_key').on(t.userId).where(sql`status in ('pending', 'approved')`),
     /* One PayPal transfer pays one request; the check before the write is not enough on its own. */
     uniqueIndex('payout_transfer_key').on(t.transferId).where(sql`transfer_id is not null`),
+    /* The same for a Tron transaction. */
+    uniqueIndex('payout_tx_hash_key').on(t.txHash).where(sql`tx_hash is not null`),
     index('payout_user_idx').on(t.userId, t.createdAt),
     index('payout_status_idx').on(t.status, t.createdAt),
     check('payout_status_check', oneOf('status', PAYOUT_STATUSES)),
     check('payout_credits_check', sql`credits > 0`),
-    check('payout_paid_check', sql`(status = 'paid') = (paid_cents is not null and transfer_id is not null)`),
+    check('payout_method_check', oneOf('method', PAYOUT_METHODS)),
+    check(
+      'payout_destination_check',
+      sql`(method = 'paypal' and paypal_email is not null and network is null and wallet_address is null and tx_hash is null) or (method = 'usdt' and paypal_email is null and transfer_id is null and network is not null and network = 'trc20' and wallet_address is not null and wallet_address ~ '^T[1-9A-HJ-NP-Za-km-z]{33}$' and tax_form is not null and tax_form in ('W-8BEN', 'W-9') and tax_declared_at is not null)`,
+    ),
+    check('payout_tx_hash_check', sql`tx_hash is null or tx_hash ~ '^[0-9a-f]{64}$'`),
+    check('payout_paid_check', sql`(status = 'paid') = (paid_cents is not null and (transfer_id is not null or tx_hash is not null))`),
     check('payout_paid_cents_check', sql`paid_cents is null or (paid_cents > 0 and paid_cents::bigint * 100 <= credits)`),
     check('payout_fee_check', sql`fee_credits is null or (fee_credits >= 0 and fee_credits = credits - paid_cents::bigint * 100)`),
   ],

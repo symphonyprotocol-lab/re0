@@ -13,6 +13,7 @@ import {
   formatCentsUsd,
   formatCreditsUsd,
   liveFeeCents,
+  methodStage,
   normalizePaypalEmail,
   parsePaidAmount,
   parsePayoutCredits,
@@ -141,8 +142,9 @@ describe('PayPal address', () => {
 });
 
 describe('where a user stands', () => {
-  const base = { official: false, kyc: 'verified' as const, open: null, bountyBanned: false, paypalEmail: 'a@b.co', paypalChangedAt: null, withdrawable: 500_000, minimum: 500_000, now: new Date() };
-  it('follows the prototype order', () => {
+  const base = { official: false, kyc: 'verified' as const, open: null, bountyBanned: false, paypalEmail: 'a@b.co', paypalChangedAt: null, usdtAddress: null, usdtChangedAt: null, withdrawable: 500_000, minimum: 500_000, now: new Date() };
+  const paypal = (input: Partial<Parameters<typeof methodStage>[0]>) => methodStage({ ...base, ...input }, 'paypal');
+  it('follows the prototype order for PayPal', () => {
     expect(payoutStage(base)).toBe('eligible');
     expect(payoutStage({ ...base, official: true })).toBe('official');
     expect(payoutStage({ ...base, open: 'pending' })).toBe('review');
@@ -152,9 +154,13 @@ describe('where a user stands', () => {
     expect(payoutStage({ ...base, bountyBanned: true, kyc: 'none', paypalEmail: null, withdrawable: 0 })).toBe('bounty_banned');
     expect(payoutStage({ ...base, bountyBanned: true, official: true })).toBe('official');
     expect(STAGE_REFUSALS.bounty_banned).toBe('bounty_banned');
+    expect(paypal({ kyc: 'pending' })).toBe('identity_pending');
+    expect(paypal({ kyc: 'rejected' })).toBe('identity_required');
+    expect(paypal({ kyc: 'reset' })).toBe('identity_required');
+    expect(paypal({ kyc: 'none' })).toBe('identity_required');
+    expect(paypal({ paypalEmail: null })).toBe('paypal');
+    expect(paypal({ paypalChangedAt: new Date() })).toBe('hold');
     expect(payoutStage({ ...base, kyc: 'pending' })).toBe('identity_pending');
-    expect(payoutStage({ ...base, kyc: 'rejected' })).toBe('identity_required');
-    expect(payoutStage({ ...base, kyc: 'reset' })).toBe('identity_required');
     expect(payoutStage({ ...base, paypalEmail: null })).toBe('paypal');
     expect(payoutStage({ ...base, paypalChangedAt: new Date() })).toBe('hold');
     expect(payoutStage({ ...base, withdrawable: 499_999 })).toBe('threshold');

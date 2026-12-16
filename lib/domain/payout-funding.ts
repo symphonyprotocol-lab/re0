@@ -13,6 +13,8 @@ export interface FundingPayerRow {
   name: string;
   email: string;
   paypalEmail: string | null;
+  /** The asker's USDT (TRC20) payout address, if any. */
+  usdtAddress?: string | null;
   createdAt: Date;
   disabled: boolean;
   /** Credits of the payout traced to this asker's questions. */
@@ -44,7 +46,7 @@ export interface FundingSources {
   refunded: number;
 }
 
-export type FundingFlag = 'top_payer' | 'fresh_payers' | 'exclusive_payers' | 'shared_identity' | 'max_fee' | 'refunded' | 'invite_funded';
+export type FundingFlag = 'top_payer' | 'fresh_payers' | 'exclusive_payers' | 'shared_identity' | 'max_fee' | 'refunded' | 'invite_funded' | 'shared_wallet';
 
 export interface FundingPayer extends FundingPayerRow {
   share: number;
@@ -52,7 +54,7 @@ export interface FundingPayer extends FundingPayerRow {
   fresh: boolean;
   /** Owns no Ree and asked no other owner's Rees. */
   exclusive: boolean;
-  /** Shares the owner's sign-in or PayPal e-mail. */
+  /** Shares the owner's sign-in or PayPal e-mail, or a USDT address with the owner or this payout. */
   sharesIdentity: boolean;
 }
 
@@ -76,6 +78,8 @@ export interface PayoutFundingSummary {
   drawnInvite: number;
   /** How many invited registrations the applicant has. */
   ownerInvited: number;
+  /** Other accounts that hold this payout's USDT address or were paid to it before. */
+  walletShared: number;
   flags: FundingFlag[];
   /** Largest first. */
   ranked: FundingPayer[];
@@ -100,9 +104,14 @@ export function summarizeFunding(input: {
   ownerInvited?: number;
   /** The owner's sign-in e-mail, their PayPal e-mail and the one this payout goes to. */
   ownerEmails: readonly (string | null)[];
+  /** The owner's USDT address and the one this payout goes to (exact: base58 is case-sensitive). */
+  ownerWallets?: readonly (string | null)[];
+  /** Other accounts that hold this payout's USDT address or were paid to it. */
+  walletShared?: number;
 }): PayoutFundingSummary {
   const signals = PAYOUT_REVIEW_SIGNALS;
   const owner = new Set(input.ownerEmails.map(identityKey).filter((key): key is string => key !== null));
+  const wallets = new Set((input.ownerWallets ?? []).filter((address): address is string => Boolean(address)));
   const traced = input.payers.reduce((sum, payer) => sum + payer.credits, 0);
   const share = (credits: number) => (input.drawn > 0 ? credits / input.drawn : 0);
   const ranked = [...input.payers]
@@ -112,10 +121,11 @@ export function summarizeFunding(input: {
       share: share(payer.credits),
       fresh: payer.firstAskedAt.getTime() - payer.createdAt.getTime() <= signals.freshPayerDays * DAY_MS,
       exclusive: !payer.activeElsewhere,
-      sharesIdentity: [payer.email, payer.paypalEmail].some((email) => {
-        const key = identityKey(email);
-        return key !== null && owner.has(key);
-      }),
+      sharesIdentity:
+        [payer.email, payer.paypalEmail].some((email) => {
+          const key = identityKey(email);
+          return key !== null && owner.has(key);
+        }) || Boolean(payer.usdtAddress && wallets.has(payer.usdtAddress)),
     }));
   const total = (rows: FundingPayer[]) => rows.reduce((sum, payer) => sum + payer.credits, 0);
   const fresh = ranked.filter((payer) => payer.fresh);
@@ -137,6 +147,7 @@ export function summarizeFunding(input: {
     drawnRefunded: input.drawnRefunded,
     drawnInvite: input.drawnInvite ?? 0,
     ownerInvited: input.ownerInvited ?? 0,
+    walletShared: input.walletShared ?? 0,
     ranked,
   };
   const flags: FundingFlag[] = [];
@@ -147,5 +158,6 @@ export function summarizeFunding(input: {
   if (maxFeeQuestions > 0 && summary.maxFee.share >= signals.maxFeeShare) flags.push('max_fee');
   if (input.drawnRefunded > 0 && share(input.drawnRefunded) >= signals.refundedShare) flags.push('refunded');
   if ((input.drawnInvite ?? 0) > 0 && share(input.drawnInvite ?? 0) >= signals.inviteFundedShare) flags.push('invite_funded');
+  if (summary.walletShared > 0) flags.push('shared_wallet');
   return { ...summary, flags };
 }

@@ -18,8 +18,12 @@ import './cn-money.css';
 /** Who a payout goes to, named in the confirmation of every final decision on it. */
 export interface Payee {
   name: string;
-  paypal: string;
+  /** Where the money goes, as the confirmation names it: `PayPal a@b.c` or `USDT (TRC20) T…`. */
+  to: string;
 }
+
+/** A Tron transaction hash as the field takes it: 64 hex digits (the server stores them in lower case). */
+const TX_HASH = /^[0-9a-fA-F]{64}$/;
 
 const reasonLength = (value: string) => Array.from(value.trim()).length;
 
@@ -193,7 +197,7 @@ export function PayoutReview({ id, credits, payee, allowed, blocked, notice, pay
         open={rejecting}
         onClose={() => setRejecting(false)}
         title={c.rejectTitle}
-        body={fill(c.rejectBody, { name: payee.name, paypal: payee.paypal, amount })}
+        body={fill(c.rejectBody, { name: payee.name, paypal: payee.to, amount })}
         label={d.reasonLabel}
         confirmLabel={c.reject}
         danger
@@ -208,12 +212,13 @@ export function PayoutReview({ id, credits, payee, allowed, blocked, notice, pay
 }
 
 /**
- * 记录打款 (the mockup's 记录打款 card): the PayPal transfer id and the net
- * dollars, with the fee (requested − paid) shown as it is typed; or a
- * failure reason, which releases the hold. Both are final and confirmed
- * first. While `allowed` is false only the failure can be recorded.
+ * 记录打款 (the mockup's 记录打款 card): the PayPal transfer id, or for USDT
+ * the Tron transaction hash, and the net dollars, with the fee (requested −
+ * paid) shown as it is typed; or a failure reason, which releases the hold.
+ * Both are final and confirmed first. While `allowed` is false only the
+ * failure can be recorded.
  */
-export function PayoutPayment({ id, credits, payee, allowed }: { id: string; credits: number; payee: Payee; allowed: boolean }) {
+export function PayoutPayment({ id, credits, payee, allowed, usdt = false }: { id: string; credits: number; payee: Payee; allowed: boolean; usdt?: boolean }) {
   const { t } = useI18n();
   const d = t.consolePayouts.payoutDetail;
   const c = t.consoleConfirm.payout;
@@ -229,8 +234,18 @@ export function PayoutPayment({ id, credits, payee, allowed }: { id: string; cre
   return (
     <Panel title={d.payment}>
       <form id="manual-payout-result" className="cn-stack" onSubmit={(event) => event.preventDefault()}>
-        <Field id="payout-transfer" label={d.transferId} note={d.transferNote}>
-          <Input id="payout-transfer" name="transferId" maxLength={PAYOUT_TRANSFER_ID_MAX} autoComplete="off" disabled={!allowed} value={transferId} onChange={(event) => setTransferId(event.target.value)} />
+        <Field id="payout-transfer" label={usdt ? d.txHash : d.transferId} note={usdt ? d.txHashNote : d.transferNote}>
+          <Input
+            id="payout-transfer"
+            name={usdt ? 'txHash' : 'transferId'}
+            className={usdt ? 'is-mono' : undefined}
+            maxLength={usdt ? 96 : PAYOUT_TRANSFER_ID_MAX}
+            autoComplete="off"
+            spellCheck={false}
+            disabled={!allowed}
+            value={transferId}
+            onChange={(event) => setTransferId(event.target.value)}
+          />
         </Field>
         <Field id="payout-actual" label={d.paid} note={d.paidLimit} hint={`${d.fee}: ${fee === null ? '—' : usd(fee)}`}>
           <Input
@@ -268,15 +283,15 @@ export function PayoutPayment({ id, credits, payee, allowed }: { id: string; cre
             small
             disabled={busy !== null || !allowed || stale}
             onClick={() => {
-              if (!transferId.trim()) return setError('transfer_id');
+              if (usdt ? !TX_HASH.test(transferId.trim()) : !transferId.trim()) return setError(usdt ? 'tx_hash' : 'transfer_id');
               if (fee === null) return setError('paid_amount');
               clear();
               ask({
                 title: c.paidTitle,
                 footStart: true,
-                body: fill(c.paidBody, { name: payee.name, paypal: payee.paypal, paid: usd(Math.round(Number(paid) * 100)), transfer: transferId.trim(), amount }),
+                body: fill(c.paidBody, { name: payee.name, paypal: payee.to, paid: usd(Math.round(Number(paid) * 100)), transfer: transferId.trim(), amount }),
                 label: c.paid,
-                run: async () => void (await run('paid', `/api/admin/payouts/${id}/paid`, { transferId: transferId.trim(), paid }, d.paidDone)),
+                run: async () => void (await run('paid', `/api/admin/payouts/${id}/paid`, { ...(usdt ? { txHash: transferId.trim() } : { transferId: transferId.trim() }), paid }, d.paidDone)),
               });
             }}
           >
@@ -293,7 +308,7 @@ export function PayoutPayment({ id, credits, payee, allowed }: { id: string; cre
               ask({
                 title: c.failedTitle,
                 footStart: true,
-                body: fill(c.failedBody, { name: payee.name, paypal: payee.paypal, amount }),
+                body: fill(c.failedBody, { name: payee.name, paypal: payee.to, amount }),
                 label: c.failed,
                 danger: true,
                 run: async () => void (await run('failed', `/api/admin/payouts/${id}/failed`, { reason: reason.trim() }, d.failedDone)),
@@ -304,7 +319,7 @@ export function PayoutPayment({ id, credits, payee, allowed }: { id: string; cre
           </Button>
         </div>
       </form>
-      <Fine>{d.paymentInfo}</Fine>
+      <Fine>{usdt ? d.paymentInfoUsdt : d.paymentInfo}</Fine>
       {dialog}
     </Panel>
   );

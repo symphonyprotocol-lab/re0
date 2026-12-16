@@ -730,6 +730,28 @@ export const PAYPAL_CHANGE_HOLD_DAYS = 7;
 /** The PayPal transfer id an administrator records. */
 export const PAYOUT_TRANSFER_ID_MAX = 100;
 /**
+ * How a payout is paid: PayPal (identity verification first) or USDT on the
+ * Tron network (TRC20), which needs no identity verification. Both are sent
+ * by hand outside the site; it holds no wallet and no key.
+ */
+export const PAYOUT_METHODS = ['paypal', 'usdt'] as const;
+/** The one network USDT payouts use. */
+export const USDT_NETWORK = 'trc20';
+/**
+ * A TRC20 address as typed: `T` and 33 more base58 characters (no 0, O, I
+ * or l). The checksum is checked on the server (lib/domain/tron.ts).
+ */
+export const TRON_ADDRESS_SHAPE = /^T[1-9A-HJ-NP-Za-km-z]{33}$/;
+/** A Tron transaction hash: 64 hex digits, stored in lower case. */
+export const TRON_TX_HASH_SHAPE = /^[0-9a-f]{64}$/;
+/** Where a recorded USDT payment can be looked up. */
+export const TRONSCAN_TX_URL = 'https://tronscan.org/#/transaction/';
+/**
+ * After the USDT address is set or changed, USDT payouts wait this long. No
+ * identity check stands behind the address, so the first one waits as well.
+ */
+export const USDT_CHANGE_HOLD_DAYS = PAYPAL_CHANGE_HOLD_DAYS;
+/**
  * Where a payout's money came from (review H2): the signals the review page
  * and the queue show beside a request. Each is a flag for a second look,
  * never a refusal; shares are of the credits the payout draws on.
