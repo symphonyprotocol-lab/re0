@@ -33,6 +33,12 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  * signed-in person their own entry, runs and appeals. A draft has no page.
  * Nothing here reads a question (§3.6). A bounty's id (as notices link to
  * it) redirects to its slug.
+ *
+ * Not under `(site)`: its loading.tsx would send the page's first bytes
+ * before this knows whether the bounty exists, and then an unknown slug is
+ * a 200 with a noindex tag (a soft 404) and the id's redirect a client-side
+ * one. Out here, as with a Ree's and a post's pages, they are a real 404
+ * and a real 307.
  */
 export default async function BountyPage({ params }: { params: Params }) {
   const { slug } = await params;

@@ -53,7 +53,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const [params, { t, locale }] = await Promise.all([searchParams, serverMessages()]);
   const posts = postsView(params);
   if (posts) {
-    const page = publicPage({ path: postsHref(posts.tab), title: t.explore.titles[posts.tab], description: t.explore.postsBody, locale });
+    const page = publicPage({ path: postsHref(posts.tab), title: t.explore.titles[posts.tab], description: t.explore.postsBodies[posts.tab], locale });
     return posts.q ? { ...page, robots: UNLISTED_ROBOTS } : page;
   }
   const query = parseExploreQuery(params);

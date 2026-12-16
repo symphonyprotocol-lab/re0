@@ -3,6 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import { acceptsGzip, parseSitemapId, POSTS_PER_SITEMAP, REES_PER_SITEMAP, sitemapIndexXml, sitemapPart, sitemapResponse, sitemapXml } from '@/lib/sitemaps';
 import { publicPage } from '@/lib/seo';
 import { LOCALES } from '@/i18n/locale';
+import { POSTS_TABS, postsHref } from '@/lib/domain/posts-view';
 
 const changed = new Date('2026-11-20T08:00:00Z');
 vi.mock('@/lib/services/public-rees', () => ({
@@ -83,9 +84,23 @@ describe('sitemap parts (lib/sitemaps.ts)', () => {
     ]);
   });
 
+  it("lists each tab of Explore's posts, in both languages, at exactly the URL its page names as canonical", async () => {
+    const entries = (await sitemapPart({ kind: 'pages' }))!;
+    const tabs = entries.filter((entry) => entry.url.includes('/explore?posts='));
+    expect(tabs.map((entry) => entry.url)).toEqual(POSTS_TABS.flatMap((tab) => LOCALES.map((locale) => `https://re0.io/${locale}/explore?posts=${tab}`)));
+    for (const tab of POSTS_TABS) {
+      for (const locale of LOCALES) {
+        /* What app/(product)/(discover)/explore/page.tsx's generateMetadata gives the tab. */
+        const { alternates } = publicPage({ path: postsHref(tab), title: '', description: '', locale });
+        expect(tabs.find((item) => item.url === alternates?.canonical)).toMatchObject({ alternates: { languages: alternates?.languages } });
+      }
+    }
+    expect(entries.some((entry) => /[?&]q=/.test(entry.url))).toBe(false);
+  });
+
   it('lists each Explore category that has public Rees, in both languages, at exactly the URL its page names as canonical', async () => {
     const entries = (await sitemapPart({ kind: 'pages' }))!;
-    const categories = entries.filter((entry) => entry.url.includes('/explore?'));
+    const categories = entries.filter((entry) => entry.url.includes('/explore?category='));
     expect(categories.map((entry) => entry.url)).toEqual([
       'https://re0.io/zh/explore?category=technology',
       'https://re0.io/en/explore?category=technology',

@@ -6,6 +6,7 @@ import { localeAlternates, PUBLIC_PAGES } from '@/i18n/paths';
 import { indexablePostCount, indexablePosts } from '@/lib/services/posts';
 import { indexableChannels } from '@/lib/services/channels';
 import { channelHref } from '@/lib/domain/hashtags';
+import { POSTS_TABS, postsHref } from '@/lib/domain/posts-view';
 import { sitemapReeCategories, sitemapReeTotals, sitemapRees } from '@/lib/services/public-rees';
 import { explorePagePath } from '@/components/discover/explore-pages';
 import { absoluteUrl, localeUrl, reeContentLocale } from '@/lib/seo';
@@ -14,7 +15,8 @@ import { absoluteUrl, localeUrl, reeContentLocale } from '@/lib/seo';
  * The sitemap, in files (A10, docs/research/gsc-seo-review-2026-11.md):
  * `/sitemap.xml` is an index (app/sitemap-index.xml/route.ts) of
  * `/sitemap/pages.xml` (the site's own pages, Explore's categories that
- * have public Rees and the channels that have a visible post), `/sitemap/rees-<n>.xml`
+ * have public Rees, the tabs of its posts and the channels that have a
+ * visible post), `/sitemap/rees-<n>.xml`
  * (public Rees) and `/sitemap/posts-<n>.xml` (public posts a Ree answered),
  * served by app/sitemap/[file]/route.ts. Search Console then reports each
  * part on its own, and nothing is cut off at a fixed limit: a part that
@@ -67,9 +69,11 @@ export async function sitemapPart(part: SitemapPart): Promise<MetadataRoute.Site
     /* Each category's first page, at the path its own canonical names (app/(product)/(discover)/explore/page.tsx); not `?page=N` nor `?sort=`. */
     const explore = PUBLIC_PAGES.find((page) => page.path === '/explore')!;
     const byCategory = categories.flatMap(({ category, latest: changed }) => localized(explorePagePath({ category }, 1), { lastModified: changed, changeFrequency: explore.changeFrequency, priority: 0.8 }));
+    /* Each tab of Explore's posts, at its own canonical (`?posts=for_you` is in every page's header); not its searches. */
+    const byPostsTab = POSTS_TABS.flatMap((tab) => localized(postsHref(tab), { changeFrequency: 'daily', priority: tab === 'for_you' ? 0.8 : 0.6 }));
     /* Channels with a visible post (an empty one is not indexed, app/(product)/(discover)/c/[name]/page.tsx). */
     const byChannel = channels.flatMap(({ name, at }) => localized(channelHref(name), { lastModified: at, changeFrequency: 'daily', priority: 0.5 }));
-    return [...pages, ...byCategory, ...byChannel];
+    return [...pages, ...byCategory, ...byPostsTab, ...byChannel];
   }
   if (part.kind === 'rees') {
     const rees = await sitemapRees({ offset: (part.page - 1) * REES_PER_SITEMAP, limit: REES_PER_SITEMAP });
