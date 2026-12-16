@@ -242,8 +242,9 @@ describeWithDb('identity verification', () => {
     const approvedOld = await make('verified', 31);
     const approvedRecent = await make('verified', 29);
     const rejectedOld = await make('rejected', 30);
+    /* 29 days: still within the review period, so neither rejected nor stripped of its images. */
     const pendingOld = await make('pending', 0);
-    await db().update(schema.kycRecord).set({ createdAt: at(90) }).where(eq(schema.kycRecord.id, pendingOld.record.id));
+    await db().update(schema.kycRecord).set({ createdAt: at(29) }).where(eq(schema.kycRecord.id, pendingOld.record.id));
     const resetOld = await make('verified', 10);
     await kyc.requestReverification(reviewer, resetOld.record.id, 'Re-check identity', at(31));
 
@@ -258,6 +259,7 @@ describeWithDb('identity verification', () => {
       expect(blobs.deleted).toContain(gone.record.selfieBlob);
     }
     for (const kept of [approvedRecent, pendingOld]) expect((await state(kept.record.id)).filesDeletedAt).toBeNull();
+    expect(await state(pendingOld.record.id)).toMatchObject({ status: 'pending', documentBlob: pendingOld.record.documentBlob });
     expect((await kyc.kycFiles(reviewer, approvedOld.record.id)).deleted).toBe(true);
     /* Idempotent. */
     blobs.deleted = [];
@@ -315,10 +317,40 @@ describeWithDb('identity verification', () => {
     expect(audits.items.map((row) => [row.administratorId, row.target])).toEqual([[null, stale.record.id]]);
 
     /* Idempotent: a second run decides nothing again. */
-    await kyc.purgeKycFiles(now);
+    expect((await kyc.purgeKycFiles(now)).expired).toBe(0);
     expect(await notices()).toHaveLength(1);
+    expect((await adminAudit.listAudit(await consoleAdministrator(), auditView({ action: 'kyc.expired', q: stale.record.id }))).total).toBe(1);
 
-    /* The images go 30 days after this rejection, not after the submission. */
+    /* A reviewer deciding at the same moment wins: the purge waits on the row, then finds it decided and leaves it. */
+    const raced = await submitted(31);
+    let releaseHold!: () => void;
+    const held = new Promise<void>((resolve) => (releaseHold = resolve));
+    let locked!: (pid: number) => void;
+    const lockTaken = new Promise<number>((resolve) => (locked = resolve));
+    const reviewer2 = db().transaction(async (tx) => {
+      const pid = Number(((await tx.execute(sql`select pg_backend_pid()::int as pid`)).rows[0] as { pid: number }).pid);
+      await tx.select().from(schema.kycRecord).where(eq(schema.kycRecord.id, raced.record.id)).for('update');
+      locked(pid);
+      await held;
+      await tx.update(schema.kycRecord).set({ status: 'rejected', reason: 'The selfie is blurred.', reviewedBy: reviewer, decidedAt: now }).where(eq(schema.kycRecord.id, raced.record.id));
+    });
+    const holder = await lockTaken;
+    const purge = kyc.purgeKycFiles(now);
+    /* Until the purge waits on the reviewer's row lock. */
+    for (let tries = 0; ; tries += 1) {
+      const waiting = (await db().execute(sql`select count(*)::int as n from pg_stat_activity where ${holder}::int = any(pg_blocking_pids(pid))`)).rows[0] as { n: number };
+      if (Number(waiting.n) > 0) break;
+      if (tries > 400) throw new Error('the purge never waited on the reviewer');
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    releaseHold();
+    await reviewer2;
+    expect((await purge).expired).toBe(0);
+    expect(await state(raced.record.id)).toMatchObject({ status: 'rejected', reviewedBy: reviewer, reason: 'The selfie is blurred.' });
+    expect(await db().select().from(schema.notice).where(eq(schema.notice.userId, raced.userId))).toHaveLength(0);
+
+    /* The images go 30 days after this rejection, not after the submission. These runs, dated ahead, act on
+       every record in this file's database, which other files do not share. */
     await kyc.purgeKycFiles(new Date(now.getTime() + 29 * DAY));
     expect((await state(stale.record.id)).filesDeletedAt).toBeNull();
     await kyc.purgeKycFiles(new Date(now.getTime() + 30 * DAY));

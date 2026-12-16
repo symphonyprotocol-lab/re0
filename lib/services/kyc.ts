@@ -161,6 +161,8 @@ export interface KycHistoryItem {
   reason: string | null;
   resetAt: Date | null;
   filesDeleted: boolean;
+  /** Rejected by the purge, unreviewed after 30 days: shown with "System" as its reviewer. */
+  expired: boolean;
 }
 
 /** The KYC list (and its export) as v48 draws it: who, status and dates, no legal name, country or document numbers. Those stay on the detail page. */
@@ -212,6 +214,7 @@ function listItem(row: KycRow, user: { name: string; email: string; role: UserRo
     reason: row.reason,
     resetAt: row.resetAt,
     filesDeleted: Boolean(row.filesDeletedAt),
+    expired: expiredUnreviewed(row),
   };
 }
 
@@ -417,23 +420,17 @@ export function expiredUnreviewed(record: Pick<KycRow, 'status' | 'reviewedBy'>)
 /* --------------------------------------------------------------- purge */
 
 /**
- * `/api/cron/purge-kyc-files` (daily, idempotent): first rejects submissions
- * still pending 30 days after they were made (`expirePendingBatch`), then deletes
- * the images of records 30 days past approval, rejection or a reset, keeping
- * every other field, then images uploaded but never submitted (older than a
- * day, under `kyc/<user>/` for a user of this database, and named by no
- * record). Blob first, then the row: should the row update fail, the next run
- * deletes again, which is harmless.
+ * `/api/cron/purge-kyc-files` (daily, idempotent): deletes the images of
+ * records 30 days past approval, rejection or a reset, keeping every other
+ * field, then images uploaded but never submitted (older than a day, under
+ * `kyc/<user>/` for a user of this database, and named by no record), then
+ * rejects submissions still pending 30 days after they were made
+ * (`expirePendingBatch`). Blob first, then the row: should the row update
+ * fail, the next run deletes again, which is harmless.
  */
-export async function purgeKycFiles(now = new Date(), budgetMs = 240_000): Promise<{ expired: number; records: number; orphans: number }> {
+export async function purgeKycFiles(now = new Date(), budgetMs = 240_000): Promise<{ records: number; orphans: number; expired: number }> {
   assertStorageWritable();
   const started = Date.now();
-  let expired = 0;
-  for (;;) {
-    const { seen, rejected } = await expirePendingBatch(now);
-    expired += rejected;
-    if (seen < KYC_PURGE_BATCH || Date.now() - started > budgetMs) break;
-  }
   let records = 0;
   for (;;) {
     const purged = await purgeDueBatch(now);
@@ -441,7 +438,15 @@ export async function purgeKycFiles(now = new Date(), budgetMs = 240_000): Promi
     if (purged < KYC_PURGE_BATCH || Date.now() - started > budgetMs) break;
   }
   /* One pass over the uploads per run, after the records. */
-  return { expired, records, orphans: await purgeOrphans(now) };
+  const orphans = await purgeOrphans(now);
+  /* Last, so that nothing here can hold up a deletion: what it rejects has no images due for 30 days. */
+  let expired = 0;
+  for (;;) {
+    const { seen, rejected, failed } = await expirePendingBatch(now);
+    expired += rejected;
+    if (failed || seen < KYC_PURGE_BATCH || Date.now() - started > budgetMs) break;
+  }
+  return { records, orphans, expired };
 }
 
 /**
@@ -453,7 +458,7 @@ export async function purgeKycFiles(now = new Date(), budgetMs = 240_000): Promi
  * locked as `decideKyc` locks it, so a reviewer's decision made meanwhile
  * wins and the record is left alone.
  */
-async function expirePendingBatch(now: Date): Promise<{ seen: number; rejected: number }> {
+async function expirePendingBatch(now: Date): Promise<{ seen: number; rejected: number; failed: number }> {
   const cutoff = new Date(now.getTime() - KYC_PENDING_DAYS * DAY);
   const due = await db()
     .select({ id: schema.kycRecord.id, userId: schema.kycRecord.userId })
@@ -462,7 +467,9 @@ async function expirePendingBatch(now: Date): Promise<{ seen: number; rejected: 
     .orderBy(asc(schema.kycRecord.createdAt), asc(schema.kycRecord.id))
     .limit(KYC_PURGE_BATCH);
   let rejected = 0;
+  let failed = 0;
   for (const { id, userId } of due) {
+    /* One record that fails is logged and left for the next run; the others go on. */
     const done = await db().transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`kyc:${userId}`}))`);
       const [record] = await tx.select().from(schema.kycRecord).where(eq(schema.kycRecord.id, id)).for('update');
@@ -477,10 +484,14 @@ async function expirePendingBatch(now: Date): Promise<{ seen: number; rejected: 
       });
       await notify(tx, { userId, kind: 'kyc', params: { decision: 'rejected', expired: 1 }, refId: id });
       return true;
+    }).catch((error: unknown) => {
+      failed += 1;
+      console.error(`kyc purge: submission ${id} was not rejected after ${KYC_PENDING_DAYS} days: ${error instanceof Error ? error.message : 'unknown error'}; the next run tries again`);
+      return false;
     });
     if (done) rejected += 1;
   }
-  return { seen: due.length, rejected };
+  return { seen: due.length, rejected, failed };
 }
 
 /** Up to one batch of due records: their images in one Blob call, the rows in one update. */
