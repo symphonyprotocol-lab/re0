@@ -218,7 +218,7 @@ export default async function UserDetailPage({ params, searchParams }: Props) {
               {row.taxForm ?? '—'}
               <small>{row.declared ? kp.declared : kp.notDeclared}</small>
             </span>,
-            `${monthDay(row.createdAt)} / ${row.decidedAt ? monthDay(row.decidedAt) : '—'}${row.reviewer ? ` · ${row.reviewer}` : ''}`,
+            `${monthDay(row.createdAt)} / ${row.decidedAt ? monthDay(row.decidedAt) : '—'}${row.reviewer ? ` · ${row.reviewer}` : row.expired ? ` · ${t.consolePayouts.kycDetail.system}` : ''}`,
             <span key="action" className="cn-acts">
               <OpenLink href={`/admin/kyc/${row.id}?from=${back}`}>{row.status === 'pending' ? k.review : k.view}</OpenLink>
               {index === 0 && (row.status === 'verified' || row.status === 'rejected') && (

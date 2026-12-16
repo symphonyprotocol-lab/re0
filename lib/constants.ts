@@ -701,6 +701,8 @@ export const KYC_IMAGE_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'i
 export const KYC_FILE_URL_TTL_SECONDS = 60;
 /** Originals are deleted this long after approval, rejection or a re-verification request; metadata stays. */
 export const KYC_FILE_RETENTION_DAYS = 30;
+/** A submission still pending this long after it was made is rejected automatically; its originals then follow the rejection's clock. */
+export const KYC_PENDING_DAYS = 30;
 /** Images uploaded but never submitted are removed after this long. */
 export const KYC_ORPHAN_HOURS = 24;
 /** Records and orphan blobs one purge run handles; the rest go next run. */

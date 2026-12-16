@@ -331,11 +331,12 @@ exit "\${PSQL_STATUS:-0}"
 
 describe('storage policies', () => {
   const BUCKET = 'arn:aws:s3:::re0-files';
-  const policy = (bucket: string[], objects: string[]) => ({
+  const policy = (bucket: string[], objects: string[], denied: object[] = []) => ({
     Version: '2012-10-17',
     Statement: [
       { Effect: 'Allow', Action: bucket, Resource: [BUCKET] },
       { Effect: 'Allow', Action: objects, Resource: [`${BUCKET}/*`] },
+      ...denied,
       /* No account can make itself a temporary login. On its own: RustFS refuses it beside S3 actions. */
       { Effect: 'Deny', Action: ['sts:AssumeRole'] },
     ],
@@ -347,7 +348,8 @@ describe('storage policies', () => {
     expect(files).toEqual({
       're0-app.json': policy(['s3:ListBucket', 's3:ListBucketMultipartUploads'], ['s3:GetObject', 's3:PutObject', 's3:DeleteObject', ...PARTS]),
       're0-copy.json': policy(['s3:ListBucket', 's3:ListBucketMultipartUploads'], ['s3:GetObject', 's3:PutObject', ...PARTS]),
-      're0-backup.json': policy(['s3:ListBucket'], ['s3:GetObject']),
+      /* Identity images never go into a file backup: the backup account cannot read them (privacy policy). */
+      're0-backup.json': policy(['s3:ListBucket'], ['s3:GetObject'], [{ Effect: 'Deny', Action: ['s3:GetObject'], Resource: [`${BUCKET}/kyc/*`] }]),
     });
   });
 

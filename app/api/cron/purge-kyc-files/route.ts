@@ -9,7 +9,8 @@ export const maxDuration = 300;
 /**
  * Vercel Cron (vercel.json, daily): identity images 30 days past approval,
  * rejection or a re-verification request are deleted from Blob, the record's
- * other fields kept; images uploaded but never submitted go after a day.
+ * other fields kept; images uploaded but never submitted go after a day;
+ * then submissions still pending 30 days after they were made are rejected.
  * Same `CRON_SECRET` gate as the other jobs. Idempotent.
  */
 export async function GET(request: NextRequest) {

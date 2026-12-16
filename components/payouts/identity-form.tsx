@@ -24,6 +24,8 @@ export interface IdentityRecord {
   taxForm: (typeof TAX_FORMS)[number] | null;
   declared: boolean;
   reason: string | null;
+  /** Rejected by the daily purge because no one reviewed it within 30 days: no reviewer, no reason. */
+  expired: boolean;
   createdAt: string;
   decidedAt: string | null;
   hasDocument: boolean;
@@ -115,7 +117,7 @@ export function IdentityForm({ open, state, record, today }: { open: boolean; st
   }
 
   const uploading = Object.values(uploads).some((upload) => upload && upload.progress !== null);
-  const feedback = record?.reason && (state === 'rejected' || state === 'reset') ? record.reason : null;
+  const feedback = state === 'rejected' || state === 'reset' ? (record?.reason ?? (record?.expired ? f.expiredReason : null)) : null;
 
   if (!open || interrupted) return <IdentityClosed state={state} record={record} interrupted={interrupted} />;
 
@@ -257,7 +259,7 @@ export function IdentityForm({ open, state, record, today }: { open: boolean; st
             )}
             {feedback && (
               <div className="acct-quote">
-                <strong>{f.feedback}</strong>
+                <strong>{record?.expired ? f.expiredTitle : f.feedback}</strong>
                 <p className="acct-pre">{feedback}</p>
               </div>
             )}
@@ -310,7 +312,7 @@ function IdentityClosed({ state, record, interrupted }: { state: KycState; recor
               <p className="ui-small">
                 {p.kyc.status[state]}
                 {submitted && ` · ${fill(f.submittedAt, { time: formatDateTime(record.createdAt, locale) })}`}
-                {state !== 'pending' && state !== 'reset' && record.decidedAt && ` · ${fill(f.reviewedAt, { time: formatDateTime(record.decidedAt, locale) })}`}
+                {state !== 'pending' && state !== 'reset' && record.decidedAt && !record.expired && ` · ${fill(f.reviewedAt, { time: formatDateTime(record.decidedAt, locale) })}`}
               </p>
               <dl className="acct-facts">
                 {facts.map(([label, value]) => (
@@ -320,10 +322,10 @@ function IdentityClosed({ state, record, interrupted }: { state: KycState; recor
                   </div>
                 ))}
               </dl>
-              {record.reason && (state === 'rejected' || state === 'reset') && (
+              {(record.reason || record.expired) && (state === 'rejected' || state === 'reset') && (
                 <div className="acct-quote">
-                  <strong>{f.feedback}</strong>
-                  <p className="acct-pre">{record.reason}</p>
+                  <strong>{record.expired ? f.expiredTitle : f.feedback}</strong>
+                  <p className="acct-pre">{record.reason ?? f.expiredReason}</p>
                 </div>
               )}
             </Section>

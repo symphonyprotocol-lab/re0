@@ -89,7 +89,7 @@ export default async function KycPage({ searchParams }: Props) {
                 {row.filesDeleted && <Subline>{k.filesDeleted}</Subline>}
               </Fragment>,
               formatDay(row.createdAt),
-              <Clip key="reviewer" value={row.reviewer} />,
+              <Clip key="reviewer" value={row.reviewer ?? (row.expired ? t.consolePayouts.kycDetail.system : null)} />,
               row.decidedAt ? formatDay(row.decidedAt) : '—',
               <OpenLink key="action" href={`/admin/kyc/${row.id}?from=${back}`}>
                 {row.status === 'pending' ? k.review : k.view}
