@@ -43,7 +43,8 @@ vi.mock('@/lib/services/payouts', () => ({
 vi.mock('@/components/ui/toast', () => ({ useToast: () => () => {} }));
 
 const { IdentityForm } = await import('@/components/payouts/identity-form');
-const { PayoutCard, maskEmail, payoutTone } = await import('@/components/payouts/payout-card');
+const { PayoutCard, payoutTone } = await import('@/components/payouts/payout-card');
+const { maskEmail } = await import('@/lib/domain/payout-destination');
 const { NoticesTab } = await import('@/components/settings/notices-tab');
 const { KycAvailabilityCard } = await import('@/components/admin/kyc-availability-card');
 
@@ -150,7 +151,7 @@ describe('the payout card', () => {
     const html = await card(true, 'verified');
     expect(html).toContain(`>${t.card.identityStep}<`);
     expect(html).toContain(`>${t.kyc.status.verified}<`);
-    expect(html).toContain('pay•••@example.test');
+    expect(html).toContain('p•••e@example.test');
     expect(html).not.toContain('payee@example.test');
     for (const value of [record.legalName, record.documentLast4]) expect(html).not.toContain(value);
   });
@@ -180,9 +181,9 @@ describe('the payout card', () => {
   });
 
   it('masks an address down to its first letters and its domain', () => {
-    expect(maskEmail('lin.wei@example.com')).toBe('lin•••@example.com');
-    expect(maskEmail('ab@example.com')).toBe('a•••@example.com');
-    expect(maskEmail('a@example.com')).toBe('a•••@example.com');
+    expect(maskEmail('lin.wei@example.com')).toBe('lin•••i@example.com');
+    expect(maskEmail('ab@example.com')).toBe('a•@example.com');
+    expect(maskEmail('a@example.com')).toBe('•@example.com');
     expect(maskEmail('nobody')).toBe('•••');
   });
 });

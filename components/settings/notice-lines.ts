@@ -1,6 +1,7 @@
 import { formatCentsUsd, formatCreditsUsd } from '@/lib/domain/payouts';
 import type { Messages } from '@/i18n';
-import { fill, formatNumber, formatShortDate, plural } from '@/i18n/format';
+import { fill, formatDateTime, formatNumber, formatShortDate, plural } from '@/i18n/format';
+import { destinationChangeLines, readDestinationChange } from '@/lib/domain/payout-destination';
 import { momentWords } from '@/components/bounties/words';
 import type { Locale } from '@/i18n/locale';
 import type { IconName } from '@/components/ui/icons';
@@ -105,6 +106,12 @@ export function describeNotice(t: Messages, locale: Locale, notice: NoticeItem, 
                 ? fill(p.bountyBanned ? k.failedBanned : p.rewardClawedBack ? k.failedClawedBack : k.failed, { usd })
                 : l.payout;
       return { line, icon: 'wallet', href: '/settings?tab=payouts', action: o.billing, reason };
+    }
+    case 'payout_destination': {
+      /* A PayPal email or USDT address set or changed; the same params can be worded for another channel. */
+      const change = readDestinationChange(p, notice.createdAt);
+      const line = change ? destinationChangeLines(t.payouts.notices.destination, change, (value) => formatDateTime(value, locale)).join(locale === 'zh' ? '' : ' ') : l.other;
+      return { line, icon: 'wallet', href: '/settings?tab=payouts', action: o.billing, reason: null };
     }
     case 'post_answered':
       /* v5: Rees answered one of the reader's public posts. */

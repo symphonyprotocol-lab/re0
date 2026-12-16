@@ -43,10 +43,12 @@ import {
   type PayoutStatus,
 } from '@/lib/domain/payouts';
 import { normalizeTronAddress, parseTronTxHash } from '@/lib/domain/tron';
+import { destinationChangeParams, maskDestination, type DestinationChange } from '@/lib/domain/payout-destination';
 import type { UserRole } from '@/lib/domain/roles';
 import { isWithdrawable } from '@/lib/domain/credits';
 import { banBlocksPayouts } from '@/lib/domain/bounty';
 import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
+import { errorSummary } from '@/lib/infra/error-summary';
 import { AdminInputError, audit } from '@/lib/services/admin';
 import { bucketStart, trendOf } from '@/lib/services/admin-finance';
 import { effectivePayoutMinimum } from '@/lib/services/payout-minimum';
@@ -293,7 +295,8 @@ export async function payoutOverview(userId: string, now = new Date()): Promise<
  * Sets the PayPal personal account's address, only once identity is
  * verified. The first address starts no wait; changing it starts the
  * seven-day hold on requests (a payout already requested keeps the address
- * it was requested to).
+ * it was requested to). Each saved change raises the payout destination
+ * change notice.
  */
 export async function setPaypalEmail(userId: string, raw: unknown, now = new Date()): Promise<{ email: string; holdUntil: Date | null }> {
   const email = normalizePaypalEmail(raw);
@@ -307,7 +310,9 @@ export async function setPaypalEmail(userId: string, raw: unknown, now = new Dat
     if (account.paypalEmail === email) return { email, holdUntil: paypalHoldUntil(account.paypalEmailChangedAt) };
     const changedAt = account.paypalEmail ? now : null;
     await tx.update(schema.user).set({ paypalEmail: email, paypalEmailChangedAt: changedAt }).where(eq(schema.user.id, userId));
-    return { email, holdUntil: paypalHoldUntil(changedAt) };
+    const holdUntil = paypalHoldUntil(changedAt);
+    await noticeDestinationChange(tx, userId, { method: 'paypal', destination: maskDestination('paypal', email), first: !account.paypalEmail, changedAt: now, usableFrom: holdUntil });
+    return { email, holdUntil };
   });
 }
 
@@ -316,7 +321,8 @@ export async function setPaypalEmail(userId: string, raw: unknown, now = new Dat
  * correct checksum. No identity verification is needed, so setting it,
  * the first time as well as on a change, starts the seven-day hold on USDT
  * requests (a payout already requested keeps the address it was requested
- * to). Saving the same address again changes nothing.
+ * to). Saving the same address again changes nothing; each saved change
+ * raises the payout destination change notice.
  */
 export async function setUsdtAddress(userId: string, raw: unknown, now = new Date()): Promise<{ address: string; holdUntil: Date | null }> {
   const address = normalizeTronAddress(raw);
@@ -327,8 +333,25 @@ export async function setUsdtAddress(userId: string, raw: unknown, now = new Dat
     if (account.role === 'official') throw new PayoutRefused('official');
     if (account.usdtAddress === address) return { address, holdUntil: usdtHoldUntil(account.usdtAddressChangedAt) };
     await tx.update(schema.user).set({ usdtAddress: address, usdtAddressChangedAt: now }).where(eq(schema.user.id, userId));
-    return { address, holdUntil: usdtHoldUntil(now) };
+    const holdUntil = usdtHoldUntil(now);
+    await noticeDestinationChange(tx, userId, { method: 'usdt', destination: maskDestination('usdt', address), first: !account.usdtAddress, changedAt: now, usableFrom: holdUntil });
+    return { address, holdUntil };
   });
+}
+
+/**
+ * The payout destination change notice for one saved change, written in the
+ * save's transaction under a savepoint: if the notice cannot be written it is
+ * logged and rolled back alone, and the save still goes through. The change
+ * is held masked (lib/domain/payout-destination.ts). Another channel would
+ * be sent from the same change once the save has committed.
+ */
+async function noticeDestinationChange(tx: Tx, userId: string, change: DestinationChange): Promise<void> {
+  try {
+    await tx.transaction((savepoint) => notify(savepoint, { userId, kind: 'payout_destination', params: destinationChangeParams(change) }));
+  } catch (error) {
+    console.warn(`payout destination notice user=${userId} failed: ${errorSummary(error)}`);
+  }
 }
 
 export interface PayoutRequestOptions {

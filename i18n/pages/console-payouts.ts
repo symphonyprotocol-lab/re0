@@ -33,7 +33,7 @@ export const zh = {
   },
   kyc: {
     title: 'KYC 记录',
-    lede: '提现前的身份验证。默认最早提交的在前。',
+    lede: 'PayPal 提现前的身份验证（USDT 提现无需）。默认最早提交的在前。',
     search: '搜申请人',
     cards: { all: '记录', pending: '待审', verified: '已验证', rejected: '已拒绝', reset: '要求重新验证' },
     filters: { status: '状态', period: '时间', sort: '排序' },
@@ -428,7 +428,7 @@ export const en: Shape<typeof zh> = {
   },
   kyc: {
     title: 'KYC records',
-    lede: 'Identity checks before payouts. Oldest first by default.',
+    lede: 'Identity checks before PayPal payouts (USDT payouts need none). Oldest first by default.',
     search: 'Search applicant',
     cards: { all: 'KYC records', pending: 'Pending review', verified: 'Verified', rejected: 'Rejected', reset: 'Reverification' },
     filters: { status: 'Status', period: 'Time', sort: 'Sort' },

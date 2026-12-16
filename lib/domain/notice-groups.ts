@@ -25,6 +25,7 @@ const GROUP_OF: Record<NoticeKind, Exclude<NoticeGroup, 'all'>> = {
   bounty_cooldown_over: 'bounty',
   credits_adjust: 'money',
   payout: 'money',
+  payout_destination: 'money',
   visitor_ask_paused: 'money',
   kyc: 'account',
   role: 'account',
