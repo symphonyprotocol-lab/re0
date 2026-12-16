@@ -1,6 +1,7 @@
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import type { ReactNode } from 'react';
 import { EARNED_MATURITY_DAYS } from '@/lib/constants';
+import { maskEmail } from '@/lib/domain/payout-destination';
 import { formatCentsUsd, formatCreditsUsd as usd, maskWalletAddress, tronscanTxUrl } from '@/lib/domain/payouts';
 import { submissionClosed } from '@/lib/domain/kyc';
 import { kycOverview } from '@/lib/services/kyc';
@@ -196,13 +197,6 @@ export async function PayoutCard({ userId }: { userId: string }) {
       </Section>
     </>
   );
-}
-
-/** `lin.wei@example.com` → `lin•••@example.com`: enough to recognise the address, not to read it off the screen. */
-export function maskEmail(email: string) {
-  const at = email.lastIndexOf('@');
-  if (at < 1) return '•••';
-  return `${email.slice(0, Math.min(3, at - 1) || 1)}•••${email.slice(at)}`;
 }
 
 function Step({ icon, title, body, children }: { icon: IconName; title: string; body: string; children: ReactNode }) {
