@@ -262,14 +262,14 @@ export default async function UserDetailPage({ params, searchParams }: Props) {
               <KycStatusTag t={t} status={row.kyc} />
               <small>{row.taxForm ?? '—'}</small>
             </span>,
-            <span key="paypal" className="cn-users-clip" title={row.paypalEmail}>
-              {row.paypalEmail}
+            <span key="paypal" className="cn-users-clip" title={row.destination}>
+              {row.destination}
             </span>,
             <span key="status" className="cn-users-cell">
               <PayoutStatusTag t={t} status={row.status} />
               <small>{monthDay(row.createdAt)}</small>
             </span>,
-            [row.resolver ?? row.reviewer ?? '—', row.transferId ?? row.failureReason ?? row.reviewNote].filter(Boolean).join(' · '),
+            [row.resolver ?? row.reviewer ?? '—', row.transferId ?? row.txHash ?? row.failureReason ?? row.reviewNote].filter(Boolean).join(' · '),
             <OpenLink key="action" href={payoutHref(row, back)}>
               {p.view}
             </OpenLink>,

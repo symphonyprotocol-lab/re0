@@ -161,7 +161,7 @@ export const zh = {
       official: '官方账号没有提现、KYC 和收款信息。',
     },
     payouts: {
-      columns: { amount: '申请 / 实付', identity: '身份和税务信息', paypal: 'PayPal', status: '状态', review: '处理人 · 转账号' },
+      columns: { amount: '申请 / 实付', identity: '身份和税务信息', paypal: '收款', status: '状态', review: '处理人 · 转账号或交易哈希' },
       view: '查看',
       empty: '没有提现申请',
     },
@@ -499,7 +499,7 @@ export const en: Shape<typeof zh> = {
       official: 'Official accounts have no payouts, KYC or payout details.',
     },
     payouts: {
-      columns: { amount: 'Requested / net', identity: 'Identity and tax details', paypal: 'PayPal', status: 'Status', review: 'Reviewer · transfer' },
+      columns: { amount: 'Requested / net', identity: 'Identity and tax details', paypal: 'Paid to', status: 'Status', review: 'Reviewer · transfer or hash' },
       view: 'View',
       empty: 'No payout requests',
     },

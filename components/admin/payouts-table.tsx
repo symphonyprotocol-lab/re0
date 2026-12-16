@@ -45,7 +45,7 @@ export function PayoutsTable({ t, items, back, empty, funding }: { t: Messages; 
           </Fragment>,
           creditsUsd(row.credits),
           <KycStatusTag key="kyc" t={t} status={row.kyc} prefixed />,
-          <Clip key="email" value={row.paypalEmail} />,
+          <Clip key="email" value={row.destination} />,
           <PayoutStatusTag key="status" t={t} status={row.status} />,
           open(row),
         ])}
@@ -60,7 +60,7 @@ export function PayoutsTable({ t, items, back, empty, funding }: { t: Messages; 
       widths={[1.3, 0.7, 0.7, 1.2, 0.8, 0.8, 0.5]}
       head={[p.columns.applicant, p.columns.amount, p.columns.net, p.columns.identity, p.columns.status, p.columns.time, '']}
       rows={items.map((row) => {
-        const note = row.transferId ?? row.failureReason ?? row.reviewNote;
+        const note = row.transferId ?? row.txHash ?? row.failureReason ?? row.reviewNote;
         const who = row.resolver ?? row.reviewer;
         return [
           person(row),
@@ -72,7 +72,7 @@ export function PayoutsTable({ t, items, back, empty, funding }: { t: Messages; 
               {row.taxForm}
             </span>
             <Subline>
-              <Clip value={row.paypalEmail} />
+              <Clip value={row.destination} />
             </Subline>
           </Fragment>,
           /* Who handled it and the transfer id or reason, on hover: the mockup keeps each row to one line. */

@@ -41,6 +41,7 @@ interface Raw {
     name: string;
     email: string;
     paypal_email: string | null;
+    usdt_address: string | null;
     created_at: string;
     disabled: boolean;
     credits: string | number;
@@ -51,7 +52,9 @@ interface Raw {
   }[];
   owner_email: string;
   owner_paypal: string | null;
-  payout_paypal: string;
+  payout_paypal: string | null;
+  owner_usdt: string | null;
+  payout_wallet: string | null;
 }
 
 const EMPTY_SOURCES: FundingSources = { paid: 0, invite: 0, bounty: 0, welcome: 0, redeemed: 0, console: 0, earnedFree: 0, refunded: 0 };
@@ -144,7 +147,7 @@ async function fundingOf(ids: readonly string[]): Promise<Map<string, PayoutFund
           'refunded', coalesce(sum(c.amount) filter (where c.kind = 'paid' and c.refunded), 0))
         from classified c where c.payout_id = d.payout_id) as sources,
       coalesce((select json_agg(json_build_object(
-          'user_id', u.id, 'name', u.name, 'email', u.email, 'paypal_email', u.paypal_email,
+          'user_id', u.id, 'name', u.name, 'email', u.email, 'paypal_email', u.paypal_email, 'usdt_address', u.usdt_address,
           'created_at', u.created_at, 'disabled', u.disabled_at is not null,
           'credits', py.credits, 'questions', py.questions, 'max_fee_questions', py.max_fee_questions,
           'first_asked_at', py.first_asked_at,
@@ -153,7 +156,8 @@ async function fundingOf(ids: readonly string[]): Promise<Map<string, PayoutFund
             or exists (select 1 from credit_entry e join ree r on r.id = e.ree_id
                        where e.user_id = u.id and e.reason = 'query_base' and r.owner_id <> py.owner_id)))
         from payers py join "user" u on u.id = py.asker_id where py.payout_id = d.payout_id), '[]') as payers,
-      ou.email as owner_email, ou.paypal_email as owner_paypal, po.paypal_email as payout_paypal
+      ou.email as owner_email, ou.paypal_email as owner_paypal, po.paypal_email as payout_paypal,
+      ou.usdt_address as owner_usdt, po.wallet_address as payout_wallet
     from (select distinct payout_id, owner_id from drawn) d
     join "user" ou on ou.id = d.owner_id
     join payout po on po.id = d.payout_id
@@ -166,6 +170,7 @@ async function fundingOf(ids: readonly string[]): Promise<Map<string, PayoutFund
         name: row.name,
         email: row.email,
         paypalEmail: row.paypal_email,
+        usdtAddress: row.usdt_address,
         createdAt: new Date(row.created_at),
         disabled: row.disabled,
         credits: Number(row.credits),
@@ -188,6 +193,7 @@ async function fundingOf(ids: readonly string[]): Promise<Map<string, PayoutFund
         drawnInvite: Number(raw.drawn_invite),
         ownerInvited: Number(raw.owner_invited),
         ownerEmails: [raw.owner_email, raw.owner_paypal, raw.payout_paypal],
+        ownerWallets: [raw.owner_usdt, raw.payout_wallet],
       }),
     );
   }

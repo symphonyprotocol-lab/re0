@@ -1,12 +1,14 @@
 /**
- * Manual PayPal payouts against the database (rebuild-proposal.md 2.3, 2.5
+ * Manual payouts against the database (rebuild-proposal.md 2.3, 2.5
  * "提现审核" / "提现记录", 8.4 step 6). The user sets a PayPal address after
- * identity verification and requests earned credits, which are held at once
- * (`payout_hold`, earned grants only); an administrator approves or rejects
- * (rejection releases: `payout_release`), sends the money in PayPal outside
- * this system, then records the transfer id and the amount that arrived
- * (the hold is settled in full: `payout_paid`, the shortfall is the fee) or
- * marks it failed (released once). No PayPal API is called.
+ * identity verification, or a USDT (TRC20) address without it, and requests
+ * earned credits by one of them, which are held at once (`payout_hold`,
+ * earned grants only); an administrator approves or rejects (rejection
+ * releases: `payout_release`), sends the money in PayPal or USDT outside this
+ * system, then records the PayPal transaction id or the Tron transaction hash
+ * and the amount that arrived (the hold is settled in full: `payout_paid`,
+ * the shortfall is the fee) or marks it failed (released once). No PayPal API
+ * is called, and no wallet or key exists anywhere in the site.
  *
  * Each step takes the payout row `FOR UPDATE` and acts only from the status
  * it expects, so two administrators pressing at once decide it once; the
@@ -22,18 +24,25 @@ import {
   canMove,
   formatCentsUsd,
   formatCreditsUsd,
+  methodStage,
   normalizePaypalEmail,
   OPEN_PAYOUT_STATUSES,
   parsePaidAmount,
   parsePayoutCredits,
+  parsePayoutMethod,
+  parseTaxDeclaration,
   parseTransferId,
   payoutStage,
   paypalHoldUntil,
   releasesHold,
   STAGE_REFUSALS,
+  usdtHoldUntil,
+  type PayoutMethod,
   type PayoutStage,
+  type PayoutStageInput,
   type PayoutStatus,
 } from '@/lib/domain/payouts';
+import { normalizeTronAddress, parseTronTxHash } from '@/lib/domain/tron';
 import type { UserRole } from '@/lib/domain/roles';
 import { isWithdrawable } from '@/lib/domain/credits';
 import { banBlocksPayouts } from '@/lib/domain/bounty';
@@ -205,18 +214,21 @@ async function standing(executor: Executor, userId: string, now: Date, lock = fa
   const available = await withdrawable(executor, userId, lock, now);
   const minimum = await effectivePayoutMinimum(executor, account.payoutMinCredits);
   const kyc = kycState(latest);
-  const stage = payoutStage({
+  const input: PayoutStageInput = {
     official: account.role === 'official',
     kyc,
     open: open?.status ?? null,
     bountyBanned: await payoutsBlocked(executor, userId),
     paypalEmail: account.paypalEmail,
     paypalChangedAt: account.paypalEmailChangedAt,
+    usdtAddress: account.usdtAddress,
+    usdtChangedAt: account.usdtAddressChangedAt,
     withdrawable: available,
     minimum: minimum.credits,
     now,
-  });
-  return { account, latest, kyc, open, available, stage, minimum };
+  };
+  const stages: Record<PayoutMethod, PayoutStage> = { paypal: methodStage(input, 'paypal'), usdt: methodStage(input, 'usdt') };
+  return { account, latest, kyc, open, available, stage: payoutStage(input), stages, minimum };
 }
 
 /* ------------------------------------------------------------- the user */
@@ -228,11 +240,16 @@ export async function payoutStanding(userId: string, now = new Date()): Promise<
 }
 
 export interface PayoutOverview {
+  /** The better of the two methods' stages (the dashboard guide). */
   stage: PayoutStage;
+  /** Each method's own stage: PayPal needs identity, USDT does not. */
+  stages: Record<PayoutMethod, PayoutStage>;
   kyc: KycState;
   official: boolean;
   paypalEmail: string | null;
   paypalHoldUntil: Date | null;
+  usdtAddress: string | null;
+  usdtHoldUntil: Date | null;
   withdrawable: number;
   /** The account's effective payout minimum, and whether it is the account's own rather than the site-wide one. */
   minimum: number;
@@ -250,17 +267,20 @@ export interface PayoutOverview {
 /** The billing card, the dashboard guide and `GET /api/billing/payouts`. */
 export async function payoutOverview(userId: string, now = new Date()): Promise<PayoutOverview> {
   const database = db();
-  const { account, kyc, open, available, stage, minimum } = await standing(database, userId, now);
+  const { account, kyc, open, available, stage, stages, minimum } = await standing(database, userId, now);
   const history = await database.select().from(schema.payout).where(eq(schema.payout.userId, userId)).orderBy(desc(schema.payout.createdAt)).limit(50);
-  const holdUntil = paypalHoldUntil(account.paypalEmailChangedAt);
+  const future = (date: Date | null) => (date && date.getTime() > now.getTime() ? date : null);
   const earned = await earnedBreakdown(database, userId, now);
   return {
     ...earned,
     stage,
+    stages,
     kyc,
     official: account.role === 'official',
     paypalEmail: account.paypalEmail,
-    paypalHoldUntil: holdUntil && holdUntil.getTime() > now.getTime() ? holdUntil : null,
+    paypalHoldUntil: future(paypalHoldUntil(account.paypalEmailChangedAt)),
+    usdtAddress: account.usdtAddress,
+    usdtHoldUntil: future(usdtHoldUntil(account.usdtAddressChangedAt)),
     withdrawable: available,
     minimum: minimum.credits,
     minimumOverride: minimum.override,
@@ -292,30 +312,70 @@ export async function setPaypalEmail(userId: string, raw: unknown, now = new Dat
 }
 
 /**
- * Requests a payout of `credits` (default: all withdrawable). Every gate is
- * checked again here under a per-user lock: not official, no bounty ban
- * that stops payouts (read under the payout lock the ban takes too),
- * identity verified, an address past its hold, no payout in progress, a whole number
- * from the account's effective minimum up to the earned balance. The credits leave the earned grants
- * in the same transaction (`payout_hold`).
+ * Sets the USDT (TRC20) payout address: a base58check Tron address with a
+ * correct checksum. No identity verification is needed, so setting it,
+ * the first time as well as on a change, starts the seven-day hold on USDT
+ * requests (a payout already requested keeps the address it was requested
+ * to). Saving the same address again changes nothing.
  */
-export async function requestPayout(userId: string, rawCredits: unknown, now = new Date()): Promise<PayoutRow> {
+export async function setUsdtAddress(userId: string, raw: unknown, now = new Date()): Promise<{ address: string; holdUntil: Date | null }> {
+  const address = normalizeTronAddress(raw);
+  if (!address) throw new PayoutRefused('invalid_address');
+  return db().transaction(async (tx) => {
+    const [account] = await tx.select().from(schema.user).where(eq(schema.user.id, userId)).for('update');
+    if (!account) throw new PayoutRefused('not_found');
+    if (account.role === 'official') throw new PayoutRefused('official');
+    if (account.usdtAddress === address) return { address, holdUntil: usdtHoldUntil(account.usdtAddressChangedAt) };
+    await tx.update(schema.user).set({ usdtAddress: address, usdtAddressChangedAt: now }).where(eq(schema.user.id, userId));
+    return { address, holdUntil: usdtHoldUntil(now) };
+  });
+}
+
+export interface PayoutRequestOptions {
+  /** `paypal` (the default) or `usdt`. */
+  method?: unknown;
+  /** USDT only: the tax form and the declaration tick that PayPal's identity record carries. */
+  taxForm?: unknown;
+  declared?: unknown;
+}
+
+/**
+ * Requests a payout of `credits` (default: all withdrawable) by `method`.
+ * Every gate is checked again here under a per-user lock: not official, no
+ * bounty ban that stops payouts (read under the payout lock the ban takes
+ * too), what the method needs (PayPal: identity verified and an address past
+ * its hold; USDT: an address past its hold and a tax declaration), no payout
+ * in progress, an active account without refund debt, a whole number from the
+ * account's effective minimum up to the earned balance. The credits leave the
+ * earned grants in the same transaction (`payout_hold`).
+ */
+export async function requestPayout(userId: string, rawCredits: unknown, now = new Date(), options: PayoutRequestOptions = {}): Promise<PayoutRow> {
+  const method = parsePayoutMethod(options.method);
+  if (!method) throw new PayoutRefused('method');
   try {
     return await db().transaction(async (tx) => {
       await lockPayoutsOf(tx, userId);
       /* The minimum is read here, in the request's own transaction: a change applies to the next request. */
-      const { account, latest, available, stage, minimum } = await standing(tx, userId, now, true);
+      const { account, latest, available, stages, minimum } = await standing(tx, userId, now, true);
+      const stage = stages[method];
       if (stage !== 'eligible' && stage !== 'threshold') throw new PayoutRefused(STAGE_REFUSALS[stage]);
       if (account.disabledAt) throw new PayoutRefused('disabled');
       /* A refund that found the credits spent is owed first; it is not paid out of the platform's pocket (review M10). */
       if ((await openDebt(tx, userId)) > 0) throw new PayoutRefused('debt_open');
       const credits = parsePayoutCredits(rawCredits, available, minimum.credits);
       if (typeof credits !== 'number') throw new PayoutRefused(credits.error);
+      const tax = method === 'usdt' ? parseTaxDeclaration(options) : null;
+      if (tax && 'error' in tax) throw new PayoutRefused(tax.error);
       const id = crypto.randomUUID();
-      const holdId = await placeHold(tx, { userId, kind: 'payout', amount: credits, refId: id, note: `PayPal ${account.paypalEmail}`, sources: ['earned'], withdrawableOnly: true }, now);
+      const note = method === 'paypal' ? `PayPal ${account.paypalEmail}` : `USDT TRC20 ${account.usdtAddress}`;
+      const holdId = await placeHold(tx, { userId, kind: 'payout', amount: credits, refId: id, note, sources: ['earned'], withdrawableOnly: true }, now);
+      const destination =
+        method === 'paypal'
+          ? { method, paypalEmail: account.paypalEmail!, kycRecordId: latest!.id }
+          : { method, network: 'trc20' as const, walletAddress: account.usdtAddress!, taxForm: tax!.taxForm, taxDeclaredAt: now };
       const [row] = await tx
         .insert(schema.payout)
-        .values({ id, userId, credits, paypalEmail: account.paypalEmail!, holdId, kycRecordId: latest!.id, createdAt: now })
+        .values({ id, userId, credits, holdId, createdAt: now, ...destination })
         .returning();
       return row!;
     });
@@ -335,9 +395,17 @@ export interface PayoutListItem {
   email: string;
   role: UserRole;
   credits: number;
-  paypalEmail: string;
+  method: PayoutMethod;
+  /** PayPal: the address the request was made to. */
+  paypalEmail: string | null;
+  /** USDT: the network and the full address the request was made to. */
+  network: 'trc20' | null;
+  walletAddress: string | null;
+  /** Where the money goes, in one line: the PayPal address or the full USDT address. */
+  destination: string;
   status: PayoutStatus;
   kyc: KycState;
+  /** PayPal: the identity record's tax form; USDT: the one declared with the request. */
   taxForm: 'W-8BEN' | 'W-9' | null;
   reviewer: string | null;
   reviewNote: string | null;
@@ -345,6 +413,7 @@ export interface PayoutListItem {
   resolver: string | null;
   resolvedAt: Date | null;
   transferId: string | null;
+  txHash: string | null;
   paidCents: number | null;
   feeCredits: number | null;
   failureReason: string | null;
@@ -354,7 +423,7 @@ export interface PayoutListItem {
 const reviewer = sql<string | null>`(select a.email from ${schema.administrator} a where a.id = "payout"."reviewed_by")`;
 const resolver = sql<string | null>`(select a.email from ${schema.administrator} a where a.id = "payout"."resolved_by")`;
 const currentKyc = sql<KycState>`coalesce((select k.status from ${schema.kycRecord} k where k.user_id = "payout"."user_id" order by k.created_at desc, k.id desc limit 1), 'none')`;
-const requestTax = sql<'W-8BEN' | 'W-9' | null>`(select k.tax_form from ${schema.kycRecord} k where k.id = "payout"."kyc_record_id")`;
+const requestTax = sql<'W-8BEN' | 'W-9' | null>`coalesce("payout"."tax_form", (select k.tax_form from ${schema.kycRecord} k where k.id = "payout"."kyc_record_id"))`;
 
 type Scope = 'queue' | 'history';
 
@@ -372,7 +441,9 @@ function payoutWhere(view: PayoutQueueView | PayoutHistoryView, scope: Scope): S
         ilike(schema.user.name, pattern),
         ilike(schema.user.email, pattern),
         ilike(schema.payout.paypalEmail, pattern),
+        ilike(schema.payout.walletAddress, pattern),
         ilike(schema.payout.transferId, pattern),
+        ilike(schema.payout.txHash, pattern),
         sql`${schema.payout.id}::text ilike ${pattern}`,
         sql`${schema.payout.userId}::text ilike ${pattern}`,
       )!,
@@ -407,7 +478,11 @@ function listItem(row: { payout: PayoutRow; name: string; email: string; role: U
     email: row.email,
     role: row.role,
     credits: p.credits,
+    method: p.method,
     paypalEmail: p.paypalEmail,
+    network: p.network,
+    walletAddress: p.walletAddress,
+    destination: payoutDestination(p),
     status: p.status,
     kyc: row.kyc,
     taxForm: row.taxForm,
@@ -417,11 +492,17 @@ function listItem(row: { payout: PayoutRow; name: string; email: string; role: U
     resolver: row.resolver,
     resolvedAt: p.resolvedAt,
     transferId: p.transferId,
+    txHash: p.txHash,
     paidCents: p.paidCents,
     feeCredits: p.feeCredits,
     failureReason: p.failureReason,
     createdAt: p.createdAt,
   };
+}
+
+/** Where a payout goes, in one line: `USDT (TRC20) T…` or the PayPal address. */
+export function payoutDestination(row: Pick<PayoutRow, 'method' | 'paypalEmail' | 'walletAddress'>): string {
+  return row.method === 'usdt' ? `USDT (TRC20) ${row.walletAddress ?? ''}`.trim() : (row.paypalEmail ?? '');
 }
 
 /** Status tallies and the total held across requests in progress (the summary cards). */
@@ -524,7 +605,8 @@ export async function payoutDetail(id: string) {
   const bountyBanned = await payoutsBlocked(database, row.payout.userId);
   const item = listItem(row);
   const rewardClawedBack = await holdsClawedBack(database, row.payout.holdId);
-  const payable = item.kyc === 'verified' && row.account.role !== 'official' && !row.account.disabledAt && debt === 0;
+  /* Identity is checked for PayPal only: USDT payouts need no identity verification. */
+  const payable = (item.method === 'usdt' || item.kyc === 'verified') && row.account.role !== 'official' && !row.account.disabledAt && debt === 0;
   return {
     payout: item,
     user: {
@@ -534,13 +616,14 @@ export async function payoutDetail(id: string) {
       role: row.account.role,
       disabled: Boolean(row.account.disabledAt),
       paypalEmail: row.account.paypalEmail,
+      usdtAddress: row.account.usdtAddress,
       /** Credits still owed from refunds or chargebacks; approval and payment wait until it is cleared. */
       debt,
       /** A `violation` or `multi_account` bounty ban: no new request or approval until it is lifted; a payout approved before it is still paid or failed by hand (docs/design/bounties.md §5.4 C). */
       bountyBanned,
     },
     kyc: latest ? { id: latest.id, status: latest.status, taxForm: latest.taxForm, declared: Boolean(latest.taxDeclaredAt), legalName: latest.legalName } : null,
-    /** Approval and payment need verified identity, a non-official, active account and no open refund debt (8.4 step 6, review M10). */
+    /** Approval and payment need a non-official, active account, no open refund debt (8.4 step 6, review M10) and, for PayPal, verified identity. */
     payable: payable && !rewardClawedBack,
     /** The hold draws on a bounty reward taken back (§5.4): it can only be failed. */
     rewardClawedBack,
@@ -570,13 +653,14 @@ async function lockPayout(tx: Tx, id: string): Promise<PayoutRow> {
   return row;
 }
 
-async function assertPayable(tx: Tx, userId: string): Promise<void> {
+async function assertPayable(tx: Tx, userId: string, method: PayoutMethod): Promise<void> {
   const [account] = await tx.select({ role: schema.user.role, disabledAt: schema.user.disabledAt }).from(schema.user).where(eq(schema.user.id, userId)).limit(1);
   if (account?.role === 'official') throw new AdminInputError('official');
   /* A disabled account, or one that still owes a refund, is not paid (review M10); rejecting it stays possible. */
   if (account?.disabledAt) throw new AdminInputError('disabled');
   if ((await openDebt(tx, userId)) > 0) throw new AdminInputError('debt_open');
-  if (kycState(await latestKyc(tx, userId)) !== 'verified') throw new AdminInputError('kyc_required');
+  /* USDT payouts need no identity verification; PayPal ones still do. */
+  if (method === 'paypal' && kycState(await latestKyc(tx, userId)) !== 'verified') throw new AdminInputError('kyc_required');
 }
 
 /**
@@ -591,7 +675,7 @@ export async function decidePayout(administratorId: string, id: string, decision
     const payout = await lockPayout(tx, id);
     if (!canMove(payout.status, decision)) throw new AdminInputError('stale');
     if (decision === 'approved') {
-      await assertPayable(tx, payout.userId);
+      await assertPayable(tx, payout.userId, payout.method);
       /* Under a bounty ban that stops payouts nothing new is approved (§5.4 C); one approved before the ban is still paid or failed by hand. */
       if (await payoutsBlocked(tx, payout.userId)) throw new AdminInputError('bounty_banned');
     }
@@ -614,43 +698,50 @@ export async function decidePayout(administratorId: string, id: string, decision
 }
 
 /**
- * The transfer went through: PayPal's transaction id and the dollars that
- * arrived (two decimals, more than 0, not more than requested). The hold is
- * settled in full; requested − paid is the fee, which the user bears.
+ * The transfer went through: PayPal's transaction id, or for USDT the Tron
+ * transaction hash (64 hex digits), and the dollars that arrived (two
+ * decimals, more than 0, not more than requested; USDT counted one to one).
+ * The hold is settled in full; requested − paid is the fee (PayPal's, or the
+ * network fee), which the user bears.
  */
-export async function recordPayment(administratorId: string, id: string, input: { transferId?: unknown; paid?: unknown }, now = new Date()): Promise<PayoutRow> {
-  const transferId = parseTransferId(input.transferId);
-  if (!transferId) throw new AdminInputError('transfer_id');
+export async function recordPayment(administratorId: string, id: string, input: { transferId?: unknown; txHash?: unknown; paid?: unknown }, now = new Date()): Promise<PayoutRow> {
   try {
-    return await recordPaymentInTx(administratorId, id, transferId, input, now);
+    return await recordPaymentInTx(administratorId, id, input, now);
   } catch (error) {
-    /* `payout_transfer_key`: two requests recorded with one transfer at the same moment. */
+    /* `payout_transfer_key` / `payout_tx_hash_key`: two requests recorded with one transfer at the same moment. */
     if ((error as { cause?: { code?: string } } | null)?.cause?.code === '23505') throw new AdminInputError('transfer_used');
     throw error;
   }
 }
 
-function recordPaymentInTx(administratorId: string, id: string, transferId: string, input: { paid?: unknown }, now: Date): Promise<PayoutRow> {
+function recordPaymentInTx(administratorId: string, id: string, input: { transferId?: unknown; txHash?: unknown; paid?: unknown }, now: Date): Promise<PayoutRow> {
   return db().transaction(async (tx) => {
     const payout = await lockPayout(tx, id);
+    const usdt = payout.method === 'usdt';
+    /* The reference the method takes: a hash for USDT, PayPal's transaction id otherwise. */
+    const reference = usdt ? parseTronTxHash(input.txHash ?? input.transferId) : parseTransferId(input.transferId);
+    if (!reference) throw new AdminInputError(usdt ? 'tx_hash' : 'transfer_id');
     if (!canMove(payout.status, 'paid')) throw new AdminInputError('stale');
     const amount = parsePaidAmount(input.paid, payout.credits);
     if ('error' in amount) throw new AdminInputError(amount.error);
-    await assertPayable(tx, payout.userId);
+    await assertPayable(tx, payout.userId, payout.method);
     /* A bounty ban alone does not stop the payment of a payout approved before it (§5.4 C), but no part of a reward taken back is paid out. */
     if (await drawsOnClawedBack(tx, payout.holdId)) throw new AdminInputError('reward_clawed_back');
+    const column = usdt ? schema.payout.txHash : schema.payout.transferId;
     const [reused] = await tx
       .select({ id: schema.payout.id })
       .from(schema.payout)
-      .where(and(eq(schema.payout.transferId, transferId), ne(schema.payout.id, id)))
+      .where(and(eq(column, reference), ne(schema.payout.id, id)))
       .limit(1);
     if (reused) throw new AdminInputError('transfer_used');
     if (payout.holdId) {
-      await settleHold(tx, payout.holdId, payout.credits, { note: `PayPal ${transferId} · paid ${formatCentsUsd(amount.paidCents)} · fee ${formatCreditsUsd(amount.feeCredits)}` }, now);
+      const label = usdt ? `USDT TRC20 ${reference}` : `PayPal ${reference}`;
+      await settleHold(tx, payout.holdId, payout.credits, { note: `${label} · paid ${formatCentsUsd(amount.paidCents)} · fee ${formatCreditsUsd(amount.feeCredits)}` }, now);
     }
+    const recorded = usdt ? { txHash: reference } : { transferId: reference };
     const [updated] = await tx
       .update(schema.payout)
-      .set({ status: 'paid', transferId, paidCents: amount.paidCents, feeCredits: amount.feeCredits, resolvedBy: administratorId, resolvedAt: now })
+      .set({ status: 'paid', ...recorded, paidCents: amount.paidCents, feeCredits: amount.feeCredits, resolvedBy: administratorId, resolvedAt: now })
       .where(eq(schema.payout.id, id))
       .returning();
     await audit(tx, {
@@ -658,7 +749,7 @@ function recordPaymentInTx(administratorId: string, id: string, transferId: stri
       action: 'payout.paid',
       target: id,
       before: { status: payout.status, user: payout.userId, credits: payout.credits },
-      after: { status: 'paid', transferId, paidCents: amount.paidCents, feeCredits: amount.feeCredits },
+      after: { status: 'paid', method: payout.method, ...recorded, paidCents: amount.paidCents, feeCredits: amount.feeCredits },
     });
     await notify(tx, { userId: payout.userId, kind: 'payout', params: { status: 'paid', credits: payout.credits, paidCents: amount.paidCents }, refId: id });
     return updated!;

@@ -11,7 +11,7 @@ vi.mock('@/components/shell/navigation-provider', async (original) => ({
   ...(await original<typeof import('@/components/shell/navigation-provider')>()),
   useNavigationRouter: () => ({ refresh: () => {} }),
 }));
-const account = vi.hoisted(() => ({ open: false, state: 'none' as string }));
+const account = vi.hoisted(() => ({ open: false, state: 'none' as string, usdt: null as string | null }));
 vi.mock('@/i18n/server', async () => {
   const { messages: all } = await import('@/i18n');
   return { serverMessages: async () => ({ t: all('en'), locale: 'en' }) };
@@ -21,11 +21,14 @@ vi.mock('@/lib/services/kyc', () => ({
 }));
 vi.mock('@/lib/services/payouts', () => ({
   payoutOverview: async () => ({
-    stage: account.state === 'verified' ? 'eligible' : account.state === 'pending' ? 'identity_pending' : 'identity_required',
+    stage: account.state === 'verified' || account.usdt ? 'eligible' : account.state === 'pending' ? 'identity_pending' : 'wallet',
+    stages: { paypal: account.state === 'verified' ? 'eligible' : account.state === 'pending' ? 'identity_pending' : 'identity_required', usdt: account.usdt ? 'eligible' : 'wallet' },
     kyc: account.state,
     official: false,
     paypalEmail: account.state === 'verified' ? 'payee@example.test' : null,
     paypalHoldUntil: null,
+    usdtAddress: account.usdt,
+    usdtHoldUntil: null,
     withdrawable: 600_000,
     minimum: 500_000,
     minimumOverride: false,
@@ -150,6 +153,24 @@ describe('the payout card', () => {
     expect(html).toContain('pay•••@example.test');
     expect(html).not.toContain('payee@example.test');
     for (const value of [record.legalName, record.documentLast4]) expect(html).not.toContain(value);
+  });
+
+  it('USDT: offered without identity, masked, and a request is possible while identity is closed', async () => {
+    account.usdt = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
+    try {
+      const html = await card(false, 'none');
+      expect(html).toContain(t.card.usdt);
+      expect(html).toContain('TRC20 · TR7NHq•••gjLj6t');
+      expect(html).not.toContain('TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t');
+      expect(html).toContain(t.identity.closed.none);
+      /* The request button is there and enabled: nothing disables it. */
+      const button = html.match(new RegExp(`<button[^>]*>(?:(?!</button>).)*${t.card.request}`))?.[0] ?? '';
+      expect(button).not.toBe('');
+      expect(button).not.toContain('disabled');
+    } finally {
+      account.usdt = null;
+    }
+    expect(await card(false, 'none')).toContain(t.card.usdtHint);
   });
 
   it('colours the history as v47 does: paid ok, rejected err, failed and open ones warn', () => {

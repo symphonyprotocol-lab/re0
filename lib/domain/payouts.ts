@@ -1,9 +1,11 @@
 /**
- * Manual PayPal payouts (rebuild-proposal.md 2.3, 8.4 step 6, prototype
+ * Manual payouts (rebuild-proposal.md 2.3, 8.4 step 6, prototype
  * manual-kyc.js `recordPayoutResult`, workspace.js `creatorPayoutStatus`):
- * the PayPal address, who may request what, the status machine and the
- * payment an administrator records. No PayPal API is called anywhere: the
- * money moves outside the system and is written down here.
+ * the PayPal address and the USDT (TRC20) address, who may request what by
+ * which method, the status machine and the payment an administrator
+ * records. No PayPal API is called and no crypto is sent anywhere: the money
+ * moves outside the system and is written down here. PayPal needs verified
+ * identity; USDT does not. Every other rule applies to both.
  *
  * pending ── approve ──▶ approved ── paid ──▶ paid
  *    │                      │
@@ -12,11 +14,12 @@
  * `pending` and `approved` hold the credits; rejection and failure release
  * them once, payment settles them. Every other status is final.
  */
-import { CREDIT_USD, PAYOUT_MIN_BOUNDS, PAYOUT_TRANSFER_ID_MAX, PAYPAL_CHANGE_HOLD_DAYS, PAYPAL_EMAIL_MAX } from '@/lib/constants';
+import { CREDIT_USD, PAYOUT_METHODS, PAYOUT_MIN_BOUNDS, PAYOUT_TRANSFER_ID_MAX, PAYPAL_CHANGE_HOLD_DAYS, PAYPAL_EMAIL_MAX, TAX_FORMS, TRONSCAN_TX_URL, USDT_CHANGE_HOLD_DAYS } from '@/lib/constants';
 import type { PayoutStatus } from '@/db/schema';
 import type { KycState } from '@/lib/domain/kyc';
 
 export type { PayoutStatus };
+export type PayoutMethod = (typeof PAYOUT_METHODS)[number];
 export const OPEN_PAYOUT_STATUSES = ['pending', 'approved'] as const satisfies readonly PayoutStatus[];
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -44,15 +47,61 @@ export function paypalOnHold(changedAt: Date | null | undefined, now: Date): boo
   return until !== null && until.getTime() > now.getTime();
 }
 
+/** USDT payouts wait seven days after the address is set or changed, the first time too: no identity check stands behind it. */
+export function usdtHoldUntil(changedAt: Date | null | undefined): Date | null {
+  return changedAt ? new Date(changedAt.getTime() + USDT_CHANGE_HOLD_DAYS * DAY) : null;
+}
+
+export function usdtOnHold(changedAt: Date | null | undefined, now: Date): boolean {
+  const until = usdtHoldUntil(changedAt);
+  return until !== null && until.getTime() > now.getTime();
+}
+
+/** The payout method a request names; left out, PayPal (requests made before USDT existed). Null for anything else. */
+export function parsePayoutMethod(raw: unknown): PayoutMethod | null {
+  if (raw === undefined || raw === null || raw === '') return 'paypal';
+  return (PAYOUT_METHODS as readonly unknown[]).includes(raw) ? (raw as PayoutMethod) : null;
+}
+
+/** The tax declaration a USDT request carries in place of the identity record's: a form and the tick. */
+export function parseTaxDeclaration(input: { taxForm?: unknown; declared?: unknown }): { taxForm: (typeof TAX_FORMS)[number] } | { error: 'tax_form' | 'declared' } {
+  if (!(TAX_FORMS as readonly unknown[]).includes(input.taxForm)) return { error: 'tax_form' };
+  if (input.declared !== true) return { error: 'declared' };
+  return { taxForm: input.taxForm as (typeof TAX_FORMS)[number] };
+}
+
+/** `TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t` → `TR7NHq•••gjLj6t`: enough to recognise the address, not to copy it off the screen. */
+export function maskWalletAddress(address: string): string {
+  return address.length > 12 ? `${address.slice(0, 6)}•••${address.slice(-6)}` : '•••';
+}
+
+/** A recorded USDT payment on Tronscan. */
+export function tronscanTxUrl(hash: string): string {
+  return `${TRONSCAN_TX_URL}${encodeURIComponent(hash)}`;
+}
+
 /**
  * Where a user stands (the dashboard guide and the billing card), in the
  * prototype's order: a payout in progress first, then a bounty ban that
- * stops payouts (docs/design/bounties.md §5.4), identity, the PayPal
- * address, its seven-day hold, and the threshold.
+ * stops payouts (docs/design/bounties.md §5.4), then what the method itself
+ * needs: for PayPal identity, the address and its seven-day hold; for USDT
+ * the address and its hold. Then the threshold, which is the same for both.
  */
-export type PayoutStage = 'official' | 'review' | 'payment' | 'bounty_banned' | 'identity_required' | 'identity_pending' | 'paypal' | 'hold' | 'threshold' | 'eligible';
+export type PayoutStage =
+  | 'official'
+  | 'review'
+  | 'payment'
+  | 'bounty_banned'
+  | 'identity_required'
+  | 'identity_pending'
+  | 'paypal'
+  | 'hold'
+  | 'wallet'
+  | 'wallet_hold'
+  | 'threshold'
+  | 'eligible';
 
-export function payoutStage(input: {
+export interface PayoutStageInput {
   official: boolean;
   kyc: KycState;
   open: PayoutStatus | null;
@@ -60,20 +109,39 @@ export function payoutStage(input: {
   bountyBanned: boolean;
   paypalEmail: string | null;
   paypalChangedAt: Date | null;
+  usdtAddress: string | null;
+  usdtChangedAt: Date | null;
   withdrawable: number;
   /** The account's effective payout minimum: its own, or the site-wide one. */
   minimum: number;
   now: Date;
-}): PayoutStage {
+}
+
+/** Where a user stands for one method. */
+export function methodStage(input: PayoutStageInput, method: PayoutMethod): PayoutStage {
   if (input.official) return 'official';
   if (input.open === 'approved') return 'payment';
   if (input.open === 'pending') return 'review';
   if (input.bountyBanned) return 'bounty_banned';
-  if (input.kyc === 'pending') return 'identity_pending';
-  if (input.kyc !== 'verified') return 'identity_required';
-  if (!input.paypalEmail) return 'paypal';
-  if (paypalOnHold(input.paypalChangedAt, input.now)) return 'hold';
+  if (method === 'paypal') {
+    if (input.kyc === 'pending') return 'identity_pending';
+    if (input.kyc !== 'verified') return 'identity_required';
+    if (!input.paypalEmail) return 'paypal';
+    if (paypalOnHold(input.paypalChangedAt, input.now)) return 'hold';
+  } else {
+    if (!input.usdtAddress) return 'wallet';
+    if (usdtOnHold(input.usdtChangedAt, input.now)) return 'wallet_hold';
+  }
   return input.withdrawable >= input.minimum ? 'eligible' : 'threshold';
+}
+
+/** Closest to a payout first: the overall stage is the better of the two methods'. */
+const STAGE_RANK: readonly PayoutStage[] = ['official', 'payment', 'review', 'bounty_banned', 'eligible', 'threshold', 'hold', 'wallet_hold', 'identity_pending', 'paypal', 'wallet', 'identity_required'];
+
+/** Where a user stands overall: the stage of whichever method is closer to a payout. */
+export function payoutStage(input: PayoutStageInput): PayoutStage {
+  const stages = PAYOUT_METHODS.map((method) => methodStage(input, method));
+  return stages.reduce((best, stage) => (STAGE_RANK.indexOf(stage) < STAGE_RANK.indexOf(best) ? stage : best));
 }
 
 /** What refuses a request at a given stage; `eligible` refuses nothing. */
@@ -86,6 +154,8 @@ export const STAGE_REFUSALS: Record<Exclude<PayoutStage, 'eligible'>, string> = 
   identity_pending: 'kyc_pending',
   paypal: 'paypal_required',
   hold: 'paypal_hold',
+  wallet: 'wallet_required',
+  wallet_hold: 'wallet_hold',
   threshold: 'below_minimum',
 };
 

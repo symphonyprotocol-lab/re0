@@ -13,6 +13,8 @@ export interface FundingPayerRow {
   name: string;
   email: string;
   paypalEmail: string | null;
+  /** The asker's USDT (TRC20) payout address, if any. */
+  usdtAddress?: string | null;
   createdAt: Date;
   disabled: boolean;
   /** Credits of the payout traced to this asker's questions. */
@@ -52,7 +54,7 @@ export interface FundingPayer extends FundingPayerRow {
   fresh: boolean;
   /** Owns no Ree and asked no other owner's Rees. */
   exclusive: boolean;
-  /** Shares the owner's sign-in or PayPal e-mail. */
+  /** Shares the owner's sign-in or PayPal e-mail, or a USDT address with the owner or this payout. */
   sharesIdentity: boolean;
 }
 
@@ -100,9 +102,12 @@ export function summarizeFunding(input: {
   ownerInvited?: number;
   /** The owner's sign-in e-mail, their PayPal e-mail and the one this payout goes to. */
   ownerEmails: readonly (string | null)[];
+  /** The owner's USDT address and the one this payout goes to (exact: base58 is case-sensitive). */
+  ownerWallets?: readonly (string | null)[];
 }): PayoutFundingSummary {
   const signals = PAYOUT_REVIEW_SIGNALS;
   const owner = new Set(input.ownerEmails.map(identityKey).filter((key): key is string => key !== null));
+  const wallets = new Set((input.ownerWallets ?? []).filter((address): address is string => Boolean(address)));
   const traced = input.payers.reduce((sum, payer) => sum + payer.credits, 0);
   const share = (credits: number) => (input.drawn > 0 ? credits / input.drawn : 0);
   const ranked = [...input.payers]
@@ -112,10 +117,11 @@ export function summarizeFunding(input: {
       share: share(payer.credits),
       fresh: payer.firstAskedAt.getTime() - payer.createdAt.getTime() <= signals.freshPayerDays * DAY_MS,
       exclusive: !payer.activeElsewhere,
-      sharesIdentity: [payer.email, payer.paypalEmail].some((email) => {
-        const key = identityKey(email);
-        return key !== null && owner.has(key);
-      }),
+      sharesIdentity:
+        [payer.email, payer.paypalEmail].some((email) => {
+          const key = identityKey(email);
+          return key !== null && owner.has(key);
+        }) || Boolean(payer.usdtAddress && wallets.has(payer.usdtAddress)),
     }));
   const total = (rows: FundingPayer[]) => rows.reduce((sum, payer) => sum + payer.credits, 0);
   const fresh = ranked.filter((payer) => payer.fresh);
