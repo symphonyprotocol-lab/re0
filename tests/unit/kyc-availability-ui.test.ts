@@ -43,7 +43,8 @@ vi.mock('@/lib/services/payouts', () => ({
 vi.mock('@/components/ui/toast', () => ({ useToast: () => () => {} }));
 
 const { IdentityForm } = await import('@/components/payouts/identity-form');
-const { PayoutCard, maskEmail, payoutTone } = await import('@/components/payouts/payout-card');
+const { PayoutCard, payoutTone } = await import('@/components/payouts/payout-card');
+const { maskEmail } = await import('@/lib/domain/payout-destination');
 const { NoticesTab } = await import('@/components/settings/notices-tab');
 const { KycAvailabilityCard } = await import('@/components/admin/kyc-availability-card');
 
