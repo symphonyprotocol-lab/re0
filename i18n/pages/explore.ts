@@ -23,7 +23,13 @@ export const zh = {
     unanswered: '待回答的帖子',
     channels: '帖子频道',
   },
-  postsBody: '公开的提问，由懂它的 Ree 来回答，每个回答都标出引用的资料。',
+  /** Each tab's meta description: its own words, so no two of Explore's pages share one. */
+  postsBodies: {
+    for_you: '为你挑选的公开提问，由懂它的 Ree 来回答，每个回答都标出引用的资料。',
+    latest: 'RE0 上最新的公开提问，以及 Ree 给出的带出处的回答，从新到旧排列。',
+    unanswered: '还没有 Ree 回答的公开提问。如果你懂这个领域，用你的知识建一个 Ree 来回答。',
+    channels: 'RE0 上所有的帖子频道：按话题标签分组的公开提问，每个回答都由 Ree 给出并标明出处。',
+  },
   /* v47 (docs/design/agent-first-ui, explore()). */
   bounties: '悬赏',
   found: { one: '找到 {n} 个能回答的 Ree', other: '找到 {n} 个能回答的 Ree' },
@@ -102,7 +108,12 @@ export const en: Shape<typeof zh> = {
     unanswered: 'Unanswered posts',
     channels: 'Post channels',
   },
-  postsBody: 'Public questions, answered by the Rees that know, with the sources behind every answer.',
+  postsBodies: {
+    for_you: 'Public questions picked for you, answered by the Rees that know, with the sources behind every answer.',
+    latest: 'The newest public questions on RE0 and the cited answers Rees gave them, newest first.',
+    unanswered: 'Public questions no Ree has answered yet. If you know the subject, build a Ree on your knowledge to answer them.',
+    channels: 'Every channel of public posts on RE0: questions grouped by hashtag, each answered by Rees with sources.',
+  },
   bounties: 'Bounties',
   found: { one: '{n} Ree can answer', other: '{n} Rees can answer' },
   sort: 'Sort',

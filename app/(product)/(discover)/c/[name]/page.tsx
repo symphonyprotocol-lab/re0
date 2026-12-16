@@ -5,6 +5,7 @@ import { currentUser } from '@/lib/http/session';
 import { getChannel } from '@/lib/services/channels';
 import { listFeed } from '@/lib/services/posts';
 import { channelHref } from '@/lib/domain/hashtags';
+import { postsHref } from '@/lib/domain/posts-view';
 import { publicPage, SITE_NAME, UNLISTED_ROBOTS } from '@/lib/seo';
 import { localizeHref } from '@/i18n/paths';
 import { serverMessages } from '@/i18n/server';
@@ -15,6 +16,9 @@ import { Icon } from '@/components/ui/icons';
 import '@/components/posts/posts.css';
 
 type Props = { params: Promise<{ name: string }> };
+
+/** Every channel: Explore's 频道 tab, at its own address (`/?tab=channels` only redirects there). */
+const CHANNELS = postsHref('channels');
 
 /** The `[name]` segment as written: Next hands it over still percent-encoded in some versions; a malformed one is no name. */
 function nameOf(segment: string): string {
@@ -74,7 +78,7 @@ export default async function ChannelPage({ params }: Props) {
         <h2>{c.railTitle}</h2>
         <p className="text-[12px] text-muted">{fill(c.railBody, { name: channel.name })}</p>
         <p className="pt-2 text-[12px]">
-          <Link href="/?tab=channels" className="text-link">
+          <Link href={CHANNELS} className="text-link">
             {c.all} →
           </Link>
         </p>
@@ -82,7 +86,7 @@ export default async function ChannelPage({ params }: Props) {
     </div>
   );
   return (
-    <FeedColumns title={`#${channel.name}`} back="/?tab=channels" rail={rail}>
+    <FeedColumns title={`#${channel.name}`} back={CHANNELS} rail={rail}>
       <div className="channel-head">
         <p>{fill(c.count, { n: formatNumber(channel.posts, locale) })}</p>
         {post}
