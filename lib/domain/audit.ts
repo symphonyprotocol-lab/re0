@@ -57,6 +57,7 @@ export const AUDIT_ACTIONS = [
   'verification.rejected',
   'kyc.verified',
   'kyc.rejected',
+  'kyc.expired',
   'kyc.reset',
   'kyc.files.view',
   'kyc.availability.update',

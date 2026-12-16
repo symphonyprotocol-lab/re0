@@ -3,7 +3,7 @@
 #
 #   app     reads, writes and deletes files
 #   copy    reads and writes, for moving files in; disable it afterwards
-#   backup  only reads
+#   backup  only reads, and never identity images (kyc/)
 #
 # Run by hand (`deploy/compose.sh ... storage-setup`), as often as needed:
 # what exists is kept, and the accounts' secrets and policies are set again.

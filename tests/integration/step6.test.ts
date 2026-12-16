@@ -242,8 +242,9 @@ describeWithDb('identity verification', () => {
     const approvedOld = await make('verified', 31);
     const approvedRecent = await make('verified', 29);
     const rejectedOld = await make('rejected', 30);
+    /* 29 days: still within the review period, so neither rejected nor stripped of its images. */
     const pendingOld = await make('pending', 0);
-    await db().update(schema.kycRecord).set({ createdAt: at(90) }).where(eq(schema.kycRecord.id, pendingOld.record.id));
+    await db().update(schema.kycRecord).set({ createdAt: at(29) }).where(eq(schema.kycRecord.id, pendingOld.record.id));
     const resetOld = await make('verified', 10);
     await kyc.requestReverification(reviewer, resetOld.record.id, 'Re-check identity', at(31));
 
@@ -258,6 +259,7 @@ describeWithDb('identity verification', () => {
       expect(blobs.deleted).toContain(gone.record.selfieBlob);
     }
     for (const kept of [approvedRecent, pendingOld]) expect((await state(kept.record.id)).filesDeletedAt).toBeNull();
+    expect(await state(pendingOld.record.id)).toMatchObject({ status: 'pending', documentBlob: pendingOld.record.documentBlob });
     expect((await kyc.kycFiles(reviewer, approvedOld.record.id)).deleted).toBe(true);
     /* Idempotent. */
     blobs.deleted = [];
@@ -279,6 +281,84 @@ describeWithDb('identity verification', () => {
     const second = await kyc.purgeKycFiles(now);
     expect(second.orphans).toBe(1);
     expect(blobs.deleted).toEqual([orphan]);
+  });
+
+  it('rejects a submission still pending 30 days after it was made, with no reviewer; its images then follow the rejection', async () => {
+    const reviewer = await newAdministrator();
+    const now = new Date();
+    const at = (days: number) => new Date(now.getTime() - days * DAY);
+    const submitted = async (daysAgo: number) => {
+      const userId = await newUser();
+      const record = await kyc.submitKyc(userId, form(userId));
+      await db().update(schema.kycRecord).set({ createdAt: at(daysAgo) }).where(eq(schema.kycRecord.id, record.id));
+      return { userId, record };
+    };
+    const stale = await submitted(30);
+    const recent = await submitted(29);
+    const decided = await submitted(40);
+    await kyc.decideKyc(reviewer, decided.record.id, 'verified', { matched: true });
+
+    const result = await kyc.purgeKycFiles(now);
+    expect(result.expired).toBeGreaterThanOrEqual(1);
+    const state = async (id: string) => (await db().select().from(schema.kycRecord).where(eq(schema.kycRecord.id, id)))[0]!;
+    expect(await state(stale.record.id)).toMatchObject({ status: 'rejected', reviewedBy: null, reason: null, decidedAt: now, filesDeletedAt: null, documentBlob: stale.record.documentBlob });
+    expect((await state(recent.record.id)).status).toBe('pending');
+    expect(await state(decided.record.id)).toMatchObject({ status: 'verified', reviewedBy: reviewer });
+
+    /* The user sees why, may submit again, and a reviewer can no longer decide it. */
+    const overview = await kyc.kycOverview(stale.userId);
+    expect(overview.state).toBe('rejected');
+    expect(overview.record).toMatchObject({ expired: true, reason: null });
+    expect((await kyc.kycOverview(decided.userId)).record!.expired).toBe(false);
+    await expect(kyc.decideKyc(reviewer, stale.record.id, 'verified', { matched: true })).rejects.toMatchObject({ code: 'stale' });
+    const notices = async () => db().select().from(schema.notice).where(eq(schema.notice.userId, stale.userId));
+    expect((await notices()).map((notice) => [notice.kind, notice.text, notice.params])).toEqual([['kyc', '', { decision: 'rejected', expired: 1 }]]);
+    const audits = await adminAudit.listAudit(await consoleAdministrator(), auditView({ action: 'kyc.expired', q: stale.record.id }));
+    expect(audits.items.map((row) => [row.administratorId, row.target])).toEqual([[null, stale.record.id]]);
+
+    /* Idempotent: a second run decides nothing again. */
+    expect((await kyc.purgeKycFiles(now)).expired).toBe(0);
+    expect(await notices()).toHaveLength(1);
+    expect((await adminAudit.listAudit(await consoleAdministrator(), auditView({ action: 'kyc.expired', q: stale.record.id }))).total).toBe(1);
+
+    /* A reviewer deciding at the same moment wins: the purge waits on the row, then finds it decided and leaves it. */
+    const raced = await submitted(31);
+    let releaseHold!: () => void;
+    const held = new Promise<void>((resolve) => (releaseHold = resolve));
+    let locked!: (pid: number) => void;
+    const lockTaken = new Promise<number>((resolve) => (locked = resolve));
+    const reviewer2 = db().transaction(async (tx) => {
+      const pid = Number(((await tx.execute(sql`select pg_backend_pid()::int as pid`)).rows[0] as { pid: number }).pid);
+      await tx.select().from(schema.kycRecord).where(eq(schema.kycRecord.id, raced.record.id)).for('update');
+      locked(pid);
+      await held;
+      await tx.update(schema.kycRecord).set({ status: 'rejected', reason: 'The selfie is blurred.', reviewedBy: reviewer, decidedAt: now }).where(eq(schema.kycRecord.id, raced.record.id));
+    });
+    const holder = await lockTaken;
+    const purge = kyc.purgeKycFiles(now);
+    /* Until the purge waits on the reviewer's row lock. */
+    for (let tries = 0; ; tries += 1) {
+      const waiting = (await db().execute(sql`select count(*)::int as n from pg_stat_activity where ${holder}::int = any(pg_blocking_pids(pid))`)).rows[0] as { n: number };
+      if (Number(waiting.n) > 0) break;
+      if (tries > 400) throw new Error('the purge never waited on the reviewer');
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    releaseHold();
+    await reviewer2;
+    expect((await purge).expired).toBe(0);
+    expect(await state(raced.record.id)).toMatchObject({ status: 'rejected', reviewedBy: reviewer, reason: 'The selfie is blurred.' });
+    expect(await db().select().from(schema.notice).where(eq(schema.notice.userId, raced.userId))).toHaveLength(0);
+
+    /* The images go 30 days after this rejection, not after the submission. These runs, dated ahead, act on
+       every record in this file's database, which other files do not share. */
+    await kyc.purgeKycFiles(new Date(now.getTime() + 29 * DAY));
+    expect((await state(stale.record.id)).filesDeletedAt).toBeNull();
+    await kyc.purgeKycFiles(new Date(now.getTime() + 30 * DAY));
+    expect((await state(stale.record.id)).documentBlob).toBeNull();
+    expect(blobs.deleted).toEqual(expect.arrayContaining([stale.record.documentBlob, stale.record.selfieBlob]));
+
+    const again = await kyc.submitKyc(stale.userId, form(stale.userId));
+    expect(again.status).toBe('pending');
   });
 
   it('keeps official accounts out of identity verification', async () => {

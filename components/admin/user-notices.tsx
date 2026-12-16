@@ -31,7 +31,8 @@ function noticeLine(t: Messages, locale: Locale, notice: NoticeRow): { line: str
     }
     case 'kyc': {
       const k = t.payouts.notices;
-      return { line: p.decision === 'verified' ? k.verified : p.decision === 'rejected' ? k.rejected : p.decision === 'reset' ? k.reset : l.kyc, reason };
+      /* As the user reads it with submissions open; `expired`: the purge rejected it unreviewed after 30 days. */
+      return { line: p.decision === 'verified' ? k.verified : p.decision === 'rejected' ? (p.expired ? k.expired : k.rejected) : p.decision === 'reset' ? k.reset : l.kyc, reason };
     }
     case 'payout': {
       const k = t.payouts.notices;

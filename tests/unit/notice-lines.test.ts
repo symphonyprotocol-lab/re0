@@ -36,3 +36,24 @@ describe('a role change notice', () => {
     }
   });
 });
+
+describe('an identity notice for a submission no one reviewed in 30 days', () => {
+  const expired: NoticeItem = { id: 'n2', kind: 'kyc', text: '', params: { decision: 'rejected', expired: 1 }, refId: 'k1', readAt: null, createdAt: AT };
+
+  it('says so to the user, not that their details need fixing', () => {
+    for (const locale of ['zh', 'en'] as const) {
+      const t = messages(locale);
+      expect(describeNotice(t, locale, expired, false, NOW).line).toBe(t.payouts.notices.expired);
+    }
+  });
+
+  it('reads the same on the console’s user page', () => {
+    const row = { ...expired, userId: 'u1', createdAt: new Date(AT) } as unknown as NoticeRow;
+    for (const locale of ['zh', 'en'] as const) {
+      const t = messages(locale);
+      const html = renderToStaticMarkup(createElement(I18nProvider, { locale, t, children: createElement(UserNotices, { t, locale, items: [row], total: 1 }) }));
+      expect(html).toContain(t.payouts.notices.expired);
+      expect(html).not.toContain(t.payouts.notices.rejected);
+    }
+  });
+});

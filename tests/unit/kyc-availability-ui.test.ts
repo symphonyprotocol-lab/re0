@@ -54,6 +54,7 @@ const record = {
   taxForm: 'W-8BEN' as const,
   declared: true,
   reason: 'Photo is unclear',
+  expired: false,
   createdAt: '2026-11-01T00:00:00.000Z',
   decidedAt: null,
   hasDocument: false,
@@ -88,6 +89,20 @@ describe('the identity page', () => {
   it('open: the form as before', () => {
     for (const state of ['none', 'rejected', 'reset'] as const) expect(page('en', true, state).match(/type="file"/g)).toHaveLength(2);
     expect(page('en', true, 'none')).not.toContain(messages('en').payouts.identity.closed.title);
+  });
+
+  it('says why a submission no one reviewed in 30 days was rejected, with no review time', () => {
+    const expired = { ...record, reason: null, expired: true, decidedAt: '2026-12-01T00:00:00.000Z' };
+    for (const locale of ['zh', 'en'] as const) {
+      const f = messages(locale).payouts.identity;
+      for (const open of [true, false]) {
+        const html = render(locale, createElement(IdentityForm, { open, state: 'rejected', record: expired, today: '2026-12-02' }));
+        expect(html).toContain(f.expiredTitle);
+        expect(html).toContain(f.expiredReason);
+        expect(html).not.toContain(f.feedback);
+        expect(html).not.toContain(f.reviewedAt.split('{')[0]!);
+      }
+    }
   });
 
   it('holds up only those who would have to submit', () => {
@@ -162,6 +177,18 @@ describe('identity notices', () => {
         expect(html(true)).not.toContain(n[decision]);
         expect(html(false)).toContain(n[decision]);
       }
+    }
+  });
+
+  it('say when a submission was rejected for not being reviewed within 30 days', () => {
+    for (const locale of ['zh', 'en'] as const) {
+      const n = messages(locale).payouts.notices;
+      const item = { id: 'expired', kind: 'kyc', text: '', params: { decision: 'rejected', expired: 1 }, refId: null, readAt: null, createdAt: '2026-11-24T08:00:00.000Z' };
+      const html = (identityClosed: boolean) => render(locale, createElement(NoticesTab, { items: [item], total: 1, page: 1, size: 20, unread: 0, identityClosed, now: Date.parse('2026-11-25T00:00:00.000Z') }));
+      expect(html(false)).toContain(n.expired);
+      expect(html(true)).toContain(n.expiredClosed);
+      expect(html(false)).not.toContain(n.rejected);
+      expect(html(true)).not.toContain(n.rejectedClosed);
     }
   });
 });
