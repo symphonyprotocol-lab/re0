@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { param } from '@/lib/domain/list';
+import { tronscanTxUrl } from '@/lib/domain/payouts';
 import { payoutDetail } from '@/lib/services/payouts';
 import { serverMessages } from '@/i18n/server';
 import { fill, formatNumber } from '@/i18n/format';
@@ -48,12 +49,13 @@ export async function PayoutDetailPage({ administrator, id, payment, query }: { 
   const finished = payout.status !== 'pending' && payout.status !== 'approved';
   const self = encodeURIComponent(`/admin/payouts/${id}${payment ? '/payment' : ''}${suffix}`);
   const crumb = from.startsWith('/admin/payout-history') ? t.console.nav['payout-history'] : from.startsWith('/admin/users') ? t.console.nav.users : t.console.nav.payouts;
-  const payee = { name: user.name, paypal: payout.paypalEmail };
+  const usdt = payout.method === 'usdt';
+  const payee = { name: user.name, to: usdt ? payout.destination : `PayPal ${payout.paypalEmail ?? ''}` };
   const amount = creditsUsd(payout.credits);
   /* Why approving is not possible now, most basic reason first (the service's `approvable`); paying needs `payable` only. */
   const blocked = data.approvable
     ? undefined
-    : payout.kyc !== 'verified'
+    : !usdt && payout.kyc !== 'verified'
       ? d.blocked.kyc
       : user.role === 'official'
         ? d.blocked.official
@@ -64,8 +66,19 @@ export async function PayoutDetailPage({ administrator, id, payment, query }: { 
             : data.rewardClawedBack
               ? d.blocked.rewardClawedBack
               : d.blocked.bountyBanned;
-  const paypalChanged = !finished && user.paypalEmail && user.paypalEmail !== payout.paypalEmail ? fill(d.paypalChanged, { email: user.paypalEmail }) : undefined;
-  const identity = [kyc?.legalName, payout.taxForm ? fill(d.taxValue, { form: payout.taxForm }) : null].filter(Boolean).join(' · ') || '—';
+  /* The user has since changed where they are paid; this request still goes where it was made to. */
+  const paypalChanged = finished
+    ? undefined
+    : usdt
+      ? user.usdtAddress && user.usdtAddress !== payout.walletAddress
+        ? fill(d.walletChanged, { address: user.usdtAddress })
+        : undefined
+      : user.paypalEmail && user.paypalEmail !== payout.paypalEmail
+        ? fill(d.paypalChanged, { email: user.paypalEmail })
+        : undefined;
+  /* USDT needs no identity check: a name from an unverified record would read as one. */
+  const legalName = usdt && payout.kyc !== 'verified' ? null : kyc?.legalName;
+  const identity = [legalName, payout.taxForm ? fill(d.taxValue, { form: payout.taxForm }) : null].filter(Boolean).join(' · ') || '—';
   const kycLink = kyc && <OpenLink href={`/admin/kyc/${kyc.id}?from=${self}`}>{d.viewKyc}</OpenLink>;
   const who = (name: string | null, at: Date | null) => `${name ?? '—'} · ${shortTime(at)}`;
   const wrap = (value: string | null) => (value ? <span className="cn-money-wrap">{value}</span> : '—');
@@ -86,9 +99,14 @@ export async function PayoutDetailPage({ administrator, id, payment, query }: { 
       <KeyValues
         items={[
           ...(payment || finished ? ([[d.tax, identity]] as const) : []),
-          [d.kycStatus, <KycStatusTag key="kyc" t={t} status={payout.kyc} />],
+          [d.kycStatus, usdt ? t.consolePayouts.payouts.kycWaived : <KycStatusTag key="kyc" t={t} status={payout.kyc} />],
           ...(payment || finished ? [] : ([[d.tax, identity]] as const)),
-          [d.paypal, payout.paypalEmail],
+          ...((usdt
+            ? [
+                [d.method, d.usdtNetwork],
+                [d.wallet, <span key="wallet" className="cn-mono cn-money-wrap">{payout.walletAddress}</span>],
+              ]
+            : [[d.paypal, payout.paypalEmail ?? '—']]) as [ReactNode, ReactNode][]),
           [payment || finished ? d.owed : d.debt, user.debt > 0 ? fill(d.debtValue, { credits: n(user.debt) }) : '0'],
           [d.accountState, user.disabled ? d.accountDisabled : d.accountActive],
         ]}
@@ -104,7 +122,18 @@ export async function PayoutDetailPage({ administrator, id, payment, query }: { 
           [d.reviewNote, wrap(payout.reviewNote)],
           [d.netPaid, payout.paidCents !== null ? centsUsd(payout.paidCents) : '—'],
           [d.feeLabel, payout.feeCredits !== null ? creditsUsd(payout.feeCredits) : '—'],
-          [d.transfer, payout.transferId ? <span className="cn-mono">{payout.transferId}</span> : '—'],
+          usdt
+            ? [
+                d.txHash,
+                payout.txHash ? (
+                  <a key="hash" className="cn-mono cn-money-wrap" href={tronscanTxUrl(payout.txHash)} target="_blank" rel="noopener noreferrer">
+                    {payout.txHash}
+                  </a>
+                ) : (
+                  '—'
+                ),
+              ]
+            : [d.transfer, payout.transferId ? <span className="cn-mono">{payout.transferId}</span> : '—'],
           [d.resolverTime, who(payout.resolver, payout.resolvedAt)],
         ]
       : payout.status === 'rejected'
@@ -189,7 +218,7 @@ export async function PayoutDetailPage({ administrator, id, payment, query }: { 
                 </Note>
               )}
               <div className="cn-2">
-                <PayoutPayment id={payout.id} credits={payout.credits} payee={payee} allowed={data.payable} />
+                <PayoutPayment id={payout.id} credits={payout.credits} payee={payee} allowed={data.payable} usdt={usdt} />
                 {applicant}
               </div>
             </>

@@ -12,7 +12,7 @@ import './cn-money.css';
 
 const percent = (share: number) => `${Math.round(share * 1000) / 10}%`;
 const DAY_MS = 86_400_000;
-const FLAGS: FundingFlag[] = ['top_payer', 'fresh_payers', 'exclusive_payers', 'max_fee', 'refunded', 'invite_funded', 'shared_identity'];
+const FLAGS: FundingFlag[] = ['top_payer', 'fresh_payers', 'exclusive_payers', 'max_fee', 'refunded', 'invite_funded', 'shared_identity', 'shared_wallet'];
 
 /** Each signal, worded with its numbers and threshold: the full warning when raised, a short all-clear when not. */
 function flagText(t: Messages, flag: FundingFlag, s: PayoutFundingSummary, locale: Locale, raised: boolean): string {
@@ -27,6 +27,8 @@ function flagText(t: Messages, flag: FundingFlag, s: PayoutFundingSummary, local
       return fill(f.exclusive_payers, { n: s.exclusive.payers, share: percent(s.exclusive.share), threshold: percent(signals.exclusivePayerShare) });
     case 'shared_identity':
       return fill(f.shared_identity, { n: s.sharedIdentity });
+    case 'shared_wallet':
+      return fill(f.shared_wallet, { n: s.walletShared });
     case 'max_fee':
       return fill(f.max_fee, { n: s.maxFee.questions, share: percent(s.maxFee.share), max: formatNumber(QUERY_FEE.max, locale), threshold: percent(signals.maxFeeShare) });
     case 'refunded':

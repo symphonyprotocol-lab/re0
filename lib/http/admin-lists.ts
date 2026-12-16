@@ -210,7 +210,7 @@ const dollars = (credits: number | null) => (credits === null ? '' : (credits * 
 
 export const PAYOUTS_CSV = {
   name: 'payouts' as const,
-  headers: ['ID', 'User ID', 'Name', 'Email', 'Status', 'Credits', 'Requested USD', 'Net paid USD', 'Fee USD', 'PayPal email', 'Transfer ID', 'Reviewer', 'Review note', 'Paid / failed by', 'Failure reason', 'Requested (UTC+8)', 'Reviewed (UTC+8)', 'Resolved (UTC+8)'],
+  headers: ['ID', 'User ID', 'Name', 'Email', 'Status', 'Credits', 'Requested USD', 'Net paid USD', 'Fee USD', 'Method', 'PayPal email', 'USDT network', 'USDT address', 'Transfer ID', 'Tx hash', 'Tax form', 'Reviewer', 'Review note', 'Paid / failed by', 'Failure reason', 'Requested (UTC+8)', 'Reviewed (UTC+8)', 'Resolved (UTC+8)'],
   row: (p: PayoutListItem) => [
     p.id,
     p.userId,
@@ -221,8 +221,13 @@ export const PAYOUTS_CSV = {
     dollars(p.credits),
     p.paidCents === null ? '' : (p.paidCents / 100).toFixed(2),
     dollars(p.feeCredits),
-    p.paypalEmail,
+    p.method,
+    p.paypalEmail ?? '',
+    p.network ?? '',
+    p.walletAddress ?? '',
     p.transferId ?? '',
+    p.txHash ?? '',
+    p.taxForm ?? '',
     p.reviewer ?? '',
     p.reviewNote ?? '',
     p.resolver ?? '',

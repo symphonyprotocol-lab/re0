@@ -100,7 +100,7 @@ export const zh = {
   },
   payouts: {
     title: '奖励发放',
-    lede: '批准后奖励进用户的可提现余额（earned credits）；提现照现有流程，要先完成身份验证（KYC）。',
+    lede: '批准后奖励进用户的可提现余额（earned credits）；提现照现有流程，用 PayPal 要先完成身份验证（KYC），USDT 不需要。',
     toApprove: '待批准',
     paidThisMonth: '本月已发',
     budget: '{bounty}预算',
@@ -122,7 +122,7 @@ export const zh = {
       confirm: '暂缓',
     },
     reject: '驳回…',
-    fine: 'KYC 没完成也能批准：奖励先进可提现余额，用户提现时再要求验证。',
+    fine: 'KYC 没完成也能批准：奖励先进可提现余额，用户用 PayPal 提现时再要求验证（USDT 不需要）。',
   },
   errors: {
     ree_not_public: 'Ree 现在不是公开并发布的，不能确认或发放。',
@@ -286,7 +286,7 @@ export const en: Shape<typeof zh> = {
   },
   payouts: {
     title: 'Payouts',
-    lede: 'Approved rewards go to the user’s withdrawable (earned) credits. Withdrawals use the existing flow and need KYC.',
+    lede: 'Approved rewards go to the user’s withdrawable (earned) credits. Withdrawals use the existing flow; PayPal needs KYC, USDT doesn’t.',
     toApprove: 'To approve',
     paidThisMonth: 'Paid this month',
     budget: '{bounty} budget',
@@ -308,7 +308,7 @@ export const en: Shape<typeof zh> = {
       confirm: 'Hold',
     },
     reject: 'Reject…',
-    fine: 'You can approve before KYC: the reward lands as withdrawable, and verification is asked at withdrawal.',
+    fine: 'You can approve before KYC: the reward lands as withdrawable, and verification is asked at a PayPal withdrawal (USDT needs none).',
   },
   errors: {
     ree_not_public: 'The Ree isn’t public and published now, so it can’t be confirmed or paid.',

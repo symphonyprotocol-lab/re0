@@ -1,13 +1,13 @@
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import type { ReactNode } from 'react';
 import { EARNED_MATURITY_DAYS } from '@/lib/constants';
-import { formatCentsUsd, formatCreditsUsd as usd } from '@/lib/domain/payouts';
+import { formatCentsUsd, formatCreditsUsd as usd, maskWalletAddress, tronscanTxUrl } from '@/lib/domain/payouts';
 import { submissionClosed } from '@/lib/domain/kyc';
 import { kycOverview } from '@/lib/services/kyc';
 import { payoutOverview, type PayoutRow } from '@/lib/services/payouts';
 import { serverMessages } from '@/i18n/server';
 import { fill, formatDate, formatDateTime, formatNumber, formatShortDate } from '@/i18n/format';
-import { PaypalButton, RequestPayoutButton } from '@/components/payouts/payout-dialogs';
+import { PaypalButton, RequestPayoutButton, UsdtButton } from '@/components/payouts/payout-dialogs';
 import { OfficialNotice } from '@/components/settings/role-tab';
 import { Row, Section } from '@/components/account/parts';
 import { Icon, type IconName } from '@/components/ui/icons';
@@ -17,10 +17,12 @@ import '@/components/billing/billing.css';
 
 /**
  * The billing tab's 收款卡 (prototype manual-kyc.js `userCard`): identity
- * (the gate), the PayPal address (after verification; a change starts seven
- * days without payouts), the withdrawable earnings and the request, the
- * payout in progress in three steps, and the history beside it. Official
- * accounts see their notice instead.
+ * (PayPal's gate), the PayPal address (after verification; a change starts
+ * seven days without PayPal payouts), the USDT (TRC20) address (no identity
+ * needed; setting it starts seven days without USDT payouts), the
+ * withdrawable earnings and the request, the payout in progress in three
+ * steps, and the history beside it. Official accounts see their notice
+ * instead.
  */
 export async function PayoutCard({ userId }: { userId: string }) {
   const { t, locale } = await serverMessages();
@@ -28,7 +30,7 @@ export async function PayoutCard({ userId }: { userId: string }) {
   const [overview, identity] = await Promise.all([payoutOverview(userId), kycOverview(userId)]);
   const n = (value: number) => formatNumber(value, locale);
   if (overview.official) return <OfficialNotice t={t} />;
-  const { stage, kyc, open } = overview;
+  const { stage, stages, kyc, open } = overview;
   const verified = kyc === 'verified';
   /* Submissions are closed and this user would have to submit: no way to the form is offered. */
   const closed = submissionClosed(identity);
@@ -42,12 +44,21 @@ export async function PayoutCard({ userId }: { userId: string }) {
       : stage === 'bounty_banned'
         ? c.blocked.bounty_banned
         : stage === 'hold' && overview.paypalHoldUntil
-        ? fill(c.blocked.hold, { date: formatDate(overview.paypalHoldUntil, locale) })
-        : stage === 'paypal'
-          ? c.blocked.paypal
-          : stage === 'threshold'
-            ? fill(c.blocked.threshold, { min: n(overview.minimum), usd: usd(overview.minimum) })
-            : '';
+          ? fill(c.blocked.hold, { date: formatDate(overview.paypalHoldUntil, locale) })
+          : stage === 'wallet_hold' && overview.usdtHoldUntil
+            ? fill(c.blocked.walletHold, { date: formatDate(overview.usdtHoldUntil, locale) })
+            : stage === 'paypal' || stage === 'wallet' || stage === 'identity_pending' || stage === 'identity_required'
+              ? c.blocked.method
+              : stage === 'threshold'
+                ? fill(c.blocked.threshold, { min: n(overview.minimum), usd: usd(overview.minimum) })
+                : '';
+  const paypalBody = overview.paypalEmail
+    ? [maskEmail(overview.paypalEmail), overview.paypalHoldUntil ? fill(c.holdUntil, { date: formatDate(overview.paypalHoldUntil, locale) }) : null].filter(Boolean).join(' · ')
+    : c.paypalHint;
+  const usdtBody = overview.usdtAddress
+    ? [`TRC20 · ${maskWalletAddress(overview.usdtAddress)}`, overview.usdtHoldUntil ? fill(c.holdUntil, { date: formatDate(overview.usdtHoldUntil, locale) }) : null].filter(Boolean).join(' · ')
+    : c.usdtHint;
+  const iso = (date: Date | null) => (date ? new Date(date).toISOString() : null);
 
   /* The two steps as v47 draws them (acPayout `step`): a coral icon, done or not, and the step's one action. */
   const identityAction = verified ? (
@@ -83,8 +94,11 @@ export async function PayoutCard({ userId }: { userId: string }) {
             {identityAction}
           </Step>
           {/* Masked here (v47); the full address is shown only where it is changed. */}
-          <Step icon={overview.paypalEmail ? 'check' : 'wallet'} title={c.paypal} body={overview.paypalEmail ? maskEmail(overview.paypalEmail) : c.paypalHint}>
+          <Step icon={overview.paypalEmail ? 'check' : 'wallet'} title={c.paypal} body={paypalBody}>
             {verified && <PaypalButton email={overview.paypalEmail} disabled={false} />}
+          </Step>
+          <Step icon={overview.usdtAddress ? 'check' : 'wallet'} title={c.usdt} body={usdtBody}>
+            <UsdtButton address={overview.usdtAddress} />
           </Step>
         </div>
 
@@ -94,15 +108,15 @@ export async function PayoutCard({ userId }: { userId: string }) {
             <strong className="ui-num">{usd(overview.withdrawable)}</strong>
             <small className="bill-credits">{n(overview.withdrawable)} credits</small>
           </div>
-          {verified ? (
-            <RequestPayoutButton withdrawable={overview.withdrawable} minimum={overview.minimum} enabled={stage === 'eligible'} />
-          ) : closed ? (
-            <Button look="white" disabled>{c.closedTag}</Button>
-          ) : (
-            <Button look="primary" icon="wallet" disabled>
-              {c.request}
-            </Button>
-          )}
+          <RequestPayoutButton
+            withdrawable={overview.withdrawable}
+            minimum={overview.minimum}
+            enabled={stage === 'eligible'}
+            methods={{
+              paypal: { stage: stages.paypal, destination: overview.paypalEmail ? maskEmail(overview.paypalEmail) : null, holdUntil: iso(overview.paypalHoldUntil) },
+              usdt: { stage: stages.usdt, destination: overview.usdtAddress ? `TRC20 · ${maskWalletAddress(overview.usdtAddress)}` : null, holdUntil: iso(overview.usdtHoldUntil) },
+            }}
+          />
         </div>
         {closed && <Note tone="warn">{kyc === 'none' ? t.payouts.identity.closed.none : t.payouts.identity.closed.resubmit}</Note>}
         {(overview.maturing > 0 || overview.locked > 0) && (
@@ -116,7 +130,8 @@ export async function PayoutCard({ userId }: { userId: string }) {
             {overview.locked > 0 && fill(c.locked, { amount: usd(overview.locked) })}
           </p>
         )}
-        {blocked && (verified || stage === 'bounty_banned') && (
+        {/* While identity submissions are closed, its own note already says how to set up a method. */}
+        {blocked && !(closed && blocked === c.blocked.method) && (
           <Note tone="warn" icon={stage === 'bounty_banned' ? 'ban' : 'clock'}>
             {blocked}
           </Note>
@@ -132,9 +147,23 @@ export async function PayoutCard({ userId }: { userId: string }) {
           /* Each payout in one line (v47 dz-row): the amount, then its day and what happened to it. */
           <div>
             {overview.history.map((payout) => {
+              const net = payout.status === 'paid' && payout.paidCents !== null ? fill(c.net, { paid: formatCentsUsd(payout.paidCents), fee: usd(payout.feeCredits ?? 0) }) : null;
+              /* A USDT payment's hash links to Tronscan, shortened on the line; PayPal's transfer id is shown as it is. */
+              const reference =
+                net && payout.method === 'usdt' && payout.txHash ? (
+                  <>
+                    {' · '}
+                    {c.txHash}{' '}
+                    <a href={tronscanTxUrl(payout.txHash)} target="_blank" rel="noopener noreferrer" className="is-mono" title={payout.txHash}>
+                      {`${payout.txHash.slice(0, 8)}…${payout.txHash.slice(-8)}`}
+                    </a>
+                  </>
+                ) : net ? (
+                  ` · ${fill(c.transfer, { id: payout.transferId ?? '—' })}`
+                ) : null;
               const outcome =
-                payout.status === 'paid' && payout.paidCents !== null
-                  ? `${fill(c.net, { paid: formatCentsUsd(payout.paidCents), fee: usd(payout.feeCredits ?? 0) })} · ${fill(c.transfer, { id: payout.transferId ?? '—' })}`
+                net
+                  ? net
                   : payout.status === 'rejected'
                     ? payout.reviewNote
                     : payout.status === 'failed'
@@ -143,13 +172,18 @@ export async function PayoutCard({ userId }: { userId: string }) {
               return (
                 <Row
                   key={payout.id}
-                  title={<strong>{usd(payout.credits)}</strong>}
+                  title={
+                    <>
+                      <strong>{usd(payout.credits)}</strong> <span className="acct-fine">{payout.method === 'usdt' ? c.methodUsdt : c.methodPaypal}</span>
+                    </>
+                  }
                   note={
                     <p>
                       <time dateTime={new Date(payout.createdAt).toISOString()} title={formatDateTime(payout.createdAt, locale)}>
                         {formatShortDate(payout.createdAt, Date.now(), locale)}
                       </time>
                       {outcome && ` · ${outcome}`}
+                      {reference}
                     </p>
                   }
                 >
