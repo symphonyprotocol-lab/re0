@@ -67,13 +67,13 @@ const REASONS: Record<'knowledge' | 'chat' | 'chat_fee' | 'chat_verify' | 'chat_
 type Ledger = keyof typeof REASONS;
 
 /**
- * What closes a hold, by the reason its hold entry was written with: its
- * settlement and its release. The ledger list reads it to show a hold whose
+ * The reasons each hold writes, by its sub-ledger or, without one, its kind
+ * (`coalesce(credit_hold.ledger, credit_hold.kind)`). The ledger list reads
+ * it to pair a hold's rows with the hold, and to show a hold whose
  * settlement gave nothing back as the charge it became (`listEntries`).
  */
-export const HOLD_CLOSINGS: ReadonlyMap<CreditEntryReason, { settle: CreditEntryReason; release: CreditEntryReason }> = new Map(
-  Object.values(REASONS).map(({ hold, settle, release }) => [hold, { settle, release }]),
-);
+export const HOLD_LEDGERS: ReadonlyMap<string, { hold: CreditEntryReason; settle: CreditEntryReason; release: CreditEntryReason }> = new Map(Object.entries(REASONS));
+
 /** Which ledger a `video` hold writes; every video hold, settlement and release names one. */
 type VideoLedger = 'video_script' | 'video_export';
 type SubLedger = 'chat_fee' | 'post_summary' | 'post_answer' | 'ai_answer' | VideoLedger;

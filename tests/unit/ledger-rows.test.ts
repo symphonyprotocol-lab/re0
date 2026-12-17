@@ -83,4 +83,31 @@ describe('the ledger rows', () => {
     expect(en).not.toContain('unused returned');
     expect(render(items)).toContain('<b>提问 · Hakone Travel Guide Assistant</b><small>帖子回答 · 实收 20</small>');
   });
+
+  it('names every folded charge the same way, by what was paid for, in both languages', () => {
+    const folded = (reason: EntryRow['reason'], settled: EntryRow['reason']) => row({ id: reason, reason, delta: -5, reeId: 'r', reeName: 'Kyoto', settled: { reason: settled, charged: 5 } });
+    const items = [
+      folded('synthesis_hold', 'synthesis_settle'),
+      folded('post_hold', 'post_settle'),
+      folded('verify_hold', 'verify_settle'),
+      folded('ai_answer_hold', 'ai_answer_settle'),
+      folded('knowledge_hold', 'knowledge_settle'),
+      folded('self_test_hold', 'self_test_fee'),
+      folded('query_fee_paid', 'query_fee_paid'),
+      folded('video_export', 'video_export'),
+    ];
+    const titles = (html: string) => [...html.matchAll(/<b>([^<]*) · Kyoto<\/b><small>([^<]*)<\/small>/g)].map((match) => `${match[1]} | ${match[2]}`);
+    expect(titles(render(items, { locale: 'en' }))).toEqual([
+      'Round-table synthesis | Charged 5',
+      'Public post | Charged 5',
+      'Citation check | Charged 5',
+      'AI general answer | Charged 5',
+      'Knowledge processing | Charged 5',
+      'Pre-publish self-test | Charged 5',
+      'Query fee | Charged 5',
+      'Video export | Charged 5',
+    ]);
+    expect(titles(render(items))).toEqual(['圆桌综合', '公开帖子', '核对引用', 'AI 通用回答', '知识处理', '发布自测', '查询费', '视频导出'].map((title) => `${title} | 实收 5`));
+  });
 });
+

@@ -170,6 +170,9 @@ export function settlementFromNote(note: string | null | undefined): { charged: 
  */
 const CHARGE_SETTLEMENTS: ReadonlySet<string> = new Set(['query_base', 'query_fee_paid', 'verify_settle', 'synthesis_settle', 'post_settle', 'ai_answer_settle', 'knowledge_settle', 'bounty_run_fee', 'self_test_fee', 'video_script', 'video_export']);
 
+/** Whether a settlement's reason is a charge for something used (not a payout or a deduction paid). */
+export const isChargeSettlement = (reason: string): boolean => CHARGE_SETTLEMENTS.has(reason);
+
 /**
  * The one charge line a ledger row shows: what a settlement charged, and what
  * went back when it charged less than it held. Only a settlement's own row
@@ -177,9 +180,6 @@ const CHARGE_SETTLEMENTS: ReadonlySet<string> = new Set(['query_base', 'query_fe
  * (`settleHold` writes `released`) -- so a hold whose note quotes a title
  * that happens to end in 'charged X of Y' shows nothing.
  */
-/** Whether a settlement's reason is a charge for something used (not a payout or a deduction paid). */
-export const isChargeSettlement = (reason: string): boolean => CHARGE_SETTLEMENTS.has(reason);
-
 export function ledgerCharge(reason: string, note: string | null | undefined, delta: number): { charged: number; back: number } | null {
   if (!CHARGE_SETTLEMENTS.has(reason)) return null;
   const settled = settlementFromNote(note);

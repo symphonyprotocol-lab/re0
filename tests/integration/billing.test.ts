@@ -529,56 +529,162 @@ describeWithDb('the ledger list', () => {
     expect(chargedFromNote(settle?.note)).toBe(7);
   });
 
-  it('lists one row per change to the balance: a settlement that gave nothing back is its hold’s row', async () => {
+  /* The ledger as the list returns it: [reason, delta, settled, when]. */
+  const shape = (rows: Awaited<ReturnType<typeof billing.listEntries>>['items']) => rows.map((row) => [row.reason, row.delta, row.settled, row.createdAt]);
+  const at = (minutes: number) => new Date(during.getTime() + minutes * 60_000);
+  const iso = (minutes: number) => at(minutes).toISOString();
+
+  it('lists one row per change to the balance: a settlement that gave nothing back is its hold’s row, at its settlement', async () => {
     const userId = await newUser();
     const [ree] = await db().insert(schema.ree).values({ ownerId: userId, name: 'Hakone Travel Guide Assistant', slug: uniqueName('hakone') }).returning();
-    const at = (minutes: number) => new Date(during.getTime() + minutes * 60_000);
     const question = (refId: string, minutes: number) => db().transaction((tx) => placeHold(tx, { userId, kind: 'post', ledger: 'post_answer', amount: 20, refId, reeId: ree!.id, note: 'post answer' }, at(minutes)));
     /* Answered: charged all 20, nothing back. */
-    const answered = randomUUID();
-    const full = await question(answered, 0);
+    const full = await question(randomUUID(), 0);
     await db().transaction((tx) => settleHold(tx, full, 20, { note: 'post answer' }, at(1)));
     /* Charged 15 of 20: 5 came back, a row of its own. */
     const partial = await question(randomUUID(), 2);
     await db().transaction((tx) => settleHold(tx, partial, 15, { note: 'post answer' }, at(3)));
     /* The same thing asked twice: the first went unanswered and was returned, the second was charged in full. */
     const twice = randomUUID();
-    await db().transaction(async (tx) => releaseHold(tx, await placeHold(tx, { userId, kind: 'post', ledger: 'post_answer', amount: 20, refId: twice, reeId: ree!.id, note: 'post answer' }, at(4)), {}, at(5)));
+    const first = await question(twice, 4);
+    await db().transaction((tx) => releaseHold(tx, first, {}, at(5)));
     const again = await question(twice, 6);
     await db().transaction((tx) => settleHold(tx, again, 20, { note: 'post answer' }, at(7)));
     /* A knowledge hold topped up before it was charged in full: two rows, one charge. */
-    const source = randomUUID();
-    const knowledge = await db().transaction((tx) => placeHold(tx, { userId, kind: 'knowledge', amount: 10, refId: source, note: 'Handbook.pdf' }, at(8)));
+    const knowledge = await db().transaction((tx) => placeHold(tx, { userId, kind: 'knowledge', amount: 10, refId: randomUUID(), note: 'Handbook.pdf' }, at(8)));
     await db().transaction((tx) => reserveKnowledgeUsage(tx, knowledge, 15, { reeId: null, note: 'Handbook.pdf' }, at(9)));
     await db().transaction((tx) => settleHold(tx, knowledge, 15, { note: 'Handbook.pdf' }, at(10)));
-    /* A charge nothing could pay records a debt: a zero row that stays. */
-    await db().insert(schema.creditEntry).values({ userId, reason: 'storage_charge', delta: 0, note: 'Knowledge storage: 497 owed', createdAt: at(11) });
+    /* Still open: a reservation at its own time. */
+    await question(randomUUID(), 11);
 
     const all = await billing.listEntries(userId, { activity: 'all', page: 1, size: 50 });
-    const rows = all.items;
-    /* The writes keep every settlement (answers are counted by them); the list shows none that moved nothing. */
-    expect(await db().select().from(schema.creditEntry).where(and(eq(schema.creditEntry.userId, userId), eq(schema.creditEntry.delta, 0)))).toHaveLength(4);
-    expect(rows.filter((row) => row.delta === 0).map((row) => row.reason)).toEqual(['storage_charge']);
-    expect(all.total).toBe(rows.length);
-    expect(rows.reduce((sum, row) => sum + row.delta, 0)).toBe(await balanceOf(db(), userId, at(12)));
-
-    const holds = rows.filter((row) => row.reason === 'query_hold');
-    const byRef = (refId: string) => holds.filter((row) => row.refId === refId).map((row) => row.settled);
-    expect(byRef(answered)).toEqual([{ reason: 'query_base', charged: 20 }]);
-    expect(holds.find((row) => !row.settled && row.refId !== twice)?.delta).toBe(-20);
-    expect(rows.find((row) => row.reason === 'query_base')).toMatchObject({ delta: 5, sources: [{ source: 'welcome', amount: 5 }] });
-    /* Newest first: the charged second ask, then the returned first one. */
-    expect(byRef(twice)).toEqual([{ reason: 'query_base', charged: 20 }, null]);
-    expect(rows.filter((row) => row.reason === 'knowledge_hold').map((row) => row.settled)).toEqual([
-      { reason: 'knowledge_settle', charged: null },
-      { reason: 'knowledge_settle', charged: null },
+    const answered = { reason: 'query_base', charged: 20 };
+    const processed = { reason: 'knowledge_settle', charged: null };
+    expect(shape(all.items)).toEqual([
+      ['query_hold', -20, null, iso(11)],
+      ['knowledge_hold', -5, processed, iso(10)],
+      ['knowledge_hold', -10, processed, iso(10)],
+      ['query_hold', -20, answered, iso(7)],
+      ['query_refund', 20, null, iso(5)],
+      ['query_hold', -20, null, iso(4)],
+      ['query_base', 5, null, iso(3)],
+      ['query_hold', -20, null, iso(2)],
+      ['query_hold', -20, answered, iso(1)],
+      ['welcome', WELCOME_CREDITS, null, '2026-10-01T00:00:00.000Z'],
     ]);
+    expect(all.items.find((row) => row.reason === 'query_base')!.sources).toEqual([{ source: 'welcome', amount: 5 }]);
+    expect(all.total).toBe(10);
+    /* The writes keep every settlement (answers are counted by them); the list shows none that moved nothing. */
+    expect(await db().select().from(schema.creditEntry).where(and(eq(schema.creditEntry.userId, userId), eq(schema.creditEntry.delta, 0)))).toHaveLength(3);
+    expect(all.items.reduce((sum, row) => sum + row.delta, 0)).toBe(await balanceOf(db(), userId, at(12)));
 
-    /* The filters and the summary agree with the rows: spending counts each charge once, at settlement. */
+    /* The filters and the figures agree with the rows: spending counts each charge once, at settlement. */
     const spend = await billing.listEntries(userId, { activity: 'spend', page: 1, size: 50 });
-    expect(spend.total).toBe(rows.filter((row) => row.reason !== 'welcome').length);
+    expect(shape(spend.items)).toEqual(shape(all.items.filter((row) => row.reason !== 'welcome')));
     expect(spend.summary.spend).toBe(20 + 15 + 20 + 15);
     expect(all.summary).toEqual(spend.summary);
+    expect((await billing.listEntries(userId, { activity: 'income', page: 1, size: 50 })).total).toBe(0);
+    /* Search finds a folded row by its hold's note and its Ree. */
+    expect(shape((await billing.listEntries(userId, { activity: 'all', page: 1, size: 50, q: 'Handbook' })).items)).toEqual(shape(all.items.filter((row) => row.reason === 'knowledge_hold')));
+    expect((await billing.listEntries(userId, { activity: 'all', page: 1, size: 50, q: 'Hakone' })).total).toBe(7);
+  });
+
+  it('pairs a resumed run’s hold with its own closing, not the run before it', async () => {
+    for (const closedLater of [false, true]) {
+      const userId = await newUser();
+      const source = randomUUID();
+      const hold = (minutes: number) => db().transaction((tx) => placeHold(tx, { userId, kind: 'knowledge', amount: 30, refId: source, note: 'Handbook.pdf' }, at(minutes)));
+      /* The stale run's hold; the resumed run holds again, and the stale run's charge lands then or after. */
+      const stale = await hold(0);
+      const resumed = await hold(10);
+      await db().transaction((tx) => settleHold(tx, stale, 30, { note: 'Handbook.pdf' }, at(closedLater ? 12 : 10)));
+      const pending = await billing.listEntries(userId, { activity: 'spend', page: 1, size: 50 });
+      /* The resumed run's hold is still open: a reservation, whichever came first at one time. */
+      expect(shape(pending.items)).toEqual(
+        closedLater
+          ? [['knowledge_hold', -30, { reason: 'knowledge_settle', charged: 30 }, iso(12)], ['knowledge_hold', -30, null, iso(10)]]
+          : [['knowledge_hold', -30, null, iso(10)], ['knowledge_hold', -30, { reason: 'knowledge_settle', charged: 30 }, iso(10)]],
+      );
+      /* The resumed run then charges in full: its own row becomes its charge. */
+      await db().transaction((tx) => settleHold(tx, resumed, 30, { note: 'Handbook.pdf' }, at(20)));
+      const done = await billing.listEntries(userId, { activity: 'spend', page: 1, size: 50 });
+      expect(done.items.map((row) => [row.settled, row.createdAt])).toEqual([
+        [{ reason: 'knowledge_settle', charged: 30 }, iso(20)],
+        [{ reason: 'knowledge_settle', charged: 30 }, iso(closedLater ? 12 : 10)],
+      ]);
+      expect(done.summary.spend).toBe(60);
+    }
+  });
+
+  it('leaves out holds and returns of nothing, and keeps a row that records a debt', async () => {
+    const userId = await newUser();
+    /* A run that cost nothing: held 0, then returned 0 or settled at 0. */
+    const free = await db().transaction((tx) => placeHold(tx, { userId, kind: 'knowledge', amount: 0, refId: randomUUID(), note: 'Profile' }, at(0)));
+    await db().transaction((tx) => releaseHold(tx, free, {}, at(1)));
+    const switched = await db().transaction((tx) => placeHold(tx, { userId, kind: 'knowledge', amount: 0, refId: randomUUID(), note: 'Model switch' }, at(2)));
+    await db().transaction((tx) => settleHold(tx, switched, 0, { note: 'Model switch' }, at(3)));
+    /* What the balance could not cover is owed: a zero row that stays, as written. */
+    await db().insert(schema.creditEntry).values([
+      { userId, reason: 'knowledge_hold', delta: 0, refId: randomUUID(), note: 'Handbook.pdf: 12 owed', createdAt: at(4) },
+      { userId, reason: 'storage_charge', delta: 0, note: 'Knowledge storage: 497 owed', createdAt: at(5) },
+    ]);
+    const all = await billing.listEntries(userId, { activity: 'all', page: 1, size: 50 });
+    expect(shape(all.items)).toEqual([
+      ['storage_charge', 0, null, iso(5)],
+      ['knowledge_hold', 0, null, iso(4)],
+      ['welcome', WELCOME_CREDITS, null, '2026-10-01T00:00:00.000Z'],
+    ]);
+    expect(all.total).toBe(3);
+  });
+
+  it('dates a charge that crosses midnight (UTC+8) on the day it was settled, as the spending figure does', async () => {
+    const userId = await newUser();
+    const night = (iso: string) => new Date(iso);
+    /* 23:58 on 2 November in UTC+8, settled at 00:03 on the 3rd. */
+    const crossing = await db().transaction((tx) => placeHold(tx, { userId, kind: 'post', ledger: 'post_answer', amount: 20, refId: randomUUID(), note: 'post answer' }, night('2026-11-02T15:58:00Z')));
+    await db().transaction((tx) => settleHold(tx, crossing, 20, { note: 'post answer' }, night('2026-11-02T16:03:00Z')));
+    /* Another held at 23:59 and still open stays on the 2nd as a reservation. */
+    await db().transaction((tx) => placeHold(tx, { userId, kind: 'post', ledger: 'post_answer', amount: 20, refId: randomUUID(), note: 'post answer' }, night('2026-11-02T15:59:00Z')));
+    const day = (date: string) => billing.listEntries(userId, { activity: 'all', page: 1, size: 50, period: 'day', date });
+    const second = await day('2026-11-02');
+    expect(shape(second.items)).toEqual([['query_hold', -20, null, '2026-11-02T15:59:00.000Z']]);
+    expect(second.summary.spend).toBe(0);
+    const third = await day('2026-11-03');
+    expect(shape(third.items)).toEqual([['query_hold', -20, { reason: 'query_base', charged: 20 }, '2026-11-02T16:03:00.000Z']]);
+    expect(third.summary.spend).toBe(20);
+    expect((await billing.listEntries(userId, { activity: 'all', page: 1, size: 50, period: 'week', date: '2026-11-03' })).total).toBe(2);
+  });
+
+  it('pages folded rows in the order it shows them', async () => {
+    const userId = await newUser();
+    for (let i = 0; i < 60; i += 1) {
+      /* Held in reverse, settled in order: the order shown is by settlement. */
+      const hold = await db().transaction((tx) => placeHold(tx, { userId, kind: 'post', ledger: 'post_answer', amount: 1, refId: randomUUID(), note: `question ${i}` }, at(-i)));
+      await db().transaction((tx) => settleHold(tx, hold, 1, { note: `question ${i}` }, at(100 + i)));
+    }
+    const first = await billing.listEntries(userId, { activity: 'spend', page: 1, size: 50 });
+    const second = await billing.listEntries(userId, { activity: 'spend', page: 2, size: 50 });
+    expect(first.total).toBe(60);
+    expect(first.items.map((row) => row.note)).toEqual(Array.from({ length: 50 }, (_, i) => `question ${59 - i}`));
+    expect(second.items.map((row) => row.note)).toEqual(Array.from({ length: 10 }, (_, i) => `question ${9 - i}`));
+    expect([...first.items, ...second.items].every((row) => row.settled?.charged === 1)).toBe(true);
+    expect(first.summary.spend).toBe(60);
+  });
+
+  it('counts a query fee when it is settled, and not one that came back', async () => {
+    const userId = await newUser();
+    const fee = (minutes: number) => db().transaction((tx) => placeHold(tx, { userId, kind: 'post', ledger: 'chat_fee', amount: 7, refId: randomUUID(), note: 'Fee Ree' }, at(minutes)));
+    const paid = await fee(0);
+    await db().transaction((tx) => settleHold(tx, paid, 7, { ledger: 'chat_fee', note: 'Fee Ree' }, at(1)));
+    const returned = await fee(2);
+    await db().transaction((tx) => releaseHold(tx, returned, { ledger: 'chat_fee' }, at(3)));
+    const all = await billing.listEntries(userId, { activity: 'spend', page: 1, size: 50 });
+    expect(shape(all.items)).toEqual([
+      ['query_refund', 7, null, iso(3)],
+      ['query_fee_paid', -7, null, iso(2)],
+      ['query_fee_paid', -7, { reason: 'query_fee_paid', charged: 7 }, iso(1)],
+    ]);
+    expect(all.summary.spend).toBe(7);
   });
 
   it('leaves query income out for an official account, server side, so pages stay right', async () => {
