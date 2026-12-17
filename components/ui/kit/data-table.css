@@ -6,6 +6,7 @@
 .ui-table-row.is-selected { background: var(--color-re-coral-50); }
 .ui-table-row.is-head button { display: inline-flex; align-items: center; gap: 4px; color: inherit; font: inherit; cursor: pointer; }
 .ui-table-row.is-head button svg { width: 12px; height: 12px; }
+.ui-table-foot { display: block; padding: 8px 12px; border-top: 1px solid var(--color-re-line); color: var(--color-re-muted); font-size: 12px; font-weight: 700; }
 .ui-table-row input[type='checkbox'] { width: 18px; height: 18px; margin: 0; accent-color: var(--color-re-coral-600); }
 
 @media (max-width: 880px) {
@@ -14,4 +15,11 @@
   .ui-table-row > span[data-l]::before { content: attr(data-l); display: block; color: var(--color-re-muted); font-size: 11px; font-weight: 800; }
   .ui-table-row > .is-wide { grid-column: 1 / -1; }
   .ui-table-row > .is-wide::before { display: none !important; }
+}
+/* `stack="phone"`: still a table above 680px (account.css's phone width); only a phone gets the stacked cells above. */
+@media (min-width: 681px) and (max-width: 880px) {
+  .ui-table.is-stack-phone .ui-table-row { grid-template-columns: var(--ui-table-cols); padding: 8px 12px; }
+  .ui-table.is-stack-phone .ui-table-row.is-head { display: grid; }
+  .ui-table.is-stack-phone .ui-table-row > span[data-l]::before { content: none; }
+  .ui-table.is-stack-phone .ui-table-row > .is-wide { grid-column: auto; }
 }
