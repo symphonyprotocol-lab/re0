@@ -16,10 +16,11 @@ import type { RedemptionHistory, RedemptionHistoryRow } from '@/lib/services/red
 vi.mock('next/navigation', () => ({ usePathname: () => '/settings', useRouter: () => ({ refresh: () => {}, push: () => {} }), useSearchParams: () => new URLSearchParams('tab=redeem') }));
 
 const { RedeemHistory } = await import('@/components/billing/redeem-history');
+const { afterRedeemed } = await import('@/components/billing/redeem-card');
 
 const start = new Date('2027-01-10T08:00:00Z');
 const end = new Date('2027-07-10T08:00:00Z');
-const plan = { startsAt: start, endsAt: end, months: 6, revokedAt: null };
+const plan = { startsAt: start, endsAt: end, months: 6 };
 
 describe('a redeemed Plan’s progress', () => {
   it('waits for its start when queued behind another Plan', () => {
@@ -41,10 +42,6 @@ describe('a redeemed Plan’s progress', () => {
     expect(redeemedPlanProgress(plan, 5, new Date('2028-01-01T00:00:00Z'))).toMatchObject({ state: 'finished', credited: 5 });
   });
 
-  it('has ended once taken back, even before its end', () => {
-    const revokedAt = new Date('2027-03-01T00:00:00Z');
-    expect(redeemedPlanProgress({ ...plan, revokedAt }, 2, new Date('2027-04-01T00:00:00Z'))).toEqual({ state: 'ended', credited: 2, months: 6, endedAt: revokedAt });
-  });
 });
 
 const now = Date.parse('2027-02-20T00:00:00Z');
@@ -66,7 +63,7 @@ const planRow = (o: Partial<RedemptionHistoryRow> = {}): RedemptionHistoryRow =>
   kind: 'plan',
   packQuantity: null,
   credits: 50_000,
-  plan: { months: 6, startsAt: start.toISOString(), endsAt: end.toISOString(), revokedAt: null, credited: 2 },
+  plan: { months: 6, startsAt: start.toISOString(), endsAt: end.toISOString(), credited: 2 },
   creditsAdded: 100_000,
   ...o,
 });
@@ -107,7 +104,7 @@ describe('the History card', () => {
   });
 
   it('counts one Pack and one month in the singular', () => {
-    const html = render('en', history([pack({ packQuantity: 1 }), planRow({ plan: { months: 1, startsAt: start.toISOString(), endsAt: '2027-02-10T08:00:00.000Z', revokedAt: null, credited: 1 } })]));
+    const html = render('en', history([pack({ packQuantity: 1 }), planRow({ plan: { months: 1, startsAt: start.toISOString(), endsAt: '2027-02-10T08:00:00.000Z', credited: 1 } })]));
     expect(html).toContain('>1 Pack<');
     expect(html).toContain('>Plan · 1 month<');
   });
@@ -120,11 +117,11 @@ describe('the History card', () => {
       expect(running).toContain(fill(h.progress, { credited: '2', months: '6' }));
       expect(running).toContain(fill(h.next, { date: formatDate('2027-03-10T08:00:00Z', locale) }));
 
-      const queued = render(locale, history([planRow({ plan: { months: 3, startsAt: '2027-03-01T00:00:00.000Z', endsAt: '2027-06-01T00:00:00.000Z', revokedAt: null, credited: 0 }, creditsAdded: 0 })]));
+      const queued = render(locale, history([planRow({ plan: { months: 3, startsAt: '2027-03-01T00:00:00.000Z', endsAt: '2027-06-01T00:00:00.000Z', credited: 0 }, creditsAdded: 0 })]));
       expect(queued).toContain(h.state.queued);
       expect(queued).toContain(fill(h.starts, { date: formatDate('2027-03-01T00:00:00Z', locale) }));
 
-      const done = render(locale, history([planRow({ plan: { months: 1, startsAt: '2026-12-01T00:00:00.000Z', endsAt: '2027-01-01T00:00:00.000Z', revokedAt: null, credited: 1 } })]));
+      const done = render(locale, history([planRow({ plan: { months: 1, startsAt: '2026-12-01T00:00:00.000Z', endsAt: '2027-01-01T00:00:00.000Z', credited: 1 } })]));
       expect(done).toContain(h.state.finished);
       expect(done).toContain(fill(h.progressOne, { credited: '1' }));
     }
@@ -134,5 +131,23 @@ describe('the History card', () => {
     const html = render('en', history([pack()], { total: 45, page: 2, size: 20 }));
     expect(html).toContain('href="/settings?tab=redeem&amp;page=3#redeem-history"');
     expect(html).toContain('href="/settings?tab=redeem#redeem-history"');
+  });
+});
+
+describe('after a redemption', () => {
+  const run = (href: string) => {
+    const calls: string[] = [];
+    afterRedeemed(href, (url) => calls.push(`replace ${url.pathname}${url.search}${url.hash}`), () => calls.push('refresh'));
+    return calls;
+  };
+
+  it('takes the spent code and History’s page out of the address, then refreshes', () => {
+    expect(run('http://localhost/settings?tab=redeem&code=ABCD-EFGH-JKMN&page=3#redeem-history')).toEqual(['replace /settings?tab=redeem#redeem-history', 'refresh']);
+    expect(run('http://localhost/settings?tab=redeem&page=2')).toEqual(['replace /settings?tab=redeem', 'refresh']);
+    expect(run('http://localhost/settings?code=ABCD&tab=redeem')).toEqual(['replace /settings?tab=redeem', 'refresh']);
+  });
+
+  it('only refreshes when the address holds neither', () => {
+    expect(run('http://localhost/settings?tab=redeem')).toEqual(['refresh']);
   });
 });

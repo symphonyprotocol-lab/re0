@@ -9,9 +9,9 @@ import { DataTable } from '@/components/ui/kit/data-table';
 import { ListPager } from '@/components/ui/kit/list-pager';
 import { Badge, StateCard } from '@/components/ui/kit/parts';
 
-type Tone = 'ok' | 'info' | 'mute' | 'err';
+type Tone = 'ok' | 'info' | 'mute';
 
-const TONES: Record<RedeemedPlanProgress['state'], Tone> = { queued: 'info', running: 'ok', finished: 'mute', ended: 'err' };
+const TONES: Record<RedeemedPlanProgress['state'], Tone> = { queued: 'info', running: 'ok', finished: 'mute' };
 
 /**
  * The Redeem tab's 兑换记录, under the code field: the user's own
@@ -39,7 +39,7 @@ export function RedeemHistory({ history, now }: { history: RedemptionHistory; no
   const status = (row: RedemptionHistoryRow) => {
     if (!row.plan) return { tone: 'ok' as Tone, label: h.state.credited, lines: [] as string[] };
     const progress = redeemedPlanProgress(
-      { startsAt: new Date(row.plan.startsAt), endsAt: new Date(row.plan.endsAt), months: row.plan.months, revokedAt: row.plan.revokedAt ? new Date(row.plan.revokedAt) : null },
+      { startsAt: new Date(row.plan.startsAt), endsAt: new Date(row.plan.endsAt), months: row.plan.months },
       row.plan.credited,
       new Date(now),
     );
@@ -49,9 +49,7 @@ export function RedeemHistory({ history, now }: { history: RedemptionHistory; no
         ? [fill(h.starts, { date: date(progress.startsAt) })]
         : progress.state === 'running'
           ? [credited, progress.nextAt ? fill(h.next, { date: date(progress.nextAt) }) : fill(h.lastMonth, { date: date(progress.endsAt) })]
-          : progress.state === 'finished'
-            ? [credited]
-            : [credited, fill(h.endedOn, { date: date(progress.endedAt) })];
+          : [credited];
     return { tone: TONES[progress.state], label: h.state[progress.state], lines };
   };
 
@@ -63,7 +61,7 @@ export function RedeemHistory({ history, now }: { history: RedemptionHistory; no
         <>
           <DataTable
             label={h.title}
-            className="acct-ledger-table bill-redeem-history"
+            className="acct-ledger-table"
             stack="phone"
             columns="minmax(0, 0.9fr) minmax(0, 0.8fr) minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(0, 0.9fr)"
             head={[h.date, h.code, h.gave, h.status, h.credits]}

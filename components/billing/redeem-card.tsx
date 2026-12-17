@@ -33,6 +33,23 @@ export function redeemLockedUntil(body: { error?: string; retryAfter?: number },
   return body.error === 'too_many_attempts' ? now + Math.max(1, body.retryAfter ?? 60) * 1000 : null;
 }
 
+/**
+ * After a redemption, in this order: a code that came in the address
+ * (`/redeem?code=`) is spent, so it leaves the address (out of the browser
+ * history and of the next reload), and so does 兑换记录's `page`; then the
+ * refresh redraws the balance and 兑换记录 on its first page, where the new
+ * redemption is.
+ */
+export function afterRedeemed(href: string, replace: (url: URL) => void, refresh: () => void): void {
+  const url = new URL(href);
+  if (url.searchParams.has('code') || url.searchParams.has('page')) {
+    url.searchParams.delete('code');
+    url.searchParams.delete('page');
+    replace(url);
+  }
+  refresh();
+}
+
 export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
   const { t, locale } = useI18n();
   const r = t.billing.redeem;
@@ -87,17 +104,7 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
       }
       setMessage({ ok: true, text: success(body) });
       setCode('');
-      /*
-       * A code that came in the address (`/redeem?code=`) is spent: keep it out of the history and of the next reload.
-       * The refresh redraws 兑换记录 too, on its first page, where the new redemption is.
-       */
-      const url = new URL(window.location.href);
-      if (url.searchParams.has('code') || url.searchParams.has('page')) {
-        url.searchParams.delete('code');
-        url.searchParams.delete('page');
-        window.history.replaceState(null, '', url);
-      }
-      router.refresh();
+      afterRedeemed(window.location.href, (url) => window.history.replaceState(null, '', url), () => router.refresh());
     } catch {
       setMessage({ ok: false, text: r.errors.generic });
     } finally {

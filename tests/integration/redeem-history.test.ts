@@ -78,7 +78,7 @@ describeWithDb('the Redeem history', () => {
       kind: 'plan',
       packQuantity: null,
       credits: plan.credits,
-      plan: { months: 3, startsAt: t0.toISOString(), endsAt: '2027-11-10T08:00:00.000Z', revokedAt: null, credited: 1 },
+      plan: { months: 3, startsAt: t0.toISOString(), endsAt: '2027-11-10T08:00:00.000Z', credited: 1 },
       creditsAdded: plan.credits,
     });
     /* Nothing that would give the code away or speaks of the batch. */
@@ -98,7 +98,7 @@ describeWithDb('the Redeem history', () => {
     await use(userId, second.code, new Date(t0.getTime() + HOUR));
     const rows = async (at: Date) => {
       const { items } = await redeem.redemptionHistory(userId, { page: 1, size: 20 });
-      return items.map((row) => ({ last4: row.last4, added: row.creditsAdded, ...redeemedPlanProgress({ startsAt: new Date(row.plan!.startsAt), endsAt: new Date(row.plan!.endsAt), months: row.plan!.months, revokedAt: null }, row.plan!.credited, at) }));
+      return items.map((row) => ({ last4: row.last4, added: row.creditsAdded, ...redeemedPlanProgress({ startsAt: new Date(row.plan!.startsAt), endsAt: new Date(row.plan!.endsAt), months: row.plan!.months }, row.plan!.credited, at) }));
     };
 
     expect(await rows(new Date(t0.getTime() + 2 * HOUR))).toEqual([

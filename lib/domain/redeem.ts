@@ -256,23 +256,22 @@ export function redeemedPlanEnd(startsAt: Date, months: number): Date {
 /**
  * Where a redeemed Plan stands on the user's Redeem history: waiting for
  * an earlier Plan to end (`queued`), under way with the next month's
- * start, or the last month under way (`nextAt` null), over (`finished`),
- * or taken back (`ended`, once a revoke exists). `credited` is how many of
- * its months have been issued, counted from the grants.
+ * start, or the last month under way (`nextAt` null), or over
+ * (`finished`). Nothing revokes a redemption today, so there is no
+ * taken-back state. `credited` is how many of its months have been
+ * issued, counted from the grants.
  */
 export type RedeemedPlanProgress =
   | { state: 'queued'; credited: number; months: number; startsAt: Date }
   | { state: 'running'; credited: number; months: number; nextAt: Date | null; endsAt: Date }
-  | { state: 'finished'; credited: number; months: number; endsAt: Date }
-  | { state: 'ended'; credited: number; months: number; endedAt: Date };
+  | { state: 'finished'; credited: number; months: number; endsAt: Date };
 
 export function redeemedPlanProgress(
-  plan: { startsAt: Date; endsAt: Date; months: number; revokedAt: Date | null },
+  plan: { startsAt: Date; endsAt: Date; months: number },
   credited: number,
   now: Date,
 ): RedeemedPlanProgress {
   const months = plan.months;
-  if (plan.revokedAt) return { state: 'ended', credited, months, endedAt: plan.revokedAt };
   if (now.getTime() >= plan.endsAt.getTime()) return { state: 'finished', credited, months, endsAt: plan.endsAt };
   if (now.getTime() < plan.startsAt.getTime()) return { state: 'queued', credited, months, startsAt: plan.startsAt };
   const index = redeemedPeriodIndexAt(plan, now) ?? 0;

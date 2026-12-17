@@ -375,7 +375,7 @@ export interface RedemptionHistoryRow {
   packQuantity: number | null;
   /** A Pack's credits, or a Plan's credits per month. */
   credits: number;
-  plan: { months: number; startsAt: string; endsAt: string; revokedAt: string | null; credited: number } | null;
+  plan: { months: number; startsAt: string; endsAt: string; credited: number } | null;
   /** What its grants added, all months so far. */
   creditsAdded: number;
 }
@@ -441,7 +441,6 @@ export async function redemptionHistory(userId: string, { page, size }: { page: 
               months: redemption.planMonths,
               startsAt: redemption.planStartsAt.toISOString(),
               endsAt: redemption.planEndsAt.toISOString(),
-              revokedAt: redemption.revokedAt?.toISOString() ?? null,
               credited: months ?? 0,
             }
           : null,
