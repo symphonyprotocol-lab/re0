@@ -93,8 +93,15 @@ export function previewRequest(question: string): AskRequest {
 /** What the preview found for the text in the box: how many Rees can answer and the first ones' ids; `unknown` until it has looked for this text, `failed` when it could not. */
 export type Matched = { total: number; ids: readonly string[] } | 'unknown' | 'failed';
 
-/** What a press of 发送 does. `look`: find the Rees for this text first, then plan again. */
-export type SendPlan = { to: 'search' | 'window' | 'login'; href: string } | { to: 'look' } | { to: 'ask'; form: AskForm };
+/**
+ * What a press of 发送 does. `look`: find the Rees for this text first,
+ * then plan again. `stop`: nothing is sent, and the box says why (the
+ * question is longer than a post may be, said before any request).
+ */
+export type SendPlan = { to: 'search' | 'window' | 'login'; href: string } | { to: 'look' } | { to: 'ask'; form: AskForm } | { to: 'stop'; refusal: AskRefusal };
+
+/** Longer than a post's question: the server would refuse it, so it is not sent (the post window's own limit, `askTextProblem`). */
+const tooLong = (question: string): SendPlan | null => (question.trim().length > POST_QUESTION_MAX ? { to: 'stop', refusal: { error: 'too_long' } } : null);
 
 /** One 发送 as the post window would send it with nothing else filled in: "公开问" (`/explore`'s 公开提问), or "一起问" the Rees shown (`rees`). */
 export function quickAskForm(visibility: AskVisibility, question: string, rees: readonly PrivateReeOption[] = []): AskForm {
@@ -122,8 +129,10 @@ export function homeSearchHref({ text, visibility }: AskDraft): string | null {
  *   shown, or when none can be asked, the private window opens and nothing
  *   is sent: a price is only ever paid once it was on screen.
  *
- * A visitor's public draft is searched for, a private one signs in first;
- * the draft waits in this tab, so neither address has it.
+ * A question longer than a post's is not sent (`stop`, the post window's
+ * limit message) before any request is made. A visitor's public draft is
+ * searched for, a private one signs in first; the draft waits in this
+ * tab, so neither address has it.
  *
  * Nothing about the send is in any address: the post opens at its own,
  * so going back, reloading or sharing it never sends again.
@@ -141,14 +150,14 @@ export function homeSend({ draft, owner, pathname, params, matched = 'unknown', 
   const search = homeSearchHref(draft);
   if (owner === null) return search ? { to: 'search', href: search } : { to: 'login', href: HOME_LOGIN };
   if (search) return planPublic(draft.text, search, matched);
-  if (typeof matched !== 'string' && matched.total > 0 && rees?.length) return { to: 'ask', form: quickAskForm('private', draft.text, rees) };
+  if (typeof matched !== 'string' && matched.total > 0 && rees?.length) return tooLong(draft.text) ?? { to: 'ask', form: quickAskForm('private', draft.text, rees) };
   return { to: 'window', href: composeHref(pathname, params, { compose: 'private' }) };
 }
 
 function planPublic(question: string, search: string, matched: Matched): SendPlan {
-  if (matched === 'unknown') return { to: 'look' };
+  if (matched === 'unknown') return tooLong(question) ?? { to: 'look' };
   if (matched === 'failed' || matched.total === 0) return { to: 'search', href: search };
-  return { to: 'ask', form: quickAskForm('public', question) };
+  return tooLong(question) ?? { to: 'ask', form: quickAskForm('public', question) };
 }
 
 /**

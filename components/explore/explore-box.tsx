@@ -18,13 +18,15 @@ export type BoxStatus = { kind: 'idle' } | { kind: 'found'; n: string; count: nu
  * that asks them: `exploreSend`). It follows `value` (back, forward,
  * another search) unless something was typed since.
  */
-export function ExploreBox({ value, busy = false, status, onSearch, sendLabel, problem }: {
+export function ExploreBox({ value, busy = false, locked = false, status, onSearch, sendLabel, problem }: {
   value: string;
   busy?: boolean;
+  /** 发送 is asking: the text stays as it was sent. */
+  locked?: boolean;
   status: BoxStatus;
   onSearch: (q: string) => void;
-  /** What 发送 does, when it is more than a search: its name and tooltip. */
-  sendLabel?: string;
+  /** What 发送 would do with this text, when it is more than a search: its name and tooltip. */
+  sendLabel?: (q: string) => string | undefined;
   /** Why the last 发送 did not ask, under the box. */
   problem?: ReactNode;
 }) {
@@ -46,6 +48,7 @@ export function ExploreBox({ value, busy = false, status, onSearch, sendLabel, p
   }, [q]);
 
   const text = q.trim();
+  const named = sendLabel?.(q);
   function submit(event?: FormEvent) {
     event?.preventDefault();
     if (!text) return;
@@ -74,6 +77,7 @@ export function ExploreBox({ value, busy = false, status, onSearch, sendLabel, p
           maxLength={4000}
           autoComplete="off"
           enterKeyHint={sendLabel ? 'send' : 'search'}
+          readOnly={locked}
           placeholder={examples[placeholder % examples.length]}
           onKeyDown={key}
           onChange={(event) => {
@@ -81,7 +85,7 @@ export function ExploreBox({ value, busy = false, status, onSearch, sendLabel, p
             setQ(event.target.value.replace(/\n/g, ' '));
           }}
         />
-        <button type="submit" className="xpl-go" disabled={!text || busy} aria-busy={busy || undefined} aria-label={sendLabel ?? h.send} title={sendLabel}>
+        <button type="submit" className="xpl-go" disabled={!text || busy} aria-busy={busy || undefined} aria-label={named ?? h.send} title={named}>
           <Icon name="send" className="" />
           <span className="xpl-go-t">{h.send}</span>
         </button>

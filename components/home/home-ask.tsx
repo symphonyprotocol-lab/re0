@@ -7,7 +7,8 @@ import { POST_MAX_ANSWERS, POST_QUESTION_MAX, PRIVATE_POST_SUGGESTIONS, type Pri
 import { openingAsk, openingAskFrom, preloadsAskBox } from '@/components/ask/compose-link';
 import { HOME_DRAFT, keepAskDraft, readAskDraft, typedOnHome, type AskDraft, type AskOwner } from '@/components/ask/drafts';
 import { afterRefusal, HOME_LOGIN, homeSearchHref, homeSend, lookUpMatches, matchedFrom, privateReesRequest, quickAsker, shouldLookUp, type Preview } from '@/components/ask/flow';
-import { composeHref, privateMaxCost, publishedPostHref, type AskVisibility } from '@/components/ask/rules';
+import { composeHref, privateMaxCost, type AskVisibility } from '@/components/ask/rules';
+import { leaveForPost, sendName, sendNow, type SendNowParts } from '@/components/ask/send-now';
 import { useNavigationRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
@@ -77,9 +78,8 @@ function Box({ samples, owner, paused, idle, params }: HomeAskProps & { params: 
   const { text: question, visibility } = draft;
   /* The private window is on its way: another press does not open it again. */
   const [opening, startOpening] = useTransition();
-  /* 发送 is asking, or looking for the Rees first: the box waits, and another press does nothing. The ref knows at once, before a render. */
+  /* 发送 is asking, or looking for the Rees first: the box and its other ways to ask wait (`sendNow`). */
   const [asking, setAsking] = useState(false);
-  const pressed = useRef(false);
   const [ask] = useState(() => quickAsker({ fetch: (url, init) => fetch(url, init), mint: () => crypto.randomUUID() }));
   const [problem, setProblem] = useState<{ text: string; tone: 'err' | 'warn'; topUp: boolean } | null>(null);
   /* An input method is still composing a word. */
@@ -138,6 +138,8 @@ function Box({ samples, owner, paused, idle, params }: HomeAskProps & { params: 
   const matchesNow = found?.for === text && found.state === 'found' ? found.matches : null;
   const privateIds = visibility === 'private' && owner !== null && matchesNow ? matchesNow.items.slice(0, PRIVATE_POST_SUGGESTIONS).map((ree) => ree.id) : [];
   const [priced, setPriced] = useState<{ for: string; rees: PrivateReeOption[] } | null>(null);
+  /* Counted up to look them up again after a refusal (`requotes`). */
+  const [quoteTry, setQuoteTry] = useState(0);
   /* Looked up again for other text, even when the same Rees were found for it. */
   const privateKey = privateIds.length > 0 ? JSON.stringify([text, privateIds]) : '';
   useEffect(() => {
@@ -151,66 +153,65 @@ function Box({ samples, owner, paused, idle, params }: HomeAskProps & { params: 
     return () => {
       live = false;
     };
-  }, [privateKey]);
+  }, [privateKey, quoteTry]);
   const rees = privateKey && priced?.for === text ? priced.rees : null;
 
   const matched = matchedFrom(found?.for === text ? found : null);
   const send = homeSend({ draft, owner, pathname, params, matched, rees });
-  /* What the box says about a private draft, and 发送's name then; null for a public one. */
-  const priv = !send || visibility !== 'private' ? null : send.to === 'ask' ? h.private.ask.map((line) => fill(line, { credits: n(privateMaxCost(send.form.rees)) })) : send.to === 'login' || send.to === 'window' ? h.private[send.to] : null;
-  const sendLabel = owner !== null && visibility === 'public' && text ? fill(h.sendPublic, { max: POST_MAX_ANSWERS, fee: QUERY_BASE_FEE }) : priv?.[1];
+  /* What the box says about a private draft, and 发送's name then; null for a public one. A private ask names exactly the Rees it asks. */
+  const priv =
+    !send || visibility !== 'private'
+      ? null
+      : send.to === 'ask'
+        ? h.private.ask.map((line) => fill(line, { names: send.form.rees.map((ree) => ree.reeName).join(h.namesJoin), credits: n(privateMaxCost(send.form.rees)) }))
+        : send.to === 'login' || send.to === 'window'
+          ? h.private[send.to]
+          : null;
+  const sendLabel = owner !== null && visibility === 'public' ? sendName(t, send) : priv?.[1];
 
-  const submit = async (event?: FormEvent) => {
-    event?.preventDefault();
-    if (!send || opening || pressed.current) return;
-    pressed.current = true;
-    setProblem(null);
-    let plan = send;
-    if (plan.to === 'look') {
-      /* Pressed before the preview had looked: look now, then ask or search. The box waits, so the text is the one looked up. */
-      setAsking(true);
+  /* The parts of a press, as this render has them: the press reads them again after every wait. */
+  const parts = useRef<SendNowParts>(null!);
+  parts.current = {
+    plan: (looked) => homeSend({ draft, owner, pathname, params, matched: looked ?? matched, rees }),
+    look: async () => {
       const looked = await lookUpMatches(text, { fetch });
       const next: Found = { for: text, ...looked };
       if (looked.state === 'found') seen.set(text, next);
       setFound(next);
-      plan = homeSend({ draft, owner, pathname, params, matched: matchedFrom(looked), rees }) ?? plan;
-    }
-    if (plan.to === 'ask') {
-      setAsking(true);
-      const reply = await ask(plan.form);
-      if (reply.ok) {
-        /* Asked: the box stays busy until the post's page opens, and the draft is gone, so coming back shows an empty box. */
-        keepAskDraft(HOME_DRAFT, owner, null);
-        router.push(publishedPostHref(locale, reply.id));
-        return;
+      return matchedFrom(looked);
+    },
+    ask,
+    busy: setAsking,
+    clear: () => setProblem(null),
+    refused: (form, refusal) => setProblem(afterRefusal(t, locale, form?.rees ?? [], refusal ?? {}).problem),
+    requote: () => {
+      setPriced(null);
+      setQuoteTry((count) => count + 1);
+    },
+    asked: leaveForPost({ locale, push: (href) => router.push(href), draft: { owner } }),
+    follow: (plan) => {
+      if (plan.to === 'search') return router.push(plan.href);
+      save(draft);
+      if (plan.to === 'login') return router.push(plan.href);
+      /* Whatever was pressed, closing the window goes back to the box. */
+      if (box.current) {
+        box.current.focus({ preventScroll: true });
+        openingAskFrom(box.current);
       }
-      const after = afterRefusal(t, locale, plan.form.rees, reply.refusal ?? {});
-      /* A price went up: the new one is shown, and the next 发送 agrees to it. */
-      if (visibility === 'private' && reply.refusal?.error === 'price_changed') setPriced({ for: text, rees: after.rees });
-      setProblem(after.problem);
-      setAsking(false);
-      pressed.current = false;
-      return;
-    }
-    setAsking(false);
-    pressed.current = false;
-    if (plan.to === 'look') return;
-    if (plan.to === 'search') return router.push(plan.href);
-    save(draft);
-    if (plan.to === 'login') return router.push(plan.href);
-    /* Whatever was pressed, closing the window goes back to the box. */
-    if (box.current) {
-      box.current.focus({ preventScroll: true });
-      openingAskFrom(box.current);
-    }
-    const href = plan.href;
-    startOpening(() => router.push(href, { scroll: false }));
+      startOpening(() => router.push(plan.href, { scroll: false }));
+    },
+  };
+  const [press] = useState(() => sendNow(() => parts.current));
+  const submit = (event?: FormEvent) => {
+    event?.preventDefault();
+    if (opening) return;
+    void press.press();
   };
   const onKeyDown = (event: KeyboardEvent) => {
     /* Shift+Enter is a new line. */
     if (!isEnterKey(event)) return;
     event.preventDefault();
-    void submit();
+    submit();
   };
 
   /* Fewer letters than a search needs, or an answer for other text: still finding, with the last matches left in place until there are new ones. */
@@ -223,7 +224,11 @@ function Box({ samples, owner, paused, idle, params }: HomeAskProps & { params: 
       href={composeHref(pathname, params, { compose: as })}
       scroll={false}
       className={`front-act${as === 'public' ? ' is-first' : ''}`}
+      /* While 发送 asks, no second post from the window. */
+      aria-disabled={asking || undefined}
+      tabIndex={asking ? -1 : undefined}
       onClick={(event) => {
+        if (asking || press.pressed) return event.preventDefault();
         save({ text: question, visibility: as });
         openingAsk(event);
       }}
@@ -239,7 +244,7 @@ function Box({ samples, owner, paused, idle, params }: HomeAskProps & { params: 
 
   return (
     <>
-      <form role="search" className="front-box" aria-busy={asking || undefined} onSubmit={(event) => void submit(event)}>
+      <form role="search" className="front-box" aria-busy={asking || undefined} onSubmit={submit}>
         <div className="front-box-row">
           <Icon name="search" className="" />
           <textarea

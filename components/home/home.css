@@ -227,6 +227,11 @@
 .front-act.is-first small {
   color: #c3c6d8;
 }
+/* While 发送 asks: no second post from here. */
+.front-act[aria-disabled='true'] {
+  opacity: 0.55;
+  pointer-events: none;
+}
 
 .front-chips {
   display: flex;

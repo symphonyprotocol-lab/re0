@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useRef, useState, useTransition, type MouseEvent } from 'react';
 import { REE_CATEGORIES, type ReeCategory } from '@/lib/constants';
 import { explorePath, type ExploreQuery, type ExploreSort } from '@/lib/domain/explore';
-import { QUERY_BASE_FEE } from '@/lib/constants';
-import { AI_ANSWER_FEE, POST_MAX_ANSWERS, PRIVATE_POST_SUGGESTIONS } from '@/lib/domain/post';
+import { AI_ANSWER_FEE, PRIVATE_POST_SUGGESTIONS } from '@/lib/domain/post';
 import type { ExploreResult, ReeCard as Card } from '@/lib/services/explore';
 import { afterRefusal, exploreSend, lookUpMatches, matchedFrom, quickAsker } from '@/components/ask/flow';
-import { composeHref, publishedPostHref } from '@/components/ask/rules';
+import { composeHref } from '@/components/ask/rules';
+import { leaveForPost, sendName, sendNow, type SendNowParts } from '@/components/ask/send-now';
 import { openingAsk } from '@/components/ask/compose-link';
 import { useMore } from '@/components/content/use-more';
 import { explorePageCount, explorePagePath } from '@/components/discover/explore-pages';
@@ -103,37 +103,36 @@ export function ReesExplore(props: ReesExploreProps) {
   /* Signing in comes back to this list in this language. */
   const loginHref = `/login?returnTo=${encodeURIComponent(localePath(locale, current))}`;
 
-  /* 发送 asks (`exploreSend`): in public, once, and the post opens. The ref knows of a press at once, before a render. */
+  /* 发送 asks (`exploreSend`): in public, once, and the post opens. */
   const [asking, setAsking] = useState(false);
-  const pressed = useRef(false);
   const [ask] = useState(() => quickAsker({ fetch: (url, init) => fetch(url, init), mint: () => crypto.randomUUID() }));
   const [problem, setProblem] = useState<{ text: string; tone: 'err' | 'warn'; topUp: boolean } | null>(null);
-  const send = async (q: string) => {
-    if (pressed.current) return;
-    const shown = searched ? { q: query.q, found: result.items.length } : null;
-    let plan = exploreSend({ q, signedIn, shown });
-    if (!plan) return;
-    pressed.current = true;
-    setProblem(null);
-    if (plan.to === 'look') {
-      setAsking(true);
-      plan = exploreSend({ q, signedIn, shown, matched: matchedFrom(await lookUpMatches(q, { fetch })) }) ?? plan;
-    }
-    if (plan.to === 'ask') {
-      setAsking(true);
-      const reply = await ask(plan.form);
-      if (reply.ok) {
-        /* Busy until the post's page opens. */
-        router.push(publishedPostHref(locale, reply.id));
-        return;
-      }
-      setProblem(afterRefusal(t, locale, [], reply.refusal ?? {}).problem);
-    } else if (plan.to === 'search') {
-      /* No Ree for it, or it could not be known: the search, and nothing is charged. */
-      go({ q: q.trim() });
-    }
-    setAsking(false);
-    pressed.current = false;
+  const shown = searched ? { q: query.q, found: result.items.length } : null;
+  /* What is being sent, while it is: the box's text when it was pressed. */
+  const sending = useRef('');
+  const parts = useRef<SendNowParts>(null!);
+  parts.current = {
+    plan: (matched) => exploreSend({ q: sending.current, signedIn, shown, matched }),
+    look: async () => matchedFrom(await lookUpMatches(sending.current, { fetch })),
+    ask,
+    busy: setAsking,
+    clear: () => setProblem(null),
+    refused: (_form, refusal) => setProblem(afterRefusal(t, locale, [], refusal ?? {}).problem),
+    requote: () => undefined,
+    asked: leaveForPost({ locale, push: (href) => router.push(href) }),
+    /* No Ree for it, or it could not be known: the search, and nothing is charged. */
+    follow: () => go({ q: sending.current.trim() }),
+  };
+  const [press] = useState(() => sendNow(() => parts.current));
+  const send = (q: string) => {
+    if (press.pressed) return;
+    sending.current = q;
+    void press.press();
+  };
+  /* While 发送 asks, no second post from the window. */
+  const waitForSend = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (asking || press.pressed) return event.preventDefault();
+    openingAsk(event);
   };
 
   const filters = searched || limited ? undefined : (
@@ -197,11 +196,11 @@ export function ReesExplore(props: ReesExploreProps) {
           <span className="xpl-sp" />
           {signedIn ? (
             <>
-              <Link href={composeHref('/explore', params, { compose: 'private', rees: top.map((ree) => ree.id).join(','), ask: query.q })} scroll={false} className={buttonClass('primary', { small: true })} onClick={openingAsk}>
+              <Link href={composeHref('/explore', params, { compose: 'private', rees: top.map((ree) => ree.id).join(','), ask: query.q })} scroll={false} className={buttonClass('primary', { small: true })} aria-disabled={asking || undefined} onClick={waitForSend}>
                 <Icon name="chat" className="" />
                 {fill(x.together, { n: top.length })}
               </Link>
-              <Link href={composeHref('/explore', params, { compose: 'public', ask: query.q })} scroll={false} className={buttonClass('secondary', { small: true })} onClick={openingAsk}>
+              <Link href={composeHref('/explore', params, { compose: 'public', ask: query.q })} scroll={false} className={buttonClass('secondary', { small: true })} aria-disabled={asking || undefined} onClick={waitForSend}>
                 <Icon name="globe" className="" />
                 {x.searchPublic}
               </Link>
@@ -306,9 +305,10 @@ export function ReesExplore(props: ReesExploreProps) {
           <ExploreBox
             value={query.q}
             busy={searching || asking}
+            locked={asking}
             status={status}
-            onSearch={(q) => void send(q)}
-            sendLabel={signedIn ? fill(t.home.sendPublic, { max: POST_MAX_ANSWERS, fee: QUERY_BASE_FEE }) : undefined}
+            onSearch={send}
+            sendLabel={signedIn ? (q) => sendName(t, exploreSend({ q, signedIn, shown })) : undefined}
             problem={
               problem && (
                 <Note tone={problem.tone} role="alert">
