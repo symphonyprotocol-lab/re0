@@ -27,7 +27,11 @@ export const zh = {
   private: {
     window: ['私密草稿：点「发送」会打开私密提问窗口，还不会发出', '发送：打开私密提问窗口，还不会发出'],
     login: ['私密草稿：点「发送」会先登录，还不会发出', '发送：先登录，还不会发出'],
+    /** Signed in, with the Rees and their prices shown: 发送 asks them at once. */
+    ask: ['私密：点「发送」直接私下问上面的 Ree，最多 {credits} credits，只有你看得到', '发送：私下问上面的 Ree，最多 {credits} credits'],
   },
+  /** 发送's name when it asks in public at once (signed in). */
+  sendPublic: '发送：公开提问，最相关的 Ree 来回答，最多 {max} 个 · 每个回答 {fee} credits',
   canAnswer: '能回答的 Ree',
   seeAll: '在 Explore 看全部 {n} 个',
   by: '{name} · {n} 个回答',
@@ -94,7 +98,9 @@ export const en: Shape<typeof zh> = {
   private: {
     window: ['Private draft: Send opens the private question window. Nothing is sent yet', 'Send: opens the private question window, nothing is sent yet'],
     login: ['Private draft: Send asks you to log in first. Nothing is sent yet', 'Send: log in first, nothing is sent yet'],
+    ask: ['Private: Send asks the Rees above right away, up to {credits} credits. Only you see it', 'Send: asks the Rees above privately, up to {credits} credits'],
   },
+  sendPublic: 'Send: asks in public; up to {max} best-matched Rees answer · {fee} credits each',
   canAnswer: 'Rees that can answer',
   seeAll: 'See all {n} in Explore',
   by: '{name} · {n} answers',

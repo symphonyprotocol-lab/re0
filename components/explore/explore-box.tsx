@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from '@/components/ui/icons';
 import { isEnterKey } from '@/lib/client/ime';
 import { useI18n } from '@/i18n/client';
@@ -14,14 +14,19 @@ export type BoxStatus = { kind: 'idle' } | { kind: 'found'; n: string; count: nu
 
 /**
  * Explore's box, the same on both tabs (v47's compact box): a question goes
- * to the Rees that can answer it (`onSearch`). It follows `value` (back,
- * forward, another search) unless something was typed since.
+ * to the Rees that can answer it (`onSearch`; on the Rees tab, signed in,
+ * that asks them: `exploreSend`). It follows `value` (back, forward,
+ * another search) unless something was typed since.
  */
-export function ExploreBox({ value, busy = false, status, onSearch }: {
+export function ExploreBox({ value, busy = false, status, onSearch, sendLabel, problem }: {
   value: string;
   busy?: boolean;
   status: BoxStatus;
   onSearch: (q: string) => void;
+  /** What 发送 does, when it is more than a search: its name and tooltip. */
+  sendLabel?: string;
+  /** Why the last 发送 did not ask, under the box. */
+  problem?: ReactNode;
 }) {
   const { t } = useI18n();
   const h = t.home;
@@ -68,7 +73,7 @@ export function ExploreBox({ value, busy = false, status, onSearch }: {
           value={q}
           maxLength={4000}
           autoComplete="off"
-          enterKeyHint="search"
+          enterKeyHint={sendLabel ? 'send' : 'search'}
           placeholder={examples[placeholder % examples.length]}
           onKeyDown={key}
           onChange={(event) => {
@@ -76,7 +81,7 @@ export function ExploreBox({ value, busy = false, status, onSearch }: {
             setQ(event.target.value.replace(/\n/g, ' '));
           }}
         />
-        <button type="submit" className="xpl-go" disabled={!text || busy} aria-busy={busy || undefined} aria-label={h.send}>
+        <button type="submit" className="xpl-go" disabled={!text || busy} aria-busy={busy || undefined} aria-label={sendLabel ?? h.send} title={sendLabel}>
           <Icon name="send" className="" />
           <span className="xpl-go-t">{h.send}</span>
         </button>
@@ -91,6 +96,7 @@ export function ExploreBox({ value, busy = false, status, onSearch }: {
           </span>
         )}
       </div>
+      {problem}
     </form>
   );
 }

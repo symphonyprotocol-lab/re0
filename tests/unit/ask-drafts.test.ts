@@ -285,14 +285,19 @@ describe('首页’s Enter and 发送', () => {
   const me = 'account-a';
   const enter = { key: 'Enter', keyCode: 13, metaKey: false, ctrlKey: false, shiftKey: false, nativeEvent: {} };
 
-  /** 首页's box on `/zh?from=mail`, as home-ask.tsx runs it: one draft, put back from this tab. */
+  /**
+   * 首页's box on `/zh?from=mail`, as home-ask.tsx runs it: one draft, put
+   * back from this tab. Its preview could not look (`failed`), so 发送
+   * searches where it would otherwise ask: what it asks, and when, is
+   * tests/unit/ask-send-now.test.ts.
+   */
   function box(owner: AskOwner = me) {
     let now: AskDraft = readAskDraft(HOME_DRAFT, owner) ?? draft('');
     const save = (next: AskDraft) => {
       now = next;
       keepAskDraft(HOME_DRAFT, owner, next);
     };
-    const send = () => homeSend({ draft: now, owner, pathname: '/zh', params: 'from=mail' });
+    const send = () => homeSend({ draft: now, owner, pathname: '/zh', params: 'from=mail', matched: 'failed' });
     return {
       type: (text: string) => save(typedOnHome(now.visibility, text)),
       choose: (visibility: 'public' | 'private') => save({ text: now.text, visibility }),

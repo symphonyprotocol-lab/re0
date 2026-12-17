@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useRef, useState, useTransition, type MouseEvent } from 'react';
 import { REE_CATEGORIES, type ReeCategory } from '@/lib/constants';
 import { explorePath, type ExploreQuery, type ExploreSort } from '@/lib/domain/explore';
-import { AI_ANSWER_FEE, PRIVATE_POST_SUGGESTIONS } from '@/lib/domain/post';
+import { QUERY_BASE_FEE } from '@/lib/constants';
+import { AI_ANSWER_FEE, POST_MAX_ANSWERS, PRIVATE_POST_SUGGESTIONS } from '@/lib/domain/post';
 import type { ExploreResult, ReeCard as Card } from '@/lib/services/explore';
-import { composeHref } from '@/components/ask/rules';
+import { afterRefusal, exploreSend, lookUpMatches, matchedFrom, quickAsker } from '@/components/ask/flow';
+import { composeHref, publishedPostHref } from '@/components/ask/rules';
 import { openingAsk } from '@/components/ask/compose-link';
 import { useMore } from '@/components/content/use-more';
 import { explorePageCount, explorePagePath } from '@/components/discover/explore-pages';
@@ -17,7 +19,7 @@ import { SavedStrip, type ChipRee } from '@/components/explore/saved-strip';
 import { useNavigationRouter as useRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { ArtEmpty, ChipBar, SortPill, TileGrid, TileSkeleton } from '@/components/ui/kit/discover';
-import { buttonClass, StateCard } from '@/components/ui/kit/parts';
+import { buttonClass, Note, StateCard } from '@/components/ui/kit/parts';
 import { Icon } from '@/components/ui/icons';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber, plural } from '@/i18n/format';
@@ -100,6 +102,39 @@ export function ReesExplore(props: ReesExploreProps) {
   const status: BoxStatus = !searched ? { kind: 'idle' } : result.items.length > 0 ? { kind: 'found', n: n(result.items.length), count: result.items.length } : { kind: 'none' };
   /* Signing in comes back to this list in this language. */
   const loginHref = `/login?returnTo=${encodeURIComponent(localePath(locale, current))}`;
+
+  /* 发送 asks (`exploreSend`): in public, once, and the post opens. The ref knows of a press at once, before a render. */
+  const [asking, setAsking] = useState(false);
+  const pressed = useRef(false);
+  const [ask] = useState(() => quickAsker({ fetch: (url, init) => fetch(url, init), mint: () => crypto.randomUUID() }));
+  const [problem, setProblem] = useState<{ text: string; tone: 'err' | 'warn'; topUp: boolean } | null>(null);
+  const send = async (q: string) => {
+    if (pressed.current) return;
+    const shown = searched ? { q: query.q, found: result.items.length } : null;
+    let plan = exploreSend({ q, signedIn, shown });
+    if (!plan) return;
+    pressed.current = true;
+    setProblem(null);
+    if (plan.to === 'look') {
+      setAsking(true);
+      plan = exploreSend({ q, signedIn, shown, matched: matchedFrom(await lookUpMatches(q, { fetch })) }) ?? plan;
+    }
+    if (plan.to === 'ask') {
+      setAsking(true);
+      const reply = await ask(plan.form);
+      if (reply.ok) {
+        /* Busy until the post's page opens. */
+        router.push(publishedPostHref(locale, reply.id));
+        return;
+      }
+      setProblem(afterRefusal(t, locale, [], reply.refusal ?? {}).problem);
+    } else if (plan.to === 'search') {
+      /* No Ree for it, or it could not be known: the search, and nothing is charged. */
+      go({ q: q.trim() });
+    }
+    setAsking(false);
+    pressed.current = false;
+  };
 
   const filters = searched || limited ? undefined : (
     <>
@@ -267,7 +302,22 @@ export function ReesExplore(props: ReesExploreProps) {
   return (
     <>
       <h1 className="sr-only">{heading}</h1>
-      <ExploreHead current="rees" total={total} box={<ExploreBox value={query.q} busy={searching} status={status} onSearch={(q) => go({ q })} />} filters={filters} />
+      <ExploreHead current="rees" total={total} box={
+          <ExploreBox
+            value={query.q}
+            busy={searching || asking}
+            status={status}
+            onSearch={(q) => void send(q)}
+            sendLabel={signedIn ? fill(t.home.sendPublic, { max: POST_MAX_ANSWERS, fee: QUERY_BASE_FEE }) : undefined}
+            problem={
+              problem && (
+                <Note tone={problem.tone} role="alert">
+                  {problem.text} {problem.topUp && <Link href="/settings?tab=balance">{t.posts.composer.topUpGo}</Link>}
+                </Note>
+              )
+            }
+          />
+        } filters={filters} />
       {body}
     </>
   );
