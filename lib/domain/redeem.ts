@@ -6,7 +6,7 @@
  * other Plan rules in `lib/domain/billing.ts`.
  */
 import { REDEEM } from '@/lib/constants';
-import { addMonths } from '@/lib/domain/billing';
+import { addMonths, redeemedPeriod, redeemedPeriodIndexAt } from '@/lib/domain/billing';
 
 export type RedeemKind = 'plan' | 'pack';
 
@@ -249,4 +249,33 @@ export function redeemedPlanStart(
 
 export function redeemedPlanEnd(startsAt: Date, months: number): Date {
   return addMonths(startsAt, months);
+}
+
+/* ------------------------------------------- a redeemed Plan, as its owner sees it */
+
+/**
+ * Where a redeemed Plan stands on the user's Redeem history: waiting for
+ * an earlier Plan to end (`queued`), under way with the next month's
+ * start, or the last month under way (`nextAt` null), over (`finished`),
+ * or taken back (`ended`, once a revoke exists). `credited` is how many of
+ * its months have been issued, counted from the grants.
+ */
+export type RedeemedPlanProgress =
+  | { state: 'queued'; credited: number; months: number; startsAt: Date }
+  | { state: 'running'; credited: number; months: number; nextAt: Date | null; endsAt: Date }
+  | { state: 'finished'; credited: number; months: number; endsAt: Date }
+  | { state: 'ended'; credited: number; months: number; endedAt: Date };
+
+export function redeemedPlanProgress(
+  plan: { startsAt: Date; endsAt: Date; months: number; revokedAt: Date | null },
+  credited: number,
+  now: Date,
+): RedeemedPlanProgress {
+  const months = plan.months;
+  if (plan.revokedAt) return { state: 'ended', credited, months, endedAt: plan.revokedAt };
+  if (now.getTime() >= plan.endsAt.getTime()) return { state: 'finished', credited, months, endsAt: plan.endsAt };
+  if (now.getTime() < plan.startsAt.getTime()) return { state: 'queued', credited, months, startsAt: plan.startsAt };
+  const index = redeemedPeriodIndexAt(plan, now) ?? 0;
+  const nextAt = index + 1 < months ? redeemedPeriod(plan.startsAt, index + 1).start : null;
+  return { state: 'running', credited, months, nextAt, endsAt: plan.endsAt };
 }

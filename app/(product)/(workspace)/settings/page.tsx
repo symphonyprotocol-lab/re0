@@ -11,6 +11,7 @@ import { AccountForm } from '@/components/settings/account-form';
 import { BillingTab } from '@/components/billing/billing-tab';
 import { BalanceTab } from '@/components/billing/balance-tab';
 import { RedeemCard } from '@/components/billing/redeem-card';
+import { RedeemHistory } from '@/components/billing/redeem-history';
 import { PayoutCard } from '@/components/payouts/payout-card';
 import { Connections } from '@/components/settings/connections';
 import { RoleTab } from '@/components/settings/role-tab';
@@ -21,6 +22,8 @@ import { listApiKeys } from '@/lib/services/api-keys';
 import { kycOverview } from '@/lib/services/kyc';
 import { listCalls } from '@/lib/services/mcp-calls';
 import { invitePanel } from '@/lib/services/invites';
+import { redemptionHistory } from '@/lib/services/redeem';
+import { LIST_PAGE_SIZES } from '@/lib/constants';
 import { InviteTab } from '@/components/settings/invite-tab';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -34,7 +37,7 @@ const OUTCOMES = ['connected', 'canceled', 'failed'] as const;
 /**
  * `/settings?tab=account|role|connections|balance|billing|redeem|invite|payouts|api` (`tab=notices` now goes to `/notifications`). Connections holds GitHub and
  * the domain claims (step 2); balance holds credits and Plan / Pack; redeem a code field (`code` fills it,
- * from `/redeem`); payouts the withdrawals and their history; billing holds the
+ * from `/redeem`) and its history (`page`); payouts the withdrawals and their history; billing holds the
  * ledger (`activity`, reporting period, search, and pagination). `checkout` belongs to balance.
  * Role holds the verification threshold and application, notices the
  * in-app notices (step 5; `page` is the notices' parameter). API holds the
@@ -108,7 +111,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           ) : tab === 'balance' ? (
             <BalanceTab userId={user.id} query={query} />
           ) : tab === 'redeem' ? (
-            <RedeemCard initialCode={typeof query.code === 'string' ? query.code.slice(0, 60) : ''} />
+            <>
+              <RedeemCard initialCode={typeof query.code === 'string' ? query.code.slice(0, 60) : ''} />
+              <RedeemHistory history={await redemptionHistory(user.id, { page: pageOf(query.page), size: LIST_PAGE_SIZES[0] })} now={Date.now()} />
+            </>
           ) : tab === 'payouts' ? (
             <PayoutCard userId={user.id} />
           ) : (
@@ -120,6 +126,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   );
 }
 
+
+/** `page` as a page number, 1 when it is not one. */
+function pageOf(value: string | undefined): number {
+  const page = Number(value);
+  return Number.isInteger(page) && page >= 1 ? page : 1;
+}
 
 function serializeKey(key: Awaited<ReturnType<typeof listApiKeys>>[number]) {
   return {

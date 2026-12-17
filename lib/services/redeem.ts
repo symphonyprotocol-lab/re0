@@ -363,3 +363,89 @@ export async function redemptionsOf(userId: string) {
     .where(eq(schema.redeemRedemption.userId, userId))
     .orderBy(sql`${schema.redeemRedemption.createdAt} desc`);
 }
+
+/** One of a user's redemptions on their Redeem history: their own row only, nothing about the batch but what the code gave. */
+export interface RedemptionHistoryRow {
+  id: string;
+  createdAt: string;
+  /** The code's last four: the code itself is stored only as a digest. */
+  last4: string;
+  kind: RedeemKind;
+  /** A Pack code's number of Packs. */
+  packQuantity: number | null;
+  /** A Pack's credits, or a Plan's credits per month. */
+  credits: number;
+  plan: { months: number; startsAt: string; endsAt: string; revokedAt: string | null; credited: number } | null;
+  /** What its grants added, all months so far. */
+  creditsAdded: number;
+}
+
+export interface RedemptionHistory {
+  items: RedemptionHistoryRow[];
+  total: number;
+  page: number;
+  size: number;
+}
+
+/**
+ * `/settings?tab=redeem`'s History: the user's own redemptions, newest
+ * first, a page at a time; a page past the end shows the last one. A
+ * Plan's months credited and every redemption's credits added are read
+ * from the grants it issued.
+ */
+export async function redemptionHistory(userId: string, { page, size }: { page: number; size: number }): Promise<RedemptionHistory> {
+  const [counted] = await db().select({ n: count() }).from(schema.redeemRedemption).where(eq(schema.redeemRedemption.userId, userId));
+  const total = counted?.n ?? 0;
+  const current = Math.min(Math.max(1, page), Math.max(1, Math.ceil(total / size)));
+  if (!total) return { items: [], total, page: current, size };
+  const grants = db()
+    .select({
+      redemptionId: schema.creditGrant.redemptionId,
+      months: sql<number>`count(distinct ${schema.creditGrant.redemptionPeriod})::int`.as('months'),
+      added: sql<string>`coalesce(sum(${schema.creditGrant.amount}), 0)::text`.as('added'),
+    })
+    .from(schema.creditGrant)
+    .where(and(eq(schema.creditGrant.userId, userId), isNotNull(schema.creditGrant.redemptionId)))
+    .groupBy(schema.creditGrant.redemptionId)
+    .as('issued');
+  const rows = await db()
+    .select({
+      redemption: schema.redeemRedemption,
+      last4: schema.redeemCode.codeLast4,
+      packQuantity: schema.redeemBatch.packQuantity,
+      months: grants.months,
+      added: grants.added,
+    })
+    .from(schema.redeemRedemption)
+    .innerJoin(schema.redeemCode, eq(schema.redeemCode.id, schema.redeemRedemption.codeId))
+    .innerJoin(schema.redeemBatch, eq(schema.redeemBatch.id, schema.redeemRedemption.batchId))
+    .leftJoin(grants, eq(grants.redemptionId, schema.redeemRedemption.id))
+    .where(eq(schema.redeemRedemption.userId, userId))
+    .orderBy(sql`${schema.redeemRedemption.createdAt} desc`, sql`${schema.redeemRedemption.id} desc`)
+    .limit(size)
+    .offset((current - 1) * size);
+  return {
+    total,
+    page: current,
+    size,
+    items: rows.map(({ redemption, last4, packQuantity, months, added }) => ({
+      id: redemption.id,
+      createdAt: redemption.createdAt.toISOString(),
+      last4,
+      kind: redemption.kind,
+      packQuantity: redemption.kind === 'pack' ? packQuantity : null,
+      credits: redemption.credits,
+      plan:
+        redemption.kind === 'plan' && redemption.planStartsAt && redemption.planEndsAt && redemption.planMonths
+          ? {
+              months: redemption.planMonths,
+              startsAt: redemption.planStartsAt.toISOString(),
+              endsAt: redemption.planEndsAt.toISOString(),
+              revokedAt: redemption.revokedAt?.toISOString() ?? null,
+              credited: months ?? 0,
+            }
+          : null,
+      creditsAdded: Number(added ?? 0),
+    })),
+  };
+}

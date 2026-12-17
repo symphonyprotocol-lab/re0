@@ -87,10 +87,14 @@ export function RedeemCard({ initialCode = '' }: { initialCode?: string }) {
       }
       setMessage({ ok: true, text: success(body) });
       setCode('');
-      /* A code that came in the address (`/redeem?code=`) is spent: keep it out of the history and of the next reload. */
+      /*
+       * A code that came in the address (`/redeem?code=`) is spent: keep it out of the history and of the next reload.
+       * The refresh redraws 兑换记录 too, on its first page, where the new redemption is.
+       */
       const url = new URL(window.location.href);
-      if (url.searchParams.has('code')) {
+      if (url.searchParams.has('code') || url.searchParams.has('page')) {
         url.searchParams.delete('code');
+        url.searchParams.delete('page');
         window.history.replaceState(null, '', url);
       }
       router.refresh();
