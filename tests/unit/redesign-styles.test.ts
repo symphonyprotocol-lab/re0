@@ -119,10 +119,25 @@ describe('the new design’s stylesheets', () => {
     for (const line of motion.split('\n').filter((entry) => /^\s*body:has\(\.app-main, \.console-app\) (:is\(|dialog)/.test(entry))) expect(line).toContain(':not(:where(.ui, .ui *))');
   });
 
-  /* Both kit tables (data-table.tsx and records.tsx) style `.ui-table-row`; a page that loads both once lost its columns to a variable only one of them sets. */
-  it('give every table row the one column variable both kit tables set', () => {
-    for (const path of all) {
-      for (const match of read(path).matchAll(/\.ui-table-row\s*\{[^}]*grid-template-columns:\s*var\((--[\w-]+)\)/g)) expect(`${path}: ${match[1]}`).toBe(`${path}: --ui-table-cols`);
-    }
+  /*
+   * records.tsx once had its own table on the same class names, with its
+   * columns in `--gc`: a page that loaded both stylesheets (the account
+   * ledger, once the payout dialogs imported records.tsx) lost its columns
+   * to whichever came last. Now one stylesheet draws every kit table.
+   */
+  it('draw every kit table from one stylesheet and one column variable', () => {
+    const bare = all.filter((path) => /(^|[}\n])\s*\.ui-table(-row)?\s*\{/.test(read(path)));
+    expect(bare).toEqual(['components/ui/kit/data-table.css']);
+    expect(read('components/ui/kit/data-table.css')).toContain('grid-template-columns: var(--ui-table-cols)');
+    expect(readFileSync(join(root, 'components/ui/kit/data-table.tsx'), 'utf8')).toContain("'--ui-table-cols': columns");
+    expect(readFileSync(join(root, 'components/ui/kit/records.tsx'), 'utf8')).toMatch(/import \{ DataTable as Table \} from '\.\/data-table'/);
+    const code = (dir: string): string[] =>
+      readdirSync(join(root, dir)).flatMap((name) => {
+        const path = join(dir, name);
+        if (statSync(join(root, path)).isDirectory()) return code(path);
+        return /\.(tsx?|css)$/.test(name) ? [path] : [];
+      });
+    const gc = ['app', 'components', 'lib'].flatMap(code).filter((path) => /--gc\b/.test(readFileSync(join(root, path), 'utf8')));
+    expect(gc).toEqual([]);
   });
 });

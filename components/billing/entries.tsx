@@ -152,7 +152,7 @@ export function Entries({
             className="acct-ledger-table"
             stack="phone"
             columns="minmax(0, 2.2fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 0.9fr)"
-            head={[b.activity.item, b.activity.sources, 'Credits', b.activity.time]}
+            head={[b.activity.item, b.activity.sources, b.activity.credits, b.activity.time]}
             rows={items.map((entry) => ({
               key: entry.id,
               cells: [
@@ -168,7 +168,8 @@ export function Entries({
                   ),
                 },
                 {
-                  label: b.activity.sources,
+                  /* A row that moved no kind of credit shows no 来自 on a phone either. */
+                  label: entry.sources.length ? b.activity.sources : undefined,
                   content: (
                     /* The kinds of credit the row moved, as badges (v47); how much of each stays in the tooltip. */
                     <span className="acct-sources" title={entry.sources.map((source) => `${sourceName(source.source)} ${formatNumber(source.amount, locale)}`).join(' · ') || undefined}>
@@ -181,7 +182,7 @@ export function Entries({
                   ),
                 },
                 {
-                  label: 'Credits',
+                  label: b.activity.credits,
                   className: entry.delta > 0 ? 'is-in' : 'is-out',
                   content: (
                     <b>

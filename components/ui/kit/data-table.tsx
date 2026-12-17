@@ -27,11 +27,23 @@ const isCell = (value: DataCell | ReactNode): value is DataCell => typeof value 
  * coral. `columns` is the grid template. On a phone (≤ 880px) the header
  * row is hidden and the cells fall into two columns, each under its own
  * `label` (`data-l`); `wide` cells take a whole row. `stack="phone"` keeps
- * the table down to 768px and stacks it only on a phone, for a table with
- * the room (the account ledger). A page that wants other phone columns
- * sets them in its own CSS through `className`.
+ * it a table down to 681px and stacks it only on a phone (≤ 680px, the
+ * account pages' phone width), for a table with the room (the account
+ * ledger). `foot` is a last line under the rows. A page that wants other
+ * phone columns sets them in its own CSS through `className`.
+ *
+ * The only stylesheet with the bare `.ui-table` / `.ui-table-row` rules:
+ * records.tsx's table draws through this one.
  */
-export function DataTable({ label, columns, head, rows, className, stack = 'tablet' }: { label: string; columns: string; head: readonly (DataCell | ReactNode)[]; rows: readonly DataRow[]; className?: string; stack?: 'tablet' | 'phone' }) {
+export function DataTable({ label, columns, head, rows, foot, className, stack = 'tablet' }: {
+  label?: string;
+  columns: string;
+  head: readonly (DataCell | ReactNode)[];
+  rows: readonly DataRow[];
+  foot?: ReactNode;
+  className?: string;
+  stack?: 'tablet' | 'phone';
+}) {
   const cell = (value: DataCell | ReactNode, index: number, role: 'columnheader' | 'cell') => {
     const item: DataCell = isCell(value) ? value : { content: value };
     const classes = [item.wide ? 'is-wide' : '', item.className ?? ''].filter(Boolean).join(' ') || undefined;
@@ -51,6 +63,11 @@ export function DataTable({ label, columns, head, rows, className, stack = 'tabl
           {row.cells.map((value, index) => cell(value, index, 'cell'))}
         </div>
       ))}
+      {foot && (
+        <div className="ui-table-foot" role="row">
+          <span role="cell">{foot}</span>
+        </div>
+      )}
     </div>
   );
 }
