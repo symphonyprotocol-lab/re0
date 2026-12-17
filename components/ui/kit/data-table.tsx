@@ -26,10 +26,24 @@ const isCell = (value: DataCell | ReactNode): value is DataCell => typeof value 
  * a header row on the page's grey, a line between rows, `selected` rows in
  * coral. `columns` is the grid template. On a phone (≤ 880px) the header
  * row is hidden and the cells fall into two columns, each under its own
- * `label` (`data-l`); `wide` cells take a whole row. A page that wants
- * other phone columns sets them in its own CSS through `className`.
+ * `label` (`data-l`); `wide` cells take a whole row. `stack="phone"` keeps
+ * it a table down to 681px and stacks it only on a phone (≤ 680px, the
+ * account pages' phone width), for a table with the room (the account
+ * ledger). `foot` is a last line under the rows. A page that wants other
+ * phone columns sets them in its own CSS through `className`.
+ *
+ * The only stylesheet with the bare `.ui-table` / `.ui-table-row` rules:
+ * records.tsx's table draws through this one.
  */
-export function DataTable({ label, columns, head, rows, className }: { label: string; columns: string; head: readonly (DataCell | ReactNode)[]; rows: readonly DataRow[]; className?: string }) {
+export function DataTable({ label, columns, head, rows, foot, className, stack = 'tablet' }: {
+  label?: string;
+  columns: string;
+  head: readonly (DataCell | ReactNode)[];
+  rows: readonly DataRow[];
+  foot?: ReactNode;
+  className?: string;
+  stack?: 'tablet' | 'phone';
+}) {
   const cell = (value: DataCell | ReactNode, index: number, role: 'columnheader' | 'cell') => {
     const item: DataCell = isCell(value) ? value : { content: value };
     const classes = [item.wide ? 'is-wide' : '', item.className ?? ''].filter(Boolean).join(' ') || undefined;
@@ -40,7 +54,7 @@ export function DataTable({ label, columns, head, rows, className }: { label: st
     );
   };
   return (
-    <div className={`ui-table${className ? ` ${className}` : ''}`} role="table" aria-label={label} style={{ '--ui-table-cols': columns } as CSSProperties}>
+    <div className={['ui-table', stack === 'phone' ? 'is-stack-phone' : '', className ?? ''].filter(Boolean).join(' ')} role="table" aria-label={label} style={{ '--ui-table-cols': columns } as CSSProperties}>
       <div className="ui-table-row is-head" role="row">
         {head.map((value, index) => cell(value, index, 'columnheader'))}
       </div>
@@ -49,6 +63,11 @@ export function DataTable({ label, columns, head, rows, className }: { label: st
           {row.cells.map((value, index) => cell(value, index, 'cell'))}
         </div>
       ))}
+      {foot && (
+        <div className="ui-table-foot" role="row">
+          <span role="cell">{foot}</span>
+        </div>
+      )}
     </div>
   );
 }

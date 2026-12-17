@@ -1,6 +1,7 @@
 import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { Icon } from '@/components/ui/icons';
+import { DataTable as Table } from './data-table';
 import './records.css';
 
 /*
@@ -236,39 +237,28 @@ export function DataTable({ columns, rows, empty, label, more, className }: {
   className?: string;
 }) {
   if (!rows.length && empty) return <>{empty}</>;
-  const style = { '--gc': columns.map((column) => track(column.width)).join(' ') } as CSSProperties;
   const name = (column: Column) => column.name ?? (typeof column.label === 'string' ? column.label : undefined);
   return (
-    <div className={cx('ui-table', className)} role="table" aria-label={label}>
-      <div className="ui-table-row ui-table-head" role="row" style={style}>
-        {columns.map((column, index) => (
-          <span key={index} role="columnheader">
-            {column.actions ? <span className="ui-sr">{column.label}</span> : column.label}
-          </span>
-        ))}
-      </div>
-      {rows.map((row, index) => (
-        <div key={index} className="ui-table-row" role="row" style={style}>
-          {row.map((cell, column) => {
-            const spec = columns[column];
-            return (
-              <span key={column} role="cell" className={column === 0 ? 'ui-table-title' : spec?.actions ? 'ui-table-acts' : undefined} data-l={column === 0 || spec?.actions ? undefined : spec && name(spec)}>
-                {cell}
-              </span>
-            );
-          })}
-        </div>
-      ))}
-      {more && (
-        <div className="ui-table-more" role="row">
-          <span role="cell">{more}</span>
-        </div>
-      )}
-    </div>
+    <Table
+      label={label}
+      className={className}
+      columns={columns.map((column) => track(column.width)).join(' ')}
+      head={columns.map((column) => (column.actions ? <span className="ui-sr">{column.label}</span> : column.label))}
+      rows={rows.map((row, index) => ({
+        key: String(index),
+        cells: row.map((cell, column) => {
+          const spec = columns[column];
+          /* The record's name and its actions take the whole line on a phone; every other cell sits under its column's name. */
+          if (column === 0) return { content: cell, wide: true, className: 'ui-table-title' };
+          if (spec?.actions) return { content: cell, wide: true, className: 'ui-table-acts' };
+          return { content: cell, label: spec && name(spec) };
+        }),
+      }))}
+      foot={more}
+    />
   );
 }
 
-/** A record's name in a table's first column: the name, and a quieter line. */
 export function RowTitle({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   return (
     <>
