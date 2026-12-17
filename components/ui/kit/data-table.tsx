@@ -26,10 +26,12 @@ const isCell = (value: DataCell | ReactNode): value is DataCell => typeof value 
  * a header row on the page's grey, a line between rows, `selected` rows in
  * coral. `columns` is the grid template. On a phone (≤ 880px) the header
  * row is hidden and the cells fall into two columns, each under its own
- * `label` (`data-l`); `wide` cells take a whole row. A page that wants
- * other phone columns sets them in its own CSS through `className`.
+ * `label` (`data-l`); `wide` cells take a whole row. `stack="phone"` keeps
+ * the table down to 768px and stacks it only on a phone, for a table with
+ * the room (the account ledger). A page that wants other phone columns
+ * sets them in its own CSS through `className`.
  */
-export function DataTable({ label, columns, head, rows, className }: { label: string; columns: string; head: readonly (DataCell | ReactNode)[]; rows: readonly DataRow[]; className?: string }) {
+export function DataTable({ label, columns, head, rows, className, stack = 'tablet' }: { label: string; columns: string; head: readonly (DataCell | ReactNode)[]; rows: readonly DataRow[]; className?: string; stack?: 'tablet' | 'phone' }) {
   const cell = (value: DataCell | ReactNode, index: number, role: 'columnheader' | 'cell') => {
     const item: DataCell = isCell(value) ? value : { content: value };
     const classes = [item.wide ? 'is-wide' : '', item.className ?? ''].filter(Boolean).join(' ') || undefined;
@@ -40,7 +42,7 @@ export function DataTable({ label, columns, head, rows, className }: { label: st
     );
   };
   return (
-    <div className={`ui-table${className ? ` ${className}` : ''}`} role="table" aria-label={label} style={{ '--ui-table-cols': columns } as CSSProperties}>
+    <div className={['ui-table', stack === 'phone' ? 'is-stack-phone' : '', className ?? ''].filter(Boolean).join(' ')} role="table" aria-label={label} style={{ '--ui-table-cols': columns } as CSSProperties}>
       <div className="ui-table-row is-head" role="row">
         {head.map((value, index) => cell(value, index, 'columnheader'))}
       </div>

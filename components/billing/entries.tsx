@@ -150,6 +150,7 @@ export function Entries({
           <DataTable
             label={b.activity.title}
             className="acct-ledger-table"
+            stack="phone"
             columns="minmax(0, 2.2fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 0.9fr)"
             head={[b.activity.item, b.activity.sources, 'Credits', b.activity.time]}
             rows={items.map((entry) => ({

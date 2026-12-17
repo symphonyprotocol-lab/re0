@@ -118,4 +118,11 @@ describe('the new design’s stylesheets', () => {
     const motion = read('components/shell/workspace-motion.css');
     for (const line of motion.split('\n').filter((entry) => /^\s*body:has\(\.app-main, \.console-app\) (:is\(|dialog)/.test(entry))) expect(line).toContain(':not(:where(.ui, .ui *))');
   });
+
+  /* Both kit tables (data-table.tsx and records.tsx) style `.ui-table-row`; a page that loads both once lost its columns to a variable only one of them sets. */
+  it('give every table row the one column variable both kit tables set', () => {
+    for (const path of all) {
+      for (const match of read(path).matchAll(/\.ui-table-row\s*\{[^}]*grid-template-columns:\s*var\((--[\w-]+)\)/g)) expect(`${path}: ${match[1]}`).toBe(`${path}: --ui-table-cols`);
+    }
+  });
 });

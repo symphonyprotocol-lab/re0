@@ -15,3 +15,10 @@
   .ui-table-row > .is-wide { grid-column: 1 / -1; }
   .ui-table-row > .is-wide::before { display: none !important; }
 }
+/* `stack="phone"`: still a table from 768px up; only a phone gets the stacked cells above. */
+@media (min-width: 768px) and (max-width: 880px) {
+  .ui-table.is-stack-phone .ui-table-row { grid-template-columns: var(--ui-table-cols); padding: 8px 12px; }
+  .ui-table.is-stack-phone .ui-table-row.is-head { display: grid; }
+  .ui-table.is-stack-phone .ui-table-row > span[data-l]::before { content: none; }
+  .ui-table.is-stack-phone .ui-table-row > .is-wide { grid-column: auto; }
+}

@@ -236,7 +236,7 @@ export function DataTable({ columns, rows, empty, label, more, className }: {
   className?: string;
 }) {
   if (!rows.length && empty) return <>{empty}</>;
-  const style = { '--gc': columns.map((column) => track(column.width)).join(' ') } as CSSProperties;
+  const style = { '--ui-table-cols': columns.map((column) => track(column.width)).join(' ') } as CSSProperties;
   const name = (column: Column) => column.name ?? (typeof column.label === 'string' ? column.label : undefined);
   return (
     <div className={cx('ui-table', className)} role="table" aria-label={label}>
