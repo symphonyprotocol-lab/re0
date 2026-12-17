@@ -27,7 +27,15 @@ export const zh = {
   private: {
     window: ['私密草稿：点「发送」会打开私密提问窗口，还不会发出', '发送：打开私密提问窗口，还不会发出'],
     login: ['私密草稿：点「发送」会先登录，还不会发出', '发送：先登录，还不会发出'],
+    /** Signed in, with the Rees that can be asked and their prices shown: 发送 asks exactly these (`names`) at once. */
+    ask: ['私密：点「发送」直接私下问 {names}，最多 {credits} credits，只有你看得到', '发送：私下问 {names}，最多 {credits} credits'],
   },
+  /** 发送's name, signed in, for what this press does: asks in public at once; looks first, then asks or searches; searches (no Ree can answer), charging nothing. */
+  sendPublic: '发送：公开提问，最相关的 Ree 来回答，最多 {max} 个 · 每个回答 {fee} credits',
+  sendLook: '发送：有 Ree 能回答就公开提问，没有就去搜索',
+  sendSearch: '发送：还没有 Ree 能回答，去搜索，不扣费',
+  /** Between the names of the Rees a private question asks. */
+  namesJoin: '、',
   canAnswer: '能回答的 Ree',
   seeAll: '在 Explore 看全部 {n} 个',
   by: '{name} · {n} 个回答',
@@ -94,7 +102,12 @@ export const en: Shape<typeof zh> = {
   private: {
     window: ['Private draft: Send opens the private question window. Nothing is sent yet', 'Send: opens the private question window, nothing is sent yet'],
     login: ['Private draft: Send asks you to log in first. Nothing is sent yet', 'Send: log in first, nothing is sent yet'],
+    ask: ['Private: Send asks {names} right away, up to {credits} credits. Only you see it', 'Send: asks {names} privately, up to {credits} credits'],
   },
+  sendPublic: 'Send: asks in public; up to {max} best-matched Rees answer · {fee} credits each',
+  sendLook: 'Send: asks in public if a Ree can answer, otherwise searches',
+  sendSearch: 'Send: no Ree can answer this yet, so it searches; nothing is charged',
+  namesJoin: ', ',
   canAnswer: 'Rees that can answer',
   seeAll: 'See all {n} in Explore',
   by: '{name} · {n} answers',
