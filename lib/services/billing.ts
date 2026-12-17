@@ -13,7 +13,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { cache } from 'react';
-import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNull, lt, lte, notInArray, or, sql, type SQLWrapper } from 'drizzle-orm';
 import { CHECKOUT_REUSE_MS, EARNED_CHECKOUT_HOLD_MS, EARNED_MATURITY_DAYS, PACK, PLAN_EXPIRY_BATCH } from '@/lib/constants';
 import type { BountyText } from '@/lib/domain/bounty';
 import {
@@ -36,7 +36,7 @@ import {
   type PurchaseKind,
   type RedeemedPlan,
 } from '@/lib/domain/billing';
-import { allocate, availableOf, InsufficientCredits, isDeductible, type Allocation } from '@/lib/domain/credits';
+import { allocate, availableOf, InsufficientCredits, isChargeSettlement, isDeductible, settlementFromNote, type Allocation } from '@/lib/domain/credits';
 import { planDeduction, returnedEarned, type Deduction, type DeductionRefusal } from '@/lib/domain/earned';
 import { clampPage, isUuid, likePattern } from '@/lib/domain/list';
 import { periodRange, reportingDate, type PeriodFilter } from '@/lib/domain/statistics';
@@ -62,7 +62,7 @@ import {
   type PaddleTransaction,
 } from '@/lib/infra/paddle';
 import { checkoutPrice, currentUnitCredits } from '@/lib/services/pricing';
-import { addGrant, expirePlanGrants, grantsOf, lockClawedBounties, lockGrants, lockUserGrants, moveGrants, placeHold, recountAwarded, releaseHold, restoreVoidedEarned, settleHold, takeRemaining } from '@/lib/services/credits';
+import { addGrant, HOLD_LEDGERS, expirePlanGrants, grantsOf, lockClawedBounties, lockGrants, lockUserGrants, moveGrants, placeHold, recountAwarded, releaseHold, restoreVoidedEarned, settleHold, takeRemaining } from '@/lib/services/credits';
 import { earnedBalance, earnedSettings, type EarnedBalance } from '@/lib/services/earned';
 
 export class WebhookRejected extends Error {
@@ -1538,6 +1538,13 @@ export interface EntryRow {
   reeName: string | null;
   /** A bounty's row (a run's fee, a reward, a reward taken back): the bounty's title, so it reads 「悬赏盲测 · {悬赏名}」 (docs/design/bounties.md §7.3). */
   bountyTitle: BountyText | null;
+  /**
+   * A hold whose settlement gave nothing back: that settlement moved no
+   * credits, so it is not a row of its own, and this row is the charge.
+   * `reason` is the settlement's; `charged` what it charged, when this row
+   * held all of it (a knowledge hold topped up later spans several rows).
+   */
+  settled: { reason: EntryRow['reason']; charged: number | null } | null;
 }
 
 export interface ActivitySummary {
@@ -1549,18 +1556,72 @@ export interface ActivitySummary {
 }
 
 /** The bounty a ledger row is about: a run's, by its run, or a reward's, by its entry. Built when asked, so importing this file reads no table. */
-const bountyTitleOf = () => sql<BountyText | null>`case
-  when ${schema.creditEntry.reason} in ('bounty_run_hold', 'bounty_run_fee', 'bounty_run_refund')
-    then (select b.title from ${schema.bountyRun} r join ${schema.bounty} b on b.id = r.bounty_id where r.id = ${schema.creditEntry.refId})
-  when ${schema.creditEntry.reason} in ('bounty_reward', 'bounty_reward_clawback')
-    then (select b.title from ${schema.bountyEntry} e join ${schema.bounty} b on b.id = e.bounty_id where e.id = ${schema.creditEntry.refId})
+const bountyTitleOf = (reason: SQLWrapper, refId: SQLWrapper) => sql<BountyText | null>`case
+  when ${reason} in ('bounty_run_hold', 'bounty_run_fee', 'bounty_run_refund')
+    then (select b.title from ${schema.bountyRun} r join ${schema.bounty} b on b.id = r.bounty_id where r.id = ${refId})
+  when ${reason} in ('bounty_reward', 'bounty_reward_clawback')
+    then (select b.title from ${schema.bountyEntry} e join ${schema.bounty} b on b.id = e.bounty_id where e.id = ${refId})
   end`;
+
+/** A hold's own reason, or its settlement's, from its kind and sub-ledger (`credit_hold` row `h`), as SQL. */
+const holdReasonOf = (h: string, field: 'hold' | 'settle') =>
+  sql`(case coalesce(${sql.raw(h)}.ledger, ${sql.raw(h)}.kind::text) ${sql.join([...HOLD_LEDGERS].map(([ledger, reasons]) => sql`when ${ledger} then ${reasons[field]}`), sql` `)} end)`;
+
+/**
+ * A row that moved no credits is not a change to the balance: a settlement
+ * that gave nothing back (`settleHold` writes one so answers can be counted
+ * by it), a hold or a release of nothing. A zero row that records a debt
+ * (`takeOrOwe`, '… owed') stays.
+ */
+const movedOrOwed = () => sql`(${schema.creditEntry.delta} <> 0 or coalesce(${schema.creditEntry.note}, '') ~ '[0-9]+ owed$')`;
+
+/**
+ * For a hold's row, its hold (`credit_hold`): the latest of the row's kind,
+ * thing and Ree that was open when the row was written -- its own, or the
+ * one a top-up grew. When that hold was settled and its settlement gave
+ * nothing back, the row is the charge itself: the settlement's reason and
+ * note, and when it was settled (`closed_at`, the settlement's own time).
+ * Pairing through the hold, not by time alone, keeps a resumed run off the
+ * run before it.
+ */
+/* The listed row's own column. Drizzle writes a column bare inside a subquery, where the lookups below would read their own. */
+const entry = (column: 'user_id' | 'ref_id' | 'ree_id' | 'created_at' | 'delta' | 'reason') => sql.raw(`"credit_entry"."${column}"`);
+
+const foldOf = () => sql<{ reason: EntryRow['reason']; note: string | null; at: string } | null>`case when ${entry('delta')} <= 0 and ${entry('ref_id')} is not null and ${inArray(schema.creditEntry.reason, [...new Set([...HOLD_LEDGERS.values()].map((reasons) => reasons.hold))])} then (
+  select case when s.delta = 0 then json_build_object('reason', s.reason, 'note', s.note, 'at', ch.closed_at) end
+  from credit_hold ch
+  cross join lateral (
+    select s.delta, s.reason, s.note from credit_entry s
+    where s.user_id = ch.user_id and s.ref_id = ch.ref_id and s.created_at = ch.closed_at and s.reason::text = ${holdReasonOf('ch', 'settle')}
+    order by (s.ree_id is not distinct from ch.ree_id) desc, s.id
+    limit 1
+  ) s
+  where ch.status = 'settled' and ch.id = (
+    select h.id from credit_hold h
+    where h.user_id = ${entry('user_id')} and h.ref_id = ${entry('ref_id')} and h.ree_id is not distinct from ${entry('ree_id')}
+      and ${holdReasonOf('h', 'hold')} = ${entry('reason')}::text
+      and h.created_at <= ${entry('created_at')} and (h.closed_at is null or h.closed_at >= ${entry('created_at')})
+    order by h.created_at desc, h.id desc
+    limit 1
+  )
+) end`;
+
+/** What a folded settlement charged, shown on its hold's row only when that row held all of it. */
+function foldedCharge(closing: { reason: string; note: string | null }, delta: number): number | null {
+  const settled = settlementFromNote(closing.note);
+  return isChargeSettlement(closing.reason) && settled && settled.charged === settled.held && settled.held === -delta ? settled.charged : null;
+}
 
 /**
  * `GET /api/billing/entries`: the user's ledger, newest first, filtered by
- * activity, paged on the server. An official account's income rows (query
- * fees earned, payouts) are left out here, so totals and pages stay right,
- * and its `income` filter falls back to `all`.
+ * activity, paged on the server. One row per change to the balance: a row
+ * that moved nothing is left out, and a settlement that gave nothing back
+ * is folded into its hold's row (`settled`), dated when it was settled --
+ * the time the spending figure counts it -- so the rows still add up to the
+ * balance and to the figures. A hold still open stays at its own time. An
+ * official account's income rows (query fees earned, payouts) are left out
+ * here, so totals and pages stay right, and its `income` filter falls back
+ * to `all`.
  */
 export async function listEntries(
   userId: string,
@@ -1570,25 +1631,59 @@ export async function listEntries(
   const activity = official && query.activity === 'income' ? 'all' : query.activity;
   const range = periodRange({ ...query, period: query.period ?? 'all', date: query.date ?? reportingDate() });
   const pattern = query.q ? likePattern(query.q) : null;
+  /* Query income and payouts only: an official account's invitations, conversions and purchases still show. */
+  const officialOut = official ? notInArray(schema.creditEntry.reason, ['query_fee_earned', 'payout_hold', 'payout_release', 'payout_paid']) : undefined;
   const scope = and(
     eq(schema.creditEntry.userId, userId),
-    /* Query income and payouts only: an official account's invitations, conversions and purchases still show. */
-    official ? notInArray(schema.creditEntry.reason, ['query_fee_earned', 'payout_hold', 'payout_release', 'payout_paid']) : undefined,
+    officialOut,
     range ? gte(schema.creditEntry.createdAt, new Date(range.start)) : undefined,
     range ? lt(schema.creditEntry.createdAt, new Date(range.end)) : undefined,
     pattern ? or(ilike(schema.creditEntry.note, pattern), ilike(schema.ree.name, pattern)) : undefined,
   );
-  const where = and(scope, activity === 'all' ? undefined : inArray(schema.creditEntry.reason, [...ACTIVITY_REASONS[activity]]));
   const database = db();
-  // Count actual charges at settlement time. Reservations and returns can
-  // cross midnight and must never inflate a day's spending.
+  /*
+   * The rows, each at the time it is shown: a folded hold at its settlement.
+   * That is never before the row itself, so rows written after the period
+   * can be left out before the fold is worked out.
+   */
+  const ledger = database
+    .select({
+      id: schema.creditEntry.id,
+      reason: schema.creditEntry.reason,
+      delta: schema.creditEntry.delta,
+      note: schema.creditEntry.note,
+      reeId: schema.creditEntry.reeId,
+      refId: schema.creditEntry.refId,
+      allocations: schema.creditEntry.allocations,
+      createdAt: schema.creditEntry.createdAt,
+      fold: foldOf().as('fold'),
+    })
+    .from(schema.creditEntry)
+    .where(and(eq(schema.creditEntry.userId, userId), officialOut, movedOrOwed(), range ? lt(schema.creditEntry.createdAt, new Date(range.end)) : undefined))
+    .as('ledger');
+  const shownAt = sql`coalesce((${ledger.fold}->>'at')::timestamptz, ${ledger.createdAt})`;
+  const where = and(
+    range ? sql`${shownAt} >= ${new Date(range.start)}` : undefined,
+    range ? sql`${shownAt} < ${new Date(range.end)}` : undefined,
+    pattern ? or(ilike(ledger.note, pattern), ilike(schema.ree.name, pattern)) : undefined,
+    activity === 'all' ? undefined : inArray(ledger.reason, [...ACTIVITY_REASONS[activity]]),
+  );
+  /*
+   * Count actual charges at settlement time. Reservations and returns can
+   * cross midnight and must never inflate a day's spending. A query fee is
+   * held like a base fee now, so it counts when settled; one charged
+   * outright before fees were held counts when it was taken.
+   */
   const charged = sql`case
-    when ${schema.creditEntry.reason} in ('knowledge_settle', 'query_base', 'verify_settle', 'synthesis_settle', 'post_settle', 'ai_answer_settle', 'bounty_run_fee', 'self_test_fee', 'video_script', 'video_export')
+    when ${schema.creditEntry.reason} in ('knowledge_settle', 'query_base', 'query_fee_paid', 'verify_settle', 'synthesis_settle', 'post_settle', 'ai_answer_settle', 'bounty_run_fee', 'self_test_fee', 'video_script', 'video_export') and ${schema.creditEntry.delta} >= 0
       then coalesce(substring(${schema.creditEntry.note} from 'charged ([0-9]+) of [0-9]+$')::bigint, 0)
-    when ${schema.creditEntry.reason} in ('query_fee_paid', 'storage_charge') then greatest(-${schema.creditEntry.delta}, 0)
+    when ${schema.creditEntry.reason} = 'query_fee_paid' and ${schema.creditEntry.delta} < 0
+      and not exists (select 1 from credit_hold h where h.user_id = ${schema.creditEntry.userId} and h.ref_id = ${schema.creditEntry.refId} and h.created_at = ${schema.creditEntry.createdAt} and h.ledger = 'chat_fee')
+      then -${schema.creditEntry.delta}
+    when ${schema.creditEntry.reason} = 'storage_charge' then greatest(-${schema.creditEntry.delta}, 0)
     else 0 end`;
   const [[counted], [summary]] = await Promise.all([
-    database.select({ total: count() }).from(schema.creditEntry).leftJoin(schema.ree, eq(schema.ree.id, schema.creditEntry.reeId)).where(where),
+    database.select({ total: count() }).from(ledger).leftJoin(schema.ree, eq(schema.ree.id, ledger.reeId)).where(where),
     database.select({
       spend: sql<number>`coalesce(sum(${charged}), 0)::bigint`,
       income: sql<number>`coalesce(sum(case when ${schema.creditEntry.reason} = 'query_fee_earned' then ${schema.creditEntry.delta} else 0 end), 0)::bigint`,
@@ -1600,15 +1695,28 @@ export async function listEntries(
   const total = counted?.total ?? 0;
   const page = clampPage(query.page, total, query.size);
   const rows = await database
-    .select({ entry: schema.creditEntry, reeName: schema.ree.name, bountyTitle: bountyTitleOf() })
-    .from(schema.creditEntry)
-    .leftJoin(schema.ree, eq(schema.ree.id, schema.creditEntry.reeId))
+    .select({
+      id: ledger.id,
+      reason: ledger.reason,
+      delta: ledger.delta,
+      note: ledger.note,
+      reeId: ledger.reeId,
+      refId: ledger.refId,
+      allocations: ledger.allocations,
+      fold: ledger.fold,
+      shownAt: shownAt.mapWith(schema.creditEntry.createdAt),
+      reeName: schema.ree.name,
+      bountyTitle: bountyTitleOf(ledger.reason, ledger.refId),
+    })
+    .from(ledger)
+    .leftJoin(schema.ree, eq(schema.ree.id, ledger.reeId))
     .where(where)
-    .orderBy(desc(schema.creditEntry.createdAt), desc(schema.creditEntry.id))
+    /* At one time, the row written last first: a top-up before the hold it grew. */
+    .orderBy(desc(shownAt), desc(ledger.createdAt), desc(ledger.id))
     .limit(query.size)
     .offset((page - 1) * query.size);
   return {
-    items: rows.map(({ entry: row, reeName, bountyTitle }) => {
+    items: rows.map((row) => {
       const sources = new Map<string, number>();
       for (const allocation of row.allocations) sources.set(allocation.source, (sources.get(allocation.source) ?? 0) + allocation.amount);
       return {
@@ -1619,9 +1727,10 @@ export async function listEntries(
         reeId: row.reeId,
         refId: row.refId,
         sources: [...sources].map(([source, amount]) => ({ source, amount })),
-        createdAt: row.createdAt.toISOString(),
-        reeName,
-        bountyTitle: bountyTitle ?? null,
+        createdAt: row.shownAt.toISOString(),
+        reeName: row.reeName,
+        bountyTitle: row.bountyTitle ?? null,
+        settled: row.fold ? { reason: row.fold.reason, charged: foldedCharge(row.fold, row.delta) } : null,
       };
     }),
     total,

@@ -89,20 +89,30 @@ export function Entries({
 
   const sourceName = (source: string) => b.sources[source as keyof typeof b.sources] ?? source;
 
-  /* What the row was, and for which Ree (v47: 「提问 · 新加坡雇佣法问答」) or which bounty (「悬赏奖励 · 白垩纪海洋爬行动物」). */
+  /*
+   * What the row was, and for which Ree (v47: 「提问 · 新加坡雇佣法问答」) or
+   * which bounty (「悬赏奖励 · 白垩纪海洋爬行动物」). A hold whose settlement
+   * gave nothing back is the charge itself, so it is named as settled.
+   */
   const titleOf = (entry: EntryRow) => {
-    const bountyHead = b.bountyRows[entry.reason as keyof typeof b.bountyRows];
+    const reason = entry.settled?.reason ?? entry.reason;
+    const bountyHead = b.bountyRows[reason as keyof typeof b.bountyRows];
     if (bountyHead && entry.bountyTitle) return `${bountyHead} · ${textIn(entry.bountyTitle, locale)}`;
-    return entry.reeName ? `${b.reasons[entry.reason]} · ${entry.reeName}` : b.reasons[entry.reason];
+    const head = (entry.settled && b.settled[reason as keyof typeof b.settled]) || b.reasons[reason];
+    return entry.reeName ? `${head} · ${entry.reeName}` : head;
   };
 
   /* A settlement's charge, once (v47 rows carry no 实扣/预扣 pair); what went back only when it charged less than it held. Only settlement rows: a hold's note can quote a title. */
   const charged = (entry: EntryRow) => {
+    if (entry.settled) return entry.settled.charged === null ? null : fill(b.charged, { n: formatNumber(entry.settled.charged, locale) });
     const charge = ledgerCharge(entry.reason, entry.note, entry.delta);
     if (!charge) return null;
     const n = formatNumber(charge.charged, locale);
     return charge.back > 0 ? fill(b.chargedBack, { n, back: formatNumber(charge.back, locale) }) : fill(b.charged, { n });
   };
+
+  /* One line under the title, as every row has: what it was for, then what it charged. */
+  const subtitleOf = (entry: EntryRow) => [noteOf(entry), charged(entry)].filter(Boolean).join(' · ') || null;
 
   return (
     <Section id="credit-activity" title={b.activity.title} className={`acct-ledger${pending ? ' is-pending' : ''}`}>
@@ -162,8 +172,7 @@ export function Entries({
                   content: (
                     <>
                       <b>{titleOf(entry)}</b>
-                      {charged(entry) && <small>{charged(entry)}</small>}
-                      {noteOf(entry) && <small>{noteOf(entry)}</small>}
+                      {subtitleOf(entry) && <small>{subtitleOf(entry)}</small>}
                     </>
                   ),
                 },
