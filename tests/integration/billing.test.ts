@@ -17,7 +17,7 @@ import { WELCOME_CREDITS } from '@/lib/constants';
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
 
 const { createSession } = await import('@/lib/services/auth');
-const { balanceOf, placeHold, releaseHold, settleHold, addGrant } = await import('@/lib/services/credits');
+const { balanceOf, placeHold, releaseHold, settleHold, addGrant, reserveKnowledgeUsage } = await import('@/lib/services/credits');
 const { chargedFromNote } = await import('@/lib/domain/credits');
 const billing = await import('@/lib/services/billing');
 const { signPaddleBody } = await import('@/lib/infra/paddle');
@@ -527,6 +527,58 @@ describeWithDb('the ledger list', () => {
     /* Hold and settlement share a timestamp here, so pick the row by reason, not position. */
     const settle = (await billing.listEntries(userId, { activity: 'spend', page: 1, size: 20 })).items.find((item) => item.reason === 'knowledge_settle');
     expect(chargedFromNote(settle?.note)).toBe(7);
+  });
+
+  it('lists one row per change to the balance: a settlement that gave nothing back is its hold’s row', async () => {
+    const userId = await newUser();
+    const [ree] = await db().insert(schema.ree).values({ ownerId: userId, name: 'Hakone Travel Guide Assistant', slug: uniqueName('hakone') }).returning();
+    const at = (minutes: number) => new Date(during.getTime() + minutes * 60_000);
+    const question = (refId: string, minutes: number) => db().transaction((tx) => placeHold(tx, { userId, kind: 'post', ledger: 'post_answer', amount: 20, refId, reeId: ree!.id, note: 'post answer' }, at(minutes)));
+    /* Answered: charged all 20, nothing back. */
+    const answered = randomUUID();
+    const full = await question(answered, 0);
+    await db().transaction((tx) => settleHold(tx, full, 20, { note: 'post answer' }, at(1)));
+    /* Charged 15 of 20: 5 came back, a row of its own. */
+    const partial = await question(randomUUID(), 2);
+    await db().transaction((tx) => settleHold(tx, partial, 15, { note: 'post answer' }, at(3)));
+    /* The same thing asked twice: the first went unanswered and was returned, the second was charged in full. */
+    const twice = randomUUID();
+    await db().transaction(async (tx) => releaseHold(tx, await placeHold(tx, { userId, kind: 'post', ledger: 'post_answer', amount: 20, refId: twice, reeId: ree!.id, note: 'post answer' }, at(4)), {}, at(5)));
+    const again = await question(twice, 6);
+    await db().transaction((tx) => settleHold(tx, again, 20, { note: 'post answer' }, at(7)));
+    /* A knowledge hold topped up before it was charged in full: two rows, one charge. */
+    const source = randomUUID();
+    const knowledge = await db().transaction((tx) => placeHold(tx, { userId, kind: 'knowledge', amount: 10, refId: source, note: 'Handbook.pdf' }, at(8)));
+    await db().transaction((tx) => reserveKnowledgeUsage(tx, knowledge, 15, { reeId: null, note: 'Handbook.pdf' }, at(9)));
+    await db().transaction((tx) => settleHold(tx, knowledge, 15, { note: 'Handbook.pdf' }, at(10)));
+    /* A charge nothing could pay records a debt: a zero row that stays. */
+    await db().insert(schema.creditEntry).values({ userId, reason: 'storage_charge', delta: 0, note: 'Knowledge storage: 497 owed', createdAt: at(11) });
+
+    const all = await billing.listEntries(userId, { activity: 'all', page: 1, size: 50 });
+    const rows = all.items;
+    /* The writes keep every settlement (answers are counted by them); the list shows none that moved nothing. */
+    expect(await db().select().from(schema.creditEntry).where(and(eq(schema.creditEntry.userId, userId), eq(schema.creditEntry.delta, 0)))).toHaveLength(4);
+    expect(rows.filter((row) => row.delta === 0).map((row) => row.reason)).toEqual(['storage_charge']);
+    expect(all.total).toBe(rows.length);
+    expect(rows.reduce((sum, row) => sum + row.delta, 0)).toBe(await balanceOf(db(), userId, at(12)));
+
+    const holds = rows.filter((row) => row.reason === 'query_hold');
+    const byRef = (refId: string) => holds.filter((row) => row.refId === refId).map((row) => row.settled);
+    expect(byRef(answered)).toEqual([{ reason: 'query_base', charged: 20 }]);
+    expect(holds.find((row) => !row.settled && row.refId !== twice)?.delta).toBe(-20);
+    expect(rows.find((row) => row.reason === 'query_base')).toMatchObject({ delta: 5, sources: [{ source: 'welcome', amount: 5 }] });
+    /* Newest first: the charged second ask, then the returned first one. */
+    expect(byRef(twice)).toEqual([{ reason: 'query_base', charged: 20 }, null]);
+    expect(rows.filter((row) => row.reason === 'knowledge_hold').map((row) => row.settled)).toEqual([
+      { reason: 'knowledge_settle', charged: null },
+      { reason: 'knowledge_settle', charged: null },
+    ]);
+
+    /* The filters and the summary agree with the rows: spending counts each charge once, at settlement. */
+    const spend = await billing.listEntries(userId, { activity: 'spend', page: 1, size: 50 });
+    expect(spend.total).toBe(rows.filter((row) => row.reason !== 'welcome').length);
+    expect(spend.summary.spend).toBe(20 + 15 + 20 + 15);
+    expect(all.summary).toEqual(spend.summary);
   });
 
   it('leaves query income out for an official account, server side, so pages stay right', async () => {

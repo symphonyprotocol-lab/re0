@@ -182,6 +182,8 @@ export const zh = {
   /* The fixed labels the ledger stores in English, as the reader reads them (2026-11-19). */
   notes: { post: '公开帖子', postAnswer: '帖子回答', visitorAnswer: '分享页访客提问', postSummary: '帖子圆桌总结', aiAnswer: 'AI 通用回答' },
   sources: { plan: 'Plan', welcome: '赠送', pack: 'Pack', earned: '收入' },
+  /** A hold whose settlement gave nothing back, named as the charge it became (the others' settled names already read so). */
+  settled: { query_base: '提问', knowledge_settle: '知识处理' },
   charged: '实收 {n}',
   chargedBack: '实收 {n} · 退回 {back}',
   /** A bounty row's title before the bounty's name (v47 「悬赏奖励 · 白垩纪海洋爬行动物」). */
@@ -417,6 +419,7 @@ export const en: Shape<typeof zh> = {
   },
   notes: { post: 'Public post', postAnswer: 'Post answer', visitorAnswer: 'Share-page visitor question', postSummary: 'Post summary', aiAnswer: 'AI general answer' },
   sources: { plan: 'Plan', welcome: 'Gift', pack: 'Pack', earned: 'Earned' },
+  settled: { query_base: 'Question', knowledge_settle: 'Knowledge processing' },
   charged: 'Charged {n}',
   chargedBack: 'Charged {n} · {back} returned',
   bountyRows: { bounty_run_hold: 'Bounty test · held', bounty_run_fee: 'Bounty test', bounty_run_refund: 'Bounty test · refunded', bounty_reward: 'Bounty reward', bounty_reward_clawback: 'Bounty reward · taken back' },

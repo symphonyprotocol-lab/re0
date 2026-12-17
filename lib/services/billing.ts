@@ -36,7 +36,7 @@ import {
   type PurchaseKind,
   type RedeemedPlan,
 } from '@/lib/domain/billing';
-import { allocate, availableOf, InsufficientCredits, isDeductible, type Allocation } from '@/lib/domain/credits';
+import { allocate, availableOf, InsufficientCredits, isChargeSettlement, isDeductible, settlementFromNote, type Allocation } from '@/lib/domain/credits';
 import { planDeduction, returnedEarned, type Deduction, type DeductionRefusal } from '@/lib/domain/earned';
 import { clampPage, isUuid, likePattern } from '@/lib/domain/list';
 import { periodRange, reportingDate, type PeriodFilter } from '@/lib/domain/statistics';
@@ -62,7 +62,7 @@ import {
   type PaddleTransaction,
 } from '@/lib/infra/paddle';
 import { checkoutPrice, currentUnitCredits } from '@/lib/services/pricing';
-import { addGrant, expirePlanGrants, grantsOf, lockClawedBounties, lockGrants, lockUserGrants, moveGrants, placeHold, recountAwarded, releaseHold, restoreVoidedEarned, settleHold, takeRemaining } from '@/lib/services/credits';
+import { addGrant, HOLD_CLOSINGS, expirePlanGrants, grantsOf, lockClawedBounties, lockGrants, lockUserGrants, moveGrants, placeHold, recountAwarded, releaseHold, restoreVoidedEarned, settleHold, takeRemaining } from '@/lib/services/credits';
 import { earnedBalance, earnedSettings, type EarnedBalance } from '@/lib/services/earned';
 
 export class WebhookRejected extends Error {
@@ -1538,6 +1538,13 @@ export interface EntryRow {
   reeName: string | null;
   /** A bounty's row (a run's fee, a reward, a reward taken back): the bounty's title, so it reads 「悬赏盲测 · {悬赏名}」 (docs/design/bounties.md §7.3). */
   bountyTitle: BountyText | null;
+  /**
+   * A hold whose settlement gave nothing back: that settlement moved no
+   * credits, so it is not a row of its own, and this row is the charge.
+   * `reason` is the settlement's; `charged` what it charged, when this row
+   * held all of it (a knowledge hold topped up later spans several rows).
+   */
+  settled: { reason: EntryRow['reason']; charged: number | null } | null;
 }
 
 export interface ActivitySummary {
@@ -1556,9 +1563,44 @@ const bountyTitleOf = () => sql<BountyText | null>`case
     then (select b.title from ${schema.bountyEntry} e join ${schema.bounty} b on b.id = e.bounty_id where e.id = ${schema.creditEntry.refId})
   end`;
 
+/** The settlement reasons, and the hold reasons with what closes each, as SQL lists. */
+const settleReasons = () => [...new Set([...HOLD_CLOSINGS.values()].map((closing) => closing.settle))];
+const closingOf = (field: 'settle' | 'release') =>
+  sql`case ${schema.creditEntry.reason}::text ${sql.join([...HOLD_CLOSINGS].map(([hold, closing]) => sql`when ${hold} then ${closing[field]}`), sql` `)} end`;
+
+/**
+ * A settlement that gave nothing back moved no credits (`settleHold` writes
+ * it with delta 0, so answers can be counted by it): the list leaves it out.
+ * A zero row that records a debt (`takeOrOwe`, '… owed') stays.
+ */
+const zeroSettlement = () =>
+  sql`(${schema.creditEntry.delta} = 0 and ${inArray(schema.creditEntry.reason, settleReasons())} and coalesce(${schema.creditEntry.note}, '') ~ '(^| · )charged [0-9]+ of [0-9]+$')`;
+
+/**
+ * For a hold's row: the entry that closed it -- the first settlement or
+ * release of its kind for the same thing and Ree after it -- when that was
+ * a settlement that gave nothing back. Then the row is the charge itself.
+ */
+const settledBy = () => sql<{ reason: EntryRow['reason']; note: string | null } | null>`case when ${schema.creditEntry.delta} < 0 and ${schema.creditEntry.refId} is not null and ${inArray(schema.creditEntry.reason, [...HOLD_CLOSINGS.keys()])} then (
+  select case when s.delta = 0 and s.reason::text = ${closingOf('settle')} then json_build_object('reason', s.reason, 'note', s.note) end
+  from credit_entry s
+  where s.user_id = ${schema.creditEntry.userId} and s.ref_id = ${schema.creditEntry.refId} and s.ree_id is not distinct from ${schema.creditEntry.reeId}
+    and s.reason::text in (${closingOf('settle')}, ${closingOf('release')}) and s.delta >= 0 and s.id <> ${schema.creditEntry.id} and s.created_at >= ${schema.creditEntry.createdAt}
+  order by s.created_at, s.id
+  limit 1
+) end`;
+
+/** What a folded settlement charged, shown on its hold's row only when that row held all of it. */
+function foldedCharge(closing: { reason: string; note: string | null }, delta: number): number | null {
+  const settled = settlementFromNote(closing.note);
+  return isChargeSettlement(closing.reason) && settled && settled.charged === settled.held && settled.held === -delta ? settled.charged : null;
+}
+
 /**
  * `GET /api/billing/entries`: the user's ledger, newest first, filtered by
- * activity, paged on the server. An official account's income rows (query
+ * activity, paged on the server. One row per change to the balance: a
+ * settlement that gave nothing back is folded into its hold's row
+ * (`settled`), so the rows still add up to the balance. An official account's income rows (query
  * fees earned, payouts) are left out here, so totals and pages stay right,
  * and its `income` filter falls back to `all`.
  */
@@ -1578,7 +1620,7 @@ export async function listEntries(
     range ? lt(schema.creditEntry.createdAt, new Date(range.end)) : undefined,
     pattern ? or(ilike(schema.creditEntry.note, pattern), ilike(schema.ree.name, pattern)) : undefined,
   );
-  const where = and(scope, activity === 'all' ? undefined : inArray(schema.creditEntry.reason, [...ACTIVITY_REASONS[activity]]));
+  const where = and(scope, sql`not ${zeroSettlement()}`, activity === 'all' ? undefined : inArray(schema.creditEntry.reason, [...ACTIVITY_REASONS[activity]]));
   const database = db();
   // Count actual charges at settlement time. Reservations and returns can
   // cross midnight and must never inflate a day's spending.
@@ -1600,7 +1642,7 @@ export async function listEntries(
   const total = counted?.total ?? 0;
   const page = clampPage(query.page, total, query.size);
   const rows = await database
-    .select({ entry: schema.creditEntry, reeName: schema.ree.name, bountyTitle: bountyTitleOf() })
+    .select({ entry: schema.creditEntry, reeName: schema.ree.name, bountyTitle: bountyTitleOf(), settledBy: settledBy() })
     .from(schema.creditEntry)
     .leftJoin(schema.ree, eq(schema.ree.id, schema.creditEntry.reeId))
     .where(where)
@@ -1608,7 +1650,7 @@ export async function listEntries(
     .limit(query.size)
     .offset((page - 1) * query.size);
   return {
-    items: rows.map(({ entry: row, reeName, bountyTitle }) => {
+    items: rows.map(({ entry: row, reeName, bountyTitle, settledBy: closing }) => {
       const sources = new Map<string, number>();
       for (const allocation of row.allocations) sources.set(allocation.source, (sources.get(allocation.source) ?? 0) + allocation.amount);
       return {
@@ -1622,6 +1664,7 @@ export async function listEntries(
         createdAt: row.createdAt.toISOString(),
         reeName,
         bountyTitle: bountyTitle ?? null,
+        settled: closing ? { reason: closing.reason, charged: foldedCharge(closing, row.delta) } : null,
       };
     }),
     total,

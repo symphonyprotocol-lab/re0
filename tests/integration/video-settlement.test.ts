@@ -401,8 +401,10 @@ describeWithDb('past video charges and refunds', () => {
 
     const query = { q: '', page: 1, size: 50 };
     const spend = await billing.listEntries(userId, { ...query, activity: 'spend' });
-    const reasons = ['video_export', 'video_export', 'video_export', 'video_refund', 'video_script', 'video_script'];
+    /* The export charged exactly what it held: its settlement moved nothing, so its hold's row is the charge. */
+    const reasons = ['video_export', 'video_export', 'video_refund', 'video_script', 'video_script'];
     expect(spend.items.map((entry) => entry.reason).filter((reason) => reason.startsWith('video_')).sort()).toEqual(reasons);
+    expect(spend.items.filter((entry) => entry.settled).map((entry) => [entry.reason, entry.delta, entry.settled])).toEqual([['video_export', -EXPORT_CREDITS, { reason: 'video_export', charged: EXPORT_CREDITS }]]);
     const all = await billing.listEntries(userId, { ...query, activity: 'all' });
     expect(all.items.map((entry) => entry.reason).filter((reason) => reason.startsWith('video_')).sort()).toEqual(reasons);
     expect(all.summary.spend).toBe(EXPORT_CREDITS + 15);
