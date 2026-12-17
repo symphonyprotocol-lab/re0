@@ -179,7 +179,10 @@ describeWithDb('the self-test fee', () => {
     expect(rows[1]!.note).toBe(`${ree.name} · charged 220 of 220`);
     expect(rows.every((row) => row.reeId === ree.id)).toBe(true);
     expect((await listEntries(userId, { activity: 'all', page: 1, size: 20 })).summary.spend).toBe(spentBefore + SELF_TEST_FEE);
-    expect((await listEntries(userId, { activity: 'spend', page: 1, size: 20 })).items.some((entry) => entry.reason === 'self_test_fee')).toBe(true);
+    /* The fee moved nothing at settlement, so the list shows the hold's row as the charge, not a row of 0. */
+    const spend = (await listEntries(userId, { activity: 'spend', page: 1, size: 20 })).items;
+    expect(spend.some((entry) => entry.reason === 'self_test_fee')).toBe(false);
+    expect(spend.find((entry) => entry.reason === 'self_test_hold')).toMatchObject({ delta: -SELF_TEST_FEE, settled: { reason: 'self_test_fee', charged: SELF_TEST_FEE } });
     /* Not an answer: nothing is written as a question's base fee. */
     expect(await db().select().from(schema.creditEntry).where(and(eq(schema.creditEntry.reeId, ree.id), eq(schema.creditEntry.reason, 'query_base')))).toHaveLength(0);
   });
