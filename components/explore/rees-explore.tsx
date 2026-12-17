@@ -5,7 +5,9 @@ import { REE_CATEGORIES, type ReeCategory } from '@/lib/constants';
 import { explorePath, type ExploreQuery, type ExploreSort } from '@/lib/domain/explore';
 import { AI_ANSWER_FEE, PRIVATE_POST_SUGGESTIONS } from '@/lib/domain/post';
 import type { ExploreResult, ReeCard as Card } from '@/lib/services/explore';
+import { afterRefusal, exploreSend, lookUpMatches, matchedFrom, quickAsker } from '@/components/ask/flow';
 import { composeHref } from '@/components/ask/rules';
+import { leaveForPost, sendName, sendNow, type SendNowParts } from '@/components/ask/send-now';
 import { openingAsk } from '@/components/ask/compose-link';
 import { useMore } from '@/components/content/use-more';
 import { explorePageCount, explorePagePath } from '@/components/discover/explore-pages';
@@ -17,7 +19,7 @@ import { SavedStrip, type ChipRee } from '@/components/explore/saved-strip';
 import { useNavigationRouter as useRouter } from '@/components/shell/navigation-provider';
 import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { ArtEmpty, ChipBar, SortPill, TileGrid, TileSkeleton } from '@/components/ui/kit/discover';
-import { buttonClass, StateCard } from '@/components/ui/kit/parts';
+import { buttonClass, Note, StateCard } from '@/components/ui/kit/parts';
 import { Icon } from '@/components/ui/icons';
 import { useI18n } from '@/i18n/client';
 import { fill, formatNumber, plural } from '@/i18n/format';
@@ -101,6 +103,38 @@ export function ReesExplore(props: ReesExploreProps) {
   /* Signing in comes back to this list in this language. */
   const loginHref = `/login?returnTo=${encodeURIComponent(localePath(locale, current))}`;
 
+  /* 发送 asks (`exploreSend`): in public, once, and the post opens. */
+  const [asking, setAsking] = useState(false);
+  const [ask] = useState(() => quickAsker({ fetch: (url, init) => fetch(url, init), mint: () => crypto.randomUUID() }));
+  const [problem, setProblem] = useState<{ text: string; tone: 'err' | 'warn'; topUp: boolean } | null>(null);
+  const shown = searched ? { q: query.q, found: result.items.length } : null;
+  /* What is being sent, while it is: the box's text when it was pressed. */
+  const sending = useRef('');
+  const parts = useRef<SendNowParts>(null!);
+  parts.current = {
+    plan: (matched) => exploreSend({ q: sending.current, signedIn, shown, matched }),
+    look: async () => matchedFrom(await lookUpMatches(sending.current, { fetch })),
+    ask,
+    busy: setAsking,
+    clear: () => setProblem(null),
+    refused: (_form, refusal) => setProblem(afterRefusal(t, locale, [], refusal ?? {}).problem),
+    requote: () => undefined,
+    asked: leaveForPost({ locale, push: (href) => router.push(href) }),
+    /* No Ree for it, or it could not be known: the search, and nothing is charged. */
+    follow: () => go({ q: sending.current.trim() }),
+  };
+  const [press] = useState(() => sendNow(() => parts.current));
+  const send = (q: string) => {
+    if (press.pressed) return;
+    sending.current = q;
+    void press.press();
+  };
+  /* While 发送 asks, no second post from the window. */
+  const waitForSend = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (asking || press.pressed) return event.preventDefault();
+    openingAsk(event);
+  };
+
   const filters = searched || limited ? undefined : (
     <>
       <ChipBar label={x.categories}>
@@ -162,11 +196,11 @@ export function ReesExplore(props: ReesExploreProps) {
           <span className="xpl-sp" />
           {signedIn ? (
             <>
-              <Link href={composeHref('/explore', params, { compose: 'private', rees: top.map((ree) => ree.id).join(','), ask: query.q })} scroll={false} className={buttonClass('primary', { small: true })} onClick={openingAsk}>
+              <Link href={composeHref('/explore', params, { compose: 'private', rees: top.map((ree) => ree.id).join(','), ask: query.q })} scroll={false} className={buttonClass('primary', { small: true })} aria-disabled={asking || undefined} onClick={waitForSend}>
                 <Icon name="chat" className="" />
                 {fill(x.together, { n: top.length })}
               </Link>
-              <Link href={composeHref('/explore', params, { compose: 'public', ask: query.q })} scroll={false} className={buttonClass('secondary', { small: true })} onClick={openingAsk}>
+              <Link href={composeHref('/explore', params, { compose: 'public', ask: query.q })} scroll={false} className={buttonClass('secondary', { small: true })} aria-disabled={asking || undefined} onClick={waitForSend}>
                 <Icon name="globe" className="" />
                 {x.searchPublic}
               </Link>
@@ -267,7 +301,23 @@ export function ReesExplore(props: ReesExploreProps) {
   return (
     <>
       <h1 className="sr-only">{heading}</h1>
-      <ExploreHead current="rees" total={total} box={<ExploreBox value={query.q} busy={searching} status={status} onSearch={(q) => go({ q })} />} filters={filters} />
+      <ExploreHead current="rees" total={total} box={
+          <ExploreBox
+            value={query.q}
+            busy={searching || asking}
+            locked={asking}
+            status={status}
+            onSearch={send}
+            sendLabel={signedIn ? (q) => sendName(t, exploreSend({ q, signedIn, shown })) : undefined}
+            problem={
+              problem && (
+                <Note tone={problem.tone} role="alert">
+                  {problem.text} {problem.topUp && <Link href="/settings?tab=balance">{t.posts.composer.topUpGo}</Link>}
+                </Note>
+              )
+            }
+          />
+        } filters={filters} />
       {body}
     </>
   );

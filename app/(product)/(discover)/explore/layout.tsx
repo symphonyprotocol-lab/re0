@@ -14,6 +14,9 @@ export default messagesLayout([
   'home.none',
   'home.placeholders',
   'home.send',
+  'home.sendLook',
+  'home.sendPublic',
+  'home.sendSearch',
   'posts.explore',
   'posts.tabs',
 ]);
