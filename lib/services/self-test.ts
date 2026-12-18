@@ -80,6 +80,12 @@ export const SELF_TEST_ANSWER_TRIES = 3;
 export const SELF_TEST_GRADE_TRIES = 3;
 /** The writer is asked once more, with another seed, before the run stops (§3.3). */
 const WRITE_TRIES = 2;
+/**
+ * Room for the writer's reply. A reasoning model (a backup in the chain)
+ * spends part of it thinking; at 1,500 its JSON came back cut off and every
+ * run stopped as `questions_unreadable`.
+ */
+const WRITE_OUTPUT_TOKENS = 6_000;
 
 type TestRow = typeof test.$inferSelect;
 type ItemRow = typeof item.$inferSelect;
@@ -289,7 +295,7 @@ export const writeQuestions: WriteQuestions = async ({ ownerId, seed, lang, reeI
         model: writer.model,
         instructions: writerInstructions(lang, asks),
         prompt: writerMaterial({ name: target.name, category: target.category, description: target.description, samples: target.samples, excerpts }),
-        maxOutputTokens: 1_500,
+        maxOutputTokens: WRITE_OUTPUT_TOKENS,
         temperature: 0.7,
         maxRetries: 1,
         abortSignal: withinRun(Math.max(writer.endpoint.timeoutMs, 30_000) * 2, signal),
