@@ -35,6 +35,8 @@ export interface GraderModel {
 
 /** Reads asked of the grader before it counts as unavailable: a reply that is not a grading is asked again. */
 const READS = 2;
+/** Room for a grading: a reasoning backup model thinks first, and at 800 its grading came back cut off. */
+const GRADE_OUTPUT_TOKENS = 3_000;
 
 /** The self-test's grader: the plan generation chain, logged as the owner's `self_test_grade` calls. */
 export function selfTestGrader(ownerId: string): Promise<GraderModel> {
@@ -49,7 +51,7 @@ async function ask<T>(grader: GraderModel, instructions: string, prompt: string,
       model: grader.model,
       instructions,
       prompt,
-      maxOutputTokens: 800,
+      maxOutputTokens: GRADE_OUTPUT_TOKENS,
       temperature: 0,
       maxRetries: 1,
       abortSignal: signal ? AbortSignal.any([own, signal]) : own,
