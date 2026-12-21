@@ -4,7 +4,8 @@ import { cache } from 'react';
 import { currentUser } from '@/lib/http/session';
 import { authorOthersPages, publicReeBySlug as lookup, type PublicRee } from '@/lib/services/public-rees';
 import { reeAnsweredExamples } from '@/lib/services/posts';
-import { reeDescription, reeJsonLd, reeMetaDescription, reePage, SITE_NAME, UNLISTED_ROBOTS } from '@/lib/seo';
+import { reeDescription, reeJsonLd, reeMetaDescription, reePage, reeTitleLocale, SITE_NAME, UNLISTED_ROBOTS } from '@/lib/seo';
+import { messages } from '@/i18n';
 import { serverMessages } from '@/i18n/server';
 import { localePath } from '@/i18n/paths';
 import type { Locale } from '@/i18n/locale';
@@ -42,7 +43,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const [ree, query, { t, locale }] = await Promise.all([params.then(({ slug }) => publicReeBySlug(slug)), searchParams, serverMessages()]);
   if (!ree) return { title: { absolute: SITE_NAME }, robots: { index: false } };
   const [robots, examples] = await Promise.all([authorPageGate(ree, query.ap, locale), answeredExamples(ree.id)]);
-  const meta = reePage(ree, locale, reeMetaDescription(ree, examples, t.site.seo.reeFallback));
+  const meta = reePage(ree, locale, reeMetaDescription(ree, examples, t.site.seo.reeFallback), messages(reeTitleLocale(ree, locale)).site.seo.reeTitle);
   return { ...meta, keywords: ree.tags.length ? ree.tags : undefined, ...(robots ? { robots } : {}) };
 }
 

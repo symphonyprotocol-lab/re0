@@ -7,6 +7,8 @@ export const zh = {
     description: 'RE0 让你创建 Ree：一个只根据你给它的知识作答的 AI 伙伴。上传文档、音频、GitHub 仓库或网页，得到带引用的回答；公开发布，让更多人来问。',
     keywords: 'RE0, Ree, AI 知识库, 知识问答, AI 助手, 带引用的回答, 个人知识库, RAG',
     reeFallback: '在 RE0 上向这个 Ree 提问：它只根据给它的知识作答，并附上出处。',
+    /* After a Ree's name in its page title (lib/seo.ts `reeTitle`): `short` when the name leaves no room for `full`. */
+    reeTitle: { full: '据此资料作答，附出处', short: '带出处问答' },
   },
   nav: {
     label: '官网导航',
@@ -310,6 +312,7 @@ export const en: Shape<typeof zh> = {
     description: 'RE0 lets you create a Ree: an AI companion that answers only from the knowledge you give it. Add documents, audio, GitHub repositories or web pages, get answers with citations, and publish it for others to ask.',
     keywords: 'RE0, Ree, AI knowledge base, knowledge Q&A, AI assistant, answers with citations, personal knowledge base, RAG',
     reeFallback: 'Ask this Ree on RE0: it answers only from the knowledge it was given, and cites its sources.',
+    reeTitle: { full: 'Cited answers from this source', short: 'Cited Q&A' },
   },
   nav: {
     label: 'Website navigation',

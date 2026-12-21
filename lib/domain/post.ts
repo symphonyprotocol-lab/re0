@@ -298,6 +298,8 @@ export interface PostAnswerView {
   truncated: boolean;
   citations: CitationSnapshot[];
   helpful: number;
+  /** When the Ree finished writing it; absent until it has. */
+  answeredAt?: string | null;
   voted: boolean;
   pinned: boolean;
   /** A paid Ree's answer the post's author agreed to pay for. */

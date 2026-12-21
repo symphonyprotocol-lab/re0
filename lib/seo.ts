@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { appBaseUrl } from '@/lib/http/cookies';
 import { questionLanguage } from '@/lib/domain/answer';
 import { reeExampleDescription, type ReeExample } from '@/lib/domain/ree-examples';
+import { reeCardPath } from '@/lib/og/text';
 import type { PublicRee } from '@/lib/services/public-rees';
 import { HTML_LANG, LOCALES, type Locale } from '@/i18n/locale';
 import { localeAlternates, localePath } from '@/i18n/paths';
@@ -38,7 +39,8 @@ export function localeUrl(locale: Locale, path: string): string {
  * app/opengraph-image.tsx. Its alt text is the card's headline.
  */
 const SITE_IMAGE_ALT: Record<Locale, string> = { en: 'RE0 — Ask once. Many Rees answer.', zh: 'RE0 — 问一次，多个 Ree 来回答。' };
-export function siteImage(locale: Locale): { url: string; width: number; height: number; alt: string } {
+export type PageImage = { url: string; width: number; height: number; alt: string };
+export function siteImage(locale: Locale): PageImage {
   return { url: `/og/site/${locale}`, width: 1200, height: 630, alt: SITE_IMAGE_ALT[locale] };
 }
 
@@ -50,23 +52,20 @@ export function siteImage(locale: Locale): { url: string; width: number; height:
  * English Ree, `contentLocale`) is canonical in that language from both
  * URLs and has no hreflang: the other URL is the same text under another
  * interface, not a translation. Open Graph and Twitter carry the
- * title, description and the site's image. A route with its own
- * `opengraph-image` file (a public Ree) passes `ownImage`: an image named
- * here would replace the file's.
+ * title, description and one image: the site's, or the page's own
+ * (`image`, a public Ree's card).
  */
-export function publicPage({ path, title, description, locale, absoluteTitle = false, ownImage = false, contentLocale }: { path: string; title: string; description: string; locale: Locale; absoluteTitle?: boolean; ownImage?: boolean; contentLocale?: Locale | null }): Metadata {
+export function publicPage({ path, title, description, locale, absoluteTitle = false, image = siteImage(locale), contentLocale }: { path: string; title: string; description: string; locale: Locale; absoluteTitle?: boolean; image?: PageImage; contentLocale?: Locale | null }): Metadata {
   const canonicalLocale = contentLocale ?? locale;
   const url = localeUrl(canonicalLocale, path);
   const alternates = contentLocale ? { canonical: url } : { canonical: url, languages: localeAlternates(path, absoluteUrl) };
   const alternateLocale = contentLocale ? [] : LOCALES.filter((other) => other !== locale).map(ogLocale);
-  /* Left out, not `undefined`: Next reads a present `images` key as "no image" and drops the file's. */
-  const image = ownImage ? {} : { images: [siteImage(locale)] };
   return {
     title: absoluteTitle ? { absolute: title } : title,
     description,
     alternates,
-    openGraph: { type: 'website', siteName: SITE_NAME, locale: ogLocale(canonicalLocale), alternateLocale, url, title, description, ...image },
-    twitter: { card: 'summary_large_image', title, description, ...image },
+    openGraph: { type: 'website', siteName: SITE_NAME, locale: ogLocale(canonicalLocale), alternateLocale, url, title, description, images: [image] },
+    twitter: { card: 'summary_large_image', title, description, images: [image] },
   };
 }
 
@@ -87,21 +86,67 @@ export function reeUrl(ree: Pick<PublicRee, 'slug' | 'role'>, locale: Locale): s
   return localeUrl(reeContentLocale(ree) ?? locale, `/r/${ree.slug}`);
 }
 
-/** What a Ree page's title promises after the Ree's name: what people come to do there. */
-const REE_TITLE_PROMISE: Record<Locale, string> = { en: 'Ask questions, get cited answers', zh: '提问，获得带出处的回答' };
+/** What a Ree page's title says after the Ree's name (i18n `site.seo.reeTitle`): in full, and for a longer name in short. */
+export type ReeTitleWords = { full: string; short: string };
 
 /**
- * A public Ree's page title: its name and what the page is for, in the
- * Ree's own language (so both URLs of an English Ree read the same), e.g.
- * "System Design Primer — Ask questions, get cited answers · RE0".
+ * How wide a page title may be before a search result cuts it: about 60
+ * Latin letters. A CJK or full-width character takes the room of two.
  */
-export function reeTitle(ree: Pick<PublicRee, 'name' | 'role'>, locale: Locale): string {
-  return `${ree.name} — ${REE_TITLE_PROMISE[reeContentLocale(ree) ?? locale]}`;
+export const TITLE_WIDTH = 60;
+const WIDE = /[\u1100-\u11FF\u2E80-\u9FFF\uAC00-\uD7FF\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFFEF]/;
+
+export function titleWidth(text: string): number {
+  let width = 0;
+  for (const char of text) width += WIDE.test(char) ? 2 : 1;
+  return width;
+}
+
+/** `text` cut to `width` (as `titleWidth` counts), with an ellipsis. */
+function fitTitle(text: string, width: number): string {
+  if (titleWidth(text) <= width) return text;
+  let kept = '';
+  for (const char of text) {
+    if (titleWidth(kept + char) > width - 1) break;
+    kept += char;
+  }
+  return `${kept.trimEnd()}…`;
+}
+
+/**
+ * A public Ree's page title, before the site's name is added
+ * (app/layout.tsx, " · RE0"): its name and what a visitor gets there --
+ * answers from this source, with citations -- e.g. "Tokio Docs — Cited
+ * answers from this source". The whole title stays within `TITLE_WIDTH`:
+ * a longer name takes the short wording, a longer one still stands alone,
+ * and only a name too long by itself is cut. `words` are in the Ree's own
+ * language (`reeTitleLocale`), so both URLs of an English Ree read the same.
+ */
+export function reeTitle(name: string, words: ReeTitleWords): string {
+  const room = TITLE_WIDTH - titleWidth(` · ${SITE_NAME}`);
+  const plain = name.replace(/\s+/g, ' ').trim();
+  for (const phrase of [words.full, words.short]) {
+    const title = `${plain} — ${phrase}`;
+    if (titleWidth(title) <= room) return title;
+  }
+  return fitTitle(plain, room);
+}
+
+/** The language a Ree's title words are in: its content language, else the page's. */
+export function reeTitleLocale(ree: Pick<PublicRee, 'role'>, locale: Locale): Locale {
+  return reeContentLocale(ree) ?? locale;
+}
+
+type ReeCardFields = Pick<PublicRee, 'slug' | 'name' | 'description' | 'color' | 'avatarBlob' | 'queryFee' | 'sources' | 'answers'>;
+
+/** A public Ree's card as a page's image (lib/og/ree-image.tsx): one address, whichever page or language names it. */
+export function reeImage(ree: ReeCardFields): PageImage {
+  return { url: reeCardPath(ree), width: 1200, height: 630, alt: ree.name };
 }
 
 /** `/r/<slug>`'s metadata: `publicPage` in the Ree's content language, with the Ree's own preview image. */
-export function reePage(ree: Pick<PublicRee, 'slug' | 'name' | 'role'>, locale: Locale, description: string): Metadata {
-  return publicPage({ path: `/r/${ree.slug}`, title: reeTitle(ree, locale), description, locale, ownImage: true, contentLocale: reeContentLocale(ree) });
+export function reePage(ree: ReeCardFields & Pick<PublicRee, 'role'>, locale: Locale, description: string, words: ReeTitleWords): Metadata {
+  return publicPage({ path: `/r/${ree.slug}`, title: reeTitle(ree.name, words), description, locale, image: reeImage(ree), contentLocale: reeContentLocale(ree) });
 }
 
 /**
@@ -173,8 +218,7 @@ export function siteJsonLd(description: string): JsonLd {
  * A public Ree's page: the page, its breadcrumb (home → explore → the Ree)
  * and the Ree as a creative work by its owner. Nothing claimed that the
  * page does not show: no ratings, no prices in currency. No image either:
- * the Ree's preview sits at a path Next hashes (the route is in a group),
- * and og:image already carries it.
+ * og:image already carries the Ree's preview.
  */
 export function reeJsonLd(ree: PublicRee, locale: Locale, labels: { home: string; explore: string; category: string; description: string }): JsonLd {
   /* The canonical page (reePage): an English Ree's /zh URL describes its /en page. */
