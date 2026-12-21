@@ -61,20 +61,13 @@ export function rememberExploreReturn(slug: string, path: string | null | undefi
 
 /**
  * The explore list `/r/{slug}` goes back to: `/explore` on the server and in
- * the first render, then what this tab remembers. An old link's `?from=` is
- * still honoured once, and dropped from the address.
+ * the first render, then what this tab remembers. An old link's `?from=`
+ * never reaches the page: middleware.ts moves it to the bare address.
  */
 export function useExploreReturn(slug: string, enabled = true): string {
   const [back, setBack] = useState('/explore');
   useEffect(() => {
     if (!enabled) return;
-    const url = new URL(window.location.href);
-    const legacy = url.searchParams.get('from');
-    if (legacy !== null) {
-      rememberExploreReturn(slug, legacy);
-      url.searchParams.delete('from');
-      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
-    }
     setBack(read()[slug.toLowerCase()] ?? '/explore');
   }, [slug, enabled]);
   return back;
