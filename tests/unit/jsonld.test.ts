@@ -42,11 +42,18 @@ const post = (overrides: Partial<PostView> = {}) =>
 describe('postJsonLd', () => {
   it('is a Q&A page: the pinned answer accepted, the others suggested, each at its anchor', () => {
     const data = postJsonLd(post({ detail: ' It beeps. ' }), 'zh')!;
-    expect(data).toMatchObject({ '@type': 'QAPage', '@id': 'https://re0.io/zh/p/00000000-0000-4000-8000-000000000001', inLanguage: 'zh-CN' });
+    /* An English post: its /zh URL describes the canonical /en page. */
+    expect(data).toMatchObject({ '@type': 'QAPage', '@id': 'https://re0.io/en/p/00000000-0000-4000-8000-000000000001', inLanguage: 'en' });
     const question = data.mainEntity as Record<string, unknown>;
     expect(question).toMatchObject({ '@type': 'Question', inLanguage: 'en', name: 'How do I reset it?', text: 'How do I reset it?\n\nIt beeps.', answerCount: 2, datePublished: '2026-11-20T10:00:00.000Z', author: { '@type': 'Person', name: 'Ann' } });
-    expect(question.acceptedAnswer).toEqual([{ '@type': 'Answer', text: 'Answer b', url: 'https://re0.io/zh/p/00000000-0000-4000-8000-000000000001#a-b', upvoteCount: 2 }]);
+    expect(question.acceptedAnswer).toEqual([{ '@type': 'Answer', text: 'Answer b', url: 'https://re0.io/en/p/00000000-0000-4000-8000-000000000001#a-b', upvoteCount: 2 }]);
     expect((question.suggestedAnswer as { text: string }[]).map((entry) => entry.text)).toEqual(['Answer a']);
+  });
+
+  it('describes the page in the reader\'s language when the question is not in the language recorded', () => {
+    const data = postJsonLd(post({ question: '怎么重置它？' }), 'zh')!;
+    expect(data).toMatchObject({ '@id': 'https://re0.io/zh/p/00000000-0000-4000-8000-000000000001', inLanguage: 'zh-CN' });
+    expect(postJsonLd(post({ question: '怎么重置它？' }), 'en')).toMatchObject({ '@id': 'https://re0.io/en/p/00000000-0000-4000-8000-000000000001', inLanguage: 'en' });
   });
 
   it('names no asker the page hides, and leaves out an empty accepted list', () => {

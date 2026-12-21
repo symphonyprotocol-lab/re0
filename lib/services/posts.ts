@@ -1244,7 +1244,8 @@ export interface CoverRee {
  * hidden, deleted, rejected or not yet approved, so the site's image in the
  * post's language; or the post as anyone may read it, with the Rees whose
  * answers anyone may read, in the page's order (the first one leads the
- * preview). Null for no such post.
+ * preview). `lead` is the first of those answers that is not a refusal,
+ * the one the page's description quotes. Null for no such post.
  */
 export type PostCover =
   | { state: 'private' }
@@ -1259,6 +1260,8 @@ export type PostCover =
       indexable: number;
       rees: CoverRee[];
       first: (CoverRee & { id: string; text: string; helpful: number }) | null;
+      /** The text of the first shown answer that is not a refusal (`isRefusal`), in the page's order; null without one. */
+      lead: string | null;
     };
 
 export async function postCover(id: string): Promise<PostCover | null> {
@@ -1278,7 +1281,7 @@ export async function postCover(id: string): Promise<PostCover | null> {
     .where(and(eq(answer.postId, id), firstRound(), shownAnswer()))
     .orderBy(desc(answer.mentioned), desc(answer.helpfulCount), sql`${answer.similarity} desc nulls last`, asc(answer.createdAt));
   const rees = shown.map((entry) => ({ reeId: entry.reeId, name: entry.name, avatar: entry.avatar, color: entry.color }));
-  return { state: 'shown', lang: row.lang, question: row.question, detail: row.detail, answers: shown.length, indexable: shown.filter((entry) => !isRefusal(entry)).length, rees, first: shown[0] ?? null };
+  return { state: 'shown', lang: row.lang, question: row.question, detail: row.detail, answers: shown.length, indexable: shown.filter((entry) => !isRefusal(entry)).length, rees, first: shown[0] ?? null, lead: shown.find((entry) => !isRefusal(entry))?.text ?? null };
 }
 
 /**
@@ -1290,11 +1293,12 @@ export async function postCover(id: string): Promise<PostCover | null> {
  * Console only reads them again. `at` is mapped through the
  * column so it arrives as a Date: a raw `sql` value comes back as Postgres
  * text (`2026-11-22 16:47:46.953+00`), which Search Console rejects as a
- * `<lastmod>`.
+ * `<lastmod>`. `lang` and `question` say which URL is the post's canonical
+ * (lib/seo.ts `postContentLocale`).
  */
-export async function indexablePosts({ offset = 0, limit = 5000 }: { offset?: number; limit?: number } = {}): Promise<{ id: string; at: Date }[]> {
+export async function indexablePosts({ offset = 0, limit = 5000 }: { offset?: number; limit?: number } = {}): Promise<{ id: string; at: Date; lang: 'zh' | 'en'; question: string }[]> {
   return db()
-    .select({ id: post.id, at: sql<Date>`coalesce(${post.answeredAt}, ${post.publishedAt})`.mapWith(post.publishedAt) })
+    .select({ id: post.id, lang: post.lang, question: post.question, at: sql<Date>`coalesce(${post.answeredAt}, ${post.publishedAt})`.mapWith(post.publishedAt) })
     .from(post)
     .where(and(visiblePost(), hasIndexableAnswer()))
     .orderBy(asc(post.publishedAt), asc(post.id))
