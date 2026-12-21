@@ -40,4 +40,24 @@ export const CRAWL_DISALLOWED = ['/admin', '/api/', '/billing', '/redeem', '/log
  * `/explore?page=` -- all of /explore was 3.5 GB of the same week's
  * 530 GB -- and `/?tab=` (the front page's two feed tabs).
  */
+/**
+ * Query parameters public pages no longer read: `from` (where a Ree page's
+ * ← went, `?from=/explore?q=…`) and `rp` (the results page it came from).
+ * No link carries them now (components/discover/public-visit.tsx keeps the
+ * way back in the tab), but the addresses made with them are still known
+ * to search engines as copies of each page. They are not disallowed above:
+ * middleware.ts moves such an address to the page itself for good, which a
+ * crawler must be able to fetch to see.
+ */
+export const RETIRED_PUBLIC_PARAMS = ['from', 'rp'] as const;
+
+/** `search` (`?a=1&from=…`) without the retired parameters, or null when it has none of them. */
+export function withoutRetiredParams(search: string): string | null {
+  const params = new URLSearchParams(search);
+  if (!RETIRED_PUBLIC_PARAMS.some((name) => params.has(name))) return null;
+  for (const name of RETIRED_PUBLIC_PARAMS) params.delete(name);
+  const rest = params.toString();
+  return rest ? `?${rest}` : '';
+}
+
 export const QUERY_VARIANTS_DISALLOWED = ['/*?ap=', '/*&ap=', '/*/r/*?tab=', '/*?compose=', '/*&compose=', '/*?video='] as const;

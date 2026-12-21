@@ -61,13 +61,14 @@ describeWithDb('a Ree page\'s answered questions', () => {
     const pinned = await answered(reeId, owner, 'Pinned answer [1].', { pinned: true });
     const refusal = await answered(reeId, owner, 'I cannot answer this from my sources.', { helpful: 50, uncovered: true });
     const gap = await answered(reeId, owner, 'The provided passages do not mention that author; they cover the trial itself [1].', { helpful: 45 });
+    const ledIn = await answered(reeId, owner, 'Based on the provided passages, there is no information defining or describing psychotherapy. They discuss radiation oncology [1].', { helpful: 44 });
     const hidden = await answered(reeId, owner, 'Hidden answer.', { helpful: 40, hidden: true });
     const privatePost = await answered(reeId, owner, 'Private answer.', { helpful: 30, visibility: 'private' });
     const deleted = await answered(reeId, owner, 'Deleted post.', { helpful: 20, deleted: true });
 
     const examples = await reeAnsweredExamples(reeId);
     expect(examples.map((example) => example.postId)).toEqual([pinned, helpful, newest]);
-    for (const left of [refusal, gap, hidden, privatePost, deleted]) expect(examples.map((example) => example.postId)).not.toContain(left);
+    for (const left of [refusal, gap, ledIn, hidden, privatePost, deleted]) expect(examples.map((example) => example.postId)).not.toContain(left);
     expect(examples[0]).toMatchObject({ lang: 'en', summary: 'Pinned answer [1].' });
     expect(await reeAnsweredExamples(reeId, 2)).toHaveLength(2);
   });
@@ -80,6 +81,11 @@ describeWithDb('a Ree page\'s answered questions', () => {
       'There is no information in the provided passages about his death.',
       '根据提供的资料，没有关于他晚年的记载。',
       '所提供的资料中没有提到这个人。',
+      'Based on the provided passages, there is no information defining or describing psychotherapy.',
+      'Based on the provided passages，\u00a0the text does not mention psychotherapy.',
+      'According to the sources, there is no specific mention of a second edition.',
+      'Based on the provided passages, psychotherapy is treatment by psychological means [1].',
+      'According to the text, there is no difference between the two editions [2].',
       'The documents do not need to be notarized [2].',
       'Sources do not agree: Smith says 1802 [1].',
       '来源未注明，但 [1] 引用了同一份手稿。',

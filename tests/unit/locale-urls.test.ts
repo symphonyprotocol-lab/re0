@@ -4,10 +4,10 @@ import { middleware } from '@/middleware';
 import { isLocalizedPath, isUnlocalizedRoute, LOCALE_HEADER, localeAlternates, localizeHref, PUBLIC_PAGES, splitLocale, stripLocale, UNLOCALIZED_ROOTS } from '@/i18n/paths';
 import { renderedLocale } from '@/components/shell/locale-boundary';
 import robots from '@/app/robots';
-import { CRAWL_DISALLOWED, QUERY_VARIANTS_DISALLOWED, WORKSPACE_PATHS } from '@/lib/http/private-paths';
+import { CRAWL_DISALLOWED, QUERY_VARIANTS_DISALLOWED, WORKSPACE_PATHS, withoutRetiredParams } from '@/lib/http/private-paths';
 import { crawlable } from '../fixtures/robots-match';
 import { safeReturnTo } from '@/lib/domain/auth';
-import { PATH_HEADER, SESSION_COOKIE } from '@/lib/http/cookies';
+import { ADMIN_SESSION_COOKIE, PATH_HEADER, SESSION_COOKIE } from '@/lib/http/cookies';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -67,10 +67,28 @@ describe('language URLs (i18n/paths.ts)', () => {
 });
 
 describe('middleware: language URLs', () => {
+  it('moves a public page asked for with a retired parameter to the page itself, for good, keeping the rest of the query', () => {
+    const moved = (path: string, headers?: Record<string, string>) => {
+      const response = request(path, headers);
+      return [response.status, response.headers.get('location')];
+    };
+    expect(moved('/zh/r/some-ree?from=/explore?q=Wealth')).toEqual([308, 'https://re0.test/zh/r/some-ree']);
+    expect(moved('/en/r/some-ree?from=/explore?q=Full-stack&rp=2')).toEqual([308, 'https://re0.test/en/r/some-ree']);
+    expect(moved('/en/r/some-ree?tab=intro&rp=2')).toEqual([308, 'https://re0.test/en/r/some-ree?tab=intro']);
+    expect(moved('/en/p/6f1c3c1e-8a3b-4d2e-9b1f-0c2d3e4f5a6b?from=%2Fexplore')).toEqual([308, 'https://re0.test/en/p/6f1c3c1e-8a3b-4d2e-9b1f-0c2d3e4f5a6b']);
+    expect(moved('/zh/explore?q=tea&from=%2F')).toEqual([308, 'https://re0.test/zh/explore?q=tea']);
+    /* A plain path goes to its language without the parameter, in one step. */
+    expect(moved('/r/some-ree?from=%2Fexplore', { 'accept-language': 'zh-CN' })).toEqual([307, 'https://re0.test/zh/r/some-ree']);
+    /* Pages with no language URLs keep their own `from` (the console's way back). */
+    expect(request('/admin/users/1?from=%2Fadmin%2Fusers', { cookie: `${ADMIN_SESSION_COOKIE}=x` }).headers.get('location')).toBeNull();
+    expect(withoutRetiredParams('?q=a%2Fb&page=2')).toBeNull();
+    expect(withoutRetiredParams('?rp=2')).toBe('');
+  });
+
   it('serves /en/... from the plain page with the language fixed by the URL, whatever the visitor prefers', () => {
-    const response = request('/en/r/some-ree?from=%2Fexplore', { cookie: 're0_lang=zh', 'accept-language': 'zh-CN,zh;q=0.9' });
+    const response = request('/en/r/some-ree?tab=intro', { cookie: 're0_lang=zh', 'accept-language': 'zh-CN,zh;q=0.9' });
     expect(response.headers.get('location')).toBeNull();
-    expect(rewrittenTo(response)).toBe('https://re0.test/r/some-ree?from=%2Fexplore');
+    expect(rewrittenTo(response)).toBe('https://re0.test/r/some-ree?tab=intro');
     expect(forwarded(response, LOCALE_HEADER)).toBe('en');
     expect(response.headers.get('content-security-policy')).toContain("'strict-dynamic'");
     expect(rewrittenTo(request('/zh'))).toBe('https://re0.test/');

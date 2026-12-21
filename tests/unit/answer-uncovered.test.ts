@@ -71,6 +71,13 @@ describe('opensWithGap', () => {
       'There is no information in the provided passages about his death.',
       '根据提供的资料，没有关于他晚年的记载。',
       '所提供的资料中没有提到这个人。',
+      /* A lead-in that names the sources first. */
+      'Based on the provided passages, there is no information defining or describing psychotherapy. The passages discuss radiation oncology [1].',
+      'Based on the provided passages, the text does not mention psychotherapy.',
+      'According to the sources, there is no specific mention of a second edition.',
+      'In the provided passages there is no reference to his death.',
+      'There is no information regarding the price [1].',
+      'There are no details describing the method.',
     ]) expect(opensWithGap(text), text).toBe(true);
   });
 
@@ -86,6 +93,11 @@ describe('opensWithGap', () => {
       'Sources do not agree: Smith says 1802 [1], Jones 1804 [2].',
       '来源未注明，但 [1] 引用了同一份手稿。',
       '文本未经删节，全文见 [3]。',
+      /* A lead-in, then an answer; and "there is no" about the subject, not about what the sources tell. */
+      'Based on the provided passages, psychotherapy is treatment by psychological means [1].',
+      'According to the text, there is no difference between the two editions [2].',
+      'Based on the sources, there is no need to notarize the documents [1].',
+      'There is no cure described as certain; the passages list three treatments [1].',
       '',
     ]) expect(opensWithGap(text), text).toBe(false);
   });

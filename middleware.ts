@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ADMIN_SESSION_COOKIE, LOCALE_COOKIE, PATH_HEADER, SESSION_COOKIE } from '@/lib/http/cookies';
 import { adminLoginHref } from '@/lib/http/admin-next';
-import { WORKSPACE_PATHS } from '@/lib/http/private-paths';
+import { WORKSPACE_PATHS, withoutRetiredParams } from '@/lib/http/private-paths';
 import { contentSecurityPolicy, createNonce, policyHeaderName } from '@/lib/http/csp';
 import { movedPostsPath } from '@/lib/domain/posts-view';
 import { localeFromRequest } from '@/i18n/locale';
@@ -25,7 +25,10 @@ import { isLocalizedPath, isUnlocalizedRoute, LOCALE_HEADER, localePath, SEARCH_
  *    language is not stuck on English. A prefix in front of a page with no
  *    language URLs (`/en/dashboard`) is dropped; a prefix in front of no page
  *    at all (`/en/nonexistent`) is kept, and the path is served like a
- *    language URL, so it is a 404 there, in that language.
+ *    language URL, so it is a 404 there, in that language. A public page
+ *    asked for with a parameter it no longer reads (`?from=`, `&rp=`:
+ *    lib/http/private-paths.ts) moves permanently (308) to the page
+ *    without it, so the old copies of a page fold into the page.
  *
  * 1. The Content-Security-Policy (lib/http/csp.ts) with a fresh nonce. It is
  *    set on the request too, which is where Next finds the nonce to stamp on
@@ -59,8 +62,11 @@ function onSite(request: NextRequest, pathAndSearch: string): URL {
 
 export function middleware(request: NextRequest): NextResponse {
   if (request.nextUrl.pathname === '/sitemap.xml') return NextResponse.rewrite(new URL(SITEMAP_INDEX_ROUTE, request.url));
-  const search = request.nextUrl.search;
   const localized = splitLocale(request.nextUrl.pathname);
+  const publicPath = isLocalizedPath(localized?.path ?? request.nextUrl.pathname);
+  const trimmed = publicPath ? withoutRetiredParams(request.nextUrl.search) : null;
+  const search = trimmed ?? request.nextUrl.search;
+  if (localized && trimmed !== null) return NextResponse.redirect(onSite(request, request.nextUrl.pathname + trimmed), 308);
   if (localized && !isLocalizedPath(localized.path) && isUnlocalizedRoute(localized.path)) return NextResponse.redirect(onSite(request, localized.path + search));
   const path = localized?.path ?? request.nextUrl.pathname;
   if (!localized && isLocalizedPath(path)) {

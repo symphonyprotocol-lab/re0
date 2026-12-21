@@ -186,6 +186,11 @@ export function readsAsUncovered(text: string): boolean {
  * page's picks (`reePostPicks`). On 2026-12-14, 19 of 61 sampled Ree pages
  * whose description quoted an answer quoted one like this.
  *
+ * The opening may lead in by naming the sources first ("Based on the
+ * provided passages, there is no information defining…"): the live
+ * description of a Ree page quoted one on 2026-12-21, which the pattern
+ * then read only from "The passages…" or "There is no…".
+ *
  * Only the opening counts: an answer that notes a gap after answering
  * ("… [1]. The passages do not give its price.") is an example like any
  * other. The sources must be the subject and a word of telling ("mention",
@@ -199,8 +204,12 @@ export function readsAsUncovered(text: string): boolean {
  * every character JavaScript counts as one instead.
  */
 const SPACE = '[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]';
+/* The sources as an answer names them: "the provided passages", "these documents", "the text supplied". */
+const SOURCES = "(the +|these +)?((provided|supplied|given|available|retrieved|attached) +)?(knowledge +)?(passages?|sources?|texts?|documents?|excerpts?|materials?|context|information|content)( +(provided|supplied|given|here))?";
+/* Where an English opening starts: leading space, bold, and a lead-in that only names the sources ("Based on the provided passages, …"). */
+const OPENING = "^" + SPACE + "*(\\*\\*)?" + SPACE + "*((based +on|according +to|from|in) +" + SOURCES + SPACE + "*[,，]?" + SPACE + "*)?";
 export const OPENS_WITH_GAP_PATTERN =
-  "^" + SPACE + "*(\\*\\*)?" + SPACE + "*(the +|these +)?((provided|supplied|given|available|retrieved|attached) +)?(knowledge +)?(passages?|sources?|texts?|documents?|excerpts?|materials?|context|information|content)( +(provided|supplied|given|here))? +(do|does) *(not|n't|n’t) +(mention|contain|include|say|state|describe|provide|specify|list|give|cover|discuss|address|explain|name|identify|offer|refer)|^" + SPACE + "*(\\*\\*)?" + SPACE + "*there +(is|are) +no +(information|mention|description|reference|details?|discussion) +(in|of|about|on)|^" + SPACE + "*(\\*\\*)?" + SPACE + "*(根据)?(所)?(提供的|所给的?|现有的?)?(资料|段落|文本|知识|来源)(里|中)?[，,]?" + SPACE + "*(并)?(没有|未)(提到|提及|涉及|包含|说明|记载|描述|给出|关于|相关)";
+  OPENING + SOURCES + " +(do|does) *(not|n't|n’t) +(mention|contain|include|say|state|describe|provide|specify|list|give|cover|discuss|address|explain|name|identify|offer|refer)|" + OPENING + "there +(is|are) +no +((specific|direct|explicit|relevant|clear|further|such) +)?(information|mention|description|reference|details?|discussion|definition|explanation) +(in|of|about|on|to|regarding|concerning|that|which|defining|describing|explaining|mentioning|stating|specifying|covering|discussing|addressing|indicating)|^" + SPACE + "*(\\*\\*)?" + SPACE + "*(根据)?(所)?(提供的|所给的?|现有的?)?(资料|段落|文本|知识|来源)(里|中)?[，,]?" + SPACE + "*(并)?(没有|未)(提到|提及|涉及|包含|说明|记载|描述|给出|关于|相关)";
 export const OPENS_WITH_GAP_CHARS = 300;
 const OPENS_WITH_GAP = new RegExp(OPENS_WITH_GAP_PATTERN, 'i');
 
