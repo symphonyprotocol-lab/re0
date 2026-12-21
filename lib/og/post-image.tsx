@@ -1,7 +1,8 @@
 import { ImageResponse } from 'next/og';
 import { OG_FONT_FAMILY, ogFonts, textOf } from '@/lib/og/font';
 import { avatarData, Blobs, Chip, EDGE, nameColor, OG_SIZE, PAPER, ReeTile } from '@/lib/og/parts';
-import { SHORT_CACHE, siteOpenGraphImage } from '@/lib/og/site-image';
+import { cardHeaders, notModified, SHORT_CACHE } from '@/lib/og/cache';
+import { siteOpenGraphImage } from '@/lib/og/site-image';
 import { postCoverVersion } from '@/lib/og/post-meta';
 import { coverExcerpt, fitLines, fitText } from '@/lib/og/text';
 import { OgWordmark } from '@/lib/og/wordmark';
@@ -101,30 +102,28 @@ export async function coverData(cover: Shown): Promise<CoverData> {
 }
 
 /**
- * One version is one picture, but a post or its first answer taken down
- * keeps its version (review S6): the CDN keeps it a day, then asks again
- * and gets the site's image; a browser an hour. No `immutable` and no
- * stale-while-revalidate, so nothing outlives the day.
- */
-export const COVER_CACHE = 'public, max-age=3600, s-maxage=86400';
-
-/**
  * `/og/p/[id]`: the cover. A private post's is 404 -- the URL must not
  * tell that it exists. Hidden, deleted or unapproved: the site's image in
  * the post's language, briefly cached, so a card already shared shows that
  * instead of a broken image when it is fetched again. Without the font:
  * the site's English image, briefly cached, rather than boxes. A request
- * for an old or missing version gets the current picture, briefly cached.
+ * for an old or missing version gets the current picture, briefly cached;
+ * the current one is kept (lib/og/cache.ts `CARD_CACHE`), and a request
+ * that already holds it (`ifNoneMatch`) is answered 304 without drawing.
+ * A post or its first answer taken down keeps its version (review S6),
+ * which is why that cache is bounded and never `immutable`.
  */
-export async function postOpenGraphImage(id: string, version: string | null): Promise<Response> {
+export async function postOpenGraphImage(id: string, version: string | null, ifNoneMatch: string | null = null): Promise<Response> {
   const cover = await postCover(id);
   if (!cover || cover.state === 'private') return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
   if (cover.state === 'gone') return siteOpenGraphImage(cover.lang, { 'Cache-Control': SHORT_CACHE });
+  const current = postCoverVersion(cover);
+  const unchanged = notModified(ifNoneMatch, current, version);
+  if (unchanged) return unchanged;
   const data = await coverData(cover);
   /* The subset holds the glyphs drawn: `fitLines` has already cut what the clamp would hide. */
   const fonts = await ogFonts(textOf(<PostCard cover={data} font />));
   if (!fonts) return siteOpenGraphImage('en', { 'Cache-Control': SHORT_CACHE });
-  const current = version === postCoverVersion(cover);
-  return new ImageResponse(<PostCard cover={data} font />, { ...OG_SIZE, fonts, headers: { 'Cache-Control': current ? COVER_CACHE : SHORT_CACHE } });
+  return new ImageResponse(<PostCard cover={data} font />, { ...OG_SIZE, fonts, headers: cardHeaders(current, version) });
 }
 

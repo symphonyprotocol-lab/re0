@@ -1,7 +1,8 @@
 /**
  * Posts' link previews (封面图设计稿, 2026-11-20): `postCover` for each
  * state of a post, the cover route `/og/p/[id]` (a private post's is 404,
- * a gone one's the site image, a current version cached for good), and the
+ * a gone one's the site image, a current version kept and answered 304
+ * when asked for again), a Ree's card route `/og/r/[slug]` likewise, and the
  * excerpt hiding what an answer quoted about a person.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -37,6 +38,12 @@ const { forgetModelCache } = await import('@/lib/infra/ai/models');
 const { coverData } = await import('@/lib/og/post-image');
 const { postCoverPath, postCoverVersion, postMetadata } = await import('@/lib/og/post-meta');
 const { GET: coverRoute } = await import('@/app/og/p/[id]/route');
+const { GET: reeCardRoute } = await import('@/app/og/r/[slug]/route');
+const { CARD_CACHE, SHORT_CACHE } = await import('@/lib/og/cache');
+const { reeCardPath, reeCardVersion } = await import('@/lib/og/text');
+const { publicReeBySlug } = await import('@/lib/services/public-rees');
+const { reePage } = await import('@/lib/seo');
+const { messages } = await import('@/i18n');
 
 let fake: FakeOpenAi;
 beforeAll(async () => {
@@ -83,10 +90,11 @@ async function answeredPost(reeIds: string[], text?: string) {
 }
 
 const base = 'http://localhost:3000';
-const fetchCover = (id: string, version?: string) => coverRoute(new NextRequest(`${base}/og/p/${id}${version ? `?v=${version}` : ''}`), { params: Promise.resolve({ id }) });
+const fetchCover = (id: string, version?: string, etag?: string) => coverRoute(new NextRequest(`${base}/og/p/${id}${version ? `?v=${version}` : ''}`, { headers: etag ? { 'if-none-match': etag } : {} }), { params: Promise.resolve({ id }) });
+const fetchReeCard = (slug: string, version?: string, etag?: string) => reeCardRoute(new NextRequest(`${base}/og/r/${slug}${version ? `?v=${version}` : ''}`, { headers: etag ? { 'if-none-match': etag } : {} }), { params: Promise.resolve({ slug }) });
 
 describeWithDb('post covers', () => {
-  it('shows the answered post: its Rees in the page order, the first one leading, cached for good at its version', async () => {
+  it('shows the answered post: its Rees in the page order, the first one leading, kept at its version and 304 to whoever holds it', async () => {
     const [one, two] = [await publicRee('Cover desk'), await publicRee('Cover guide')];
     const id = await answeredPost([one, two]);
     const cover = await posts.postCover(id);
@@ -99,7 +107,16 @@ describeWithDb('post covers', () => {
     expect(current.status).toBe(200);
     expect(current.headers.get('content-type')).toBe('image/png');
     /* A day at the CDN, never immutable: a takedown keeps the version, so the picture must expire (review S6). */
-    expect(current.headers.get('cache-control')).toBe('public, max-age=3600, s-maxage=86400');
+    expect(current.headers.get('cache-control')).toBe(CARD_CACHE);
+    /* The version is the validator: asked for again by whoever holds it, nothing is drawn or sent. */
+    const etag = current.headers.get('etag')!;
+    expect(etag).toBe(`"${postCoverVersion(cover)}"`);
+    const again = await fetchCover(id, postCoverVersion(cover), etag);
+    expect(again.status).toBe(304);
+    expect(again.headers.get('etag')).toBe(etag);
+    expect(again.headers.get('cache-control')).toBe(CARD_CACHE);
+    expect((await again.arrayBuffer()).byteLength).toBe(0);
+    expect((await fetchCover(id, postCoverVersion(cover), 'W/"other"')).status).toBe(200);
     expect((await current.arrayBuffer()).byteLength).toBeGreaterThan(1_000);
     /* An old or missing version: the current picture, briefly. */
     expect((await fetchCover(id, 'stale')).headers.get('cache-control')).toBe('public, max-age=300, s-maxage=300');
@@ -118,6 +135,58 @@ describeWithDb('post covers', () => {
     await db().update(schema.postAnswer).set({ hiddenBy: 'owner' }).where(eq(schema.postAnswer.id, firstRow!.id));
     const fewer = await posts.postCover(id);
     expect(fewer).toMatchObject({ state: 'shown', answers: 1 });
+  });
+
+  it('answers a hidden post\'s held cover with the site image, not 304', async () => {
+    const id = await answeredPost([await publicRee('Cover held')]);
+    const cover = (await posts.postCover(id)) as Extract<Awaited<ReturnType<typeof posts.postCover>>, { state: 'shown' }>;
+    const version = postCoverVersion(cover);
+    expect((await fetchCover(id, version, `"${version}"`)).status).toBe(304);
+    await db().update(schema.post).set({ status: 'hidden', hiddenBy: 'admin' }).where(eq(schema.post.id, id));
+    const gone = await fetchCover(id, version, `"${version}"`);
+    expect(gone.status).toBe(200);
+    expect(gone.headers.get('cache-control')).toBe(SHORT_CACHE);
+    expect(gone.headers.get('etag')).toBeNull();
+  });
+
+  it('draws a Ree\'s card at one address per version: kept, 304 when held, the site image once the Ree is not public', async () => {
+    const reeId = await publicRee('Card desk');
+    const [row] = await db().select({ slug: schema.ree.slug }).from(schema.ree).where(eq(schema.ree.id, reeId));
+    const slug = row!.slug;
+    const ree = (await publicReeBySlug(slug))!;
+    const version = reeCardVersion(ree);
+    /* The Ree page names that address, once, in either language. */
+    for (const locale of ['en', 'zh'] as const) {
+      const meta = reePage(ree, locale, 'd', messages(locale).site.seo.reeTitle);
+      expect((meta.openGraph as { images: { url: string }[] }).images.map((image) => image.url)).toEqual([reeCardPath(ree)]);
+      expect((meta.twitter as { images: { url: string }[] }).images.map((image) => image.url)).toEqual([`/og/r/${slug}?v=${version}`]);
+    }
+    const current = await fetchReeCard(slug, version);
+    expect(current.status).toBe(200);
+    expect(current.headers.get('content-type')).toBe('image/png');
+    expect(current.headers.get('cache-control')).toBe(CARD_CACHE);
+    expect(current.headers.get('etag')).toBe(`"${version}"`);
+    expect((await current.arrayBuffer()).byteLength).toBeGreaterThan(1_000);
+    const again = await fetchReeCard(slug, version, `"${version}"`);
+    expect(again.status).toBe(304);
+    expect(again.headers.get('cache-control')).toBe(CARD_CACHE);
+    expect((await again.arrayBuffer()).byteLength).toBe(0);
+    /* An address without the current version shows the current picture, briefly. */
+    for (const other of ['stale', undefined]) expect((await fetchReeCard(slug, other)).headers.get('cache-control')).toBe(SHORT_CACHE);
+    /* What the card shows changed: a new address, and the held copy no longer stands. */
+    await db().update(schema.ree).set({ description: 'Refunds, explained.' }).where(eq(schema.ree.id, reeId));
+    const changed = reeCardVersion((await publicReeBySlug(slug))!);
+    expect(changed).not.toBe(version);
+    expect((await fetchReeCard(slug, version, `"${version}"`)).status).toBe(200);
+    expect((await fetchReeCard(slug, version)).headers.get('cache-control')).toBe(SHORT_CACHE);
+    expect((await fetchReeCard(slug, changed)).headers.get('cache-control')).toBe(CARD_CACHE);
+    /* No longer public: the site's image, briefly, even to a request that holds the card. */
+    await db().update(schema.ree).set({ isPublic: false, isPublished: false }).where(eq(schema.ree.id, reeId));
+    const gone = await fetchReeCard(slug, changed, `"${changed}"`);
+    expect(gone.status).toBe(200);
+    expect(gone.headers.get('cache-control')).toBe(SHORT_CACHE);
+    expect(gone.headers.get('etag')).toBeNull();
+    expect((await fetchReeCard('no-such-ree')).headers.get('cache-control')).toBe(SHORT_CACHE);
   });
 
   it('draws an unanswered post as asking for answers, out of search', async () => {

@@ -1,7 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JsonLd } from '@/components/site/json-ld';
-import { oneLine, postContentLocale, postUrl, publicPage, reeContentLocale, reeJsonLd, reePage, reeTitle } from '@/lib/seo';
+import { messages } from '@/i18n';
+import { reeCardVersion } from '@/lib/og/text';
+import { oneLine, postContentLocale, postUrl, publicPage, reeContentLocale, reeImage, reeJsonLd, reePage, reeTitle, reeTitleLocale, TITLE_WIDTH, titleWidth } from '@/lib/seo';
 import type { PublicRee } from '@/lib/services/public-rees';
 
 beforeEach(() => vi.stubEnv('APP_BASE_URL', 'https://re0.io/'));
@@ -26,16 +28,21 @@ describe('publicPage', () => {
     }
   });
 
-  it('leaves the images key out for a route with its own opengraph-image file', () => {
-    const meta = publicPage({ path: '/r/x', title: 'X', description: 'd', locale: 'zh', ownImage: true });
-    expect(meta.openGraph && 'images' in meta.openGraph).toBe(false);
-    expect(meta.twitter && 'images' in meta.twitter).toBe(false);
+  it('names a page\'s own image once, for Open Graph and Twitter alike', () => {
+    const image = { url: '/og/r/x?v=1', width: 1200, height: 630, alt: 'X' };
+    const meta = publicPage({ path: '/r/x', title: 'X', description: 'd', locale: 'zh', image });
+    expect(meta.openGraph).toMatchObject({ images: [image] });
+    expect(meta.twitter).toMatchObject({ images: [image] });
   });
 });
 
 describe('a public Ree', () => {
-  const official = { slug: 'tokio', name: 'Tokio Docs', role: 'official' } as const;
-  const someone = { slug: 'notes', name: '读书笔记', role: 'normal' } as const;
+  const card = { description: 'About it', color: 'default', avatarBlob: null, queryFee: 0, sources: 3, answers: 7 };
+  const official = { ...card, slug: 'tokio', name: 'Tokio Docs', role: 'official' } as const;
+  const someone = { ...card, slug: 'notes', name: '读书笔记', role: 'normal' } as const;
+  const en = messages('en').site.seo.reeTitle;
+  const zh = messages('zh').site.seo.reeTitle;
+  const whole = (title: string) => `${title} · RE0`;
 
   it('is English when official (no content-language field yet), in both languages otherwise', () => {
     expect(reeContentLocale(official)).toBe('en');
@@ -43,19 +50,59 @@ describe('a public Ree', () => {
     expect(reeContentLocale(someone)).toBeNull();
   });
 
-  it('is titled with its name and what the page is for, in the Ree\'s language', () => {
-    expect(reeTitle(official, 'zh')).toBe('Tokio Docs — Ask questions, get cited answers');
-    expect(reeTitle(official, 'en')).toBe('Tokio Docs — Ask questions, get cited answers');
-    expect(reeTitle(someone, 'zh')).toBe('读书笔记 — 提问，获得带出处的回答');
-    expect(reeTitle(someone, 'en')).toBe('读书笔记 — Ask questions, get cited answers');
+  it('is titled with its name and what a visitor gets there, in the Ree\'s language', () => {
+    expect(reeTitle('Tokio Docs', en)).toBe('Tokio Docs — Cited answers from this source');
+    expect(reeTitle('读书笔记', zh)).toBe('读书笔记 — 据此资料作答，附出处');
+    /* An official Ree is English at both URLs; anyone else's follows the page. */
+    expect(reeTitleLocale(official, 'zh')).toBe('en');
+    expect(reeTitleLocale(someone, 'zh')).toBe('zh');
+    expect(reeTitleLocale(someone, 'en')).toBe('en');
+  });
+
+  it('keeps the whole title within the width a search result shows: short wording, then the name alone, then the name cut', () => {
+    const fits = 'Rust Async Book';
+    const longer = 'Radiation Oncology Wikibook Assistant';
+    const long = 'The Complete Handbook of Radiation Oncology Practice';
+    const tooLong = 'The Complete and Unabridged Handbook of Radiation Oncology Practice and Physics';
+    expect(reeTitle(fits, en)).toBe(`${fits} — ${en.full}`);
+    expect(reeTitle(longer, en)).toBe(`${longer} — ${en.short}`);
+    expect(reeTitle(long, en)).toBe(long);
+    expect(reeTitle(tooLong, en)).toBe('The Complete and Unabridged Handbook of Radiation Onc…');
+    /* A Chinese character takes the room of two letters. */
+    expect(titleWidth('读书笔记 — a')).toBe(12);
+    expect(reeTitle('中华人民共和国民法典全文及司法解释', zh)).toBe(`中华人民共和国民法典全文及司法解释 — ${zh.short}`);
+    expect(reeTitle('中华人民共和国民法典全文及最高人民法院司法解释汇编', zh)).toBe('中华人民共和国民法典全文及最高人民法院司法解释汇编');
+    expect(reeTitle('中华人民共和国民法典全文及最高人民法院全部司法解释与指导案例汇编', zh)).toBe('中华人民共和国民法典全文及最高人民法院全部司法解释与…');
+    for (const words of [en, zh]) {
+      for (const name of [fits, longer, long, tooLong, '读书笔记', '中华人民共和国民法典全文及最高人民法院全部司法解释与指导案例汇编', '  spaced \n name ']) {
+        expect(titleWidth(whole(reeTitle(name, words))), name).toBeLessThanOrEqual(TITLE_WIDTH);
+      }
+    }
+    expect(reeTitle('  spaced \n name ', en)).toBe(`spaced name — ${en.full}`);
+  });
+
+  it('names one image, the Ree\'s card at its current version, whatever the page or language', () => {
+    const image = reeImage(official);
+    expect(image).toEqual({ url: `/og/r/tokio?v=${reeCardVersion(official)}`, width: 1200, height: 630, alt: 'Tokio Docs' });
+    for (const locale of ['zh', 'en'] as const) {
+      const meta = reePage(official, locale, 'd', en);
+      expect(meta.openGraph).toMatchObject({ images: [image] });
+      expect(meta.twitter).toMatchObject({ images: [image] });
+    }
+    /* What the card draws changes the address; what it does not draw leaves it alone. */
+    expect(reeCardVersion({ ...official, answers: 8 })).not.toBe(reeCardVersion(official));
+    expect(reeCardVersion({ ...official, name: 'Tokio' })).not.toBe(reeCardVersion(official));
+    expect(reeCardVersion({ ...official, description: `${'a'.repeat(240)}b` })).toBe(reeCardVersion({ ...official, description: `${'a'.repeat(240)}c` }));
   });
 
   it('is canonical on /en for an official Ree, from /zh too; anyone else\'s keeps both languages', () => {
-    const zh = reePage(official, 'zh', 'About Tokio');
-    expect(zh.alternates).toEqual({ canonical: 'https://re0.io/en/r/tokio' });
-    expect(zh).toMatchObject({ title: 'Tokio Docs — Ask questions, get cited answers', description: 'About Tokio' });
-    expect(zh.openGraph && 'images' in zh.openGraph).toBe(false);
-    const theirs = reePage(someone, 'zh', 'd');
+    const page = reePage(official, 'zh', 'About Tokio', en);
+    expect(page.alternates).toEqual({ canonical: 'https://re0.io/en/r/tokio' });
+    expect(page).toMatchObject({ title: 'Tokio Docs — Cited answers from this source', description: 'About Tokio' });
+    /* og:title and twitter:title mirror the title, without the site's name. */
+    expect(page.openGraph).toMatchObject({ title: 'Tokio Docs — Cited answers from this source' });
+    expect(page.twitter).toMatchObject({ title: 'Tokio Docs — Cited answers from this source' });
+    const theirs = reePage(someone, 'zh', 'd', zh);
     expect(theirs.alternates).toEqual({
       canonical: 'https://re0.io/zh/r/notes',
       languages: { zh: 'https://re0.io/zh/r/notes', en: 'https://re0.io/en/r/notes', 'x-default': 'https://re0.io/en/r/notes' },

@@ -73,16 +73,37 @@ export function pricingJsonLd(prices: PricingView, locale: Locale, description: 
  * known, else the reader's; the question and answers are in the post's own.
  * A post whose canonical is another post's page (`primaryId`: the same
  * question asked earlier, lib/services/posts.ts) has none: the page
- * search engines index is that one, and these answers are not on it. A Ree is not a person, so answers name no
- * author; the question names its asker only when the page does.
+ * search engines index is that one, and these answers are not on it.
+ *
+ * The fields Google recommends for a Q&A page are filled where the site
+ * holds a true value, and left out where it does not. An answer names the
+ * Ree that wrote it, with the Ree's page as its profile -- as an
+ * `Organization`, the nearer of the two author types there are: a Ree is
+ * a knowledge base that answers, not a person -- says when it was
+ * written, and is marked as written by a trained model
+ * (`digitalSourceType`), which every Ree's answer is. The question names
+ * its asker only when the page does, and with no `url`: a member has no
+ * public profile page. Left out because nothing true exists: `upvoteCount`
+ * on the question (the post's "有帮助" figure adds its answers' votes to
+ * its own), `dateModified` (no edit is recorded), comments, images.
  */
+const MODEL_WRITTEN = 'https://schema.org/TrainedAlgorithmicMediaDigitalSource';
+
 export function postJsonLd(post: PostView, locale: Locale, primaryId: string | null = null): JsonLdGraph | null {
   if (primaryId) return null;
   if (post.visibility !== 'public' || post.status !== 'published' || post.hiddenBy || post.deleted) return null;
   const answers = post.answers.filter((entry) => entry.state === 'answered' && entry.text.trim());
   if (answers.length === 0) return null;
   const url = postUrl(post, locale);
-  const answer = (entry: PostView['answers'][number]) => ({ '@type': 'Answer', text: entry.text, url: `${url}#a-${entry.id}`, upvoteCount: entry.helpful });
+  const answer = (entry: PostView['answers'][number]) => ({
+    '@type': 'Answer',
+    text: entry.text,
+    url: `${url}#a-${entry.id}`,
+    datePublished: entry.answeredAt ?? undefined,
+    upvoteCount: entry.helpful,
+    author: { '@type': 'Organization', name: entry.reeName, url: reeUrl({ slug: entry.reeSlug, role: entry.official ? 'official' : 'normal' }, locale) },
+    digitalSourceType: MODEL_WRITTEN,
+  });
   const accepted = answers.filter((entry) => entry.pinned);
   const suggested = answers.filter((entry) => !entry.pinned);
   const author =

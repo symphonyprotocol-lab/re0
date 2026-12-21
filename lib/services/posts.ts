@@ -872,6 +872,7 @@ export interface AnswerRow {
   similarity: number | null;
   helpful: number;
   pinnedAt: Date | null;
+  answeredAt: Date | null;
   slug: string;
   name: string;
   avatar: string | null;
@@ -903,6 +904,7 @@ export async function answersFor(postIds: string[], followupIds?: string[]): Pro
       similarity: answer.similarity,
       helpful: answer.helpfulCount,
       pinnedAt: answer.pinnedAt,
+      answeredAt: answer.answeredAt,
       slug: ree.slug,
       name: ree.name,
       avatar: ree.avatarBlob,
@@ -975,6 +977,7 @@ export function answerView(row: AnswerRow, voted: Set<string>, whole: boolean, o
     truncated: cut.truncated,
     citations: row.citations,
     helpful: row.helpful,
+    answeredAt: row.answeredAt ? row.answeredAt.toISOString() : null,
     voted: voted.has(row.id),
     pinned: row.pinnedAt !== null,
     paid: row.feeHoldId !== null,

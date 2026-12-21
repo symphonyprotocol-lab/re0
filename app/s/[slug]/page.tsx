@@ -3,7 +3,7 @@ import { WorkspaceLink as Link } from '@/components/shell/workspace-link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { appBaseUrl } from '@/lib/http/cookies';
-import { reeUrl } from '@/lib/seo';
+import { reeImage, reeUrl } from '@/lib/seo';
 import { currentUser } from '@/lib/http/session';
 import { publicReeBySlug as lookup, type PublicRee } from '@/lib/services/public-rees';
 import { reeCitedSources, reeSourceMix } from '@/lib/services/share-landing';
@@ -33,18 +33,19 @@ type Messages = Awaited<ReturnType<typeof serverMessages>>['t'];
 /** How many sample questions 可以这样问它 offers. */
 const TRY_QUESTIONS = 4;
 
-/** Not indexed: the public page `/r/[slug]` is the canonical one, in the Ree's content language or else this one (lib/seo.ts `reePage`). The link preview is ./opengraph-image.tsx. */
+/** Not indexed: the public page `/r/[slug]` is the canonical one, in the Ree's content language or else this one (lib/seo.ts `reePage`). The link preview is the Ree's card, at the address the Ree page names too (lib/seo.ts `reeImage`). */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const [ree, { locale }] = await Promise.all([params.then(({ slug }) => publicReeBySlug(slug)), serverMessages()]);
   if (!ree) return { title: { absolute: 'RE0' }, robots: { index: false } };
   const base = appBaseUrl();
+  const image = reeImage(ree);
   return {
     title: ree.name,
     description: ree.description || undefined,
     alternates: { canonical: reeUrl(ree, locale) },
     robots: { index: false, follow: true },
-    openGraph: { type: 'website', title: ree.name, description: ree.description || undefined, url: `${base}/s/${ree.slug}`, siteName: 'RE0' },
-    twitter: { card: 'summary_large_image', title: ree.name, description: ree.description || undefined },
+    openGraph: { type: 'website', title: ree.name, description: ree.description || undefined, url: `${base}/s/${ree.slug}`, siteName: 'RE0', images: [image] },
+    twitter: { card: 'summary_large_image', title: ree.name, description: ree.description || undefined, images: [image] },
   };
 }
 

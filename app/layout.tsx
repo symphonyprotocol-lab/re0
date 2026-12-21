@@ -19,7 +19,7 @@ const jetbrains = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrai
 /**
  * The site-wide defaults: absolute URLs resolve against `APP_BASE_URL`, the
  * description is in the request's language like the page, and the preview
- * image is ./opengraph-image.tsx unless a route has its own. Each public
+ * image is ./opengraph-image.tsx unless a page names its own. Each public
  * page sets its own canonical URL (lib/seo.ts); none is inherited here, or
  * every page would claim to be the home page.
  */

@@ -448,7 +448,7 @@ describe('the Ree page route', () => {
   it('opens its description with the first answered question, then what the Ree covers', async () => {
     const meta = await reeRoute.generateMetadata(props);
     expect(meta.description).toBe('年度汇算什么时候办？每年 3 月 1 日至 6 月 30 日。个人所得税和年度汇算。');
-    expect(meta.title).toBe('个税顾问 — 提问，获得带出处的回答');
+    expect(meta.title).toBe('个税顾问 — 据此资料作答，附出处');
   });
 
   it('keeps the Ree\'s own description when nothing is answered', async () => {
