@@ -70,10 +70,14 @@ export function pricingJsonLd(prices: PricingView, locale: Locale, description: 
  * links to its own anchor (`#a-…`, components/posts/post-detail.tsx) and
  * carries its "有帮助" count. It describes the post's canonical page
  * (lib/og/post-meta.ts): the one in the post's language when that is
- * known, else the reader's; the question and answers are in the post's own. A Ree is not a person, so answers name no
+ * known, else the reader's; the question and answers are in the post's own.
+ * A post whose canonical is another post's page (`primaryId`: the same
+ * question asked earlier, lib/services/posts.ts) has none: the page
+ * search engines index is that one, and these answers are not on it. A Ree is not a person, so answers name no
  * author; the question names its asker only when the page does.
  */
-export function postJsonLd(post: PostView, locale: Locale): JsonLdGraph | null {
+export function postJsonLd(post: PostView, locale: Locale, primaryId: string | null = null): JsonLdGraph | null {
+  if (primaryId) return null;
   if (post.visibility !== 'public' || post.status !== 'published' || post.hiddenBy || post.deleted) return null;
   const answers = post.answers.filter((entry) => entry.state === 'answered' && entry.text.trim());
   if (answers.length === 0) return null;

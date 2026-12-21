@@ -1262,6 +1262,8 @@ export type PostCover =
       first: (CoverRee & { id: string; text: string; helpful: number }) | null;
       /** The text of the first shown answer that is not a refusal (`isRefusal`), in the page's order; null without one. */
       lead: string | null;
+      /** The post indexed for this question when it is another one (`primaryPostId`): this page names that one as its canonical. */
+      primaryId: string | null;
     };
 
 export async function postCover(id: string): Promise<PostCover | null> {
@@ -1281,12 +1283,59 @@ export async function postCover(id: string): Promise<PostCover | null> {
     .where(and(eq(answer.postId, id), firstRound(), shownAnswer()))
     .orderBy(desc(answer.mentioned), desc(answer.helpfulCount), sql`${answer.similarity} desc nulls last`, asc(answer.createdAt));
   const rees = shown.map((entry) => ({ reeId: entry.reeId, name: entry.name, avatar: entry.avatar, color: entry.color }));
-  return { state: 'shown', lang: row.lang, question: row.question, detail: row.detail, answers: shown.length, indexable: shown.filter((entry) => !isRefusal(entry)).length, rees, first: shown[0] ?? null, lead: shown.find((entry) => !isRefusal(entry))?.text ?? null };
+  const indexable = shown.filter((entry) => !isRefusal(entry)).length;
+  /* A post that is not indexed itself has no canonical to give away. */
+  const primaryId = indexable > 0 ? await primaryPostId({ id, lang: row.lang, question: row.question }) : null;
+  return { state: 'shown', lang: row.lang, question: row.question, detail: row.detail, answers: shown.length, indexable, rees, first: shown[0] ?? null, lead: shown.find((entry) => !isRefusal(entry))?.text ?? null, primaryId };
+}
+
+/** A question with words in it: one that is only punctuation is nobody's duplicate. */
+function hasQuestionKey(): SQL {
+  return sql`${schema.postQuestionKey(post.question)} <> md5('')`;
+}
+
+/**
+ * Several public posts can ask the very same question (the site's own test
+ * questions do), and each would be indexed against the others. One is the
+ * primary: among the visible posts with an indexable answer
+ * (`hasIndexableAnswer`) in one language whose questions are the same but
+ * for case, whitespace and closing punctuation (db/schema.ts
+ * `postQuestionKey`), the earliest published, then the lowest id -- so it
+ * never changes while it stays indexable, and the next one takes over when
+ * it does not (hidden, deleted, made private, left with only refusals).
+ * Returns the primary's id for a post that is not it, null for the primary
+ * itself or a post nothing duplicates. Read on each request, never stored;
+ * `post_question_key_idx` finds the few candidates.
+ */
+export async function primaryPostId(of: { id: string; lang: 'zh' | 'en'; question: string }): Promise<string | null> {
+  const [first] = await db()
+    .select({ id: post.id })
+    .from(post)
+    .where(and(eq(post.lang, of.lang), sql`${schema.postQuestionKey(post.question)} = ${schema.postQuestionKey(of.question)}`, hasQuestionKey(), visiblePost(), hasIndexableAnswer()))
+    .orderBy(asc(post.publishedAt), asc(post.id))
+    .limit(1);
+  return first && first.id !== of.id ? first.id : null;
+}
+
+/**
+ * The posts the sitemap lists: of those that could be indexed, the primary
+ * of each question (`primaryPostId`'s rule, for all of them at once). A
+ * question with no words stands alone.
+ */
+function primaryPosts() {
+  const key = schema.postQuestionKey(post.question);
+  const alone = sql`case when ${hasQuestionKey()} then '' else ${post.id}::text end`;
+  return db()
+    .selectDistinctOn([post.lang, key, alone], { id: post.id })
+    .from(post)
+    .where(and(visiblePost(), hasIndexableAnswer()))
+    .orderBy(post.lang, key, alone, asc(post.publishedAt), asc(post.id));
 }
 
 /**
  * For the sitemap: visible posts with an answer anyone can read now that is
- * not a refusal (`hasIndexableAnswer`), in the order they were published
+ * not a refusal (`hasIndexableAnswer`), one for each question asked more
+ * than once (`primaryPosts`: the others name it as their canonical), in the order they were published
  * (then by id), so newer posts fill the last file (app/sitemap/[file]/route.ts).
  * A post that leaves or joins the list (hidden, answered, refused) moves
  * those after it by one place, so some cross into the next file; Search
@@ -1300,7 +1349,7 @@ export async function indexablePosts({ offset = 0, limit = 5000 }: { offset?: nu
   return db()
     .select({ id: post.id, lang: post.lang, question: post.question, at: sql<Date>`coalesce(${post.answeredAt}, ${post.publishedAt})`.mapWith(post.publishedAt) })
     .from(post)
-    .where(and(visiblePost(), hasIndexableAnswer()))
+    .where(inArray(post.id, primaryPosts()))
     .orderBy(asc(post.publishedAt), asc(post.id))
     .offset(offset)
     .limit(limit);
@@ -1308,7 +1357,7 @@ export async function indexablePosts({ offset = 0, limit = 5000 }: { offset?: nu
 
 /** How many posts `indexablePosts` has in all, for the sitemap index. */
 export async function indexablePostCount(): Promise<number> {
-  const [{ total } = { total: 0 }] = await db().select({ total: sql<number>`count(*)::int` }).from(post).where(and(visiblePost(), hasIndexableAnswer()));
+  const [{ total } = { total: 0 }] = await db().select({ total: sql<number>`count(*)::int` }).from(primaryPosts().as('primary_post'));
   return total;
 }
 

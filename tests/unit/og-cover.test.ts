@@ -82,6 +82,7 @@ describe('postMetadata', () => {
     rees: [{ reeId: 'r1', name: '租房法律助手', avatar: null, color: 'sage' }, { reeId: 'r2', name: '消费维权指南', avatar: null, color: 'rose' }],
     first: { id: 'a1', reeId: 'r1', name: '租房法律助手', avatar: null, color: 'sage', text: '属于房东违约 [1]。', helpful: 3 },
     lead: '属于房东违约 [1]。',
+    primaryId: null,
   };
   /* An English post, and one whose stored language its question does not bear out. */
   const english = { ...shown, lang: 'en' as const, question: 'What was the Fleet Prison?' };
@@ -114,6 +115,21 @@ describe('postMetadata', () => {
       expect(postMetadata(id, cover, 'en').alternates).toEqual({ canonical: paths.en, languages: paths });
       expect(postMetadata(id, cover, 'en').openGraph).toMatchObject({ url: paths.en, locale: 'en_US', alternateLocale: ['zh_CN'] });
       expect(postMetadata(id, cover, 'zh').openGraph).toMatchObject({ url: paths.zh, locale: 'zh_CN', alternateLocale: ['en_US'] });
+    }
+  });
+
+  it('names the earlier post that asked the same question as its canonical, with no hreflang', () => {
+    const primaryId = '00000000-0000-4000-8000-000000000001';
+    for (const locale of ['zh', 'en'] as const) {
+      const meta = postMetadata(id, { ...english, primaryId }, locale);
+      expect(meta.alternates).toEqual({ canonical: `https://re0.io/en/p/${primaryId}` });
+      expect(meta.openGraph).toMatchObject({ url: `https://re0.io/en/p/${primaryId}` });
+      /* Still its own page: its own title, cover and answers, and not kept out of search by a tag. */
+      expect(meta.title).toBe('What was the Fleet Prison?');
+      expect(meta.openGraph).toMatchObject({ images: [{ url: postCoverPath(id, english) }] });
+      expect(meta.robots).toBeUndefined();
+      /* A language not known: the primary's page in the reader's language. */
+      expect(postMetadata(id, { ...unknown, primaryId }, locale).alternates).toEqual({ canonical: `https://re0.io/${locale}/p/${primaryId}` });
     }
   });
 

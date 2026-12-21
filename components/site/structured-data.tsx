@@ -13,8 +13,8 @@ import { explorePagePath } from '@/components/discover/explore-pages';
  */
 
 /** `/p/[id]`: a Q&A page, only when the post may be indexed. */
-export function PostJsonLd({ post, locale }: { post: PostView; locale: Locale }) {
-  const data = postJsonLd(post, locale);
+export function PostJsonLd({ post, locale, primaryId = null }: { post: PostView; locale: Locale; primaryId?: string | null }) {
+  const data = postJsonLd(post, locale, primaryId);
   return data ? <JsonLd data={data} /> : null;
 }
 

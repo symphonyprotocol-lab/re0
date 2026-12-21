@@ -7,7 +7,7 @@
  *
  * Columns beyond 4 are marked; each is called out in the step-1 PR.
  */
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import {
   type AnyPgColumn,
   bigint,
@@ -1583,6 +1583,18 @@ export const reePublicQaReport = pgTable(
  * copied in as a post with one answer (`legacy_qa_id`, `syncPublicQa`),
  * which can run again at any time without copying twice.
  */
+/**
+ * What makes two questions the same question (lib/services/posts.ts
+ * `primaryPostId`): the text without case, with runs of whitespace as one
+ * space and no closing punctuation or space, as an md5 -- a question may
+ * be 4,000 characters, more than a btree entry holds. `post_question_key_idx`
+ * is on exactly this expression of `question`, so nothing in it may be a
+ * bound value: a change here is a new index.
+ */
+export function postQuestionKey(value: unknown): SQL {
+  return sql`md5(lower(regexp_replace(regexp_replace(btrim(${value}), '[[:space:]]+', ' ', 'g'), '[[:space:]?？!！.。…]+$', '')))`;
+}
+
 export const post = pgTable(
   'post',
   {
@@ -1682,6 +1694,8 @@ export const post = pgTable(
     uniqueIndex('post_client_token_key').on(t.userId, t.clientToken).where(sql`client_token is not null`),
     /* 发现 → 帖子 searches question and detail with ILIKE; trigrams let that use an index (pg_trgm, migration 0057). */
     index('post_search_idx').using('gin', sql`(question || ' ' || detail) gin_trgm_ops`),
+    /* The posts that ask one question in one language, to find the one indexed for it (migration 0120). */
+    index('post_question_key_idx').on(t.lang, postQuestionKey(t.question)),
     check('post_source_check', oneOf('source', [...POST_SOURCES])),
     check('post_status_check', oneOf('status', [...POST_STATUSES])),
     check('post_answer_state_check', oneOf('answer_state', [...POST_ANSWER_STATES])),

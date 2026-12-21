@@ -68,6 +68,8 @@ describe('postJsonLd', () => {
     expect(postJsonLd(post({ status: 'pending' }), 'en')).toBeNull();
     expect(postJsonLd(post({ hiddenBy: 'admin' }), 'en')).toBeNull();
     expect(postJsonLd(post({ deleted: true }), 'en')).toBeNull();
+    /* Nor of a page whose canonical is the earlier post that asked the same question. */
+    expect(postJsonLd(post(), 'en', '00000000-0000-4000-8000-000000000002')).toBeNull();
     expect(postJsonLd(post({ answers: [answer('c', { state: 'answering', text: '' })] }), 'en')).toBeNull();
   });
 });
