@@ -9,6 +9,7 @@ import { postCoverPath, postMetadata } from '@/lib/og/post-meta';
 import type { PostCover } from '@/lib/services/posts';
 import { ReeTile } from '@/lib/og/parts';
 import { avatarColor } from '@/lib/domain/ree-mark';
+import { QUERY_BASE_FEE } from '@/lib/constants';
 
 beforeEach(() => vi.stubEnv('APP_BASE_URL', 'https://re0.io/'));
 afterEach(() => vi.unstubAllEnvs());
@@ -227,5 +228,17 @@ describe('a Ree’s avatar in a link preview', () => {
     const { reeOpenGraphImage } = await import('@/lib/og/ree-image');
     expect(await isPng(await reeOpenGraphImage('rent-law'))).toBe(true);
     vi.doUnmock('@/lib/services/public-rees');
+  });
+
+  it('draws a Ree’s price and sources, and no answer count', async () => {
+    const { reeCardData } = await import('@/lib/og/ree-image');
+    const ree = { id: 'r1', name: 'Rent Law Helper', description: 'Answers on tenancy law.', color: 'default', queryFee: 5, sources: 12, answers: 40 };
+    const data = reeCardData(ree, null);
+    expect(data).toEqual({ id: 'r1', name: 'Rent Law Helper', color: 'default', image: null, description: 'Answers on tenancy law.', price: `${QUERY_BASE_FEE + 5} credits / answer`, facts: '12 sources' });
+    expect(reeCardData({ ...ree, sources: 1 }, null).facts).toBe('1 source');
+    /* Another answer changes nothing the card draws. */
+    const answeredAgain = { ...ree, answers: 41 };
+    expect(reeCardData(answeredAgain, null)).toEqual(data);
+    expect(JSON.stringify(data)).not.toMatch(/40|answers/);
   });
 });
