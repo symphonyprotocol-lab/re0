@@ -90,8 +90,13 @@ describe('a public Ree', () => {
       expect(meta.twitter).toMatchObject({ images: [image] });
     }
     /* What the card draws changes the address; what it does not draw leaves it alone. */
-    expect(reeCardVersion({ ...official, answers: 8 })).not.toBe(reeCardVersion(official));
-    expect(reeCardVersion({ ...official, name: 'Tokio' })).not.toBe(reeCardVersion(official));
+    for (const change of [{ name: 'Tokio' }, { description: 'About Tokio' }, { color: 'coral' }, { avatarBlob: 'avatars/a.png' }, { queryFee: 5 }, { sources: 4 }]) {
+      expect(reeCardVersion({ ...official, ...change }), JSON.stringify(change)).not.toBe(reeCardVersion(official));
+    }
+    /* A new answer is drawn on the card but does not move it: the count is not part of the version. */
+    const answeredAgain = { ...official, answers: official.answers + 1 };
+    expect(reeCardVersion(answeredAgain)).toBe(reeCardVersion(official));
+    expect(reeImage(answeredAgain)).toEqual(image);
     expect(reeCardVersion({ ...official, description: `${'a'.repeat(240)}b` })).toBe(reeCardVersion({ ...official, description: `${'a'.repeat(240)}c` }));
   });
 

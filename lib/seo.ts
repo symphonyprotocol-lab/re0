@@ -137,7 +137,7 @@ export function reeTitleLocale(ree: Pick<PublicRee, 'role'>, locale: Locale): Lo
   return reeContentLocale(ree) ?? locale;
 }
 
-type ReeCardFields = Pick<PublicRee, 'slug' | 'name' | 'description' | 'color' | 'avatarBlob' | 'queryFee' | 'sources' | 'answers'>;
+type ReeCardFields = Pick<PublicRee, 'slug' | 'name' | 'description' | 'color' | 'avatarBlob' | 'queryFee' | 'sources'>;
 
 /** A public Ree's card as a page's image (lib/og/ree-image.tsx): one address, whichever page or language names it. */
 export function reeImage(ree: ReeCardFields): PageImage {

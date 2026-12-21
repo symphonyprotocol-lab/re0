@@ -173,7 +173,15 @@ describeWithDb('post covers', () => {
     expect((await again.arrayBuffer()).byteLength).toBe(0);
     /* An address without the current version shows the current picture, briefly. */
     for (const other of ['stale', undefined]) expect((await fetchReeCard(slug, other)).headers.get('cache-control')).toBe(SHORT_CACHE);
-    /* What the card shows changed: a new address, and the held copy no longer stands. */
+    /* A new answer leaves the address and the held copy alone: the version does not cover the count the card draws. */
+    await answeredPost([reeId]);
+    const answered = (await publicReeBySlug(slug))!;
+    expect(answered.answers).toBe(ree.answers + 1);
+    expect(reeCardVersion(answered)).toBe(version);
+    expect(reeCardPath(answered)).toBe(reeCardPath(ree));
+    expect((await fetchReeCard(slug, version, `"${version}"`)).status).toBe(304);
+    expect((await fetchReeCard(slug, version)).headers.get('cache-control')).toBe(CARD_CACHE);
+    /* What else the card shows changed: a new address, and the held copy no longer stands. */
     await db().update(schema.ree).set({ description: 'Refunds, explained.' }).where(eq(schema.ree.id, reeId));
     const changed = reeCardVersion((await publicReeBySlug(slug))!);
     expect(changed).not.toBe(version);

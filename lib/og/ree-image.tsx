@@ -56,7 +56,9 @@ const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
  * `/og/r/[slug]`: the card. A Ree that is not public (private, taken down,
  * deleted, never there): the site's image, briefly cached, so a card
  * already shared shows that instead of a broken image. The current version
- * is kept (lib/og/cache.ts `CARD_CACHE`); an old or missing one gets the
+ * is kept (lib/og/cache.ts `CARD_CACHE`) -- the version leaves the answer
+ * count out (lib/og/text.ts `reeCardVersion`), so a kept card may show an
+ * older count than this draws; an old or missing one gets the
  * current picture briefly; a request that already holds the current one
  * (`ifNoneMatch`) is answered 304 before the avatar or a font is fetched.
  * Without the font the card is drawn in the built-in one and not kept.
