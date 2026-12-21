@@ -6,7 +6,7 @@
  * that opens by saying its sources lack what was asked
  * (lib/domain/answer.ts `isRefusal`). The two sides must agree.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
 import { publishForTest } from '../fixtures/publish';
@@ -19,7 +19,7 @@ const posts = await import('@/lib/services/posts');
 const { db, schema } = await import('@/lib/infra/db');
 const { newReeDraft } = await import('@/lib/domain/ree');
 const { postMetadata } = await import('@/lib/og/post-meta');
-const { POSTS_PER_SITEMAP } = await import('@/lib/sitemaps');
+const { POSTS_PER_SITEMAP, sitemapPart } = await import('@/lib/sitemaps');
 
 async function person() {
   const subject = uniqueName('p');
@@ -37,9 +37,9 @@ async function publicRee(ownerId: string) {
 type Reply = { reeId: string; text: string; uncovered?: boolean; hidden?: boolean };
 
 /** A public, published post with these answers in its first round. */
-async function postWith(userId: string, replies: Reply[]) {
+async function postWith(userId: string, replies: Reply[], { question = uniqueName('Question'), lang = 'en' as 'zh' | 'en' } = {}) {
   const [post] = await db().insert(schema.post).values({
-    userId, source: 'post', question: uniqueName('Question'), lang: 'en', visibility: 'public', status: 'published', publishedAt: new Date(), answerState: 'done',
+    userId, source: 'post', question, lang, visibility: 'public', status: 'published', publishedAt: new Date(), answerState: 'done',
   }).returning({ id: schema.post.id });
   for (const reply of replies) {
     await db().insert(schema.postAnswer).values({
@@ -93,5 +93,65 @@ describeWithDb('indexing a post a refusal answered', () => {
     }
     expect(listed.size).toBe(total);
     for (const [name, { id, indexed }] of Object.entries(cases)) expect(listed.has(id), name).toBe(indexed);
+  });
+
+  it('describes a post with the first answer that is not a refusal, and with its question when there is none', async () => {
+    const owner = await person();
+    const [one, two] = [await publicRee(owner), await publicRee(owner)];
+    const gap = 'The provided passages do not mention Horace Bleackley; they describe the trial itself [1].';
+    const answer = '**Tea** reached Japan in the ninth century [1].\n\nMonks brought it from China [2].';
+    const described = async (id: string) => {
+      const cover = await posts.postCover(id);
+      if (cover?.state !== 'shown') throw new Error('not shown');
+      return { lead: cover.lead, question: cover.question, meta: postMetadata(id, cover, 'en') };
+    };
+
+    const answered = await described(await postWith(owner, [{ reeId: one, text: answer }]));
+    expect(answered.lead).toBe(answer);
+    expect(answered.meta.description).toBe('Tea reached Japan in the ninth century. Monks brought it from China.');
+    expect(answered.meta.openGraph?.description).toBe(answered.meta.description);
+    expect(answered.meta.title).toBe(answered.question);
+
+    /* Whichever the page shows first, the refusal is passed over. */
+    const mixed = await described(await postWith(owner, [{ reeId: one, text: gap }, { reeId: two, text: answer }]));
+    expect(mixed.meta.description).toBe(answered.meta.description);
+
+    for (const replies of [[], [{ reeId: one, text: gap }], [{ reeId: one, text: 'I cannot answer this from my sources.', uncovered: true }], [{ reeId: one, text: gap }, { reeId: two, text: answer, hidden: true }]] as Reply[][]) {
+      const none = await described(await postWith(owner, replies));
+      expect(none.lead).toBeNull();
+      expect(none.meta.description).toBe(none.question);
+    }
+  });
+
+  it('lists a post in the sitemap once, at the URL its page names as canonical', async () => {
+    vi.stubEnv('APP_BASE_URL', 'https://re0.test');
+    try {
+      const owner = await person();
+      const reeId = await publicRee(owner);
+      const reply = [{ reeId, text: 'Tea reached Japan in the ninth century [1].' }];
+      const english = await postWith(owner, reply);
+      const chinese = await postWith(owner, reply, { question: `茶是什么时候传到日本的？${uniqueName('问')}`.slice(0, 60), lang: 'zh' });
+      /* Asked in Chinese by someone reading the site in English: its language is not known. */
+      const unknown = await postWith(owner, reply, { question: '茶是什么时候传到日本的？', lang: 'en' });
+
+      const urls: string[] = [];
+      for (let page = 1; ; page += 1) {
+        const entries = await sitemapPart({ kind: 'posts', page });
+        if (!entries?.length) break;
+        urls.push(...entries.map((entry) => entry.url));
+      }
+      const listed = (id: string) => urls.filter((url) => url.endsWith(`/p/${id}`));
+      expect(listed(english)).toEqual([`https://re0.test/en/p/${english}`]);
+      expect(listed(chinese)).toEqual([`https://re0.test/zh/p/${chinese}`]);
+      expect(listed(unknown)).toEqual([`https://re0.test/zh/p/${unknown}`, `https://re0.test/en/p/${unknown}`]);
+
+      for (const locale of ['zh', 'en'] as const) {
+        expect(postMetadata(english, await posts.postCover(english), locale).alternates).toEqual({ canonical: `https://re0.test/en/p/${english}` });
+        expect(postMetadata(chinese, await posts.postCover(chinese), locale).alternates).toEqual({ canonical: `https://re0.test/zh/p/${chinese}` });
+        expect(postMetadata(unknown, await posts.postCover(unknown), locale).alternates?.canonical).toBe(`https://re0.test/${locale}/p/${unknown}`);
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

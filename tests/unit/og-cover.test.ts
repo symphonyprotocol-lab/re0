@@ -81,20 +81,64 @@ describe('postMetadata', () => {
     indexable: 2,
     rees: [{ reeId: 'r1', name: '租房法律助手', avatar: null, color: 'sage' }, { reeId: 'r2', name: '消费维权指南', avatar: null, color: 'rose' }],
     first: { id: 'a1', reeId: 'r1', name: '租房法律助手', avatar: null, color: 'sage', text: '属于房东违约 [1]。', helpful: 3 },
+    lead: '属于房东违约 [1]。',
   };
+  /* An English post, and one whose stored language its question does not bear out. */
+  const english = { ...shown, lang: 'en' as const, question: 'What was the Fleet Prison?' };
+  const unknown = { ...shown, lang: 'en' as const };
 
   it('names the versioned cover for Open Graph and a large Twitter card', () => {
     const meta = postMetadata(id, shown, 'en');
     const image = { url: postCoverPath(id, shown), width: 1200, height: 630 };
     expect(image.url).toMatch(new RegExp(`^/og/p/${id}\\?v=[A-Za-z0-9_-]{12}$`));
-    expect(meta.openGraph).toMatchObject({ type: 'article', url: `https://re0.io/en/p/${id}`, images: [image] });
+    expect(meta.openGraph).toMatchObject({ type: 'article', url: `https://re0.io/zh/p/${id}`, images: [image] });
     expect(meta.twitter).toMatchObject({ card: 'summary_large_image', images: [image] });
     expect(meta.robots).toBeUndefined();
   });
 
-  it('names the page\'s language for Open Graph, and the other as its alternate', () => {
-    expect(postMetadata(id, shown, 'en').openGraph).toMatchObject({ locale: 'en_US', alternateLocale: ['zh_CN'] });
-    expect(postMetadata(id, shown, 'zh').openGraph).toMatchObject({ locale: 'zh_CN', alternateLocale: ['en_US'] });
+  it('is canonical at the URL in the post\'s language from both URLs, with no hreflang', () => {
+    for (const locale of ['zh', 'en'] as const) {
+      const en = postMetadata(id, english, locale);
+      expect(en.alternates).toEqual({ canonical: `https://re0.io/en/p/${id}` });
+      expect(en.openGraph).toMatchObject({ url: `https://re0.io/en/p/${id}`, locale: 'en_US', alternateLocale: [] });
+      const zh = postMetadata(id, shown, locale);
+      expect(zh.alternates).toEqual({ canonical: `https://re0.io/zh/p/${id}` });
+      expect(zh.openGraph).toMatchObject({ url: `https://re0.io/zh/p/${id}`, locale: 'zh_CN', alternateLocale: [] });
+    }
+  });
+
+  it('stays canonical on each URL, with hreflang, when the question is not in the language recorded', () => {
+    const paths = { zh: `https://re0.io/zh/p/${id}`, en: `https://re0.io/en/p/${id}`, 'x-default': `https://re0.io/en/p/${id}` };
+    for (const cover of [unknown, { ...shown, question: 'What was the Fleet Prison?' }, { ...shown, question: 'React 的 useEffect 是什么？' }]) {
+      expect(postMetadata(id, cover, 'zh').alternates).toEqual({ canonical: paths.zh, languages: paths });
+      expect(postMetadata(id, cover, 'en').alternates).toEqual({ canonical: paths.en, languages: paths });
+      expect(postMetadata(id, cover, 'en').openGraph).toMatchObject({ url: paths.en, locale: 'en_US', alternateLocale: ['zh_CN'] });
+      expect(postMetadata(id, cover, 'zh').openGraph).toMatchObject({ url: paths.zh, locale: 'zh_CN', alternateLocale: ['en_US'] });
+    }
+  });
+
+  it('describes the page with the opening of its answer: plain text, no markers, one line cut on a word', () => {
+    const lead = '## Short answer\n\nThe **Fleet Prison** was a London gaol for debtors [1][2].\nIt stood beside the Fleet river from the twelfth century [3], and Griffiths describes its wardens selling lodging, food and even liberty to those who could pay.';
+    const meta = postMetadata(id, { ...english, lead }, 'en');
+    const description = meta.description!;
+    expect(description).toMatch(/^Short answer The Fleet Prison was a London gaol for debtors\. It stood beside the Fleet river from the twelfth century, and Griffiths .*…$/);
+    expect(Array.from(description).length).toBeLessThanOrEqual(155);
+    expect(Array.from(description).length).toBeGreaterThan(120);
+    expect(description).not.toMatch(/[\n*#[\]]/);
+    expect(meta.openGraph?.description).toBe(description);
+    expect(meta.twitter?.description).toBe(description);
+    /* The title is still the question. */
+    expect(meta.title).toBe('What was the Fleet Prison?');
+    expect(postMetadata(id, shown, 'zh').description).toBe('属于房东违约。');
+  });
+
+  it('describes the page with the question, or its detail, when no answer can be quoted', () => {
+    /* No answer yet, or only refusals: `postCover` gives no lead. */
+    expect(postMetadata(id, { ...english, answers: 0, indexable: 0, rees: [], first: null, lead: null }, 'en').description).toBe('What was the Fleet Prison?');
+    expect(postMetadata(id, { ...english, indexable: 0, lead: null }, 'en').description).toBe('What was the Fleet Prison?');
+    expect(postMetadata(id, { ...english, detail: 'In Griffiths\'s account.', lead: null }, 'en').openGraph?.description).toBe('In Griffiths\'s account.');
+    /* An answer with no words leaves nothing to quote. */
+    expect(postMetadata(id, { ...english, lead: ' \n' }, 'en').description).toBe('What was the Fleet Prison?');
   });
 
   it('keeps a post out of search when every shown answer is a refusal, and indexes it once one is not', () => {
@@ -108,7 +152,7 @@ describe('postMetadata', () => {
   });
 
   it('keeps an unanswered post out of search, cover and all', () => {
-    const meta = postMetadata(id, { ...shown, answers: 0, indexable: 0, rees: [], first: null }, 'zh');
+    const meta = postMetadata(id, { ...shown, answers: 0, indexable: 0, rees: [], first: null, lead: null }, 'zh');
     expect(meta.robots).toEqual({ index: false, follow: true });
     expect(meta.twitter).toMatchObject({ card: 'summary_large_image' });
   });

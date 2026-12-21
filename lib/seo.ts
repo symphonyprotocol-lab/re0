@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { appBaseUrl } from '@/lib/http/cookies';
+import { questionLanguage } from '@/lib/domain/answer';
 import { reeExampleDescription, type ReeExample } from '@/lib/domain/ree-examples';
 import type { PublicRee } from '@/lib/services/public-rees';
 import { HTML_LANG, LOCALES, type Locale } from '@/i18n/locale';
@@ -101,6 +102,27 @@ export function reeTitle(ree: Pick<PublicRee, 'name' | 'role'>, locale: Locale):
 /** `/r/<slug>`'s metadata: `publicPage` in the Ree's content language, with the Ree's own preview image. */
 export function reePage(ree: Pick<PublicRee, 'slug' | 'name' | 'role'>, locale: Locale, description: string): Metadata {
   return publicPage({ path: `/r/${ree.slug}`, title: reeTitle(ree, locale), description, locale, ownImage: true, contentLocale: reeContentLocale(ree) });
+}
+
+/**
+ * The language a public post is written in, when that is known; null when
+ * it is not, and the post stays indexed at both URLs. A post records the
+ * language its asker used the site in (`post.lang`), which is the
+ * question's own almost always but not by rule: someone reading the site
+ * in English may ask in Chinese. So it counts only when the question's
+ * script agrees -- `zh` with a question mostly in Chinese characters, `en`
+ * with one in Latin letters and no other script to speak of
+ * (lib/domain/answer.ts `questionLanguage`).
+ */
+export function postContentLocale(post: { lang: Locale; question: string }): Locale | null {
+  const script = questionLanguage(post.question);
+  if (post.lang === 'zh') return script === 'Chinese' ? 'zh' : null;
+  return script === null && /[A-Za-z]/.test(post.question) ? 'en' : null;
+}
+
+/** A public post's canonical page: in its content language if that is known, else in `locale`. */
+export function postUrl(post: { id: string; lang: Locale; question: string }, locale: Locale): string {
+  return localeUrl(postContentLocale(post) ?? locale, `/p/${post.id}`);
 }
 
 /** A Ree's own description as one line, or the site's sentence about a Ree (`fallback`) when it has none. */

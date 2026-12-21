@@ -12,7 +12,8 @@ vi.mock('@/lib/services/public-rees', () => ({
   sitemapReeCategories: async () => [{ category: 'technology', latest: changed }, { category: 'life', latest: changed }],
   sitemapRees: async () => [],
 }));
-vi.mock('@/lib/services/posts', () => ({ indexablePosts: async () => [], indexablePostCount: async () => 0 }));
+const posts = vi.hoisted(() => ({ list: [] as { id: string; at: Date; lang: 'zh' | 'en'; question: string }[] }));
+vi.mock('@/lib/services/posts', () => ({ indexablePosts: async () => posts.list, indexablePostCount: async () => posts.list.length }));
 /* Only channels with a visible post come back from the service; an empty one is never asked for. */
 vi.mock('@/lib/services/channels', () => ({ indexableChannels: async () => [{ name: 'travel', at: changed }, { name: '旅行', at: changed }] }));
 
@@ -72,6 +73,20 @@ describe('sitemap parts (lib/sitemaps.ts)', () => {
       'https://re0.io/sitemap/rees-1.xml',
       'https://re0.io/sitemap/rees-2.xml',
     ]);
+  });
+
+  it('lists a post once, at the URL in its language, and in both languages only when that is not known', async () => {
+    posts.list = [
+      { id: 'p-en', at: changed, lang: 'en', question: 'What was the Fleet Prison?' },
+      { id: 'p-zh', at: changed, lang: 'zh', question: '押金怎么算？' },
+      { id: 'p-mixed', at: changed, lang: 'en', question: '押金怎么算？' },
+    ];
+    const entries = (await sitemapPart({ kind: 'posts', page: 1 }))!;
+    posts.list = [];
+    expect(entries.map((entry) => entry.url)).toEqual(['https://re0.io/en/p/p-en', 'https://re0.io/zh/p/p-zh', 'https://re0.io/zh/p/p-mixed', 'https://re0.io/en/p/p-mixed']);
+    expect(entries[0]).toEqual({ url: 'https://re0.io/en/p/p-en', lastModified: changed, changeFrequency: 'weekly', priority: 0.6 });
+    expect(entries[1]!.alternates).toBeUndefined();
+    expect(entries[2]!.alternates?.languages).toEqual({ zh: 'https://re0.io/zh/p/p-mixed', en: 'https://re0.io/en/p/p-mixed', 'x-default': 'https://re0.io/en/p/p-mixed' });
   });
 
   it('lists the channels that have a visible post, in both languages', async () => {
