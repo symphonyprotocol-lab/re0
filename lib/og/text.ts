@@ -125,15 +125,9 @@ export function coverVersion(input: { question: string; lang: string; answers: n
 /**
  * What a Ree's preview shows (lib/og/ree-image.tsx), as a short hash for
  * its URL (`?v=`): its name, description, avatar and colour, its price and
- * how many sources it has. Any of them changing gives a new URL; nothing
- * else about the Ree does.
- *
- * Not how many answers it has given, though the card draws that count
- * too: it grows with every answer, and a new address each time made
- * every crawler and platform fetch the picture again for one digit. So
- * the version -- and the ETag made from it (lib/og/cache.ts) -- does not
- * cover the answer count: a card already held may show an older count
- * until its cache runs out, and a 304 says only that the rest is the same.
+ * how many sources it has -- everything the card draws (`reeCardData`).
+ * Any of them changing gives a new URL; nothing else about the Ree does,
+ * a new answer included.
  */
 export function reeCardVersion(ree: { name: string; description: string; color: string | null; avatarBlob: string | null; queryFee: number; sources: number }): string {
   return createHash('sha256')

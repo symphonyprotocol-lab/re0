@@ -93,7 +93,7 @@ describe('a public Ree', () => {
     for (const change of [{ name: 'Tokio' }, { description: 'About Tokio' }, { color: 'coral' }, { avatarBlob: 'avatars/a.png' }, { queryFee: 5 }, { sources: 4 }]) {
       expect(reeCardVersion({ ...official, ...change }), JSON.stringify(change)).not.toBe(reeCardVersion(official));
     }
-    /* A new answer is drawn on the card but does not move it: the count is not part of the version. */
+    /* A new answer does not move the card: it shows no answer count. */
     const answeredAgain = { ...official, answers: official.answers + 1 };
     expect(reeCardVersion(answeredAgain)).toBe(reeCardVersion(official));
     expect(reeImage(answeredAgain)).toEqual(image);

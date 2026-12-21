@@ -36,6 +36,7 @@ const { db, schema } = await import('@/lib/infra/db');
 const { newReeDraft } = await import('@/lib/domain/ree');
 const { forgetModelCache } = await import('@/lib/infra/ai/models');
 const { coverData } = await import('@/lib/og/post-image');
+const { reeCardData } = await import('@/lib/og/ree-image');
 const { postCoverPath, postCoverVersion, postMetadata } = await import('@/lib/og/post-meta');
 const { GET: coverRoute } = await import('@/app/og/p/[id]/route');
 const { GET: reeCardRoute } = await import('@/app/og/r/[slug]/route');
@@ -173,12 +174,14 @@ describeWithDb('post covers', () => {
     expect((await again.arrayBuffer()).byteLength).toBe(0);
     /* An address without the current version shows the current picture, briefly. */
     for (const other of ['stale', undefined]) expect((await fetchReeCard(slug, other)).headers.get('cache-control')).toBe(SHORT_CACHE);
-    /* A new answer leaves the address and the held copy alone: the version does not cover the count the card draws. */
+    /* A new answer leaves the address and the held copy alone: the card shows no answer count. */
     await answeredPost([reeId]);
     const answered = (await publicReeBySlug(slug))!;
     expect(answered.answers).toBe(ree.answers + 1);
     expect(reeCardVersion(answered)).toBe(version);
     expect(reeCardPath(answered)).toBe(reeCardPath(ree));
+    expect(reeCardData(answered, null)).toEqual(reeCardData(ree, null));
+    expect(reeCardData(answered, null).facts).toBe('1 source');
     expect((await fetchReeCard(slug, version, `"${version}"`)).status).toBe(304);
     expect((await fetchReeCard(slug, version)).headers.get('cache-control')).toBe(CARD_CACHE);
     /* What else the card shows changed: a new address, and the held copy no longer stands. */

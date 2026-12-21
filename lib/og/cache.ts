@@ -1,8 +1,7 @@
 /*
  * How a drawn link preview (a post's cover, a Ree's card) is cached. Each
  * is named with the version of what it shows (`?v=`, lib/og/text.ts), so
- * one URL is one picture and a change gives a new URL -- but for a Ree's
- * answer count, which its version leaves out on purpose (`reeCardVersion`). The version is also
+ * one URL is one picture and a change gives a new URL. The version is also
  * the response's ETag: a crawler that asks again with `If-None-Match` is
  * answered 304 after the one read that finds the version, before any
  * avatar or font is fetched or a pixel drawn.
