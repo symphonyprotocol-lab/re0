@@ -90,6 +90,16 @@ function clip(text: string, max: number): string {
   return `${cut.replace(/[\s,;:，；：、]+$/, '')}…`;
 }
 
+/**
+ * An answer's opening as a meta description: its Markdown as plain text,
+ * without citation markers, one line of about `META_DESCRIPTION_CHARS`
+ * cut on a word. It reads only the answer's start
+ * (`REE_EXAMPLE_READ_CHARS`), far more than it keeps.
+ */
+export function answerDescription(text: string, max = META_DESCRIPTION_CHARS): string {
+  return clip(withoutMarkers(plainOf(text.slice(0, REE_EXAMPLE_READ_CHARS))), max);
+}
+
 /** Ends a question with a question mark when it has no closing punctuation, in the question's own script. */
 function asQuestion(question: string): string {
   const line = question.replace(/\s+/g, ' ').trim();

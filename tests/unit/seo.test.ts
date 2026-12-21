@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JsonLd } from '@/components/site/json-ld';
-import { oneLine, publicPage, reeContentLocale, reeJsonLd, reePage, reeTitle } from '@/lib/seo';
+import { oneLine, postContentLocale, postUrl, publicPage, reeContentLocale, reeJsonLd, reePage, reeTitle } from '@/lib/seo';
 import type { PublicRee } from '@/lib/services/public-rees';
 
 beforeEach(() => vi.stubEnv('APP_BASE_URL', 'https://re0.io/'));
@@ -60,6 +60,26 @@ describe('a public Ree', () => {
       canonical: 'https://re0.io/zh/r/notes',
       languages: { zh: 'https://re0.io/zh/r/notes', en: 'https://re0.io/en/r/notes', 'x-default': 'https://re0.io/en/r/notes' },
     });
+  });
+});
+
+describe('a public post', () => {
+  it('is in the language recorded for it only when its question is written in that language', () => {
+    expect(postContentLocale({ lang: 'en', question: 'What was the Fleet Prison, according to Arthur Griffiths?' })).toBe('en');
+    expect(postContentLocale({ lang: 'zh', question: '租房合同还没到期，押金怎么算？' })).toBe('zh');
+    /* A name in Latin letters does not make a Chinese question unknown. */
+    expect(postContentLocale({ lang: 'zh', question: 'Paddle 的退款规则是什么？' })).toBe('zh');
+    /* Asked in the other language than the site was read in, in a third one, or in no letters at all. */
+    expect(postContentLocale({ lang: 'en', question: '押金怎么算？' })).toBeNull();
+    expect(postContentLocale({ lang: 'zh', question: 'What was the Fleet Prison?' })).toBeNull();
+    expect(postContentLocale({ lang: 'en', question: '東京の天気はどうですか' })).toBeNull();
+    expect(postContentLocale({ lang: 'en', question: '1 + 1 = ?' })).toBeNull();
+  });
+
+  it('has its canonical page in that language, else in the reader\'s', () => {
+    expect(postUrl({ id: 'p1', lang: 'en', question: 'What is it?' }, 'zh')).toBe('https://re0.io/en/p/p1');
+    expect(postUrl({ id: 'p1', lang: 'zh', question: '这是什么？' }, 'en')).toBe('https://re0.io/zh/p/p1');
+    expect(postUrl({ id: 'p1', lang: 'zh', question: 'What is it?' }, 'zh')).toBe('https://re0.io/zh/p/p1');
   });
 });
 

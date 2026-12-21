@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import { LOCALES, type Locale } from '@/i18n/locale';
 import { localeAlternates } from '@/i18n/paths';
+import { answerDescription } from '@/lib/domain/ree-examples';
 import { coverVersion } from '@/lib/og/text';
-import { absoluteUrl, localeUrl, ogLocale, oneLine, siteImage, SITE_NAME, UNLISTED_ROBOTS } from '@/lib/seo';
+import { absoluteUrl, localeUrl, ogLocale, oneLine, postContentLocale, siteImage, SITE_NAME, UNLISTED_ROBOTS } from '@/lib/seo';
 import type { PostCover } from '@/lib/services/posts';
 
 type Shown = Extract<PostCover, { state: 'shown' }>;
@@ -21,9 +22,16 @@ export function postCoverPath(id: string, cover: Shown): string {
  * `/p/[id]`'s metadata, from `postCover`. Indexed only once a Ree's answer
  * may be read (P11), and only while one of them is not a refusal
  * (`cover.indexable`: one that says its sources do not cover the question,
- * or opens by saying so; the sitemap leaves those posts out too). In the
- * page's language, with the other as `og:locale:alternate`, as
- * `publicPage` gives the other public pages. A shown post names its cover outright, for Open Graph
+ * or opens by saying so; the sitemap leaves those posts out too). Its
+ * description is the opening of the first answer that is not a refusal
+ * (`cover.lead`), so a search result shows an answer under the question
+ * its title already asks; without one, the question's detail or the
+ * question as before. A post whose language is known (`postContentLocale`)
+ * is canonical at the URL in that language from both, with no hreflang, as
+ * `publicPage` does for a one-language page: `/zh/p/…` of an English post
+ * is the same text under another interface, not a translation. Otherwise
+ * in the page's language, with the other as `og:locale:alternate`.
+ * A shown post names its cover outright, for Open Graph
  * and a large Twitter card. A private one -- or none at all -- gives away
  * nothing: the site's name, no image (its own `openGraph` keeps the root
  * file's out too), not indexed. A hidden, deleted or unapproved one shows
@@ -38,15 +46,16 @@ export function postMetadata(id: string, cover: PostCover | null, locale: Locale
     return { title: { absolute: SITE_NAME }, robots: UNLISTED_ROBOTS, openGraph: { type: 'website', siteName: SITE_NAME, title: SITE_NAME, images: [image] }, twitter: { card: 'summary_large_image', title: SITE_NAME, images: [image] } };
   }
   const path = `/p/${id}`;
-  const url = localeUrl(locale, path);
+  const contentLocale = postContentLocale(cover);
+  const url = localeUrl(contentLocale ?? locale, path);
   const title = oneLine(cover.question, 70);
-  const description = oneLine(cover.detail || cover.question, 160);
+  const description = (cover.lead && answerDescription(cover.lead)) || oneLine(cover.detail || cover.question, 160);
   const image = { url: postCoverPath(id, cover), width: 1200, height: 630, alt: title };
   return {
     title,
     description,
-    alternates: { canonical: url, languages: localeAlternates(path, absoluteUrl) },
-    openGraph: { type: 'article', siteName: SITE_NAME, locale: ogLocale(locale), alternateLocale: LOCALES.filter((other) => other !== locale).map(ogLocale), url, title, description, images: [image] },
+    alternates: contentLocale ? { canonical: url } : { canonical: url, languages: localeAlternates(path, absoluteUrl) },
+    openGraph: { type: 'article', siteName: SITE_NAME, locale: ogLocale(contentLocale ?? locale), alternateLocale: contentLocale ? [] : LOCALES.filter((other) => other !== locale).map(ogLocale), url, title, description, images: [image] },
     twitter: { card: 'summary_large_image', title, description, images: [image] },
     ...(cover.answers > 0 && cover.indexable > 0 ? {} : { robots: UNLISTED_ROBOTS }),
   };

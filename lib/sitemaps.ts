@@ -9,7 +9,7 @@ import { channelHref } from '@/lib/domain/hashtags';
 import { POSTS_TABS, postsHref } from '@/lib/domain/posts-view';
 import { sitemapReeCategories, sitemapReeTotals, sitemapRees } from '@/lib/services/public-rees';
 import { explorePagePath } from '@/components/discover/explore-pages';
-import { absoluteUrl, localeUrl, reeContentLocale } from '@/lib/seo';
+import { absoluteUrl, localeUrl, postContentLocale, reeContentLocale } from '@/lib/seo';
 
 /**
  * The sitemap, in files (A10, docs/research/gsc-seo-review-2026-11.md):
@@ -21,7 +21,7 @@ import { absoluteUrl, localeUrl, reeContentLocale } from '@/lib/seo';
  * served by app/sitemap/[file]/route.ts. Search Console then reports each
  * part on its own, and nothing is cut off at a fixed limit: a part that
  * fills up gets a next one. A part holds at most 1,000 URLs (two per Ree or
- * post, one per English-only Ree), about 500 KB before gzip: one of 10,000
+ * post, one per English-only Ree or post whose language is known), about 500 KB before gzip: one of 10,000
  * posts was 2.2 MB and took Googlebot up to 47 s to fetch (2026-12-15).
  */
 export const REES_PER_SITEMAP = 500;
@@ -48,8 +48,9 @@ type Entry = MetadataRoute.Sitemap[number];
 /**
  * A localized page, once per language (`/zh/...`, `/en/...`), each listing
  * the other as its hreflang alternate (i18n/paths.ts); or, for a page whose
- * content is in one language only (`only`: an English Ree), just that URL,
- * the canonical both URLs name (lib/seo.ts `publicPage`).
+ * content is in one language only (`only`: an English Ree, a post whose
+ * language is known), just that URL, the canonical both URLs name
+ * (lib/seo.ts `publicPage`, lib/og/post-meta.ts).
  */
 function localized(path: string, entry: Omit<Entry, 'url' | 'alternates'>, only: Locale | null = null): Entry[] {
   if (only) return [{ url: localeUrl(only, path), ...entry }];
@@ -82,7 +83,7 @@ export async function sitemapPart(part: SitemapPart): Promise<MetadataRoute.Site
   }
   const posts = await indexablePosts({ offset: (part.page - 1) * POSTS_PER_SITEMAP, limit: POSTS_PER_SITEMAP });
   if (!posts.length && part.page > 1) return null;
-  return posts.flatMap((post) => localized(`/p/${post.id}`, { lastModified: post.at, changeFrequency: 'weekly', priority: 0.6 }));
+  return posts.flatMap((post) => localized(`/p/${post.id}`, { lastModified: post.at, changeFrequency: 'weekly', priority: 0.6 }, postContentLocale(post)));
 }
 
 /** `&`, `<`, `>`, `"` and `'` as XML entities: URLs are encoded already, this is only so a stray one can never break the file. */

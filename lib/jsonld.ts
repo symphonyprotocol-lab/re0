@@ -1,7 +1,7 @@
 import type { PricingView } from '@/lib/domain/pricing';
 import type { PostView } from '@/lib/domain/post';
 import { HTML_LANG, type Locale } from '@/i18n/locale';
-import { absoluteUrl, localeUrl, reeUrl, siteImage, SITE_NAME } from '@/lib/seo';
+import { absoluteUrl, localeUrl, postContentLocale, postUrl, reeUrl, siteImage, SITE_NAME } from '@/lib/seo';
 import type { PublicRee } from '@/lib/services/public-rees';
 
 /**
@@ -68,15 +68,16 @@ export function pricingJsonLd(prices: PricingView, locale: Locale, description: 
  * shown (lib/og/post-meta.ts) -- so `null` for anything else. An answer the
  * asker pinned is the accepted one; the rest are suggested. Each answer
  * links to its own anchor (`#a-…`, components/posts/post-detail.tsx) and
- * carries its "有帮助" count. The page is in the reader's language, the
- * question and answers in the post's own. A Ree is not a person, so answers name no
+ * carries its "有帮助" count. It describes the post's canonical page
+ * (lib/og/post-meta.ts): the one in the post's language when that is
+ * known, else the reader's; the question and answers are in the post's own. A Ree is not a person, so answers name no
  * author; the question names its asker only when the page does.
  */
 export function postJsonLd(post: PostView, locale: Locale): JsonLdGraph | null {
   if (post.visibility !== 'public' || post.status !== 'published' || post.hiddenBy || post.deleted) return null;
   const answers = post.answers.filter((entry) => entry.state === 'answered' && entry.text.trim());
   if (answers.length === 0) return null;
-  const url = localeUrl(locale, `/p/${post.id}`);
+  const url = postUrl(post, locale);
   const answer = (entry: PostView['answers'][number]) => ({ '@type': 'Answer', text: entry.text, url: `${url}#a-${entry.id}`, upvoteCount: entry.helpful });
   const accepted = answers.filter((entry) => entry.pinned);
   const suggested = answers.filter((entry) => !entry.pinned);
@@ -89,7 +90,7 @@ export function postJsonLd(post: PostView, locale: Locale): JsonLdGraph | null {
     '@type': 'QAPage',
     '@id': url,
     url,
-    inLanguage: HTML_LANG[locale],
+    inLanguage: HTML_LANG[postContentLocale(post) ?? locale],
     mainEntity: {
       '@type': 'Question',
       inLanguage: HTML_LANG[post.lang],
