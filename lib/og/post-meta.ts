@@ -30,7 +30,10 @@ export function postCoverPath(id: string, cover: Shown): string {
  * is canonical at the URL in that language from both, with no hreflang, as
  * `publicPage` does for a one-language page: `/zh/p/…` of an English post
  * is the same text under another interface, not a translation. Otherwise
- * in the page's language, with the other as `og:locale:alternate`.
+ * in the page's language, with the other as `og:locale:alternate`. A post
+ * that asks what an earlier one already asked (`cover.primaryId`) names
+ * that post's page as its canonical, with no hreflang of its own, and
+ * stays readable where it is.
  * A shown post names its cover outright, for Open Graph
  * and a large Twitter card. A private one -- or none at all -- gives away
  * nothing: the site's name, no image (its own `openGraph` keeps the root
@@ -47,14 +50,14 @@ export function postMetadata(id: string, cover: PostCover | null, locale: Locale
   }
   const path = `/p/${id}`;
   const contentLocale = postContentLocale(cover);
-  const url = localeUrl(contentLocale ?? locale, path);
+  const url = localeUrl(contentLocale ?? locale, `/p/${cover.primaryId ?? id}`);
   const title = oneLine(cover.question, 70);
   const description = (cover.lead && answerDescription(cover.lead)) || oneLine(cover.detail || cover.question, 160);
   const image = { url: postCoverPath(id, cover), width: 1200, height: 630, alt: title };
   return {
     title,
     description,
-    alternates: contentLocale ? { canonical: url } : { canonical: url, languages: localeAlternates(path, absoluteUrl) },
+    alternates: contentLocale || cover.primaryId ? { canonical: url } : { canonical: url, languages: localeAlternates(path, absoluteUrl) },
     openGraph: { type: 'article', siteName: SITE_NAME, locale: ogLocale(contentLocale ?? locale), alternateLocale: contentLocale ? [] : LOCALES.filter((other) => other !== locale).map(ogLocale), url, title, description, images: [image] },
     twitter: { card: 'summary_large_image', title, description, images: [image] },
     ...(cover.answers > 0 && cover.indexable > 0 ? {} : { robots: UNLISTED_ROBOTS }),

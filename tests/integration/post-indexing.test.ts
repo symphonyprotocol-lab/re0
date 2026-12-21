@@ -7,7 +7,7 @@
  * (lib/domain/answer.ts `isRefusal`). The two sides must agree.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
 import { publishForTest } from '../fixtures/publish';
 
@@ -37,9 +37,9 @@ async function publicRee(ownerId: string) {
 type Reply = { reeId: string; text: string; uncovered?: boolean; hidden?: boolean };
 
 /** A public, published post with these answers in its first round. */
-async function postWith(userId: string, replies: Reply[], { question = uniqueName('Question'), lang = 'en' as 'zh' | 'en' } = {}) {
+async function postWith(userId: string, replies: Reply[], { question = uniqueName('Question'), lang = 'en' as 'zh' | 'en', publishedAt = new Date() } = {}) {
   const [post] = await db().insert(schema.post).values({
-    userId, source: 'post', question, lang, visibility: 'public', status: 'published', publishedAt: new Date(), answerState: 'done',
+    userId, source: 'post', question, lang, visibility: 'public', status: 'published', publishedAt, answerState: 'done',
   }).returning({ id: schema.post.id });
   for (const reply of replies) {
     await db().insert(schema.postAnswer).values({
@@ -153,5 +153,84 @@ describeWithDb('indexing a post a refusal answered', () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  it('indexes one post of those that ask the same question: the earliest, until it can no longer be', async () => {
+    vi.stubEnv('APP_BASE_URL', 'https://re0.test');
+    try {
+      const owner = await person();
+      const reeId = await publicRee(owner);
+      const reply = [{ reeId, text: 'A Congreve rocket was an iron-cased war rocket [1].' }];
+      const asked = `What was a ${uniqueName('Congreve')} rocket`;
+      const at = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+      const first = await postWith(owner, reply, { question: `${asked}?`, publishedAt: at(30) });
+      /* The same but for case, spacing and how it ends. */
+      const second = await postWith(owner, reply, { question: `  ${asked.toUpperCase().replace(' ', '  ')} ?!\n`, publishedAt: at(20) });
+      const third = await postWith(owner, reply, { question: asked, publishedAt: at(10) });
+      /* Not the same question, or not the same language, or not indexable at all: none of them takes part. */
+      const other = await postWith(owner, reply, { question: `${asked} made of?`, publishedAt: at(40) });
+      const chinese = await postWith(owner, reply, { question: `${asked}?`, lang: 'zh', publishedAt: at(50) });
+      const refused = await postWith(owner, [{ reeId, text: 'I cannot answer this from my sources.', uncovered: true }], { question: `${asked}?`, publishedAt: at(60) });
+
+      const primary = async (id: string) => {
+        const cover = await posts.postCover(id);
+        if (cover?.state !== 'shown') throw new Error('not shown');
+        return cover.primaryId;
+      };
+      const canonical = async (id: string) => postMetadata(id, await posts.postCover(id), 'en').alternates?.canonical;
+      const listed = async () => {
+        const ids = new Set<string>();
+        const total = await posts.indexablePostCount();
+        for (let page = 1; ; page += 1) {
+          const entries = await sitemapPart({ kind: 'posts', page });
+          if (!entries?.length) break;
+          for (const entry of entries) ids.add(entry.url.split('/p/')[1]!);
+        }
+        /* The index counts what the parts list. */
+        expect((await posts.indexablePosts({ limit: total + 10 })).length).toBe(total);
+        return ids;
+      };
+
+      expect([await primary(first), await primary(second), await primary(third)]).toEqual([null, first, first]);
+      expect(await canonical(first)).toBe(`https://re0.test/en/p/${first}`);
+      expect(await canonical(second)).toBe(`https://re0.test/en/p/${first}`);
+      expect(await canonical(third)).toBe(`https://re0.test/en/p/${first}`);
+      expect([await primary(other), await primary(chinese), await primary(refused)]).toEqual([null, null, null]);
+      expect(await canonical(other)).toBe(`https://re0.test/en/p/${other}`);
+      let urls = await listed();
+      expect([first, second, third, other, chinese, refused].map((id) => urls.has(id))).toEqual([true, false, false, true, true, false]);
+      /* The others are still posts anyone can read. */
+      expect(await posts.getPost(second)).toMatchObject({ id: second });
+
+      /* The primary hidden: the next one takes over, and the hidden one names nobody. */
+      await db().update(schema.post).set({ status: 'hidden', hiddenBy: 'reports' }).where(eq(schema.post.id, first));
+      expect([await primary(second), await primary(third)]).toEqual([null, second]);
+      expect(await canonical(third)).toBe(`https://re0.test/en/p/${second}`);
+      urls = await listed();
+      expect([first, second, third].map((id) => urls.has(id))).toEqual([false, true, false]);
+
+      /* Left with only a refusal, then made private: the last one stands alone. */
+      await db().update(schema.postAnswer).set({ uncovered: true }).where(eq(schema.postAnswer.postId, second));
+      expect([await primary(second), await primary(third)]).toEqual([null, null]);
+      await db().update(schema.post).set({ status: 'published', hiddenBy: null }).where(eq(schema.post.id, first));
+      expect(await primary(third)).toBe(first);
+      await db().update(schema.post).set({ visibility: 'private' }).where(eq(schema.post.id, first));
+      expect(await primary(third)).toBeNull();
+      urls = await listed();
+      expect([first, second, third].map((id) => urls.has(id))).toEqual([false, false, true]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('finds the posts of one question through the index, by the expression the query sends', async () => {
+    const { rows } = await db().execute<{ indexdef: string }>(sql`select indexdef from pg_indexes where indexname = 'post_question_key_idx'`);
+    expect(rows).toHaveLength(1);
+    const key = async (text: string) => (await db().execute<{ key: string }>(sql`select ${schema.postQuestionKey(text)} as key`)).rows[0]!.key;
+    expect(await key('  What  was\ta Congreve rocket ?! ')).toBe(await key('what was a congreve rocket'));
+    expect(await key('押金怎么算？')).toBe(await key('押金怎么算'));
+    expect(await key('What was a Congreve rocket made of?')).not.toBe(await key('What was a Congreve rocket?'));
+    /* A question of 4,000 characters fits: the key is its md5. */
+    expect(await key('x'.repeat(4000))).toHaveLength(32);
   });
 });

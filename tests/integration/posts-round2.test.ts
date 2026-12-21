@@ -177,7 +177,8 @@ describeWithDb('public posts, review round 2', () => {
   it('lists a post as answered only while an answering Ree is visible (S2)', async () => {
     const { reeId } = await publicRee();
     const author = await user('r2-visibility', 1_000);
-    const posted = await publish(author);
+    /* A question of its own: of posts that ask the same one, the sitemap lists only the first (`primaryPostId`). */
+    const posted = await publish(author, `${uniqueName('When are refunds issued')}?`);
     await posts.processPost(posted.id, stub([reeId]));
     const listed = (await posts.indexablePosts()).find((row) => row.id === posted.id);
     expect(listed).toBeDefined();
