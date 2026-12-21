@@ -2,7 +2,9 @@ import { ImageResponse } from 'next/og';
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import { OG_FONT_FAMILY, ogFonts, textOf } from '@/lib/og/font';
 import { avatarData, Blobs, Chip, OG_SIZE, PAPER, ReeTile } from '@/lib/og/parts';
-import { fitLines } from '@/lib/og/text';
+import { cardHeaders, notModified, SHORT_CACHE } from '@/lib/og/cache';
+import { siteOpenGraphImage } from '@/lib/og/site-image';
+import { fitLines, REE_CARD_DESCRIPTION_CHARS, reeCardVersion } from '@/lib/og/text';
 import { OgWordmark } from '@/lib/og/wordmark';
 import { publicReeBySlug } from '@/lib/services/public-rees';
 
@@ -10,7 +12,10 @@ import { publicReeBySlug } from '@/lib/services/public-rees';
  * The link preview of a public Ree (rebuild-proposal.md 2.6 "分享链接"),
  * drawn per Ree by `next/og` in the redesign's look (parts.tsx): its
  * avatar, name, description, price and figures. Both `/r/[slug]` and the
- * share page `/s/[slug]` use it, so a link looks the same wherever it lands.
+ * share page `/s/[slug]` name it, at one address (`/og/r/<slug>?v=…`,
+ * lib/og/text.ts `reeCardPath`), so a link looks the same wherever it
+ * lands and the picture is fetched once. Its words are English in either
+ * language.
  */
 
 const NAME = { size: 62, lines: 2 };
@@ -47,17 +52,30 @@ export function ReeCard({ ree, font }: { ree: ReeCardData; font: boolean }) {
 
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-export async function reeOpenGraphImage(slug: string): Promise<ImageResponse> {
+/**
+ * `/og/r/[slug]`: the card. A Ree that is not public (private, taken down,
+ * deleted, never there): the site's image, briefly cached, so a card
+ * already shared shows that instead of a broken image. The current version
+ * is kept (lib/og/cache.ts `CARD_CACHE`); an old or missing one gets the
+ * current picture briefly; a request that already holds the current one
+ * (`ifNoneMatch`) is answered 304 before the avatar or a font is fetched.
+ * Without the font the card is drawn in the built-in one and not kept.
+ */
+export async function reeOpenGraphImage(slug: string, version: string | null = null, ifNoneMatch: string | null = null): Promise<Response> {
   const ree = await publicReeBySlug(slug);
+  if (!ree) return siteOpenGraphImage('en', { 'Cache-Control': SHORT_CACHE });
+  const current = reeCardVersion(ree);
+  const unchanged = notModified(ifNoneMatch, current, version);
+  if (unchanged) return unchanged;
   const data: ReeCardData = {
-    id: ree?.id ?? slug,
-    name: ree?.name ?? 'RE0',
-    color: ree?.color ?? null,
-    image: ree ? await avatarData(ree.avatarBlob) : null,
-    description: (ree?.description ?? '').slice(0, 240),
-    price: ree ? `${QUERY_BASE_FEE + ree.queryFee} credits / answer` : '',
-    facts: ree ? `${count(ree.sources, 'source')} · ${count(ree.answers, 'answer')}` : '',
+    id: ree.id,
+    name: ree.name,
+    color: ree.color,
+    image: await avatarData(ree.avatarBlob),
+    description: ree.description.slice(0, REE_CARD_DESCRIPTION_CHARS),
+    price: `${QUERY_BASE_FEE + ree.queryFee} credits / answer`,
+    facts: `${count(ree.sources, 'source')} · ${count(ree.answers, 'answer')}`,
   };
   const fonts = await ogFonts(textOf(<ReeCard ree={data} font />));
-  return new ImageResponse(<ReeCard ree={data} font={Boolean(fonts)} />, { ...OG_SIZE, fonts: fonts ?? undefined });
+  return new ImageResponse(<ReeCard ree={data} font={Boolean(fonts)} />, { ...OG_SIZE, fonts: fonts ?? undefined, headers: fonts ? cardHeaders(current, version) : { 'Cache-Control': SHORT_CACHE } });
 }

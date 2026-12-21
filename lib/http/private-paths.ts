@@ -34,7 +34,8 @@ export const CRAWL_DISALLOWED = ['/admin', '/api/', '/billing', '/redeem', '/log
  *   link of the retired intro videos, which is ignored).
  *
  * Named parameters, not "any query on /r/ or /p/": a Ree's preview image
- * is `/r/<slug>/opengraph-image-<id>?<hash>`, and link-preview bots read
+ * was `/r/<slug>/opengraph-image-<id>?<hash>` (it moves to `/og/r/<slug>`
+ * now, next.config.mjs), and link-preview bots read
  * robots.txt too. Left open on purpose: `/explore?category=` (in the
  * sitemap), `/explore?q=` (a Ree's tag links, noindex) and
  * `/explore?page=` -- all of /explore was 3.5 GB of the same week's

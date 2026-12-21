@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 import type { Locale } from '@/i18n/locale';
+import { SHORT_CACHE } from '@/lib/og/cache';
 import { OG_FONT_FAMILY, ogFonts, textOf } from '@/lib/og/font';
 import { Blobs, Chip, EDGE, nameColor, OG_SIZE, PAPER, ReeTile } from '@/lib/og/parts';
 import { OgWordmark } from '@/lib/og/wordmark';
@@ -82,6 +83,3 @@ export async function siteOpenGraphImage(lang: Locale, headers: Record<string, s
   if (!fonts && lang !== 'en') return new ImageResponse(<SiteCard lang="en" font={false} />, { ...OG_SIZE, headers: { ...headers, 'Cache-Control': SHORT_CACHE } });
   return new ImageResponse(<SiteCard lang={lang} font={Boolean(fonts)} />, { ...OG_SIZE, fonts: fonts ?? undefined, headers });
 }
-
-/** For an image that may change soon: a fallback, or a URL without its current version. */
-export const SHORT_CACHE = 'public, max-age=300, s-maxage=300';

@@ -92,6 +92,8 @@ const config = {
   async redirects() {
     return [
       ...LEGACY_REDIRECTS,
+      /* A Ree's link preview before it had one address (app/og/r/[slug]): `opengraph-image` files beside the Ree page and the share page. Shared links and crawlers still ask for them. */
+      { source: '/:page(r|s)/:slug/:file(opengraph-image[^/]*)', destination: '/og/r/:slug', statusCode: 301 },
       { source: '/rees', missing: SIGNED_OUT, destination: '/explore', permanent: false },
     ];
   },

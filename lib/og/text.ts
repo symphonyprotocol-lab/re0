@@ -121,3 +121,24 @@ export function coverVersion(input: { question: string; lang: string; answers: n
     .digest('base64url')
     .slice(0, 12);
 }
+
+/**
+ * What a Ree's preview shows (lib/og/ree-image.tsx), as a short hash for
+ * its URL (`?v=`): its name, description, avatar and colour, its price and
+ * its two counts. Any of them changing gives a new URL; nothing else about
+ * the Ree does.
+ */
+export function reeCardVersion(ree: { name: string; description: string; color: string | null; avatarBlob: string | null; queryFee: number; sources: number; answers: number }): string {
+  return createHash('sha256')
+    .update(JSON.stringify([ree.name, ree.description.slice(0, REE_CARD_DESCRIPTION_CHARS), ree.color, ree.avatarBlob, ree.queryFee, ree.sources, ree.answers]))
+    .digest('base64url')
+    .slice(0, 12);
+}
+
+/** How much of a Ree's description its card may draw. */
+export const REE_CARD_DESCRIPTION_CHARS = 240;
+
+/** A Ree's card (app/og/r/[slug]), at its current version: one address from every page that shows it. */
+export function reeCardPath(ree: Parameters<typeof reeCardVersion>[0] & { slug: string }): string {
+  return `/og/r/${ree.slug}?v=${reeCardVersion(ree)}`;
+}

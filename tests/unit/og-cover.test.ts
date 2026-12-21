@@ -223,7 +223,7 @@ describe('a Ree’s avatar in a link preview', () => {
   });
 
   it('renders in a Ree’s link preview', async () => {
-    vi.doMock('@/lib/services/public-rees', () => ({ publicReeBySlug: async () => ({ name: 'Rent Law Helper', description: 'Answers on tenancy law.', queryFee: 5, sources: 12, answers: 40 }) }));
+    vi.doMock('@/lib/services/public-rees', () => ({ publicReeBySlug: async () => ({ id: 'r1', name: 'Rent Law Helper', description: 'Answers on tenancy law.', color: 'default', avatarBlob: null, queryFee: 5, sources: 12, answers: 40 }) }));
     const { reeOpenGraphImage } = await import('@/lib/og/ree-image');
     expect(await isPng(await reeOpenGraphImage('rent-law'))).toBe(true);
     vi.doUnmock('@/lib/services/public-rees');
