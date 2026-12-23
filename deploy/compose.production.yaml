@@ -30,6 +30,8 @@ services:
       RE0_NOINDEX: ${RE0_NOINDEX:-0}
       APP_BASE_URL: https://${RE0_PRODUCTION_HOST}
       PADDLE_ENVIRONMENT: ${PADDLE_ENVIRONMENT:?set it to production or sandbox}
+      # The IndexNow key (docs/self-hosting.md); empty, the default, submits nothing.
+      INDEXNOW_KEY: ${INDEXNOW_KEY:-}
     volumes:
       - type: bind
         source: ${RE0_PRODUCTION_SECRETS_DIR:?set it to the production secrets directory (docs/self-hosting.md)}/app

@@ -22,7 +22,7 @@ The database holds every table the migrations make (`re0_owner` owns them), and 
 6. **Create Caddy's certificate volume** once: `docker volume create re0-production-caddy-data`.
 7. **Start:** `deploy/compose.sh production SETTINGS up -d`. The app checks the key again before it starts (below), then Caddy and the scheduler start once the app is healthy.
 
-Settings (the settings file, not secrets): `RE0_APP_IMAGE`, `RE0_MIGRATE_IMAGE`, `RE0_PRODUCTION_SECRETS_DIR`, `RE0_PRODUCTION_ENCRYPTION_KEY_FILE`, `RE0_PRODUCTION_HOST`, `RE0_PRODUCTION_DB_NETWORK`, `RE0_PRODUCTION_STORAGE_NETWORK`, `PADDLE_ENVIRONMENT`, and optionally `RE0_NOINDEX` and `RE0_WWW_REDIRECT` (see below), `RE0_S3_BUCKET` (default `re0-files`), `RE0_S3_REGION` (default `us-east-1`), `RE0_S3_ENDPOINT` (default `http://storage:9000`) and the app's own non-secret settings listed under `app` in `deploy/compose.yaml`.
+Settings (the settings file, not secrets): `RE0_APP_IMAGE`, `RE0_MIGRATE_IMAGE`, `RE0_PRODUCTION_SECRETS_DIR`, `RE0_PRODUCTION_ENCRYPTION_KEY_FILE`, `RE0_PRODUCTION_HOST`, `RE0_PRODUCTION_DB_NETWORK`, `RE0_PRODUCTION_STORAGE_NETWORK`, `PADDLE_ENVIRONMENT`, and optionally `RE0_NOINDEX`, `INDEXNOW_KEY` and `RE0_WWW_REDIRECT` (see below), `RE0_S3_BUCKET` (default `re0-files`), `RE0_S3_REGION` (default `us-east-1`), `RE0_S3_ENDPOINT` (default `http://storage:9000`) and the app's own non-secret settings listed under `app` in `deploy/compose.yaml`.
 
 Secrets, one file each:
 
@@ -293,6 +293,15 @@ For a production server that isn't the real site, such as a test host that uses 
 - `robots.txt` disallows everything, and the console calls itself preview.
 
 It is off by default: Compose passes `0` when it is unset or empty. Never set it for the real site. Any other value but `0` counts as on, so a typo keeps crawlers out rather than letting them in. Changing it means restarting Caddy and the app (`up -d`).
+
+### `INDEXNOW_KEY`
+
+For the real site, to tell the search engines that take [IndexNow](https://www.indexnow.org/documentation) (Bing and others; one submission is shared among them) about new, changed and removed public pages without waiting for a crawl. Set `INDEXNOW_KEY` in the settings file to a key of your own making: 8 to 128 letters, digits and dashes, for example the output of `openssl rand -hex 16`. It is not a secret. Then:
+
+- the site serves the key at `https://<host>/<key>.txt`, which is how an engine checks that a submission comes from the site;
+- when a public post gets its first answers, is hidden, trashed or restored, or a public Ree is published, renamed, described anew, unpublished, taken down or deleted, the page's canonical address is submitted a few seconds later, several changes in one request.
+
+Unset or empty (the default), or not a valid key, there is no key file and nothing is submitted. Nothing is submitted either while `RE0_NOINDEX` or `RE0_ENV` keeps crawlers out. A submission that fails is one log line starting `indexnow:`; it is not retried, and the sitemap still lists the page. Changing the key means restarting the app (`up -d`); engines read the new key file at the next submission.
 
 ### `RE0_WWW_REDIRECT`
 
