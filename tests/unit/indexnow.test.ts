@@ -86,6 +86,13 @@ describe('what may be submitted', () => {
     ]) expect(submittable(url), url).toBe(false);
   });
 
+  it('lets a query through only for the backfill, and never one robots.txt disallows', () => {
+    const listed = (url: string) => submittable(url, undefined, { query: true });
+    for (const url of ['https://re0.io/en/explore?posts=latest', 'https://re0.io/zh/explore?category=business', 'https://re0.io/en/r/tokio']) expect(listed(url), url).toBe(true);
+    for (const url of ['https://re0.io/en/r/tokio?ap=3', 'https://re0.io/en/r/tokio?tab=intro', 'https://re0.io/login?returnTo=%2F', 'https://re0.io/api/explore?q=x', 'https://re0.io/en/explore?posts=latest#top', 'https://example.com/en/explore?posts=latest']) expect(listed(url), url).toBe(false);
+    expect(submittable('https://re0.io/en/explore?posts=latest')).toBe(false);
+  });
+
   it('is the address the sitemap lists: one in a known language, else one in each', () => {
     expect(indexedUrls('/r/tokio', 'en')).toEqual(['https://re0.io/en/r/tokio']);
     expect(indexedUrls('/r/notes')).toEqual(['https://re0.io/zh/r/notes', 'https://re0.io/en/r/notes']);

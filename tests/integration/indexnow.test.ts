@@ -22,7 +22,8 @@ const { reeIndexUrls } = await import('@/lib/services/ree-indexing');
 const { db, schema } = await import('@/lib/infra/db');
 const { newReeDraft } = await import('@/lib/domain/ree');
 const { flushIndexNow, setIndexNowTransport } = await import('@/lib/infra/indexnow');
-const { sitemapPart } = await import('@/lib/sitemaps');
+const { parseSitemapId, sitemapIds, sitemapPart } = await import('@/lib/sitemaps');
+const { runIndexNowBackfill, sitemapUrls } = await import('@/lib/services/indexnow-backfill');
 
 const KEY = 'integration-test-key-0001';
 const BASE = 'https://re0.io';
@@ -245,5 +246,45 @@ describeWithDb('IndexNow without a key', () => {
     /* The key appears only now: what happened before it was never noted. */
     vi.stubEnv('INDEXNOW_KEY', KEY);
     expect(await submitted()).toEqual([]);
+  });
+});
+
+describeWithDb('IndexNow: the backfill', () => {
+  it('counts and submits exactly what the sitemap lists: the primary post in its language, the public Ree, never the duplicate, the hidden or the unpublished', async () => {
+    const owner = await person();
+    const ree = await publicRee(owner);
+    const draft = await publicRee(owner);
+    await rees.setReePublished(owner, draft.id, false);
+    const question = `${uniqueName('Who is listed once')}?`;
+    const first = await answeredPost(owner, ree.id, { question, publishedAt: new Date(Date.now() - 60_000) });
+    const second = await answeredPost(owner, ree.id, { question, publishedAt: new Date() });
+    const trashed = await answeredPost(owner, ree.id);
+    await posts.setPostTrashed(owner, trashed, true);
+    /* What those changes noted is sent and forgotten: from here only the backfill submits. */
+    await submitted();
+    sent = [];
+
+    /* The sitemap, file by file, as it is served. */
+    const inSitemap: string[] = [];
+    for (const id of await sitemapIds()) for (const entry of (await sitemapPart(parseSitemapId(id)!)) ?? []) inSitemap.push(entry.url);
+    const urls = await sitemapUrls();
+    const all = [...urls.pages, ...urls.rees, ...urls.posts];
+    expect(all.slice().sort()).toEqual([...new Set(inSitemap)].sort());
+    expect(urls.posts).toContain(en(`/p/${first}`));
+    expect(urls.posts).not.toContain(zh(`/p/${first}`));
+    expect(urls.posts).not.toContain(en(`/p/${second}`));
+    expect(urls.posts).not.toContain(en(`/p/${trashed}`));
+    expect(urls.rees).toEqual(expect.arrayContaining([en(`/r/${ree.slug}`), zh(`/r/${ree.slug}`)]));
+    expect(urls.rees).not.toContain(en(`/r/${draft.slug}`));
+    expect(urls.pages).toEqual(expect.arrayContaining([`${BASE}/en`, `${BASE}/zh/explore`]));
+
+    const dry = await runIndexNowBackfill();
+    expect(dry).toMatchObject({ mode: 'dry-run', ok: true, counts: { pages: urls.pages.length, rees: urls.rees.length, posts: urls.posts.length, total: all.length }, submitted: 0 });
+    expect(sent).toEqual([]);
+
+    const done = await runIndexNowBackfill({ send: true, batch: 50, wait: async () => undefined });
+    expect(done).toMatchObject({ mode: 'send', ok: true, submitted: all.length, stopped: null });
+    expect(sent.every((list) => list.length <= 50)).toBe(true);
+    expect(sent.flat().sort()).toEqual(all.slice().sort());
   });
 });

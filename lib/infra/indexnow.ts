@@ -65,20 +65,38 @@ function disallows(rule: string): RegExp {
 const DISALLOWED = [...CRAWL_DISALLOWED, ...QUERY_VARIANTS_DISALLOWED].map(disallows);
 
 /**
- * Whether an address may be submitted: on this site, with no query or
- * fragment -- every canonical page is a bare path, so a `?from=` address
- * or any other variant never is one -- and not something robots.txt keeps
- * crawlers out of (app/robots.ts).
+ * Whether an address may be submitted: on this site, with no fragment,
+ * and not something robots.txt keeps crawlers out of (app/robots.ts).
+ * And with no query: a post's or a Ree's canonical page is a bare path,
+ * so a `?from=` address or any other variant of one never passes. Only
+ * the backfill lets a query through (`query`), for the few canonical
+ * addresses the sitemap itself lists with one (`/explore?posts=latest`);
+ * robots.txt's rules still decide.
  */
-export function submittable(url: string, base = appBaseUrl()): boolean {
+export function submittable(url: string, base = appBaseUrl(), { query = false }: { query?: boolean } = {}): boolean {
   let parsed: URL;
   try {
     parsed = new URL(url);
   } catch {
     return false;
   }
-  if (parsed.origin !== new URL(base).origin || parsed.search || parsed.hash || parsed.username || parsed.password) return false;
-  return !DISALLOWED.some((rule) => rule.test(parsed.pathname));
+  if (parsed.origin !== new URL(base).origin || parsed.hash || parsed.username || parsed.password) return false;
+  if (parsed.search && !query) return false;
+  return !DISALLOWED.some((rule) => rule.test(parsed.pathname + parsed.search));
+}
+
+/**
+ * One request for these addresses (at most `INDEXNOW_MAX_URLS`), answering
+ * the endpoint's status; throws when there is no answer in time. For a
+ * caller that decides for itself what a status means: the backfill
+ * (lib/services/indexnow-backfill.ts). Without a valid key it throws
+ * rather than send a request that names none.
+ */
+export async function submitIndexNow(urlList: string[], env: Record<string, string | undefined> = process.env): Promise<number> {
+  const key = indexNowKey(env);
+  if (!key) throw new Error('no IndexNow key');
+  const base = appBaseUrl();
+  return transport({ host: new URL(base).host, key, keyLocation: `${base}${indexNowKeyPath(key)}`, urlList });
 }
 
 /* What was noted since the last submission: one entry for each thing that changed, however often. */
@@ -134,7 +152,7 @@ export async function flushIndexNow(): Promise<number> {
   for (let start = 0; start < all.length; start += INDEXNOW_MAX_URLS) {
     const urlList = all.slice(start, start + INDEXNOW_MAX_URLS);
     try {
-      const status = await transport({ host: new URL(base).host, key, keyLocation: `${base}${indexNowKeyPath(key)}`, urlList });
+      const status = await submitIndexNow(urlList);
       if (status === 200 || status === 202) accepted += urlList.length;
       else console.warn(`indexnow: ${urlList.length} addresses refused with ${status}`);
     } catch (error) {

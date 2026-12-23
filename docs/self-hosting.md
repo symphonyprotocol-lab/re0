@@ -303,6 +303,17 @@ For the real site, to tell the search engines that take [IndexNow](https://www.i
 
 Unset or empty (the default), or not a valid key, there is no key file and nothing is submitted. Nothing is submitted either while `RE0_NOINDEX` or `RE0_ENV` keeps crawlers out. A submission that fails is one log line starting `indexnow:`; it is not retried, and the sitemap still lists the page. Changing the key means restarting the app (`up -d`); engines read the new key file at the next submission.
 
+**The pages that were there already** are not submitted by setting the key; only what changes afterwards is. To submit them once, after the app has restarted with the key and `https://<host>/<key>.txt` answers from outside:
+
+```sh
+# Counts only: how many addresses of each kind the sitemap lists, and the first few. Sends nothing.
+deploy/compose.sh production SETTINGS exec cron node /app/deploy/indexnow-backfill.mjs
+# Submits them.
+deploy/compose.sh production SETTINGS exec cron node /app/deploy/indexnow-backfill.mjs --send
+```
+
+It runs in the scheduler's container, which already has the way to the app and `CRON_SECRET`; the app does the work and makes the requests. The addresses are the sitemap's own, read through the same code, in requests of at most 10,000 with five seconds between two. It stops, saying why, at the first refusal: `403` means the engine could not read the key file, `422` that the addresses or the key do not fit the host. "Too many requests" (`429`), a server error or no answer is waited out (30, 60, then 120 seconds) and tried three more times before it stops. It exits 0 only when everything was accepted, and refuses to send without a valid `INDEXNOW_KEY`. It keeps no record: run again, it submits everything again, so run it once, or once more after a stop.
+
 ### `RE0_WWW_REDIRECT`
 
 For the real site, when `www.` and the host name must both work (as on Vercel, where `www.` is sent on to the bare name), set `RE0_WWW_REDIRECT=1` in the settings file. Then Caddy:
