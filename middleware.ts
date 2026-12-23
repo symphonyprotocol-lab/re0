@@ -3,6 +3,7 @@ import { ADMIN_SESSION_COOKIE, LOCALE_COOKIE, PATH_HEADER, SESSION_COOKIE } from
 import { adminLoginHref } from '@/lib/http/admin-next';
 import { WORKSPACE_PATHS, withoutRetiredParams } from '@/lib/http/private-paths';
 import { contentSecurityPolicy, createNonce, policyHeaderName } from '@/lib/http/csp';
+import { indexNowKeyFile } from '@/lib/http/indexnow-key';
 import { movedPostsPath } from '@/lib/domain/posts-view';
 import { localeFromRequest } from '@/i18n/locale';
 import { isLocalizedPath, isUnlocalizedRoute, LOCALE_HEADER, localePath, SEARCH_DEFAULT_LOCALE, splitLocale } from '@/i18n/paths';
@@ -62,6 +63,9 @@ function onSite(request: NextRequest, pathAndSearch: string): URL {
 
 export function middleware(request: NextRequest): NextResponse {
   if (request.nextUrl.pathname === '/sitemap.xml') return NextResponse.rewrite(new URL(SITEMAP_INDEX_ROUTE, request.url));
+  /* The IndexNow key file, `/<key>.txt` at the root as the protocol asks (lib/http/indexnow-key.ts); no such path without a key. */
+  const keyFile = indexNowKeyFile(request.nextUrl.pathname);
+  if (keyFile) return new NextResponse(keyFile.body, keyFile);
   const localized = splitLocale(request.nextUrl.pathname);
   const publicPath = isLocalizedPath(localized?.path ?? request.nextUrl.pathname);
   const trimmed = publicPath ? withoutRetiredParams(request.nextUrl.search) : null;

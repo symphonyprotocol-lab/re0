@@ -31,6 +31,7 @@ import { guardKeepPublic, settleGoneRee, type KeepPublicMode } from '@/lib/servi
 import { votesByOthers } from '@/lib/services/ree-feedback';
 import { grantTaskReward } from '@/lib/services/task-rewards';
 import { tellFollowersOfRee } from '@/lib/services/post-follows';
+import { noteReeChange } from '@/lib/services/ree-indexing';
 
 export type Ree = typeof schema.ree.$inferSelect;
 
@@ -373,6 +374,7 @@ export async function updateRee(
     if (!size || size > REE_COVER_MAX_BYTES) throw new ReeInputError('invalid_cover', 1);
   }
   let banned: string | null = null;
+  let before: Ree | null = null;
   const saved = await db().transaction(async (tx) => {
     const [current] = await tx.select().from(schema.ree).where(and(eq(schema.ree.id, id), ownedLive(ownerId))).for('update');
     if (!current) return null;
@@ -386,8 +388,11 @@ export async function updateRee(
     /* Private now: out of discovery (8.2). Public: its answers may be the first some followers can read (有答案时通知我). */
     if (row && !row.isPublished) await hide(tx, row.id);
     else if (row) await tellFollowersOfRee(tx, row.id);
+    if (row) before = current;
     return row ?? null;
   });
+  /* A public page renamed, described anew or gone private: search engines are told (ree-indexing.ts). */
+  if (saved && before) noteReeChange(before, saved);
   await afterBan(banned);
   return saved;
 }
@@ -402,9 +407,10 @@ export async function updateRee(
  */
 export async function setReesVisibility(ownerId: string, ids: readonly string[], isPublic: boolean, keepPublic: KeepPublicMode = 'refuse'): Promise<VisibilityPlan> {
   const banned: string[] = [];
+  const changed: Parameters<typeof noteReeChange>[0][] = [];
   const result = await db().transaction(async (tx) => {
     const rows = await tx
-      .select({ id: schema.ree.id, isPublic: schema.ree.isPublic, isPublished: schema.ree.isPublished, moderatedAt: schema.ree.moderatedAt })
+      .select({ id: schema.ree.id, name: schema.ree.name, description: schema.ree.description, isPublic: schema.ree.isPublic, isPublished: schema.ree.isPublished, moderatedAt: schema.ree.moderatedAt, deletedAt: schema.ree.deletedAt })
       .from(schema.ree)
       .where(and(inArray(schema.ree.id, [...ids]), ownedLive(ownerId)))
       .orderBy(asc(schema.ree.id))
@@ -428,9 +434,12 @@ export async function setReesVisibility(ownerId: string, ids: readonly string[],
         .where(inArray(schema.ree.id, plan.changes));
       if (!isPublic) for (const id of plan.changes) await hide(tx, id);
       else await tellFollowersOfRee(tx, plan.changes);
+      /* Going private unpublishes (`publicationIf`); going public never publishes, so only the former changes a public page. */
+      if (!isPublic) changed.push(...rows.filter((row) => plan.changes.includes(row.id)));
     }
     return plan;
   });
+  for (const row of changed) noteReeChange(row, { ...row, isPublic: false, isPublished: false });
   for (const userId of new Set(banned)) await afterBan(userId);
   return result;
 }
@@ -453,6 +462,7 @@ export class ReePublicationError extends Error {
 export async function setReePublished(ownerId: string, id: string, isPublished: boolean, keepPublic: KeepPublicMode = 'refuse'): Promise<Ree | null> {
   if (!isUuid(id)) return null;
   let banned: string | null = null;
+  let unpublished: Ree | null = null;
   const result = await db().transaction(async (tx) => {
     const [current] = await tx.select().from(schema.ree).where(and(eq(schema.ree.id, id), ownedLive(ownerId))).for('update');
     if (!current) return null;
@@ -464,8 +474,10 @@ export async function setReePublished(ownerId: string, id: string, isPublished: 
     /* Only ever unpublishing here: the date of the publish goes with it. */
     const [ree] = await tx.update(schema.ree).set({ isPublished: false, publishedAt: null, updatedAt: new Date() }).where(eq(schema.ree.id, id)).returning();
     await hide(tx, id);
+    unpublished = current;
     return ree!;
   });
+  if (result && unpublished) noteReeChange(unpublished, result);
   await afterBan(banned);
   return result;
 }
@@ -492,6 +504,7 @@ async function hide(tx: Tx, reeId: string): Promise<void> {
 export async function deleteRee(ownerId: string, id: string, keepPublic: KeepPublicMode = 'refuse'): Promise<boolean> {
   if (!isUuid(id)) return false;
   let banned: string | null = null;
+  let gone: Ree | null = null;
   const deleted = await db().transaction(async (tx) => {
     const [current] = await tx.select().from(schema.ree).where(and(eq(schema.ree.id, id), ownedLive(ownerId))).for('update');
     if (!current) return false;
@@ -502,8 +515,10 @@ export async function deleteRee(ownerId: string, id: string, keepPublic: KeepPub
       .where(and(eq(schema.ree.id, id), ownedLive(ownerId)))
       .returning({ id: schema.ree.id });
     if (rows.length) await hide(tx, id);
+    if (rows.length) gone = current;
     return rows.length > 0;
   });
+  if (gone) noteReeChange(gone, { ...(gone as Ree), deletedAt: new Date(), isPublic: false, isPublished: false });
   if (deleted) await settleGoneRee(id, 'deleted');
   await afterBan(banned);
   return deleted;
