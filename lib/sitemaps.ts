@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
-import { LOCALES, type Locale } from '@/i18n/locale';
+import type { Locale } from '@/i18n/locale';
 import { localeAlternates, PUBLIC_PAGES } from '@/i18n/paths';
 import { indexablePostCount, indexablePosts } from '@/lib/services/posts';
 import { indexableChannels } from '@/lib/services/channels';
@@ -9,7 +9,7 @@ import { channelHref } from '@/lib/domain/hashtags';
 import { POSTS_TABS, postsHref } from '@/lib/domain/posts-view';
 import { sitemapReeCategories, sitemapReeTotals, sitemapRees } from '@/lib/services/public-rees';
 import { explorePagePath } from '@/components/discover/explore-pages';
-import { absoluteUrl, localeUrl, postContentLocale, reeContentLocale } from '@/lib/seo';
+import { absoluteUrl, indexedUrls, postContentLocale, reeContentLocale } from '@/lib/seo';
 
 /**
  * The sitemap, in files (A10, docs/research/gsc-seo-review-2026-11.md):
@@ -53,8 +53,8 @@ type Entry = MetadataRoute.Sitemap[number];
  * (lib/seo.ts `publicPage`, lib/og/post-meta.ts).
  */
 function localized(path: string, entry: Omit<Entry, 'url' | 'alternates'>, only: Locale | null = null): Entry[] {
-  if (only) return [{ url: localeUrl(only, path), ...entry }];
-  return LOCALES.map((locale) => ({ url: localeUrl(locale, path), alternates: { languages: localeAlternates(path, absoluteUrl) }, ...entry }));
+  if (only) return indexedUrls(path, only).map((url) => ({ url, ...entry }));
+  return indexedUrls(path).map((url) => ({ url, alternates: { languages: localeAlternates(path, absoluteUrl) }, ...entry }));
 }
 
 /**

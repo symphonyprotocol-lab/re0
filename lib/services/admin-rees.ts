@@ -8,6 +8,7 @@
  * republish it), takes it out of discovery, and tells the owner why. Restoring makes it public again and rebuilds its
  * discovery profile.
  */
+import { noteReeChange } from '@/lib/services/ree-indexing';
 import { and, asc, count, desc, eq, ilike, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { ADMIN_SOURCE_PAGE_SIZE } from '@/lib/constants';
 import { parseAdminReason } from '@/lib/domain/adjustments';
@@ -295,6 +296,7 @@ export async function takeDownRee(administratorId: string, reeId: string, rawRea
   if (won && !category) throw new AdminInputError('category_required');
   if (won && category === 'violation' && options.confirm !== true) throw new AdminInputError('confirm_required');
   let banned: string | null = null;
+  let taken: typeof schema.ree.$inferSelect | null = null;
   await db().transaction(async (tx) => {
     if (won) await tx.select({ id: schema.bounty.id }).from(schema.bounty).where(eq(schema.bounty.id, won.bountyId)).for('update');
     const [ree] = await tx.select().from(schema.ree).where(eq(schema.ree.id, reeId)).for('update');
@@ -317,7 +319,10 @@ export async function takeDownRee(administratorId: string, reeId: string, rawRea
     const bounty = won && category ? await takedownWinner(tx, administratorId, won, category, reason, now) : null;
     banned = bounty?.banned ?? null;
     await notify(tx, { userId: ree.ownerId, kind: 'takedown', text: reason, params: { ree: ree.name, reeId, ...bounty?.params }, refId: reeId });
+    taken = ree;
   });
+  /* A public page gone: search engines are told (ree-indexing.ts). */
+  if (taken) noteReeChange(taken, { ...(taken as typeof schema.ree.$inferSelect), isPublic: false, isPublished: false, moderatedAt: now });
   if (banned) await settleBan(banned, now);
   await settleGoneRee(reeId, 'taken_down', now);
   await refreshDiscovery(reeId);
@@ -326,6 +331,7 @@ export async function takeDownRee(administratorId: string, reeId: string, rawRea
 export async function restoreRee(administratorId: string, reeId: string, rawReason: unknown, now = new Date()) {
   const reason = parseAdminReason(rawReason);
   if (!reason) throw new AdminInputError('reason');
+  let restored: [typeof schema.ree.$inferSelect, boolean] | null = null;
   await db().transaction(async (tx) => {
     const [ree] = await tx.select().from(schema.ree).where(eq(schema.ree.id, reeId)).for('update');
     if (!ree) throw new AdminInputError('not_found');
@@ -352,7 +358,12 @@ export async function restoreRee(administratorId: string, reeId: string, rawReas
       after: { visibility: published ? 'public' : 'unpublished', reason },
     });
     await notify(tx, { userId: ree.ownerId, kind: 'restore', text: reason, params: { ree: ree.name, reeId }, refId: reeId });
+    restored = [ree, published];
   });
+  if (restored) {
+    const [ree, published] = restored as [typeof schema.ree.$inferSelect, boolean];
+    noteReeChange(ree, { ...ree, isPublic: true, isPublished: published, moderatedAt: null });
+  }
   await refreshDiscovery(reeId);
 }
 

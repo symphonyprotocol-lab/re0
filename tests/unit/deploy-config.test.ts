@@ -146,8 +146,8 @@ describe('Compose files', () => {
       const text = JSON.stringify(withSetup(which));
       for (const [, name] of text.matchAll(/\$\{(RE0_[A-Z_]*(?:DIR|FILE|IMAGE|NETWORK))(?![A-Z0-9_])[^}]*\}/g)) expect(text).not.toMatch(new RegExp(`\\$\\{${name}(?!:\\?)`));
       for (const [service, { environment }] of Object.entries(services(merged(which)))) {
-        /* The browser gets PADDLE_CLIENT_TOKEN anyway. */
-        const names = Object.keys((environment ?? {}) as YamlMap).filter((name) => name !== 'PADDLE_CLIENT_TOKEN');
+        /* The browser gets PADDLE_CLIENT_TOKEN anyway, and INDEXNOW_KEY is public by the protocol: the site serves it at /<key>.txt (lib/http/indexnow-key.ts). */
+        const names = Object.keys((environment ?? {}) as YamlMap).filter((name) => name !== 'PADDLE_CLIENT_TOKEN' && name !== 'INDEXNOW_KEY');
         expect([service, names.filter((name) => /(_KEY|_SECRET|_TOKEN|PASSWORD)$|^DATABASE_URL|^VERCEL/.test(name))]).toEqual([service, []]);
       }
     }

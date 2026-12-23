@@ -5,6 +5,7 @@
  * holds. Free and read-only; the publish dialog, MCP's `check_ree` and the
  * publish itself (which checks again under its lock) all read this.
  */
+import { noteReeChange } from '@/lib/services/ree-indexing';
 import { and, count, desc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { RunSnapshot } from '@/lib/domain/bounty';
 import { classifySource, credits, isFetchedKind, policyDomain, sourceHosts, type SourcePolicyRow } from '@/lib/domain/source-policy';
@@ -448,7 +449,7 @@ function publishRecord(check: PublishCheck, ticks: PublishTicks): { uploads: Pub
  */
 export async function publishWithCheck(ownerId: string, reeId: string, input: PublishInput, now = new Date()): Promise<PublishResult> {
   if (!isUuid(reeId)) return { ok: false, code: 'not_found' };
-  return db().transaction(async (tx): Promise<PublishResult> => {
+  const result = await db().transaction(async (tx): Promise<PublishResult> => {
     const [target] = await tx.select().from(schema.ree).where(and(eq(schema.ree.id, reeId), eq(schema.ree.ownerId, ownerId), isNull(schema.ree.deletedAt))).for('update');
     if (!target) return { ok: false, code: 'not_found' };
     if (target.moderatedAt) return { ok: false, code: 'moderated' };
@@ -494,4 +495,7 @@ export async function publishWithCheck(ownerId: string, reeId: string, input: Pu
       .returning({ id: schema.reePublishCheck.id });
     return { ok: true, ree: await markPublished(tx, ownerId, reeId, now), recordId: row!.id };
   });
+  /* Published just now (a record was made): its page is new to search engines (ree-indexing.ts). */
+  if (result.ok && result.recordId) noteReeChange({ ...result.ree, isPublished: false }, result.ree);
+  return result;
 }

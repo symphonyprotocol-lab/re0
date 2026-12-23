@@ -34,6 +34,17 @@ export function localeUrl(locale: Locale, path: string): string {
 }
 
 /**
+ * The addresses a page is indexed at: the one in its content language
+ * when it has one (`only`: an English Ree, a post whose language is
+ * known), else the page in each language. What the sitemap lists
+ * (lib/sitemaps.ts) and what is submitted when the page changes
+ * (lib/infra/indexnow.ts).
+ */
+export function indexedUrls(path: string, only: Locale | null = null): string[] {
+  return (only ? [only] : LOCALES).map((locale) => localeUrl(locale, path));
+}
+
+/**
  * The site's image in a language (app/og/site/[lang], lib/og/site-image.tsx),
  * named outright: a page that sets its own `openGraph` no longer inherits
  * app/opengraph-image.tsx. Its alt text is the card's headline.

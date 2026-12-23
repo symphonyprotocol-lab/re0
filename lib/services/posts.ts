@@ -78,6 +78,8 @@ import { cleanSynthesis, letterAnswers, synthesisInstructions, synthesisPrompt }
 import { QUERY_BASE_FEE } from '@/lib/constants';
 import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 import { errorSummary } from '@/lib/infra/error-summary';
+import { queueIndexNow } from '@/lib/infra/indexnow';
+import { indexedUrls, postContentLocale } from '@/lib/seo';
 import { maxCostFor, readyRees, streamGroundedAnswer, type Emit } from '@/lib/services/grounded-answer';
 import { embedQuestion, retrieve, type QuestionVector } from '@/lib/services/retrieval';
 import { balanceOf, creditQueryFee, placeHold, releaseHold, settleHold } from '@/lib/services/credits';
@@ -695,6 +697,7 @@ export async function processPost(id: string, deps: ProcessDeps = {}): Promise<v
  * answers, and of the Rees waiting for them to agree.
  */
 export async function finishPost(id: string, now = new Date()): Promise<void> {
+  let answeredPublicly = false;
   await db().transaction(async (tx) => {
     const [target] = await tx.select().from(post).where(and(eq(post.id, id), eq(post.answerState, 'answering'))).for('update');
     if (!target) return;
@@ -715,6 +718,7 @@ export async function finishPost(id: string, now = new Date()): Promise<void> {
     const [waiting] = await tx.select({ n: sql<number>`count(*)::int` }).from(answer).where(and(eq(answer.postId, id), firstRound(), eq(answer.state, 'awaiting')));
     const requests = waiting?.n ?? 0;
     await tx.update(post).set({ answerState: 'done', answerCount: answered, answeredAt: now }).where(eq(post.id, id));
+    answeredPublicly = answered > 0 && target.visibility === 'public';
     /* A private post's author is on its page, waiting for the answers they asked for: no notice. */
     const told = target.source === 'post' && target.visibility === 'public' ? target.userId : null;
     if (answered > 0 && told) {
@@ -725,6 +729,8 @@ export async function finishPost(id: string, now = new Date()): Promise<void> {
       await notify(tx, { userId: told, kind: 'post_paid_requests', params: { question: target.question.slice(0, 80), n: requests }, refId: id });
     }
   });
+  /* A public post with its first answers: its page can be indexed from now on. */
+  if (answeredPublicly) notePostChanged(id);
 }
 
 export interface SweepOptions {
@@ -1336,6 +1342,64 @@ function primaryPosts() {
 }
 
 /**
+ * Notes that a public post's page may have appeared, changed or gone, for
+ * the search engines that are told (IndexNow, lib/infra/indexnow.ts):
+ * its first answers are in, it was hidden or shown again, trashed or
+ * restored, an answer of it was hidden. Only notes; `postIndexUrls` works
+ * out later what, if anything, there is to tell.
+ */
+export function notePostChanged(id: string): void {
+  queueIndexNow(`post:${id}`, () => postIndexUrls(id));
+}
+
+/**
+ * The canonical addresses to submit for a post that changed, by the
+ * sitemap's own rules (`indexablePosts`, lib/seo.ts `postContentLocale`):
+ *  - indexed now and the primary of its question: its page;
+ *  - indexed now but another post's duplicate: nothing -- that page names
+ *    the primary as its canonical and was never listed;
+ *  - not indexed now though a Ree gave it an answer that could be (the
+ *    post hidden or trashed, that answer hidden since): its page, to be
+ *    found gone -- and the post that is
+ *    the question's primary in its place, if there is one. Unless it was
+ *    a duplicate itself (an earlier post still holds the question): nothing;
+ *  - private, never published, never answered or answered only by
+ *    refusals (`isRefusal`): nothing; it never had a page a search engine
+ *    was let have.
+ */
+export async function postIndexUrls(id: string): Promise<string[]> {
+  if (!isUuid(id)) return [];
+  const [row] = await db()
+    .select({
+      id: post.id,
+      lang: post.lang,
+      question: post.question,
+      visibility: post.visibility,
+      publishedAt: post.publishedAt,
+      indexed: sql<boolean>`(${visiblePost()} and ${hasIndexableAnswer()})`,
+      /* The table is named outright: in a select list Drizzle writes a lone table's columns bare, and a bare `id` in here would be the answer's. */
+      answered: sql<boolean>`exists (select 1 from ${answer} ia where ia.post_id = "post"."id" and ia.followup_id is null and ia.state = 'answered'
+        and not ia.uncovered and not (left(coalesce(ia.text, ''), ${OPENS_WITH_GAP_CHARS}) ~* ${OPENS_WITH_GAP_PATTERN}))`,
+    })
+    .from(post)
+    .where(eq(post.id, id))
+    .limit(1);
+  if (!row || row.visibility !== 'public' || !row.publishedAt) return [];
+  const [primary] = await db()
+    .select({ id: post.id, lang: post.lang, question: post.question, publishedAt: post.publishedAt })
+    .from(post)
+    .where(and(eq(post.lang, row.lang), sql`${schema.postQuestionKey(post.question)} = ${schema.postQuestionKey(row.question)}`, hasQuestionKey(), visiblePost(), hasIndexableAnswer()))
+    .orderBy(asc(post.publishedAt), asc(post.id))
+    .limit(1);
+  const urls = (of: { id: string; lang: 'zh' | 'en'; question: string }) => indexedUrls(`/p/${of.id}`, postContentLocale(of));
+  if (row.indexed) return !primary || primary.id === row.id ? urls(row) : [];
+  if (!row.answered) return [];
+  if (!primary) return urls(row);
+  const earlier = primary.publishedAt!.getTime() < row.publishedAt.getTime() || (primary.publishedAt!.getTime() === row.publishedAt.getTime() && primary.id < row.id);
+  return earlier ? [] : [...urls(row), ...urls(primary)];
+}
+
+/**
  * For the sitemap: visible posts with an answer anyone can read now that is
  * not a refusal (`hasIndexableAnswer`), one for each question asked more
  * than once (`primaryPosts`: the others name it as their canonical), in the order they were published
@@ -1450,7 +1514,7 @@ export async function listSavedPosts(userId: string, page = 1, size = POST_PAGE_
 /** The author moves a post to the trash (gone for everyone else at once) or back. */
 export async function setPostTrashed(userId: string, id: string, trashed: boolean, now = new Date()): Promise<boolean> {
   if (!isUuid(id)) return false;
-  return db().transaction(async (tx) => {
+  const changed = await db().transaction(async (tx) => {
     const rows = await tx
       .update(post)
       .set({ deletedAt: trashed ? now : null })
@@ -1460,6 +1524,8 @@ export async function setPostTrashed(userId: string, id: string, trashed: boolea
     if (rows.length > 0 && trashed) await dropFollows(tx, id);
     return rows.length > 0;
   });
+  if (changed) notePostChanged(id);
+  return changed;
 }
 
 /** Trashed posts older than 30 days go for good, with their answers. Hourly cron. */
@@ -1563,7 +1629,8 @@ export async function setPostHelpful(userId: string, id: string, on: boolean): P
 /** "举报", once per reporter; the `PUBLIC_QA_REPORT_THRESHOLD`th distinct report hides the answer until an administrator restores it. */
 export async function reportAnswer(id: string, reporter: string, reeId?: string): Promise<boolean> {
   if (!isUuid(id)) return false;
-  return db().transaction(async (tx) => {
+  let hidOf: string | null = null;
+  const reported = await db().transaction(async (tx) => {
     if (!(await lockShown(tx, id, reeId))) return false;
     const added = await tx.insert(report).values({ answerId: id, reporterKey: reporter }).onConflictDoNothing().returning({ id: report.answerId });
     if (added.length === 0) return true;
@@ -1572,9 +1639,13 @@ export async function reportAnswer(id: string, reporter: string, reeId?: string)
       const hidden = await tx.update(answer).set({ hiddenBy: 'reports', pinnedAt: null }).where(and(eq(answer.id, id), isNull(answer.hiddenBy))).returning({ id: answer.id });
       await recount(tx, row!.postId);
       if (hidden.length) await flagQuotingAnswer(tx, id);
+      if (hidden.length) hidOf = row!.postId;
     }
     return true;
   });
+  /* The post may have lost its only answer worth indexing. */
+  if (hidOf) notePostChanged(hidOf);
+  return reported;
 }
 
 async function recount(tx: Parameters<Parameters<ReturnType<typeof db>['transaction']>[0]>[0], postId: string): Promise<void> {
@@ -2162,7 +2233,8 @@ export async function summarizePost(userId: string, id: string, lang: 'zh' | 'en
  */
 export async function reportPost(id: string, reporter: string): Promise<boolean> {
   if (!isUuid(id)) return false;
-  return db().transaction(async (tx) => {
+  let hid = false;
+  const reported = await db().transaction(async (tx) => {
     const [target] = await tx.select({ id: post.id }).from(post).where(and(eq(post.id, id), visiblePost())).for('update');
     if (!target) return false;
     const added = await tx.insert(schema.postReport).values({ postId: id, reporterKey: reporter }).onConflictDoNothing().returning({ id: schema.postReport.postId });
@@ -2171,9 +2243,12 @@ export async function reportPost(id: string, reporter: string): Promise<boolean>
     if (row!.reports >= POST_REPORT_THRESHOLD) {
       const hidden = await tx.update(post).set({ status: 'hidden', hiddenBy: 'reports' }).where(and(eq(post.id, id), eq(post.status, 'published'))).returning({ id: post.id });
       if (hidden.length) await flagQuoting(tx, id);
+      hid = hidden.length > 0;
     }
     return true;
   });
+  if (hid) notePostChanged(id);
+  return reported;
 }
 
 export interface AdminPost {
@@ -2284,7 +2359,8 @@ export async function flagQuotingAnswer(tx: Executor, answerId: string): Promise
  */
 export async function adminReviewQuote(administratorId: string, id: string, action: 'keep' | 'hide_answers'): Promise<boolean> {
   if (!isUuid(id)) return false;
-  return db().transaction(async (tx) => {
+  let hid = false;
+  const reviewed = await db().transaction(async (tx) => {
     const before = await lockConsolePost(tx, id);
     if (!before?.quoteReviewAt) return false;
     let hidden = 0;
@@ -2299,14 +2375,17 @@ export async function adminReviewQuote(administratorId: string, id: string, acti
     }
     await tx.update(post).set({ quoteReviewAt: null }).where(eq(post.id, id));
     await audit(tx, { administratorId, action: action === 'keep' ? 'post.quote.keep' : 'post.quote.hide_answers', target: id, before: { question: before.question.slice(0, 200) }, after: { hidden } });
+    hid = hidden > 0;
     return true;
   });
+  if (hid) notePostChanged(id);
+  return reviewed;
 }
 
 /** An administrator hides a published post, or restores one an administrator or reports hid, among those the console lists (`lockConsolePost`); either is in the management log. */
 export async function adminSetPost(administratorId: string, id: string, show: boolean): Promise<boolean> {
   if (!isUuid(id)) return false;
-  return db().transaction(async (tx) => {
+  const changed = await db().transaction(async (tx) => {
     const before = await lockConsolePost(tx, id);
     if (!before || before.status !== (show ? 'hidden' : 'published')) return false;
     if (show) {
@@ -2321,6 +2400,8 @@ export async function adminSetPost(administratorId: string, id: string, show: bo
     await audit(tx, { administratorId, action: show ? 'post.restore' : 'post.hide', target: id, before: { status: before.status, hiddenBy: before.hiddenBy, question: before.question.slice(0, 200) } });
     return true;
   });
+  if (changed) notePostChanged(id);
+  return changed;
 }
 
 /* ------------------------------------------------------------- Ree pages */
