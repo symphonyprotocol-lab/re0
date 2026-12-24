@@ -210,6 +210,16 @@ export async function endpointFor(kind: ModelKind, now = Date.now(), audience: G
   return (await chainFor(kind, audience, now))[0]!;
 }
 
+/**
+ * MiniMax's models that always think do so at `max` unless told otherwise,
+ * and the thinking counts toward the output cap: answers, gradings and JSON
+ * replies ran out before their text. They refuse to turn it off (HTTP 400),
+ * so every call asks for the least.
+ */
+function lowThinking(body: Record<string, unknown>): Record<string, unknown> {
+  return /^MiniMax-M(3\.1|4)/i.test(String(body.model)) ? { ...body, reasoning_effort: 'low' } : body;
+}
+
 function compatible(endpoint: ModelEndpoint) {
   return createOpenAICompatible({
     name: 'llm',
@@ -219,6 +229,7 @@ function compatible(endpoint: ModelEndpoint) {
     includeUsage: true,
     /* An administrator's base URL may be a private host, never link-local or a metadata service. */
     fetch: modelFetch,
+    transformRequestBody: lowThinking,
   });
 }
 
