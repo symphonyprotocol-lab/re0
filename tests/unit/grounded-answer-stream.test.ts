@@ -10,7 +10,7 @@ import { MockLanguageModelV4 } from 'ai/test';
 
 vi.mock('@/lib/infra/db', () => ({ db: () => { throw new Error('no database in this test'); }, schema: {} }));
 
-const { OutputLimitBeforeText, streamGroundedAnswer } = await import('@/lib/services/grounded-answer');
+const { ANSWER_OUTPUT_TOKENS, OutputLimitBeforeText, streamGroundedAnswer } = await import('@/lib/services/grounded-answer');
 
 type Part = Record<string, unknown> & { type: string };
 
@@ -42,8 +42,8 @@ const finish = (unified: 'stop' | 'length', output: number, thought: number): Pa
   usage: usage(output, thought),
 });
 
-function ask(parts: Part[]) {
-  const generation = { model: modelWith(parts), endpoint: { model: 'zai/glm-5.3-flash', timeoutMs: 30_000 } } as never;
+function ask(parts: Part[], model = modelWith(parts)) {
+  const generation = { model, endpoint: { model: 'zai/glm-5.3-flash', timeoutMs: 30_000 } } as never;
   return streamGroundedAnswer(
     {
       generation,
@@ -58,8 +58,16 @@ function ask(parts: Part[]) {
 }
 
 describe('streamGroundedAnswer at the output limit', () => {
+  it('leaves a reasoning model room to think before it writes', async () => {
+    const parts = [{ type: 'stream-start', warnings: [] }, ...text('It began at Hillsboro, Ohio [1].'), finish('stop', 60, 0)];
+    const model = modelWith(parts);
+    await ask(parts, model);
+    expect(model.doStreamCalls[0]?.maxOutputTokens).toBe(ANSWER_OUTPUT_TOKENS);
+    expect(ANSWER_OUTPUT_TOKENS).toBeGreaterThanOrEqual(4_000);
+  });
+
   it('fails when the reasoning used the whole budget and no text was written', async () => {
-    await expect(ask([{ type: 'stream-start', warnings: [] }, ...reasoning('Let me think about the passages...'), finish('length', 1500, 1500)])).rejects.toBeInstanceOf(OutputLimitBeforeText);
+    await expect(ask([{ type: 'stream-start', warnings: [] }, ...reasoning('Let me think about the passages...'), finish('length', ANSWER_OUTPUT_TOKENS, ANSWER_OUTPUT_TOKENS)])).rejects.toBeInstanceOf(OutputLimitBeforeText);
   });
 
   it('still settles a sentinel as no answer', async () => {
@@ -69,7 +77,7 @@ describe('streamGroundedAnswer at the output limit', () => {
 
   it('keeps an answer that was written, even when it reached the limit', async () => {
     const answer = 'The crusade began in Hillsboro, Ohio, in December 1873, when women marched to the saloons to pray and sing hymns until the keepers closed [1].';
-    const result = await ask([{ type: 'stream-start', warnings: [] }, ...reasoning('The first passage says...'), ...text(answer), finish('length', 1500, 1400)]);
+    const result = await ask([{ type: 'stream-start', warnings: [] }, ...reasoning('The first passage says...'), ...text(answer), finish('length', ANSWER_OUTPUT_TOKENS, ANSWER_OUTPUT_TOKENS - 100)]);
     expect(result.declined).toBe(false);
     expect(result.text).toBe(answer);
   });

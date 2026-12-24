@@ -24,6 +24,7 @@ const { createSession } = await import('@/lib/services/auth');
 const rees = await import('@/lib/services/rees');
 const knowledge = await import('@/lib/services/knowledge');
 const posts = await import('@/lib/services/posts');
+const { ANSWER_OUTPUT_TOKENS } = await import('@/lib/services/grounded-answer');
 const { modelJudge } = await import('@/lib/services/public-qa');
 const { addGrant, balanceOf } = await import('@/lib/services/credits');
 const { db, schema } = await import('@/lib/infra/db');
@@ -183,7 +184,7 @@ run('real models (smoke)', () => {
       if (call.status !== 'succeeded') entry.failed += 1;
       byPurpose.set(call.purpose ?? 'other', entry);
     }
-    const budgets: Record<string, number> = { moderation: MODERATION_OUTPUT_TOKENS, post_answer: 1_500, synthesis: 1_500, suggestions: 300, retrieval: REWRITE_OUTPUT_TOKENS };
+    const budgets: Record<string, number> = { moderation: MODERATION_OUTPUT_TOKENS, post_answer: ANSWER_OUTPUT_TOKENS, synthesis: 1_500, suggestions: 300, retrieval: REWRITE_OUTPUT_TOKENS };
     log('generation calls by purpose (max output tokens / budget)', Object.fromEntries([...byPurpose].map(([purpose, entry]) => [purpose, `${entry.calls} calls, max ${entry.maxOutput} / ${budgets[purpose] ?? '?'}, failed ${entry.failed}`])));
     for (const [purpose, entry] of byPurpose) if (budgets[purpose]) expect(entry.maxOutput, purpose).toBeLessThan(budgets[purpose]!);
   }, 600_000);

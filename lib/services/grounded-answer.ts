@@ -17,7 +17,12 @@ import type { Ree } from '@/lib/services/rees';
 import { imagesNote } from '@/lib/domain/post-images';
 import { visionOptions, withImages, type ImagePart } from '@/lib/services/post-images';
 
-const MAX_OUTPUT_TOKENS = 1_500;
+/**
+ * Room for one answer. A reasoning model's thinking counts toward it: at
+ * 1,500 some answers ended before any text was written, and others were cut
+ * off part way.
+ */
+export const ANSWER_OUTPUT_TOKENS = 4_000;
 
 /** The most a question to this Ree can cost this user: the base fee, plus the query fee when it is not theirs. */
 export function maxCostFor(ree: Pick<Ree, 'ownerId' | 'queryFee'>, userId: string): number {
@@ -89,7 +94,7 @@ export async function streamGroundedAnswer(
       /* A post's images come after the passages and the question; the model reads them as part of the question. */
       messages: [withImages(images.length ? `${questionWithPassages(subject, passages, turns)}\n\n${imagesNote(images.length)}` : questionWithPassages(subject, passages, turns), images)],
       ...visionOptions(images),
-      maxOutputTokens: MAX_OUTPUT_TOKENS,
+      maxOutputTokens: ANSWER_OUTPUT_TOKENS,
       temperature: 0.2,
       maxRetries: 1,
       abortSignal: ((own) => (args.signal ? AbortSignal.any([own, args.signal]) : own))(AbortSignal.timeout(Math.min(Math.max(generation.endpoint.timeoutMs, 30_000) * 2, ANSWER_STREAM_TIMEOUT_MAX_MS))),
