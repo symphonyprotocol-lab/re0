@@ -13,6 +13,7 @@ import { isUuid } from '@/lib/domain/list';
 import { isShareStyle, productSheetOf, type ProductSheet, type ShareStyle } from '@/lib/domain/share-style';
 import { db, schema } from '@/lib/infra/db';
 import { answersByOthers, publicRee, readySources, reeCards, type ReeCard } from '@/lib/services/explore';
+import { hasAnsweredExample } from '@/lib/services/posts';
 import { votesByOthers } from '@/lib/services/ree-feedback';
 
 export interface PublicRee {
@@ -221,28 +222,35 @@ export interface SitemapRee {
 }
 
 /**
- * Public Rees for the sitemap, oldest first (then by id), so a Ree keeps
- * its sitemap file as newer ones are added: the same `publicRee()` gate as
- * the page -- public, published, not taken down, not deleted.
+ * The Rees the sitemap lists, oldest first (then by id), so a Ree keeps
+ * its place as newer ones are added: the `publicRee()` gate of the page
+ * -- public, published, not taken down, not deleted -- and at least one
+ * answered question to show (`hasAnsweredExample`), the rule by which the
+ * page leaves `noindex` off. A Ree that gains its first one enters at its
+ * own place by age, and the ones after it move down by one.
  */
 export async function sitemapRees({ offset, limit }: { offset: number; limit: number }): Promise<SitemapRee[]> {
   return db()
     .select({ slug: schema.ree.slug, role: schema.user.role, updatedAt: schema.ree.updatedAt })
     .from(schema.ree)
     .innerJoin(schema.user, eq(schema.user.id, schema.ree.ownerId))
-    .where(publicRee())
+    .where(and(publicRee(), hasAnsweredExample()))
     .orderBy(asc(schema.ree.createdAt), asc(schema.ree.id))
     .offset(offset)
     .limit(limit);
 }
 
-/** How many public Rees there are, and when the latest of them changed (Explore's `<lastmod>`). */
+/**
+ * How many Rees the sitemap lists (`sitemapRees`: public, with an answered
+ * question), and when the latest public Ree changed, listed or not:
+ * Explore shows every public Ree, so that is its `<lastmod>`.
+ */
 export async function sitemapReeTotals(): Promise<{ total: number; latest: Date | null }> {
-  const [row] = await db()
-    .select({ total: sql<number>`count(*)::int`, latest: sql<Date | null>`max(${schema.ree.updatedAt})`.mapWith(schema.ree.updatedAt) })
-    .from(schema.ree)
-    .where(publicRee());
-  return { total: row?.total ?? 0, latest: row?.latest ?? null };
+  const [[listed], [changed]] = await Promise.all([
+    db().select({ total: sql<number>`count(*)::int` }).from(schema.ree).where(and(publicRee(), hasAnsweredExample())),
+    db().select({ latest: sql<Date | null>`max(${schema.ree.updatedAt})`.mapWith(schema.ree.updatedAt) }).from(schema.ree).where(publicRee()),
+  ]);
+  return { total: listed?.total ?? 0, latest: changed?.latest ?? null };
 }
 
 /**

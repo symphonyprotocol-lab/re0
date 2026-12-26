@@ -300,6 +300,7 @@ For the real site, to tell the search engines that take [IndexNow](https://www.i
 
 - the site serves the key at `https://<host>/<key>.txt`, which is how an engine checks that a submission comes from the site;
 - when a public post gets its first answers, is hidden, trashed or restored, or a public Ree is published, renamed, described anew, unpublished, taken down or deleted, the page's canonical address is submitted a few seconds later, several changes in one request.
+- a public Ree's page is submitted only once it shows an answered question: until then the page says `noindex` and the sitemap leaves it out. Its first answered question submits it.
 
 Unset or empty (the default), or not a valid key, there is no key file and nothing is submitted. Nothing is submitted either while `RE0_NOINDEX` or `RE0_ENV` keeps crawlers out. A submission that fails is one log line starting `indexnow:`; it is not retried, and the sitemap still lists the page. Changing the key means restarting the app (`up -d`); engines read the new key file at the next submission.
 
