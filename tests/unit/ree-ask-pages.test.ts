@@ -449,6 +449,19 @@ describe('the Ree page route', () => {
     const meta = await reeRoute.generateMetadata(props);
     expect(meta.description).toBe('年度汇算什么时候办？每年 3 月 1 日至 6 月 30 日。个人所得税和年度汇算。');
     expect(meta.title).toBe('个税顾问 — 据此资料作答，附出处');
+    /* An answered question to show: nothing asks a search engine to leave the page out. */
+    expect(meta.robots).toBeUndefined();
+  });
+
+  it('asks search engines to leave out a page with no answered question, and still follow its links', async () => {
+    state.sparse = true;
+    const meta = await reeRoute.generateMetadata(props);
+    expect(meta.robots).toEqual({ index: false, follow: true });
+    /* The page is the same page: its own canonical, title and description. */
+    expect(String(meta.alternates?.canonical)).toMatch(/\/r\/tax$/);
+    expect(meta.title).toBe('个税顾问 — 据此资料作答，附出处');
+    state.sparse = false;
+    expect((await reeRoute.generateMetadata(props)).robots).toBeUndefined();
   });
 
   it('keeps the Ree\'s own description when nothing is answered', async () => {

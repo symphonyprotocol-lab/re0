@@ -44,7 +44,15 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (!ree) return { title: { absolute: SITE_NAME }, robots: { index: false } };
   const [robots, examples] = await Promise.all([authorPageGate(ree, query.ap, locale), answeredExamples(ree.id)]);
   const meta = reePage(ree, locale, reeMetaDescription(ree, examples, t.site.seo.reeFallback), messages(reeTitleLocale(ree, locale)).site.seo.reeTitle);
-  return { ...meta, keywords: ree.tags.length ? ree.tags : undefined, ...(robots ? { robots } : {}) };
+  /*
+   * No answered question to show: the page is a description and sample
+   * questions, and search engines are asked to leave it out (still
+   * following its links) until it has one. Decided here on each request,
+   * from the list the page renders; the sitemap and IndexNow leave the
+   * same Rees out (lib/services/posts.ts `hasAnsweredExample`).
+   */
+  const unlisted = robots ?? (examples.length === 0 ? UNLISTED_ROBOTS : undefined);
+  return { ...meta, keywords: ree.tags.length ? ree.tags : undefined, ...(unlisted ? { robots: unlisted } : {}) };
 }
 
 /**
