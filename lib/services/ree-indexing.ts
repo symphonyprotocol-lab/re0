@@ -1,7 +1,8 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db, schema } from '@/lib/infra/db';
 import { queueIndexNow } from '@/lib/infra/indexnow';
 import { indexedUrls, reeContentLocale } from '@/lib/seo';
+import { hasAnsweredExample } from '@/lib/services/posts';
 
 /*
  * Telling search engines (IndexNow, lib/infra/indexnow.ts) about a public
@@ -34,10 +35,23 @@ export function noteReeChange(before: Row, after: Row): void {
 /**
  * A Ree's canonical addresses, as the sitemap lists them (lib/sitemaps.ts):
  * the English page of an official Ree, the page in each language of anyone
- * else's. Whether the Ree is public now is not asked: a page that went
- * away is submitted too, so it is fetched once more and found gone.
+ * else's. A Ree that is public now is submitted only if its page is one a
+ * search engine is asked to index: one with an answered question to show
+ * (posts.ts `hasAnsweredExample`); without one the page says `noindex`,
+ * and nothing is submitted. A Ree that is not public is submitted: its
+ * page went away, and is fetched once more and found gone.
  */
 export async function reeIndexUrls(id: string): Promise<string[]> {
-  const [row] = await db().select({ slug: schema.ree.slug, role: schema.user.role }).from(schema.ree).innerJoin(schema.user, eq(schema.user.id, schema.ree.ownerId)).where(eq(schema.ree.id, id)).limit(1);
-  return row ? indexedUrls(`/r/${row.slug}`, reeContentLocale(row)) : [];
+  const [row] = await db()
+    .select({ slug: schema.ree.slug, role: schema.user.role, isPublic: schema.ree.isPublic, isPublished: schema.ree.isPublished, moderatedAt: schema.ree.moderatedAt, deletedAt: schema.ree.deletedAt })
+    .from(schema.ree)
+    .innerJoin(schema.user, eq(schema.user.id, schema.ree.ownerId))
+    .where(eq(schema.ree.id, id))
+    .limit(1);
+  if (!row) return [];
+  if (row.isPublic && row.isPublished && row.moderatedAt === null && row.deletedAt === null) {
+    const indexable = await db().select({ id: schema.ree.id }).from(schema.ree).where(and(eq(schema.ree.id, id), hasAnsweredExample())).limit(1);
+    if (indexable.length === 0) return [];
+  }
+  return indexedUrls(`/r/${row.slug}`, reeContentLocale(row));
 }

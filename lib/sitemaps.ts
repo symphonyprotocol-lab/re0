@@ -17,7 +17,9 @@ import { absoluteUrl, indexedUrls, postContentLocale, reeContentLocale } from '@
  * `/sitemap/pages.xml` (the site's own pages, Explore's categories that
  * have public Rees, the tabs of its posts and the channels that have a
  * visible post), `/sitemap/rees-<n>.xml`
- * (public Rees) and `/sitemap/posts-<n>.xml` (public posts a Ree answered),
+ * (public Rees that have an answered question to show; one without is
+ * `noindex`, lib/services/posts.ts `hasAnsweredExample`) and
+ * `/sitemap/posts-<n>.xml` (public posts a Ree answered),
  * served by app/sitemap/[file]/route.ts. Search Console then reports each
  * part on its own, and nothing is cut off at a fixed limit: a part that
  * fills up gets a next one. A part holds at most 1,000 URLs (two per Ree or
@@ -59,7 +61,8 @@ function localized(path: string, entry: Omit<Entry, 'url' | 'alternates'>, only:
 
 /**
  * One part's entries, or null when it does not exist (a Ree or post file
- * past the last). Only `publicRee()` Rees; the share pages `/s/*` are left
+ * past the last). Only `publicRee()` Rees with an answered question
+ * (`sitemapRees`); the share pages `/s/*` are left
  * out, they point at `/r/*` as canonical. Explore changes whenever a public
  * Ree does.
  */

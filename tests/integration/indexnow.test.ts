@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { TEST_DATABASE_URL, uniqueName } from './setup';
 import { publishForTest } from '../fixtures/publish';
+import { answeredExampleFor } from '../fixtures/ree-example';
 import { consoleAdministrator } from '../fixtures/console-administrator';
 
 const describeWithDb = TEST_DATABASE_URL ? describe : describe.skip;
@@ -61,10 +62,12 @@ async function person() {
   return userId;
 }
 
-async function publicRee(ownerId: string) {
+/** A public Ree with an answered question to show, so its page is one a search engine is asked to index; `answered: false` for one without. */
+async function publicRee(ownerId: string, { answered = true } = {}) {
   await rees.saveDraft(ownerId, { ...newReeDraft(), name: uniqueName('IndexNow').slice(0, 40), description: 'A Ree that answers posts.', category: 'business', isPublic: true, step: 4, reached: 4 });
   const { ree } = await rees.createReeFromDraft(ownerId);
   await publishForTest(ownerId, ree.id);
+  if (answered) await answeredExampleFor(ree.id, ownerId);
   return ree;
 }
 
@@ -232,6 +235,84 @@ describeWithDb('IndexNow: Rees', () => {
     expect((await rees.setReesVisibility(owner, [ree.id], true)).changes).toEqual([ree.id]);
     expect(await submitted()).toEqual([]);
     expect(await reeIndexUrls(crypto.randomUUID())).toEqual([]);
+  });
+});
+
+describeWithDb('IndexNow: a Ree with no answered question', () => {
+  it('is not submitted while its page says noindex, whatever changes; its first answered question submits it, a second one does not', async () => {
+    const owner = await person();
+    const ree = await publicRee(owner, { answered: false });
+    const both = [en(`/r/${ree.slug}`), zh(`/r/${ree.slug}`)].sort();
+    expect(await reeIndexUrls(ree.id)).toEqual([]);
+    await submitted();
+    const fields = { ...ree, isPublic: true, sampleQuestions: ree.sampleQuestions as string[] };
+    expect(await rees.updateRee(owner, ree.id, { ...fields, name: `${ree.name} 2` })).toMatchObject({ name: `${ree.name} 2` });
+    expect(await submitted()).toEqual([]);
+
+    /* A post whose first round it answers, settled as the answering run settles it. */
+    const settle = async (text: string) => {
+      const [row] = await db().insert(schema.post).values({ userId: owner, source: 'post', question: `${uniqueName('When did tea reach Japan')}?`, lang: 'en', visibility: 'public', status: 'published', publishedAt: new Date(), answerState: 'answering' }).returning({ id: schema.post.id });
+      await db().insert(schema.postAnswer).values({ postId: row!.id, reeId: ree.id, state: 'answered', text, answeredAt: new Date() });
+      await posts.finishPost(row!.id);
+      return row!.id;
+    };
+    /* A refusal is no example: the post is not indexed and the Ree's page stays out. */
+    await settle('The provided passages do not mention it; they describe something else [1].');
+    expect(await submitted()).toEqual([]);
+    expect(await reeIndexUrls(ree.id)).toEqual([]);
+
+    const first = await settle('In the ninth century [1].');
+    expect(await submitted()).toEqual([en(`/p/${first}`), ...both].sort());
+    expect((await reeIndexUrls(ree.id)).sort()).toEqual(both);
+    expect((await posts.reeFirstExampleUrls(first)).sort()).toEqual(both);
+    /* Indexable now: a change to what a result shows is told again. */
+    expect(await rees.updateRee(owner, ree.id, { ...fields, name: `${ree.name} 3` })).toMatchObject({ name: `${ree.name} 3` });
+    expect(await submitted()).toEqual(both);
+
+    /* One more answered question: the post is new, the Ree's page was indexable already. */
+    const second = await settle('Monks brought it from China [2].');
+    expect(await submitted()).toEqual([en(`/p/${second}`)]);
+    expect(await posts.reeFirstExampleUrls(second)).toEqual([]);
+    expect(await posts.reeFirstExampleUrls(first)).toEqual([]);
+
+    /* Down to one again and that one restored: the page became indexable again. Left with none: nothing, the page says noindex. */
+    expect(await posts.setPostTrashed(owner, second, true)).toBe(true);
+    await submitted();
+    expect(await posts.setPostTrashed(owner, first, true)).toBe(true);
+    expect(await submitted()).toEqual([en(`/p/${first}`)]);
+    expect(await reeIndexUrls(ree.id)).toEqual([]);
+    expect(await posts.setPostTrashed(owner, first, false)).toBe(true);
+    expect(await submitted()).toEqual([en(`/p/${first}`), ...both].sort());
+
+    /* Unpublished: the page is gone, which is told whether or not it was indexable. */
+    expect(await rees.setReePublished(owner, ree.id, false)).toMatchObject({ isPublished: false });
+    expect(await submitted()).toEqual(both);
+    expect(await posts.reeFirstExampleUrls('not-a-uuid')).toEqual([]);
+  });
+
+  it('is submitted when an answer given on request, after the post settled, is its first', async () => {
+    const owner = await person();
+    const ree = await publicRee(owner, { answered: false });
+    const other = await publicRee(owner);
+    const id = await answeredPost(owner, other.id);
+    const [row] = await db().insert(schema.postAnswer).values({ postId: id, reeId: ree.id, state: 'answering' }).returning({ id: schema.postAnswer.id });
+    await submitted();
+    await posts.closeAnswer(row!.id, { state: 'answered', text: 'In the ninth century [1].', citations: [], model: null }, new Date());
+    expect(await submitted()).toEqual([en(`/r/${ree.slug}`), zh(`/r/${ree.slug}`)].sort());
+    /* An answer that says nothing, or no answer: nothing to tell. */
+    const [again] = await db().insert(schema.postAnswer).values({ postId: await answeredPost(owner, other.id), reeId: (await publicRee(owner, { answered: false })).id, state: 'answering' }).returning({ id: schema.postAnswer.id });
+    await submitted();
+    await posts.closeAnswer(again!.id, { state: 'no_answer', model: null }, new Date());
+    expect(await submitted()).toEqual([]);
+  });
+
+  it('is left out of the backfill with the sitemap', async () => {
+    const owner = await person();
+    const bare = await publicRee(owner, { answered: false });
+    const shown = await publicRee(owner);
+    const urls = await sitemapUrls();
+    expect(urls.rees).toContain(en(`/r/${shown.slug}`));
+    expect(urls.rees.join('\n')).not.toContain(`/r/${bare.slug}`);
   });
 });
 

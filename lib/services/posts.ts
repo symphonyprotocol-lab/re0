@@ -79,7 +79,7 @@ import { QUERY_BASE_FEE } from '@/lib/constants';
 import { db, schema, type Executor, type Tx } from '@/lib/infra/db';
 import { errorSummary } from '@/lib/infra/error-summary';
 import { queueIndexNow } from '@/lib/infra/indexnow';
-import { indexedUrls, postContentLocale } from '@/lib/seo';
+import { indexedUrls, postContentLocale, reeContentLocale } from '@/lib/seo';
 import { maxCostFor, readyRees, streamGroundedAnswer, type Emit } from '@/lib/services/grounded-answer';
 import { embedQuestion, retrieve, type QuestionVector } from '@/lib/services/retrieval';
 import { balanceOf, creditQueryFee, placeHold, releaseHold, settleHold } from '@/lib/services/credits';
@@ -1350,6 +1350,47 @@ function primaryPosts() {
  */
 export function notePostChanged(id: string): void {
   queueIndexNow(`post:${id}`, () => postIndexUrls(id));
+  noteReeExample(id);
+}
+
+/**
+ * Notes that a post's answers may have given a Ree its first answered
+ * question, which is when its page becomes one a search engine is asked
+ * to index (`hasAnsweredExample`). Only notes; `reeFirstExampleUrls`
+ * works out later whether that happened.
+ */
+export function noteReeExample(postId: string): void {
+  queueIndexNow(`ree-example:${postId}`, () => reeFirstExampleUrls(postId));
+}
+
+/**
+ * The canonical addresses of the Rees whose only answered question is on
+ * this post: their page has just become indexable, or become so again.
+ * A Ree with an example on another post too was indexable before, and is
+ * not submitted for one more. A Ree left without any is not submitted
+ * either: its page says `noindex` now, which is found at the next crawl.
+ */
+export async function reeFirstExampleUrls(postId: string): Promise<string[]> {
+  if (!isUuid(postId)) return [];
+  const here = await db()
+    .select({ id: ree.id, slug: ree.slug, role: schema.user.role })
+    .from(answer)
+    .innerJoin(ree, eq(ree.id, answer.reeId))
+    .innerJoin(post, eq(post.id, answer.postId))
+    .innerJoin(schema.user, eq(schema.user.id, ree.ownerId))
+    .where(and(eq(answer.postId, postId), exampleAnswer()));
+  const urls: string[] = [];
+  for (const row of here) {
+    const elsewhere = await db()
+      .select({ id: answer.id })
+      .from(answer)
+      .innerJoin(ree, eq(ree.id, answer.reeId))
+      .innerJoin(post, eq(post.id, answer.postId))
+      .where(and(eq(answer.reeId, row.id), ne(answer.postId, postId), exampleAnswer()))
+      .limit(1);
+    if (elsewhere.length === 0 && row.slug) urls.push(...indexedUrls(`/r/${row.slug}`, reeContentLocale(row)));
+  }
+  return urls;
 }
 
 /**
@@ -1993,7 +2034,7 @@ export async function answerPaid(id: string, deps: { answerOne?: AnswerOne; now?
  * nobody (the author's own Ree, an example post) just writes.
  */
 export async function closeAnswer(id: string, result: AnswerResult, now: Date): Promise<void> {
-  await db().transaction(async (tx) => {
+  const answeredPost = await db().transaction(async (tx) => {
     const [target] = await tx
       .select({ id: answer.id, postId: answer.postId, reeId: answer.reeId, baseHoldId: answer.baseHoldId, feeHoldId: answer.feeHoldId, price: answer.price, reeName: ree.name, ownerId: ree.ownerId, source: post.source, followupId: answer.followupId })
       .from(answer)
@@ -2001,7 +2042,7 @@ export async function closeAnswer(id: string, result: AnswerResult, now: Date): 
       .innerJoin(post, eq(post.id, answer.postId))
       .where(and(eq(answer.id, id), eq(answer.state, 'answering')))
       .for('update', { of: answer });
-    if (!target) return;
+    if (!target) return null;
     /* The ledger shows the Ree's name, marked as a post answer, or a visitor's question its owner paid for -- the first round only; a follow-up under it is its asker's own (read into the reader's language). */
     const holds = { reeId: target.reeId, note: target.source === 'visitor' && target.followupId === null ? VISITOR_ASK_NOTE : 'post answer' };
     if (result.state === 'answered') {
@@ -2022,7 +2063,10 @@ export async function closeAnswer(id: string, result: AnswerResult, now: Date): 
      * the post row before the followers' lock (post-follows.ts `lockFollows`).
      */
     if (result.state === 'answered' && target.followupId === null) await tellFollowers(tx, target.postId, id);
+    return result.state === 'answered' && target.followupId === null ? target.postId : null;
   });
+  /* A first-round answer may be its Ree's first answered question (`noteReeExample`). */
+  if (answeredPost) noteReeExample(answeredPost);
 }
 
 /**
@@ -2449,6 +2493,40 @@ function opensWithoutGap(): SQL {
 }
 
 /**
+ * An answer a public Ree page shows as an answered question, and so the
+ * one rule for "this Ree has an example": of a post's first round, one
+ * anyone may read (`shownAnswer`), on a post anyone may read
+ * (`visiblePost`), that does not say its sources lack what was asked
+ * (`uncovered`, `opensWithoutGap`). The page's list (`reeAnsweredExamples`)
+ * and the Rees a search engine is asked to index (`hasAnsweredExample`)
+ * are both written with it. Needs `post_answer`, `ree` and `post`.
+ */
+function exampleAnswer(): SQL {
+  return and(firstRound(), shownAnswer(), visiblePost(), eq(answer.uncovered, false), opensWithoutGap())!;
+}
+
+/**
+ * The Ree of the row has an answered question to show: its public page
+ * (`/r/<slug>`) lists at least one, so it is one a search engine is asked
+ * to index -- in the sitemap (public-rees.ts `sitemapRees`), submitted
+ * (ree-indexing.ts) and without `noindex` (the page decides by the list
+ * it renders, `reeAnsweredExamples`). A page with none is a description
+ * and sample questions only. Nothing is stored: the first example makes
+ * the page indexable, the last one going takes it out again.
+ *
+ * `exampleAnswer` over the Ree's answers, as the page's two walks read
+ * them (pinned, unpinned), so each `exists` is a probe of one of the two
+ * partial indexes the page uses (post_answer_pinned_key,
+ * post_answer_ree_pick_idx). Needs `ree` in the query and neither
+ * `post_answer` nor `post`; for a `where`, not a select list (where
+ * Drizzle may write a lone table's columns bare).
+ */
+export function hasAnsweredExample(): SQL {
+  const some = (pinned: SQL) => sql`exists (select 1 from ${answer} join ${post} on ${post.id} = ${answer.postId} where ${answer.reeId} = "ree"."id" and ${pinned} and ${exampleAnswer()})`;
+  return sql`(${some(isNotNull(answer.pinnedAt))} or ${some(isNull(answer.pinnedAt))})`;
+}
+
+/**
  * A share page's "大家问过的": the posts this Ree answered in their first
  * round, public ones only -- the pinned answer first, then the most helpful,
  * then the newest (as the Q&A picks were chosen) -- each card showing this
@@ -2504,7 +2582,7 @@ export async function reeAnsweredExamples(reeId: string, count = REE_EXAMPLES): 
       .innerJoin(ree, eq(ree.id, answer.reeId))
       .innerJoin(post, eq(post.id, answer.postId))
       /* Never an answer that says its sources do not cover the question (post_answer.uncovered) or opens by saying so, however helpful or pinned. */
-      .where(and(eq(answer.reeId, reeId), firstRound(), shownAnswer(), visiblePost(), eq(answer.uncovered, false), opensWithoutGap(), where))
+      .where(and(eq(answer.reeId, reeId), exampleAnswer(), where))
       /* NULLS LAST as the index has it: a plain DESC (nulls first) would not match it, and every answer would be sorted. */
       .orderBy(sql`${answer.helpfulCount} desc nulls last`, sql`${answer.answeredAt} desc nulls last`, sql`${answer.id} desc nulls last`)
       .limit(limit);
